@@ -83,6 +83,8 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
     - repo jest wypchnięte do prywatnego repozytorium GitHub właściciela.
 
     Jeśli dostępu nie ma, pozycja trafia do „Zadań właściciela”.
+  Wynik (2026-10-07): Utworzono historię main z pierwszym commitem dokumentów i grafik, początkowy README oraz hook pre-commit. Cztery kontrole hooka przeszły; prywatne repozytorium GitHub jest dostępne i otrzymało dokumenty. Pełny repo-guard powstaje w A4 (D-111); w A1 nie ma aplikacji do budowania.
+
 - **A2 · Szkielet Androida.**
   - Zawartość:
     - Gradle wrapper, katalog wersji, moduły ze `struktura.md`;

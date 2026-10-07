@@ -998,4 +998,6 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 ## Dziennik decyzji pętli 1
 
-Brak wpisów. Agent zaczyna numerację od D-111.
+### D-111 · Kontrola commitów przed wdrożeniem strażnika (etap A1)
+- **Decyzja:** Pierwszy commit zawiera wyłącznie dokumenty i dostarczone grafiki. Hook powstaje w drugim commicie A1. Do utworzenia pakietu `repo-guard` sprawdza przygotowane zmiany, limit 60 linii `STATUS.md` oraz nazwy śledzonych plików z sekretami i konfiguracją lokalną; następnie uruchamia `cargo run -q -p repo-guard` i propaguje jego błąd.
+- **Dlaczego:** Plan wprowadza szkielet Rust w A3, a pełnego strażnika w A4. A1 nie może uruchomić nieistniejącego narzędzia ani zawierać kodu w pierwszym commicie. Buildy i testy aplikacji nie dotyczą A1; kontrola przejściowa nie zastępuje strażnika z A4.
