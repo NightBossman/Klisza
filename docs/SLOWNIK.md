@@ -1,0 +1,179 @@
+# Słownik projektu Klisza / Ciemnia
+
+Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
+
+## Zasady
+
+- Teksty interfejsu używają dokładnie nazw z kolumny **Nazwa w UI**. Kod używa nazw z kolumny **Nazwa w kodzie**.
+- Synonimy są zabronione. Paczka to zawsze „Paczka” i `Batch`, nigdy „Partia”, `TransferGroup` ani `Bundle`.
+- Nowe pojęcie agent dopisuje na końcu właściwej sekcji z identyfikatorem etapu, np. `(C4)`.
+- Zmiana istniejącej nazwy wymaga wpisu w `docs/DECISIONS.md`.
+- Nazwy w kodzie Kotlin: typy w `PascalCase`, pola w `camelCase`, wartości wyliczeń w `UPPER_SNAKE_CASE`. W Rust: `snake_case` dla modułów i pól, `PascalCase` dla typów.
+
+## Projekt i proces
+
+| Nazwa w UI / dokumentach | Nazwa w kodzie | Znaczenie |
+|---|---|---|
+| Klisza | moduł `klisza`, pakiet `pl.nightbosman.klisza` | Aplikacja-galeria na Androida. Główny produkt. |
+| Ciemnia | crate `ciemnia`, plik `ciemnia.exe` | Komponent Windows odbierający pliki z Kliszy. Bez Kliszy nie ma celu. |
+| Pętla | — | Cykl prac opisany jednym plikiem `docs/plans/LOOP-N.md`. |
+| Kategoria | — | Tematyczna grupa prac oznaczona wielką literą, np. C (Przeglądanie). |
+| Etap | — | Jednostka pracy w kategorii, np. `C3`. Kończy się commitem. |
+| Odstępstwo | — | Świadome odejście od planu, wpisane do `STATUS.md` i do dziennika w `DECISIONS.md`. |
+| Strażnik repozytorium | `repo-guard` (`tools/repo-guard`) | Narzędzie CI pilnujące limitów komentarzy, długości `STATUS.md` i braku sekretów w repo. |
+| Kod błędu | `ErrorCode` | W dokumentach i kodzie zapisywany jako `E-N4`, w UI jako „N4”. Nie mylić z etapem (`C3`). |
+| Klasa błędu | `ErrorClass` (`TRANSIENT`, `WAIT`, `PERMANENT`) | Przejściowy (ponawiany automatycznie) / Oczekujący (wznawiany, gdy ustąpi warunek) / Trwały (wymaga właściciela). |
+| Identyfikator wymagania | — | `KL-<OBSZAR>-<n>` (Klisza), `CI-<OBSZAR>-<n>` (Ciemnia), `PR-<OBSZAR>-<n>` (protokół). |
+
+## Media i indeks
+
+| Nazwa w UI / dokumentach | Nazwa w kodzie | Znaczenie |
+|---|---|---|
+| Element | `MediaItem` | Pojedyncze zdjęcie lub film widoczny w Kliszy. |
+| Zdjęcie | `MediaType.IMAGE` | Element-obraz, w tym GIF i animowany WebP. |
+| Film | `MediaType.VIDEO` | Element-wideo. |
+| Indeks | `MediaIndex` | Lokalna baza Room: kopia robocza danych MediaStore plus własne metadane Kliszy. |
+| Synchronizacja | `IndexSync` | Przyrostowe uzgadnianie indeksu z MediaStore (generacje + obserwator zmian). |
+| Data wykonania | `takenAt` | Data elementu ustalona przez politykę dat. |
+| Polityka dat | `DatePolicy` | Kolejność źródeł daty: EXIF → MediaStore → nazwa pliku → data modyfikacji. |
+| Podejrzana data | `isSuspiciousDate` | Wartość 0 (1970-01-01), 1980-01-01 albo data z przyszłości. |
+| Bez daty | `undated` | Element, którego wszystkie źródła daty są podejrzane. Trafia na koniec osi czasu. |
+| Wymiary | `pixelArea` | Szerokość × wysokość w pikselach. Podstawa sortowania „Wymiary”. |
+| Rzeczywisty format | `detectedFormat` | Format rozpoznany z zawartości pliku, a nie z rozszerzenia. |
+| Źródło | `sourceApp` | Aplikacja, która utworzyła plik, albo była na ekranie podczas zrzutu. |
+| Miniatura | `Thumbnail` | Pomniejszony obraz elementu w siatce. |
+| ThumbHash | `thumbHash` | Około 25-bajtowy rozmyty podgląd, wyświetlany przed załadowaniem miniatury. |
+| Skrót | `contentHash` | SHA-256 zawartości pliku. Służy do duplikatów i weryfikacji transferu. |
+| Hash percepcyjny | `perceptualHash` | Odcisk wyglądu obrazu, używany do wykrywania podobnych zdjęć. |
+
+## Nawigacja i ekrany
+
+| Nazwa w UI / dokumentach | Nazwa w kodzie | Znaczenie |
+|---|---|---|
+| Zdjęcia | `PhotosTab` | Zakładka startowa: siatka wszystkich elementów. |
+| Albumy | `AlbumsTab` | Zakładka z kolekcjami i siatką okładek albumów. |
+| Siatka | `MediaGrid` | Układ kafelków z elementami. |
+| Kafelek | `Tile` | Pojedyncza miniatura w siatce. |
+| Wstęga | `PhotosTimeline` | Ciągła oś czasu zakładki Zdjęcia. |
+| Nagłówek dnia / miesiąca | `DateHeader.DAY` / `DateHeader.MONTH` | Lekki podpis grupy na wstędze: dni przy 4 kolumnach, miesiące przy 8 i 12. |
+| Gęstość siatki | `GridDensity` (`COLS_4`, `COLS_8`, `COLS_12`) | Liczba kolumn siatki elementów. |
+| Znaczek | `TileBadge` | Mała ikona w rogu kafelka (typ, ulubione, na PC). |
+| Tryb zaznaczania | `SelectionMode` | Stan siatki, w którym kafelki się zaznacza zamiast otwierać. |
+| Przeglądarka | `Viewer` | Pełnoekranowy podgląd elementu. |
+| Interfejs przeglądarki | `ViewerChrome.VISIBLE` | Stan z nagłówkiem i dolnym paskiem. |
+| Tryb immersyjny | `ViewerChrome.HIDDEN` | Stan z samym elementem, bez interfejsu i pasków systemowych. |
+| Opcje | `ViewerOptionsSheet` | Arkusz z dodatkowymi akcjami przeglądarki. |
+| Pasek klatek | `Filmstrip` | Rząd klatek filmu nad dolnym paskiem przeglądarki. |
+| Znacznik pozycji | `Playhead` | Pionowy wskaźnik bieżącej pozycji na pasku klatek. |
+| Ikonka dźwięku | `AudioIndicator` (`MUTED`, `ON`, `NO_TRACK`) | Stan dźwięku filmu widoczny przed odtworzeniem. |
+| Szczegóły | `DetailsPanel` | Pełne informacje o elemencie. |
+| Znak wodny | `Watermark`, `WatermarkPreset` | Napis nakładany na kopię zdjęcia. |
+| Motyw | `ThemeMode` (`LIGHT`, `DARK`, `SYSTEM`) | Jasny (domyślny), Ciemny, Systemowy. |
+| Okno ciemni | `DarkroomStatusCard` | Ciemna karta stanu w Centrum Ciemni, taka sama w obu motywach. |
+| Ekran pierwszego uruchomienia | `OnboardingScreen` | Uprawnienia i ustawienia MIUI przy pierwszym starcie. |
+| Które foldery są twoje? | `ClaimFoldersStep` | Krok pierwszego uruchomienia do hurtowego oznaczenia folderów jako własnych. |
+
+## Albumy i foldery
+
+| Nazwa w UI / dokumentach | Nazwa w kodzie | Znaczenie |
+|---|---|---|
+| Folder | `Folder` | Fizyczny katalog na dysku telefonu. |
+| Album | `Album` (`albumId`) | Folder widziany w Kliszy. Identyfikowany stałym ID; ścieżka jest tylko atrybutem. |
+| Kolekcja | `Collection` | Zbiór, który nie jest pojedynczym folderem: Ulubione, Filmy, Zrzuty ekranu, Kosz, Prywatne. |
+| Kolekcja wirtualna | `VirtualCollection` | Kolekcja bez własnego folderu docelowego (Filmy, Zrzuty ekranu). Nie może być celem przeniesienia. |
+| Ulubione | `isFavorite` | Znacznik elementu, nie folder. |
+| Klasa folderu | `FolderClass` | `SYSTEM` (Systemowy), `APP` (Aplikacji), `OWN` (Własny), `UNKNOWN` (Nieznany). |
+| Oznacz jako mój folder | `claimFolder()` | Przeniesienie folderu z klasy `UNKNOWN` do `OWN`. |
+| Okładka | `Cover` | Element wybrany jako obraz albumu. |
+| Ukryty w Kliszy | `HideScope.APP` | Ukrycie zapisane w bazie Kliszy. |
+| Ukryty w systemie | `HideScope.SYSTEM` | Ukrycie plikiem `.nomedia`, działające we wszystkich aplikacjach. |
+| Reguła ukrywania | `HideRule` (`BY_FOLDER`, `BY_APP`) | Ukrycie pojedynczego folderu albo wszystkiego od danej aplikacji. |
+| Ukryte foldery | `HiddenFoldersScreen` | Ekran w ustawieniach z listą ukryć i ich przywracaniem. |
+| Sugestia ukrycia | `CacheFolderSuggestion` | Karta proponująca ukrycie folderów wyglądających na pamięć podręczną aplikacji. |
+| Dodaj do albumu | `AddToAlbumSheet` | Arkusz wyboru albumu docelowego. |
+| Ostatnio używane | `RecentTargets` | Albumy ostatnio wybierane jako cel dodawania. |
+| Prywatne | `PrivateAlbum` | Album ukryty przed resztą Kliszy, otwierany odciskiem palca. |
+| Album archiwizowany | `Album.archiveToCiemnia` | Album objęty kopią zapasową w Ciemni. |
+| Zachowanie przy nowych plikach | `NewItemsPolicy` (`NONE`, `REMIND`, `AUTO`) | Brak / Przypominaj / Wysyłaj automatycznie. |
+| Archiwizuj album | `ArchiveFlow` | Prowadzony przepływ: sprzątanie → wysyłka brakujących → zwolnienie miejsca. |
+
+## Kosz
+
+| Nazwa w UI / dokumentach | Nazwa w kodzie | Znaczenie |
+|---|---|---|
+| Kosz | `Trash` | Własny folder `/.Klisza/Kosz/` z plikiem `.nomedia`. |
+| Retencja | `trashRetention` | Liczba dni do trwałego usunięcia elementu z kosza. |
+| Manifest kosza | `trash-manifest.json` | Kopia metadanych kosza obok plików, do odtworzenia stanu po reinstalacji. |
+| Wygasanie wstrzymane | `isExpiryHeld` | Element czeka na wysyłkę do Ciemni i nie zostanie trwale usunięty. |
+| Przywróć | `restore()` | Powrót elementu na oryginalną ścieżkę. |
+| Opróżnij kosz | `emptyTrash()` | Trwałe usunięcie całej zawartości kosza. |
+
+## Sprzątacz i Statystyki
+
+| Nazwa w UI / dokumentach | Nazwa w kodzie | Znaczenie |
+|---|---|---|
+| Sprzątacz | `Cleaner` | Narzędzie podpowiadające, co można usunąć. |
+| Kategoria Sprzątacza | `CleanerCategory` | `EXACT_DUPLICATES`, `SIMILAR`, `UNOPENED_LARGE`, `OLD_SCREENSHOTS`, `DARK`, `BLURRY`, `TINY`, `LARGE_VIDEOS`. |
+| Duplikaty | `EXACT_DUPLICATES` | Pliki o identycznym skrócie. |
+| Podobne | `SIMILAR` | Pliki o zbliżonym hashu percepcyjnym. |
+| Do zachowania | `keeper` | Egzemplarz w grupie, który Sprzątacz proponuje zostawić. |
+| Ignoruj | `CleanerIgnore` | Element wykluczony z przyszłych sugestii. |
+| Statystyki | `Stats` | Ekran z liczbami, rekordami i podziałami galerii. |
+
+## Ciemnia i transfer
+
+| Nazwa w UI / dokumentach | Nazwa w kodzie | Znaczenie |
+|---|---|---|
+| Centrum Ciemni | `CiemniaHub` | Pełnoekranowy ekran transferów w Kliszy. |
+| Wskaźnik Ciemni | `CiemniaStatusIcon` | Ikona w górnym pasku: `CONNECTED`, `TRANSFERRING`, `UNREACHABLE`, `ERROR`. |
+| Paczka | `Batch` | Grupa elementów wysłana jedną akcją „Wyślij do Ciemni”. |
+| Kolejka | `TransferQueue` | Trwała lista paczek czekających na wysyłkę. |
+| Tryb kolejki | `QueueMode` (`IMMEDIATE`, `MANUAL`) | „Wysyłaj od razu” / „Zbieraj i wyślij ręcznie”. |
+| Stan transferu | `TransferState` | `QUEUED` W kolejce, `SENDING` Wysyłanie, `VERIFYING` Weryfikacja, `RECEIVED` Odebrano, `FAILED` Błąd, `CANCELLED` Anulowano. |
+| Potwierdzenie odbioru | `Receipt` | Komunikat Ciemni: plik jest pod ostateczną nazwą i ma zgodny skrót. |
+| Na PC | `isOnPc` | Element ma potwierdzenie odbioru. |
+| Wyślij brakujące | `sendMissing()` | Wysyłka tylko elementów bez potwierdzenia odbioru. |
+| Usuń po potwierdzeniu odbioru | `DeleteAfterReceipt` | Usunięcie do kosza od razu, trwałe dopiero po odbiorze. Ten sam mechanizm obsługuje „Wyślij i zwolnij miejsce”. |
+| Koordynator usuwania | `DeleteCoordinator` | Jedyna droga usuwania elementów w Kliszy. |
+| Poziom ostrzeżeń | `DeleteWarningLevel` (`OFF`, `ARCHIVED_ONLY`, `ALL`) | Wyłączony / Tylko albumy archiwizowane / Wszystko. |
+| Parowanie | `Pairing` | Jednorazowe powiązanie Kliszy z Ciemnią kodem QR. |
+| Sparowane urządzenie | `PairedDevice` | Druga strona zapamiętana po parowaniu. |
+| Przypięty certyfikat | `pinnedCertFingerprint` | Odcisk certyfikatu Ciemni zapisany przy parowaniu. |
+| Identyfikator Ciemni | `ciemniaId` | Pierwsze 16 znaków szesnastkowych odcisku certyfikatu Ciemni. |
+| Kod parowania | `pairingToken` | Jednorazowy token w kodzie QR, ważny 5 minut. |
+| Token urządzenia | `deviceToken` | Stały sekret Kliszy wydany przy parowaniu, wysyłany z każdym żądaniem. |
+| Wersja protokołu | `protocolVersion` | Liczba całkowita z `docs/PROTOCOL.md`, wymieniana przy każdym połączeniu. |
+| Katalog roboczy | `.ciemnia/tmp` | Ukryty katalog w folderze zapisu na pliki `.part` w trakcie odbioru. |
+| Testuj połączenie | `Diagnostics` | Łańcuch kontroli od Wi-Fi do testu przepustowości. |
+| Dziennik zdarzeń | `EventLog` | Ostatnie zdarzenia transferu, z przyciskiem „Kopiuj dziennik”. |
+| Zasobnik | `tray` | Ikona Ciemni w obszarze powiadomień Windows. |
+| Odbieranie | `receiving` | Włączone: port otwarty, Ciemnia ogłasza się w sieci. Wyłączone: ani jedno, ani drugie. |
+| Folder zapisu | `save_root` | Katalog na PC, do którego trafiają odebrane pliki. |
+| Układ podfolderów | `SubfolderLayout` | `None` Brak, `YearMonth` Rok\Miesiąc, `YearMonthDay` Rok\Miesiąc\Dzień, `ByAlbum` Według albumu. |
+| Przypisanie folderów | `album_folder_map` | Trwałe powiązanie `albumId` z podfolderem na PC. |
+| Strażnik plików | `file_guard` | Kontrola typu, zawartości i nazwy każdego odbieranego pliku. |
+| Lista dozwolonych typów | `ALLOWED_TYPES` | Jedyne formaty, które Ciemnia przyjmuje. |
+| Dziennik odbiorów | `receipt_log` | Skróty i ścieżki odebranych plików, do deduplikacji i sprawdzania obecności. |
+| Uruchamiaj razem z Windowsem | `autostart` | Wpis w kluczu autostartu bieżącego użytkownika. |
+
+## Stałe etykiety UI
+
+Te napisy mają brzmieć dokładnie tak w każdym miejscu interfejsu.
+
+| Etykieta | Gdzie |
+|---|---|
+| Wyślij do Ciemni | Dolny pasek przeglądarki, pasek akcji zaznaczania |
+| Dodaj do albumu | Opcje przeglądarki, pasek akcji zaznaczania |
+| Przenieś · Kopiuj · Anuluj | Okienko po wyborze albumu docelowego |
+| Cofnij | Pasek po operacjach na plikach |
+| Usuń po potwierdzeniu odbioru | Ostrzeżenie przed usunięciem niewysłanych |
+| Usuń tylko te, które już dotarły | Ostrzeżenie przed usunięciem niewysłanych (grupa) |
+| Usuń wszystko mimo to | Ostrzeżenie przed usunięciem niewysłanych |
+| Pomiń prywatne · Wyślij mimo to | Ostrzeżenie przy wysyłce elementów z Prywatnych |
+| Oznacz jako mój folder | Menu albumu klasy Nieznany |
+| Ukryj zamiast usuwać | Ostrzeżenie przy usuwaniu albumu klasy Aplikacji |
+| Testuj połączenie | Centrum Ciemni |
+| Wyślij brakujące | Menu albumu archiwizowanego |
+| Archiwizuj album | Menu albumu |
+| Pokaż w siatce | Statystyki, Sprzątacz |
+| Kopiuj dziennik | Centrum Ciemni |

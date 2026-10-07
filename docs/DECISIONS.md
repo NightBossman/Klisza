@@ -1,0 +1,1001 @@
+# Decyzje projektu Klisza / Ciemnia
+
+Rejestr decyzji projektu. Specyfikacje odwołują się do numerów `D-NNN` zamiast powtarzać uzasadnienia.
+Pojęcia według `docs/SLOWNIK.md`.
+
+## Zasady prowadzenia
+
+- Plik jest dopisywany, nie przepisywany. Nowe decyzje trafiają na koniec sekcji „Dziennik decyzji pętli 1” z kolejnym numerem.
+- Decyzji się nie usuwa. Zastąpiona dostaje dopisek `ZASTĄPIONA przez D-NNN`, a nowa wskazuje, którą zastępuje.
+- Decyzje D-001 do D-110 zapadły podczas planowania (2026-10-04) i są **decyzjami właściciela**. Agent ich nie zmienia. Gdy któraś okaże się niewykonalna, agent zapisuje odstępstwo w `STATUS.md`, decyzję zastępczą w dzienniku i pracuje dalej.
+- Każdy wpis agenta podaje etap, w którym zapadł, np. `(etap C3)`.
+
+Format wpisu:
+
+```
+### D-NNN · Tytuł
+- **Decyzja:** co postanowiono.
+- **Dlaczego:** najważniejszy powód.
+```
+
+---
+
+## 1. Projekt i proces
+
+### D-001 · Nazwy i rola komponentów
+- **Decyzja:** Aplikacja na Androida to **Klisza**, komponent Windows to **Ciemnia**. Ciemnia nie ma funkcji przeglądania plików ani celu bez sparowanej Kliszy. Jej jedyny interfejs to ikona w zasobniku i okno parowania.
+- **Dlaczego:** Ciemnia działa w tle stale, więc dostaje wyłącznie to, co niezbędne do odbioru plików.
+
+### D-002 · Dystrybucja poza Sklepem Play i stała tożsamość
+- **Decyzja:** Klisza nie trafia do Sklepu Play. Nazwa pakietu `pl.nightbosman.klisza` i klucz podpisujący są ustalone przy pierwszym buildzie i nigdy się nie zmieniają. Keystore i hasła są poza repozytorium (menedżer haseł właściciela + GitHub Secrets).
+- **Dlaczego:** Weryfikacja deweloperów Google wiąże rejestrację aplikacji z nazwą pakietu i kluczem; w Polsce obowiązek ma wejść w 2027 r. Utrata klucza oznacza brak aktualizacji bez odinstalowania i utraty danych Kliszy. Ścieżki instalacji na przyszłość: konto dla hobbystów (do 20 urządzeń), ADB, zaawansowany tryb sideloadingu.
+
+### D-003 · Monorepo
+- **Decyzja:** Jedno repozytorium z katalogami `android/` (Klisza), `desktop/` (Ciemnia), `tools/` (mock-phone, mock-server, repo-guard, konwerter ikon), `docs/`, `assets/`. Szczegóły w `docs/struktura.md`.
+- **Dlaczego:** Wspólny kontrakt (`docs/PROTOCOL.md`) i wspólna wersja wymagają jednego miejsca.
+
+### D-004 · Kategorie i etapy
+- **Decyzja:** Praca dzieli się na kategorie tematyczne oznaczone literą, złożone z etapów oznaczonych numerem, np. `C3`. Kategorie pętli 1: A Fundament, P Protokół, B Indeks, C Przeglądanie, D Podgląd, E Albumy i organizacja, F Kosz, G Statystyki, H Sprzątacz, R Ciemnia, T Transfer, W Wydania. Kolejność i zależności określa `docs/plans/LOOP-1.md`.
+- **Dlaczego:** Etap to mała, sprawdzalna jednostka, a kategoria grupuje etapy w całość widoczną dla użytkownika.
+
+### D-005 · Definicja ukończenia etapu
+- **Decyzja:** Etap jest ukończony, gdy: buduje się każdy komponent, którego dotyczy; testy przechodzą; strażnik repozytorium nie zgłasza naruszeń; jest commit z identyfikatorem etapu; `STATUS.md` jest zaktualizowany. Wpis w `CHANGELOG.md` powstaje przy ukończeniu całej kategorii.
+- **Dlaczego:** Jednoznaczne kryterium pozwala agentowi samodzielnie stwierdzić koniec pracy.
+
+### D-006 · Autonomia agenta
+- **Decyzja:** Gdy plan jest niejasny albo niewykonalny, agent podejmuje rozsądną decyzję, zapisuje ją w dzienniku decyzji, wpisuje odstępstwo do `STATUS.md` i pracuje dalej. Nie zatrzymuje się, by pytać.
+- **Dlaczego:** Właściciel nie rozwiązuje problemów agenta w trakcie pracy; przegląda wyniki.
+
+### D-007 · Pętle
+- **Decyzja:** Każda pętla ma plik `docs/plans/LOOP-N.md`. Aktywna pętla jest wskazana w `STATUS.md`. Przy sprzeczności nowszy plan wygrywa nad starszym, a agent zapisuje to w dzienniku z odwołaniem do obu. Pętla może rozszerzać istniejące kategorie (kontynuując numerację etapów) albo dodawać nowe litery. Zamknięcie pętli podnosi wersję minor.
+- **Dlaczego:** Właściciel dodaje kolejne pętle po okresie używania; historia musi czytać się płynnie.
+
+### D-008 · Wersjonowanie
+- **Decyzja:** SemVer, jedna wspólna wersja dla Kliszy i Ciemni. Pętla 1 to wersje `0.x.y`: minor rośnie po każdej ukończonej kategorii, patch przy poprawkach. `1.0.0` oznacza koniec pętli 1. `versionCode` Androida = `major × 10000 + minor × 100 + patch`. Wersja protokołu to osobna liczba całkowita w `docs/PROTOCOL.md`.
+- **Dlaczego:** Jedno wydanie zawiera parę komponentów, które na pewno ze sobą współpracują. Android odrzuca aktualizację z niższym `versionCode`.
+
+### D-009 · Changelog
+- **Decyzja:** `CHANGELOG.md` w formacie Keep a Changelog z sekcjami Dodano / Zmieniono / Naprawiono / Usunięto. Wpisy powstają przy ukończeniu kategorii, opisują wyłącznie zmiany widoczne dla użytkownika, po jednej linii w czasie przeszłym, najwyżej około 15 na wersję. Zakazane: refaktoryzacje, zmiany CI, opisy trudności, znane problemy, plany.
+- **Dlaczego:** Changelog ma być czytelną historią produktu, a nie miejscem na skargi. Problemy mają swoje miejsce w `STATUS.md`.
+
+### D-010 · STATUS.md
+- **Decyzja:** Najwyżej 60 linii. Plik jest przepisywany, nie dopisywany. Sekcje: wersja i aktywna pętla, bieżący etap, postęp kategorii, ostatnie etapy (najwyżej 8), następne, przekazanie między sesjami (najwyżej 6 linii, czyszczone po ukończeniu etapu), zadania właściciela (najwyżej 5), pomiary (najwyżej 6 linii), znane odstępstwa (najwyżej 8), dług techniczny (najwyżej 5). Najstarsze wpisy wypadają; ich historia jest w git logu i changelogu.
+- **Dlaczego:** Ma dawać obraz sytuacji w minutę. Każda sesja agenta zaczyna się bez pamięci, więc przekazanie jest jedynym mostem między sesjami w połowie etapu.
+
+### D-011 · Komentarze w kodzie
+- **Decyzja:** Najwyżej 3 linie na blok komentarza, łącznie z KDoc i rustdoc. Komentarz wyjaśnia „dlaczego”, nie „co”. Zakazane: zakomentowany kod oraz kroniki zmian w rodzaju „zmienione w etapie C3, bo…”.
+- **Dlaczego:** Historia należy do Gita, a kod ma pozostać czytelny.
+
+### D-012 · Strażnik repozytorium
+- **Decyzja:** Narzędzie `tools/repo-guard` w Rust sprawdza: bloki komentarzy w plikach `.kt`, `.kts` i `.rs` (najwyżej 3 linie), długość `STATUS.md` (najwyżej 60 linii), brak plików z sekretami (`*.jks`, `*.keystore`, `keystore.properties` i podobnych). Działa w CI i jako hook przed commitem. Naruszenie oznacza czerwony build.
+- **Dlaczego:** Reguły zapisane tylko w dokumentach agent z czasem pomija; czerwonego builda nie pominie.
+
+### D-013 · Git
+- **Decyzja:** Git od pierwszego commita. Pierwszy commit zawiera `.gitignore` i dokumenty, zanim powstanie kod. Commity w konwencji Conventional Commits z etapem w zakresie, np. `feat(C3): pinch zoom 4/8/12 columns`. Jedna gałąź `main`, bez pull requestów. Tagi `vX.Y.Z` przy wydaniach.
+- **Dlaczego:** Plik dodany do repo przed `.gitignore` zostaje w historii na zawsze.
+
+### D-014 · Języki
+- **Decyzja:** Dokumenty po polsku. Identyfikatory w kodzie, komentarze i commity po angielsku. Interfejs po polsku. Odpowiedniki pojęć według `docs/SLOWNIK.md`.
+- **Dlaczego:** Dokumenty czyta właściciel; kod i narzędzia najlepiej działają po angielsku.
+
+### D-015 · Backlog
+- **Decyzja:** Katalog `docs/backlog/` zawiera notatki właściciela. Agent może go czytać, ale nigdy nie realizuje niczego, co się w nim znajduje.
+- **Dlaczego:** Pomysły na przyszłe pętle nie mogą przeniknąć do bieżącej pracy.
+
+### D-016 · Wydania
+- **Decyzja:** GitHub Actions na tagu `v*` buduje podpisany APK release i `ciemnia.exe` i dołącza oba do GitHub Release. Keystore pochodzi z Secrets (base64). Aktualizacje Kliszy na telefonie przez Obtainium. `README.md` agent pisze w kategorii W na podstawie gotowej implementacji: instalacja, ustawienia MIUI, ADB na Xiaomi, zapora Windows, SmartScreen, parowanie, migracja z Galerii MIUI. W kategorii A powstaje jego wersja początkowa (opis, status prac, struktura, dokumentacja), a pełna wersja według D-104 w kategorii W. Opis każdego wydania na GitHubie to sekcja `CHANGELOG.md` dla tej wersji. Każda ukończona kategoria pętli 1 kończy się wydaniem `0.x` oznaczonym jako pre-release, żeby właściciel mógł odbierać postępy na telefonie.
+- **Dlaczego:** README ma opisywać to, co faktycznie działa, a nie plan.
+
+### D-017 · Kody błędów a identyfikatory etapów
+- **Decyzja:** Kody błędów w dokumentach i kodzie zapisuje się z prefiksem `E-` (np. `E-N4`, `E-C2`). W interfejsie wyświetlane są bez prefiksu („N4”). Identyfikatory etapów zawsze bez prefiksu (`C3`). Identyfikatory wymagań w specyfikacjach mają prefiks dokumentu i obszar: `KL-KOSZ-4` (Klisza), `CI-STRAZ-2` (Ciemnia), `PR-TRANSFER-3` (protokół).
+- **Dlaczego:** Litery A, C i F występują zarówno jako kategorie, jak i prefiksy błędów, więc „C3” byłoby niejednoznaczne.
+
+---
+
+## 2. Android: platforma
+
+### D-018 · Stos technologiczny
+- **Decyzja:** Kotlin, Jetpack Compose, Material 3 z M3 Expressive. Dozwolone są API eksperymentalne i biblioteki w wersjach alpha. Ich użycie agent odnotowuje w dzienniku decyzji.
+- **Dlaczego:** M3 Expressive pojawia się najpierw w Compose; aplikacja jest tylko dla właściciela, więc ryzyko zmian API jest akceptowalne.
+
+### D-019 · Urządzenie referencyjne i wersje SDK
+- **Decyzja:** POCO X3 Pro (Snapdragon 860), Android 13, MIUI 14, ekran IPS LCD 6,67" 1080×2400, 120 Hz, około 393 dp szerokości. `minSdk 33`, `targetSdk` i `compileSdk 37`.
+- **Dlaczego:** To jedyne docelowe urządzenie. Płynność na nim jest kryterium akceptacji.
+
+### D-020 · Biblioteki
+- **Decyzja:** Coil 3 (z obsługą klatek wideo), Media3 ExoPlayer, Telephoto (zoom z sub-samplingiem), Room, DataStore, WorkManager, coroutines i Flow. Baseline Profiles i R8 w trybie pełnym. Zamiana biblioteki jest dozwolona z uzasadnieniem w dzienniku.
+- **Dlaczego:** Sprawdzone rozwiązania dla wydajnej galerii w Compose.
+
+### D-021 · Ograniczenia Androida 13
+- **Decyzja:**
+  - Ultra HDR wyświetlany jako zwykły obraz SDR.
+  - Transfer w tle przez WorkManager z długim zadaniem w usłudze pierwszoplanowej typu `dataSync`, bo zadania transferu inicjowane przez użytkownika wymagają API 34.
+  - Animacje predictive back nie są kryterium akceptacji.
+  - `ACCESS_LOCAL_NETWORK` obsługiwane warunkowo, tylko na API 37 i nowszych.
+  - AV1 dekodowany programowo; 4K AV1 może się przycinać.
+  - Ekran jest LCD, więc czarne tło przeglądarki nie jest uzasadniane oszczędnością energii.
+- **Dlaczego:** Funkcje z nowszych wersji Androida nie mogą być wymaganiem na urządzeniu referencyjnym.
+
+### D-022 · MIUI
+- **Decyzja:**
+  - Każde zadanie w tle ma ścieżkę nadrabiania przy otwarciu aplikacji: kosz, kolejka, indeks.
+  - Ekran pierwszego uruchomienia prowadzi do ustawień MIUI: Autostart, bateria „Bez ograniczeń”, powiadomienia wyskakujące.
+  - Klisza prosi system o odświeżanie 120 Hz.
+  - Domyślna paleta jest własna (bursztyn z ikony). Kolory z tapety to opcja, jeśli system je udostępnia.
+  - README opisuje opcje ADB na Xiaomi: „Instaluj przez USB” oraz „Debugowanie USB (ustawienia zabezpieczeń)”. Obie wymagają konta Mi.
+- **Dlaczego:** MIUI agresywnie zabija aplikacje w tle i działa inaczej niż czysty Android.
+
+### D-023 · Uprawnienia
+- **Decyzja:**
+  - `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`: odczyt mediów.
+  - `MANAGE_MEDIA`: operacje bez systemowych okienek potwierdzeń.
+  - `MANAGE_EXTERNAL_STORAGE`: kosz, Prywatne, `.nomedia`, zmiana nazw folderów.
+  - `ACCESS_MEDIA_LOCATION`: współrzędne GPS w EXIF.
+  - `QUERY_ALL_PACKAGES`: nazwy i ikony aplikacji źródłowych.
+  - `POST_NOTIFICATIONS`: prośba w kontekście, przy pierwszej potrzebie powiadomienia.
+  - `CAMERA`: tylko do skanowania kodu QR przy parowaniu, prośba w kontekście.
+  - `USE_BIOMETRIC`: album Prywatne.
+  - `INTERNET`, `ACCESS_NETWORK_STATE`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`: transfer.
+  - `CHANGE_WIFI_MULTICAST_STATE`: jeśli wymaga tego wybrana implementacja wykrywania.
+  - `ACCESS_LOCAL_NETWORK`: tylko na API 37 i nowszych.
+- **Dlaczego:** Aplikacja poza Sklepem Play może korzystać z uprawnień, które w sklepie wymagałyby uzasadnienia, a eliminują one całą klasę problemów.
+
+### D-024 · Domyślna galeria i edge-to-edge
+- **Decyzja:** Klisza obsługuje intencje `ACTION_VIEW` dla `image/*` i `video/*`. Interfejs jest edge-to-edge. Znane ograniczenie: miniatura w aplikacji aparatu MIUI może nadal otwierać Galerię MIUI.
+- **Dlaczego:** Pliki otwierane z innych aplikacji mają trafiać do Kliszy.
+
+---
+
+## 3. Indeks i dane
+
+### D-025 · MediaStore jako źródło prawdy
+- **Decyzja:** MediaStore jest jedynym źródłem prawdy o plikach. Room przechowuje kopię roboczą i własne metadane (ulubione, ukrycia, okładki, sortowania, stany transferu, otwarcia). Synchronizacja jest przyrostowa: generacje MediaStore plus obserwator zmian, bez pełnych skanów przy starcie. Liczniki i okładki aktualizują się na żywo, także przy otwartych arkuszach.
+- **Dlaczego:** Pełne skany i nieaktualny indeks to główne źródło błędów galerii.
+
+### D-026 · Polityka dat
+- **Decyzja:**
+  - Źródła daty w kolejności:
+    1. EXIF `DateTimeOriginal` (z przesunięciem strefy, jeśli jest),
+    2. MediaStore `DATE_TAKEN`,
+    3. data z nazwy pliku,
+    4. data modyfikacji pliku.
+  - Dla zrzutów ekranu znacznik UTC z MediaStore ma pierwszeństwo przed lokalnym czasem z nazwy, a milisekundy z nazwy rozstrzygają kolejność w obrębie sekundy.
+  - Podejrzane wartości (0, 1980-01-01, data z przyszłości) są odrzucane i używane jest następne źródło. Gdy wszystkie są podejrzane, element trafia do grupy „Bez daty” na końcu osi czasu.
+  - Ta sama polityka obowiązuje oś czasu, sortowanie i Statystyki.
+- **Dlaczego:** WhatsApp usuwa EXIF, a zrzuty ekranu go nie mają. Czas lokalny bywa niejednoznaczny przy zmianie czasu: 25.10.2026 godzina 2:00–3:00 wystąpi dwa razy.
+
+### D-027 · Wymiary
+- **Decyzja:** Sortowanie i rekordy według pola w pikselach (szerokość × wysokość), przy remisie decyduje szerokość. Gdy MediaStore podaje 0×0, indeksator odczytuje sam nagłówek pliku i zapisuje wynik w Room. Wyświetlane wymiary uwzględniają orientację EXIF i rotację wideo.
+- **Dlaczego:** Pole w pikselach nie zależy od obrotu, a MediaStore bywa niekompletny.
+
+### D-028 · Rzeczywisty format
+- **Decyzja:** Format jest rozpoznawany z zawartości pliku (sygnatury) i to on jest pokazywany w Szczegółach i na znaczkach, a nie rozszerzenie.
+- **Dlaczego:** Pliki WebP zapisywane z przeglądarki jako `.jpg` są częste. Dekodery Androida i tak rozpoznają format po zawartości.
+
+### D-029 · Obsługiwane formaty
+- **Decyzja:**
+  - Obrazy natywnie: JPEG, PNG, WebP (statyczny i animowany), GIF, BMP, HEIC/HEIF, AVIF.
+  - Zdjęcia ruchome (format Google i warianty producentów, jeśli są rozpoznawalne): odtwarzanie po przytrzymaniu.
+  - Wideo: MP4, MOV, 3GP, MKV, WebM; kodeki według możliwości sprzętu (H.264, H.265, VP9; AV1 programowo).
+  - Opcjonalnie, jeśli istnieje lekki dekoder: DNG/RAW (wbudowany podgląd), TIFF, JPEG XL. Decyzję agent zapisuje w dzienniku.
+- **Dlaczego:** W galerii zawsze może pojawić się nietypowy format.
+
+### D-030 · Źródło pliku
+- **Decyzja:**
+  - Zrzuty MIUI parsowane według wzorca `Screenshot_RRRR-MM-DD-GG-MM-SS-mmm_<pakiet>.<rozszerzenie>`. Nazwa pakietu musi mieć co najmniej dwa segmenty, każdy zaczynający się od litery. Gdy wzorzec nie pasuje, podpis to „Zrzut ekranu” bez źródła.
+  - Pozostałe pliki: `OWNER_PACKAGE_NAME` z MediaStore.
+  - Etykieta i ikona aplikacji pochodzą z menedżera pakietów i są zapisywane w indeksie przy indeksowaniu, więc przetrwają odinstalowanie aplikacji.
+  - Tabela awaryjna znanych pakietów, np. `com.zhiliaoapp.musically` → TikTok, `com.facebook.katana` → Facebook, `com.facebook.orca` → Messenger.
+  - Pakiety specjalne: `com.miui.home` → „Ekran główny”, `com.android.systemui` → „Panel systemowy”, pakiet Kliszy → „Klisza”.
+  - Prawdziwa nazwa z urządzenia `Screenshot_2026-10-03-03-50-09-785_com.instagram.android.jpg` jest przypadkiem testowym. Każda kolejna nazwa od właściciela również staje się testem.
+- **Dlaczego:** Źródło w nagłówku przeglądarki to funkcja znana z Galerii MIUI.
+
+### D-031 · Album ze stałym identyfikatorem
+- **Decyzja:** Album w bazie ma stały wewnętrzny `albumId`, a ścieżka folderu jest tylko atrybutem. Wszystkie metadane albumu (okładka, ukrycie, sortowanie, archiwizacja, przypisanie folderu na PC) są powiązane z `albumId`.
+- **Dlaczego:** Zmiana nazwy folderu nie może gubić ustawień albumu ani rozszczepiać archiwum na PC.
+
+### D-032 · Klasy folderów
+- **Decyzja:** Każdy folder ma klasę, z której wynikają dozwolone operacje:
+
+| Klasa | Przykłady | Zmiana nazwy | Auto-usuwanie, gdy pusty | Usunięcie albumu | Cel „Dodaj do albumu” |
+|---|---|---|---|---|---|
+| `SYSTEM` | `DCIM/Camera`, `DCIM/Screenshots`, `DCIM/ScreenRecorder`, `Download` | nie | nie | tylko zawartość | tak |
+| `APP` | `Android/media/<pakiet>/…`, `Pictures/Instagram`, foldery gier | nie | nie | tylko zawartość, z ostrzeżeniem „Ukryj zamiast usuwać” | domyślnie ukryty |
+| `OWN` | utworzone w Kliszy, oznaczone przez właściciela | tak | tak | pełne | tak |
+| `UNKNOWN` | pozostałe, np. albumy z Galerii MIUI | po oznaczeniu | po oznaczeniu | pełne, z ostrzeżeniem | tak |
+
+  - Rozpoznawanie: `SYSTEM` to lista znanych ścieżek, w tym specyficznych dla MIUI. `APP` to wszystko pod `Android/media/<pakiet>` oraz foldery, których pliki utworzyła aplikacja inna niż galeria, menedżer plików czy Klisza. `OWN` to znacznik w bazie. `UNKNOWN` to reszta.
+  - „Oznacz jako mój folder” przenosi folder z `UNKNOWN` do `OWN`, po krótkim ostrzeżeniu. Oznaczenie da się cofnąć.
+- **Dlaczego:** Aparat, WhatsApp czy Instagram odtwarzają swoje foldery pod zaszytymi ścieżkami. Zmiana nazwy albo usunięcie takiego folderu rozszczepia albumy i psuje odwołania w innych aplikacjach.
+
+---
+
+## 4. Wydajność
+
+### D-033 · Miniatury
+- **Decyzja:**
+  - Dwupoziomowa pamięć podręczna miniatur: dysk i RAM.
+  - Rozmiar miniatur dopasowany do gęstości siatki: około 270 px przy 4 kolumnach, 135 px przy 8, 90 px przy 12.
+  - Bitmapy sprzętowe.
+  - ThumbHash liczony przy indeksowaniu jako zastępnik przed załadowaniem miniatury.
+  - Wstępne ładowanie kilku rzędów w kierunku przewijania i anulowanie żądań dla kafelków poza ekranem.
+  - Przy bardzo szybkim przewijaniu (suwak, gwałtowne szarpnięcie) ładowanie jest wstrzymane i widać tylko ThumbHash.
+  - Otwarcie przeglądarki startuje od miniatury już obecnej w pamięci; pełna rozdzielczość podmienia ją po zdekodowaniu. Sąsiednie elementy są ładowane wstępnie.
+  - Start aplikacji rysuje siatkę z indeksu Room, bez czekania na MediaStore.
+- **Dlaczego:** Miniatury to najczęstsze źródło widocznego laga w galeriach.
+
+### D-034 · Kryteria wydajności
+- **Decyzja:**
+  - Przewijanie siatki 10 000 elementów: mniej niż 1% klatek przekracza budżet 8,3 ms (120 Hz).
+  - Zimny start: pierwsza klatka siatki w czasie do 400 ms.
+  - Otwarcie przeglądarki: animacja przejścia startuje w następnej klatce po tapnięciu.
+  - Pomiary przez Macrobenchmark i JankStats, na urządzeniu referencyjnym podłączonym przez USB, wyłącznie na buildzie release. Agent uruchamia je sam.
+  - Jeśli któryś cel jest nieosiągalny, agent zapisuje odstępstwo ze zmierzoną wartością.
+- **Dlaczego:** „Płynnie” musi być mierzalne. Build debug Compose jest znacznie wolniejszy i nie nadaje się do oceny.
+
+---
+
+## 5. Interfejs
+
+### D-035 · Miniatura najpierw
+- **Decyzja:** Wszędzie, gdzie pojawia się element lub album, pierwszą formą prezentacji jest miniatura. Tekst jest podpisem albo widokiem alternatywnym, nigdy domyślnym. Dotyczy: albumów, arkusza „Dodaj do albumu”, Statystyk, Kosza, Sprzątacza, Centrum Ciemni, ostrzeżeń o niewysłanych elementach i sugestii ukrycia.
+- **Dlaczego:** To galeria. Operuje się na obrazach, a dopiero potem na spisach.
+
+### D-036 · Nawigacja
+- **Decyzja:**
+  - **Górny pasek:**
+    - zakładki **Zdjęcia** (lewa, startowa) i **Albumy** (prawa), przełączane także przesunięciem palca w bok;
+    - pasek chowa się przy przewijaniu w dół i wraca przy przewijaniu w górę;
+    - po prawej wskaźnik Ciemni, a za nim menu z pozycjami Sprzątacz, Statystyki, Ustawienia.
+  - **Zakładka Albumy** zaczyna się rzędem kolekcji: Ulubione, Filmy, Zrzuty ekranu, Kosz, Prywatne (z kłódką). Pod nim jest siatka okładek albumów w 2–3 kolumnach; widok listy, z miniaturami, jest opcją.
+  - Aparat jest na początku siatki albumów, albumy własne przed pozostałymi. Pozostałą kolejność określa `docs/DESIGN.md`.
+- **Dlaczego:** Dwa główne tryby właściciela to wszystkie zdjęcia i foldery. Narzędzia używane okazjonalnie nie zajmują głównego ekranu.
+
+### D-037 · Siatka i zoom
+- **Decyzja:**
+  - Gęstość siatki: 4, 8 albo 12 kolumn, przełączana szczypaniem z animowanym przeskokiem.
+  - Kafelek pod palcami zostaje pod palcami podczas zmiany gęstości.
+  - Domyślnie 4 kolumny (ustawienie). Jeden poziom obowiązuje wszystkie siatki elementów.
+  - Przy 12 kolumnach kafelek ma około 33 dp, poniżej zalecanych 48 dp dla celu dotyku. To jest świadomie akceptowane.
+- **Dlaczego:** Bez stałego punktu pod palcami każda zmiana gęstości gubi miejsce, w którym był użytkownik.
+
+### D-038 · Znaczki na kafelkach
+- **Decyzja:**
+  - **Prawy dolny róg: typ elementu.**
+    - Rozmiar zależy od gęstości: przy 4 kolumnach ikona i czas filmu, przy 8 sama ikona, przy 12 minimalny symbol.
+    - Domyślnie znaczek mają zdjęcia i filmy (wymóg właściciela).
+    - Ustawienie „oszczędne znaczki” usuwa znaczek ze zwykłych zdjęć.
+    - Typy specjalne (GIF i animacje, zdjęcia ruchome, HDR, RAW) mają znaczek zawsze.
+  - **Pozostałe rogi:** lewy dolny to ulubione (serce), lewy górny „na PC” (tylko przy potwierdzonym odbiorze), prawy górny to pole zaznaczenia w trybie zaznaczania.
+  - Pod znaczkami jest delikatny gradient dla czytelności.
+- **Dlaczego:** Typ ma być widoczny bez otwierania elementu.
+
+### D-039 · Sortowanie
+- **Decyzja:**
+  - **Klucze sortowania**, każdy rosnąco i malejąco:
+    - Data (według D-026),
+    - Nazwa: sortowanie naturalne (`IMG_2` przed `IMG_10`) z polską kolacją (`Ł` po `L`, a nie po `Z`),
+    - Rozmiar,
+    - Wymiary (według D-027),
+    - Długość (tylko filmy; elementy bez długości na końcu).
+  - Jest globalne sortowanie domyślne (Data malejąco), a każdy album może mieć własne, zapamiętane.
+  - Przy sortowaniu innym niż po dacie siatka nie ma nagłówków dni, a dymek szybkiego przewijania pokazuje klucz sortowania.
+- **Dlaczego:** Nagłówek dnia nad siatką posortowaną po rozmiarze nie ma sensu.
+
+### D-040 · Zaznaczanie
+- **Decyzja:** Działa wszędzie, gdzie są kafelki elementów.
+  - **Wejście i zakres:** przytrzymanie wchodzi w tryb zaznaczania, przeciąganie zaznacza zakres z autoprzewijaniem przy krawędzi, tapnięcie nagłówka dnia zaznacza cały dzień.
+  - **Licznik u góry:** „Zaznaczono N · rozmiar · M na PC”.
+  - **Pasek akcji:** Wyślij do Ciemni, Usuń, Dodaj do albumu, Ulubione, Udostępnij.
+  - **Wyjście:** gest wstecz kończy zaznaczanie.
+- **Dlaczego:** Przy wysyłce i porządkowaniu zaznaczanie zakresu to podstawowy gest.
+
+### D-041 · Przeglądarka
+- **Decyzja:**
+  - **Dwa stany:** z interfejsem (domyślny, ustawienie) i immersyjny. Tapnięcie przełącza stan.
+  - **Nagłówek z interfejsem:**
+    - linia 1: data i godzina, np. „Sobota, 12 maja 2026 · 14:30”;
+    - linia 2: źródło z ikoną aplikacji, np. „Zrzut ekranu · Instagram”, „Zapisane przez WhatsApp”, „Aparat”, „Pobrane · Chrome”.
+  - **Dolny pasek:** Wyślij do Ciemni, Ulubione, Usuń, Opcje.
+  - **Opcje:** Dodaj do albumu, Ustaw jako okładkę albumu, Ustaw jako tapetę, Szczegóły, Znak wodny, Udostępnij, Otwórz za pomocą, Zmień nazwę. Osobne „Kopiuj / Przenieś” jest zbędne, bo robi to „Dodaj do albumu”.
+  - **Tryb immersyjny:** chowa też paski systemowe.
+  - **Zachowanie:**
+    - tło czarne;
+    - przejście współdzielonego elementu od miniatury;
+    - przeciągnięcie w dół zamyka przeglądarkę;
+    - zoom podwójnym tapnięciem i szczypaniem.
+- **Dlaczego:** Przeglądarka ma być pełnym centrum akcji na elemencie, a przy tym dawać tryb samego zdjęcia.
+
+### D-042 · Wideo w przeglądarce
+- **Decyzja:**
+  - **Pasek klatek** (stan z interfejsem):
+    - leży nad dolnym paskiem, ma około 15 klatek generowanych przy pierwszym otwarciu i zapisywanych w pamięci podręcznej;
+    - na nim jest znacznik pozycji, a po bokach czasy;
+    - przeciąganie znacznika pokazuje w głównym oknie dokładną klatkę bez odtwarzania. Pasek używa klatek kluczowych, a podgląd po puszczeniu palca dociąga klatkę dokładną;
+    - lekka haptyka przy każdej pełnej sekundzie;
+    - w trybie immersyjnym pasek jest ukryty.
+  - **Ikonka dźwięku** w dolnym rogu filmu, widoczna przed odtworzeniem, w trzech stanach: wyciszony, dźwięk włączony, brak ścieżki audio (wyszarzona, nieklikalna).
+    - Wybór wyciszenia jest pamiętany globalnie.
+    - Przy zerowej głośności multimediów pojawia się podpowiedź.
+  - **Odtwarzanie:**
+    - zapętlanie filmów do 30 s;
+    - zmiana prędkości;
+    - pamięć pozycji odtwarzania.
+- **Dlaczego:** Klipy właściciela są krótkie (do 5 min), więc pasek klatek pozwala zobaczyć film bez odtwarzania, np. czarne początki.
+
+### D-043 · Szczegóły
+- **Decyzja:** Panel Szczegółów pokazuje:
+  - rzeczywisty format, rozdzielczość, rozmiar, pełną ścieżkę;
+  - daty z każdego źródła osobno, a różnice są widoczne;
+  - aparat, obiektyw, ISO, przysłonę, czas naświetlania, ogniskową, GPS;
+  - aplikację źródłową;
+  - przestrzeń barw i HDR;
+  - stan „na PC”.
+- **Dlaczego:** Pełna informacja w jednym miejscu, bez zgadywania, skąd plik pochodzi.
+
+### D-044 · Tapeta
+- **Decyzja:** „Ustaw jako tapetę” otwiera systemowe okno „Ustaw jako” z kadrowaniem i wyborem ekranu.
+- **Dlaczego:** Zero własnego kodu kadrowania, zachowanie zgodne z systemem.
+
+### D-045 · Znak wodny
+- **Decyzja:**
+  - **Wynik:**
+    - zawsze kopia `<nazwa>_wm.<rozszerzenie>` obok oryginału, nigdy nadpisanie;
+    - EXIF kopiowany do kopii, ze znacznikiem orientacji ustawionym na „normalna”;
+    - format wyjściowy: JPEG dla zdjęć stratnych, PNG dla PNG, pozostałe według decyzji agenta.
+  - **Wygląd:**
+    - rozmiar napisu jako procent krótszego boku zdjęcia;
+    - pozycja z siatki 3×3 plus przeciąganie palcem;
+    - przezroczystość;
+    - kolor z automatycznym kontrastem (jasny z cieniem albo ciemny);
+    - tryb kafelkowy, czyli napis powtarzany ukośnie.
+  - **Obsługa:** zapisywane presety, praca na całym zaznaczeniu, podgląd na żywo.
+- **Dlaczego:**
+  - Bez EXIF kopia trafiłaby na górę osi czasu jako „zrobiona dziś”.
+  - Bez zerowania orientacji obróciłaby się dwa razy, bo obraz jest zapisywany już obrócony.
+  - Rozmiar względny daje ten sam wygląd na zrzucie 1080p i na zdjęciu 50 MP.
+
+### D-046 · Ikony interfejsu: Lucide
+- **Decyzja:**
+  - **Źródło:** ikony Lucide kopiowane jako SVG z oficjalnego repozytorium w przypiętej wersji i konwertowane do `ImageVector` skryptem w `tools/`. Bez zależności od społecznościowych portów.
+  - **Jedna rodzina ikon w całym interfejsie:** ikony Material są zakazane.
+  - **Grubość linii** określa `docs/DESIGN.md`.
+  - **Stany wybrane:** wypełnienie kształtu tam, gdzie wygląda dobrze (serce), w pozostałych miejscach kolor i tło.
+  - **Licencje:** ISC (Lucide) i MIT (Feather) w ekranie „O aplikacji”.
+  - **Wyjątki:**
+    - mała ikona powiadomień to monochromatyczna sylwetka znaku Kliszy;
+    - znak Ciemni w konwencji Lucide (`assets/icons/ui/ciemnia-glyph.svg`) jest używany we wskaźniku Ciemni i na przycisku „Wyślij do Ciemni”;
+    - menu zasobnika Ciemni jest bez ikon.
+- **Dlaczego:** Spójny styl, pełna kontrola nad wersją, brak ryzyka porzuconej zależności.
+
+### D-047 · Ikony aplikacji
+- **Decyzja:**
+  - **Kierunek „Pozytyw / Negatyw”:** wspólna geometria, czyli zaokrąglony kadr przecięty krzywą S (horyzont i nawiązanie do yin-yang) z okrągłym „słońcem”.
+    - Klisza: jasne, ciepłe tło (pomarańcz maski negatywu) i ciemny znak.
+    - Ciemnia: prawie czarne tło i znak świecący czerwono-bursztynowo (lampa ciemniowa).
+  - **Wzorcowe SVG** w `assets/icons/`. Agent generuje z nich:
+    - adaptacyjną ikonę Androida (108 dp, strefa bezpieczna 66 dp, warstwy przód, tło i monochromatyczna);
+    - `.ico` z rozmiarami 16, 20, 24, 32, 48, 64 i 256;
+    - ikony zasobnika 16 px (skalowane DPI) w wariantach jasny/ciemny pasek × bezczynna, odbiera, wstrzymana, niesparowana, błąd.
+- **Dlaczego:** Para ikon ma być rozpoznawalnie podobna i jednocześnie odwrócona jak pozytyw i negatyw tego samego obrazu.
+
+### D-048 · Ustawienia Kliszy
+- **Decyzja:** Ustawienia obejmują:
+  - **Wygląd:**
+    - motyw (D-108),
+    - domyślna gęstość siatki,
+    - stan startowy przeglądarki,
+    - domyślne sortowanie,
+    - oszczędne znaczki,
+    - kolory z tapety.
+  - **Widoczność:**
+    - Pokaż ukryte,
+    - ukryte w Statystykach,
+    - filtr małych obrazków,
+    - ekran „Ukryte foldery”.
+  - **Operacje na plikach:**
+    - retencja kosza,
+    - domyślna akcja „Dodaj do albumu”,
+    - poziom ostrzeżeń przed usunięciem.
+  - **Sprzątacz:** progi kategorii.
+  - **Ciemnia:**
+    - tryb kolejki,
+    - ręczny adres Ciemni.
+  - **Powiadomienia:** kanały.
+  - **O aplikacji:** licencje.
+- **Dlaczego:** Zebranie w jednym miejscu wszystkiego, co w decyzjach oznaczono jako ustawienie.
+
+---
+
+## 6. Albumy i organizacja
+
+### D-049 · Arkusz „Dodaj do albumu”
+- **Decyzja:**
+  - **Nagłówek:** miniatury zaznaczenia w lekko rozsuniętym stosie z plakietką liczby, pod tytułem „N elementów · rozmiar”.
+  - **Pasek przewijany w bok:** „Nowy album”, a za nim ostatnio używane cele (5–8, według ostatniego użycia jako cel).
+  - **Sekcje siatki okładek:**
+    - **Kolekcje:** Ulubione działają jako znacznik, od razu, z paskiem „Cofnij” i bez pytania o przeniesienie. Aparat jest dostępny jako cel. Kolekcje wirtualne nie są celem.
+    - **Moje albumy:** foldery klasy `OWN`.
+    - **Pozostałe foldery:** klasa `UNKNOWN`. Klasa `APP` jest ukryta za przyciskiem „Pokaż wszystkie foldery”.
+  - **Pozostałe zasady:**
+    - bieżący album jest wyszarzony z dopiskiem „bieżący”;
+    - ukryte albumy nie są celem, chyba że włączono „Pokaż ukryte”;
+    - wyszukiwarka pojawia się dopiero przy ponad 20 albumach;
+    - nazwy albumów mają najwyżej 2 linie z wielokropkiem, pełną nazwę widać po przytrzymaniu.
+- **Dlaczego:** Struktura sprawdzona w Galerii MIUI, uzupełniona o zabezpieczenia, których tam brakuje.
+
+### D-050 · Przenieś lub kopiuj
+- **Decyzja:**
+  - **Okienko po wyborze celu:** „Dodać N elementów do „X”?” z przyciskami Przenieś · Kopiuj · Anuluj.
+    - Pokazuje, ile elementów już jest w celu i zostanie pominiętych.
+    - Przy kopiowaniu podaje dodatkowo zajmowane miejsce i blokuje opcję, gdy miejsca brakuje.
+  - **Po operacji:** pasek z akcjami „Cofnij” i „Przejdź do albumu”. Cofnięcie przeniesienia przenosi z powrotem, cofnięcie kopiowania usuwa kopie.
+  - **Ustawienie domyślnej akcji:** pytaj (domyślnie) / zawsze przenoś / zawsze kopiuj.
+- **Dlaczego:** Brak cofania boli dokładnie raz, za to dotkliwie.
+
+### D-051 · Nowy album
+- **Decyzja:** „Nowy album” prosi o nazwę, a potem używa bieżącego zaznaczenia albo otwiera wybór elementów. Nowe foldery powstają w `Pictures/<nazwa>` i dostają klasę `OWN`. Album bez zawartości istnieje tylko jako tymczasowy wpis w bazie, dopóki coś do niego nie trafi.
+- **Dlaczego:** W modelu MediaStore pusty folder jest dla galerii niewidoczny.
+
+### D-052 · Konflikty nazw plików
+- **Decyzja:** Plik o identycznym skrócie jest pomijany. Plik o tej samej nazwie i innej zawartości dostaje sufiks ` (2)`, ` (3)` itd. Dotyczy przenoszenia, kopiowania i przywracania z kosza.
+- **Dlaczego:** Żadna operacja nie nadpisuje istniejącego pliku.
+
+### D-053 · Automatyczne usuwanie pustych folderów
+- **Decyzja:**
+  - **Zakres:** tylko foldery klasy `OWN`.
+  - **„Pusty”** oznacza brak plików albo sam `.nomedia`. Folder zawierający jakikolwiek inny plik zostaje.
+  - **Wyzwalacze:** przeniesienie ostatniego elementu do kosza, przeniesienie go do innego albumu, trwałe usunięcie.
+  - **Przywrócenie z kosza** odtwarza folder, a ustawienia albumu wracają z bazy, która przechowuje je jeszcze przez pewien czas po zniknięciu folderu.
+- **Dlaczego:** Klisza nie decyduje o losie plików, których nie wyświetla, ani folderów, których nie utworzyła.
+
+### D-054 · Zmiana nazwy
+- **Decyzja:**
+  - **Foldery:** tylko klasa `OWN`, w tym oznaczone przez właściciela.
+    - Operacja: zmiana nazwy katalogu w systemie plików, aktualizacja wpisów MediaStore, aktualizacja ścieżki w bazie.
+    - Walidacja: konflikt z istniejącym folderem (komunikat, bez scalania), znaki zabronione w Windows i nazwy zarezerwowane (`CON`, `NUL`, `COM1` itd.), ostrzeżenie przy kropce na początku nazwy.
+  - **Pliki:** zmiana nazwy dozwolona, z tą samą walidacją i zachowaniem rozszerzenia. Dla plików w folderach klasy `APP` z ostrzeżeniem.
+- **Dlaczego:** Nazwa albumu może stać się nazwą folderu na PC (D-076). Folder z kropką na początku wiele narzędzi uznaje za ukryty.
+
+### D-055 · Usuwanie albumu
+- **Decyzja:**
+  - **Ostrzeżenie** podaje konkrety: liczbę elementów, rozmiar, retencję kosza, liczbę elementów niewysłanych do Ciemni.
+  - **Albumy `SYSTEM` i `APP`:** tylko przeniesienie zawartości do kosza, folder zostaje.
+  - **Pliki, których Klisza nie wyświetla,** zostają w folderze, a folder nie jest usuwany.
+  - **Duże albumy:** pasek postępu z możliwością przerwania. Operacja przerwana przez system dokańcza się przy następnym uruchomieniu.
+- **Dlaczego:** Usunięcie folderu aparatu albo komunikatora psuje inne aplikacje.
+
+### D-056 · Okładka albumu
+- **Decyzja:** Okładką może być dowolny element albumu, ustawiany z menu albumu albo z przeglądarki („Ustaw jako okładkę albumu”). Jest zapisana po identyfikatorze elementu. Gdy element zniknie, okładką zostaje najnowszy element albumu.
+- **Dlaczego:** Brak szarych prostokątów zamiast okładek.
+
+### D-057 · Ukrywanie
+- **Decyzja:**
+  - **Dwa zakresy:**
+    - **ukryty w Kliszy (wpis w bazie):** zalecany, przetrwa aktualizacje innych aplikacji;
+    - **ukryty w systemie (`.nomedia`):** po dodaniu Klisza wymusza ponowne skanowanie folderu.
+  - **Dwie reguły:** według folderu i według aplikacji (pakiet właściciela plików). Reguła według aplikacji ukrywa także nowe podfoldery tej aplikacji.
+  - **Gdzie ukryte nie występują:** Zdjęcia, Albumy, Statystyki (przełącznik), Sprzątacz, cele „Dodaj do albumu”, wysyłki do Ciemni.
+  - **Zarządzanie:** ekran „Ukryte foldery” (siatka okładek, sposób ukrycia, przywracanie) oraz przełącznik „Pokaż ukryte” w ustawieniach.
+- **Dlaczego:** Aktualizacja aplikacji potrafi usunąć `.nomedia` razem z folderem. Bez ekranu ukryć albumy znikają „bez śladu”.
+
+### D-058 · Wykrywanie folderów z pamięcią podręczną aplikacji
+- **Decyzja:**
+  - **Sygnały:**
+    - położenie poza DCIM, Pictures, Movies i Download (szczególnie `Android/media/<pakiet>` albo katalog główny pamięci);
+    - właściciel plików zadeklarowany jako gra (kategoria aplikacji);
+    - przewaga plików PNG lub WebP bez EXIF;
+    - wymiary będące potęgami dwójki;
+    - nazwy plików jak skróty szesnastkowe albo kolejne numery;
+    - dużo małych plików o zbliżonym rozmiarze.
+  - **Sugestia:** karta w zakładce Albumy, z miniaturami, i akcjami „Ukryj wszystkie”, „Przejrzyj”, „Nie pokazuj ponownie”. Nowe podejrzane foldery wywołują baner w aplikacji, bez powiadomienia systemowego.
+  - Nic nie jest ukrywane automatycznie.
+  - **Testy:** sztuczny folder (PNG 512×512 i 1024×1024, nazwy szesnastkowe, bez EXIF) musi zostać wykryty, a prawdziwy folder aparatu nie.
+- **Dlaczego:** Gry, prawdopodobnie m.in. Ubisoftu, zostawiały w galerii grafiki sklepu. Konkretny tytuł nie jest znany, więc heurystyka musi być ogólna.
+
+### D-059 · Filtr małych obrazków
+- **Decyzja:** Opcjonalne ustawienie, domyślnie wyłączone: „Nie pokazuj obrazków mniejszych niż N pikseli”. Odfiltrowane elementy pozostają widoczne w Sprzątaczu, w kategorii „Malutkie obrazki”.
+- **Dlaczego:** Ikonki i naklejki bywają rozsiane po wielu folderach.
+
+### D-060 · Kolekcja „Zrzuty ekranu”
+- **Decyzja:** Kolekcja wirtualna łącząca `DCIM/Screenshots`, `DCIM/ScreenRecorder` i `Pictures/Screenshots`, jeśli istnieje. U góry siatki są filtry według aplikacji źródłowej, z ikonami.
+- **Dlaczego:** Zrzuty i nagrania ekranu to w praktyce jedna kategoria. Tak samo działa Galeria MIUI.
+
+### D-061 · Album Prywatne
+- **Decyzja:**
+  - **Pliki:** `/.Klisza/Prywatne/`, z `.nomedia` w każdym katalogu. Bez szyfrowania.
+  - **Blokada:**
+    - odcisk palca, z kodem PIN telefonu jako zapasem;
+    - album zamyka się po wyjściu z niego, po wygaszeniu ekranu i po przejściu aplikacji w tło na dłużej niż kilkanaście sekund;
+    - miniatura w podglądzie ostatnich aplikacji jest wyłączona (API 33), bez blokowania zrzutów ekranu.
+  - **Izolacja od reszty aplikacji:**
+    - w Albumach jest tylko kafelek z kłódką, bez okładki i licznika;
+    - wyłączone ze Zdjęć, Statystyk, Sprzątacza i automatycznych wysyłek;
+    - miniatury trzymane tylko w RAM i czyszczone przy zamknięciu albumu;
+    - powiadomienia bez miniatur;
+    - dodawanie do albumu nie wymaga odblokowania, wyjmowanie wymaga.
+  - **Wysyłka do Ciemni:** ostrzeżenie z przyciskami „Pomiń prywatne” (domyślny, wyróżniony) i „Wyślij mimo to”. W kolejce i historii zamiast miniatury jest kłódka.
+  - **Migracja:** README zaleca wyjęcie zawartości Prywatnego albumu MIUI przed przesiadką.
+- **Dlaczego:**
+  - Klucz szyfrujący powiązany z biometrią może zostać unieważniony przez dodanie nowego odcisku palca, a to oznacza nieodwracalną utratę plików.
+  - Ochrona przed przypadkowym podejrzeniem jest celem i wystarcza.
+  - Czytnik w przycisku zasilania bywa zawodny, stąd PIN jako zapas.
+
+---
+
+## 7. Kosz
+
+### D-062 · Własny kosz
+- **Decyzja:** Kosz to folder `/.Klisza/Kosz/` z `.nomedia`. Pliki dostają w nim unikalne nazwy. Oryginalna ścieżka, nazwa, data usunięcia i rozmiar są zapisane w Room oraz w `trash-manifest.json` obok plików. Przeniesienie do kosza zachowuje datę modyfikacji pliku.
+- **Dlaczego:**
+  - Systemowy kosz MediaStore sam wyznacza wygasanie (około 30 dni) i nie pozwala na własną retencję.
+  - Folder `Android/data` znika przy odinstalowaniu Kliszy.
+  - Manifest pozwala odtworzyć kosz po reinstalacji.
+
+### D-063 · Retencja
+- **Decyzja:** Do wyboru 1, 3, 7, 14, 30 (domyślnie), 60 albo 90 dni, własna liczba dni albo „Nigdy (tylko ręcznie)”. Po zmianie retencji termin każdego elementu liczy się od jego daty usunięcia. Gdy zmiana spowodowałaby natychmiastowe usunięcia, Klisza najpierw pokazuje ostrzeżenie z ich liczbą.
+- **Dlaczego:** W Galerii MIUI 30 dni jest na sztywno, a właściciel chce ustawiać to sam.
+
+### D-064 · Powiadomienie przed trwałym usunięciem
+- **Decyzja:**
+  - **Kiedy:** dobę przed trwałym usunięciem. Przy retencji 1 dzień w połowie tego okresu.
+  - **Treść:** jedno zbiorcze powiadomienie: „Jutro zostaną trwale usunięte N elementów (rozmiar)”, z akcjami „Otwórz kosz” i „Przywróć wszystkie”. Elementy wstrzymane z powodu wysyłki są wymienione osobno (D-098).
+  - **Mechanizm:** zadanie WorkManagera raz na dobę, nadrabianie przy otwarciu Kliszy i baner w aplikacji. Dokładność rzędu godzin jest akceptowalna.
+- **Dlaczego:** MIUI potrafi nie uruchomić zadania w tle, więc powiadomienie nie może być jedyną drogą.
+
+### D-065 · Widok kosza i przywracanie
+- **Decyzja:**
+  - **Widok:** siatka z plakietką „zostało N dni” i stanem Ciemni na kafelkach (dotarło / w kolejce / błąd). Domyślne sortowanie według najbliższego usunięcia.
+  - **Akcje:** Przywróć, Usuń na zawsze, Opróżnij kosz.
+  - **Przywracanie:** element wraca na oryginalną ścieżkę, a brakujący folder jest odtwarzany. Konflikty nazw według D-052. Data modyfikacji zostaje zachowana.
+- **Dlaczego:** Przy przeglądaniu kosza od razu widać, co jest bezpieczne na komputerze.
+
+---
+
+## 8. Statystyki
+
+### D-066 · Zawartość Statystyk
+- **Decyzja:**
+  - **Liczby:** wszystkie elementy, zdjęcia, filmy; zajmowane miejsce i średni rozmiar.
+  - **Rekordy, osobno dla zdjęć i filmów:** najstarszy i najnowszy (bez podejrzanych dat), największy i najmniejszy, maksymalne i minimalne wymiary. Dla filmów dodatkowo najdłuższy, najkrótszy i łączny czas nagrań.
+  - **Podziały:** rzeczywiste formaty, rozdzielczości i klatkaż wideo, modele aparatów (EXIF), zrzuty ekranu według aplikacji, top foldery według liczby i rozmiaru.
+  - **Czas:** histogram według roku i miesiąca, najbardziej fotograficzny dzień, rozkład według dnia tygodnia i godziny.
+  - **Pozostałe:**
+    - liczba podejrzanych dat;
+    - kosz (liczba, rozmiar, najbliższe usunięcie);
+    - sekcja „Kopia zapasowa”: albumy archiwizowane, procent zawartości na PC, liczba czekających na wysyłkę, data ostatniej archiwizacji.
+  - **Prezentacja:**
+    - każda pozycja wskazująca element pokazuje jego miniaturę z akcjami „Otwórz” i „Pokaż w siatce”;
+    - ukryte są wyłączone domyślnie (przełącznik), Prywatne zawsze;
+    - liczby pochodzą z indeksu, a pozycje z EXIF uzupełniają się w tle z widocznym postępem.
+- **Dlaczego:** Lista właściciela uzupełniona o pozycje, które indeks i tak zna.
+
+---
+
+## 9. Sprzątacz
+
+### D-067 · Duplikaty
+- **Decyzja:** Pliki są grupowane według rozmiaru, a skrót SHA-256 liczony jest tylko dla plików o identycznym rozmiarze. Duplikat to identyczny skrót.
+- **Dlaczego:** Heurystyka MIUI „nazwa + rozmiar” nie wykrywa kopii o innej nazwie i daje fałszywe alarmy przy dwóch `IMG_0001.JPG` z różnych aparatów. Plik o unikalnym rozmiarze nie może mieć duplikatu, więc liczenie skrótów jest tanie.
+
+### D-068 · Podobne
+- **Decyzja:** Grupy według hashu percepcyjnego: serie zdjęć, kopie przekompresowane przez komunikatory, zrzuty tej samej treści. W każdej grupie jest proponowany egzemplarz do zachowania, wybierany według kolejnych kryteriów: najwyższa rozdzielczość, obecność EXIF, folder aparatu, najstarszy. Zawsze wymagane jest ręczne potwierdzenie.
+- **Dlaczego:** Podobieństwo to ocena, a nie pewność.
+
+### D-069 · Duże i nieotwierane
+- **Decyzja:** Klisza zlicza otwarcia elementów od instalacji. Kategoria obejmuje elementy powyżej progu (domyślnie 50 MB) nieotwarte od X dni (domyślnie 60). Staje się aktywna dopiero, gdy Klisza działa co najmniej X dni; wcześniej pokazuje „zbieram dane, gotowe za N dni”.
+- **Dlaczego:** Android nie zapisuje, kiedy plik był oglądany. Bez okresu zbierania na starcie wszystko wyglądałoby na nieotwierane.
+
+### D-070 · Kategorie dodatkowe
+- **Decyzja:**
+  - stare zrzuty ekranu (domyślnie starsze niż 90 dni, z podziałem według aplikacji);
+  - bardzo ciemne zdjęcia (zdjęcia z kieszeni);
+  - rozmazane zdjęcia (wariancja laplasjanu);
+  - malutkie obrazki (domyślnie poniżej 200×200 px);
+  - największe filmy.
+- **Dlaczego:** Tanie do policzenia przy indeksowaniu i często trafne.
+
+### D-071 · Interfejs Sprzątacza
+- **Decyzja:**
+  - **Ekran główny:** karty kategorii z miniaturami i możliwym zyskiem miejsca, a na górze suma.
+  - **Wewnątrz kategorii:**
+    - siatki z grupami obok siebie i oznaczonym egzemplarzem do zachowania;
+    - przycisk „Zaznacz sugerowane”;
+    - usunięcie zawsze trafia do kosza, przez D-095;
+    - „Ignoruj” jest trwałe.
+  - **Zakres:** Sprzątacz może działać w obrębie jednego albumu (D-102).
+  - **Obliczenia:** w tle, przyrostowo, przy indeksowaniu.
+- **Dlaczego:** Sprzątacz bywa omylny, a kosz jest siatką bezpieczeństwa.
+
+---
+
+## 10. Ciemnia
+
+### D-072 · Technologia i zasoby
+- **Decyzja:**
+  - **Architektura:** Rust, natywne Win32 z pętlą komunikatów na głównym wątku, bez WebView i Tauri. Sieć w osobnym wątku (blokujące I/O albo Tokio `current_thread`; wygrywa wariant z mniejszą liczbą zależności). TLS przez rustls.
+  - **Zasoby w spoczynku:**
+    - do 15 MB zestawu roboczego;
+    - 0% CPU;
+    - żadnych timerów ani odpytywania.
+  - **Plik wykonywalny:** kilka MB, twarda granica 10 MB.
+  - **Profil release:**
+    - `opt-level` `"z"` lub `"s"`,
+    - `lto = true`,
+    - `codegen-units = 1`,
+    - `strip = true`,
+    - `panic = "abort"`.
+  - **Jedna instancja:** pilnowana nazwanym muteksem.
+- **Dlaczego:** Ciemnia działa w tle stale. WebView2 zużywa kilkadziesiąt do ponad stu MB RAM.
+
+### D-073 · Zasobnik
+- **Decyzja:**
+  - **Ikona:** warianty z D-047, przełączane przy zmianie motywu przez komunikat `WM_SETTINGCHANGE`, bez odpytywania.
+  - **Podpowiedź** pokazuje postęp, np. „Odbieranie 6/14”.
+  - **Menu (tekstowe):**
+    - linia stanu,
+    - Odbieranie włączone,
+    - Otwórz folder odebranych,
+    - Folder zapisu…,
+    - Układ podfolderów ►,
+    - Powiadomienia ►,
+    - Więcej ► (limit rozmiaru pliku, duplikaty z innych folderów, dziennik zdarzeń, O Ciemni),
+    - Uruchamiaj razem z Windowsem,
+    - Sparuj nowe urządzenie…,
+    - Zapomnij urządzenie,
+    - Zakończ.
+- **Dlaczego:** Całe sterowanie Ciemnią mieści się w jednym menu.
+
+### D-074 · Ustawienia Ciemni na PC
+- **Decyzja:** Wszystko, co dotyczy dysku i procesu na PC, ustawia się w zasobniku. Klisza tylko wyświetla stan Ciemni i jej folder zapisu.
+- **Dlaczego:** Przeglądanie folderów komputera z telefonu byłoby niewygodne. W trakcie planowania porzucono wstępny pomysł sterowania ustawieniami Ciemni z Kliszy.
+
+### D-075 · Folder zapisu
+- **Decyzja:** Wybór folderu przez natywne okno Windows. Ciemnia sprawdza prawo zapisu i wolne miejsce. Zmiana obowiązuje od następnego transferu. Dysk sieciowy jest dozwolony, z ostrzeżeniem.
+- **Dlaczego:** Dysk sieciowy potrafi się rozłączyć w trakcie zapisu.
+
+### D-076 · Układ podfolderów
+- **Decyzja:**
+  - **Warianty:** Brak, Rok\Miesiąc, Rok\Miesiąc\Dzień, Według albumu (domyślny). Rok i miesiąc pochodzą z daty wykonania przekazanej przez Kliszę.
+  - **„Według albumu”:**
+    - podfolder jest przypisywany do `albumId` przy pierwszej wysyłce i to przypisanie jest trwałe;
+    - zmiana nazwy albumu w Kliszy wywołuje pytanie „Zmienić nazwę folderu także na komputerze?”. „Tak”: Ciemnia zmienia nazwę utworzonego przez siebie folderu, jeśli nie powoduje to konfliktu. „Nie”: stara nazwa zostaje, a pliki nadal trafiają do tego folderu;
+    - ten sam plik w dwóch albumach archiwizowanych jest kopiowany. Twarde dowiązanie NTFS jest opcją w obrębie jednego wolumenu.
+  - **Nazwy folderów** są oczyszczane według D-080.
+- **Dlaczego:** Archiwum na PC ma być lustrem albumów archiwizowanych. Zmiana nazwy na telefonie nie może go rozszczepić.
+
+### D-077 · Odbieranie włączone / wyłączone
+- **Decyzja:** Wyłączenie zamyka port i wycofuje ogłoszenia mDNS, a proces zostaje w zasobniku. Stan przetrwa restart. Klisza widzi wtedy Ciemnię jako niedostępną i trzyma kolejkę.
+- **Dlaczego:** Wyłączona Ciemnia nie ma żadnej powierzchni sieciowej.
+
+### D-078 · Instalacja, autostart i dane
+- **Decyzja:** Bez instalatora. Przenośny `ciemnia.exe` przy pierwszym uruchomieniu kopiuje się do `%LOCALAPPDATA%\Ciemnia\` i rejestruje autostart w `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, bez uprawnień administratora. Konfiguracja, sparowane urządzenie, certyfikat, dziennik odbiorów i logi są w `%APPDATA%\Ciemnia\`.
+- **Dlaczego:** Najprostsza instalacja, która nie wymaga podnoszenia uprawnień.
+
+### D-079 · Powiadomienia Ciemni
+- **Decyzja:**
+  - **Rodzaje:**
+    - start: „Odbieram N plików z Kliszy…”;
+    - koniec: „Odebrano N plików (rozmiar)”. Kliknięcie otwiera folder;
+    - odrzucone pliki: zbiorczo, w drugiej linii powiadomienia końcowego.
+  - **Tryby:** Wszystkie / Tylko zakończenie / Wyłączone.
+  - **Zawsze widoczne:** sparowanie i błędy krytyczne, przez które Ciemnia nie może odbierać, także w trybie „Wyłączone”.
+  - **Mechanizm:** klasyczne powiadomienia ikony zasobnika, które Windows wyświetla jako toasty, bez rejestracji AUMID. Tryb „Nie przeszkadzać” jest respektowany.
+- **Dlaczego:** Bez spamu przy dziesiątkach plików i bez dodatkowej infrastruktury WinRT.
+
+### D-080 · Strażnik plików
+- **Decyzja:**
+  - **Typy:** przyjmowane są wyłącznie typy z listy dozwolonych, czyli obrazy i wideo według D-029. Sygnatura zawartości musi zgadzać się z deklarowanym typem.
+  - **Oczyszczanie nazw:**
+    - tylko sama nazwa, bez ścieżki;
+    - zakaz znaków `<>:"/\|?*`;
+    - zakaz kropek i spacji na końcu;
+    - zakaz nazw zarezerwowanych (`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`, także z rozszerzeniem);
+    - usuwanie znaków sterujących kierunkiem tekstu, m.in. U+202E;
+    - podwójne rozszerzenia są logowane.
+  - **Limity:** maksymalny rozmiar pliku (ustawialny). Wolne miejsce jest sprawdzane przed przyjęciem transferu.
+  - **Odebrane pliki:** Ciemnia nigdy ich nie otwiera ani nie uruchamia.
+  - **Odrzucenie** wraca do Kliszy jako `E-F3` lub `E-F4`.
+- **Dlaczego:** Odbiorca nie ufa nadawcy. Plik wykonywalny nie może trafić na dysk nawet przy błędzie Kliszy.
+
+### D-081 · Zapis i dzienniki
+- **Decyzja:**
+  - **Zapis:** do pliku `.part`, potem weryfikacja SHA-256, wymuszony zapis na nośnik i atomowa zmiana nazwy. Oryginalna data modyfikacji zostaje zachowana. Konflikty nazw według D-052.
+  - **Dziennik odbiorów:** skrót, ścieżka i data każdego pliku. Służy do deduplikacji i sprawdzania obecności.
+  - **Dziennik zdarzeń:** plik z rotacją i limitem rozmiaru.
+- **Dlaczego:** Nigdy nie zostaje ucięty plik udający kompletny. Dziennik pomaga w diagnozie przy kolejnej pętli.
+
+---
+
+## 11. Sieć, protokół i transfer
+
+### D-082 · Sieć lokalna i wykrywanie
+- **Decyzja:** Transfer wyłącznie w sieci lokalnej (wspólny router), bez chmury i pośredników. Wykrywanie w kolejności: mDNS, ostatni znany adres, ręczny adres w ustawieniach. Klisza wykrywa aktywny VPN (`E-N2`). README opisuje rezerwację DHCP, izolację klientów i sieci gościnne oraz oznaczenie sieci w Windows jako prywatnej.
+- **Dlaczego:** Część routerów przycina multicast, a VPN potrafi przechwytywać ruch lokalny.
+
+### D-083 · Bezpieczeństwo i parowanie
+- **Decyzja:**
+  - **Szyfrowanie:** TLS z certyfikatem generowanym przez Ciemnię przy pierwszym uruchomieniu.
+  - **Parowanie:** kod QR zawierający adres, port, jednorazowy token i odcisk certyfikatu. Kod jest skanowany w Kliszy; preferowana jest biblioteka bez zależności od usług Google. Klisza przypina certyfikat.
+  - **Liczba sparowań:** Ciemnia pamięta jedno urządzenie, a Klisza jedną Ciemnię. Nowe parowanie zastępuje poprzednie po potwierdzeniu.
+- **Dlaczego:** Nikt w tej samej sieci nie może podszyć się pod komputer właściciela.
+
+### D-084 · Kierunek transferu
+- **Decyzja:** Tylko telefon → PC.
+- **Dlaczego:** Taki jest cel właściciela. Drugi kierunek podwaja powierzchnię błędów.
+
+### D-085 · „W domu”
+- **Decyzja:** Klisza uznaje, że może wysyłać, gdy widzi sparowaną Ciemnię. Nie odczytuje nazwy sieci Wi-Fi.
+- **Dlaczego:** Odczyt nazwy sieci wymaga uprawnień do lokalizacji, a obecność Ciemni jest i tak dokładniejszym warunkiem.
+
+### D-086 · Kontrakt i narzędzia testowe
+- **Decyzja:** `docs/PROTOCOL.md` jest jedynym źródłem prawdy o komunikacji. Wersja protokołu jest wymieniana przy połączeniu, a niezgodność oznacza odmowę (`E-S3`). Żadna strona nie zmienia protokołu jednostronnie. Narzędzia testowe: `tools/mock-phone` (CLI w Rust udające Kliszę) i mock Ciemni do testów Kliszy. Agent testuje oba komponenty bez telefonu właściciela.
+- **Dlaczego:** Dwa komponenty w dwóch językach muszą mówić dokładnie tym samym protokołem.
+
+### D-087 · Transfer i potwierdzenie odbioru
+- **Decyzja:**
+  - **Przesyłanie:**
+    - plik idzie w kawałkach, a przerwany transfer wznawia się od przesunięcia zapisanego w `.part`;
+    - SHA-256 jest liczony strumieniowo po obu stronach;
+    - Klisza przekazuje `albumId`, nazwę albumu i datę wykonania.
+  - **Potwierdzenie odbioru** powstaje dopiero wtedy, gdy plik jest pod ostateczną nazwą, zapisany na nośnik i ma zgodny skrót. Ciemnia odsyła ścieżkę zapisu.
+  - **Pozostałe zasady:**
+    - deduplikacja po skrócie („już jest na komputerze”);
+    - sprawdzanie obecności na żądanie z historii;
+    - równoległość wewnętrzna według decyzji agenta, z kryterium „przepustowość bez zacinania UI”.
+- **Dlaczego:** „Wysłano” nie oznacza „odebrano”.
+
+### D-088 · Paczki i kolejka
+- **Decyzja:**
+  - **Paczka:** każde „Wyślij do Ciemni” tworzy paczkę: z przeglądarki jeden element, z zaznaczenia N.
+  - **Kolejka:**
+    - trwała, w Room;
+    - tryby: „Wysyłaj od razu” (domyślny) i „Zbieraj i wyślij ręcznie”;
+    - odwołuje się do elementów przez stałe identyfikatory, więc przeniesienie albo zmiana nazwy jej nie psują;
+    - elementy w koszu nadal mogą zostać wysłane (D-097).
+  - **Akcje paczki:** wstrzymaj, wznów, anuluj, ponów nieudane.
+  - **Akcje elementu:** wyślij teraz, pomiń, usuń z kolejki.
+- **Dlaczego:** Właściciel wysyła czasem pojedyncze pliki, a czasem całe foldery.
+
+### D-089 · Praca w tle
+- **Decyzja:** WorkManager z długim zadaniem w usłudze pierwszoplanowej, z powiadomieniem o postępie. Gdy kolejka jest pusta, nic nie jest zaplanowane. Gdy coś w niej jest, próby wysyłki następują przy połączeniu z siecią bez limitu danych i okresowo. Przy otwarciu Kliszy zaległości są nadrabiane (D-022).
+- **Dlaczego:** Pusta kolejka oznacza zero zużycia baterii.
+
+### D-090 · Centrum Ciemni
+- **Decyzja:**
+  - **Wskaźnik w górnym pasku:** zielona kropka oznacza połączenie, pierścień postępu wysyłkę, szary kolor niedostępność, czerwony błąd wymagający uwagi. Tapnięcie otwiera pełny ekran.
+  - **Sekcje ekranu:**
+    - Stan: nazwa komputera, sieć, opóźnienie, wolne miejsce, wersja Ciemni, folder zapisu, przycisk „Testuj połączenie”;
+    - W toku: postęp, prędkość, pozostały czas;
+    - Kolejka z przełącznikiem trybu;
+    - Błędy;
+    - Historia.
+  - **Dziennik zdarzeń** z przyciskiem „Kopiuj dziennik”.
+  - **Miniatury** wszędzie, a dla elementów z Prywatnych kłódka.
+- **Dlaczego:** Stan połączenia ma być widoczny z każdego miejsca aplikacji, a centrum ma od razu wskazywać przyczynę problemu.
+
+### D-091 · Diagnostyka
+- **Decyzja:** „Testuj połączenie” sprawdza po kolei:
+  1. Wi-Fi,
+  2. VPN,
+  3. wykrywanie mDNS,
+  4. ostatni znany adres,
+  5. certyfikat,
+  6. wersję protokołu,
+  7. stan Ciemni: odbieranie, folder, miejsce,
+  8. opcjonalnie przepustowość: 10 MB danych testowych, które Ciemnia odrzuca.
+
+  Każdy krok kończy się wynikiem ✓ albo ✗ z podpowiedzią.
+- **Dlaczego:** Pierwszy czerwony krok wskazuje rzeczywistą przyczynę; kolejne zwykle tylko z niego wynikają.
+
+### D-092 · Katalog błędów
+- **Decyzja:**
+  - **Prefiksy:** `N` sieć, `S` bezpieczeństwo i parowanie, `C` Ciemnia, `F` plik, `A` telefon.
+  - **Wstępna lista:**
+    - N1 brak Wi-Fi, N2 VPN przechwytuje ruch lokalny, N3 nie znaleziono Ciemni, N4 komputer nieosiągalny, N5 połączenie zerwane w trakcie;
+    - S1 certyfikat się nie zgadza, S2 urządzenie niesparowane, S3 niezgodna wersja protokołu;
+    - C1 odbieranie wstrzymane, C2 brak miejsca na dysku, C3 folder zapisu niedostępny, C4 brak uprawnień do zapisu;
+    - F1 plik zmienił się lub zniknął przed wysłaniem, F2 niezgodny skrót, F3 typ odrzucony przez strażnika, F4 plik przekracza limit;
+    - A1 system wstrzymał zadanie, A2 brak dostępu do pliku.
+  - **Ostateczny katalog** z podziałem na błędy przejściowe i trwałe jest w `docs/PROTOCOL.md`.
+  - **Opis każdego błędu:** kod, tytuł, najczęstsza przyczyna, rada, przycisk „Ponów”.
+  - **Obsługa:** błędy przejściowe są ponawiane automatycznie z rosnącymi odstępami, trwałe czekają na właściciela. Te same kody występują w Kliszy, w powiadomieniach i w dzienniku Ciemni.
+- **Dlaczego:** Z samej litery widać, gdzie szukać przyczyny.
+
+### D-093 · Powiadomienia Kliszy
+- **Decyzja:**
+  - **Kanały:**
+    - Wysyłanie w toku: ciche, z paskiem postępu;
+    - Odebrano na komputerze: wysyłane po potwierdzeniu odbioru, z akcją „Otwórz centrum”;
+    - Błędy wysyłania: wysoki priorytet, z kodem błędu;
+    - Ciemnia dostępna: domyślnie wyłączone; „w kolejce czeka N elementów”, z akcją „Wyślij”;
+    - Kosz: według D-064.
+  - **Sterowanie:** każdy kanał można włączyć w ustawieniach Kliszy i dostroić w ustawieniach systemu.
+  - **Zgoda na powiadomienia:** prośba w kontekście.
+  - **MIUI:** ekran pierwszego uruchomienia wskazuje, jak włączyć wyskakiwanie dla kanału błędów.
+- **Dlaczego:** Właściciel chce wiedzieć, że pliki poprawnie dotarły, bez zbędnego szumu.
+
+### D-094 · „Na PC”
+- **Decyzja:** Znacznik i liczniki „na PC” opierają się wyłącznie na potwierdzeniu odbioru.
+- **Dlaczego:** Element dodany do kolejki nie jest jeszcze bezpieczny.
+
+---
+
+## 12. Usuwanie i kopia zapasowa
+
+### D-095 · Koordynator usuwania
+- **Decyzja:** Każde usunięcie w Kliszy przechodzi przez jedną wspólną funkcję (`DeleteCoordinator`): przeglądarka, zaznaczenie we wszystkich siatkach (także w Prywatnych), usunięcie albumu, Sprzątacz, trwałe usuwanie z kosza. Alternatywne ścieżki usuwania są zakazane.
+- **Dlaczego:** Zabezpieczenie z boczną furtką jest iluzoryczne.
+
+### D-096 · Ostrzeżenie przed usunięciem niewysłanych
+- **Decyzja:**
+  - **Reguła podstawowa, zawsze aktywna:** ostrzeżenie dla elementów w stanie W kolejce, Wysyłanie, Weryfikacja albo Błąd, także w kolejce ręcznej.
+  - **Poziomy dodatkowe:**
+    - Wyłączony;
+    - Tylko albumy archiwizowane (domyślny): także elementy albumów archiwizowanych bez potwierdzenia odbioru;
+    - Wszystko: każdy element bez potwierdzenia odbioru.
+  - **Arkusz ostrzeżenia:** miniatury zagrożonych elementów, podsumowanie stanów i kodów błędów oraz opcje:
+    - „Usuń po potwierdzeniu odbioru” (domyślna, wyróżniona);
+    - „Usuń tylko te, które już dotarły” (tylko gdy część zaznaczenia jest na PC);
+    - „Usuń wszystko mimo to”;
+    - „Anuluj”.
+
+    Przy błędach trwałych arkusz dopisuje, że element nie dotrze bez naprawy błędu.
+- **Dlaczego:** Ostrzeżenie pokazywane za często przestaje być czytane, więc pojawia się tylko przy realnym zagrożeniu.
+
+### D-097 · Usuń po potwierdzeniu odbioru
+- **Decyzja:** Elementy od razu trafiają do kosza i znikają z galerii. Kolejka wysyła je z kosza. Wygasanie jest wstrzymane (plakietka „czeka na wysyłkę”) do potwierdzenia odbioru, potem obowiązuje zwykła retencja. „Wyślij i zwolnij miejsce” (krok 4 z D-102 i akcja w Centrum Ciemni) korzysta z tego samego mechanizmu.
+- **Dlaczego:** Własny kosz trzyma pliki fizycznie, więc mogą być wysłane także po usunięciu. Jeden mechanizm zamiast dwóch.
+
+### D-098 · Kosz jako drugi punkt kontrolny
+- **Decyzja:** Trwałe usunięcie elementów niewysłanych (pojedynczo albo przez „Opróżnij kosz”) wymaga potwierdzenia ostrzeżenia: „N elementów nigdy nie dotarło do Ciemni. Po usunięciu nie będzie ich nigdzie”, z opcjami tylko „Usuń na zawsze” i „Anuluj”. Automatyczne wygasanie nigdy nie usuwa elementów czekających na wysyłkę. Zostają z plakietką „wstrzymane”, a powiadomienie z D-064 wymienia je osobno.
+- **Dlaczego:** Gdy Ciemnia nie działa przez miesiąc, kosz nie może po cichu usunąć niewysłanych zdjęć.
+
+### D-099 · Usunięcie spoza Kliszy
+- **Decyzja:** Gdy plik czekający w kolejce zostanie usunięty inną aplikacją, wpis w kolejce dostaje błąd `E-F1`, a właściciel dostaje powiadomienie.
+- **Dlaczego:** Klisza nie przechwyci takiego usunięcia, ale może je uczciwie zgłosić.
+
+### D-100 · Dwie ścieżki wysyłki
+- **Decyzja:** Nie ma globalnego trybu pracy. Szybka wysyłka to zaznaczenie i paczka, bez późniejszych przypomnień. Archiwizacja dotyczy albumów oznaczonych do archiwizacji. Wybór następuje przez akcję, a nie przez ustawienie.
+- **Dlaczego:** Sposób używania Ciemni zależy od sytuacji (praca nad czymś albo „tryb archiwisty”), więc nie ma jednej domyślnej opcji.
+
+### D-101 · Albumy archiwizowane
+- **Decyzja:**
+  - **Włączanie:** flaga „Archiwizuj w Ciemni” w menu albumu.
+  - **Okładka:** pierścień postępu z licznikiem, np. „412/430”.
+  - **„Wyślij brakujące”:** wysyła tylko elementy bez potwierdzenia odbioru, z deduplikacją po skrócie.
+  - **Zachowanie przy nowych plikach,** ustawiane dla każdego albumu:
+    - Brak;
+    - Przypominaj (domyślnie): okładka pokazuje „N nowych, niewysłanych”, bez powiadomień;
+    - Wysyłaj automatycznie: nowe elementy trafiają do kolejki po zaindeksowaniu.
+  - **Ograniczenia:** Prywatne nigdy nie podlegają automatycznej wysyłce. Albumy ukryte nie są objęte przypomnieniami.
+- **Dlaczego:** Ciemnia to przede wszystkim kopia zapasowa wybranych albumów, a memy nie trafiają na komputer. Domyślne „Przypominaj” zostawia czas na sprzątanie przed wysyłką.
+
+### D-102 · Przepływ „Archiwizuj album”
+- **Decyzja:** Kroki:
+  1. Sprzątacz w obrębie albumu.
+  2. Selekcja: dopiero w pętli 2; w pętli 1 tego kroku nie ma.
+  3. „Wyślij brakujące” z podsumowaniem: liczba, rozmiar, szacowany czas.
+  4. Opcjonalne zwolnienie miejsca (D-097).
+
+  Każdy krok można pominąć, a przepływ zapamiętuje krok po przerwaniu.
+- **Dlaczego:** Odpowiada kolejności pracy właściciela: najpierw sprzątanie, potem kopia.
+
+---
+
+## 13. Odłożone do pętli 2
+
+Szczegóły w `docs/backlog/PETLA-2-KANDYDACI.md`. Agent nie realizuje żadnej z tych pozycji (D-015).
+
+- Selekcja „zostaw / do kosza” na pełnym ekranie, z gestami i cofaniem.
+- Lekka edycja zdjęć: przycinanie, obrót (bezstratny przez znacznik orientacji EXIF), korekta kolorów.
+- Przycinanie filmów, np. czarnych początków (Media3 Transformer, przekodowanie tylko fragmentu do klatki kluczowej).
+- Znak wodny na wideo.
+- Albumy wirtualne (element w wielu albumach bez kopiowania pliku).
+- Przesunięcie kadru okładki albumu.
+- Ostrzeżenie przy systemowym udostępnianiu elementów z Prywatnych.
+- Wyszukiwanie semantyczne na urządzeniu.
+- Widok mapy.
+- Dekodery formatów, których nie dodano w pętli 1.
+- Renderowanie Ultra HDR na przyszłym telefonie z Androidem 14 lub nowszym.
+
+---
+
+## 14. Kwestie otwarte
+
+Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli agent zastanie tu nierozstrzygniętą pozycję, przyjmuje wariant domyślny.
+
+- **O-1 · Repozytorium publiczne czy prywatne.** ROZSTRZYGNIĘTA: prywatne, gotowe do upublicznienia (D-103).
+- **O-2 · Grubość linii ikon Lucide (1,75 albo 2).** ROZSTRZYGNIĘTA: 1,75 przy 24 dp, 2,25 w znaczkach (DS-IKONY-1).
+- **O-3 · Ostateczne zatwierdzenie ikon aplikacji.** ROZSTRZYGNIĘTA: właściciel zatwierdził ikony z paczki 4 (`assets/icons/podglad-ikon.png`).
+- **O-4 · Potwierdzenie nazwy pakietu `pl.nightbosman.klisza`.** ROZSTRZYGNIĘTA: potwierdzona przez właściciela przy przeglądzie paczki 1.
+
+---
+
+## 15. Uzupełnienia planowania
+
+### D-103 · Repozytorium prywatne, gotowe do upublicznienia
+- **Decyzja:** Repozytorium na GitHubie jest prywatne, ale wszystko w nim powstaje tak, jakby mogło zostać upublicznione w dowolnym dniu:
+  - żadnych sekretów;
+  - żadnych prywatnych zdjęć ani zrzutów z galerii właściciela;
+  - żadnych adresów IP, nazw sieci ani ścieżek z dysku właściciela, także w testach i logach dołączanych do repo.
+
+  Prawdziwe nazwy plików z telefonu są dozwolone w testach parsera, bo nie zawierają treści zdjęć.
+- **Dlaczego:** Właściciel nie wyklucza upublicznienia. Sprzątanie historii Gita po fakcie jest trudne i zawodne.
+
+### D-104 · Profesjonalna prezentacja repozytorium
+- **Decyzja:**
+  - **`README.md`** powstaje w kategorii W. Zawiera, w tej kolejności:
+    1. ikony Kliszy i Ciemni z jednozdaniowym opisem;
+    2. odznaki (stan buildu, wersja, platformy);
+    3. opis projektu;
+    4. funkcje obu komponentów;
+    5. zrzuty ekranu;
+    6. diagram architektury w Mermaid (GitHub renderuje go natywnie);
+    7. wymagania;
+    8. instalację Kliszy (Release, Obtainium, ADB) i Ciemni;
+    9. pierwsze uruchomienie i parowanie;
+    10. ustawienia MIUI;
+    11. rozwiązywanie problemów (skrót katalogu błędów z odnośnikiem do `docs/PROTOCOL.md`);
+    12. budowanie ze źródeł;
+    13. strukturę repozytorium;
+    14. dokumentację projektu i opis pracy w pętlach;
+    15. licencję i podziękowania.
+  - **Zrzuty ekranu** Kliszy powstają na emulatorze z generowanym zestawem demonstracyjnym, nigdy z galerii właściciela.
+  - **Pliki dodatkowe:**
+    - `LICENSE` z zastrzeżeniem wszystkich praw, do czasu ewentualnej decyzji właściciela o licencji otwartej;
+    - `THIRD_PARTY_NOTICES.md` z licencjami zależności (m.in. Lucide ISC i Feather MIT).
+  - **Metadane repozytorium:**
+    - opis i tematy;
+    - obraz podglądu społecznościowego 1280×640, przygotowywany razem z ikonami.
+
+    Opisuje je README w sekcji dla właściciela, bo ustawia się je ręcznie na GitHubie.
+- **Dlaczego:** Właściciel nie akceptuje trybu minimum bez powodu. Repozytorium ma wyglądać profesjonalnie, także jako prywatne.
+
+### D-105 · Zakładka Zdjęcia
+- **Decyzja:**
+  - **Zawartość:** ciągła wstęga wszystkich elementów, które właściciel powinien widzieć: zdjęcia i filmy ze wszystkich albumów, w tym zrzuty ekranu i memy.
+  - **Wyłączone z wstęgi:**
+    - ukryte, w obu zakresach i według reguł;
+    - Prywatne;
+    - kosz;
+    - elementy odfiltrowane filtrem małych obrazków.
+  - **Nagłówki** są lekkie, bez kart i ramek:
+    - przy 4 kolumnach (domyślnie) nagłówki dni;
+    - przy 8 i 12 kolumnach nagłówki miesięcy.
+
+    Grupa „Bez daty” jest na końcu.
+- **Dlaczego:** Tak opisał to właściciel, z dniami przy 4 kolumnach i miesiącami przy 12. Poziom 8 dostał miesiące, bo nagłówek dnia rozpoczyna nowy rząd, a przy 8 kolumnach dni z 1–3 zdjęciami zostawiałyby rzędy w większości puste.
+
+### D-106 · Elementy Prywatne poza albumem Prywatne
+- **Decyzja:** Album Prywatne to jedyne miejsce w interfejsie, w którym widać jego elementy.
+  - **Kolekcje Ulubione i Filmy** ich nie zawierają. Ulubione elementy prywatne są widoczne tylko w albumie Prywatne.
+  - **Kosz** pokazuje usunięte elementy prywatne wyłącznie jako jeden kafelek z kłódką „Prywatne · N”, otwierany odciskiem palca. Przywrócenie zwraca je do albumu Prywatne.
+  - **Powiadomienia kosza** liczą je, ale nigdy nie pokazują ich nazw ani miniatur.
+- **Dlaczego:** Bez tej reguły usunięty prywatny element pojawiłby się w zwykłym koszu.
+
+### D-107 · Krok „Które foldery są twoje?”
+- **Decyzja:** Ekran pierwszego uruchomienia zawiera krok z siatką okładek folderów klasy `UNKNOWN`. Właściciel zaznacza hurtem foldery, które utworzył sam, a te przechodzą do klasy `OWN`. Krok można pominąć i wywołać ponownie z ustawień.
+- **Dlaczego:** Albumy założone wcześniej w Galerii MIUI są dla Kliszy nieznane. Oznaczanie ich po jednym byłoby uciążliwe.
+
+### D-108 · Motyw
+- **Decyzja:** Domyślny motyw Kliszy jest jasny. W Ustawieniach → Wygląd → Motyw dostępne są: Jasny (domyślny), Ciemny, Systemowy. Zmiana działa natychmiast. Przeglądarka pozostaje czarna w każdym motywie (D-041).
+- **Dlaczego:** Wybór właściciela. Przełącznik daje swobodę bez kosztu dla projektu.
+
+### D-109 · Typografia
+- **Decyzja:** Jedna rodzina, Instrument Sans (OFL), w wersji zmiennej z osiami szerokości i wagi, dołączona do aplikacji. Skala i zasady w `docs/DESIGN.md` sekcja 4. Zapasowy font to Roboto Flex.
+- **Dlaczego:** Font jest wyrazisty, ale spokojny. Lekkie zwężenie nagłówków daje głos M3 Expressive. Sprawdzono, że ma polskie znaki i cyfry tabelaryczne, a waży około 194 KB.
+
+### D-110 · Kierunek wizualny „papier i ciemnia”
+- **Decyzja:**
+  - **Paleta** pochodzi z materiałów fotografii: Papier (neutralna biel), Srebro (czerń tekstu), Maska (akcent Kliszy), Lampa (znak Ciemni), Ciemnia (czerń ciemni).
+  - **Jedno wyraziste miejsce:** „okno ciemni” w Centrum Ciemni, ciemne w obu motywach, z poświatą lampy, która jaśnieje podczas wysyłki.
+  - **Lampa** nigdy nie oznacza błędu.
+  - Szczegóły w `docs/DESIGN.md`.
+- **Dlaczego:** Kierunek wynika z tematu aplikacji, a nie z mody. Interfejs galerii ma ustępować zdjęciom, więc wyrazistość jest skupiona w jednym miejscu.
+
+---
+
+## Dziennik decyzji pętli 1
+
+Brak wpisów. Agent zaczyna numerację od D-111.

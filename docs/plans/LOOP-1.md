@@ -1,0 +1,392 @@
+# Pętla 1
+
+Pierwsza pętla budowy Kliszy i Ciemni, od pustego repozytorium do wersji 1.0.0.
+Pojęcia według `docs/SLOWNIK.md`, decyzje według `docs/DECISIONS.md`, wymagania według identyfikatorów w specyfikacjach.
+
+## Zasady wykonywania planu
+
+- **Kolejność:**
+  - Kategorie realizuje się w kolejności z tabeli poniżej.
+  - Etapy w kategorii realizuje się po kolei, chyba że opis etapu mówi inaczej.
+  - Następny etap to pierwszy nieukończony według `STATUS.md`.
+- **Sesje:** jedna sesja agenta obejmuje domyślnie jeden etap. Etapy duże (np. C3, D1, D2, E2, R5, T3, T4) mogą zająć kilka sesji. Etapy z wypisanymi „Częściami” realizuje się w podanej kolejności, a jedna część mieści się w jednej sesji. Pozostałe etapy agent dzieli sam, gdy uzna to za potrzebne. W obrębie sesji praca idzie małymi krokami, z commitem i aktualnym „Przekazaniem” w `STATUS.md` po każdym kroku, bo sesję może w dowolnej chwili przerwać limit użycia (AGENTS.md, „Sesja pracy”).
+- **Etap ukończony** według D-005:
+  - build tego, czego etap dotyczy;
+  - testy;
+  - strażnik repozytorium bez naruszeń;
+  - commit z identyfikatorem etapu;
+  - aktualizacja `STATUS.md`;
+  - `git push`, jeśli zdalne repozytorium jest dostępne.
+
+  Pole „Gotowe, gdy” w etapie dodaje warunki szczególne.
+- **Wynik etapu:** po ukończeniu etapu agent dopisuje pod jego opisem w tym pliku linię `Wynik (RRRR-MM-DD): …`, w 1–3 zdaniach: co działa, ile testów przechodzi, odwołania do decyzji i odstępstw. Kolejne sesje czytają tylko opis bieżącego etapu, więc wyniki nie zwiększają kosztu startu, a właściciel ma w jednym miejscu historię całej pętli.
+- **Ukończenie kategorii:**
+  1. wpis w `CHANGELOG.md`;
+  2. podniesienie wersji według tabeli;
+  3. tag `vX.Y.Z`, który przez `release.yml` tworzy wydanie oznaczone jako pre-release dla wersji `0.x`;
+  4. lista kontrolna właściciela przepisana do sekcji „Zadania właściciela” w `STATUS.md`.
+- **Lista kontrolna właściciela** to ręczny odbiór na telefonie lub komputerze. Agent nie czeka na jej wykonanie, tylko idzie dalej. Uwagi właściciela trafią do kolejnego planu.
+- **Odstępstwa:** każdy etap może wymagać decyzji, których plan nie przewidział. Agent podejmuje je sam (D-006), zapisuje w dzienniku decyzji i wpisuje odstępstwo do `STATUS.md`.
+- **Pasek akcji zaznaczania** i inne miejsca zbierające akcje z wielu kategorii pokazują tylko akcje już zaimplementowane. Nie ma przycisków-zaślepek.
+
+## Kategorie
+
+| Kolejność | Kategoria | Wersja po ukończeniu | Zależy od |
+|---|---|---|---|
+| 1 | A · Fundament | 0.1.0 | — |
+| 2 | P · Protokół | 0.2.0 | A |
+| 3 | R · Ciemnia | 0.3.0 | P |
+| 4 | B · Indeks | 0.4.0 | A |
+| 5 | C · Przeglądanie | 0.5.0 | B |
+| 6 | D · Podgląd | 0.6.0 | C |
+| 7 | E · Albumy i organizacja | 0.7.0 | D |
+| 8 | F · Kosz i usuwanie | 0.8.0 | E |
+| 9 | G · Statystyki | 0.9.0 | F |
+| 10 | H · Sprzątacz | 0.10.0 | F |
+| 11 | T · Transfer | 0.11.0 | P, R, F, H |
+| 12 | W · Wydanie 1.0 | 1.0.0 | wszystkie |
+
+R jest zaraz po P, bo protokół jest wtedy świeży, a narzędzia testowe gotowe. Transfer jest przedostatni, bo korzysta z kosza (usuwanie po potwierdzeniu odbioru) i ze Sprzątacza (przepływ archiwizacji).
+
+
+## Wymagania przekrojowe
+
+Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym kolejnym. Etap z kolumny „Ustanawia” odpowiada za pierwszą implementację i za test. Późniejsze etapy nie mogą ich naruszyć.
+
+| Wymagania | Ustanawia | Uwagi |
+|---|---|---|
+| KL-PLATFORMA-2 do KL-PLATFORMA-4, KL-PLATFORMA-6, KL-PLATFORMA-7 | A2 | Stos, architektura, teksty w zasobach, edge-to-edge i 120 Hz, wywołania warunkowe |
+| CI-ARCH-1 do CI-ARCH-4 | A3 (crate'y), P2 (wątki i kanały) | |
+| PR-OGOLNE-1 do PR-OGOLNE-10, PR-TLS-1 do PR-TLS-5, PR-WERSJA-1 do PR-WERSJA-3 | P1–P2 (Ciemnia), T1 (Klisza) | PR-WERSJA-3 opisuje README w W1 |
+| PR-PAROWANIE-1 do PR-PAROWANIE-8 | P2 (serwer), R6 (okno), T2 (Klisza) | |
+| PR-TRANSFER-1 do PR-TRANSFER-8 | R2–R3 (Ciemnia), T3 (Klisza) | |
+| PR-ZMIANY-1 do PR-ZMIANY-3 | stała reguła | AGENTS.md, reguła 11 |
+| CI-SERWER-1, CI-TEST-1 do CI-TEST-4 | R3 i R8 | CI-TEST-4 to lista kontrolna kategorii R |
+| DS-KIERUNEK-1 do DS-KIERUNEK-5, DS-KOLOR-1, DS-TYPO-1 do DS-TYPO-4, DS-KSZTALT-1, DS-ODSTEP-1 do DS-ODSTEP-3, DS-IKONY-1 do DS-IKONY-3, DS-RUCH-1 do DS-RUCH-3, DS-JEZYK-1 do DS-JEZYK-6, DS-DOSTEP-1 do DS-DOSTEP-4 | C1 | Każdy nowy ekran stosuje je od razu |
+| DS-GRAFIKA-1, DS-GRAFIKA-2 | A6 | |
+| DS-GRAFIKA-3 | W1 | |
+| KL-USTAWIENIA-1 | C1 (ekran i grupy) | Każdy etap dodaje swoje pozycje z wartościami domyślnymi z tabeli |
+| KL-NAWIGACJA-4 | G1 | „Pokaż w siatce” używają potem H2 i T4 |
+| KL-POWIAD-3 | F3 | Pierwsze powiadomienie w aplikacji |
+| KL-ALBUMY-5 | T6 | Arkusz ustawień archiwizacji |
+| KL-TEST-2 | B4 | Testy instrumentacyjne rozszerzane w E5, F2 i T7 |
+| KL-TEST-5 | każda kategoria | Listy kontrolne właściciela w tym planie |
+
+---
+
+## A · Fundament
+
+- **A1 · Repozytorium i dokumenty.**
+  - Zawartość: `git init`, pierwszy commit (gotowy `.gitignore`, `docs/`, `assets/`, pliki z katalogu głównego), wersja początkowa README (D-016), hook `.githooks/pre-commit` i `git config core.hooksPath .githooks`.
+  - Gotowe, gdy:
+    - pierwszy commit nie zawiera kodu;
+    - repo jest wypchnięte do prywatnego repozytorium GitHub właściciela.
+
+    Jeśli dostępu nie ma, pozycja trafia do „Zadań właściciela”.
+- **A2 · Szkielet Androida.**
+  - Zawartość:
+    - Gradle wrapper, katalog wersji, moduły ze `struktura.md`;
+    - `app` z pustym ekranem Compose;
+    - identyfikator i warianty (KL-PLATFORMA-1, KL-PLATFORMA-5);
+    - ikony launchera i powiadomień z `assets/icons/klisza/android/`;
+    - font (D-109);
+    - konfiguracja R8.
+  - **Keystore:** agent generuje go narzędziem `keytool` w `%USERPROFILE%\.klisza\` (poza repo), z losowymi hasłami zapisanymi obok w pliku tekstowym, i ustawia GitHub Secrets przez `gh secret set`.
+  - Gotowe, gdy:
+    - `assembleDebug` i `assembleRelease` przechodzą lokalnie;
+    - w „Zadaniach właściciela” jest pozycja „Skopiuj keystore i hasła do menedżera haseł”.
+- **A3 · Szkielet Rust.**
+  - Zawartość: workspace, `ciemnia-core`, `ciemnia` (plik wykonywalny, który tylko się uruchamia i kończy), szkielety narzędzi, `rust-toolchain.toml`, profil release (D-072), statyczne CRT, manifest (CI-PLATFORMA-*).
+  - Gotowe, gdy `cargo build --release` daje `ciemnia.exe` bez zależności od bibliotek Visual C++.
+- **A4 · Strażnik repozytorium.** `tools/repo-guard` według D-012.
+  - Gotowe, gdy test pokazuje, że strażnik:
+    - łapie komentarz 4-liniowy w `.kt` i `.rs`;
+    - łapie `STATUS.md` o długości 61 linii;
+    - łapie plik `*.jks`.
+- **A5 · CI i wydania.**
+  - Zawartość:
+    - `ci.yml`: build i testy Androida, build i testy Rust, strażnik, kontrola rozmiaru `ciemnia.exe` (CI-ZASOBY-3);
+    - `release.yml`: na tagu `v*` podpisany APK i `ciemnia.exe` w wydaniu, z opisem z sekcji `CHANGELOG.md` (D-016). Wersje `0.x` są oznaczane jako pre-release.
+  - Gotowe, gdy:
+    - CI jest zielone;
+    - próbny tag `v0.0.1-test` tworzy wydanie z oboma plikami (po sprawdzeniu agent usuwa je razem z tagiem).
+- **A6 · Generatory.**
+  - Zawartość:
+    - `lucide-gen` przypina wersję Lucide (SVG i LICENSE w `assets/lucide/`) i generuje `ImageVector` dla ikon z DS-IKONY-3 oraz znaku Ciemni;
+    - `icon-gen` generuje `.ico` Ciemni i zasobnika (DS-GRAFIKA-1).
+  - Gotowe, gdy CI wykrywa ręczną zmianę pliku generowanego.
+
+**Lista kontrolna właściciela (A):**
+- [ ] Repozytorium jest na GitHubie, prywatne, a CI jest zielone.
+- [ ] Keystore i hasła są w menedżerze haseł.
+
+---
+
+## P · Protokół
+
+- **P1 · Kontrakt w kodzie.** Moduł `protocol` w `ciemnia-core`: typy żądań i odpowiedzi, wersja, katalog błędów z klasami (PROTOCOL sekcje 5–9).
+  - Gotowe, gdy:
+    - test serializacji pokrywa przykłady JSON z PROTOCOL.md;
+    - test katalogu potwierdza, że każdy kod z sekcji 9 istnieje z tytułem, klasą i mapowaniem HTTP.
+- **P2 · Serwer w rdzeniu.**
+  - Zawartość:
+    - TLS z generowanym certyfikatem (PR-TLS-1);
+    - autoryzacja (PR-TLS-3, PR-TLS-4);
+    - filtr adresów (PR-OGOLNE-10);
+    - kontrola wersji (PR-WERSJA-2);
+    - końcówki `hello`, `pairing`, `status`, `ping`, `throughput`;
+    - szkielet końcówek paczek i plików na abstrakcji magazynu (pełny zapis w R2).
+- **P3 · `mock-phone`** ze wszystkimi poleceniami z PR-TEST-1.
+- **P4 · `mock-ciemnia`** z przełącznikami błędów z PR-TEST-2.
+- **P5 · Zestaw testów zgodności** dla wszystkich scenariuszy z PR-TEST-3, uruchamiany w CI.
+  - Scenariusze zależne od pełnego zapisu mogą być oznaczone jako oczekujące do końca R. Pozostałe przechodzą.
+
+**Lista kontrolna właściciela (P):** brak, to kategoria techniczna.
+
+---
+
+## R · Ciemnia
+
+- **R1 · Strażnik plików** (CI-STRAZ-1 do CI-STRAZ-6, PROTOCOL sekcja 8).
+- **R2 · Zapis i układy** (CI-ZAPIS-1 do CI-ZAPIS-7, CI-ALBUMY-1, CI-ALBUMY-3, D-076).
+- **R3 · Dziennik odbiorów i albumy** (CI-ODBIORY-1 do CI-ODBIORY-3, CI-ALBUMY-2, PROTOCOL 7.5–7.6).
+  - Gotowe, gdy wszystkie scenariusze PR-TEST-3 przechodzą na `mock-phone` przeciw prawdziwemu rdzeniowi.
+- **R4 · Wykrywanie i nasłuch** (CI-SERWER-2 do CI-SERWER-6, CI-ZYCIE-7, PR-WYKRYWANIE-*).
+  - **Części** (jedna sesja na część):
+    1. ogłaszanie i wycofywanie mDNS, nasłuch tylko przy spełnionych warunkach (CI-SERWER-2), wybór portu i stan błędu.
+    2. reakcja na wybudzenie i zmianę adresów sieciowych bez odpytywania (CI-ZYCIE-7).
+- **R5 · Zasobnik i dane** (CI-ZASOBNIK-1 do CI-ZASOBNIK-6, CI-DANE-1 do CI-DANE-5, DS-GRAFIKA-2).
+  - **Części** (jedna sesja na część):
+    1. konfiguracja i dane: pliki, zapis atomowy, DPAPI, wartości domyślne, folder Obrazy i ostrzeżenie o OneDrive.
+    2. ikona w zasobniku: pięć stanów, motyw paska, podpowiedź, powrót po `TaskbarCreated`.
+    3. menu z podmenu i wszystkimi akcjami, w tym wybór folderu zapisu i przełącznik autostartu.
+- **R6 · Okno parowania i powiadomienia** (CI-PAROWANIE-1 do CI-PAROWANIE-4, CI-POWIAD-1 do CI-POWIAD-3, DS-WINDOWS-1 do DS-WINDOWS-3).
+  - **Części** (jedna sesja na część):
+    1. okno parowania: Win32, tło Mica, ciemny pasek tytułu, kod QR, odliczanie, potwierdzenie zastąpienia urządzenia.
+    2. powiadomienia: wszystkie zdarzenia z tabeli CI-POWIAD-2 i obsługa kliknięć.
+  - Na potrzeby testów przełącznik `--debug-pairing-uri` wypisuje treść kodu QR do dziennika zdarzeń. Działa wyłącznie w buildzie debug.
+- **R7 · Cykl życia** (CI-ZYCIE-1 do CI-ZYCIE-8, CI-DZIENNIK-1 do CI-DZIENNIK-3).
+  - **Części** (jedna sesja na część):
+    1. instalacja przy pierwszym uruchomieniu, autostart, jedna instancja, aktualizacja.
+    2. zamykanie (Zakończ, wylogowanie), odinstalowanie, `--version`, dziennik zdarzeń z rotacją.
+- **R8 · Zasoby** (CI-ZASOBY-1 do CI-ZASOBY-5).
+  - Gotowe, gdy wynik `measure-ciemnia.ps1` jest w sekcji „Pomiary” w `STATUS.md` i mieści się w limitach.
+
+**Lista kontrolna właściciela (R):**
+- [ ] Uruchomienie `ciemnia.exe` z folderu Pobrane: ikona w zasobniku i powiadomienie powitalne.
+- [ ] Okno zapory Windows: zezwól w sieciach prywatnych.
+- [ ] Menu ma wszystkie pozycje z CI-ZASOBNIK-4, a zmiana folderu zapisu działa.
+- [ ] Przełączenie motywu Windows zmienia wariant ikony.
+- [ ] Restart Eksploratora w Menedżerze zadań: ikona wraca.
+- [ ] Ponowne uruchomienie pliku pokazuje dymek „Ciemnia już działa”.
+- [ ] Po restarcie komputera Ciemnia startuje sama.
+- [ ] Okno parowania wygląda czytelnie (tło Mica, kod QR, odliczanie).
+
+---
+
+## B · Indeks
+
+- **B1 · Dane demonstracyjne.**
+  - `tools/demo-media` (KL-TEST-4).
+  - Syntetyczne źródło danych do testów i do wariantu `benchmark`.
+  - Gotowe, gdy generator tworzy zestaw z wszystkimi wzorcami nazw z KL-DANE-1 i folderem udającym pamięć podręczną gry.
+- **B2 · Model danych** (KL-INDEKS-1): encje Room, migracje od wersji 1, ustawienia w DataStore.
+- **B3 · Pierwsze uruchomienie** (KL-START-1 kroki 1–6 i 8, KL-START-2 do KL-START-5, D-023, DS-EKRANY-8).
+- **B4 · Synchronizacja** (KL-INDEKS-2 do KL-INDEKS-4).
+  - Gotowe, gdy test instrumentacyjny pokazuje, że dodanie, usunięcie i przeniesienie pliku w MediaStore odświeża indeks przyrostowo, bez pełnego skanu.
+- **B5 · Albumy i klasy folderów** (KL-ALBUM-1 do KL-ALBUM-4, D-032) oraz krok „Które foldery są twoje?” (D-107).
+- **B6 · Wzbogacanie** (KL-INDEKS-5, KL-INDEKS-6, KL-DANE-1 do KL-DANE-5).
+  - **Części** (jedna sesja na część):
+    1. polityka dat, parsery nazw i podejrzane daty, z testami z KL-TEST-1.
+    2. rzeczywisty format, wymiary z nagłówka, źródło z nazwą i ikoną w pamięci podręcznej, ThumbHash.
+    3. kolejka wzbogacania z priorytetami, praca w tle przez WorkManager, nadrabianie przy otwarciu.
+  - Gotowe, gdy testy jednostkowe z KL-TEST-1 dla polityki dat i parserów przechodzą, w tym przypadek z prawdziwą nazwą pliku.
+
+**Lista kontrolna właściciela (B):**
+- [ ] Pierwsze uruchomienie przeprowadza przez wszystkie uprawnienia, a przyciski MIUI otwierają właściwe ekrany.
+- [ ] Krok „Które foldery są twoje?” pokazuje albumy z Galerii MIUI.
+- [ ] Ekran „Gotowe” podaje liczbę elementów zbliżoną do tej z Galerii MIUI.
+
+---
+
+## C · Przeglądanie
+
+- **C1 · System projektowy.**
+  - Motywy z przełącznikiem (DS-MOTYW-*, D-108), kolory, typografia, kształty (sekcje 3–5 DESIGN.md).
+  - Ikony z `lucide-gen`, pomocnik haptyki (DS sekcja 9).
+  - Formatowanie polskiego tekstu (DS-TYPO-4).
+  - Test kontrastu (DS-DOSTEP-1).
+- **C2 · Nawigacja** (KL-NAWIGACJA-1, KL-NAWIGACJA-2, DS-EKRANY-1). Wskaźnik Ciemni w stanie „niesparowana” do czasu kategorii T.
+- **C3 · Siatka i miniatury** (KL-SIATKA-1, KL-SIATKA-2, KL-SIATKA-4, D-033, D-037).
+  - **Części** (jedna sesja na część):
+    1. siatka 4 kolumn na danych z indeksu, ładowanie miniatur (dwie pamięci podręczne, bitmapy sprzętowe, rozmiar według gęstości), anulowanie poza ekranem.
+    2. gęstości 4/8/12 i szczypanie z punktem zaczepienia pod palcami, animacja przeskoku, zapamiętanie ustawienia.
+    3. ThumbHash jako zastępnik, wstępne ładowanie w kierunku przewijania, wstrzymanie przy szybkim przewijaniu z progiem z pomiaru.
+- **C4 · Wstęga Zdjęcia** (KL-ZDJECIA-1 do KL-ZDJECIA-7, D-105, DS-EKRANY-2, DS-EKRANY-11).
+  - **Części** (jedna sesja na część):
+    1. nagłówki dni i miesięcy według gęstości, polskie formy miesięcy z testem, grupa „Bez daty”.
+    2. szybkie przewijanie z dymkiem i znacznikami lat, stany puste.
+  - Gotowe, gdy test form miesięcy (KL-ZDJECIA-3) przechodzi.
+- **C5 · Znaczki i zaznaczanie** (KL-SIATKA-3, KL-SIATKA-5, KL-SIATKA-6, DS-EKRANY-3, DS-EKRANY-4).
+- **C6 · Sortowanie** (D-039, KL-ZDJECIA-6), z sortowaniem naturalnym i polską kolacją.
+- **C7 · Wydajność siatki** (KL-WYDAJNOSC-1 do KL-WYDAJNOSC-5): Baseline Profiles, moduł benchmarków, pomiary na urządzeniu referencyjnym.
+  - Gotowe, gdy wyniki są w „Pomiarach” w `STATUS.md`, a cele są spełnione albo zapisane jako odstępstwo ze zmierzoną wartością.
+
+**Lista kontrolna właściciela (C):**
+- [ ] Wstęga przewija się płynnie, także przy szarpnięciu przez kilka lat zdjęć.
+- [ ] Szczypanie przełącza 4, 8 i 12 kolumn bez gubienia miejsca.
+- [ ] Nagłówki dni i miesięcy mają poprawną polszczyznę.
+- [ ] Motyw jasny, ciemny i systemowy działa.
+- [ ] Znaczki są czytelne na jasnych zdjęciach.
+- [ ] Zaznaczanie przeciąganiem działa z haptyką.
+
+---
+
+## D · Podgląd
+
+- **D1 · Przeglądarka** (KL-PRZEGLADARKA-1 do KL-PRZEGLADARKA-4, KL-PRZEGLADARKA-6, KL-PRZEGLADARKA-7, DS-EKRANY-6). „Wyślij do Ciemni” pojawia się dopiero w kategorii T.
+  - **Części** (jedna sesja na część):
+    1. przesuwanie między elementami, stan z interfejsem i immersyjny, nagłówek z datą i źródłem, dolny pasek.
+    2. przejście współdzielonego elementu z kafelka i zamykanie przeciągnięciem w dół.
+    3. zoom z sub-samplingiem, animowane GIF i WebP, zdjęcia ruchome.
+- **D2 · Wideo** (KL-WIDEO-1 do KL-WIDEO-4, D-042).
+  - **Części** (jedna sesja na część):
+    1. odtwarzacz: przycisk odtwarzania, ikonka dźwięku w trzech stanach, zapętlanie, prędkość, pamięć pozycji.
+    2. pasek klatek: generowanie i pamięć podręczna, przeciąganie znacznika z dokładną klatką i haptyką.
+- **D3 · Opcje** (KL-PRZEGLADARKA-5, KL-PRZEGLADARKA-8): szczegóły, tapeta, udostępnij, otwórz za pomocą. Zmiana nazwy i okładka albumu dochodzą w E3.
+- **D4 · Ulubione:** znacznik w przeglądarce i w zaznaczeniu, z haptyką (DS sekcja 9).
+- **D5 · Wejścia z zewnątrz:** `ACTION_VIEW` (KL-NAWIGACJA-3, D-024).
+- **D6 · Znak wodny** (KL-ZNAK-1 do KL-ZNAK-5, D-045).
+  - Gotowe, gdy test potwierdza, że kopia ma EXIF z orientacją „normalna” i datą oryginału.
+- **D7 · Wydajność przeglądarki:** benchmark otwarcia i zamknięcia (KL-WYDAJNOSC-2).
+
+**Lista kontrolna właściciela (D):**
+- [ ] Otwarcie zdjęcia jest płynną animacją z kafelka, a przeciągnięcie w dół zamyka.
+- [ ] Zoom dużego zdjęcia działa bez przycięć.
+- [ ] Pasek klatek pokazuje film bez odtwarzania.
+- [ ] Ikonka dźwięku ma trzy stany, w tym „brak ścieżki” na nagraniu ekranu bez dźwięku.
+- [ ] Nagłówek zrzutu pokazuje „Zrzut ekranu · Instagram” z ikoną.
+- [ ] Znak wodny tworzy kopię obok oryginału, nieobróconą i z poprawną datą.
+- [ ] Zdjęcie otwarte z menedżera plików trafia do Kliszy.
+
+---
+
+## E · Albumy i organizacja
+
+- **E1 · Zakładka Albumy** (KL-ALBUMY-1 do KL-ALBUMY-4, D-060, DS-EKRANY-5).
+  - Kosz i Prywatne mają w rzędzie kolekcji kafelki prowadzące do ekranów z F2 i E5.
+  - Do czasu ukończenia tamtych etapów kafelki pokazują stan pusty.
+- **E2 · Dodaj do albumu** (KL-DODAJ-1 do KL-DODAJ-6, KL-ORG-1, KL-ORG-2, DS-EKRANY-7).
+  - **Części** (jedna sesja na część):
+    1. arkusz: nagłówek ze stosem miniatur, ostatnio używane, sekcje i ograniczenia, Ulubione jako znacznik.
+    2. przenoszenie i kopiowanie (w obrębie wolumenu i między wolumenami), konflikty nazw, okienko z duplikatami i miejscem.
+    3. cofanie i „Przejdź”, ustawienie domyślnej akcji, „Nowy album”.
+- **E3 · Menu albumu i nazwy** (KL-ORG-3 do KL-ORG-6, D-053, D-054, D-056). Pytanie o zmianę nazwy folderu na PC dochodzi w T6.
+- **E4 · Ukrywanie** (KL-UKRYJ-1 do KL-UKRYJ-4, D-057 do D-059).
+  - Gotowe, gdy test na folderze z `demo-media` wykrywa pamięć podręczną gry, a test na folderze aparatu nie zgłasza fałszywego alarmu.
+- **E5 · Prywatne** (KL-PRYWATNE-1 do KL-PRYWATNE-6, D-061, D-106). Ostrzeżenie przy wysyłce dochodzi w T3.
+  - Gotowe, gdy test instrumentacyjny potwierdza izolację na wszystkich ekranach z KL-PRYWATNE-5.
+
+**Lista kontrolna właściciela (E):**
+- [ ] Albumy z Galerii MIUI są w odpowiednich sekcjach.
+- [ ] „Dodaj do albumu”: przenieś, kopiuj i cofnij działają, a ostatnio używane są na górze.
+- [ ] Nowy album, zmiana jego nazwy i okładki działają.
+- [ ] Folder z grafikami gry (jeśli się pojawi) jest proponowany do ukrycia.
+- [ ] Prywatne otwierają się odciskiem palca albo kodem PIN, a ich elementów nie widać nigdzie indziej.
+
+---
+
+## F · Kosz i usuwanie
+
+- **F1 · Koordynator usuwania** (KL-USUWANIE-1, KL-USUWANIE-3, KL-USUWANIE-7, D-095), z testem architektonicznym.
+  - Na tym etapie reguła elementów zagrożonych ma pustą listę stanów transferu. Pełna reguła powstaje w T5.
+- **F2 · Kosz** (KL-KOSZ-1, KL-KOSZ-2, KL-KOSZ-6, KL-KOSZ-7, D-062, D-065, D-106).
+  - Gotowe, gdy:
+    - test instrumentacyjny pokazuje przywrócenie z zachowaniem daty i folderu;
+    - kosz odtwarza się z manifestu po wyczyszczeniu bazy.
+- **F3 · Retencja i powiadomienie** (KL-KOSZ-3 do KL-KOSZ-5, D-063, D-064, kanał `trash` z KL-POWIAD-1).
+  - Build debug ma przyspieszony zegar (jedna doba trwa kilka minut), żeby właściciel i testy mogły sprawdzić powiadomienie i usunięcie bez czekania.
+- **F4 · Usuwanie albumu i trwałe usuwanie** (KL-ORG-7, KL-KOSZ-8, D-055).
+
+**Lista kontrolna właściciela (F):**
+- [ ] Usunięcie i przywrócenie zwraca element na swoje miejsce z dawną datą.
+- [ ] Zmiana retencji działa, a w buildzie debug z przyspieszonym zegarem przychodzi powiadomienie „Jutro zostaną trwale usunięte…”.
+- [ ] Usunięcie albumu pokazuje konkretne ostrzeżenie, a album systemowy zachowuje folder.
+
+---
+
+## G · Statystyki
+
+- **G1 · Liczby i rekordy** (KL-STATY-1, KL-STATY-2, KL-STATY-5, D-066). Sekcja „Kopia zapasowa” dochodzi w T6.
+- **G2 · Podziały i wykresy** (KL-STATY-3, KL-STATY-4, DS-EKRANY-10).
+
+**Lista kontrolna właściciela (G):**
+- [ ] Rekordy mają sens: najstarsze zdjęcie nie pochodzi z 1970 roku, a najmniejsze nie jest ikonką z ukrytego folderu.
+- [ ] „Pokaż w siatce” prowadzi do elementu.
+
+---
+
+## H · Sprzątacz
+
+- **H1 · Obliczenia** (D-067 do D-070, KL-SPRZATACZ-5, KL-SPRZATACZ-7): duplikaty, podobne, ciemne, rozmazane, malutkie, liczenie otwarć.
+  - **Części** (jedna sesja na część):
+    1. duplikaty (rozmiar, potem SHA-256) i liczenie otwarć.
+    2. hash percepcyjny i grupy podobnych z egzemplarzem do zachowania.
+    3. zdjęcia ciemne, rozmazane i malutkie, z progami ustalonymi na `demo-media`.
+  - Gotowe, gdy:
+    - testy na `demo-media` potwierdzają wykrycie celowych duplikatów, kopii przekompresowanych, zdjęć ciemnych i rozmazanych;
+    - progi są w dzienniku decyzji.
+- **H2 · Interfejs** (KL-SPRZATACZ-1 do KL-SPRZATACZ-4, KL-SPRZATACZ-6, D-071, DS-EKRANY-10).
+
+**Lista kontrolna właściciela (H):**
+- [ ] Duplikaty są prawdziwymi duplikatami, a egzemplarz do zachowania jest sensowny.
+- [ ] „Duże i nieotwierane” pokazuje „Zbieram dane, gotowe za N dni”.
+- [ ] Usunięte elementy trafiają do kosza.
+
+---
+
+## T · Transfer
+
+- **T1 · Klient protokołu** (KL-POLACZENIE-1, PROTOCOL sekcje 2, 3, 9 i 10): przypinanie certyfikatu, wykrywanie z zapasowymi adresami, wykrywanie VPN i braku Wi-Fi, mapowanie błędów.
+- **T2 · Parowanie i wskaźnik** (KL-PAROWANIE-1 do KL-PAROWANIE-4, KL-POLACZENIE-2, PR-PAROWANIE-7).
+- **T3 · Kolejka i wysyłka** (KL-KOLEJKA-1 do KL-KOLEJKA-5, KL-PRYWATNE-7, kanały transferu z KL-POWIAD-1 i KL-POWIAD-2).
+  - **Części** (jedna sesja na część):
+    1. model kolejki i paczek, „Wyślij do Ciemni” z ostrzeżeniem o Prywatnych, wysyłka z przerwaniem i wznowieniem.
+    2. WorkManager z usługą pierwszoplanową, warunki sieci, ponawianie według klas błędów, potwierdzenia odbioru i znacznik „na PC”.
+    3. kanały powiadomień transferu.
+  - Przycisk „Wyślij do Ciemni” trafia do przeglądarki i do paska zaznaczania.
+- **T4 · Centrum Ciemni** (KL-CENTRUM-1 do KL-CENTRUM-6, D-090 do D-092, DS-EKRANY-9).
+  - **Części** (jedna sesja na część):
+    1. okno ciemni oraz sekcje W toku, Kolejka i Historia z akcjami.
+    2. karty błędów, „Testuj połączenie” z łańcuchem diagnostyki, dziennik zdarzeń z kopiowaniem.
+- **T5 · Usuwanie a transfer** (KL-USUWANIE-2, KL-USUWANIE-4 do KL-USUWANIE-6, KL-USUWANIE-8, D-096 do D-099): ustawienie poziomu ostrzeżeń.
+- **T6 · Archiwizacja** (KL-ARCHIWUM-1, KL-ARCHIWUM-2, KL-ORG-4, KL-KOLEJKA-6, D-100 do D-102) oraz sekcja „Kopia zapasowa” w Statystykach.
+- **T7 · Zgodność i test od końca do końca.**
+  - Wszystkie scenariusze PR-TEST-3 przechodzą z Kliszy na emulatorze przeciw `mock-ciemnia` (KL-TEST-3).
+  - Pełna wysyłka paczki działa z telefonu referencyjnego do prawdziwej Ciemni na komputerze właściciela.
+  - Gotowe, gdy wynik testu od końca do końca, z przepustowością, jest w „Pomiarach”.
+
+**Lista kontrolna właściciela (T):**
+- [ ] Parowanie przez zeskanowanie kodu z okna Ciemni działa.
+- [ ] Wysyłka jednego zdjęcia i całego albumu: powiadomienia po obu stronach, pliki w folderze albumu na PC z poprawnymi datami.
+- [ ] Wyłączenie Wi-Fi w trakcie wysyłki, a potem włączenie: wysyłka wznawia się sama.
+- [ ] Wyłączenie odbierania w Ciemni: Centrum pokazuje błąd z czytelną radą.
+- [ ] Usunięcie niewysłanego zdjęcia pokazuje ostrzeżenie z „Usuń po potwierdzeniu odbioru”.
+- [ ] „Archiwizuj album” przeprowadza przez wszystkie kroki, a okładka pokazuje postęp.
+- [ ] „Testuj połączenie” przechodzi na zielono.
+
+---
+
+## W · Wydanie 1.0
+
+- **W1 · README i pliki repozytorium** (D-104): pełne README, zrzuty z emulatora w `docs/img/`, `LICENSE`, `THIRD_PARTY_NOTICES.md`, instrukcja ustawienia opisu, tematów i obrazu podglądu repozytorium.
+- **W2 · Raport zgodności.** `docs/plans/LOOP-1-RAPORT.md`: tabela wszystkich identyfikatorów `KL-`, `CI-`, `PR-` i `DS-` ze stanem (zrealizowane / odstępstwo / pominięte) i odnośnikiem do testu albo pozycji listy kontrolnej. Na końcu zbiorcze wyniki pomiarów.
+- **W3 · Wydanie 1.0.0.**
+  - `CHANGELOG.md` dostaje sekcję `[1.0.0]` z podsumowaniem pętli, `STATUS.md` oznacza pętlę 1 jako zamkniętą, powstaje tag `v1.0.0`, a wydanie nie jest już oznaczone jako pre-release.
+  - Gotowe, gdy wydanie zawiera APK i `ciemnia.exe`, a README opisuje instalację przez Obtainium.
+
+**Lista kontrolna właściciela (W):**
+- [ ] README wygląda profesjonalnie na GitHubie, z diagramem, zrzutami i ikonami.
+- [ ] Instalacja 1.0.0 przez Obtainium (albo ADB) i aktualizacja Ciemni z wydania działają.
+- [ ] Ustawiono obraz podglądu repozytorium według instrukcji z README.
+- [ ] Pierwszy tydzień używania jest notowany w `docs/backlog/PETLA-2-KANDYDACI.md`, w sekcji „Obserwacje”.

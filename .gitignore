@@ -1,0 +1,46 @@
+# === Sekrety: nigdy w repozytorium (D-002, D-103) ===
+*.jks
+*.keystore
+keystore.properties
+*.p12
+*.pem
+*.key
+.env
+.env.*
+
+# === Android / Gradle ===
+android/.gradle/
+android/**/build/
+android/local.properties
+android/captures/
+android/.externalNativeBuild/
+android/.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+android/app/release/
+android/benchmark/**/outputs/
+
+# === Rust ===
+/target/
+**/target/
+*.pdb
+
+# === IDE i edytory ===
+.idea/
+*.iml
+.vscode/
+*.swp
+*~
+
+# === System ===
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# === Dzienniki, pomiary i dane lokalne (D-103) ===
+*.log
+logs/
+/measurements/
+/local/

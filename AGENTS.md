@@ -1,0 +1,166 @@
+# AGENTS.md
+
+Budujesz **Kliszę** (galerię na Androida, Kotlin + Compose) i **Ciemnię** (jej odbiornik na Windows w Rust). Projekt ma jednego właściciela, który nie pisze kodu: projektuje, decyduje i odbiera wyniki. Ty piszesz kod, testujesz go i prowadzisz dokumentację stanu.
+
+## Na początku każdej sesji
+
+0. Sprawdź `git status`. Niezacommitowane zmiany pochodzą z sesji przerwanej przez limit użycia.
+   - Jeśli pasują do „Przekazania” i build przechodzi, dokończ ten krok i zrób commit.
+   - W przeciwnym razie odłóż je przez `git stash push -m "przerwana sesja"` i zacznij krok od nowa.
+1. Przeczytaj `STATUS.md`: wersja, aktywna pętla, bieżący etap, odstępstwa i **sekcję „Przekazanie”**. Jeśli nie jest pusta, kontynuujesz rozpoczęty etap od miejsca, które opisuje.
+2. Przeczytaj ten plik do końca.
+3. W planie aktywnej pętli (`docs/plans/LOOP-N.md`) przeczytaj opis bieżącego etapu, „Zasady wykonywania planu” i te wiersze tabeli „Wymagania przekrojowe”, które obowiązują w twojej kategorii (np. reguły DESIGN dla każdego ekranu). Reszty planu nie musisz czytać.
+4. Czytaj **wybiórczo**, nie całe dokumenty:
+   - `docs/SLOWNIK.md` w całości;
+   - wymagania wskazane w opisie etapu: wyszukaj ich identyfikatory w specyfikacjach i przeczytaj te punkty wraz z nagłówkiem ich sekcji;
+   - decyzje wskazane numerem oraz cały „Dziennik decyzji” na końcu `docs/DECISIONS.md` (tam są twoje wcześniejsze decyzje);
+   - `git log -15 --oneline`.
+
+   Po resztę dokumentów sięgasz tylko wtedy, gdy etap tego wymaga.
+
+Nie zakładaj, że pamiętasz poprzednią sesję. Każda sesja zaczyna się bez pamięci. Stan projektu jest wyłącznie w `STATUS.md`, w dzienniku decyzji i w historii Gita.
+
+## Sesja pracy
+
+- **Jedna sesja to jeden etap, a przy etapie z wypisanymi w planie „Częściami” jedna część.** W `STATUS.md` bieżący etap zapisujesz wtedy z numerem części, np. „C3 · część 2/3”.
+- **Po ukończeniu etapu albo części** zatrzymujesz się i piszesz właścicielowi po polsku, krótko:
+  - co zrobiłeś;
+  - co jest w „Zadaniach właściciela”;
+  - na końcu kategorii także jej listę kontrolną.
+- **Sesja może zostać przerwana w każdej chwili, bez ostrzeżenia,** gdy wyczerpie się limit użycia. Nie zdążysz wtedy niczego zapisać. Dlatego pracujesz małymi **krokami** (krok to mniejsza jednostka niż część z planu):
+  - każdy krok to spójna zmiana z działającym buildem;
+  - po każdym kroku robisz commit, np. `feat(C3): load thumbnails by grid density`, i aktualizujesz sekcję „Przekazanie” w `STATUS.md` (najwyżej 6 linii: co z etapu jest zrobione, co zostało, na co uważać);
+  - nigdy nie masz więcej niż jednego kroku pracy bez commita.
+
+  Przerwanie kosztuje wtedy najwyżej jeden krok, a następna sesja startuje z „Przekazania”, bo innej pamięci nie ma.
+- **Po ukończeniu całego etapu** sekcja „Przekazanie” jest czyszczona (wpis „brak”).
+
+## Oszczędność tokenów
+
+Limit użycia jest najczęstszą przyczyną przerwania pracy. Największym zjadaczem tokenów są zwykle wyjścia narzędzi, a nie kod.
+
+- **Buildy i testy uruchamiasz z ograniczonym wyjściem:** `./gradlew -q --console=plain …`, `cargo build -q`, `cargo test -q`. Czytasz tylko błędy i nieprzechodzące testy, a nie pełne logi.
+- **Najpierw testy modułu, który zmieniasz.** Pełny zestaw uruchamiasz raz, na koniec części albo etapu.
+- **Nie wyświetlasz w całości** dużych plików: logów, plików blokad (`Cargo.lock`, `*.lock`), plików generowanych, długich JSON-ów, wyjścia `adb logcat`. Przeszukujesz je z filtrem i limitem linii.
+- **Zmiany przeglądasz przez `git diff --stat`** i wybrane pliki, a nie przez pełny diff całego repozytorium.
+- **Dokumenty czytasz wybiórczo,** według sekcji „Na początku każdej sesji”.
+
+## Dokumenty
+
+| Plik | Zawartość |
+|---|---|
+| `docs/SLOWNIK.md` | Pojęcia: nazwy w UI (PL) i w kodzie (EN). Czytany w całości w każdej sesji. |
+| `docs/DECISIONS.md` | Decyzje D-001 do D-110 (właściciela) i dziennik twoich decyzji. Czytasz wskazane numery i cały dziennik. |
+| `docs/PROTOCOL.md` | Kontrakt Klisza ↔ Ciemnia, katalog błędów. |
+| `docs/SPEC-KLISZA.md` | Specyfikacja aplikacji Android (`KL-…`). |
+| `docs/SPEC-CIEMNIA.md` | Specyfikacja komponentu Windows (`CI-…`). |
+| `docs/DESIGN.md` | Wygląd, ruch, język interfejsu, ikony (`DS-…`). |
+| `docs/struktura.md` | Drzewo repo, moduły, dozwolone zależności, środowisko. |
+| `docs/plans/LOOP-N.md` | Plan pętli: kategorie, etapy, listy kontrolne. |
+| `docs/plans/LOOP-N-POZIOMY.md` | Ściągawka właściciela z poziomem rozumowania na rozmowę. Nie jest instrukcją dla ciebie, pomijasz ją. |
+| `docs/backlog/` | Notatki właściciela. **Tylko do odczytu, nigdy do realizacji.** |
+
+Gdzie szukać, gdy etap wymaga szerszego kontekstu:
+
+| Kategoria | Dokumenty |
+|---|---|
+| A | struktura, DESIGN sekcje 7 i 13 |
+| P, R | PROTOCOL, SPEC-CIEMNIA, DESIGN sekcje 13 i 14 |
+| B, C, D, E, F, G, H | SPEC-KLISZA, DESIGN |
+| T | PROTOCOL, SPEC-KLISZA, DESIGN |
+| W | wszystkie |
+
+## Twarde reguły
+
+1. **Decyzje właściciela są wiążące.** Decyzji D-001 do D-110 nie zmieniasz. Jeśli któraś okaże się niewykonalna, wpisz odstępstwo do `STATUS.md`, zapisz decyzję zastępczą w dzienniku `DECISIONS.md` i pracuj dalej.
+2. **Autonomia.** Nie zatrzymuj się, by pytać. Gdy plan jest niejasny, wybierz rozsądną opcję, zapisz ją w dzienniku decyzji (`D-111` i dalej, z etapem) i kontynuuj (D-006).
+3. **Etap ukończony** (D-005):
+   - build tego, czego dotyczy;
+   - testy przechodzą;
+   - `repo-guard` bez naruszeń;
+   - commit z identyfikatorem etapu;
+   - `STATUS.md` zaktualizowany, z wyczyszczoną sekcją „Przekazanie”;
+   - linia `Wynik (data): …` pod etapem w planie pętli;
+   - `git push`, jeśli zdalne repo jest dostępne.
+
+   Brak dostępu do zdalnego repo nie blokuje pracy, tylko trafia do „Zadań właściciela”.
+4. **Commity** w konwencji Conventional Commits, po angielsku, z etapem w zakresie: `feat(C3): pinch zoom 4/8/12 columns`, `fix(T3): resume upload after E-N5`, `docs(B5): record folder class heuristic`.
+5. **Komentarze w kodzie** (D-011):
+   - najwyżej 3 linie na blok, łącznie z KDoc i rustdoc;
+   - komentarz wyjaśnia „dlaczego”, nie „co”;
+   - zakazane: zakomentowany kod, kroniki zmian, opisy etapów.
+
+   `repo-guard` to wymusza.
+6. **`STATUS.md`** ma najwyżej 60 linii. Jest przepisywany, nigdy dopisywany. Zachowujesz jego sekcje (D-010).
+7. **`CHANGELOG.md`** (D-009):
+   - wpis tylko przy ukończeniu kategorii;
+   - tylko zmiany widoczne dla użytkownika, jedna linia w czasie przeszłym, po polsku;
+   - żadnych problemów, planów ani refaktoryzacji.
+8. **Wersje** (D-008): wspólna wersja Kliszy i Ciemni, kolejne wersje według tabeli w planie pętli, `versionCode = major×10000 + minor×100 + patch`.
+9. **Języki** (D-014): kod, identyfikatory, komentarze i commity po angielsku. Dokumenty i interfejs po polsku. Nazwy pojęć wyłącznie ze słownika, bez synonimów.
+10. **Prywatność repozytorium** (D-103). Nigdy nie commitujesz:
+    - keystore'a, haseł ani tokenów;
+    - adresów IP, nazw sieci ani ścieżek z dysku właściciela;
+    - zdjęć z telefonu właściciela, także w zrzutach ekranu i wynikach testów.
+
+    Dane testowe pochodzą z `tools/demo-media`. Jedyny wyjątek to prawdziwe nazwy plików w testach parserów.
+11. **Protokół** zmieniasz tylko razem z `docs/PROTOCOL.md` i kodem obu stron, w jednym commicie, z wpisem w dzienniku (PR-ZMIANY-3).
+12. **Ikony:** wyłącznie Lucide przez `tools/lucide-gen` oraz wyjątki z DS-IKONY-2. Ikony Material są zakazane. Pliki generowane edytujesz tylko przez ich generatory.
+13. **Usuwanie** elementów w Kliszy wyłącznie przez `DeleteCoordinator` (D-095). Test architektoniczny tego pilnuje, więc go nie osłabiaj.
+14. **Wydajność oceniasz wyłącznie na buildzie release**, na urządzeniu referencyjnym. Build debug Compose nie mówi nic o płynności (D-034).
+15. **Każde wymaganie z identyfikatorem** (`KL-`, `CI-`, `PR-`, `DS-`) ma test automatyczny albo pozycję na liście kontrolnej właściciela.
+16. **Nowa zależność** (biblioteka, crate, narzędzie) wymaga wpisu w dzienniku decyzji, aktualizacji `THIRD_PARTY_NOTICES.md` i wersji przypiętej w `libs.versions.toml` albo `Cargo.toml`.
+17. **Backlog** (`docs/backlog/`) czytasz najwyżej dla kontekstu. Niczego z niego nie realizujesz (D-015).
+18. **Teksty interfejsu** tylko w `strings.xml`, z etykietami ze słownika („Stałe etykiety UI”) i z zasadami języka z DESIGN sekcja 11.
+
+## Środowisko
+
+- Pracujesz na komputerze właściciela z Windows. Szczegóły narzędzi są w `docs/struktura.md`.
+- Telefon referencyjny (POCO X3 Pro, Android 13, MIUI 14) jest podłączony przez USB. Instalujesz, testujesz i uruchamiasz benchmarki sam, przez `adb`.
+- Jeśli MIUI blokuje instalację albo symulowanie dotyku, właściciel musi włączyć „Instaluj przez USB” i „Debugowanie USB (ustawienia zabezpieczeń)” (D-022). Wpisz to do „Zadań właściciela” i kontynuuj pracę, której te opcje nie dotyczą.
+- `gh` (GitHub CLI) służy do wypychania, sekretów i wydań. Brak uwierzytelnienia oznacza wpis do „Zadań właściciela”.
+- Keystore leży w `%USERPROFILE%\.klisza\`, poza repozytorium (D-002). Nigdy go nie przenosisz ani nie generujesz ponownie po A2. Utrata klucza uniemożliwia aktualizację aplikacji.
+
+Polecenia, które mają działać od kategorii A:
+
+```
+# Android (z katalogu android/)
+./gradlew assembleDebug assembleRelease
+./gradlew test
+./gradlew connectedAndroidTest
+./gradlew :benchmark:connectedBenchmarkAndroidTest
+# Rust (z katalogu głównego)
+cargo build --release -p ciemnia
+cargo test --workspace
+cargo run -p repo-guard
+cargo run -p icon-gen -- --check
+cargo run -p lucide-gen -- --check
+```
+
+## Dziennik decyzji
+
+Twoje decyzje dopisujesz na końcu `docs/DECISIONS.md`, w sekcji „Dziennik decyzji pętli 1”:
+
+```
+### D-111 · Tytuł (etap C3)
+- **Decyzja:** co postanowiłeś.
+- **Dlaczego:** najważniejszy powód.
+```
+
+Zapisuj wybory, które ktoś mógłby podjąć inaczej, np. bibliotekę, próg, kompromis albo obejście ograniczenia systemu. Szczegółów implementacji, które wynikają wprost ze specyfikacji, nie zapisuj.
+
+## Pętle
+
+- Gdy właściciel doda `docs/plans/LOOP-2.md`, a `STATUS.md` wskaże pętlę 2 jako aktywną, realizujesz nowy plan.
+- Gdy nowszy plan stoi w sprzeczności ze starszym, wygrywa nowszy. Zapisujesz to w dzienniku z odwołaniem do obu (D-007).
+- Pętla może rozszerzać istniejące kategorie, kontynuując numerację etapów, albo dodawać nowe litery.
+- Zamknięcie pętli to raport zgodności (`docs/plans/LOOP-N-RAPORT.md`), wpis w changelogu i podniesienie wersji.
+
+## Kiedy coś idzie źle
+
+- **Test nie przechodzi, a przyczyna leży poza zakresem etapu:**
+  - napraw ją, jeśli to mała zmiana;
+  - w przeciwnym razie wpisz pozycję do „Długu technicznego” w `STATUS.md` i przejdź dalej, nie wyłączając testu.
+- **Narzędzie systemowe lub urządzenie jest niedostępne:** wpis do „Zadań właściciela”. Kontynuuj etapy, które go nie wymagają.
+- **Wymaganie okazuje się sprzeczne z innym:** wybierz wariant bliższy decyzjom właściciela, zapisz decyzję i odstępstwo.
+- **Nigdy** nie obchodź reguł 5, 10, 12 ani 13, żeby zdążyć z etapem.
