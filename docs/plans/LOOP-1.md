@@ -97,6 +97,8 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
   - Gotowe, gdy:
     - `assembleDebug` i `assembleRelease` przechodzą lokalnie;
     - w „Zadaniach właściciela” jest pozycja „Skopiuj keystore i hasła do menedżera haseł”.
+  Wynik (2026-10-08): Powstał szkielet Androida z Compose Expressive, modułami, ikonami, fontem Instrument Sans, R8, izolowanymi wariantami testowymi i stałym kluczem podpisującym; po zgodzie właściciela zapisano cztery GitHub Secrets (D-112–D-115). Buildy debug/release i wariantów testowych, jeden test JVM, lint (0 błędów), kontrola granic modułów z testem negatywnym oraz weryfikacja podpisów APK przeszły. Testy urządzenia, pomiar startu i własny profil czekają na odblokowanie MIUI (D-022); APK zawiera profile bibliotek, a do A4 obowiązuje hook przejściowy (D-111).
+
 - **A3 · Szkielet Rust.**
   - Zawartość: workspace, `ciemnia-core`, `ciemnia` (plik wykonywalny, który tylko się uruchamia i kończy), szkielety narzędzi, `rust-toolchain.toml`, profil release (D-072), statyczne CRT, manifest (CI-PLATFORMA-*).
   - Gotowe, gdy `cargo build --release` daje `ciemnia.exe` bez zależności od bibliotek Visual C++.
