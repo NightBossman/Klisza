@@ -1011,8 +1011,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 - **Dlaczego:** Przy tej liczbie modułów jawne zależności są wystarczające, bez dodatkowego generatora i refleksji. Lifecycle i coroutines są dostępne do implementacji pierwszego ekranu.
 
 ### D-114 · Font i izolacja testów uruchomienia (etap A2)
-- **Decyzja:** Instrument Sans 1.000 z Google Fonts, rewizja 0b58fb370093f9a9f4ff785d94405710b79de67c, zostaje dołączony z OFL i sumą SHA-256. Wariant benchmark ma osobny identyfikator z sufiksem .benchmark, podpis debug i konfigurację release; generator profilu korzysta z identyfikatora testowanej aplikacji. Profil startowy zapisujemy w źródłach, a zwykły build nie wymaga telefonu.
-- **Dlaczego:** Zweryfikowano osie wdth 75–100, wght 400–700 i funkcję tnum. Osobny identyfikator pozwala testom czyszczącym dane działać niezależnie od aplikacji właściciela. Syntetyczne media do benchmarków powstaną w etapach dotyczących galerii.
+- **Decyzja:** Instrument Sans 1.000 z Google Fonts, rewizja 0b58fb370093f9a9f4ff785d94405710b79de67c, zostaje dołączony z OFL i sumą SHA-256. Warianty testowe benchmarkRelease i nonMinifiedRelease, obsługiwane przez wtyczkę, mają osobny identyfikator z sufiksem .benchmark i podpis debug. Pierwszy zachowuje R8 z release, drugi służy zbieraniu profilu. Generator i pomiar startu korzystają z argumentu targetAppId od AGP i odrzucają inny pakiet niż izolowany benchmark. Profil startowy zapisujemy w źródłach, a zwykły build nie wymaga telefonu.
+- **Dlaczego:** Zweryfikowano osie wdth 75–100, wght 400–700 i funkcję tnum. Osobny identyfikator pozwala testom czyszczącym dane działać niezależnie od aplikacji właściciela. Nazwa benchmark jest prefiksem zarezerwowanym przez wtyczkę; polecenie connectedBenchmarkAndroidTest jest aliasem connectedBenchmarkReleaseAndroidTest. Syntetyczne media do benchmarków powstaną w etapach dotyczących galerii.
 
 ### D-115 · Dodatni kod wersji dla 0.0.0 (etap A2)
 - **Decyzja:** Tylko szkielet 0.0.0 otrzymuje versionCode 1, zamiast 0 wynikającego ze wzoru D-008. Od wydania 0.1.0 obowiązuje wzór właściciela (kod 100).

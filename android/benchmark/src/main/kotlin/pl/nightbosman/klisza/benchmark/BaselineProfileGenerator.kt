@@ -14,7 +14,7 @@ class BaselineProfileGenerator {
 
     @Test
     fun startup() = rule.collect(
-        packageName = InstrumentationRegistry.getInstrumentation().targetContext.packageName,
+        packageName = targetAppId(),
         includeInStartupProfile = true,
     ) {
         pressHome()

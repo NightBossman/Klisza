@@ -82,7 +82,7 @@ benchmark ──► app (tylko testowo)
 - **Warianty buildu:**
   - `debug` z sufiksem `.debug` (KL-PLATFORMA-5) i przyspieszonym zegarem do testów kosza (sekcja F w LOOP-1);
   - `release`;
-  - `benchmark` (release podpisany kluczem debug, z syntetycznym źródłem danych, KL-WYDAJNOSC-2).
+  - `benchmarkRelease` (wariant benchmark: release podpisany kluczem debug) i `nonMinifiedRelease` (zbieranie Baseline Profile); oba z sufiksem `.benchmark`. Syntetyczne źródło mediów dochodzi wraz z siatką (KL-WYDAJNOSC-2).
 
 ## Rust: crate'y
 
@@ -124,9 +124,9 @@ Pliki generowane mają w pierwszej linii komentarz „wygenerowane przez …, ni
 - `JAVA_HOME` wskazuje JDK 21; `android/local.properties` zawiera lokalne `sdk.dir`. Plik pozostaje poza Gitem.
 - Z katalogu `android/`: `./gradlew -q --console=plain assembleDebug assembleRelease test verifyModuleBoundaries lintDebug`.
 - Testy na telefonie: `./gradlew -q --console=plain connectedAndroidTest`. Osobny moduł: `./gradlew -q --console=plain :benchmark:connectedBenchmarkAndroidTest`.
-- Generowanie profilu startowego: `./gradlew -q --console=plain :app:generateBenchmarkBaselineProfile`; potem ponownie `assembleRelease`. Profil w `app/src/main/generated/baselineProfiles/` jest wynikiem generatora, bez ręcznych poprawek.
+- Generowanie profilu startowego: `./gradlew -q --console=plain :app:generateBaselineProfile`; potem ponownie `assembleRelease`. Profil w `app/src/main/generated/baselineProfiles/` jest wynikiem generatora, bez ręcznych poprawek.
 - Zwykły build korzysta z zapisanego profilu, bez podłączania telefonu. Scenariusze galerii i ocena wydajności dochodzą w odpowiednich etapach; pusty ekran A2 nie jest pomiarem płynności galerii.
-- Wariant `benchmark` ma sufiks `.benchmark`, aby generowanie profilu nie mogło wyczyścić danych aplikacji release. Wersja 0.0.0 ma wyjątkowo versionCode 1 (D-115).
+- Warianty `benchmarkRelease` i `nonMinifiedRelease` mają sufiks `.benchmark`, aby generowanie profilu nie mogło wyczyścić danych aplikacji release. Wersja 0.0.0 ma wyjątkowo versionCode 1 (D-115).
 - Font i jego OFL są dołączone do APK (`core/designsystem/src/main/res/font/` i `core/designsystem/src/main/assets/licenses/`). Pełna typografia i paleta powstają w C1.
 
 ### Podpisywanie
@@ -134,3 +134,17 @@ Pliki generowane mają w pierwszej linii komentarz „wygenerowane przez …, ni
 A2 jednorazowo tworzy `%USERPROFILE%\.klisza\klisza-release.jks` i sąsiadujący `keystore.properties` z kluczami `storeFile`, `storePassword`, `keyAlias`, `keyPassword`. Pliki są dostępne tylko właścicielowi i SYSTEM. Należy skopiować oba do menedżera haseł; nie wolno regenerować klucza.
 
 Konfiguracja odczytuje właściwości spoza repozytorium. CI może je zastąpić zmiennymi `KLISZA_KEYSTORE_FILE`, `KLISZA_STORE_PASSWORD`, `KLISZA_KEY_ALIAS`, `KLISZA_KEY_PASSWORD`. Sekret `KLISZA_KEYSTORE_BASE64` służy do odtworzenia pliku w CI; ścieżkę ustawia workflow A5. Sam build nie dekoduje sekretu. Release nigdy nie przechodzi na podpis debug.
+
+### Weryfikacja fundamentu Androida
+
+| Wymaganie | Kontrola ustanowiona w A2 |
+|---|---|
+| KL-PLATFORMA-1 | Build obu APK, odczyt metadanych przez aapt2, nazwa i identyfikator debug w PlatformSmokeTest. |
+| KL-PLATFORMA-2 | Kompilacja Compose/Material 3 Expressive; katalog wersji i licencje. Biblioteki mediów, bazy i transferu dochodzą przy wdrażaniu tych funkcji (D-112). |
+| KL-PLATFORMA-3 | verifyModuleBoundaries sprawdza faktyczne zależności Gradle; test negatywny odrzuca designsystem → data. Pusty ekran nie ma stanu; regułę StateFlow/zdarzeń ustanawia D-113. |
+| KL-PLATFORMA-4 | PolishFormatsTest sprawdza polskie daty i liczby przy angielskiej lokalizacji systemu; lint sprawdza zasoby tekstowe. |
+| KL-PLATFORMA-5 | assembleRelease z R8, apksigner verify, obecność assets/dexopt/baseline.prof w APK; eksport własnego profilu przez generateBaselineProfile wymaga urządzenia. |
+| KL-PLATFORMA-6 | PlatformSmokeTest sprawdza pełne wymiary okna i żądanie 120 Hz; to nie jest pomiar faktycznej częstotliwości panelu. |
+| KL-PLATFORMA-7 | lintDebug sprawdza użycie API względem minSdk 33. A2 nie wywołuje jeszcze uprawnienia sieciowego z API 37 ani predictive back. |
+
+PlatformSmokeTest zawiera trzy testy instrumentacyjne. StartupBenchmark mierzy trzy zimne starty bez uprzedniej kompilacji ART; nie ustanawia progu płynności galerii. Generator i benchmark mają dodatkową kontrolę tożsamości aplikacji przed operacjami na jej danych. Do A4 obowiązuje hook z D-111 oraz jawna kontrola limitów komentarzy.

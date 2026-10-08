@@ -13,12 +13,6 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     targetProjectPath = ":app"
-    buildTypes {
-        create("benchmark") {
-            isDebuggable = true
-            matchingFallbacks += "release"
-        }
-    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
@@ -34,4 +28,15 @@ dependencies {
     implementation(libs.androidx.junit)
     implementation(libs.test.runner)
     implementation(libs.uiautomator)
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.instrumentationRunnerArguments.put("targetAppId", variant.testedApplicationId)
+    }
+}
+
+tasks.register("connectedBenchmarkAndroidTest") {
+    group = "verification"
+    dependsOn("connectedBenchmarkReleaseAndroidTest")
 }

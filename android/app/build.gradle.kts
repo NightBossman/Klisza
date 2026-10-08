@@ -48,11 +48,13 @@ android {
             signingConfig = signingConfigs.getByName("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
-        create("benchmark") {
-            initWith(getByName("release"))
-            signingConfig = signingConfigs.getByName("debug")
-            applicationIdSuffix = ".benchmark"
-            matchingFallbacks += "release"
+        listOf("benchmarkRelease", "nonMinifiedRelease").forEach { variantName ->
+            create(variantName) {
+                initWith(getByName("release"))
+                signingConfig = signingConfigs.getByName("debug")
+                applicationIdSuffix = ".benchmark"
+                matchingFallbacks += "release"
+            }
         }
     }
     buildFeatures {
@@ -73,6 +75,7 @@ baselineProfile {
     automaticGenerationDuringBuild = false
     saveInSrc = true
     mergeIntoMain = true
+    from(project(":benchmark"))
 }
 
 dependencies {
@@ -91,7 +94,6 @@ dependencies {
     implementation(libs.lifecycle.viewmodel)
     implementation(libs.coroutines)
     implementation(libs.profileinstaller)
-    baselineProfile(project(":benchmark"))
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.test)
