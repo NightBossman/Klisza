@@ -17,7 +17,7 @@ A ⏳ · P ⏳ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
 - Workflow CI i wydań, podpisywanie, limit 10 MB i 22 testy reguł gotowe; lokalne buildy przeszły (D-119).
-- Linux CI przeszedł; poprawiono wywołanie sdkmanager spoza PATH runnera. Lokalnie 23 testy Rust i 9 kontroli PE przeszło.
+- Linux CI przeszedł; poprawiono ścieżkę sdkmanager, ID pakietu android-37.0 oraz dane testu hooka z CRLF. Testy modułu przeszły.
 - Pozostało: pełne zielone CI, próba v0.0.1-test, weryfikacja plików i usunięcie próby.
 
 ## Zadania właściciela (najwyżej 5)

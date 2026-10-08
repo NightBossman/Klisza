@@ -236,7 +236,7 @@ fn real_pre_commit_hook_checks_the_index_and_blocks_each_required_violation() {
     repo.git(&["config", "core.hooksPath", ".githooks"]);
     repo.write(
         ".githooks/pre-commit",
-        include_str!("../../../.githooks/pre-commit"),
+        &include_str!("../../../.githooks/pre-commit").replace("\r\n", "\n"),
     );
     #[cfg(unix)]
     {
@@ -252,8 +252,14 @@ fn real_pre_commit_hook_checks_the_index_and_blocks_each_required_violation() {
         "Cargo.toml",
         "[package]\nname = \"repo-guard\"\nversion = \"0.0.0\"\nedition = \"2024\"\n",
     );
-    repo.write("src/main.rs", include_str!("../src/main.rs"));
-    repo.write("src/lib.rs", include_str!("../src/lib.rs"));
+    repo.write(
+        "src/main.rs",
+        &include_str!("../src/main.rs").replace("\r\n", "\n"),
+    );
+    repo.write(
+        "src/lib.rs",
+        &include_str!("../src/lib.rs").replace("\r\n", "\n"),
+    );
     let lock = Command::new("cargo")
         .current_dir(&repo.0)
         .args(["generate-lockfile", "--offline", "-q"])
