@@ -1,0 +1,30 @@
+#include <windows.h>
+
+1 RT_MANIFEST "ciemnia.manifest"
+
+1 VERSIONINFO
+FILEVERSION APP_VERSION
+PRODUCTVERSION APP_VERSION
+FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+FILEFLAGS 0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+FILESUBTYPE 0
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "041504B0"
+        BEGIN
+            VALUE "FileDescription", "Ciemnia"
+            VALUE "FileVersion", APP_VERSION_STRING
+            VALUE "InternalName", "ciemnia"
+            VALUE "OriginalFilename", "ciemnia.exe"
+            VALUE "ProductName", "Ciemnia"
+            VALUE "ProductVersion", APP_VERSION_STRING
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0415, 1200
+    END
+END

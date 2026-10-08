@@ -1017,3 +1017,11 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 ### D-115 · Dodatni kod wersji dla 0.0.0 (etap A2)
 - **Decyzja:** Tylko szkielet 0.0.0 otrzymuje versionCode 1, zamiast 0 wynikającego ze wzoru D-008. Od wydania 0.1.0 obowiązuje wzór właściciela (kod 100).
 - **Dlaczego:** AGP przerywa konfigurację z versionCode 0: Android wymaga dodatniej liczby. Wersja wspólna pozostaje 0.0.0 do ukończenia kategorii A.
+
+### D-116 · Narzędzia i zasoby Windows szkieletu Rust (etap A3)
+- **Decyzja:** Rust 1.98.1 (zainstalowana wersja stabilna), edition 2024, resolver 3 i wspólna wersja 0.0.0. Profil release używa opt-level z oraz ustawień D-072; +crt-static dotyczy wyłącznie celu MSVC x86_64. Przypięty embed-resource 3.0.11 kompiluje manifest i zasób wersji przez Windows SDK; jest zależnością czasu budowania tylko Ciemni. Rdzeń i narzędzia nie mają zewnętrznych zależności wykonawczych. Cargo.lock trafia do repo.
+- **Dlaczego:** Powtarzalny build korzysta z dostępnego kompilatora i wykrywania narzędzi SDK przez bibliotekę, bez lokalnych ścieżek w repo. Manifest jest wymagany: jego nieudane osadzenie przerywa build. Ikona .ico dojdzie przez generator w A6, zgodnie z kolejnością planu; A3 nie generuje jej zastępczo. Przełączniki CLI, wątki i cechy usług systemowych powstają wraz z funkcjami w P2/R.
+
+### D-117 · Jawne szkielety narzędzi przed ich etapami (etap A3)
+- **Decyzja:** Sześć narzędzi workspace ma metadata scaffold = true; uruchomienie wypisuje komunikat o braku implementacji i zwraca kod 2. Hook zachowuje kontrole D-111 i deleguje do repo-guard dopiero po usunięciu znacznika scaffold w A4.
+- **Dlaczego:** Puste narzędzie nie może zgłaszać udanej kontroli ani wygenerowania zasobów. Szkielet repo-guard wymagany w A3 nie zastępuje implementacji i testów z A4.

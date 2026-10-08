@@ -22,3 +22,14 @@ Biblioteki Compose dziedziczą dokładne wersje z BOM. Kolejne zależności doch
 Font pobrano z rewizji `0b58fb370093f9a9f4ff785d94405710b79de67c`.
 SHA-256 pliku `instrument_sans.ttf`: `b24f1812584816958afcf22e22d08e44318c5e51651e25d2438efdde389b33b1`.
 Nie zmodyfikowano pliku fontu. Licencje dołączane przez zależności pozostają w artefaktach ich dystrybucji.
+
+## Rust i Windows (A3)
+
+Wersje Rust i bezpośrednich zależności są przypięte w Cargo.toml; rust-toolchain.toml wybiera ten sam kompilator, a Cargo.lock utrwala zależności przechodnie.
+
+| Składnik | Wersja | Licencja i źródło |
+|---|---|---|
+| Rust, Cargo i biblioteka standardowa | 1.98.1 | MIT / Apache-2.0, [Rust](https://github.com/rust-lang/rust/tree/1.98.1) |
+| embed-resource (tylko budowanie) | 3.0.11 | MIT, [embed-resource](https://docs.rs/crate/embed-resource/3.0.11) |
+
+MSVC i Windows SDK są narzędziami lokalnego środowiska budowania na licencji Microsoft; ich instalatory nie są dołączane. Biblioteka CRT jest linkowana statycznie zgodnie z CI-PLATFORMA-2.
