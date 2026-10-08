@@ -2,17 +2,4 @@
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 git diff --cached --check
-if git -c core.quotePath=false ls-files | grep -Ei '(^|/)(keystore\.properties|local\.properties|\.env(\..*)?)$|\.(jks|keystore|p12|pem|key)$' >/dev/null; then
-    echo 'Commit blocked: a private configuration or secret file is tracked.' >&2
-    exit 1
-fi
-status_lines=$(git show :STATUS.md | awk 'END { print NR }')
-if [ "$status_lines" -gt 60 ]; then
-    echo 'Commit blocked: STATUS.md exceeds 60 lines.' >&2
-    exit 1
-fi
-if [ -f tools/repo-guard/Cargo.toml ] && ! grep -q '^scaffold = true$' tools/repo-guard/Cargo.toml; then
-    exec cargo run -q -p repo-guard
-fi
-# The full guard is introduced in A4, after the initial documentation commit.
-echo 'Bootstrap checks passed; the full repo-guard is not available yet.' >&2
+exec cargo run -q --locked -p repo-guard -- --staged

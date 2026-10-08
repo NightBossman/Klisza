@@ -171,3 +171,131 @@ fn usage_and_non_repository_errors_are_distinct_from_violations() {
         2,
     );
 }
+
+#[test]
+fn symlink_and_submodule_entries_cannot_bypass_audit() {
+    let repo = Repository::new();
+    repo.git(&["add", "."]);
+    let output = Command::new("git")
+        .current_dir(&repo.0)
+        .args(["rev-parse", ":STATUS.md"])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let object = String::from_utf8(output.stdout).unwrap();
+    for mode in ["120000", "160000"] {
+        repo.git(&[
+            "update-index",
+            "--add",
+            "--cacheinfo",
+            mode,
+            object.trim(),
+            "entry",
+        ]);
+        assert_code(repo.scan(true), 1);
+        repo.git(&["update-index", "--force-remove", "entry"]);
+    }
+}
+
+#[test]
+fn conflicted_index_fails_instead_of_selecting_one_version() {
+    use std::io::Write;
+    use std::process::Stdio;
+    let repo = Repository::new();
+    repo.git(&["add", "."]);
+    let output = Command::new("git")
+        .current_dir(&repo.0)
+        .args(["rev-parse", ":STATUS.md"])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let object = String::from_utf8(output.stdout).unwrap();
+    let mut child = Command::new("git")
+        .current_dir(&repo.0)
+        .args(["update-index", "--index-info"])
+        .stdin(Stdio::piped())
+        .spawn()
+        .unwrap();
+    writeln!(
+        child.stdin.take().unwrap(),
+        "100644 {} 1\tconflict.rs",
+        object.trim()
+    )
+    .unwrap();
+    assert!(child.wait().unwrap().success());
+    assert_code(repo.scan(true), 2);
+    assert_code(repo.scan(false), 2);
+}
+
+#[test]
+fn real_pre_commit_hook_checks_the_index_and_blocks_each_required_violation() {
+    let repo = Repository::new();
+    repo.git(&["config", "user.name", "Guard Test"]);
+    repo.git(&["config", "user.email", "guard@example.invalid"]);
+    repo.git(&["config", "commit.gpgSign", "false"]);
+    repo.git(&["config", "core.hooksPath", ".githooks"]);
+    repo.write(
+        ".githooks/pre-commit",
+        include_str!("../../../.githooks/pre-commit"),
+    );
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(
+            repo.0.join(".githooks/pre-commit"),
+            fs::Permissions::from_mode(0o755),
+        )
+        .unwrap();
+    }
+    repo.write(".gitignore", "target/\n*.jks\n");
+    repo.write(
+        "Cargo.toml",
+        "[package]\nname = \"repo-guard\"\nversion = \"0.0.0\"\nedition = \"2024\"\n",
+    );
+    repo.write("src/main.rs", include_str!("../src/main.rs"));
+    repo.write("src/lib.rs", include_str!("../src/lib.rs"));
+    let lock = Command::new("cargo")
+        .current_dir(&repo.0)
+        .args(["generate-lockfile", "--offline", "-q"])
+        .output()
+        .unwrap();
+    assert!(lock.status.success());
+    repo.write("sample.kt", "val value = 1\n");
+    repo.git(&["add", "."]);
+    repo.write("sample.kt", "// a\n// b\n// c\n// d\n");
+    let commit = |expected, diagnostic: &str| {
+        let output = Command::new("git")
+            .current_dir(&repo.0)
+            .env("CARGO_TARGET_DIR", repo.0.join("target"))
+            .args(["commit", "-qm", "test(A4): verify synthetic hook fixture"])
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains(diagnostic),
+            "Missing {diagnostic:?}: {stderr}"
+        );
+        assert_code(output, expected);
+    };
+    commit(0, "");
+    for name in ["sample.kt", "sample.rs", "sample.kts"] {
+        repo.write(name, "// a\n// b\n// c\n// d\n");
+        repo.git(&["add", name]);
+        repo.write(name, "// corrected only in working tree\n");
+        commit(1, "comment has 4 lines");
+        repo.git(&["add", name]);
+        commit(0, "");
+    }
+    repo.write("STATUS.md", &"line\n".repeat(61));
+    repo.git(&["add", "STATUS.md"]);
+    repo.write("STATUS.md", "Ready\n");
+    commit(1, "STATUS.md has 61 lines");
+    repo.git(&["add", "STATUS.md"]);
+    repo.write("test.jks", "synthetic fixture, not a key");
+    repo.git(&["add", "-f", "test.jks"]);
+    commit(1, "forbidden secret or local configuration filename");
+    repo.git(&["rm", "--cached", "-f", "test.jks"]);
+    repo.write("STATUS.md", "Finished\n");
+    repo.git(&["add", "STATUS.md"]);
+    commit(0, "");
+}

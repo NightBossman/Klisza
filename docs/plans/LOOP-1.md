@@ -108,6 +108,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
     - łapie komentarz 4-liniowy w `.kt` i `.rs`;
     - łapie `STATUS.md` o długości 61 linii;
     - łapie plik `*.jks`.
+  Wynik (2026-10-08): Wdrożono repo-guard i docelowy hook sprawdzający indeks Gita (D-118), bez nowych zależności. Przeszły 23 testy, w tym 5 rzeczywistych blokad commitów za komentarze czteroliniowe w kt/kts/rs, 61 linii STATUS.md i plik jks; build release oraz testy całego workspace Rust, fmt, clippy i kontrola repo przeszły.
 - **A5 · CI i wydania.**
   - Zawartość:
     - `ci.yml`: build i testy Androida, build i testy Rust, strażnik, kontrola rozmiaru `ciemnia.exe` (CI-ZASOBY-3);

@@ -190,3 +190,16 @@ Manifest i plik .rc są źródłami zasobów; wersja .rc pochodzi z Cargo podcza
 Odbiór platformy przed wydaniem (CI-PLATFORMA-1):
 - [ ] Ciemnia uruchamia się na Windows 10 22H2 x86_64 bez instalowania Visual C++ Redistributable.
 - [ ] Ciemnia uruchamia się na Windows 11 x86_64 bez instalowania Visual C++ Redistributable.
+
+## Strażnik repozytorium od A4
+
+`cargo run -q --locked -p repo-guard` sprawdza pliki śledzone oraz nowe, których Git nie ignoruje. Lokalny hook `.githooks/pre-commit` uruchamia `cargo run -q --locked -p repo-guard -- --staged`: kontroluje dokładną zawartość indeksu, również przy częściowo przygotowanych zmianach. Hook jest aktywny po `git config core.hooksPath .githooks`; przed strażnikiem sprawdza też `git diff --cached --check`. Podłączenie polecenia do CI należy do A5.
+
+Reguły D-012:
+- W `.kt`, `.kts` i `.rs` blok komentarza ma najwyżej 3 linie, wliczając delimitery. Kolejne linie `//`, `///` i `//!` tworzą jeden blok; pusta linia lub kod rozdziela bloki. KDoc, rustdoc i komentarze zagnieżdżone podlegają temu samemu limitowi. Skaner pomija napisy i znaki, a sprawdza kod interpolacji Kotlina.
+- Główny `STATUS.md` ma najwyżej 60 linii. Końcowy znak nowej linii nie tworzy dodatkowej linii; obsługiwane są LF i CRLF.
+- Nazwy plików, bez rozróżniania wielkości liter: zabronione są `.jks`, `.keystore`, `.p12`, `.pfx`, `.pem`, `.key`, `keystore.properties`, `local.properties`, `.env` i `.env.*`. Ignorowane pliki lokalne nie są czytane; wymuszone dodanie ich do indeksu zostaje wykryte. Komunikaty zawierają tylko ścieżkę względną, numer linii i regułę, bez zawartości pliku.
+
+Kod wyjścia 0 oznacza brak naruszeń, 1 naruszenie, a 2 błąd wykonania, argumentów, UTF-8 lub nierozwiązany konflikt indeksu. Dowiązania i submoduły są odrzucane zamiast pomijania ich zawartości (D-118). Kontrola nazw nie jest skanerem dowolnych sekretów w treści; znaczenie komentarzy oraz pozostałe zasady prywatności wymagają przeglądu zgodnie z AGENTS.md.
+
+`cargo test -q --locked -p repo-guard` uruchamia 13 testów reguł i 10 testów integracyjnych. Testy tworzą izolowane repozytoria z danymi syntetycznymi i sprawdzają CLI, częściowe przygotowanie zmian, wykluczenia, usuwanie z indeksu, konflikty oraz rzeczywiste próby commitów przez docelowy hook. Pięć prób negatywnych hooka obejmuje czteroliniowe komentarze w trzech typach źródeł, 61 linii STATUS.md i wymuszone dodanie pliku `.jks`.
