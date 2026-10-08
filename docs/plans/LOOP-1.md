@@ -116,6 +116,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
   - Gotowe, gdy:
     - CI jest zielone;
     - próbny tag `v0.0.1-test` tworzy wydanie z oboma plikami (po sprawdzeniu agent usuwa je razem z tagiem).
+  Wynik (2026-10-08): CI Android/Windows/Linux przeszło: buildy, test JVM, 23 testy Rust, 22 kontrole reguł wydań na obu systemach, lint, fmt, clippy, repo-guard i 9 kontroli PE (D-119). Próbny tag v0.0.1-test opublikował pre-release z klisza.apk (1 275 925 B, certyfikat zgodny z lokalnym) i ciemnia.exe (203 264 B, limit CI-ZASOBY-3: 10 000 000 B) oraz opisem z changeloga; po odbiorze usunięto wydanie i tag lokalny/zdalny. Dowody: [CI](https://github.com/NightBossman/Klisza/actions/runs/37775021376), [próba wydania](https://github.com/NightBossman/Klisza/actions/runs/37775092682); przy konfiguracji naprawiono ID SDK android-37.0 i normalizację CRLF w danych testu hooka.
 - **A6 · Generatory.**
   - Zawartość:
     - `lucide-gen` przypina wersję Lucide (SVG i LICENSE w `assets/lucide/`) i generuje `ImageVector` dla ikon z DS-IKONY-3 oraz znaku Ciemni;

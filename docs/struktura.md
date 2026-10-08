@@ -165,7 +165,7 @@ cargo clippy -q --locked --workspace --all-targets -- -D warnings
 ./tools/verify-rust.ps1
 ```
 
-Plik to `target/release/ciemnia.exe`. Domyślny cel pozostaje celem hosta, a +crt-static w .cargo/config.toml obejmuje tylko x86_64-pc-windows-msvc. Na Linuksie pomija się binarkę Windows: `cargo test -q --locked --workspace --exclude ciemnia`. A3 zweryfikował kompilację rdzenia i narzędzi dla x86_64-unknown-linux-gnu przez cargo check; wykonanie testów na Linuksie dojdzie w CI z A5.
+Plik to `target/release/ciemnia.exe`. Domyślny cel pozostaje celem hosta, a +crt-static w .cargo/config.toml obejmuje tylko x86_64-pc-windows-msvc. Na Linuksie pomija się binarkę Windows: `cargo test -q --locked --workspace --exclude ciemnia`. A3 zweryfikował kompilację rdzenia i narzędzi dla x86_64-unknown-linux-gnu przez cargo check; od A5 testy rdzenia i narzędzi wykonuje także CI na Linuksie.
 
 `verify-rust.ps1` wykonuje dziewięć kontroli workspace i artefaktu: zależności, wspólną wersję, architekturę PE, podsystem, importy DLL, osadzony manifest, zasób wersji i brak podpisu kodu. Parametr `-Executable` pozwala wskazać inny artefakt. Sprawdza faktycznie osadzone zasoby, nie tylko ich pliki źródłowe. Skrypt używa PowerShella dostępnego w Windows i nie wymaga dodatkowych modułów.
 
@@ -193,7 +193,7 @@ Odbiór platformy przed wydaniem (CI-PLATFORMA-1):
 
 ## Strażnik repozytorium od A4
 
-`cargo run -q --locked -p repo-guard` sprawdza pliki śledzone oraz nowe, których Git nie ignoruje. Lokalny hook `.githooks/pre-commit` uruchamia `cargo run -q --locked -p repo-guard -- --staged`: kontroluje dokładną zawartość indeksu, również przy częściowo przygotowanych zmianach. Hook jest aktywny po `git config core.hooksPath .githooks`; przed strażnikiem sprawdza też `git diff --cached --check`. Podłączenie polecenia do CI należy do A5.
+`cargo run -q --locked -p repo-guard` sprawdza pliki śledzone oraz nowe, których Git nie ignoruje. Lokalny hook `.githooks/pre-commit` uruchamia `cargo run -q --locked -p repo-guard -- --staged`: kontroluje dokładną zawartość indeksu, również przy częściowo przygotowanych zmianach. Hook jest aktywny po `git config core.hooksPath .githooks`; przed strażnikiem sprawdza też `git diff --cached --check`. Od A5 to samo polecenie działa w CI na Windows i Linuksie.
 
 Reguły D-012:
 - W `.kt`, `.kts` i `.rs` blok komentarza ma najwyżej 3 linie, wliczając delimitery. Kolejne linie `//`, `///` i `//!` tworzą jeden blok; pusta linia lub kod rozdziela bloki. KDoc, rustdoc i komentarze zagnieżdżone podlegają temu samemu limitowi. Skaner pomija napisy i znaki, a sprawdza kod interpolacji Kotlina.
@@ -206,7 +206,7 @@ Kod wyjścia 0 oznacza brak naruszeń, 1 naruszenie, a 2 błąd wykonania, argum
 
 ## CI i wydania od A5
 
-.github/workflows/ci.yml działa przy pushu gałęzi i na żądanie; jest też wspólnym workflow wywoływanym przez release.yml dla tagów v*. Android na ubuntu-latest buduje debug i podpisany release, uruchamia testy JVM, lintDebug i verifyModuleBoundaries, a potem apksigner. Rust przechodzi build, testy, fmt, clippy i repo-guard na Windows oraz Linuksie (bez binarki Windows). Windows sprawdza dodatkowo release PE przez verify-rust.ps1 i limit CI-ZASOBY-3 przez check-ciemnia-size.ps1. Pełne kontrole generatorów dochodzą w A6.
+.github/workflows/ci.yml działa przy pushu gałęzi i na żądanie; jest też wspólnym workflow wywoływanym przez release.yml dla tagów v*. Android używa pakietu platforms;android-37.0 i build-tools;37.0.0 z repozytorium Google; na ubuntu-latest buduje debug i podpisany release, uruchamia testy JVM, lintDebug i verifyModuleBoundaries, a potem apksigner. Rust przechodzi build, testy, fmt, clippy i repo-guard na Windows oraz Linuksie (bez binarki Windows). Windows sprawdza dodatkowo release PE przez verify-rust.ps1 i limit CI-ZASOBY-3 przez check-ciemnia-size.ps1. Pełne kontrole generatorów dochodzą w A6.
 
 Sekrety podpisujące muszą być dostępne w repozytorium (nazwy w sekcji „Podpisywanie”). Klucz powstaje wyłącznie w katalogu tymczasowym runnera i jest usuwany po buildzie, również po błędzie. Artefakty klisza i ciemnia są przechowywane przez 7 dni. Workflow nie zapisuje klucza ani haseł do artefaktów.
 
