@@ -117,3 +117,20 @@ Pliki generowane mają w pierwszej linii komentarz „wygenerowane przez …, ni
 - **Komputer właściciela:** Windows. Agent pracuje na nim z JDK zgodnym z wymaganiami Android Gradle Plugin, Android SDK z API 37, Rust w wersji stabilnej (MSVC) oraz `adb` i `gh` (GitHub CLI).
 - **Telefon referencyjny** podłączony kablem USB, z opcjami debugowania MIUI (D-022), do instalacji, benchmarków i testów end-to-end.
 - **CI:** `ubuntu-latest` (Android, `ciemnia-core`, narzędzia) i `windows-latest` (`ciemnia`, rozmiar pliku wykonywalnego).
+
+## Budowanie Androida od A2
+
+- Przypięte narzędzia: JDK 21, Gradle 9.3.1, AGP 9.1.1, SDK i Build-Tools 37.0 (D-112). Wrapper weryfikuje sumę SHA-256 dystrybucji.
+- `JAVA_HOME` wskazuje JDK 21; `android/local.properties` zawiera lokalne `sdk.dir`. Plik pozostaje poza Gitem.
+- Z katalogu `android/`: `./gradlew -q --console=plain assembleDebug assembleRelease test verifyModuleBoundaries lintDebug`.
+- Testy na telefonie: `./gradlew -q --console=plain connectedAndroidTest`. Osobny moduł: `./gradlew -q --console=plain :benchmark:connectedBenchmarkAndroidTest`.
+- Generowanie profilu startowego: `./gradlew -q --console=plain :app:generateBenchmarkBaselineProfile`; potem ponownie `assembleRelease`. Profil w `app/src/main/generated/baselineProfiles/` jest wynikiem generatora, bez ręcznych poprawek.
+- Zwykły build korzysta z zapisanego profilu, bez podłączania telefonu. Scenariusze galerii i ocena wydajności dochodzą w odpowiednich etapach; pusty ekran A2 nie jest pomiarem płynności galerii.
+- Wariant `benchmark` ma sufiks `.benchmark`, aby generowanie profilu nie mogło wyczyścić danych aplikacji release. Wersja 0.0.0 ma wyjątkowo versionCode 1 (D-115).
+- Font i jego OFL są dołączone do APK (`core/designsystem/src/main/res/font/` i `core/designsystem/src/main/assets/licenses/`). Pełna typografia i paleta powstają w C1.
+
+### Podpisywanie
+
+A2 jednorazowo tworzy `%USERPROFILE%\.klisza\klisza-release.jks` i sąsiadujący `keystore.properties` z kluczami `storeFile`, `storePassword`, `keyAlias`, `keyPassword`. Pliki są dostępne tylko właścicielowi i SYSTEM. Należy skopiować oba do menedżera haseł; nie wolno regenerować klucza.
+
+Konfiguracja odczytuje właściwości spoza repozytorium. CI może je zastąpić zmiennymi `KLISZA_KEYSTORE_FILE`, `KLISZA_STORE_PASSWORD`, `KLISZA_KEY_ALIAS`, `KLISZA_KEY_PASSWORD`. Sekret `KLISZA_KEYSTORE_BASE64` służy do odtworzenia pliku w CI; ścieżkę ustawia workflow A5. Sam build nie dekoduje sekretu. Release nigdy nie przechodzi na podpis debug.

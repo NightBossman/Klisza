@@ -1,0 +1,101 @@
+import java.util.Properties
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.compose)
+    alias(libs.plugins.baselineprofile)
+}
+
+val signingProperties = Properties().apply {
+    val localFile = file(System.getProperty("user.home") + "/.klisza/keystore.properties")
+    if (localFile.isFile) localFile.inputStream().use { load(it) }
+}
+fun signingValue(name: String, environment: String): String? =
+    providers.environmentVariable(environment).orNull ?: signingProperties.getProperty(name)
+
+android {
+    namespace = "pl.nightbosman.klisza"
+    compileSdk = 37
+    buildToolsVersion = libs.versions.android.build.tools.get()
+
+    defaultConfig {
+        applicationId = "pl.nightbosman.klisza"
+        minSdk = 33
+        targetSdk = 37
+        // Android rejects zero, so the initial 0.0.0 scaffold needs a positive code.
+        versionCode = 1
+        versionName = "0.0.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        resourceConfigurations += "pl"
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = signingValue("storeFile", "KLISZA_KEYSTORE_FILE")?.let { file(it) }
+            storePassword = signingValue("storePassword", "KLISZA_STORE_PASSWORD")
+            keyAlias = signingValue("keyAlias", "KLISZA_KEY_ALIAS")
+            keyPassword = signingValue("keyPassword", "KLISZA_KEY_PASSWORD")
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+        }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.getByName("release")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+        create("benchmark") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".benchmark"
+            matchingFallbacks += "release"
+        }
+    }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
+    }
+    lint {
+        abortOnError = true
+        checkDependencies = true
+    }
+}
+
+baselineProfile {
+    automaticGenerationDuringBuild = false
+    saveInSrc = true
+    mergeIntoMain = true
+}
+
+dependencies {
+    implementation(project(":core:model"))
+    implementation(project(":core:data"))
+    implementation(project(":core:media"))
+    implementation(project(":core:files"))
+    implementation(project(":core:transfer"))
+    implementation(project(":core:designsystem"))
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.material3)
+    implementation(libs.activity.compose)
+    implementation(libs.lifecycle.compose)
+    implementation(libs.lifecycle.viewmodel)
+    implementation(libs.coroutines)
+    implementation(libs.profileinstaller)
+    baselineProfile(project(":benchmark"))
+    testImplementation(libs.junit)
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.test)
+    androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.test.runner)
+    debugImplementation(libs.compose.test.manifest)
+}

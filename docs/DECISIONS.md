@@ -1001,3 +1001,19 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 ### D-111 · Kontrola commitów przed wdrożeniem strażnika (etap A1)
 - **Decyzja:** Pierwszy commit zawiera wyłącznie dokumenty i dostarczone grafiki. Hook powstaje w drugim commicie A1. Do utworzenia pakietu `repo-guard` sprawdza przygotowane zmiany, limit 60 linii `STATUS.md` oraz nazwy śledzonych plików z sekretami i konfiguracją lokalną; następnie uruchamia `cargo run -q -p repo-guard` i propaguje jego błąd.
 - **Dlaczego:** Plan wprowadza szkielet Rust w A3, a pełnego strażnika w A4. A1 nie może uruchomić nieistniejącego narzędzia ani zawierać kodu w pierwszym commicie. Buildy i testy aplikacji nie dotyczą A1; kontrola przejściowa nie zastępuje strażnika z A4.
+
+### D-112 · Narzędzia i biblioteki szkieletu Androida (etap A2)
+- **Decyzja:** Gradle 9.3.1 z weryfikacją SHA-256 wrappera i dystrybucji, AGP 9.1.1, wbudowany Kotlin i kompilator Compose 2.2.10, JDK 21, SDK i Build-Tools 37.0. Przypięto Compose BOM 2026.03.00, Material 3 1.5.0-alpha15 (publiczne API Expressive, ukryte w stabilnym 1.4.0), Activity 1.12.3, Lifecycle 2.10.0, coroutines 1.10.2, Baseline Profile/Macrobenchmark 1.5.0, ProfileInstaller 1.4.1 oraz JUnit 4.13.2, AndroidX Test Runner 1.7.0, Ext JUnit 1.3.0 i UI Automator 2.3.0. Licencje są w THIRD_PARTY_NOTICES.md. Używamy eksperymentalnego MaterialExpressiveTheme; pełne tokeny DESIGN powstają w C1.
+- **Dlaczego:** AGP 9.1.1 obsługuje API 37 i wymaga Gradle 9.3.1. Baseline Profile 1.5.0 obsługuje nowy DSL AGP 9; 1.4.1 odrzucał moduł aplikacji. Pozostałe biblioteki z D-020 będą dodawane w etapach używających ich funkcji.
+
+### D-113 · Wstrzykiwanie zależności i przepływ stanu (etap A2)
+- **Decyzja:** Ręczne wstrzykiwanie przez konstruktory i fabryki ViewModel, bez biblioteki DI. Jedna aktywność zawiera Compose; przyszłe ekrany otrzymują niezmienny stan StateFlow i przekazują zdarzenia ViewModelowi. Pusty ekran A2 nie wymaga sztucznego stanu ani zdarzeń. core:model pozostaje czystym Kotlinem/JVM; zależności modułów odpowiadają strukturze.
+- **Dlaczego:** Przy tej liczbie modułów jawne zależności są wystarczające, bez dodatkowego generatora i refleksji. Lifecycle i coroutines są dostępne do implementacji pierwszego ekranu.
+
+### D-114 · Font i izolacja testów uruchomienia (etap A2)
+- **Decyzja:** Instrument Sans 1.000 z Google Fonts, rewizja 0b58fb370093f9a9f4ff785d94405710b79de67c, zostaje dołączony z OFL i sumą SHA-256. Wariant benchmark ma osobny identyfikator z sufiksem .benchmark, podpis debug i konfigurację release; generator profilu korzysta z identyfikatora testowanej aplikacji. Profil startowy zapisujemy w źródłach, a zwykły build nie wymaga telefonu.
+- **Dlaczego:** Zweryfikowano osie wdth 75–100, wght 400–700 i funkcję tnum. Osobny identyfikator pozwala testom czyszczącym dane działać niezależnie od aplikacji właściciela. Syntetyczne media do benchmarków powstaną w etapach dotyczących galerii.
+
+### D-115 · Dodatni kod wersji dla 0.0.0 (etap A2)
+- **Decyzja:** Tylko szkielet 0.0.0 otrzymuje versionCode 1, zamiast 0 wynikającego ze wzoru D-008. Od wydania 0.1.0 obowiązuje wzór właściciela (kod 100).
+- **Dlaczego:** AGP przerywa konfigurację z versionCode 0: Android wymaga dodatniej liczby. Wersja wspólna pozostaje 0.0.0 do ukończenia kategorii A.

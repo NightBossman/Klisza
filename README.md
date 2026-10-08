@@ -4,7 +4,7 @@
 
 ## Stan prac
 
-Wersja początkowa: **0.0.0**. Repozytorium zawiera dokumentację i wzorce graficzne. Nie ma jeszcze aplikacji do instalacji ani działających buildów.
+Wersja początkowa: **0.0.0**. Powstał szkielet Kliszy z pustym ekranem Compose i lokalnym podpisywaniem APK. Funkcje galerii i Ciemnia są jeszcze przed nami.
 
 Aktualny etap, zadania właściciela i przekazanie między sesjami są w [STATUS.md](STATUS.md). Kolejność prac określa [plan pętli 1](docs/plans/LOOP-1.md).
 
@@ -12,7 +12,7 @@ Aktualny etap, zadania właściciela i przekazanie między sesjami są w [STATUS
 
 - `docs/` — specyfikacje, decyzje, słownik i plany.
 - `assets/` — wzorce ikon i grafiki projektu.
-- `android/` — planowane moduły Kliszy, od etapu A2.
+- `android/` — moduły Kliszy, testy i generator Baseline Profile.
 - `desktop/` — planowane komponenty Ciemni, od etapu A3.
 - `tools/` — planowane narzędzia projektu, od etapu A3.
 
