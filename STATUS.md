@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.0.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
-Bieżący etap: A5 — CI i wydania (nierozpoczęty)
+Bieżący etap: A5 — CI i wydania (w toku)
 
 ## Kategorie
 A ⏳ · P ⏳ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -16,7 +16,8 @@ A ⏳ · P ⏳ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - A5 → A6
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- Workflow CI i wydań, podpisywanie, limit 10 MB i 22 testy reguł gotowe; lokalne buildy przeszły (D-119).
+- Pozostało: zielone CI, próba v0.0.1-test, weryfikacja obu plików i usunięcie próby.
 
 ## Zadania właściciela (najwyżej 5)
 - Skopiuj keystore i hasła z %USERPROFILE%\.klisza\ do menedżera haseł; klucz jest stały, nigdy go nie generować ponownie.

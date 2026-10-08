@@ -203,3 +203,13 @@ Reguły D-012:
 Kod wyjścia 0 oznacza brak naruszeń, 1 naruszenie, a 2 błąd wykonania, argumentów, UTF-8 lub nierozwiązany konflikt indeksu. Dowiązania i submoduły są odrzucane zamiast pomijania ich zawartości (D-118). Kontrola nazw nie jest skanerem dowolnych sekretów w treści; znaczenie komentarzy oraz pozostałe zasady prywatności wymagają przeglądu zgodnie z AGENTS.md.
 
 `cargo test -q --locked -p repo-guard` uruchamia 13 testów reguł i 10 testów integracyjnych. Testy tworzą izolowane repozytoria z danymi syntetycznymi i sprawdzają CLI, częściowe przygotowanie zmian, wykluczenia, usuwanie z indeksu, konflikty oraz rzeczywiste próby commitów przez docelowy hook. Pięć prób negatywnych hooka obejmuje czteroliniowe komentarze w trzech typach źródeł, 61 linii STATUS.md i wymuszone dodanie pliku `.jks`.
+
+## CI i wydania od A5
+
+.github/workflows/ci.yml działa przy pushu gałęzi i na żądanie; jest też wspólnym workflow wywoływanym przez release.yml dla tagów v*. Android na ubuntu-latest buduje debug i podpisany release, uruchamia testy JVM, lintDebug i verifyModuleBoundaries, a potem apksigner. Rust przechodzi build, testy, fmt, clippy i repo-guard na Windows oraz Linuksie (bez binarki Windows). Windows sprawdza dodatkowo release PE przez verify-rust.ps1 i limit CI-ZASOBY-3 przez check-ciemnia-size.ps1. Pełne kontrole generatorów dochodzą w A6.
+
+Sekrety podpisujące muszą być dostępne w repozytorium (nazwy w sekcji „Podpisywanie”). Klucz powstaje wyłącznie w katalogu tymczasowym runnera i jest usuwany po buildzie, również po błędzie. Artefakty klisza i ciemnia są przechowywane przez 7 dni. Workflow nie zapisuje klucza ani haseł do artefaktów.
+
+release-metadata.ps1 weryfikuje tag, wspólną wersję i versionCode, po czym wycina dokładnie odpowiednią sekcję CHANGELOG.md. Wersje 0.x mają pre-release; od 1.0 są zwykłymi wydaniami. Wydanie jest najpierw szkicem, żeby oba pliki i opis były gotowe przed publikacją. Jedynie publikacja otrzymuje contents:write. Wyjątek próbnego tagu A5 opisuje D-119.
+
+tools/test-release.ps1 wykonuje 22 kontrole: opis wybranej wersji, brak treści sąsiednich wersji, pre-release, niespójne wersje/kod/tagi, brak/pusta/powtórzona sekcja, wygaśnięcie wyjątku próbnego oraz granica 10 000 000 bajtów (także 10 000 001), brak i pusty artefakt. Testy działają na Windows i Linuksie bez dodatkowych modułów PowerShell. CI nie uruchamia benchmarków ani testów na telefonie: ich wyniki zbieramy lokalnie zgodnie z D-034.
