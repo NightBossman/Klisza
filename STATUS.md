@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.0.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
-Bieżący etap: A4 — Strażnik repozytorium (nierozpoczęty)
+Bieżący etap: A4 — Strażnik repozytorium (w toku)
 
 ## Kategorie
 A ⏳ · P ⏳ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -15,7 +15,9 @@ A ⏳ · P ⏳ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - A4 → A5 → A6
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- Gotowe: repo-guard, 13 testów reguł i 7 testów CLI; build, clippy i kontrola repo przechodzą.
+- Pozostało: hook --staged, testy blokady commitów, pełne testy i zamknięcie A4.
+- Terminal wymaga uruchomienia poza piaskownicą z powodu błędu przygotowania środowiska.
 
 ## Zadania właściciela (najwyżej 5)
 - Skopiuj keystore i hasła z %USERPROFILE%\.klisza\ do menedżera haseł; klucz jest stały, nigdy go nie generować ponownie.
@@ -30,7 +32,7 @@ A ⏳ · P ⏳ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - GitHub Secrets: KLISZA_KEYSTORE_BASE64, KLISZA_STORE_PASSWORD, KLISZA_KEY_PASSWORD, KLISZA_KEY_ALIAS; zapis potwierdzony 2026-10-08.
 
 ## Znane odstępstwa od planu (najwyżej 8)
-- D-111/D-117: do A4 działa hook przejściowy; szkielet repo-guard zwraca 2, a hook rozpoznaje metadata scaffold = true.
+- D-118: repo-guard jest wdrożony; hook przejściowy wymaga jeszcze przełączenia na indeks Gita (--staged).
 - D-116: ikona .ico będzie osadzona przez generator w A6; manifest i zasób wersji są już w pliku Ciemni.
 - D-115: szkielet 0.0.0 ma versionCode 1, bo Android odrzuca 0; od 0.1.0 wraca wzór D-008.
 - D-114: wariant benchmark jest nazwany benchmarkRelease zgodnie z wtyczką; polecenie z planu działa przez alias.
