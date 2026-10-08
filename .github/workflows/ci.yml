@@ -33,7 +33,7 @@ jobs:
       - name: Install Android SDK packages
         shell: bash
         run: |
-          sdkmanager "platforms;android-37" "build-tools;37.0.0" > "$RUNNER_TEMP/sdk.log" 2>&1 || { tail -n 40 "$RUNNER_TEMP/sdk.log"; exit 1; }
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;37.0.0" > "$RUNNER_TEMP/sdk.log" 2>&1 || { tail -n 40 "$RUNNER_TEMP/sdk.log"; exit 1; }
       - name: Build, test and sign Android
         working-directory: android
         shell: bash

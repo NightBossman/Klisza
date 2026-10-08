@@ -17,7 +17,8 @@ A ⏳ · P ⏳ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
 - Workflow CI i wydań, podpisywanie, limit 10 MB i 22 testy reguł gotowe; lokalne buildy przeszły (D-119).
-- Pozostało: zielone CI, próba v0.0.1-test, weryfikacja obu plików i usunięcie próby.
+- Linux CI przeszedł; poprawiono wywołanie sdkmanager spoza PATH runnera. Lokalnie 23 testy Rust i 9 kontroli PE przeszło.
+- Pozostało: pełne zielone CI, próba v0.0.1-test, weryfikacja plików i usunięcie próby.
 
 ## Zadania właściciela (najwyżej 5)
 - Skopiuj keystore i hasła z %USERPROFILE%\.klisza\ do menedżera haseł; klucz jest stały, nigdy go nie generować ponownie.
