@@ -15,6 +15,7 @@ Monorepo (D-003). Ten plik opisuje, gdzie co leży i jakie zależności są dozw
 ├── .gitignore                   gotowy, w pierwszym commicie (D-013)
 ├── .githooks/pre-commit         uruchamia repo-guard (D-012)
 ├── Cargo.toml                   workspace Rust: desktop/* i tools/*
+├── .cargo/config.toml          statyczne CRT dla celu Windows MSVC x86_64
 ├── rust-toolchain.toml          przypięta wersja stabilna, cel x86_64-pc-windows-msvc
 ├── .github/workflows/
 │   ├── ci.yml                   każdy push: buildy, testy, repo-guard, kontrole generatorów
@@ -42,6 +43,7 @@ Monorepo (D-003). Ten plik opisuje, gdzie co leży i jakie zależności są dozw
 │   ├── icon-gen/                SVG → .ico i PNG (DS-GRAFIKA-1)
 │   ├── lucide-gen/              SVG Lucide → ImageVector w Kotlinie (D-046)
 │   ├── demo-media/              zestaw demonstracyjny do testów i zrzutów README (KL-TEST-4)
+│   ├── verify-rust.ps1          kontrola workspace oraz gotowego pliku PE (A3)
 │   └── measure-ciemnia.ps1      pomiar zasobów Ciemni (CI-ZASOBY-5)
 ├── assets/                      wzorce graficzne (paczka 4), tylko do odczytu poza generatorami
 │   ├── icons/                   ikony Kliszy, Ciemni, zasobnika, znak UI, podgląd
@@ -148,3 +150,43 @@ Konfiguracja odczytuje właściwości spoza repozytorium. CI może je zastąpić
 | KL-PLATFORMA-7 | lintDebug sprawdza użycie API względem minSdk 33. A2 nie wywołuje jeszcze uprawnienia sieciowego z API 37 ani predictive back. |
 
 PlatformSmokeTest zawiera trzy testy instrumentacyjne. StartupBenchmark mierzy trzy zimne starty bez uprzedniej kompilacji ART; nie ustanawia progu płynności galerii. Generator i benchmark mają dodatkową kontrolę tożsamości aplikacji przed operacjami na jej danych. Do A4 obowiązuje hook z D-111 oraz jawna kontrola limitów komentarzy.
+
+## Budowanie Rust od A3
+
+Rust 1.98.1, edition 2024, resolver 3; przypięte wersje są w Cargo.toml i rust-toolchain.toml (D-116). Windows wymaga MSVC Build Tools oraz Windows SDK z rc.exe, mt.exe i dumpbin.exe. Zależność embed-resource wykrywa narzędzia kompilacji zasobów; skrypt weryfikacji korzysta z vswhere i rejestru SDK. Ścieżki lokalne nie są zapisane w repo.
+
+Z katalogu głównego:
+
+```powershell
+cargo build -q --locked --release
+cargo test -q --locked --workspace
+cargo fmt --all -- --check
+cargo clippy -q --locked --workspace --all-targets -- -D warnings
+./tools/verify-rust.ps1
+```
+
+Plik to `target/release/ciemnia.exe`. Domyślny cel pozostaje celem hosta, a +crt-static w .cargo/config.toml obejmuje tylko x86_64-pc-windows-msvc. Na Linuksie pomija się binarkę Windows: `cargo test -q --locked --workspace --exclude ciemnia`. A3 zweryfikował kompilację rdzenia i narzędzi dla x86_64-unknown-linux-gnu przez cargo check; wykonanie testów na Linuksie dojdzie w CI z A5.
+
+`verify-rust.ps1` wykonuje dziewięć kontroli workspace i artefaktu: zależności, wspólną wersję, architekturę PE, podsystem, importy DLL, osadzony manifest, zasób wersji i brak podpisu kodu. Parametr `-Executable` pozwala wskazać inny artefakt. Sprawdza faktycznie osadzone zasoby, nie tylko ich pliki źródłowe. Skrypt używa PowerShella dostępnego w Windows i nie wymaga dodatkowych modułów.
+
+W A3 `./tools/verify-rust.ps1 -RunScaffolds` dodaje siedem kontroli uruchomienia: Ciemnia kończy się kodem 0, a sześć narzędzi odmawia pozornej pracy kodem 2. Tego przełącznika nie należy używać po wdrożeniu cyklu życia Ciemni lub narzędzi. Szkielet rdzenia jest pusty, więc cargo test nie zawiera jeszcze testów funkcji; dowodem odbioru A3 są kontrole artefaktu i architektury.
+
+Manifest i plik .rc są źródłami zasobów; wersja .rc pochodzi z Cargo podczas buildu. Pliki .ico powstaną wyłącznie przez icon-gen w A6, wtedy zostaną osadzone w Ciemni. Do A4 hook zachowuje kontrole D-111, rozpoznając znacznik scaffold w pakiecie repo-guard (D-117). Nie przedstawiamy uruchomienia szkieletu repo-guard jako pełnej kontroli.
+
+### Weryfikacja fundamentu Rust
+
+| Wymaganie | Kontrola i dalszy zakres |
+|---|---|
+| CI-PLATFORMA-1 | Kontrola x64/PE32+ oraz deklaracji zgodności Windows w osadzonym manifeście; build i start na komputerze Windows. Odbiór działania na Windows 10 22H2 oraz Windows 11 przed wydaniem pozostaje na poniższej liście. |
+| CI-PLATFORMA-2 | Importy DLL gotowego release bez vcruntime, msvcp, msvcr, concrt, ucrtbase i api-ms-win-crt; test negatywny odrzucił plik z importem msvcr120.dll. |
+| CI-PLATFORMA-3 | Ekstrakcja manifestu z PE: PerMonitorV2, longPathAware, zgodność Windows, asInvoker; kontrola wersji z Cargo. Test negatywny odrzucił zmienione longPathAware. Ikona z generatora należy do A6. |
+| CI-PLATFORMA-4 | Podsystem GUI w PE; test negatywny odrzucił podsystem konsolowy. AttachConsole dojdzie razem z przełącznikami CLI w kategorii R. |
+| CI-PLATFORMA-5 | Build release z opt-level z, LTO, jednym codegen-unit, strip i panic abort (D-072). |
+| CI-PLATFORMA-6 | Brak katalogu certyfikatu w PE; opis SmartScreen w README należy do W1. |
+| CI-ARCH-1 | Cargo metadata sprawdza osiem pakietów i dozwolone zależności lokalne. |
+| CI-ARCH-2 | Rdzeń bez zależności platformowych; oba mocki zależą od rdzenia; kompilacja dla Linuksa. Cechy usług systemowych dojdą z ich implementacją w P2/R. |
+| CI-ARCH-3, CI-ARCH-4 | Szkielet nie uruchamia wątków ani sieci. Testy kanałów, braku odpytywania i przyrostowego SHA-256 powstają w P2/R wraz z tymi funkcjami. |
+
+Odbiór platformy przed wydaniem (CI-PLATFORMA-1):
+- [ ] Ciemnia uruchamia się na Windows 10 22H2 x86_64 bez instalowania Visual C++ Redistributable.
+- [ ] Ciemnia uruchamia się na Windows 11 x86_64 bez instalowania Visual C++ Redistributable.

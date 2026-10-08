@@ -102,6 +102,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 - **A3 · Szkielet Rust.**
   - Zawartość: workspace, `ciemnia-core`, `ciemnia` (plik wykonywalny, który tylko się uruchamia i kończy), szkielety narzędzi, `rust-toolchain.toml`, profil release (D-072), statyczne CRT, manifest (CI-PLATFORMA-*).
   - Gotowe, gdy `cargo build --release` daje `ciemnia.exe` bez zależności od bibliotek Visual C++.
+  Wynik (2026-10-08): Powstał workspace ośmiu pakietów Rust i ciemnia.exe (203 264 B), z osadzonym manifestem, wersją i statycznym CRT (D-116–D-117). Build release, cargo test workspace (puste szkielety), fmt, clippy, 16 kontroli artefaktu/architektury/uruchomienia oraz 3 próby negatywne przeszły; rdzeń i narzędzia kompilują się także dla celu Linux. Pełny repo-guard pozostaje w A4, ikona w A6, a do tego czasu obowiązuje sprawdzony hook przejściowy.
 - **A4 · Strażnik repozytorium.** `tools/repo-guard` według D-012.
   - Gotowe, gdy test pokazuje, że strażnik:
     - łapie komentarz 4-liniowy w `.kt` i `.rs`;

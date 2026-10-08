@@ -33,3 +33,44 @@ Wersje Rust i bezpośrednich zależności są przypięte w Cargo.toml; rust-tool
 | embed-resource (tylko budowanie) | 3.0.11 | MIT, [embed-resource](https://docs.rs/crate/embed-resource/3.0.11) |
 
 MSVC i Windows SDK są narzędziami lokalnego środowiska budowania na licencji Microsoft; ich instalatory nie są dołączane. Biblioteka CRT jest linkowana statycznie zgodnie z CI-PLATFORMA-2.
+
+Zależności przechodnie embed-resource (wyłącznie budowanie, wersje z Cargo.lock):
+
+| Składnik | Wersja | Licencja | Źródło |
+|---|---|---|---|
+| cc | 1.6.0 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/cc/1.6.0) |
+| cfg-if | 1.0.5 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/cfg-if/1.0.5) |
+| equivalent | 1.0.2 | Apache-2.0 OR MIT | [źródło](https://crates.io/crates/equivalent/1.0.2) |
+| find-msvc-tools | 0.1.14 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/find-msvc-tools/0.1.14) |
+| hashbrown | 0.17.1 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/hashbrown/0.17.1) |
+| indexmap | 2.14.2 | Apache-2.0 OR MIT | [źródło](https://crates.io/crates/indexmap/2.14.2) |
+| libc | 0.2.190 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/libc/0.2.190) |
+| memchr | 2.8.3 | Unlicense OR MIT | [źródło](https://crates.io/crates/memchr/2.8.3) |
+| proc-macro2 | 1.0.107 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/proc-macro2/1.0.107) |
+| quote | 1.0.47 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/quote/1.0.47) |
+| rustc_version | 0.4.1 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/rustc_version/0.4.1) |
+| semver | 1.0.28 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/semver/1.0.28) |
+| serde_core | 1.0.229 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/serde_core/1.0.229) |
+| serde_derive | 1.0.229 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/serde_derive/1.0.229) |
+| serde_spanned | 1.1.2 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/serde_spanned/1.1.2) |
+| shlex | 2.0.1 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/shlex/2.0.1) |
+| syn | 3.0.6 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/syn/3.0.6) |
+| toml | 1.1.7+spec-1.1.0 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/toml/1.1.7+spec-1.1.0) |
+| toml_datetime | 1.1.2+spec-1.1.0 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/toml_datetime/1.1.2+spec-1.1.0) |
+| toml_parser | 1.1.4+spec-1.1.0 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/toml_parser/1.1.4+spec-1.1.0) |
+| toml_writer | 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/toml_writer/1.1.3+spec-1.1.0) |
+| unicode-ident | 1.0.26 | (MIT OR Apache-2.0) AND Unicode-3.0 | [źródło](https://crates.io/crates/unicode-ident/1.0.26) |
+| vswhom | 0.1.0 | MIT | [źródło](https://crates.io/crates/vswhom/0.1.0) |
+| vswhom-sys | 0.1.3 | MIT | [źródło](https://crates.io/crates/vswhom-sys/0.1.3) |
+| windows_aarch64_gnullvm | 0.52.6 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/windows_aarch64_gnullvm/0.52.6) |
+| windows_aarch64_msvc | 0.52.6 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/windows_aarch64_msvc/0.52.6) |
+| windows_i686_gnu | 0.52.6 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/windows_i686_gnu/0.52.6) |
+| windows_i686_gnullvm | 0.52.6 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/windows_i686_gnullvm/0.52.6) |
+| windows_i686_msvc | 0.52.6 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/windows_i686_msvc/0.52.6) |
+| windows_x86_64_gnu | 0.52.6 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/windows_x86_64_gnu/0.52.6) |
+| windows_x86_64_gnullvm | 0.52.6 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/windows_x86_64_gnullvm/0.52.6) |
+| windows_x86_64_msvc | 0.52.6 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/windows_x86_64_msvc/0.52.6) |
+| windows-sys | 0.59.0 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/windows-sys/0.59.0) |
+| windows-targets | 0.52.6 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/windows-targets/0.52.6) |
+| winnow | 1.0.4 | MIT | [źródło](https://crates.io/crates/winnow/1.0.4) |
+| winreg | 0.55.0 | MIT | [źródło](https://crates.io/crates/winreg/0.55.0) |

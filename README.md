@@ -4,7 +4,7 @@
 
 ## Stan prac
 
-Wersja początkowa: **0.0.0**. Powstał szkielet Kliszy z pustym ekranem Compose i lokalnym podpisywaniem APK. Funkcje galerii i Ciemnia są jeszcze przed nami.
+Wersja początkowa: **0.0.0**. Powstał szkielet Kliszy z pustym ekranem Compose i lokalnym podpisywaniem APK. Ciemnia ma szkielet Rust: plik Windows uruchamia się i kończy, bez funkcji odbierania. Funkcje galerii i transferu są jeszcze przed nami.
 
 Aktualny etap, zadania właściciela i przekazanie między sesjami są w [STATUS.md](STATUS.md). Kolejność prac określa [plan pętli 1](docs/plans/LOOP-1.md).
 
@@ -13,8 +13,8 @@ Aktualny etap, zadania właściciela i przekazanie między sesjami są w [STATUS
 - `docs/` — specyfikacje, decyzje, słownik i plany.
 - `assets/` — wzorce ikon i grafiki projektu.
 - `android/` — moduły Kliszy, testy i generator Baseline Profile.
-- `desktop/` — planowane komponenty Ciemni, od etapu A3.
-- `tools/` — planowane narzędzia projektu, od etapu A3.
+- `desktop/` — rdzeń niezależny od Win32 i plik wykonywalny Ciemni.
+- `tools/` — szkielety narzędzi projektu i weryfikacja buildu Rust.
 
 Szczegóły i dozwolone zależności opisuje [struktura repozytorium](docs/struktura.md).
 
