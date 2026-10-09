@@ -131,3 +131,16 @@ Lucide 1.50.0 (rewizja 9d9418a25d3de4f6511a67848d4e7c76a897ba8e), ISC oraz Feath
 | tiny-skia-path | 0.12.0 | BSD-3-Clause | [źródło](https://crates.io/crates/tiny-skia-path/0.12.0) |
 | usvg | 0.48.1 | Apache-2.0 OR MIT | [źródło](https://crates.io/crates/usvg/0.48.1) |
 | zlib-rs | 0.6.8 | Zlib | [źródło](https://crates.io/crates/zlib-rs/0.6.8) |
+
+## Kontrakt JSON (P1)
+
+Biblioteki czasu działania rdzenia Ciemni i narzędzi testowych. Wersje bezpośrednie są przypięte w desktop/ciemnia-core/Cargo.toml, przechodnie w Cargo.lock (D-121).
+
+| Składnik | Wersja | Licencja i źródło |
+|---|---|---|
+| serde | 1.0.229 | MIT OR Apache-2.0, [źródło](https://docs.rs/crate/serde/1.0.229) |
+| serde_json | 1.0.151 | MIT OR Apache-2.0, [źródło](https://docs.rs/crate/serde_json/1.0.151) |
+| itoa | 1.0.18 | MIT OR Apache-2.0, [źródło](https://docs.rs/crate/itoa/1.0.18) |
+| zmij | 1.0.23 | MIT, [źródło](https://docs.rs/crate/zmij/1.0.23) |
+
+Współdzielone serde_core, serde_derive, memchr, proc-macro2, quote, syn i unicode-ident mają wersje i licencje wymienione powyżej. serde_core i memchr są także zależnościami czasu działania; derive oraz jego zależności działają przy kompilacji.
