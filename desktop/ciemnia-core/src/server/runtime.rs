@@ -34,6 +34,7 @@ pub struct TestFaults {
     pub fail: Option<ErrorCode>,
     pub drop_after: Option<u64>,
     pub slow: Duration,
+    pub pairing_lifetime: Option<Duration>,
 }
 
 pub struct ServerConfig {
@@ -69,8 +70,10 @@ pub(crate) struct State {
     pub storage: Box<dyn Storage>,
     pub events: Arc<dyn EventSink>,
     pub changed: Arc<Notify>,
+    pub interrupted: Arc<Notify>,
     pub uploads: HashSet<String>,
     pub generation: u64,
+    pub receiving_generation: u64,
 }
 
 pub(crate) type Shared = Rc<RefCell<State>>;
@@ -139,8 +142,10 @@ impl ServerHandle {
                     storage,
                     events,
                     changed: Arc::new(Notify::new()),
+                    interrupted: Arc::new(Notify::new()),
                     uploads: HashSet::new(),
                     generation: 0,
+                    receiving_generation: 0,
                 }));
                 LocalSet::new().block_on(&runtime, run(state, receiver, ready_tx));
             })?;
@@ -257,7 +262,16 @@ async fn run(
             command = commands.recv() => { match command {
                 Some(ServerCommand::Pair(confirmed, reply)) => {
                     let result = if state.borrow().config.receiving {
-                        state.borrow_mut().pairing.begin(Instant::now(), confirmed)
+                        let result = state.borrow_mut().pairing.begin(Instant::now(), confirmed);
+                        #[cfg(feature = "test-faults")]
+                        let result = result.map(|mut code| {
+                            let lifetime = state.borrow().config.test_faults.pairing_lifetime;
+                            if let Some(lifetime) = lifetime {
+                                state.borrow_mut().pairing.set_lifetime(&mut code, lifetime);
+                            }
+                            code
+                        });
+                        result
                     } else { Err(ErrorCode::C1) };
                     let result = match result {
                         Ok(code) => match reconcile(&state, &mut listener).await {
@@ -278,12 +292,18 @@ async fn run(
                     let result = state.borrow_mut().pairing.forget();
                     if result.is_ok() {
                         state.borrow_mut().generation += 1;
+                        state.borrow().interrupted.notify_waiters();
                         state.borrow().events.emit(ServerEvent::DeviceForgotten);
                         let _ = reconcile(&state, &mut listener).await;
                     }
                     let _ = reply.send(result);
                 }
                 Some(ServerCommand::Receiving(receiving, reply)) => {
+                    if !receiving {
+                        let mut state = state.borrow_mut();
+                        state.receiving_generation += 1;
+                        state.interrupted.notify_waiters();
+                    }
                     state.borrow_mut().config.receiving = receiving;
                     let result = reconcile(&state, &mut listener).await.map_err(|_| ErrorCode::X1);
                     let _ = reply.send(result);

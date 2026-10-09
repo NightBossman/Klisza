@@ -133,6 +133,21 @@ async fn next_data(body: &mut Incoming) -> Result<Option<Bytes>> {
     }
 }
 
+async fn next_authorized_data(
+    state: &Shared,
+    generation: (u64, u64),
+    body: &mut Incoming,
+) -> Result<Option<Bytes>> {
+    let interrupted = state.borrow().interrupted.clone();
+    loop {
+        authorized(state, generation)?;
+        tokio::select! {
+            result = next_data(body) => return result,
+            _ = interrupted.notified() => {},
+        }
+    }
+}
+
 async fn read_json<T: DeserializeOwned>(request: Request<Incoming>) -> Result<T> {
     content_type(&request, JSON_CONTENT_TYPE)?;
     length_limit(&request, MAX_JSON_BYTES as u64)?;
@@ -158,12 +173,12 @@ async fn no_body(request: Request<Incoming>) -> Result<()> {
     Ok(())
 }
 
-fn authorized(state: &Shared, generation: u64) -> Result<()> {
+fn authorized(state: &Shared, generation: (u64, u64)) -> Result<()> {
     let state = state.borrow();
-    if state.generation != generation || state.pairing.device().is_none() {
+    if state.generation != generation.0 || state.pairing.device().is_none() {
         return Err(ErrorCode::S2.into());
     }
-    if !state.config.receiving {
+    if !state.config.receiving || state.receiving_generation != generation.1 {
         return Err(ErrorCode::C1.into());
     }
     Ok(())
@@ -209,7 +224,7 @@ async fn dispatch(
                 return Err(ErrorCode::C1.into());
             }
         }
-        state.generation
+        (state.generation, state.receiving_generation)
     };
     #[cfg(feature = "test-faults")]
     if let Some(code) = state.borrow().config.test_faults.fail {
@@ -254,6 +269,7 @@ async fn dispatch(
             state.changed.notify_one();
             let token = result?;
             state.generation += 1;
+            state.interrupted.notify_waiters();
             state.events.emit(ServerEvent::Paired {
                 device_name: state
                     .pairing
@@ -278,6 +294,7 @@ async fn dispatch(
             let mut state = state.borrow_mut();
             state.pairing.forget()?;
             state.generation += 1;
+            state.interrupted.notify_waiters();
             state.events.emit(ServerEvent::DeviceForgotten);
             state.changed.notify_one();
             Ok(empty(204))
@@ -317,7 +334,7 @@ async fn dispatch(
             let start = Instant::now();
             let mut bytes = 0;
             let mut body = request.into_body();
-            while let Some(data) = next_data(&mut body).await? {
+            while let Some(data) = next_authorized_data(&state, generation, &mut body).await? {
                 authorized(&state, generation)?;
                 bytes += data.len() as u64;
                 if bytes > MAX_THROUGHPUT_BYTES {
@@ -388,7 +405,7 @@ async fn dispatch(
 async fn dispatch_item(
     state: Shared,
     request: Request<Incoming>,
-    generation: u64,
+    generation: (u64, u64),
     method: &str,
     path: &str,
     query: Option<&str>,
@@ -464,7 +481,7 @@ impl Drop for UploadGuard {
 async fn upload(
     state: Shared,
     request: Request<Incoming>,
-    generation: u64,
+    generation: (u64, u64),
     file_id: &str,
     offset: u64,
     #[cfg(feature = "test-faults")] disconnect: std::sync::Arc<tokio::sync::Notify>,
@@ -492,7 +509,7 @@ async fn upload(
         disconnect.notify_one();
         return std::future::pending().await;
     }
-    while let Some(data) = next_data(&mut body).await? {
+    while let Some(data) = next_authorized_data(&state, generation, &mut body).await? {
         authorized(&state, generation)?;
         bytes += data.len() as u64;
         if bytes > CHUNK_MAX_BYTES {

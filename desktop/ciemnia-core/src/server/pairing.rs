@@ -79,6 +79,13 @@ impl Pairing {
         Ok(PairingCode { token, expires_at })
     }
 
+    #[cfg(feature = "test-faults")]
+    pub(crate) fn set_lifetime(&mut self, code: &mut PairingCode, lifetime: Duration) {
+        let expires_at = code.expires_at - PAIRING_LIFETIME + lifetime;
+        self.pending.as_mut().expect("pending pairing").expires_at = expires_at;
+        code.expires_at = expires_at;
+    }
+
     pub fn is_open(&self, now: Instant) -> bool {
         self.pending
             .as_ref()

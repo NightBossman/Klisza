@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.1.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
-Bieżący etap: P5 — zestaw testów zgodności (nierozpoczęty)
+Bieżący etap: P5 — zestaw testów zgodności (w toku)
 
 ## Kategorie
 A ✅ · P ⏳ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,7 +20,10 @@ A ✅ · P ⏳ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - P5 → R1
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- Zestaw P5: 14 scenariuszy PR-TEST-3 oraz 2 regresje przerwania żądań przez wyłączenie odbierania.
+- Poprawiono natychmiastowe E-C1 dla oczekujących wysyłek i throughput; epoka odbierania blokuje stare żądania po ponownym włączeniu.
+- Wygasanie testowane przez skrócenie czasu tylko w test-faults; restart danych i strażnik typów czekają na R1–R3.
+- Pozostały: dokumentacja pokrycia, jawny krok CI, pełne kontrole, wersja 0.2.0 i wydanie kategorii P.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista A: odbierz prywatne repozytorium na GitHubie i zielone CI; wydanie v0.1.0 zawiera klisza.apk oraz ciemnia.exe.
