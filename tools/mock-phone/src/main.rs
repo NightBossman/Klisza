@@ -1,19 +1,33 @@
-use mock_phone::cli::{self, Command};
+use mock_phone::{
+    app::{self, Outcome},
+    cli::{self, Command},
+};
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
-    match cli::parse(std::env::args().skip(1).collect()) {
-        Ok(options) if options.command == Command::Help => {
-            println!("{}", cli::HELP);
-            ExitCode::SUCCESS
-        }
-        Ok(_) => {
-            eprintln!("Command execution is not available yet.");
-            ExitCode::FAILURE
-        }
+    let options = match cli::parse(std::env::args().skip(1).collect()) {
+        Ok(options) => options,
         Err(error) => {
             eprintln!("{error}\n{}", cli::HELP);
-            ExitCode::from(2)
+            return ExitCode::from(2);
+        }
+    };
+    if options.command == Command::Help {
+        println!("{}", cli::HELP);
+        return ExitCode::SUCCESS;
+    }
+    match app::execute(options) {
+        Ok(Outcome::Json(value)) => {
+            println!("{value}");
+            ExitCode::SUCCESS
+        }
+        Ok(Outcome::Interrupted) => {
+            eprintln!("Upload intentionally interrupted; use send --resume.");
+            ExitCode::from(3)
+        }
+        Err(error) => {
+            eprintln!("{error}");
+            ExitCode::FAILURE
         }
     }
 }

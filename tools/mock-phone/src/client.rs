@@ -181,17 +181,24 @@ impl Client {
         body: &impl Serialize,
         expected: u16,
     ) -> Result<T> {
-        let bytes = if method == "GET" {
+        let mut bytes = if method == "GET" {
             Vec::new()
         } else {
             serde_json::to_vec(body)?
         };
+        if bytes == b"null" {
+            bytes.clear();
+        }
         if bytes.len() > MAX_JSON_BYTES {
             return Err(invalid("JSON exceeds 1 MiB"));
         }
         let (status, bytes) = self.raw(method, path, JSON_CONTENT_TYPE, &bytes)?;
         check_status(status, expected, &bytes)?;
-        Ok(serde_json::from_slice(&bytes)?)
+        Ok(serde_json::from_slice(if bytes.is_empty() {
+            b"null"
+        } else {
+            &bytes
+        })?)
     }
 
     pub fn interrupt(&mut self, path: &str, bytes: &[u8], declared_length: u64) -> Result<()> {
@@ -212,7 +219,8 @@ pub fn check_status(actual: u16, expected: u16, bytes: &[u8]) -> Result<()> {
     }
     let code = serde_json::from_slice::<serde_json::Value>(bytes)
         .ok()
-        .and_then(|v| v["error"]["code"].as_str().map(str::to_owned))
+        .and_then(|v| serde_json::from_value::<ErrorCode>(v["error"]["code"].clone()).ok())
+        .map(|code| code.as_str().to_owned())
         .unwrap_or_else(|| "invalid error response".into());
     Err(invalid(&format!("HTTP {actual}: {code}")))
 }

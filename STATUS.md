@@ -20,9 +20,10 @@ A ✅ · P ⏳ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - P3 → P4
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- Gotowe: parser siedmiu poleceń, TLS 1.3 z przypiętym SHA-256, hello i ograniczony HTTP/1.1; 6 testów.
-- Zostało: wykonanie poleceń, trwała paczka, przerwanie/wznowienie i testy HTTPS/CLI.
-- Stan narzędzia ma trafiać do ignorowanego local/; nie wypisywać tokenów parowania.
+
+- Gotowe: wszystkie polecenia, strumieniowy skrót, trwały manifest i wznowienie; 17 testów P3.
+- Sprawdzone CLI/HTTPS: wielokawałkowa paczka, przerwanie i restart serwera, 409, deduplikacja i błędy.
+- Zostało: przegląd końcowy, dokumentacja użycia, pełne testy/build/strażnik i push.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista A: odbierz prywatne repozytorium na GitHubie i zielone CI; wydanie v0.1.0 zawiera klisza.apk oraz ciemnia.exe.

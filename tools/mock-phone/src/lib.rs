@@ -7,3 +7,5 @@ pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + S
 pub fn invalid(message: &str) -> Box<dyn std::error::Error + Send + Sync> {
     std::io::Error::other(message).into()
 }
+pub mod app;
+pub mod transfer;
