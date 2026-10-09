@@ -152,6 +152,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
   Wynik (2026-10-09): mock-ciemnia uruchamia serwer rdzenia bez UI Windows z wszystkimi przełącznikami PR-TEST-2, parowaniem i sterowaniem przez stdin; awarie transportu są izolowane funkcją Cargo test-faults (D-125). Przeszło 21 testów P4 i pełne 117 testów Rust, release workspace, fmt/clippy, repo-guard, generatory oraz 9 kontroli PE. Magazyn jest symulowany w pamięci (64 MiB), a certyfikat i urządzenie trwałe; pełny zapis, strażnik formatów i restart danych pozostają w R1–R3/P5.
 - **P5 · Zestaw testów zgodności** dla wszystkich scenariuszy z PR-TEST-3, uruchamiany w CI.
   - Scenariusze zależne od pełnego zapisu mogą być oznaczone jako oczekujące do końca R. Pozostałe przechodzą.
+  Wynik (2026-10-09): Zestaw PR-TEST-3 obejmuje 14 scenariuszy przez rzeczywisty TLS między kodem obu narzędzi, dwie regresje przerwania oraz kontrolę mapy pokrycia: 15 testów przeszło, a 2 wykonywalne testy czekają na pełny Storage i strażnik typów w R1–R3 (D-126, docs/TESTY-PROTOKOLU.md). Naprawiono E-C1 dla żądań czekających na bajty, także po szybkim ponownym włączeniu odbierania; CI ma osobny krok zestawu na Windows i Linuksie. Pełne 132 testy Rust, release workspace, fmt/clippy, repo-guard, generatory, kontrole PE i wydań oraz oba APK, 4 testy JVM, lint i podpis release przeszły; kategoria P zamknięta ze wspólną wersją 0.2.0, versionCode 200 i wpisem w changelogu.
 
 **Lista kontrolna właściciela (P):** brak, to kategoria techniczna.
 

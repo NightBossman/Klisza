@@ -463,3 +463,32 @@ fn receiving_disabled_interrupts_stalled_throughput() {
     fixture.server().set_receiving(false).unwrap();
     expect_error(wire.response(), ErrorCode::C1);
 }
+
+#[test]
+fn scenario_inventory_matches_protocol() {
+    let protocol = include_str!("../../../docs/PROTOCOL.md");
+    let scenarios: Vec<_> = protocol
+        .split("- **PR-TEST-3**")
+        .nth(1)
+        .unwrap()
+        .lines()
+        .filter_map(|line| line.strip_prefix("  - "))
+        .map(|line| line.trim_end_matches([';', '.']))
+        .collect();
+    let coverage = include_str!("../../../docs/TESTY-PROTOKOLU.md");
+    let rows: Vec<_> = coverage
+        .lines()
+        .filter(|line| line.starts_with("| "))
+        .skip(1)
+        .map(|line| line.split('|').map(str::trim).collect::<Vec<_>>())
+        .collect();
+    assert_eq!(rows.iter().map(|row| row[1]).collect::<Vec<_>>(), scenarios);
+    let source = include_str!("conformance.rs");
+    for row in rows {
+        assert_eq!(source.matches(&format!("fn {}()", row[2])).count(), 1);
+        let pending = row[3].starts_with("Oczekuje");
+        let prefix = source.split(&format!("fn {}()", row[2])).next().unwrap();
+        let attributes = prefix.rsplit("#[test]").next().unwrap();
+        assert_eq!(attributes.contains("#[ignore ="), pending, "{}", row[2]);
+    }
+}

@@ -58,4 +58,4 @@ cargo test -q --locked -p mock-phone
 
 Testy CLI uruchamiają rzeczywistą binarkę przeciw serwerowi ciemnia-core na losowym porcie pętli zwrotnej, z sekretami w pamięci i testowym Storage. Sprawdzają wszystkie polecenia, paczkę przekraczającą rozmiar kawałka, Unicode, przerwanie procesu i wznowienie, restart serwera, konflikt offset, deduplikację, błędny certyfikat i tokeny, błędy magazynu oraz nieprawidłowe potwierdzenie. Syntetyczne bajty pochodzą z tools/demo-media/fixtures/protocol_payload.rs; to ładunek testu transportu z sygnaturą JPEG, a nie obraz do wizualnego odbioru.
 
-Pełny zapis na dysk, rozpoznawanie typów oraz trwały magazyn Ciemni należą do R1–R3. Narzędzie mock-ciemnia powstaje w P4, a wspólny zestaw zgodności w P5. Istniejące CI uruchamia testy workspace, więc obejmuje również testy P3 na Windows i Linuksie.
+Pełny zapis na dysk, rozpoznawanie typów oraz trwały magazyn Ciemni należą do R1–R3. Wspólny zestaw z mock-ciemnia jest gotowy; mapę PR-TEST-3 i warunki odbioru R3 opisuje [TESTY-PROTOKOLU.md](../../docs/TESTY-PROTOKOLU.md). CI obejmuje testy obu narzędzi na Windows i Linuksie.

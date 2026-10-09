@@ -4,6 +4,11 @@ Zmiany w Kliszy i Ciemni widoczne dla użytkownika. Format według [Keep a Chang
 
 ## [Nieopublikowane]
 
+## [0.2.0] - 2026-10-09
+
+### Dodano
+- Dodano narzędzia do parowania, wysyłania testowych paczek i sprawdzania połączenia z Ciemnią.
+
 ## [0.1.0] - 2026-10-09
 
 ### Dodano

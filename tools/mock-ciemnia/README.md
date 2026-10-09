@@ -77,3 +77,7 @@ cargo build -q --locked --release -p mock-ciemnia
 ```
 
 21 testów sprawdza parser, tożsamość, proces CLI i HTTPS. Obejmują wszystkie przełączniki, kody HTTP i klasy, ochronę autoryzacji, wysyłkę wielu kawałków przez mock-phone, wznowienie od dokładnego prefiksu także po przejściu między plikami, zerwanie przed pierwszym bajtem, brak potwierdzenia dla błędnego skrótu, granicę zapasu 1 GiB, sterowanie podczas opóźnienia, deduplikację, kopię, konflikt nazwy, powtarzanie zgłoszeń, granice danych i metadanych oraz restart i uszkodzenie tożsamości. Syntetyczna zawartość pochodzi z tools/demo-media/fixtures/protocol_payload.rs. Testy workspace w CI uruchamiają ten sam zestaw na Windows i Linuksie.
+
+## Zestaw zgodności
+
+Wspólne testy PR-TEST-3, ich pokrycie i dwa scenariusze oczekujące na pełny Storage opisuje [TESTY-PROTOKOLU.md](../../docs/TESTY-PROTOKOLU.md). Uruchomienie: cargo test -q --locked -p mock-ciemnia --test conformance. Wygasanie kodu ma testowy czas ważności ustawiany wyłącznie przez API test-faults; zwykłe parowanie nadal trwa 5 minut.
