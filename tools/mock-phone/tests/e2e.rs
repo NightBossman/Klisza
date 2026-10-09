@@ -269,14 +269,17 @@ impl Fixture {
             .map(|(_, b)| b.len())
             .sum()
     }
-    fn wait_partial(&self) -> usize {
+    fn wait_partial(&self, expected: usize) -> usize {
         let deadline = Instant::now() + Duration::from_secs(3);
         loop {
             let bytes = self.partial_bytes();
-            if bytes > 0 {
+            if bytes == expected {
                 return bytes;
             }
-            assert!(Instant::now() < deadline, "prefix did not reach storage");
+            assert!(
+                bytes < expected && Instant::now() < deadline,
+                "complete prefix did not reach storage"
+            );
             std::thread::sleep(Duration::from_millis(10));
         }
     }
@@ -338,8 +341,8 @@ fn cli_drop_and_resume_keep_ids_and_use_server_offset() {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let partial = fixture.wait_partial();
-    assert!(partial <= 65536);
+    let partial = fixture.wait_partial(65536);
+    assert_eq!(partial, 65536);
     let before = load_plan(&manifest_path(&fixture.state_path)).unwrap();
     assert!(!before.finished && before.files[0].receipt.is_none());
     assert_eq!(fixture.storage.0.lock().unwrap().finished, 0);
@@ -368,7 +371,7 @@ fn cli_resumes_after_server_restart_and_address_change() {
             .code(),
         Some(3)
     );
-    fixture.wait_partial();
+    fixture.wait_partial(4096);
     let state = State::load(&fixture.state_path).unwrap();
     fixture.restart();
     let SocketAddr::V4(address) = fixture
@@ -497,7 +500,7 @@ fn changed_source_and_new_send_cannot_overwrite_pending_manifest() {
             .code(),
         Some(3)
     );
-    fixture.wait_partial();
+    fixture.wait_partial(1024);
     let manifest = manifest_path(&fixture.state_path);
     let before = fs::read(&manifest).unwrap();
     assert_eq!(

@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.2.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
-Bieżący etap: R1 — strażnik plików (nierozpoczęty)
+Bieżący etap: P5 — weryfikacja i publikacja wydania 0.2.0
 
 ## Kategorie
 A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,7 +20,9 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R1 → R2 → R3; w R3 wszystkie scenariusze PR-TEST-3 mają przejść na pełnym Storage.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- Lokalne kontrole P5 przeszły; CI Linux wykryło wyścig starego testu P3 przy obserwacji pierwszego fragmentu TLS.
+- Test czeka teraz na cały prefiks przed wznowieniem, bez osłabienia asercji.
+- Wydanie v0.2.0 nie zostało opublikowane; po zielonych kontrolach trzeba przestawić nieopublikowany tag i ponowić publikację.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista A: odbierz prywatne repozytorium na GitHubie, zielone CI i najnowsze wydanie v0.2.0 z klisza.apk oraz ciemnia.exe.
