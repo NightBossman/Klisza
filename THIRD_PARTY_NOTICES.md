@@ -210,3 +210,5 @@ Wersje bezpośrednie przypięto w Cargo.toml, przechodnie w Cargo.lock (D-122).
 | windows-sys | 0.61.2 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/windows-sys/0.61.2) |
 
 Od P3 narzędzie mock-phone używa także powyższych bibliotek base64, ring, rustls, serde, serde_json, time i httparse w tych samych przypiętych wersjach i na tych samych licencjach.
+
+Od P4 mock-ciemnia korzysta również z powyższych serde, serde_json, base64, ring i time, w tych samych przypiętych wersjach i na tych samych licencjach.

@@ -478,7 +478,12 @@ dependencies = [
 name = "mock-ciemnia"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "ciemnia-core",
+ "ring",
+ "serde",
+ "serde_json",
+ "time",
 ]
 
 [[package]]

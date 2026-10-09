@@ -28,6 +28,14 @@ pub const CHUNK_MAX_BYTES: u64 = 8 * 1024 * 1024;
 pub const MAX_PARALLEL_UPLOADS: u32 = 2;
 const MAX_CONNECTIONS: usize = 16;
 
+#[cfg(feature = "test-faults")]
+#[derive(Default, Clone)]
+pub struct TestFaults {
+    pub fail: Option<ErrorCode>,
+    pub drop_after: Option<u64>,
+    pub slow: Duration,
+}
+
 pub struct ServerConfig {
     pub name: String,
     pub app_version: String,
@@ -35,6 +43,8 @@ pub struct ServerConfig {
     pub preferred_port: u16,
     pub receiving: bool,
     pub max_file_bytes: u64,
+    #[cfg(feature = "test-faults")]
+    pub test_faults: TestFaults,
 }
 
 impl Default for ServerConfig {
@@ -46,6 +56,8 @@ impl Default for ServerConfig {
             preferred_port: 50850,
             receiving: true,
             max_file_bytes: 4 * 1024 * 1024 * 1024,
+            #[cfg(feature = "test-faults")]
+            test_faults: TestFaults::default(),
         }
     }
 }
@@ -291,10 +303,20 @@ async fn run(
                         connections.spawn_local(async move {
                             let tls = TlsAcceptor::from(state.borrow().identity.tls.clone());
                             if let Ok(Ok(stream)) = tokio::time::timeout(Duration::from_secs(10), tls.accept(stream)).await {
-                                let service = service_fn(move |request| super::http::handle(state.clone(), request));
-                                let _ = http1::Builder::new().keep_alive(true).max_buf_size(32 * 1024)
-                                    .timer(TokioTimer::new()).header_read_timeout(Duration::from_secs(30))
-                                    .serve_connection(TokioIo::new(stream), service).await;
+                                #[cfg(feature = "test-faults")]
+                                let disconnect = Arc::new(Notify::new());
+                                #[cfg(feature = "test-faults")]
+                                let signal = disconnect.clone();
+                                let service = service_fn(move |request| super::http::handle(state.clone(), request,
+                                    #[cfg(feature = "test-faults")] signal.clone()));
+                                let mut builder = http1::Builder::new();
+                                builder.keep_alive(true).max_buf_size(32 * 1024)
+                                    .timer(TokioTimer::new()).header_read_timeout(Duration::from_secs(30));
+                                let connection = builder.serve_connection(TokioIo::new(stream), service);
+                                #[cfg(feature = "test-faults")]
+                                tokio::select! { _ = connection => {}, _ = disconnect.notified() => {} }
+                                #[cfg(not(feature = "test-faults"))]
+                                let _ = connection.await;
                             }
                         });
                     }

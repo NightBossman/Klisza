@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.1.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
-Bieżący etap: P4 — mock-ciemnia (nierozpoczęty)
+Bieżący etap: P4 — mock-ciemnia (w toku)
 
 ## Kategorie
 A ✅ · P ⏳ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,7 +20,11 @@ A ✅ · P ⏳ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - P4 → P5
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- P4 krok 1: CLI wszystkich przełączników, cykl życia stdin i trwała testowa tożsamość TLS (D-125).
+- Punkty awarii fail/slow/drop-after są izolowane funkcją Cargo test-faults; parowanie nie wypisuje tokenów.
+- 4 testy parsera/tożsamości przeszły; release mock-ciemnia i rdzeń bez funkcji testowej sprawdzone.
+- Pozostało: symulowany Storage (na razie E-C3), testy HTTPS/CLI przełączników, README i pełne kontrole.
+- Magazyn w pamięci ma być ograniczony do 64 MiB; pełny zapis i restart danych należą do R1–R3.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista A: odbierz prywatne repozytorium na GitHubie i zielone CI; wydanie v0.1.0 zawiera klisza.apk oraz ciemnia.exe.

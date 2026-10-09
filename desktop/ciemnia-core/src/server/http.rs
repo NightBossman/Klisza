@@ -25,12 +25,28 @@ type Result<T> = std::result::Result<T, StorageError>;
 pub(crate) async fn handle(
     state: Shared,
     request: Request<Incoming>,
+    #[cfg(feature = "test-faults")] disconnect: std::sync::Arc<tokio::sync::Notify>,
 ) -> std::result::Result<Reply, Infallible> {
-    Ok(match dispatch(state, request).await {
-        Ok(reply) => reply,
-        Err(StorageError::Protocol(code)) => error(code),
-        Err(StorageError::Offset(offset)) => json(409, &OffsetResponse { offset }),
-    })
+    #[cfg(feature = "test-faults")]
+    let slow = state.borrow().config.test_faults.slow;
+    #[cfg(feature = "test-faults")]
+    if !slow.is_zero() {
+        tokio::time::sleep(slow).await;
+    }
+    Ok(
+        match dispatch(
+            state,
+            request,
+            #[cfg(feature = "test-faults")]
+            disconnect,
+        )
+        .await
+        {
+            Ok(reply) => reply,
+            Err(StorageError::Protocol(code)) => error(code),
+            Err(StorageError::Offset(offset)) => json(409, &OffsetResponse { offset }),
+        },
+    )
 }
 
 fn json(status: u16, value: &impl Serialize) -> Reply {
@@ -161,7 +177,11 @@ fn validate_uuid(value: &str) -> Result<()> {
     }
 }
 
-async fn dispatch(state: Shared, request: Request<Incoming>) -> Result<Reply> {
+async fn dispatch(
+    state: Shared,
+    request: Request<Incoming>,
+    #[cfg(feature = "test-faults")] disconnect: std::sync::Arc<tokio::sync::Notify>,
+) -> Result<Reply> {
     if header(&request, PROTOCOL_HEADER) != Some("1") {
         return Err(ErrorCode::S3.into());
     }
@@ -191,6 +211,17 @@ async fn dispatch(state: Shared, request: Request<Incoming>) -> Result<Reply> {
         }
         state.generation
     };
+    #[cfg(feature = "test-faults")]
+    if let Some(code) = state.borrow().config.test_faults.fail {
+        let inject = match code {
+            ErrorCode::S3 => true,
+            ErrorCode::S4 => path == "/v1/pairing" && method == "POST",
+            _ => !public,
+        };
+        if inject {
+            return Err(code.into());
+        }
+    }
     if query.is_some() && !(method == "PUT" && path.ends_with("/content")) {
         return Err(ErrorCode::X1.into());
     }
@@ -338,7 +369,19 @@ async fn dispatch(state: Shared, request: Request<Incoming>) -> Result<Reply> {
             let response = state.borrow_mut().storage.query_receipts(request)?;
             Ok(json(200, &response))
         }
-        _ => dispatch_item(state, request, generation, &method, &path, query.as_deref()).await,
+        _ => {
+            dispatch_item(
+                state,
+                request,
+                generation,
+                &method,
+                &path,
+                query.as_deref(),
+                #[cfg(feature = "test-faults")]
+                disconnect,
+            )
+            .await
+        }
     }
 }
 
@@ -349,6 +392,7 @@ async fn dispatch_item(
     method: &str,
     path: &str,
     query: Option<&str>,
+    #[cfg(feature = "test-faults")] disconnect: std::sync::Arc<tokio::sync::Notify>,
 ) -> Result<Reply> {
     let segments = path.split('/').collect::<Vec<_>>();
     match (method, segments.as_slice()) {
@@ -368,7 +412,16 @@ async fn dispatch_item(
                 })
                 .and_then(|value| value.parse::<u64>().ok())
                 .ok_or(ErrorCode::X1)?;
-            upload(state, request, generation, file_id, offset).await
+            upload(
+                state,
+                request,
+                generation,
+                file_id,
+                offset,
+                #[cfg(feature = "test-faults")]
+                disconnect,
+            )
+            .await
         }
         ("POST", ["", "v1", "files", file_id, "commit"])
         | ("DELETE", ["", "v1", "files", file_id]) => {
@@ -414,6 +467,7 @@ async fn upload(
     generation: u64,
     file_id: &str,
     offset: u64,
+    #[cfg(feature = "test-faults")] disconnect: std::sync::Arc<tokio::sync::Notify>,
 ) -> Result<Reply> {
     content_type(&request, FILE_CONTENT_TYPE)?;
     length_limit(&request, CHUNK_MAX_BYTES)?;
@@ -432,13 +486,39 @@ async fn upload(
     let mut bytes = 0;
     let mut offset = offset;
     let mut body = request.into_body();
+    #[cfg(feature = "test-faults")]
+    if state.borrow().config.test_faults.drop_after == Some(0) {
+        state.borrow_mut().config.test_faults.drop_after = None;
+        disconnect.notify_one();
+        return std::future::pending().await;
+    }
     while let Some(data) = next_data(&mut body).await? {
         authorized(&state, generation)?;
         bytes += data.len() as u64;
         if bytes > CHUNK_MAX_BYTES {
             return Err(ErrorCode::F4.into());
         }
+        #[cfg(feature = "test-faults")]
+        let (data, drop_connection) = {
+            let mut state = state.borrow_mut();
+            match state.config.test_faults.drop_after {
+                Some(left) if left <= data.len() as u64 => {
+                    state.config.test_faults.drop_after = None;
+                    (data.slice(..left as usize), true)
+                }
+                Some(left) => {
+                    state.config.test_faults.drop_after = Some(left - data.len() as u64);
+                    (data, false)
+                }
+                None => (data, false),
+            }
+        };
         offset = state.borrow_mut().storage.write_chunk(file_id, &data)?;
+        #[cfg(feature = "test-faults")]
+        if drop_connection {
+            disconnect.notify_one();
+            return std::future::pending().await;
+        }
     }
     authorized(&state, generation)?;
     Ok(json(200, &OffsetResponse { offset }))
