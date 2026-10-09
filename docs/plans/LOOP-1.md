@@ -147,6 +147,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
     - szkielet końcówek paczek i plików na abstrakcji magazynu (pełny zapis w R2).
   Wynik (2026-10-09): Serwer rdzenia obsługuje TLS 1.3 ze stałym certyfikatem P-256, parowanie, autoryzację, filtr IPv4, kontrolę wersji i diagnostykę; końcówki transferu delegują do Storage bez fikcyjnych potwierdzeń (D-122/D-123). Jeden wątek sieciowy i nieblokujące kanały UI obsługują ograniczone strumienie oraz dwie równoległe wysyłki. Przeszło 26 nowych testów P2 i pełne 74 testy Rust, release, fmt/clippy, repo-guard oraz 9 kontroli PE; pełny zapis i integracja Windows pozostają w R.
 - **P3 · `mock-phone`** ze wszystkimi poleceniami z PR-TEST-1.
+  Wynik (2026-10-09): mock-phone obsługuje wszystkie polecenia PR-TEST-1, TLS 1.3 z przypiętym certyfikatem i hello na początku połączenia, trwały manifest paczki oraz przerwanie i wznowienie od offset magazynu (D-124). Przeszły 22 testy P3, w tym rzeczywiste procesy CLI przeciw serwerowi P2, restart serwera, wielokawałkowy transfer, 409, deduplikacja, błędy i ochrona tokenów; pełne 96 testów Rust, build release workspace, fmt/clippy, repo-guard, generatory i 9 kontroli PE również przeszły. Pełny magazyn na dysku pozostaje w R1–R3, a wspólny zestaw zgodności w P5.
 - **P4 · `mock-ciemnia`** z przełącznikami błędów z PR-TEST-2.
 - **P5 · Zestaw testów zgodności** dla wszystkich scenariuszy z PR-TEST-3, uruchamiany w CI.
   - Scenariusze zależne od pełnego zapisu mogą być oznaczone jako oczekujące do końca R. Pozostałe przechodzą.

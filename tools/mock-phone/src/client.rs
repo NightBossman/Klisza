@@ -194,11 +194,8 @@ impl Client {
         }
         let (status, bytes) = self.raw(method, path, JSON_CONTENT_TYPE, &bytes)?;
         check_status(status, expected, &bytes)?;
-        Ok(serde_json::from_slice(if bytes.is_empty() {
-            b"null"
-        } else {
-            &bytes
-        })?)
+        serde_json::from_slice(if bytes.is_empty() { b"null" } else { &bytes })
+            .map_err(|_| invalid("invalid JSON response"))
     }
 
     pub fn interrupt(&mut self, path: &str, bytes: &[u8], declared_length: u64) -> Result<()> {

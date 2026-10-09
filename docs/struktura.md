@@ -280,3 +280,11 @@ Granice P2: JSON 1 MiB, kawałek 8 MiB, diagnostyka 16 MiB, zapytanie o najwyże
 | CI-SERWER-2–3, CI-SERWER-6 | Brak nasłuchu bez parowania, zamykanie przy wyłączeniu, restart i dwie wysyłki; trzecia i zmiana aktywnego pliku odrzucone. Test zajętego zakresu potwierdza błąd, wybór kolejnego portu i anulowanie parowania. |
 
 Testy: cargo test -q -p ciemnia-core. Testy sieciowe używają tylko pętli zwrotnej, losowego portu, sekretów w pamięci i syntetycznych buforów; nie dotykają danych ani zdjęć właściciela.
+
+## Narzędzie mock-phone od P3
+
+Polecenia PR-TEST-1, opcje, kody wyjścia i zasady stanu opisuje [tools/mock-phone/README.md](../tools/mock-phone/README.md). TLS 1.3 przypina SHA-256 certyfikatu DER i sprawdza podpis negocjacji; każde połączenie zaczyna od hello. HTTP/1.1 ma keep-alive, obsługę Content-Length/chunked oraz ograniczenia nagłówków i JSON. D-124 opisuje wybór transportu i metadanych testowych.
+
+Stan testowego urządzenia i manifest paczki są domyślnie w ignorowanym local/mock-phone/. Nie wolno ich commitować ani udostępniać: zawierają testowy token i lokalne ścieżki. send --resume zachowuje batchId/fileId/albumId, wykrywa zmianę źródła i używa offset magazynu. drop-after zamyka socket w trakcie nieukończonego PUT; plik i paczka pozostają niezatwierdzone.
+
+Pokrycie PR-TEST-1: 22 testy, w tym rzeczywiste uruchomienia wszystkich poleceń CLI przeciw serwerowi P2, wielokawałkowy transfer, przerwanie i wznowienie po restarcie serwera, 409, deduplikacja, błędy certyfikatu/parowania/autoryzacji/magazynu, odmowa nieprawidłowego potwierdzenia i ochrona tokenów. PR-TLS-2 oraz PR-WERSJA-1 mają kontrole klienta; kontrole wersji i granic odpowiedzi są w testach parsera. Dane są syntetyczne, z tools/demo-media/fixtures. Testowy Storage nie zastępuje zapisu R1–R3 ani zestawu zgodności P5. cargo test --workspace w istniejącym CI obejmuje te testy na Windows i Linuksie.

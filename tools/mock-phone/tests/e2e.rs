@@ -568,3 +568,57 @@ fn receipt_validation_rejects_traversal_even_with_matching_hash() {
         assert!(mock_phone::transfer::validate_receipt(&receipt, request).is_err());
     }
 }
+
+#[test]
+fn rejected_pairing_token_keeps_existing_local_pairing_and_is_not_logged() {
+    let fixture = Fixture::new();
+    fixture.pair();
+    let before = fs::read(&fixture.state_path).unwrap();
+    let server = fixture.server.as_ref().unwrap();
+    let session = server.begin_pairing(true).unwrap();
+    let pin = URL_SAFE_NO_PAD.encode(ring::digest::digest(
+        &ring::digest::SHA256,
+        &server.certificate_der,
+    ));
+    let wrong_token = URL_SAFE_NO_PAD.encode([0; 16]);
+    let uri = format!(
+        "ciemnia://pair?v=1&h={}&p={}&t={wrong_token}&f={pin}&n=Test",
+        Ipv4Addr::LOCALHOST,
+        session.address.port()
+    );
+    let output = fixture.cli(&["pair", &uri]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("E-S4"));
+    assert!(!String::from_utf8_lossy(&output.stderr).contains(&wrong_token));
+    assert_eq!(fs::read(&fixture.state_path).unwrap(), before);
+}
+
+#[test]
+fn saved_device_is_unauthorized_after_server_forgets_it() {
+    let fixture = Fixture::new();
+    fixture.pair();
+    let server = fixture.server.as_ref().unwrap();
+    server.forget_device().unwrap();
+    let session = server.begin_pairing(false).unwrap();
+    let mut state = State::load(&fixture.state_path).unwrap();
+    let SocketAddr::V4(address) = session.address else {
+        panic!()
+    };
+    state.address = address;
+    state.save(&fixture.state_path).unwrap();
+    let output = fixture.cli(&["query", &"a".repeat(64)]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("E-S2"));
+    assert!(!String::from_utf8_lossy(&output.stderr).contains(&state.device_token));
+}
+
+#[test]
+fn impossible_drop_threshold_is_rejected_before_any_batch_or_content() {
+    let fixture = Fixture::new();
+    fixture.pair();
+    let file = fixture.media("threshold.jpg", 128);
+    let output = fixture.cli(&["send", file.to_str().unwrap(), "--drop-after", "128"]);
+    assert_eq!(output.status.code(), Some(1));
+    let probe = fixture.storage.0.lock().unwrap();
+    assert!(probe.batches.is_empty() && probe.files.is_empty() && probe.receipts.is_empty());
+}

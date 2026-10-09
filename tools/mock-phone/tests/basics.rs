@@ -124,3 +124,34 @@ fn generated_identifiers_and_hash_are_protocol_values() {
         "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
     );
 }
+
+#[test]
+fn oversized_state_cannot_replace_existing_file_and_diagnostics_hide_secrets() {
+    let directory =
+        std::env::temp_dir().join(format!("mock-phone-limit-{}", state::uuid().unwrap()));
+    std::fs::create_dir(&directory).unwrap();
+    let path = directory.join("state.json");
+    std::fs::write(&path, b"original").unwrap();
+    assert!(state::save_json(&path, &"x".repeat(1024 * 1024)).is_err());
+    assert_eq!(std::fs::read(&path).unwrap(), b"original");
+    assert_eq!(std::fs::read_dir(&directory).unwrap().count(), 1);
+    let secret = "DO_NOT_PRINT_THIS_SECRET";
+    std::fs::write(&path, serde_json::to_vec(secret).unwrap()).unwrap();
+    let error = state::State::load(&path).err().unwrap().to_string();
+    assert!(!error.contains(secret));
+    let bytes = serde_json::to_vec(&serde_json::json!({"error":{"code": secret}})).unwrap();
+    let error = mock_phone::client::check_status(401, 200, &bytes)
+        .unwrap_err()
+        .to_string();
+    assert!(!error.contains(secret));
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn query_limit_is_enforced_at_500_hashes() {
+    let mut args = vec!["query".to_owned()];
+    args.extend(vec!["a".repeat(64); 500]);
+    assert!(cli::parse(args.clone()).is_ok());
+    args.push("b".repeat(64));
+    assert!(cli::parse(args).is_err());
+}

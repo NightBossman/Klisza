@@ -24,7 +24,21 @@ impl State {
         if bytes.len() > 1024 * 1024 {
             return Err(invalid("state exceeds 1 MiB"));
         }
-        let state: Self = serde_json::from_slice(&bytes)?;
+        let state: Self =
+            serde_json::from_slice(&bytes).map_err(|_| invalid("invalid state JSON"))?;
+        if !crate::cli::uuid_valid(&state.device_id)
+            || state.albums.values().any(|id| !crate::cli::uuid_valid(id))
+        {
+            return Err(invalid("invalid state identifier"));
+        }
+        if URL_SAFE_NO_PAD
+            .decode(&state.device_token)
+            .map_err(|_| invalid("invalid state token"))?
+            .len()
+            != 32
+        {
+            return Err(invalid("invalid state token"));
+        }
         fingerprint(&state.fingerprint)?;
         Ok(state)
     }
@@ -35,6 +49,10 @@ impl State {
 }
 
 pub fn save_json(path: &Path, value: &impl Serialize) -> Result<()> {
+    let bytes = serde_json::to_vec_pretty(value)?;
+    if bytes.len() > ciemnia_core::protocol::MAX_JSON_BYTES {
+        return Err(invalid("state or manifest exceeds 1 MiB"));
+    }
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
         fs::create_dir_all(parent)?;
     }
@@ -45,7 +63,7 @@ pub fn save_json(path: &Path, value: &impl Serialize) -> Result<()> {
             .create_new(true)
             .open(&temporary)?;
         use std::io::Write;
-        file.write_all(&serde_json::to_vec_pretty(value)?)?;
+        file.write_all(&bytes)?;
         file.sync_all()?;
         drop(file);
         fs::rename(&temporary, path)?;

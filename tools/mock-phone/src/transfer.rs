@@ -134,7 +134,7 @@ pub fn load_plan(path: &Path) -> Result<BatchPlan> {
     if bytes.len() > MAX_JSON_BYTES {
         return Err(invalid("manifest exceeds 1 MiB"));
     }
-    Ok(serde_json::from_slice(&bytes)?)
+    serde_json::from_slice(&bytes).map_err(|_| invalid("invalid manifest JSON"))
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -155,6 +155,17 @@ pub fn send(
     }
     if plan.finished {
         return Err(invalid("batch is already finished"));
+    }
+    let pending_bytes = plan
+        .files
+        .iter()
+        .filter(|file| file.receipt.is_none())
+        .try_fold(0u64, |sum, file| sum.checked_add(file.request.size))
+        .ok_or_else(|| invalid("batch size overflow"))?;
+    if drop_after.is_some_and(|drop| drop >= pending_bytes) {
+        return Err(invalid(
+            "drop threshold must leave at least one unsent byte",
+        ));
     }
     for file in &plan.files {
         if file.receipt.is_none()
