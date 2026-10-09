@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.1.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
-Bieżący etap: P2 — Serwer w rdzeniu (nierozpoczęty)
+Bieżący etap: P2 — Serwer w rdzeniu (w toku)
 
 ## Kategorie
 A ✅ · P ⏳ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -19,7 +19,9 @@ A ✅ · P ⏳ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - P2 → P3
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- P2: certyfikat i tożsamość TLS oraz parowanie gotowe; 5 nowych testów rdzenia przeszło (D-122).
+- Pozostały serwer HTTP, końcówki, kanały sterowania, abstrakcja magazynu i testy sieciowe.
+- Zastaną zmianę ściągi POZIOMY zachowano w stash „przerwana sesja”.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista A: odbierz prywatne repozytorium na GitHubie i zielone CI; wydanie v0.1.0 zawiera klisza.apk oraz ciemnia.exe.

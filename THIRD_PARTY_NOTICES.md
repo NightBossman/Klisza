@@ -144,3 +144,49 @@ Biblioteki czasu działania rdzenia Ciemni i narzędzi testowych. Wersje bezpoś
 | zmij | 1.0.23 | MIT, [źródło](https://docs.rs/crate/zmij/1.0.23) |
 
 Współdzielone serde_core, serde_derive, memchr, proc-macro2, quote, syn i unicode-ident mają wersje i licencje wymienione powyżej. serde_core i memchr są także zależnościami czasu działania; derive oraz jego zależności działają przy kompilacji.
+
+## Serwer i kryptografia (P2)
+
+Wersje bezpośrednie przypięto w Cargo.toml, przechodnie w Cargo.lock (D-122).
+
+| Składnik | Wersja | Licencja i źródło |
+|---|---|---|
+| asn1-rs | 0.7.2 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/asn1-rs/0.7.2) |
+| asn1-rs-derive | 0.6.0 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/asn1-rs-derive/0.6.0) |
+| asn1-rs-impl | 0.2.0 | MIT/Apache-2.0, [źródło](https://crates.io/crates/asn1-rs-impl/0.2.0) |
+| base64 | 0.23.1 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/base64/0.23.1) |
+| bit-vec | 0.9.1 | Apache-2.0 OR MIT, [źródło](https://crates.io/crates/bit-vec/0.9.1) |
+| data-encoding | 2.11.1 | MIT, [źródło](https://crates.io/crates/data-encoding/2.11.1) |
+| der-parser | 10.0.0 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/der-parser/10.0.0) |
+| deranged | 0.5.8 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/deranged/0.5.8) |
+| displaydoc | 0.2.7 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/displaydoc/0.2.7) |
+| getrandom | 0.2.17 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/getrandom/0.2.17) |
+| lazy_static | 1.5.1 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/lazy_static/1.5.1) |
+| minimal-lexical | 0.2.1 | MIT/Apache-2.0, [źródło](https://crates.io/crates/minimal-lexical/0.2.1) |
+| nom | 7.1.3 | MIT, [źródło](https://crates.io/crates/nom/7.1.3) |
+| num-bigint | 0.4.8 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/num-bigint/0.4.8) |
+| num-conv | 0.2.2 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/num-conv/0.2.2) |
+| num-integer | 0.1.47 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/num-integer/0.1.47) |
+| oid-registry | 0.8.1 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/oid-registry/0.8.1) |
+| once_cell | 1.21.4 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/once_cell/1.21.4) |
+| powerfmt | 0.2.1 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/powerfmt/0.2.1) |
+| rcgen | 0.14.10 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/rcgen/0.14.10) |
+| ring | 0.17.14 | Apache-2.0 AND ISC, [źródło](https://crates.io/crates/ring/0.17.14) |
+| rusticata-macros | 4.1.0 | MIT/Apache-2.0, [źródło](https://crates.io/crates/rusticata-macros/4.1.0) |
+| rustls | 0.23.45 | Apache-2.0 OR ISC OR MIT, [źródło](https://crates.io/crates/rustls/0.23.45) |
+| rustls-pki-types | 1.15.1 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/rustls-pki-types/1.15.1) |
+| rustls-webpki | 0.103.15 | ISC, [źródło](https://crates.io/crates/rustls-webpki/0.103.15) |
+| subtle | 2.6.1 | BSD-3-Clause, [źródło](https://crates.io/crates/subtle/2.6.1) |
+| syn | 2.0.119 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/syn/2.0.119) |
+| synstructure | 0.13.2 | MIT, [źródło](https://crates.io/crates/synstructure/0.13.2) |
+| thiserror | 2.0.21 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/thiserror/2.0.21) |
+| thiserror-impl | 2.0.21 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/thiserror-impl/2.0.21) |
+| time | 0.3.55 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/time/0.3.55) |
+| time-core | 0.1.9 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/time-core/0.1.9) |
+| time-macros | 0.2.32 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/time-macros/0.2.32) |
+| untrusted | 0.9.0 | ISC, [źródło](https://crates.io/crates/untrusted/0.9.0) |
+| wasi | 0.11.1+wasi-snapshot-preview1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT, [źródło](https://crates.io/crates/wasi/0.11.1+wasi-snapshot-preview1) |
+| windows-sys | 0.52.0 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/windows-sys/0.52.0) |
+| x509-parser | 0.18.1 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/x509-parser/0.18.1) |
+| yasna | 0.6.0 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/yasna/0.6.0) |
+| zeroize | 1.9.1 | Apache-2.0 OR MIT, [źródło](https://crates.io/crates/zeroize/1.9.1) |
