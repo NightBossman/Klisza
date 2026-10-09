@@ -226,3 +226,25 @@ Kotlin udostępnia KliszaIcons (linia 1,75) i KliszaBadgeIcons (2,25), z rozszer
 | DS-IKONY-1–3 | 46 ikon z tabeli i znak Ciemni; testy parsera oraz testy JVM rozmiaru, buforowania, obrysów i wypełnień. |
 | DS-GRAFIKA-1 | Odczyt wszystkich klatek ICO i ich rozmiarów/alpha; deterministyczność; --check; pięć negatywnych prób CLI w test-generators.ps1; verify-icons.ps1 porównuje zasoby PE z ICO. |
 | DS-GRAFIKA-2 | Render każdego stanu i motywu; test pikseli Lampy, krycia 45%, pustego słońca i czerwonego błędu. Przełączanie zasobnika w czasie działania należy do R5. |
+
+## Kontrakt protokołu od P1
+
+Moduł desktop/ciemnia-core/src/protocol udostępnia typy treści żądań i odpowiedzi z PROTOCOL 5–9, wersję i nazwy nagłówków, limity JSON/testu przepustowości/zapytań oraz katalog 23 błędów. Nie dodaje serwera ani zależności Windows. Błędy wykrywane wyłącznie przez Kliszę mają http_status = None. Konflikt przesunięcia HTTP 409 używa OffsetResponse, a konflikt nazwy albumu używa błędu E-C5. Typy parowania nie udostępniają Debug, aby tokeny nie trafiały przypadkowo do dziennika (D-121).
+
+Serializacja zachowuje camelCase, wartości wyliczeń z dokumentu i liczby 64-bitowe. Nieznane pola są ignorowane także w obiektach zagnieżdżonych. Dekodowanie typu transportowego nie zastępuje walidacji UUID, skrótu, daty ani ścieżki przed użyciem w serwerze. P2 odpowiada za walidację wejścia, egzekwowanie limitów i nagłówków, autoryzację oraz TLS; R1 za listę typów i sygnatury z sekcji 8; R2–R3 za rzeczywisty zapis i odbiory. Klient Kotlin powstaje w T1. Treści niewymienionych w PROTOCOL odpowiedzi nie są dopowiadane w P1.
+
+Testy: cargo test -q --locked -p ciemnia-core. Są włączone do istniejącego cargo test --workspace na Windows i Linuksie.
+
+| Wymaganie / zakres | Kontrola P1 i dalszy zakres |
+|---|---|
+| PROTOCOL 6–7, warunki odbioru P1 | protocol_contract odczytuje bezpośrednio 10 bloków JSON i 12 przykładów w wierszach; sprawdza deserializację i serializację każdego typu. Wielokropek zagnieżdżonego potwierdzenia zastępuje przykładem Receipt z tego samego dokumentu, a opisowe przesunięcia liczbami. |
+| PROTOCOL 9 | Porównanie wszystkich 23 wierszy katalogu: kod, tytuł, klasa, strona wykrywająca, rada i limit prób. Osobny test porównuje 13 mapowań HTTP i brak mapowania dla błędów klienta. |
+| PR-OGOLNE-3, PR-OGOLNE-9 | JSON UTF-8/camelCase i ignorowanie nieznanych pól sprawdzane dla każdego przykładu, także zagnieżdżonego; limit 1 MiB jest stałą, odrzucanie nadmiarowej treści w P2. |
+| PR-OGOLNE-4, PR-WERSJA-1–2 | Wersja, nazwy nagłówków i przykład hello sprawdzane z dokumentem; wysyłanie nagłówków i odmowa HTTP 426 w P2/T1. |
+| PR-OGOLNE-5–8 | Przykłady zachowują daty, skróty i ścieżki; wymagany obiekt album oraz dokładność dużych liczb mają testy. Walidacja wartości z sieci w P2/R1, generowanie UUID i metadanych w T1/T3. |
+| PR-OGOLNE-1–2, PR-OGOLNE-10, PR-TLS-1–5 | Warstwa transportu i bezpieczeństwa w P2/T1; P1 obejmuje wyłącznie typy treści. |
+| PR-WERSJA-3 | Wspólna wersja aplikacji pozostaje 0.1.0; opis aktualizacji obu aplikacji w README należy do W1. |
+
+protocol_models dodatkowo sprawdza wymagane pola wariantów odpowiedzi, niepoprawne kombinacje zmiany nazwy, rozróżnienie odpowiedzi offset/error oraz przejście błędów E-C6/E-F2/E-X1 do klasy trwałej po trzech nieudanych próbach. Harmonogram ponawiania pozostaje w kliencie T3.
+
+Od P1 verify-rust.ps1 dopuszcza przenośne biblioteki rdzenia zamiast wymagać pustego szkieletu. Nadal sprawdza brak bezpośrednich zależności Win32 (także przy aliasie pakietu), a CI wykonuje kompilację i testy rdzenia na Linuksie. Próba negatywna P1 z windows-sys pod aliasem została odrzucona.

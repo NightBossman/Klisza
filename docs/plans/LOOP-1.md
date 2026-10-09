@@ -136,6 +136,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
   - Gotowe, gdy:
     - test serializacji pokrywa przykłady JSON z PROTOCOL.md;
     - test katalogu potwierdza, że każdy kod z sekcji 9 istnieje z tytułem, klasą i mapowaniem HTTP.
+  Wynik (2026-10-09): Moduł protocol zawiera typy JSON, wersję i katalog 23 błędów z klasami oraz mapowaniem HTTP (D-121); 14 testów P1 sprawdza m.in. 22 przykłady bezpośrednio z PROTOCOL.md. Pełne 48 testów Rust, build release, fmt/clippy, repo-guard i 9 kontroli PE przeszły; kontrola architektury dopuszcza teraz biblioteki przenośne i nadal odrzuca zależność Windows, także pod aliasem.
 - **P2 · Serwer w rdzeniu.**
   - Zawartość:
     - TLS z generowanym certyfikatem (PR-TLS-1);

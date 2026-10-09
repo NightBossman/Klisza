@@ -30,7 +30,10 @@ try {
     Assert-Check $true 'Local package dependencies match the architecture.'
     $core = $packages | Where-Object name -EQ 'ciemnia-core'
     $coreManifest = Get-Content $core.manifest_path -Raw
-    Assert-Check ($coreManifest -notmatch 'Win32|windows-sys|windows\s*=' -and @($core.dependencies).Count -eq 0) 'The core scaffold has no platform dependencies.'
+    $platformDependencies = @($core.dependencies | Where-Object {
+        $_.name -match '^(windows(?:-.*)?|winapi(?:-.*)?|winreg|ntapi)$'
+    })
+    Assert-Check ($coreManifest -notmatch 'Win32|windows-sys|windows\s*=' -and $platformDependencies.Count -eq 0) 'The core has no direct Windows API dependencies.'
     $version = ($packages | Where-Object name -EQ 'ciemnia').version
     $android = Get-Content android/app/build.gradle.kts -Raw
     $androidVersion = [regex]::Match($android, 'versionName\s*=\s*"([^"]+)"').Groups[1].Value

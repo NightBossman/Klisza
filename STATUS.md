@@ -1,12 +1,13 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.1.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
-Bieżący etap: P1 — Kontrakt w kodzie (w toku)
+Bieżący etap: P2 — Serwer w rdzeniu (nierozpoczęty)
 
 ## Kategorie
 A ✅ · P ⏳ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
 
 ## Ostatnie etapy (najwyżej 8, najnowsze na górze)
+- P1 (2026-10-09): typy JSON i wersja protokołu, 23 błędy z klasami/HTTP/radami; testy 22 przykładów i katalogu bezpośrednio z PROTOCOL.md (D-121).
 - A6 (2026-10-09): przypięte 46 SVG Lucide i znak Ciemni → Compose; 11 ICO i 2 PNG; kontrola zmian generatorów w CI; Fundament wydany jako v0.1.0 (D-120).
 - A5 (2026-10-08): zielone CI Android/Windows/Linux; podpisana para w próbnym wydaniu odebrana i usunięta wraz z tagiem; 22 testy reguł wydań (D-119).
 - A4 (2026-10-08): repo-guard i hook indeksu Gita; 23 testy przeszły, w tym 5 rzeczywistych blokad commitów; release/test/fmt/clippy i strażnik bez błędów.
@@ -15,7 +16,7 @@ A ✅ · P ⏳ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - A1 (2026-10-07): dokumenty, README, historia main, hook i prywatne repozytorium GitHub; 4 kontrole hooka przeszły.
 
 ## Następne
-- P1 → P2
+- P2 → P3
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
 - brak
@@ -26,10 +27,10 @@ A ✅ · P ⏳ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - Włącz „Instaluj przez USB” i „Debugowanie USB (ustawienia zabezpieczeń)” w MIUI; zaakceptuj instalację, jeśli pojawi się pytanie.
 
 ## Pomiary (najwyżej 6 linii)
-- A6: 34 testy Rust (11 generatorów) i 4 testy JVM; pełne buildy Android/Rust, lint/fmt/clippy, repo-guard oraz oba --check przeszły.
-- A6: 9 kontroli CLI, w tym 5 odrzuconych zmian/braków; 7 klatek ikony identycznych w ICO i PE; 9 kontroli Rust/PE i 22 reguł wydań przeszły.
-- CI 37869248303 i Release 37869251077 zielone: generatory zgodne bajtowo na Windows/Linux, podpisany APK, komplet plików w pre-release v0.1.0.
-- Wydanie 0.1.0: APK 1 277 569 B, versionCode 100, podpis zgodny z lokalnym; ciemnia.exe 225 792 B / limit 10 000 000 B, ikona PE sprawdzona także w pobranym pliku.
+- P1: 14 testów protokołu (22 przykłady JSON, 23 błędy i 13 mapowań HTTP); pełne 48 testów Rust, build release, fmt/clippy i repo-guard przeszły.
+- P1: 9 kontroli Rust/PE przeszło; strażnik architektury odrzucił także próbę zależności Windows pod aliasem; ciemnia.exe 225 792 B.
+- A6: 4 testy JVM i pełne buildy Android; lint i generatory przeszły; CI 37869248303 oraz wydanie 37869251077 zielone.
+- Wydanie 0.1.0: APK 1 277 569 B, versionCode 100, podpis zgodny z lokalnym; ikona PE sprawdzona także w pobranym ciemnia.exe.
 - A2: APK zawiera profile bibliotek; własny profil, 3 testy urządzenia i pomiar startu czekają na odblokowanie USB w MIUI.
 
 ## Znane odstępstwa od planu (najwyżej 8)
