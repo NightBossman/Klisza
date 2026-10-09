@@ -215,9 +215,9 @@ async fn dispatch(state: Shared, request: Request<Incoming>) -> Result<Reply> {
             if !state.config.receiving {
                 return Err(ErrorCode::C1.into());
             }
-            let was_open = state.pairing.is_open(Instant::now());
+            let was_open = state.pairing.deadline().is_some();
             let result = state.pairing.complete(request, Instant::now());
-            if was_open && !state.pairing.is_open(Instant::now()) {
+            if was_open && state.pairing.deadline().is_none() {
                 state.events.emit(ServerEvent::PairingClosed);
             }
             state.changed.notify_one();

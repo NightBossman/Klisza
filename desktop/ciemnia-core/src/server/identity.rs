@@ -120,3 +120,30 @@ pub(crate) fn timestamp() -> String {
         now.millisecond()
     )
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn generated_certificate_uses_p256_and_twenty_calendar_years() {
+        let start = Date::from_calendar_date(2080, time::Month::February, 29)
+            .unwrap()
+            .with_hms(12, 34, 56)
+            .unwrap()
+            .assume_utc();
+        let identity = generate_identity(start).unwrap();
+        for marker in [
+            b"20800229123456Z".as_slice(),
+            b"21000228123456Z".as_slice(),
+            &[0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07],
+        ] {
+            assert!(
+                identity
+                    .certificate_der
+                    .windows(marker.len())
+                    .any(|window| window == marker)
+            );
+        }
+    }
+}

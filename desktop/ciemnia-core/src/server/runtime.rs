@@ -76,7 +76,7 @@ pub struct PairingSession {
     pub address: SocketAddr,
 }
 
-enum Command {
+pub enum ServerCommand {
     Pair(bool, oneshot::Sender<Result<PairingSession, ErrorCode>>),
     Cancel(oneshot::Sender<Result<(), ErrorCode>>),
     Forget(oneshot::Sender<Result<(), ErrorCode>>),
@@ -86,7 +86,7 @@ enum Command {
 }
 
 pub struct ServerHandle {
-    sender: mpsc::Sender<Command>,
+    sender: mpsc::Sender<ServerCommand>,
     worker: Option<thread::JoinHandle<()>>,
     pub certificate_der: Vec<u8>,
     pub fingerprint: [u8; 32],
@@ -142,7 +142,11 @@ impl ServerHandle {
         })
     }
 
-    fn send(&self, command: Command) -> Result<(), ErrorCode> {
+    pub fn try_command(&self, command: ServerCommand) -> Result<(), ErrorCode> {
+        self.sender.try_send(command).map_err(|_| ErrorCode::X1)
+    }
+
+    fn send(&self, command: ServerCommand) -> Result<(), ErrorCode> {
         self.sender
             .blocking_send(command)
             .map_err(|_| ErrorCode::X1)
@@ -150,38 +154,38 @@ impl ServerHandle {
 
     pub fn begin_pairing(&self, replace_confirmed: bool) -> Result<PairingSession, ErrorCode> {
         let (tx, rx) = oneshot::channel();
-        self.send(Command::Pair(replace_confirmed, tx))?;
+        self.send(ServerCommand::Pair(replace_confirmed, tx))?;
         rx.blocking_recv().map_err(|_| ErrorCode::X1)?
     }
 
     pub fn cancel_pairing(&self) -> Result<(), ErrorCode> {
         let (tx, rx) = oneshot::channel();
-        self.send(Command::Cancel(tx))?;
+        self.send(ServerCommand::Cancel(tx))?;
         rx.blocking_recv().map_err(|_| ErrorCode::X1)?
     }
 
     pub fn forget_device(&self) -> Result<(), ErrorCode> {
         let (tx, rx) = oneshot::channel();
-        self.send(Command::Forget(tx))?;
+        self.send(ServerCommand::Forget(tx))?;
         rx.blocking_recv().map_err(|_| ErrorCode::X1)?
     }
 
     pub fn set_receiving(&self, receiving: bool) -> Result<(), ErrorCode> {
         let (tx, rx) = oneshot::channel();
-        self.send(Command::Receiving(receiving, tx))?;
+        self.send(ServerCommand::Receiving(receiving, tx))?;
         rx.blocking_recv().map_err(|_| ErrorCode::X1)?
     }
 
     pub fn snapshot(&self) -> Result<ServerSnapshot, ErrorCode> {
         let (tx, rx) = oneshot::channel();
-        self.send(Command::Snapshot(tx))?;
+        self.send(ServerCommand::Snapshot(tx))?;
         rx.blocking_recv().map_err(|_| ErrorCode::X1)
     }
 }
 
 impl Drop for ServerHandle {
     fn drop(&mut self) {
-        let _ = self.sender.blocking_send(Command::Stop);
+        let _ = self.sender.blocking_send(ServerCommand::Stop);
         if let Some(worker) = self.worker.take() {
             let _ = worker.join();
         }
@@ -224,7 +228,7 @@ async fn reconcile(state: &Shared, listener: &mut Option<TcpListener>) -> io::Re
 
 async fn run(
     state: Shared,
-    mut commands: mpsc::Receiver<Command>,
+    mut commands: mpsc::Receiver<ServerCommand>,
     ready: std_mpsc::SyncSender<io::Result<()>>,
 ) {
     let mut listener = None;
@@ -238,8 +242,8 @@ async fn run(
     loop {
         let deadline = state.borrow().pairing.deadline();
         tokio::select! {
-            command = commands.recv() => match command {
-                Some(Command::Pair(confirmed, reply)) => {
+            command = commands.recv() => { match command {
+                Some(ServerCommand::Pair(confirmed, reply)) => {
                     let result = if state.borrow().config.receiving {
                         state.borrow_mut().pairing.begin(Instant::now(), confirmed)
                     } else { Err(ErrorCode::C1) };
@@ -252,13 +256,13 @@ async fn run(
                     };
                     let _ = reply.send(result);
                 }
-                Some(Command::Cancel(reply)) => {
+                Some(ServerCommand::Cancel(reply)) => {
                     state.borrow_mut().pairing.cancel();
                     state.borrow().events.emit(ServerEvent::PairingClosed);
                     let result = reconcile(&state, &mut listener).await.map_err(|_| ErrorCode::X1);
                     let _ = reply.send(result);
                 }
-                Some(Command::Forget(reply)) => {
+                Some(ServerCommand::Forget(reply)) => {
                     let result = state.borrow_mut().pairing.forget();
                     if result.is_ok() {
                         state.borrow_mut().generation += 1;
@@ -267,19 +271,19 @@ async fn run(
                     }
                     let _ = reply.send(result);
                 }
-                Some(Command::Receiving(receiving, reply)) => {
+                Some(ServerCommand::Receiving(receiving, reply)) => {
                     state.borrow_mut().config.receiving = receiving;
                     let result = reconcile(&state, &mut listener).await.map_err(|_| ErrorCode::X1);
                     let _ = reply.send(result);
                 }
-                Some(Command::Snapshot(reply)) => {
+                Some(ServerCommand::Snapshot(reply)) => {
                     let _ = reconcile(&state, &mut listener).await;
                     let state = state.borrow();
                     let _ = reply.send(ServerSnapshot { address: listener.as_ref().and_then(|socket| socket.local_addr().ok()),
                         pairing_open: state.pairing.is_open(Instant::now()), device_name: state.pairing.device().map(|device| device.device_name.clone()), receiving: state.config.receiving });
                 }
-                Some(Command::Stop) | None => break,
-            },
+                Some(ServerCommand::Stop) | None => break,
+            } state.borrow().events.emit(ServerEvent::CommandCompleted); },
             accepted = async { match &listener { Some(listener) => listener.accept().await, None => std::future::pending().await } } => {
                 match accepted {
                     Ok((stream, peer)) if allowed_peer(peer.ip()) && connections.len() < MAX_CONNECTIONS => {

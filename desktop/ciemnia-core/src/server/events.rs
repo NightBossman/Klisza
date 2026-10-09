@@ -10,6 +10,7 @@ pub enum ServerEvent {
     Paired { device_name: String },
     DeviceForgotten,
     Failed,
+    CommandCompleted,
 }
 
 pub trait EventSink: Send + Sync {

@@ -517,3 +517,73 @@ fn stopped_server_cancels_incomplete_tls_and_releases_port() {
     assert!(start.elapsed() < Duration::from_secs(2));
     assert!(TcpStream::connect(session.address).is_err());
 }
+
+#[test]
+fn ui_can_send_without_waiting_and_is_woken_after_reply() {
+    let fixture = Fixture::new();
+    let (sender, mut receiver) = tokio::sync::oneshot::channel();
+    fixture
+        .server
+        .try_command(ServerCommand::Snapshot(sender))
+        .unwrap();
+    assert_eq!(
+        fixture.events.recv_timeout(Duration::from_secs(3)).unwrap(),
+        ServerEvent::CommandCompleted
+    );
+    assert!(receiver.try_recv().unwrap().address.is_none());
+}
+
+#[test]
+fn restart_reuses_pairing_and_certificate_then_opens_listener() {
+    let fixture = Fixture::new();
+    let (_, token) = fixture.pair();
+    let secrets = fixture.secrets.clone();
+    let certificate = fixture.server.certificate_der.clone();
+    drop(fixture);
+    let (sender, _) = mpsc::channel();
+    let config = ServerConfig {
+        bind_address: Ipv4Addr::LOCALHOST,
+        preferred_port: 0,
+        ..Default::default()
+    };
+    let server = ServerHandle::spawn(
+        config,
+        Box::new(secrets),
+        Box::new(UnavailableStorage),
+        Arc::new(ChannelEvents::new(sender, || {})),
+    )
+    .unwrap();
+    assert_eq!(server.certificate_der, certificate);
+    let address = server.snapshot().unwrap().address.unwrap();
+    let mut client = Client::new(address, &certificate, &[&rustls::version::TLS13]);
+    assert_eq!(client.request("GET", "/v1/ping", &token, None).0, 200);
+    let (status, body) = client.request("POST", "/v1/files", &token, Some(declaration()));
+    assert_eq!(status, 503);
+    assert_eq!(body["error"]["code"], "E-C3");
+    assert!(body.get("receipt").is_none());
+}
+
+#[test]
+fn malformed_payloads_wrong_media_type_and_device_header_are_rejected() {
+    let fixture = Fixture::new();
+    let (address, token) = fixture.pair();
+    for (content_type, body) in [
+        ("application/json", "{"),
+        ("text/plain", "{}"),
+        ("application/json", "null"),
+    ] {
+        let mut client = fixture.client(address);
+        client.send(format!("POST /v1/files HTTP/1.1\r\nHost: ciemnia.local\r\nCiemnia-Protocol: 1\r\n{}Content-Type: {content_type}\r\nContent-Length: {}\r\n\r\n{body}",Client::auth(&token),body.len()).as_bytes());
+        assert_eq!(client.response().1["error"]["code"], "E-X1");
+    }
+    for device in [
+        "",
+        "Klisza-Device: invalid\r\n",
+        &format!("Klisza-Device: {DEVICE}\r\nKlisza-Device: {DEVICE}\r\n"),
+    ] {
+        let mut client = fixture.client(address);
+        client.send(format!("GET /v1/ping HTTP/1.1\r\nHost: ciemnia.local\r\nCiemnia-Protocol: 1\r\nAuthorization: Bearer {token}\r\n{device}\r\n").as_bytes());
+        assert_eq!(client.response().1["error"]["code"], "E-S2");
+    }
+    assert!(fixture.storage.0.lock().unwrap().calls.is_empty());
+}

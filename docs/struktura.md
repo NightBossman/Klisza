@@ -248,3 +248,35 @@ Testy: cargo test -q --locked -p ciemnia-core. Są włączone do istniejącego c
 protocol_models dodatkowo sprawdza wymagane pola wariantów odpowiedzi, niepoprawne kombinacje zmiany nazwy, rozróżnienie odpowiedzi offset/error oraz przejście błędów E-C6/E-F2/E-X1 do klasy trwałej po trzech nieudanych próbach. Harmonogram ponawiania pozostaje w kliencie T3.
 
 Od P1 verify-rust.ps1 dopuszcza przenośne biblioteki rdzenia zamiast wymagać pustego szkieletu. Nadal sprawdza brak bezpośrednich zależności Win32 (także przy aliasie pakietu), a CI wykonuje kompilację i testy rdzenia na Linuksie. Próba negatywna P1 z windows-sys pod aliasem została odrzucona.
+
+## Serwer rdzenia od P2
+
+`ciemnia-core::server` udostępnia ServerHandle, ServerConfig, SecretStore, Storage i EventSink (D-122/D-123). ServerHandle uruchamia jeden wątek ciemnia-network z Tokio current_thread. Nasłuch istnieje tylko przy włączonym odbieraniu i zapisanym urządzeniu lub otwartym parowaniu. Zatrzymanie zwalnia również nieukończone połączenia. Klucz certyfikatu nie ma implementacji Debug.
+
+Adapter Win32 powinien używać try_command z ServerCommand i odbierać wynik oneshot po zdarzeniu CommandCompleted. ChannelEvents najpierw zapisuje zdarzenie w kanale, potem wywołuje przekazany callback; w Windows będzie to nieblokujące PostMessageW. Synchroniczne metody kontrolera są API narzędzi i testów, nie pętli komunikatów UI. SecretStore musi atomowo zapisać dane przed zwróceniem sukcesu; w Windows klucz będzie chroniony DPAPI. Błąd odczytu albo niekompletna tożsamość nie może być zwracana jako brak danych.
+
+Storage jest wywoływany tylko w wątku sieciowym. write_chunk otrzymuje kolejne fragmenty, nigdy cały plik; R2 utrzyma w magazynie przyrostowy SHA-256 i długość pliku. Przerwane żądanie może zostawić zapisany prefiks, więc długość magazynu jest źródłem prawdy przy wznowieniu. Magazyn egzekwuje docelowy rozmiar, format, ścieżki, stan paczek i atomowe zatwierdzanie. W P2 UnavailableStorage zgłasza E-C3 zamiast przyjmować pliki. Testowy magazyn weryfikuje delegowanie końcówek. Serwer nie jest jeszcze uruchamiany przez binarkę Windows; cykl życia, mDNS, DPAPI i UI należą do kategorii R.
+
+Granice P2: JSON 1 MiB, kawałek 8 MiB, diagnostyka 16 MiB, zapytanie o najwyżej 500 skrótów, dwie aktywne wysyłki i 16 połączeń. Limity treści obowiązują także przy kodowaniu chunked. Dane diagnostyczne są odrzucane bez magazynu. Nieprawidłowy format aplikacyjnego żądania dostaje istniejący E-X1; odrzucenie na poziomie składni HTTP należy do Hyper i nie jest odpowiedzią API. TLS dopuszcza wyłącznie wersję 1.3, bez endpointu HTTP i HTTP/2.
+
+### Pokrycie wymagań P2
+
+| Wymaganie | Dowód i dalszy zakres |
+|---|---|
+| PR-OGOLNE-1–4 | Testy HTTPS, TLS 1.3, odmowy plaintext/TLS 1.2, keep-alive, JSON i octet-stream; helper sprawdza nagłówek protokołu każdej odpowiedzi API. |
+| PR-OGOLNE-5–7 | Ping z milisekundami UTC; walidacja daty kalendarzowej, UUID v4 i małych 64 cyfr SHA-256 przed magazynem. Metadane klienta w T1/T3. |
+| PR-OGOLNE-8 | Typy i odpowiedzi zachowują ścieżki względne; egzekwowanie i konwersja na ścieżki Windows przy zapisie w R1/R2. |
+| PR-OGOLNE-9 | Dokładnie 1 MiB przyjęte, nadmiar Content-Length i chunked odrzucony; nieznane pola akceptowane (także testy P1). |
+| PR-OGOLNE-10 | Prywatne zakresy i granice, link-local, loopback; odrzucenie publicznych, multicast i IPv6. Filtr działa przed TLS. |
+| PR-TLS-1 | Test P-256, dokładnie 20 lat kalendarzowych, stałej tożsamości po restarcie i odmowy cichej regeneracji uszkodzonych danych. DPAPI w R. |
+| PR-TLS-2 | Test odrzuca inny certyfikat. Przypinanie odcisku zamiast nazwy hosta po stronie klienta w P3/T1. |
+| PR-TLS-3–5 | Oba nagłówki autoryzacji, token 256 bitów, tylko skrót w SecretStore; restart, odmowa innego urządzenia i unieważnianie starego tokenu. |
+| PR-WERSJA-1–2 | Hello z bieżącą wersją; błędny/brakujący/powtórzony nagłówek → 426/E-S3. Sekwencja klienta w P3/T1; README PR-WERSJA-3 w W1. |
+| PR-PAROWANIE-1–3 | Potwierdzenie wymiany; kod 128 bitów, 300 s, jednorazowy; URI filtruje adresy i koduje nazwę oraz odcisk. Okno, QR i odbiór w R6. |
+| PR-PAROWANIE-4–6 | Testy HTTPS sukcesu/błędnych kodów; piąta próba zamyka parowanie i port; sukces zapisuje urządzenie i wysyła zdarzenia. Wyświetlanie w R6. |
+| PR-PAROWANIE-7–8 | DELETE i lokalne zapomnienie unieważniają token także w rozpoczętym żądaniu. Obsługa ciemnia:// i zapominanie w Kliszy w T2. |
+| CI-ARCH-1–3 | Brak bezpośredniego Win32; wywołania magazynu w jednym osobnym wątku, kanał przed wybudzeniem i nieblokujące polecenia. PostMessageW i mDNS w R. |
+| CI-ARCH-4 | Strumieniowy interfejs i test braku buforowania całego kawałka; skrót wraz z trwałym zapisem oraz wznowienia w R2/R3. |
+| CI-SERWER-2–3, CI-SERWER-6 | Brak nasłuchu bez parowania, zamykanie przy wyłączeniu, restart i dwie wysyłki; trzecia i zmiana aktywnego pliku odrzucone. Wybór portu i błędy nasłuchu obsługuje kontroler. |
+
+Testy: cargo test -q -p ciemnia-core. Testy sieciowe używają tylko pętli zwrotnej, losowego portu, sekretów w pamięci i syntetycznych buforów; nie dotykają danych ani zdjęć właściciela.
