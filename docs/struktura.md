@@ -206,10 +206,23 @@ Kod wyjścia 0 oznacza brak naruszeń, 1 naruszenie, a 2 błąd wykonania, argum
 
 ## CI i wydania od A5
 
-.github/workflows/ci.yml działa przy pushu gałęzi i na żądanie; jest też wspólnym workflow wywoływanym przez release.yml dla tagów v*. Android używa pakietu platforms;android-37.0 i build-tools;37.0.0 z repozytorium Google; na ubuntu-latest buduje debug i podpisany release, uruchamia testy JVM, lintDebug i verifyModuleBoundaries, a potem apksigner. Rust przechodzi build, testy, fmt, clippy i repo-guard na Windows oraz Linuksie (bez binarki Windows). Windows sprawdza dodatkowo release PE przez verify-rust.ps1 i limit CI-ZASOBY-3 przez check-ciemnia-size.ps1. Pełne kontrole generatorów dochodzą w A6.
+.github/workflows/ci.yml działa przy pushu gałęzi i na żądanie; jest też wspólnym workflow wywoływanym przez release.yml dla tagów v*. Android używa pakietu platforms;android-37.0 i build-tools;37.0.0 z repozytorium Google; na ubuntu-latest buduje debug i podpisany release, uruchamia testy JVM, lintDebug i verifyModuleBoundaries, a potem apksigner. Rust przechodzi build, testy, fmt, clippy i repo-guard na Windows oraz Linuksie (bez binarki Windows). Windows sprawdza dodatkowo release PE przez verify-rust.ps1 i limit CI-ZASOBY-3 przez check-ciemnia-size.ps1. Od A6 oba systemy sprawdzają także generatory i ich reakcję na ręczne zmiany, a Windows porównuje siedem klatek ikony w zasobach PE.
 
 Sekrety podpisujące muszą być dostępne w repozytorium (nazwy w sekcji „Podpisywanie”). Klucz powstaje wyłącznie w katalogu tymczasowym runnera i jest usuwany po buildzie, również po błędzie. Artefakty klisza i ciemnia są przechowywane przez 7 dni. Workflow nie zapisuje klucza ani haseł do artefaktów.
 
 release-metadata.ps1 weryfikuje tag, wspólną wersję i versionCode, po czym wycina dokładnie odpowiednią sekcję CHANGELOG.md. Wersje 0.x mają pre-release; od 1.0 są zwykłymi wydaniami. Wydanie jest najpierw szkicem, żeby oba pliki i opis były gotowe przed publikacją. Jedynie publikacja otrzymuje contents:write. Wyjątek próbnego tagu A5 opisuje D-119.
 
 tools/test-release.ps1 wykonuje 22 kontrole: opis wybranej wersji, brak treści sąsiednich wersji, pre-release, niespójne wersje/kod/tagi, brak/pusta/powtórzona sekcja, wygaśnięcie wyjątku próbnego oraz granica 10 000 000 bajtów (także 10 000 001), brak i pusty artefakt. Testy działają na Windows i Linuksie bez dodatkowych modułów PowerShell. CI nie uruchamia benchmarków ani testów na telefonie: ich wyniki zbieramy lokalnie zgodnie z D-034.
+
+
+## Generatory ikon od A6
+
+Źródła i wersja Lucide są w assets/lucide; lista ikon wynika z tabeli DS-IKONY-3. Polecenia z katalogu głównego: cargo run -q -p lucide-gen oraz cargo run -q -p icon-gen. Opcja --check niczego nie zapisuje: odrzuca zmianę, brak wyniku i nadmiarowe pliki Kotlin/ICO w katalogach generatorów. Generowanie nie pobiera danych z sieci. Po zmianie SVG należy ponownie uruchomić właściwy generator i commitować źródło razem z wynikiem.
+
+Kotlin udostępnia KliszaIcons (linia 1,75) i KliszaBadgeIcons (2,25), z rozszerzeniami nazwanymi według ikon, np. Heart, HeartFilled, PlayFilled, CircleCheckFilled i Ciemnia. Wektory tworzą się leniwie i są buforowane. Licencja Lucide/Feather jest kopiowana do assets APK; ekran z licencjami powstanie z ustawieniami. PNG do README są w docs/img, ICO w desktop/ciemnia/resources; binarne pliki nie zawierają komentarza nagłówkowego.
+
+| Wymaganie | Kontrola A6 |
+|---|---|
+| DS-IKONY-1–3 | 46 ikon z tabeli i znak Ciemni; testy parsera oraz testy JVM rozmiaru, buforowania, obrysów i wypełnień. |
+| DS-GRAFIKA-1 | Odczyt wszystkich klatek ICO i ich rozmiarów/alpha; deterministyczność; --check; pięć negatywnych prób CLI w test-generators.ps1; verify-icons.ps1 porównuje zasoby PE z ICO. |
+| DS-GRAFIKA-2 | Render każdego stanu i motywu; test pikseli Lampy, krycia 45%, pustego słońca i czerwonego błędu. Przełączanie zasobnika w czasie działania należy do R5. |

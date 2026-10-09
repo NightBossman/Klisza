@@ -77,6 +77,13 @@ jobs:
           cargo fmt --all -- --check
           cargo clippy -q --locked --workspace --exclude ciemnia --all-targets -- -D warnings
           cargo run -q --locked -p repo-guard
+      - name: Verify generated icons
+        run: |
+          cargo run -q --locked -p lucide-gen -- --check
+          cargo run -q --locked -p icon-gen -- --check
+      - name: Test generator rejection
+        shell: pwsh
+        run: ./tools/test-generators.ps1
       - name: Test release rules
         shell: pwsh
         run: ./tools/test-release.ps1
@@ -101,6 +108,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo run -q --locked -p repo-guard
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo run -q --locked -p lucide-gen -- --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo run -q --locked -p icon-gen -- --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./tools/test-generators.ps1
+          ./tools/verify-icons.ps1
           ./tools/verify-rust.ps1
           ./tools/check-ciemnia-size.ps1 -Executable target/release/ciemnia.exe
           ./tools/test-release.ps1

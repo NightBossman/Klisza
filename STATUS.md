@@ -19,7 +19,8 @@ A ⏳ · P ⏳ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
 - Generatory Lucide i ICO/PNG działają; 11 testów oraz kompilacja modułu Compose przeszły (D-120).
 - Ciemnia ma osadzoną ikonę; źródła Lucide i licencje są przypięte, wyniki generowane są w repo.
-- Zostało: kontrole CI i testy negatywne na rzeczywistych plikach, pełne buildy/testy, wydanie 0.1.0 i zamknięcie A.
+- CI sprawdza generatory na Windows/Linux; 9 kontroli CLI (5 negatywnych), 3 testy Compose i kontrola 7 klatek PE przeszły.
+- Zostało: pełne buildy/testy, wydanie 0.1.0, odbiór CI i zamknięcie kategorii A.
 
 ## Zadania właściciela (najwyżej 5)
 - Skopiuj keystore i hasła z %USERPROFILE%\.klisza\ do menedżera haseł; klucz jest stały, nigdy go nie generować ponownie.
