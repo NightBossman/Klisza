@@ -190,3 +190,21 @@ Wersje bezpośrednie przypięto w Cargo.toml, przechodnie w Cargo.lock (D-122).
 | x509-parser | 0.18.1 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/x509-parser/0.18.1) |
 | yasna | 0.6.0 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/yasna/0.6.0) |
 | zeroize | 1.9.1 | Apache-2.0 OR MIT, [źródło](https://crates.io/crates/zeroize/1.9.1) |
+| atomic-waker | 1.1.2 | Apache-2.0 OR MIT, [źródło](https://crates.io/crates/atomic-waker/1.1.2) |
+| bytes | 1.12.1 | MIT, [źródło](https://crates.io/crates/bytes/1.12.1) |
+| futures-core | 0.3.34 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/futures-core/0.3.34) |
+| http | 1.5.0 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/http/1.5.0) |
+| http-body | 1.1.0 | MIT, [źródło](https://crates.io/crates/http-body/1.1.0) |
+| http-body-util | 0.1.5 | MIT, [źródło](https://crates.io/crates/http-body-util/0.1.5) |
+| httparse | 1.10.1 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/httparse/1.10.1) |
+| httpdate | 1.0.3 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/httpdate/1.0.3) |
+| hyper | 1.12.0 | MIT, [źródło](https://crates.io/crates/hyper/1.12.0) |
+| hyper-util | 0.1.21 | MIT, [źródło](https://crates.io/crates/hyper-util/0.1.21) |
+| mio | 1.2.4 | MIT, [źródło](https://crates.io/crates/mio/1.2.4) |
+| pin-project-lite | 0.2.17 | Apache-2.0 OR MIT, [źródło](https://crates.io/crates/pin-project-lite/0.2.17) |
+| socket2 | 0.6.5 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/socket2/0.6.5) |
+| tokio | 1.53.2 | MIT, [źródło](https://crates.io/crates/tokio/1.53.2) |
+| tokio-macros | 2.7.2 | MIT, [źródło](https://crates.io/crates/tokio-macros/2.7.2) |
+| tokio-rustls | 0.26.6 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/tokio-rustls/0.26.6) |
+| windows-link | 0.2.1 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/windows-link/0.2.1) |
+| windows-sys | 0.61.2 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/windows-sys/0.61.2) |

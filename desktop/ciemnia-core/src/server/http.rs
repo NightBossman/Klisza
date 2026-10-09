@@ -1,0 +1,445 @@
+use std::{
+    convert::Infallible,
+    time::{Duration, Instant},
+};
+
+use http_body_util::{BodyExt, Full};
+use hyper::{
+    Request, Response,
+    body::{Bytes, Incoming},
+    header::{CONNECTION, CONTENT_TYPE},
+};
+use serde::{Serialize, de::DeserializeOwned};
+
+use super::{
+    CHUNK_MAX_BYTES, MAX_PARALLEL_UPLOADS, ServerEvent, StorageError,
+    identity::timestamp,
+    runtime::Shared,
+    validation::{date, hash, uuid_v4},
+};
+use crate::protocol::*;
+
+type Reply = Response<Full<Bytes>>;
+type Result<T> = std::result::Result<T, StorageError>;
+
+pub(crate) async fn handle(
+    state: Shared,
+    request: Request<Incoming>,
+) -> std::result::Result<Reply, Infallible> {
+    Ok(match dispatch(state, request).await {
+        Ok(reply) => reply,
+        Err(StorageError::Protocol(code)) => error(code),
+        Err(StorageError::Offset(offset)) => json(409, &OffsetResponse { offset }),
+    })
+}
+
+fn json(status: u16, value: &impl Serialize) -> Reply {
+    let bytes = serde_json::to_vec(value).expect("protocol response serialization");
+    Response::builder()
+        .status(status)
+        .header(PROTOCOL_HEADER, "1")
+        .header(CONTENT_TYPE, JSON_CONTENT_TYPE)
+        .body(Full::new(Bytes::from(bytes)))
+        .expect("valid response")
+}
+
+fn empty(status: u16) -> Reply {
+    Response::builder()
+        .status(status)
+        .header(PROTOCOL_HEADER, "1")
+        .body(Full::new(Bytes::new()))
+        .expect("valid empty response")
+}
+
+fn error(code: ErrorCode) -> Reply {
+    let mut reply = json(
+        code.info().http_status.unwrap_or(500),
+        &ErrorResponse::new(code, Default::default()),
+    );
+    reply
+        .headers_mut()
+        .insert(CONNECTION, "close".parse().unwrap());
+    reply
+}
+
+fn header<'a>(request: &'a Request<Incoming>, name: &str) -> Option<&'a str> {
+    let mut values = request.headers().get_all(name).iter();
+    let value = values.next()?.to_str().ok()?;
+    if values.next().is_some() {
+        None
+    } else {
+        Some(value)
+    }
+}
+
+fn content_type(request: &Request<Incoming>, expected: &str) -> Result<()> {
+    let value = header(request, CONTENT_TYPE.as_str()).unwrap_or("");
+    let mut pieces = value.split(';');
+    if !pieces
+        .next()
+        .unwrap_or("")
+        .trim()
+        .eq_ignore_ascii_case(expected)
+        || pieces.any(|part| !part.trim().eq_ignore_ascii_case("charset=utf-8"))
+    {
+        return Err(ErrorCode::X1.into());
+    }
+    Ok(())
+}
+
+fn length_limit(request: &Request<Incoming>, limit: u64) -> Result<()> {
+    if request
+        .headers()
+        .get(hyper::header::CONTENT_LENGTH)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse::<u64>().ok())
+        .is_some_and(|size| size > limit)
+    {
+        return Err(ErrorCode::F4.into());
+    }
+    Ok(())
+}
+
+async fn next_data(body: &mut Incoming) -> Result<Option<Bytes>> {
+    loop {
+        let frame = tokio::time::timeout(Duration::from_secs(30), body.frame())
+            .await
+            .map_err(|_| ErrorCode::X1)?;
+        match frame {
+            Some(Ok(frame)) => {
+                if let Ok(data) = frame.into_data() {
+                    return Ok(Some(data));
+                }
+            }
+            Some(Err(_)) => return Err(ErrorCode::X1.into()),
+            None => return Ok(None),
+        }
+    }
+}
+
+async fn read_json<T: DeserializeOwned>(request: Request<Incoming>) -> Result<T> {
+    content_type(&request, JSON_CONTENT_TYPE)?;
+    length_limit(&request, MAX_JSON_BYTES as u64)?;
+    let mut body = request.into_body();
+    let mut bytes = Vec::new();
+    while let Some(data) = next_data(&mut body).await? {
+        if bytes.len() + data.len() > MAX_JSON_BYTES {
+            return Err(ErrorCode::F4.into());
+        }
+        bytes.extend_from_slice(&data);
+    }
+    serde_json::from_slice(&bytes).map_err(|_| ErrorCode::X1.into())
+}
+
+async fn no_body(request: Request<Incoming>) -> Result<()> {
+    length_limit(&request, 0)?;
+    let mut body = request.into_body();
+    while let Some(data) = next_data(&mut body).await? {
+        if !data.is_empty() {
+            return Err(ErrorCode::X1.into());
+        }
+    }
+    Ok(())
+}
+
+fn authorized(state: &Shared, generation: u64) -> Result<()> {
+    let state = state.borrow();
+    if state.generation != generation || state.pairing.device().is_none() {
+        return Err(ErrorCode::S2.into());
+    }
+    if !state.config.receiving {
+        return Err(ErrorCode::C1.into());
+    }
+    Ok(())
+}
+
+fn validate_uuid(value: &str) -> Result<()> {
+    if uuid_v4(value) {
+        Ok(())
+    } else {
+        Err(ErrorCode::X1.into())
+    }
+}
+
+async fn dispatch(state: Shared, request: Request<Incoming>) -> Result<Reply> {
+    if header(&request, PROTOCOL_HEADER) != Some("1") {
+        return Err(ErrorCode::S3.into());
+    }
+    if request.version() != hyper::Version::HTTP_11 {
+        return Err(ErrorCode::X1.into());
+    }
+    let method = request.method().as_str().to_owned();
+    let path = request.uri().path().to_owned();
+    let query = request.uri().query().map(str::to_owned);
+    let public = matches!(
+        (method.as_str(), path.as_str()),
+        ("GET", "/v1/hello") | ("POST", "/v1/pairing")
+    );
+    let generation = {
+        let state = state.borrow();
+        if !public {
+            let token = header(&request, "Authorization")
+                .and_then(|value| value.strip_prefix("Bearer "))
+                .unwrap_or("");
+            let device = header(&request, DEVICE_HEADER).unwrap_or("");
+            if !state.pairing.authorize(device, token) {
+                return Err(ErrorCode::S2.into());
+            }
+            if !state.config.receiving {
+                return Err(ErrorCode::C1.into());
+            }
+        }
+        state.generation
+    };
+    if query.is_some() && !(method == "PUT" && path.ends_with("/content")) {
+        return Err(ErrorCode::X1.into());
+    }
+    match (method.as_str(), path.as_str()) {
+        ("GET", "/v1/hello") => {
+            no_body(request).await?;
+            let state = state.borrow();
+            Ok(json(
+                200,
+                &HelloResponse {
+                    protocol_version: PROTOCOL_VERSION,
+                    ciemnia_id: state.identity.ciemnia_id.clone(),
+                    name: state.config.name.clone(),
+                    app_version: state.config.app_version.clone(),
+                    pairing_open: state.pairing.is_open(Instant::now()),
+                },
+            ))
+        }
+        ("POST", "/v1/pairing") => {
+            let request: PairingRequest = read_json(request).await?;
+            let mut state = state.borrow_mut();
+            if !state.config.receiving {
+                return Err(ErrorCode::C1.into());
+            }
+            let was_open = state.pairing.is_open(Instant::now());
+            let result = state.pairing.complete(request, Instant::now());
+            if was_open && !state.pairing.is_open(Instant::now()) {
+                state.events.emit(ServerEvent::PairingClosed);
+            }
+            state.changed.notify_one();
+            let token = result?;
+            state.generation += 1;
+            state.events.emit(ServerEvent::Paired {
+                device_name: state
+                    .pairing
+                    .device()
+                    .expect("paired device")
+                    .device_name
+                    .clone(),
+            });
+            Ok(json(
+                200,
+                &PairingResponse {
+                    device_token: token,
+                    ciemnia_id: state.identity.ciemnia_id.clone(),
+                    name: state.config.name.clone(),
+                    app_version: state.config.app_version.clone(),
+                },
+            ))
+        }
+        ("DELETE", "/v1/pairing") => {
+            no_body(request).await?;
+            authorized(&state, generation)?;
+            let mut state = state.borrow_mut();
+            state.pairing.forget()?;
+            state.generation += 1;
+            state.events.emit(ServerEvent::DeviceForgotten);
+            state.changed.notify_one();
+            Ok(empty(204))
+        }
+        ("GET", "/v1/status") => {
+            no_body(request).await?;
+            authorized(&state, generation)?;
+            let state = state.borrow();
+            let status = state.storage.status()?;
+            Ok(json(
+                200,
+                &StatusResponse {
+                    receiving: state.config.receiving,
+                    save_root_display: status.save_root_display,
+                    free_bytes: status.free_bytes,
+                    subfolder_layout: status.subfolder_layout,
+                    max_file_bytes: state.config.max_file_bytes,
+                    max_parallel_uploads: MAX_PARALLEL_UPLOADS,
+                    chunk_max_bytes: CHUNK_MAX_BYTES,
+                    app_version: state.config.app_version.clone(),
+                },
+            ))
+        }
+        ("GET", "/v1/ping") => {
+            no_body(request).await?;
+            authorized(&state, generation)?;
+            Ok(json(
+                200,
+                &PingResponse {
+                    server_time: timestamp(),
+                },
+            ))
+        }
+        ("POST", "/v1/diagnostics/throughput") => {
+            content_type(&request, FILE_CONTENT_TYPE)?;
+            length_limit(&request, MAX_THROUGHPUT_BYTES)?;
+            let start = Instant::now();
+            let mut bytes = 0;
+            let mut body = request.into_body();
+            while let Some(data) = next_data(&mut body).await? {
+                authorized(&state, generation)?;
+                bytes += data.len() as u64;
+                if bytes > MAX_THROUGHPUT_BYTES {
+                    return Err(ErrorCode::F4.into());
+                }
+            }
+            authorized(&state, generation)?;
+            Ok(json(
+                200,
+                &ThroughputResponse {
+                    bytes,
+                    millis: start.elapsed().as_millis() as u64,
+                },
+            ))
+        }
+        ("POST", "/v1/batches") => {
+            let request: OpenBatchRequest = read_json(request).await?;
+            validate_uuid(&request.batch_id)?;
+            authorized(&state, generation)?;
+            state.borrow_mut().storage.open_batch(request)?;
+            Ok(empty(201))
+        }
+        ("POST", "/v1/files") => {
+            let request: DeclareFileRequest = read_json(request).await?;
+            validate_uuid(&request.file_id)?;
+            validate_uuid(&request.batch_id)?;
+            validate_uuid(&request.album.album_id)?;
+            if !hash(&request.sha256) || !date(&request.taken_local_date) {
+                return Err(ErrorCode::X1.into());
+            }
+            if request.size > state.borrow().config.max_file_bytes {
+                return Err(ErrorCode::F4.into());
+            }
+            authorized(&state, generation)?;
+            if state.borrow().uploads.contains(&request.file_id) {
+                return Err(ErrorCode::X1.into());
+            }
+            let response = state.borrow_mut().storage.declare_file(request)?;
+            Ok(json(200, &response))
+        }
+        ("POST", "/v1/receipts/query") => {
+            let request: QueryReceiptsRequest = read_json(request).await?;
+            if request.sha256.len() > MAX_QUERY_HASHES
+                || request.sha256.iter().any(|value| !hash(value))
+            {
+                return Err(ErrorCode::X1.into());
+            }
+            authorized(&state, generation)?;
+            let response = state.borrow_mut().storage.query_receipts(request)?;
+            Ok(json(200, &response))
+        }
+        _ => dispatch_item(state, request, generation, &method, &path, query.as_deref()).await,
+    }
+}
+
+async fn dispatch_item(
+    state: Shared,
+    request: Request<Incoming>,
+    generation: u64,
+    method: &str,
+    path: &str,
+    query: Option<&str>,
+) -> Result<Reply> {
+    let segments = path.split('/').collect::<Vec<_>>();
+    match (method, segments.as_slice()) {
+        ("POST", ["", "v1", "batches", batch_id, "finish"]) => {
+            validate_uuid(batch_id)?;
+            no_body(request).await?;
+            authorized(&state, generation)?;
+            let response = state.borrow_mut().storage.finish_batch(batch_id)?;
+            Ok(json(200, &response))
+        }
+        ("PUT", ["", "v1", "files", file_id, "content"]) => {
+            validate_uuid(file_id)?;
+            let offset = query
+                .and_then(|query| query.strip_prefix("offset="))
+                .filter(|value| {
+                    !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_digit())
+                })
+                .and_then(|value| value.parse::<u64>().ok())
+                .ok_or(ErrorCode::X1)?;
+            upload(state, request, generation, file_id, offset).await
+        }
+        ("POST", ["", "v1", "files", file_id, "commit"])
+        | ("DELETE", ["", "v1", "files", file_id]) => {
+            validate_uuid(file_id)?;
+            no_body(request).await?;
+            authorized(&state, generation)?;
+            if state.borrow().uploads.contains(*file_id) {
+                return Err(ErrorCode::X1.into());
+            }
+            if method == "DELETE" {
+                state.borrow_mut().storage.cancel_file(file_id)?;
+                Ok(empty(204))
+            } else {
+                let response = state.borrow_mut().storage.commit_file(file_id)?;
+                Ok(json(200, &response))
+            }
+        }
+        ("POST", ["", "v1", "albums", album_id, "rename"]) => {
+            validate_uuid(album_id)?;
+            let request: RenameAlbumRequest = read_json(request).await?;
+            authorized(&state, generation)?;
+            let response = state.borrow_mut().storage.rename_album(album_id, request)?;
+            Ok(json(200, &response))
+        }
+        _ => Err(ErrorCode::X1.into()),
+    }
+}
+
+struct UploadGuard {
+    state: Shared,
+    file_id: String,
+}
+
+impl Drop for UploadGuard {
+    fn drop(&mut self) {
+        self.state.borrow_mut().uploads.remove(&self.file_id);
+    }
+}
+
+async fn upload(
+    state: Shared,
+    request: Request<Incoming>,
+    generation: u64,
+    file_id: &str,
+    offset: u64,
+) -> Result<Reply> {
+    content_type(&request, FILE_CONTENT_TYPE)?;
+    length_limit(&request, CHUNK_MAX_BYTES)?;
+    {
+        let mut state = state.borrow_mut();
+        if state.uploads.len() >= MAX_PARALLEL_UPLOADS as usize || state.uploads.contains(file_id) {
+            return Err(ErrorCode::X1.into());
+        }
+        state.storage.begin_chunk(file_id, offset)?;
+        state.uploads.insert(file_id.into());
+    }
+    let _guard = UploadGuard {
+        state: state.clone(),
+        file_id: file_id.into(),
+    };
+    let mut bytes = 0;
+    let mut offset = offset;
+    let mut body = request.into_body();
+    while let Some(data) = next_data(&mut body).await? {
+        authorized(&state, generation)?;
+        bytes += data.len() as u64;
+        if bytes > CHUNK_MAX_BYTES {
+            return Err(ErrorCode::F4.into());
+        }
+        offset = state.borrow_mut().storage.write_chunk(file_id, &data)?;
+    }
+    authorized(&state, generation)?;
+    Ok(json(200, &OffsetResponse { offset }))
+}

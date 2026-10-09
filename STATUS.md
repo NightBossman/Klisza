@@ -19,8 +19,9 @@ A ✅ · P ⏳ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - P2 → P3
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- P2: certyfikat i tożsamość TLS oraz parowanie gotowe; 5 nowych testów rdzenia przeszło (D-122).
-- Pozostały serwer HTTP, końcówki, kanały sterowania, abstrakcja magazynu i testy sieciowe.
+- P2: TLS, parowanie, serwer HTTPS, kanały, limity i wszystkie końcówki na Storage gotowe (D-122/D-123).
+- Przeszło 5 testów parowania i 16 testów HTTPS; testy rdzenia i Clippy bez błędów.
+- Pozostały końcowy przegląd, mapowanie wymagań, pełny build/test/strażnik, wynik etapu i push.
 - Zastaną zmianę ściągi POZIOMY zachowano w stash „przerwana sesja”.
 
 ## Zadania właściciela (najwyżej 5)

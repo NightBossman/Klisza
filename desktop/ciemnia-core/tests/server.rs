@@ -1,0 +1,519 @@
+#[path = "support/network.rs"]
+mod network;
+mod support;
+
+use ciemnia_core::{protocol::*, server::*};
+use network::*;
+use serde_json::json;
+use std::{
+    io::{Read, Write},
+    net::{IpAddr, Ipv4Addr, Ipv6Addr, TcpStream},
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+        mpsc,
+    },
+    time::Duration,
+};
+
+#[test]
+fn tls13_keep_alive_hello_pairing_status_and_ping() {
+    let fixture = Fixture::new();
+    assert!(fixture.server.snapshot().unwrap().address.is_none());
+    let session = fixture.server.begin_pairing(false).unwrap();
+    let mut client = fixture.client(session.address);
+    let (status, hello) = client.request("GET", "/v1/hello", "", None);
+    assert_eq!(status, 200);
+    assert_eq!(hello["pairingOpen"], true);
+    assert_eq!(hello["ciemniaId"], fixture.server.ciemnia_id);
+    assert_eq!(
+        client.0.conn.protocol_version(),
+        Some(rustls::ProtocolVersion::TLSv1_3)
+    );
+    let (status, paired) = client.request(
+        "POST",
+        "/v1/pairing",
+        "",
+        Some(
+            json!({"pairingToken": session.code.token, "deviceId": DEVICE,
+        "deviceName": "Test phone", "kliszaVersion": "0.1.0", "futureField": true}),
+        ),
+    );
+    assert_eq!(status, 200);
+    let token = paired["deviceToken"].as_str().unwrap();
+    let (status, state) = client.request("GET", "/v1/status", token, None);
+    assert_eq!(status, 200);
+    assert_eq!(state["maxParallelUploads"], 2);
+    assert_eq!(state["chunkMaxBytes"], CHUNK_MAX_BYTES);
+    let (status, ping) = client.request("GET", "/v1/ping", token, None);
+    assert_eq!(status, 200);
+    let timestamp = ping["serverTime"].as_str().unwrap();
+    assert_eq!(timestamp.len(), 24);
+    assert!(
+        time::OffsetDateTime::parse(timestamp, &time::format_description::well_known::Rfc3339)
+            .is_ok()
+    );
+    assert!(
+        fixture
+            .events
+            .try_iter()
+            .any(|event| matches!(event, ServerEvent::Paired { .. }))
+    );
+}
+
+#[test]
+fn plaintext_tls12_and_untrusted_certificates_are_rejected() {
+    let fixture = Fixture::new();
+    let session = fixture.server.begin_pairing(false).unwrap();
+    let mut stream = TcpStream::connect(session.address).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(3)))
+        .unwrap();
+    stream
+        .write_all(b"GET /v1/hello HTTP/1.1\r\nHost: ciemnia.local\r\n\r\n")
+        .unwrap();
+    let mut bytes = [0; 128];
+    if let Ok(count) = stream.read(&mut bytes) {
+        assert!(!bytes[..count].starts_with(b"HTTP/"));
+    }
+    let mut old_tls = Client::new(
+        session.address,
+        &fixture.server.certificate_der,
+        &[&rustls::version::TLS12],
+    );
+    assert!(old_tls.0.conn.complete_io(&mut old_tls.0.sock).is_err());
+    let other = Fixture::new();
+    let mut wrong_cert = Client::new(
+        session.address,
+        &other.server.certificate_der,
+        &[&rustls::version::TLS13],
+    );
+    assert!(
+        wrong_cert
+            .0
+            .conn
+            .complete_io(&mut wrong_cert.0.sock)
+            .is_err()
+    );
+}
+
+#[test]
+fn version_and_authorization_apply_before_body_or_storage() {
+    let fixture = Fixture::new();
+    let (address, _) = fixture.pair();
+    for version in [
+        "",
+        "Ciemnia-Protocol: 2\r\n",
+        "Ciemnia-Protocol: 1\r\nCiemnia-Protocol: 1\r\n",
+    ] {
+        let mut client = fixture.client(address);
+        client.send(
+            format!("GET /v1/hello HTTP/1.1\r\nHost: ciemnia.local\r\n{version}\r\n").as_bytes(),
+        );
+        let (status, body) = client.response();
+        assert_eq!(status, 426);
+        assert_eq!(body["error"]["code"], "E-S3");
+    }
+    for (method, path) in [
+        ("GET", "/v1/status"),
+        ("GET", "/v1/ping"),
+        ("POST", "/v1/batches"),
+        ("DELETE", "/v1/pairing"),
+        ("POST", "/v1/files"),
+        ("POST", "/v1/diagnostics/throughput"),
+    ] {
+        let (status, body) = fixture.client(address).request(method, path, "", None);
+        assert_eq!(status, 401);
+        assert_eq!(body["error"]["code"], "E-S2");
+    }
+    assert!(fixture.storage.0.lock().unwrap().calls.is_empty());
+}
+
+#[test]
+fn listener_closes_and_existing_connection_reports_pause_or_revocation() {
+    let fixture = Fixture::new();
+    let (address, token) = fixture.pair();
+    let mut client = fixture.client(address);
+    assert_eq!(client.request("GET", "/v1/ping", &token, None).0, 200);
+    fixture.server.set_receiving(false).unwrap();
+    assert!(fixture.server.snapshot().unwrap().address.is_none());
+    assert!(TcpStream::connect(address).is_err());
+    let (status, body) = client.request("GET", "/v1/ping", &token, None);
+    assert_eq!(status, 503);
+    assert_eq!(body["error"]["code"], "E-C1");
+    fixture.server.set_receiving(true).unwrap();
+    let address = fixture.server.snapshot().unwrap().address.unwrap();
+    let mut client = fixture.client(address);
+    assert_eq!(client.request("GET", "/v1/ping", &token, None).0, 200);
+    fixture.server.forget_device().unwrap();
+    assert!(fixture.server.snapshot().unwrap().address.is_none());
+    assert_eq!(
+        client.request("GET", "/v1/ping", &token, None).1["error"]["code"],
+        "E-S2"
+    );
+    assert!(fixture.secrets.0.lock().unwrap().device.is_none());
+}
+
+#[test]
+fn delete_pairing_and_fifth_wrong_token_close_listener() {
+    let fixture = Fixture::new();
+    let (address, token) = fixture.pair();
+    assert_eq!(
+        fixture
+            .client(address)
+            .request("DELETE", "/v1/pairing", &token, None)
+            .0,
+        204
+    );
+    assert!(fixture.server.snapshot().unwrap().address.is_none());
+    let session = fixture.server.begin_pairing(false).unwrap();
+    for _ in 0..5 {
+        let (status, body) = fixture.client(session.address).request(
+            "POST",
+            "/v1/pairing",
+            "",
+            Some(json!({"pairingToken":"wrong",
+            "deviceId": DEVICE, "deviceName":"Test", "kliszaVersion":"0.1.0"})),
+        );
+        assert_eq!(status, 401);
+        assert_eq!(body["error"]["code"], "E-S4");
+    }
+    assert!(fixture.server.snapshot().unwrap().address.is_none());
+}
+
+#[test]
+fn all_storage_routes_delegate_and_preserve_protocol_statuses() {
+    let fixture = Fixture::new();
+    let (address, token) = fixture.pair();
+    let mut client = fixture.client(address);
+    assert_eq!(
+        client
+            .request(
+                "POST",
+                "/v1/batches",
+                &token,
+                Some(json!({"batchId":DEVICE,"itemCount":1,"totalBytes":100}))
+            )
+            .0,
+        201
+    );
+    assert_eq!(
+        client
+            .request("POST", "/v1/files", &token, Some(declaration()))
+            .1["action"],
+        "UPLOAD"
+    );
+    client.send(format!("PUT /v1/files/{FILE}/content?offset=0 HTTP/1.1\r\nHost: ciemnia.local\r\nCiemnia-Protocol: 1\r\n{}Content-Type: application/octet-stream\r\nContent-Length: 4\r\n\r\ntest", Client::auth(&token)).as_bytes());
+    assert_eq!(client.response(), (200, json!({"offset":4})));
+    assert_eq!(
+        client
+            .request("POST", &format!("/v1/files/{FILE}/commit"), &token, None)
+            .1["receipt"]["fileId"],
+        FILE
+    );
+    assert_eq!(
+        client
+            .request(
+                "POST",
+                "/v1/receipts/query",
+                &token,
+                Some(json!({"sha256":[HASH],"checkPresence":true}))
+            )
+            .0,
+        200
+    );
+    assert_eq!(
+        client
+            .request(
+                "POST",
+                &format!("/v1/albums/{DEVICE}/rename"),
+                &token,
+                Some(json!({"newName":"Test"}))
+            )
+            .1["reason"],
+        "NOT_MAPPED"
+    );
+    assert_eq!(
+        client
+            .request(
+                "POST",
+                &format!("/v1/batches/{DEVICE}/finish"),
+                &token,
+                None
+            )
+            .0,
+        200
+    );
+    assert_eq!(
+        client
+            .request("DELETE", &format!("/v1/files/{FILE}"), &token, None)
+            .0,
+        204
+    );
+    let probe = fixture.storage.0.lock().unwrap();
+    assert_eq!(
+        probe.calls,
+        [
+            "open", "declare", "begin", "write", "commit", "query", "rename", "finish", "cancel"
+        ]
+    );
+    assert!(
+        probe
+            .threads
+            .iter()
+            .all(|thread| thread == &probe.threads[0])
+    );
+    assert_ne!(probe.threads[0], std::thread::current().id());
+}
+
+#[test]
+fn content_offset_conflict_and_storage_error_envelopes() {
+    let fixture = Fixture::new();
+    let (address, token) = fixture.pair();
+    let mut client = fixture.client(address);
+    client.send(format!("PUT /v1/files/{FILE}/content?offset=99 HTTP/1.1\r\nHost: ciemnia.local\r\nCiemnia-Protocol: 1\r\n{}Content-Type: application/octet-stream\r\nContent-Length: 0\r\n\r\n", Client::auth(&token)).as_bytes());
+    assert_eq!(client.response(), (409, json!({"offset":0})));
+    for code in [
+        ErrorCode::C2,
+        ErrorCode::C3,
+        ErrorCode::C4,
+        ErrorCode::C6,
+        ErrorCode::F3,
+    ] {
+        fixture.storage.0.lock().unwrap().failure = Some(code);
+        let (status, body) =
+            fixture
+                .client(address)
+                .request("POST", "/v1/files", &token, Some(declaration()));
+        assert_eq!(status, code.info().http_status.unwrap());
+        let decoded: ErrorResponse = serde_json::from_value(body).unwrap();
+        assert_eq!(decoded.error.code, code);
+    }
+}
+
+#[test]
+fn json_metadata_and_receipt_query_limits_are_checked_before_storage() {
+    let fixture = Fixture::new();
+    let (address, token) = fixture.pair();
+    for (field, value, code) in [
+        ("fileId", json!("../file"), "E-X1"),
+        ("sha256", json!("A".repeat(64)), "E-X1"),
+        ("takenLocalDate", json!("2026-02-30"), "E-X1"),
+        ("size", json!(u64::MAX), "E-F4"),
+    ] {
+        let mut body = declaration();
+        body[field] = value;
+        assert_eq!(
+            fixture
+                .client(address)
+                .request("POST", "/v1/files", &token, Some(body))
+                .1["error"]["code"],
+            code
+        );
+    }
+    assert_eq!(
+        fixture
+            .client(address)
+            .request(
+                "POST",
+                "/v1/receipts/query",
+                &token,
+                Some(json!({"sha256":vec![HASH;501],"checkPresence":false}))
+            )
+            .1["error"]["code"],
+        "E-X1"
+    );
+    let mut client = fixture.client(address);
+    client.send(format!("POST /v1/batches HTTP/1.1\r\nHost: ciemnia.local\r\nCiemnia-Protocol: 1\r\n{}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n",Client::auth(&token),MAX_JSON_BYTES+1).as_bytes());
+    assert_eq!(client.response().0, 413);
+    assert!(fixture.storage.0.lock().unwrap().calls.is_empty());
+}
+
+#[test]
+fn throughput_discards_body_counts_bytes_and_checks_streaming_limits() {
+    let fixture = Fixture::new();
+    let (address, token) = fixture.pair();
+    let mut client = fixture.client(address);
+    client.send(format!("POST /v1/diagnostics/throughput HTTP/1.1\r\nHost: ciemnia.local\r\nCiemnia-Protocol: 1\r\n{}Content-Type: application/octet-stream\r\nTransfer-Encoding: chunked\r\n\r\n4\r\ntest\r\n3\r\nxyz\r\n0\r\n\r\n",Client::auth(&token)).as_bytes());
+    let (status, body) = client.response();
+    assert_eq!(status, 200);
+    assert_eq!(body["bytes"], 7);
+    assert!(fixture.storage.0.lock().unwrap().calls.is_empty());
+    client.send(format!("POST /v1/diagnostics/throughput HTTP/1.1\r\nHost: ciemnia.local\r\nCiemnia-Protocol: 1\r\n{}Content-Type: application/octet-stream\r\nContent-Length: {}\r\n\r\n",Client::auth(&token),MAX_THROUGHPUT_BYTES+1).as_bytes());
+    assert_eq!(client.response().0, 413);
+}
+
+#[test]
+fn private_ipv4_filter_and_qr_encoding_match_contract() {
+    for address in [
+        [10, 0, 0, 1],
+        [172, 16, 0, 1],
+        [172, 31, 255, 254],
+        [192, 168, 0, 1],
+        [169, 254, 1, 1],
+        [127, 0, 0, 1],
+    ] {
+        assert!(allowed_peer(IpAddr::V4(Ipv4Addr::from(address))));
+    }
+    for address in [
+        [0, 0, 0, 0],
+        [172, 15, 0, 1],
+        [172, 32, 0, 1],
+        [100, 64, 0, 1],
+        [192, 0, 2, 1],
+        [224, 0, 0, 1],
+        [255, 255, 255, 255],
+    ] {
+        assert!(!allowed_peer(IpAddr::V4(Ipv4Addr::from(address))));
+    }
+    assert!(!allowed_peer(IpAddr::V6(Ipv6Addr::LOCALHOST)));
+    let uri = pairing_uri(
+        "Ż & PC",
+        &[
+            Ipv4Addr::new(10, 0, 0, 1),
+            Ipv4Addr::new(192, 168, 1, 1),
+            Ipv4Addr::LOCALHOST,
+        ],
+        50850,
+        "token",
+        "fingerprint",
+    );
+    assert!(uri.contains("%C5%BB%20%26%20PC"));
+    assert_eq!(
+        uri.split("h=")
+            .nth(1)
+            .unwrap()
+            .split('&')
+            .next()
+            .unwrap()
+            .split(',')
+            .count(),
+        2
+    );
+}
+
+#[test]
+fn channel_delivers_before_waking_ui() {
+    let (tx, rx) = mpsc::channel();
+    let wakes = Arc::new(AtomicUsize::new(0));
+    let count = wakes.clone();
+    ChannelEvents::new(tx, move || {
+        count.fetch_add(1, Ordering::SeqCst);
+    })
+    .emit(ServerEvent::PairingClosed);
+    assert_eq!(rx.recv().unwrap(), ServerEvent::PairingClosed);
+    assert_eq!(wakes.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn two_streaming_uploads_run_together_and_third_or_same_file_is_rejected() {
+    let fixture = Fixture::new();
+    let (address, token) = fixture.pair();
+    let (sender, notices) = mpsc::channel();
+    fixture.storage.0.lock().unwrap().notices = Some(sender);
+    let mut first = fixture.client(address);
+    let mut second = fixture.client(address);
+    for (client, file_id) in [(&mut first, FILE), (&mut second, FILE2)] {
+        client.send(format!("PUT /v1/files/{file_id}/content?offset=0 HTTP/1.1\r\nHost: ciemnia.local\r\nCiemnia-Protocol: 1\r\n{}Content-Type: application/octet-stream\r\nContent-Length: 8\r\n\r\ntest",Client::auth(&token)).as_bytes());
+        assert_eq!(
+            notices.recv_timeout(Duration::from_secs(3)).unwrap(),
+            "begin"
+        );
+        assert_eq!(
+            notices.recv_timeout(Duration::from_secs(3)).unwrap(),
+            "write"
+        );
+    }
+    for file_id in [FILE, FILE3] {
+        let mut third = fixture.client(address);
+        third.send(format!("PUT /v1/files/{file_id}/content?offset=0 HTTP/1.1\r\nHost: ciemnia.local\r\nCiemnia-Protocol: 1\r\n{}Content-Type: application/octet-stream\r\nContent-Length: 0\r\n\r\n",Client::auth(&token)).as_bytes());
+        assert_eq!(third.response().1["error"]["code"], "E-X1");
+    }
+    assert_eq!(
+        fixture
+            .client(address)
+            .request("DELETE", &format!("/v1/files/{FILE}"), &token, None)
+            .1["error"]["code"],
+        "E-X1"
+    );
+    for client in [&mut first, &mut second] {
+        client.send(b"more");
+        assert_eq!(client.response(), (200, json!({"offset":8})));
+    }
+    assert_eq!(fixture.storage.0.lock().unwrap().offsets.len(), 2);
+}
+
+#[test]
+fn authenticated_upload_stops_after_device_is_forgotten() {
+    let fixture = Fixture::new();
+    let (address, token) = fixture.pair();
+    let (sender, notices) = mpsc::channel();
+    fixture.storage.0.lock().unwrap().notices = Some(sender);
+    let mut client = fixture.client(address);
+    client.send(format!("PUT /v1/files/{FILE}/content?offset=0 HTTP/1.1\r\nHost: ciemnia.local\r\nCiemnia-Protocol: 1\r\n{}Content-Type: application/octet-stream\r\nContent-Length: 8\r\n\r\ntest",Client::auth(&token)).as_bytes());
+    assert_eq!(
+        notices.recv_timeout(Duration::from_secs(3)).unwrap(),
+        "begin"
+    );
+    assert_eq!(
+        notices.recv_timeout(Duration::from_secs(3)).unwrap(),
+        "write"
+    );
+    fixture.server.forget_device().unwrap();
+    client.send(b"more");
+    assert_eq!(client.response().1["error"]["code"], "E-S2");
+    assert_eq!(fixture.storage.0.lock().unwrap().offsets[FILE], 4);
+}
+
+#[test]
+fn json_exact_limit_is_accepted_and_chunked_overflow_is_rejected() {
+    let fixture = Fixture::new();
+    let (address, token) = fixture.pair();
+    let mut body = json!({"batchId":DEVICE,"itemCount":1,"totalBytes":100}).to_string();
+    body.push_str(&" ".repeat(MAX_JSON_BYTES - body.len()));
+    let mut client = fixture.client(address);
+    client.send(format!("POST /v1/batches HTTP/1.1\r\nHost: ciemnia.local\r\nCiemnia-Protocol: 1\r\n{}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",Client::auth(&token),body.len()).as_bytes());
+    assert_eq!(client.response().0, 201);
+    client.send(format!("POST /v1/batches HTTP/1.1\r\nHost: ciemnia.local\r\nCiemnia-Protocol: 1\r\n{}Content-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n{:X}\r\n{body} \r\n0\r\n\r\n",Client::auth(&token),body.len()+1).as_bytes());
+    assert_eq!(client.response().0, 413);
+    assert_eq!(fixture.storage.0.lock().unwrap().calls, ["open"]);
+}
+
+#[test]
+fn large_upload_and_throughput_remain_streamed_and_obey_exact_limits() {
+    let fixture = Fixture::new();
+    let (address, token) = fixture.pair();
+    let mut client = fixture.client(address);
+    client.send(format!("PUT /v1/files/{FILE}/content?offset=0 HTTP/1.1\r\nHost: ciemnia.local\r\nCiemnia-Protocol: 1\r\n{}Content-Type: application/octet-stream\r\nContent-Length: {CHUNK_MAX_BYTES}\r\n\r\n",Client::auth(&token)).as_bytes());
+    let block = vec![42; 64 * 1024];
+    for _ in 0..CHUNK_MAX_BYTES / block.len() as u64 {
+        client.send(&block);
+    }
+    assert_eq!(client.response(), (200, json!({"offset":CHUNK_MAX_BYTES})));
+    {
+        let probe = fixture.storage.0.lock().unwrap();
+        assert!(probe.write_sizes.len() > 1);
+        assert!(probe.write_sizes.iter().all(|size| *size <= 64 * 1024));
+    }
+    client.send(format!("POST /v1/diagnostics/throughput HTTP/1.1\r\nHost: ciemnia.local\r\nCiemnia-Protocol: 1\r\n{}Content-Type: application/octet-stream\r\nTransfer-Encoding: chunked\r\n\r\n",Client::auth(&token)).as_bytes());
+    for _ in 0..MAX_THROUGHPUT_BYTES / block.len() as u64 {
+        client.send(b"10000\r\n");
+        client.send(&block);
+        client.send(b"\r\n");
+    }
+    client.send(b"0\r\n\r\n");
+    assert_eq!(client.response().1["bytes"], MAX_THROUGHPUT_BYTES);
+    client.send(format!("PUT /v1/files/{FILE}/content?offset=0 HTTP/1.1\r\nHost: ciemnia.local\r\nCiemnia-Protocol: 1\r\n{}Content-Type: application/octet-stream\r\nContent-Length: {}\r\n\r\n",Client::auth(&token),CHUNK_MAX_BYTES+1).as_bytes());
+    assert_eq!(client.response().0, 413);
+}
+
+#[test]
+fn stopped_server_cancels_incomplete_tls_and_releases_port() {
+    let fixture = Fixture::new();
+    let session = fixture.server.begin_pairing(false).unwrap();
+    let _incomplete = TcpStream::connect(session.address).unwrap();
+    let start = std::time::Instant::now();
+    drop(fixture);
+    assert!(start.elapsed() < Duration::from_secs(2));
+    assert!(TcpStream::connect(session.address).is_err());
+}
