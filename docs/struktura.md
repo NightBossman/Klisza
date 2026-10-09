@@ -277,6 +277,6 @@ Granice P2: JSON 1 MiB, kawałek 8 MiB, diagnostyka 16 MiB, zapytanie o najwyże
 | PR-PAROWANIE-7–8 | DELETE i lokalne zapomnienie unieważniają token także w rozpoczętym żądaniu. Obsługa ciemnia:// i zapominanie w Kliszy w T2. |
 | CI-ARCH-1–3 | Brak bezpośredniego Win32; wywołania magazynu w jednym osobnym wątku, kanał przed wybudzeniem i nieblokujące polecenia. PostMessageW i mDNS w R. |
 | CI-ARCH-4 | Strumieniowy interfejs i test braku buforowania całego kawałka; skrót wraz z trwałym zapisem oraz wznowienia w R2/R3. |
-| CI-SERWER-2–3, CI-SERWER-6 | Brak nasłuchu bez parowania, zamykanie przy wyłączeniu, restart i dwie wysyłki; trzecia i zmiana aktywnego pliku odrzucone. Wybór portu i błędy nasłuchu obsługuje kontroler. |
+| CI-SERWER-2–3, CI-SERWER-6 | Brak nasłuchu bez parowania, zamykanie przy wyłączeniu, restart i dwie wysyłki; trzecia i zmiana aktywnego pliku odrzucone. Test zajętego zakresu potwierdza błąd, wybór kolejnego portu i anulowanie parowania. |
 
 Testy: cargo test -q -p ciemnia-core. Testy sieciowe używają tylko pętli zwrotnej, losowego portu, sekretów w pamięci i syntetycznych buforów; nie dotykają danych ani zdjęć właściciela.

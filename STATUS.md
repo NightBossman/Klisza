@@ -1,12 +1,13 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.1.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
-Bieżący etap: P2 — Serwer w rdzeniu (w toku)
+Bieżący etap: P3 — mock-phone (nierozpoczęty)
 
 ## Kategorie
 A ✅ · P ⏳ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
 
 ## Ostatnie etapy (najwyżej 8, najnowsze na górze)
+- P2 (2026-10-09): serwer TLS 1.3, stały certyfikat P-256, parowanie i autoryzacja, diagnostyka, końcówki Storage, jeden wątek i kanały UI (D-122/D-123).
 - P1 (2026-10-09): typy JSON i wersja protokołu, 23 błędy z klasami/HTTP/radami; testy 22 przykładów i katalogu bezpośrednio z PROTOCOL.md (D-121).
 - A6 (2026-10-09): przypięte 46 SVG Lucide i znak Ciemni → Compose; 11 ICO i 2 PNG; kontrola zmian generatorów w CI; Fundament wydany jako v0.1.0 (D-120).
 - A5 (2026-10-08): zielone CI Android/Windows/Linux; podpisana para w próbnym wydaniu odebrana i usunięta wraz z tagiem; 22 testy reguł wydań (D-119).
@@ -16,13 +17,10 @@ A ✅ · P ⏳ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - A1 (2026-10-07): dokumenty, README, historia main, hook i prywatne repozytorium GitHub; 4 kontrole hooka przeszły.
 
 ## Następne
-- P2 → P3
+- P3 → P4
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- P2: TLS, parowanie, serwer HTTPS, kanały, limity i wszystkie końcówki na Storage gotowe (D-122/D-123).
-- Przeszło 25 testów P2 (certyfikat, parowanie, 19 HTTPS); łącznie 39 testów rdzenia, Clippy bez błędów.
-- Przegląd i mapowanie wymagań w strukturze gotowe; pozostał pełny build/test/strażnik, wynik i push.
-- Zastaną zmianę ściągi POZIOMY zachowano w stash „przerwana sesja”.
+- brak
 
 ## Zadania właściciela (najwyżej 5)
 - Lista A: odbierz prywatne repozytorium na GitHubie i zielone CI; wydanie v0.1.0 zawiera klisza.apk oraz ciemnia.exe.
@@ -30,10 +28,11 @@ A ✅ · P ⏳ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - Włącz „Instaluj przez USB” i „Debugowanie USB (ustawienia zabezpieczeń)” w MIUI; zaakceptuj instalację, jeśli pojawi się pytanie.
 
 ## Pomiary (najwyżej 6 linii)
-- P1: 14 testów protokołu (22 przykłady JSON, 23 błędy i 13 mapowań HTTP); pełne 48 testów Rust, build release, fmt/clippy i repo-guard przeszły.
-- P1: 9 kontroli Rust/PE przeszło; strażnik architektury odrzucił także próbę zależności Windows pod aliasem; ciemnia.exe 225 792 B.
+- P2: 26 nowych testów (certyfikat, parowanie i 20 HTTPS); pełne 74 testy Rust, release, fmt/clippy, repo-guard i 9 kontroli PE przeszły.
+- P2: dwie równoległe wysyłki, granice JSON 1 MiB/kawałka 8 MiB/diagnostyki 16 MiB, zajęte porty i wyłączenie sprawdzone; integracja binarki w R.
+- P1: 14 testów protokołu (22 przykłady JSON, 23 błędy i 13 mapowań HTTP); strażnik odrzucił zależność Windows także pod aliasem.
 - A6: 4 testy JVM i pełne buildy Android; lint i generatory przeszły; CI 37869248303 oraz wydanie 37869251077 zielone.
-- Wydanie 0.1.0: APK 1 277 569 B, versionCode 100, podpis zgodny z lokalnym; ikona PE sprawdzona także w pobranym ciemnia.exe.
+- Wydanie 0.1.0: APK 1 277 569 B, versionCode 100, podpis zgodny z lokalnym; Ciemnia 225 792 B, ikona sprawdzona w pobranym pliku.
 - A2: APK zawiera profile bibliotek; własny profil, 3 testy urządzenia i pomiar startu czekają na odblokowanie USB w MIUI.
 
 ## Znane odstępstwa od planu (najwyżej 8)

@@ -145,6 +145,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
     - kontrola wersji (PR-WERSJA-2);
     - końcówki `hello`, `pairing`, `status`, `ping`, `throughput`;
     - szkielet końcówek paczek i plików na abstrakcji magazynu (pełny zapis w R2).
+  Wynik (2026-10-09): Serwer rdzenia obsługuje TLS 1.3 ze stałym certyfikatem P-256, parowanie, autoryzację, filtr IPv4, kontrolę wersji i diagnostykę; końcówki transferu delegują do Storage bez fikcyjnych potwierdzeń (D-122/D-123). Jeden wątek sieciowy i nieblokujące kanały UI obsługują ograniczone strumienie oraz dwie równoległe wysyłki. Przeszło 26 nowych testów P2 i pełne 74 testy Rust, release, fmt/clippy, repo-guard oraz 9 kontroli PE; pełny zapis i integracja Windows pozostają w R.
 - **P3 · `mock-phone`** ze wszystkimi poleceniami z PR-TEST-1.
 - **P4 · `mock-ciemnia`** z przełącznikami błędów z PR-TEST-2.
 - **P5 · Zestaw testów zgodności** dla wszystkich scenariuszy z PR-TEST-3, uruchamiany w CI.

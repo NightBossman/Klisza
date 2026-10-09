@@ -587,3 +587,50 @@ fn malformed_payloads_wrong_media_type_and_device_header_are_rejected() {
     }
     assert!(fixture.storage.0.lock().unwrap().calls.is_empty());
 }
+
+#[test]
+fn listener_skips_busy_port_and_reports_exhausted_port_range() {
+    use std::net::TcpListener;
+    let mut reserved = Vec::new();
+    for _ in 0..20 {
+        let first = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let port = first.local_addr().unwrap().port();
+        if port > u16::MAX - 19 {
+            continue;
+        }
+        let mut attempt = vec![first];
+        for offset in 1..20 {
+            match TcpListener::bind((Ipv4Addr::LOCALHOST, port + offset)) {
+                Ok(listener) => attempt.push(listener),
+                Err(_) => break,
+            }
+        }
+        if attempt.len() == 20 {
+            reserved = attempt;
+            break;
+        }
+    }
+    assert_eq!(reserved.len(), 20);
+    let port = reserved[0].local_addr().unwrap().port();
+    let (sender, events) = mpsc::channel();
+    let config = ServerConfig {
+        bind_address: Ipv4Addr::LOCALHOST,
+        preferred_port: port,
+        ..Default::default()
+    };
+    let server = ServerHandle::spawn(
+        config,
+        Box::new(support::MemorySecrets::default()),
+        Box::new(UnavailableStorage),
+        Arc::new(ChannelEvents::new(sender, || {})),
+    )
+    .unwrap();
+    assert!(matches!(server.begin_pairing(false), Err(ErrorCode::X1)));
+    assert!(server.snapshot().unwrap().address.is_none());
+    assert!(events.try_iter().any(|event| event == ServerEvent::Failed));
+    reserved.truncate(1);
+    let session = server.begin_pairing(false).unwrap();
+    assert!(session.address.port() > port && session.address.port() <= port + 19);
+    server.cancel_pairing().unwrap();
+    assert!(server.snapshot().unwrap().address.is_none());
+}
