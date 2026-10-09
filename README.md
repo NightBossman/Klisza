@@ -4,7 +4,9 @@
 
 ## Stan prac
 
-Wersja Fundamentu: **0.1.0**. Powstał szkielet Kliszy z pustym ekranem Compose i lokalnym podpisywaniem APK. Ciemnia ma szkielet Rust: plik Windows uruchamia się i kończy, bez funkcji odbierania. Funkcje galerii i transferu są jeszcze przed nami.
+Aktualna wersja: **0.2.0** ([wydanie](https://github.com/NightBossman/Klisza/releases/tag/v0.2.0)). Ukończono Fundament i Protokół. Klisza ma pusty ekran Compose i podpisany APK; funkcje galerii i transferu powstaną w kolejnych kategoriach.
+
+Rdzeń Ciemni obsługuje TLS 1.3, parowanie i API protokołu. Narzędzia `mock-phone` i `mock-ciemnia` umożliwiają testowanie transferu na symulowanym magazynie, a zestaw zgodności działa w CI na Windows i Linuksie. Pełny zapis plików i interfejs odbiornika Windows powstaną w kategorii R; następny etap to R1 — strażnik plików.
 
 Aktualny etap, zadania właściciela i przekazanie między sesjami są w [STATUS.md](STATUS.md). Kolejność prac określa [plan pętli 1](docs/plans/LOOP-1.md).
 
@@ -14,7 +16,7 @@ Aktualny etap, zadania właściciela i przekazanie między sesjami są w [STATUS
 - `assets/` — wzorce ikon i grafiki projektu.
 - `android/` — moduły Kliszy, testy i generator Baseline Profile.
 - `desktop/` — rdzeń niezależny od Win32 i plik wykonywalny Ciemni.
-- `tools/` — generatory ikon, strażnik repozytorium, kontrole buildów oraz szkielety narzędzi transferu.
+- `tools/` — generatory ikon, strażnik repozytorium, kontrole buildów oraz narzędzia do testowania protokołu i transferu.
 
 Szczegóły i dozwolone zależności opisuje [struktura repozytorium](docs/struktura.md).
 
@@ -26,6 +28,7 @@ Szczegóły i dozwolone zależności opisuje [struktura repozytorium](docs/struk
 - [Specyfikacja Kliszy](docs/SPEC-KLISZA.md)
 - [Specyfikacja Ciemni](docs/SPEC-CIEMNIA.md)
 - [Protokół Klisza ↔ Ciemnia](docs/PROTOCOL.md)
+- [Testy zgodności protokołu](docs/TESTY-PROTOKOLU.md)
 - [Wygląd i język interfejsu](docs/DESIGN.md)
 - [Historia zmian](CHANGELOG.md)
 
