@@ -1,6 +1,6 @@
 # STATUS — Klisza / Ciemnia
 
-Wersja: 0.0.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
+Wersja: 0.1.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
 Bieżący etap: A6 — Generatory (w toku)
 
 ## Kategorie
@@ -20,7 +20,8 @@ A ⏳ · P ⏳ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - Generatory Lucide i ICO/PNG działają; 11 testów oraz kompilacja modułu Compose przeszły (D-120).
 - Ciemnia ma osadzoną ikonę; źródła Lucide i licencje są przypięte, wyniki generowane są w repo.
 - CI sprawdza generatory na Windows/Linux; 9 kontroli CLI (5 negatywnych), 3 testy Compose i kontrola 7 klatek PE przeszły.
-- Zostało: pełne buildy/testy, wydanie 0.1.0, odbiór CI i zamknięcie kategorii A.
+- Wersja 0.1.0/kod 100 gotowa: pełne buildy/testy Android/Rust, lint/fmt/clippy i repo-guard przeszły.
+- Zostało: git push, tag v0.1.0, odbiór zdalnego CI/wydania i zamknięcie kategorii A.
 
 ## Zadania właściciela (najwyżej 5)
 - Skopiuj keystore i hasła z %USERPROFILE%\.klisza\ do menedżera haseł; klucz jest stały, nigdy go nie generować ponownie.

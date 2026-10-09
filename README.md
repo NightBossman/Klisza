@@ -4,7 +4,7 @@
 
 ## Stan prac
 
-Wersja początkowa: **0.0.0**. Powstał szkielet Kliszy z pustym ekranem Compose i lokalnym podpisywaniem APK. Ciemnia ma szkielet Rust: plik Windows uruchamia się i kończy, bez funkcji odbierania. Funkcje galerii i transferu są jeszcze przed nami.
+Wersja Fundamentu: **0.1.0**. Powstał szkielet Kliszy z pustym ekranem Compose i lokalnym podpisywaniem APK. Ciemnia ma szkielet Rust: plik Windows uruchamia się i kończy, bez funkcji odbierania. Funkcje galerii i transferu są jeszcze przed nami.
 
 Aktualny etap, zadania właściciela i przekazanie między sesjami są w [STATUS.md](STATUS.md). Kolejność prac określa [plan pętli 1](docs/plans/LOOP-1.md).
 
@@ -14,7 +14,7 @@ Aktualny etap, zadania właściciela i przekazanie między sesjami są w [STATUS
 - `assets/` — wzorce ikon i grafiki projektu.
 - `android/` — moduły Kliszy, testy i generator Baseline Profile.
 - `desktop/` — rdzeń niezależny od Win32 i plik wykonywalny Ciemni.
-- `tools/` — szkielety narzędzi projektu i weryfikacja buildu Rust.
+- `tools/` — generatory ikon, strażnik repozytorium, kontrole buildów oraz szkielety narzędzi transferu.
 
 Szczegóły i dozwolone zależności opisuje [struktura repozytorium](docs/struktura.md).
 
@@ -37,6 +37,6 @@ Po sklonowaniu repozytorium należy włączyć kontrolę przed commitami:
 git config core.hooksPath .githooks
 ```
 
-Hook uruchamia `cargo run -q -p repo-guard`. Do wdrożenia strażnika w A4 obowiązuje przejściowa kontrola długości `STATUS.md`, nazw plików z sekretami i zmian przygotowanych do commita. Nie zastępuje ona pełnego strażnika z A4.
+Hook uruchamia repo-guard w trybie --staged: sprawdza komentarze, długość STATUS.md i zakazane pliki w indeksie Gita. Generatory Lucide i ICO mają tryb --check, wykonywany także w CI.
 
 Pełna instrukcja instalacji aplikacji powstanie w kategorii W na podstawie działającego wydania.

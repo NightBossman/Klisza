@@ -22,9 +22,8 @@ android {
         applicationId = "pl.nightbosman.klisza"
         minSdk = 33
         targetSdk = 37
-        // Android rejects zero, so the initial 0.0.0 scaffold needs a positive code.
-        versionCode = 1
-        versionName = "0.0.0"
+        versionCode = 100
+        versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         resourceConfigurations += "pl"
     }
