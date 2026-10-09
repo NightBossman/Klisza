@@ -460,8 +460,10 @@ fn authenticated_upload_stops_after_device_is_forgotten() {
         "write"
     );
     fixture.server.forget_device().unwrap();
-    client.send(b"more");
-    assert_eq!(client.response().1["error"]["code"], "E-S2");
+    let (status, response) = client.response();
+    assert_eq!(status, ErrorCode::S2.info().http_status.unwrap());
+    assert_eq!(response["error"]["code"], "E-S2");
+    assert_eq!(response["error"]["class"], "PERMANENT");
     assert_eq!(fixture.storage.0.lock().unwrap().offsets[FILE], 4);
 }
 

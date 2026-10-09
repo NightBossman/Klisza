@@ -20,9 +20,10 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R1 → R2 → R3; w R3 wszystkie scenariusze PR-TEST-3 mają przejść na pełnym Storage.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- Lokalne kontrole P5 przeszły; CI Linux wykryło wyścig starego testu P3 przy obserwacji pierwszego fragmentu TLS.
-- Test czeka teraz na cały prefiks przed wznowieniem, bez osłabienia asercji.
-- Wydanie v0.2.0 nie zostało opublikowane; po zielonych kontrolach trzeba przestawić nieopublikowany tag i ponowić publikację.
+- Wydanie v0.2.0 opublikowano; Release 37925874258 jest zielony, zawiera klisza.apk i ciemnia.exe; opublikowanego tagu nie przestawiać.
+- CI gałęzi 37925873930 wykryło stary test P2 wysyłający dalsze bajty po natychmiastowym E-S2; test teraz czyta odpowiedź bez wysyłania.
+- Prefiks po zapomnieniu musi pozostać 4-bajtowy, kod HTTP i klasa E-S2 są sprawdzane; test P3 czeka na cały prefiks TLS.
+- Po zielonym CI gałęzi zamknąć P5, wyczyścić Przekazanie, wskazać R1 i zapisać wynik CI w dokumentacji.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista A: odbierz prywatne repozytorium na GitHubie, zielone CI i najnowsze wydanie v0.2.0 z klisza.apk oraz ciemnia.exe.
