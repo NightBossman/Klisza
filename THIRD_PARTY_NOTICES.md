@@ -88,3 +88,46 @@ Rewizje akcji są przypięte w workflow i w workspace.metadata.ci-actions w Carg
 | Eclipse Temurin JDK | 21 | GPL-2.0 z Classpath Exception, [Adoptium](https://adoptium.net/about/) |
 
 GitHub-hosted runners dostarczają PowerShell, GitHub CLI, Android SDK i narzędzia systemowe. Nie są kopiowane do dystrybucji Kliszy ani Ciemni.
+
+
+## Generatory i ikony (A6)
+
+Lucide 1.50.0 (rewizja 9d9418a25d3de4f6511a67848d4e7c76a897ba8e), ISC oraz Feather MIT: [źródła](https://github.com/lucide-icons/lucide/tree/9d9418a25d3de4f6511a67848d4e7c76a897ba8e). Pełne licencje są w assets/lucide/LICENSE i trafiają przez generator do zasobów APK. Zależności usvg/resvg służą wyłącznie narzędziom; nie są linkowane z Ciemnią ani dołączane do APK. Wersje bezpośrednie przypięto w Cargo.toml narzędzi, przechodnie w Cargo.lock.
+
+| Składnik | Wersja | Licencja | Źródło |
+|---|---|---|---|
+| adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 | [źródło](https://crates.io/crates/adler2/2.0.1) |
+| arrayref | 0.3.9 | BSD-2-Clause | [źródło](https://crates.io/crates/arrayref/0.3.9) |
+| arrayvec | 0.7.8 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/arrayvec/0.7.8) |
+| autocfg | 1.5.1 | Apache-2.0 OR MIT | [źródło](https://crates.io/crates/autocfg/1.5.1) |
+| bitflags | 2.13.2 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/bitflags/2.13.2) |
+| bytemuck | 1.25.2 | Zlib OR Apache-2.0 OR MIT | [źródło](https://crates.io/crates/bytemuck/1.25.2) |
+| crc32fast | 1.5.2 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/crc32fast/1.5.2) |
+| data-url | 0.3.2 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/data-url/0.3.2) |
+| embed-resource | 3.0.11 | MIT | [źródło](https://crates.io/crates/embed-resource/3.0.11) |
+| euclid | 0.22.14 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/euclid/0.22.14) |
+| fdeflate | 0.3.7 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/fdeflate/0.3.7) |
+| flate2 | 1.1.10 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/flate2/1.1.10) |
+| float-cmp | 0.9.0 | MIT | [źródło](https://crates.io/crates/float-cmp/0.9.0) |
+| imagesize | 0.15.0 | MIT | [źródło](https://crates.io/crates/imagesize/0.15.0) |
+| kurbo | 0.13.1 | Apache-2.0 OR MIT | [źródło](https://crates.io/crates/kurbo/0.13.1) |
+| log | 0.4.34 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/log/0.4.34) |
+| miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 | [źródło](https://crates.io/crates/miniz_oxide/0.8.9) |
+| miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 | [źródło](https://crates.io/crates/miniz_oxide/0.9.1) |
+| num-traits | 0.2.19 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/num-traits/0.2.19) |
+| pico-args | 0.5.0 | MIT | [źródło](https://crates.io/crates/pico-args/0.5.0) |
+| png | 0.18.1 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/png/0.18.1) |
+| polycool | 0.4.0 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/polycool/0.4.0) |
+| resvg | 0.48.1 | Apache-2.0 OR MIT | [źródło](https://crates.io/crates/resvg/0.48.1) |
+| rgb | 0.8.53 | MIT | [źródło](https://crates.io/crates/rgb/0.8.53) |
+| roxmltree | 0.21.1 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/roxmltree/0.21.1) |
+| simd-adler32 | 0.3.10 | MIT | [źródło](https://crates.io/crates/simd-adler32/0.3.10) |
+| simplecss | 0.2.2 | Apache-2.0 OR MIT | [źródło](https://crates.io/crates/simplecss/0.2.2) |
+| siphasher | 1.0.4 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/siphasher/1.0.4) |
+| smallvec | 1.16.2 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/smallvec/1.16.2) |
+| strict-num | 0.1.1 | MIT | [źródło](https://crates.io/crates/strict-num/0.1.1) |
+| svgtypes | 0.16.1 | Apache-2.0 OR MIT | [źródło](https://crates.io/crates/svgtypes/0.16.1) |
+| tiny-skia | 0.12.0 | BSD-3-Clause | [źródło](https://crates.io/crates/tiny-skia/0.12.0) |
+| tiny-skia-path | 0.12.0 | BSD-3-Clause | [źródło](https://crates.io/crates/tiny-skia-path/0.12.0) |
+| usvg | 0.48.1 | Apache-2.0 OR MIT | [źródło](https://crates.io/crates/usvg/0.48.1) |
+| zlib-rs | 0.6.8 | Zlib | [źródło](https://crates.io/crates/zlib-rs/0.6.8) |

@@ -6,6 +6,7 @@ fn main() {
         format!("APP_VERSION={numeric_version}"),
         format!("APP_VERSION_STRING=\"{version}\""),
     ];
+    println!("cargo:rerun-if-changed=resources/ciemnia.ico");
     println!("cargo:rerun-if-changed=resources/ciemnia.rc");
     println!("cargo:rerun-if-changed=resources/ciemnia.manifest");
     embed_resource::compile("resources/ciemnia.rc", macros)
