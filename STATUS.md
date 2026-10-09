@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.1.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
-Bieżący etap: P3 — mock-phone (nierozpoczęty)
+Bieżący etap: P3 — mock-phone (w toku)
 
 ## Kategorie
 A ✅ · P ⏳ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,7 +20,9 @@ A ✅ · P ⏳ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - P3 → P4
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- Gotowe: parser siedmiu poleceń, TLS 1.3 z przypiętym SHA-256, hello i ograniczony HTTP/1.1; 6 testów.
+- Zostało: wykonanie poleceń, trwała paczka, przerwanie/wznowienie i testy HTTPS/CLI.
+- Stan narzędzia ma trafiać do ignorowanego local/; nie wypisywać tokenów parowania.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista A: odbierz prywatne repozytorium na GitHubie i zielone CI; wydanie v0.1.0 zawiera klisza.apk oraz ciemnia.exe.

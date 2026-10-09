@@ -208,3 +208,5 @@ Wersje bezpośrednie przypięto w Cargo.toml, przechodnie w Cargo.lock (D-122).
 | tokio-rustls | 0.26.6 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/tokio-rustls/0.26.6) |
 | windows-link | 0.2.1 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/windows-link/0.2.1) |
 | windows-sys | 0.61.2 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/windows-sys/0.61.2) |
+
+Od P3 narzędzie mock-phone używa także powyższych bibliotek base64, ring, rustls, serde, serde_json, time i httparse w tych samych przypiętych wersjach i na tych samych licencjach.
