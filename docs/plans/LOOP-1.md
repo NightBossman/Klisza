@@ -149,6 +149,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 - **P3 · `mock-phone`** ze wszystkimi poleceniami z PR-TEST-1.
   Wynik (2026-10-09): mock-phone obsługuje wszystkie polecenia PR-TEST-1, TLS 1.3 z przypiętym certyfikatem i hello na początku połączenia, trwały manifest paczki oraz przerwanie i wznowienie od offset magazynu (D-124). Przeszły 22 testy P3, w tym rzeczywiste procesy CLI przeciw serwerowi P2, restart serwera, wielokawałkowy transfer, 409, deduplikacja, błędy i ochrona tokenów; pełne 96 testów Rust, build release workspace, fmt/clippy, repo-guard, generatory i 9 kontroli PE również przeszły. Pełny magazyn na dysku pozostaje w R1–R3, a wspólny zestaw zgodności w P5.
 - **P4 · `mock-ciemnia`** z przełącznikami błędów z PR-TEST-2.
+  Wynik (2026-10-09): mock-ciemnia uruchamia serwer rdzenia bez UI Windows z wszystkimi przełącznikami PR-TEST-2, parowaniem i sterowaniem przez stdin; awarie transportu są izolowane funkcją Cargo test-faults (D-125). Przeszło 21 testów P4 i pełne 117 testów Rust, release workspace, fmt/clippy, repo-guard, generatory oraz 9 kontroli PE. Magazyn jest symulowany w pamięci (64 MiB), a certyfikat i urządzenie trwałe; pełny zapis, strażnik formatów i restart danych pozostają w R1–R3/P5.
 - **P5 · Zestaw testów zgodności** dla wszystkich scenariuszy z PR-TEST-3, uruchamiany w CI.
   - Scenariusze zależne od pełnego zapisu mogą być oznaczone jako oczekujące do końca R. Pozostałe przechodzą.
 
