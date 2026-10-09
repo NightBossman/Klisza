@@ -480,7 +480,9 @@ version = "0.1.0"
 dependencies = [
  "base64",
  "ciemnia-core",
+ "httparse",
  "ring",
+ "rustls",
  "serde",
  "serde_json",
  "time",

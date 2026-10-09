@@ -20,11 +20,10 @@ A ✅ · P ⏳ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - P4 → P5
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- P4 krok 1: CLI wszystkich przełączników, cykl życia stdin i trwała testowa tożsamość TLS (D-125).
-- Punkty awarii fail/slow/drop-after są izolowane funkcją Cargo test-faults; parowanie nie wypisuje tokenów.
-- 4 testy parsera/tożsamości przeszły; release mock-ciemnia i rdzeń bez funkcji testowej sprawdzone.
-- Pozostało: symulowany Storage (na razie E-C3), testy HTTPS/CLI przełączników, README i pełne kontrole.
-- Magazyn w pamięci ma być ograniczony do 64 MiB; pełny zapis i restart danych należą do R1–R3.
+- P4 kroki 1–2: CLI, tożsamość TLS, wszystkie awarie, ograniczony magazyn testowy i README (D-125).
+- 21 testów narzędzia: HTTPS i klient mock-phone, dokładne zerwanie/wznowienie, skrót, miejsce i granice.
+- Potwierdzenia są symulowane w pamięci; restart zachowuje certyfikat/urządzenie, a dane resetuje.
+- Pozostało: pełny zestaw Rust, release workspace, fmt/clippy, repo-guard, generatory, PE, wynik i push.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista A: odbierz prywatne repozytorium na GitHubie i zielone CI; wydanie v0.1.0 zawiera klisza.apk oraz ciemnia.exe.

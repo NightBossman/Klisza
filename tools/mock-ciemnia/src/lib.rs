@@ -1,5 +1,6 @@
 pub mod cli;
 pub mod secrets;
+pub mod storage;
 
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use ciemnia_core::server::*;
@@ -39,7 +40,10 @@ impl MockServer {
             Box::new(secrets::LocalSecrets::open(
                 options.directory.join("secrets.json"),
             )?),
-            Box::new(UnavailableStorage),
+            Box::new(storage::MemoryStorage::new(
+                options.free_bytes,
+                options.wrong_hash,
+            )),
             Arc::new(Events(options.directory.join("pairing.json"))),
         )?;
         let mock = Self { server, options };

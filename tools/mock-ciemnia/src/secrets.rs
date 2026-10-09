@@ -34,8 +34,14 @@ impl LocalSecrets {
                 if bytes.len() > 1024 * 1024 {
                     return Err(io::Error::other("test state exceeds limit"));
                 }
-                serde_json::from_slice(&bytes)
-                    .map_err(|_| io::Error::other("invalid test state"))?
+                let data: Data = serde_json::from_slice(&bytes)
+                    .map_err(|_| io::Error::other("invalid test state"))?;
+                if data.identity.as_ref().is_none_or(|identity| {
+                    identity.key.is_empty() || identity.certificate.is_empty()
+                }) {
+                    return Err(io::Error::other("invalid test identity"));
+                }
+                data
             }
             Err(e) if e.kind() == io::ErrorKind::NotFound => Data::default(),
             Err(e) => return Err(e),

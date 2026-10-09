@@ -98,5 +98,9 @@ fn test_identity_survives_restart_and_corruption_never_regenerates() {
     std::fs::write(&path, b"corrupted").unwrap();
     assert!(LocalSecrets::open(path.clone()).is_err());
     assert_eq!(std::fs::read(&path).unwrap(), b"corrupted");
+    std::fs::write(&path, b"{}").unwrap();
+    assert!(LocalSecrets::open(path.clone()).is_err());
+    std::fs::write(&path, vec![b' '; 1024 * 1024 + 1]).unwrap();
+    assert!(LocalSecrets::open(path).is_err());
     std::fs::remove_dir_all(directory).unwrap();
 }
