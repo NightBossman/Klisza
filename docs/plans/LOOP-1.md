@@ -122,6 +122,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
     - `lucide-gen` przypina wersję Lucide (SVG i LICENSE w `assets/lucide/`) i generuje `ImageVector` dla ikon z DS-IKONY-3 oraz znaku Ciemni;
     - `icon-gen` generuje `.ico` Ciemni i zasobnika (DS-GRAFIKA-1).
   - Gotowe, gdy CI wykrywa ręczną zmianę pliku generowanego.
+  Wynik (2026-10-09): Generatory Lucide 1.50.0 i resvg/usvg 0.48.1 utworzyły 47 ikon Compose z wariantami obrysów i wypełnień, 11 ICO oraz 2 PNG; Ciemnia ma osadzoną ikonę, a APK licencje ISC/Feather MIT (D-120). Przeszły pełne buildy i kontrole Android/Rust, 34 testy Rust (11 generatorów), 4 testy JVM, 9 kontroli CLI z 5 próbami negatywnymi oraz porównanie 7 klatek ikony w PE; [CI](https://github.com/NightBossman/Klisza/actions/runs/37869248303) potwierdziło zgodność generatorów na Windows i Linuksie. Kategorię A zamknięto [wydaniem v0.1.0](https://github.com/NightBossman/Klisza/releases/tag/v0.1.0): pobrany APK ma poprawny podpis zgodny z lokalnym, a ciemnia.exe zajmuje 225 792 B; testy telefonu z A2 nadal czekają na odblokowanie MIUI.
 
 **Lista kontrolna właściciela (A):**
 - [ ] Repozytorium jest na GitHubie, prywatne, a CI jest zielone.

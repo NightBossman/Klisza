@@ -1,12 +1,13 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.1.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
-Bieżący etap: A6 — Generatory (w toku)
+Bieżący etap: P1 — Kontrakt w kodzie (nierozpoczęty)
 
 ## Kategorie
-A ⏳ · P ⏳ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
+A ✅ · P ⏳ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
 
 ## Ostatnie etapy (najwyżej 8, najnowsze na górze)
+- A6 (2026-10-09): przypięte 46 SVG Lucide i znak Ciemni → Compose; 11 ICO i 2 PNG; kontrola zmian generatorów w CI; Fundament wydany jako v0.1.0 (D-120).
 - A5 (2026-10-08): zielone CI Android/Windows/Linux; podpisana para w próbnym wydaniu odebrana i usunięta wraz z tagiem; 22 testy reguł wydań (D-119).
 - A4 (2026-10-08): repo-guard i hook indeksu Gita; 23 testy przeszły, w tym 5 rzeczywistych blokad commitów; release/test/fmt/clippy i strażnik bez błędów.
 - A3 (2026-10-08): workspace Rust, manifest i wersja Ciemni, statyczne CRT, szkielety narzędzi; 16 kontroli i 3 próby negatywne przeszły.
@@ -14,31 +15,25 @@ A ⏳ · P ⏳ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - A1 (2026-10-07): dokumenty, README, historia main, hook i prywatne repozytorium GitHub; 4 kontrole hooka przeszły.
 
 ## Następne
-- A6 → P1
+- P1 → P2
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- Generatory Lucide i ICO/PNG działają; 11 testów oraz kompilacja modułu Compose przeszły (D-120).
-- Ciemnia ma osadzoną ikonę; źródła Lucide i licencje są przypięte, wyniki generowane są w repo.
-- CI sprawdza generatory na Windows/Linux; 9 kontroli CLI (5 negatywnych), 3 testy Compose i kontrola 7 klatek PE przeszły.
-- Wersja 0.1.0/kod 100 gotowa: pełne buildy/testy Android/Rust, lint/fmt/clippy i repo-guard przeszły.
-- Zostało: git push, tag v0.1.0, odbiór zdalnego CI/wydania i zamknięcie kategorii A.
+- brak
 
 ## Zadania właściciela (najwyżej 5)
-- Skopiuj keystore i hasła z %USERPROFILE%\.klisza\ do menedżera haseł; klucz jest stały, nigdy go nie generować ponownie.
+- Lista A: odbierz prywatne repozytorium na GitHubie i zielone CI; wydanie v0.1.0 zawiera klisza.apk oraz ciemnia.exe.
+- Lista A: skopiuj keystore i hasła z %USERPROFILE%\.klisza\ do menedżera haseł; klucz jest stały, nigdy go nie generować ponownie.
 - Włącz „Instaluj przez USB” i „Debugowanie USB (ustawienia zabezpieczeń)” w MIUI; zaakceptuj instalację, jeśli pojawi się pytanie.
 
 ## Pomiary (najwyżej 6 linii)
-- A5: CI 37775021376 i Release 37775092682 zielone; 23 testy Rust i 22 testy wydań na obu systemach, 9 kontroli PE; Android build/test/lint i podpis poprawne.
-- Próba A5: klisza.apk 1 275 925 B, stały certyfikat zgodny z lokalnym; ciemnia.exe 203 264 B / limit 10 000 000 B. Wydanie i tag v0.0.1-test usunięte.
-- A4: 13 testów reguł i 10 integracyjnych; hook blokuje 4 linie komentarza w kt/kts/rs, 61 linii STATUS.md i jks; w A5 dane testu uodporniono na checkout CRLF.
-- A3: 16 kontroli i 3 próby negatywne; ciemnia.exe x64/GUI, start 0, statyczne CRT; rdzeń i narzędzia kompilują się dla Linuksa.
-- A2: buildy debug/release/testowe, test JVM i lint przeszły; font i profile bibliotek w APK; cztery GitHub Secrets zapisane i użyte w A5.
-- POCO X3 Pro: INSTALL_FAILED_USER_RESTRICTED; 3 testy urządzenia, pomiar startu i własny profil czekają na USB.
+- A6: 34 testy Rust (11 generatorów) i 4 testy JVM; pełne buildy Android/Rust, lint/fmt/clippy, repo-guard oraz oba --check przeszły.
+- A6: 9 kontroli CLI, w tym 5 odrzuconych zmian/braków; 7 klatek ikony identycznych w ICO i PE; 9 kontroli Rust/PE i 22 reguł wydań przeszły.
+- CI 37869248303 i Release 37869251077 zielone: generatory zgodne bajtowo na Windows/Linux, podpisany APK, komplet plików w pre-release v0.1.0.
+- Wydanie 0.1.0: APK 1 277 569 B, versionCode 100, podpis zgodny z lokalnym; ciemnia.exe 225 792 B / limit 10 000 000 B, ikona PE sprawdzona także w pobranym pliku.
+- A2: APK zawiera profile bibliotek; własny profil, 3 testy urządzenia i pomiar startu czekają na odblokowanie USB w MIUI.
 
 ## Znane odstępstwa od planu (najwyżej 8)
-- D-119: próbny tag A5 używał wersji aplikacji 0.0.0 i istniejącej sekcji „Nieopublikowane”; bez przedwczesnego changeloga i zmiany wersji. Próba uprzątnięta.
-- D-116: ikona .ico będzie osadzona przez generator w A6; manifest i zasób wersji są już w pliku Ciemni.
-- D-115: szkielet 0.0.0 ma versionCode 1, bo Android odrzuca 0; od 0.1.0 wraca wzór D-008.
+- D-120: Lucide 1.50.0 używa fingerprint-pattern zamiast fingerprint i trash zamiast trash-2; API Kotlin zachowuje nazwy z DESIGN.
 - D-114: wariant benchmark jest nazwany benchmarkRelease zgodnie z wtyczką; polecenie z planu działa przez alias.
 - D-022: kontrole telefonu z A2 należy ponowić po odblokowaniu instalacji w MIUI; przygotowano testy i generator profilu.
 
