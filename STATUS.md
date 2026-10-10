@@ -20,9 +20,10 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R5 · część 1/3: konfiguracja, zapis atomowy, DPAPI, wartości domyślne, folder Obrazy i ostrzeżenie o OneDrive.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- R5 część 1/3: konfiguracja TOML, wartości domyślne, walidacja, zapis atomowy i odzyskiwanie do .bak są gotowe (D-138).
-- 9 testów konfiguracji przeszło; rdzeń pozostaje przenośny. Domyślny folder Obrazy jest parametrem adaptera.
-- Zostały: SecretStore z DPAPI, systemowe foldery, wykrywanie OneDrive, testy i mapa CI-DANE; UI powiadomień w R6.
+- R5 część 1/3: konfiguracja TOML, zapis atomowy i odzyskiwanie .bak gotowe (D-138).
+- SecretFiles/DPAPI, trwałe urządzenie, atomowa para klucz–certyfikat, znane foldery i OneDrive gotowe (D-139/D-140).
+- 9 testów konfiguracji, 7 sekretów i 6 nowych natywnych kontroli Windows przeszło; bez dostępu do danych właściciela.
+- Zostały: pełny zestaw Rust, kontrola release i mapa CI-DANE. Powiadomienia i złożenie procesu w R5–R7.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista A: odbierz prywatne repozytorium na GitHubie, zielone CI i najnowsze wydanie v0.2.0 z klisza.apk oraz ciemnia.exe.

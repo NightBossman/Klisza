@@ -155,6 +155,9 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Lista dozwolonych typów | `ALLOWED_TYPES` | Jedyne formaty, które Ciemnia przyjmuje. |
 | Dziennik odbiorów | `receipt_log` | Skróty i ścieżki odebranych plików, do deduplikacji i sprawdzania obecności. |
 | Uruchamiaj razem z Windowsem | `autostart` | Wpis w kluczu autostartu bieżącego użytkownika. |
+| Konfiguracja Ciemni | `Config`, `ConfigStore` | Ustawienia PC zapisane atomowo w `config.toml`. (R5) |
+| Tryb powiadomień | `NotificationMode` (`All`, `CompletionOnly`, `Off`) | Wszystkie / Tylko zakończenie / Wyłączone. (R5) |
+| Magazyn sekretów | `SecretFiles`, `SecretProtection` | Trwały certyfikat, chroniony klucz i skrót tokenu urządzenia; ochrona Windows przez DPAPI. (R5) |
 
 ## Stałe etykiety UI
 
