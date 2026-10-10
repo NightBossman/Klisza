@@ -20,6 +20,8 @@ DiskStorage w ciemnia-core realizuje zapis na rzeczywistym systemie plików. Win
 
 Kontrole dodatkowe: anulowanie, niezmienność zgłoszenia pod fileId, błędne identyfikatory, przerwany koniec dziennika, uszkodzona pełna linia, sprzątanie po zapisanym odbiorze, odzyskanie osieroconego prefiksu, ponowienie kopii bez skrócenia źródła twardego dowiązania.
 
+Weryfikacja końcowa 2026-10-10 na Windows: 175 testów workspace przeszło, w tym 26 nowych R2; 1 istniejący scenariusz czeka na R3. Build release workspace, fmt/clippy, repo-guard, oba generatory oraz kontrole PE, zasobów ikon i rozmiaru przeszły. Test symlink jest przeznaczony dla linuksowego CI; lokalnie wykonano zamiast niego dodatkowe mapowania błędów Windows.
+
 Polecenia testów etapu:
 
 ```text

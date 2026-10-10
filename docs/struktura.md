@@ -308,3 +308,11 @@ Mapa wszystkich scenariuszy PR-TEST-3, polecenie i warunki odblokowania testu re
 `ciemnia-core::file_guard` zawiera ALLOWED_TYPES, FileGuard, SignatureGuard i oczyszczanie nazw plików/albumów. Nazwy przechodzą NFC, ograniczenie do ostatniego segmentu, usunięcie sterowania i niedozwolonych znaków oraz obsługę nazw zarezerwowanych i limitów. FileGuard sprawdza rozszerzenie/MIME przed Storage; SignatureGuard otrzymuje bajty przy zapisie i musi zakończyć się sukcesem przed potwierdzeniem. Odtworzenie po restarcie wymaga ponownego przepuszczenia istniejącego prefiksu .part przez parser w R2.
 
 Parser nie buforuje całego nagłówka ani pliku. ftyp obsługuje marki główne i zgodne w granicach boxu, a EBML rozróżnia DocType matroska/webm. Serwer emituje osobne zdarzenie podwójnego rozszerzenia, bez surowych nazw. MemoryStorage używa tego API także dla ścieżek i nie dopuszcza obejścia typu przez deduplikację/kopię; pozostaje magazynem w pamięci. Decyzje D-127/D-128 i [mapa CI-STRAZ](TESTY-STRAZNIKA.md) opisują testy oraz dalszy zakres R2–R3.
+
+## Zapis na dysku od R2
+
+`ciemnia-core::storage` udostępnia DiskStorage, AlbumFolders, DiskOps i DuplicateStrategy. WindowsDisk jest w `desktop/ciemnia/src/disk.rs`; wywołuje Win32 bez dodawania zależności rdzenia. Pliki .part i metadane leżą w ukrytym .ciemnia/tmp w folderze zapisu. Katalog danych otrzymuje albums.json, batches.json, storage-roots.json i receipts.jsonl; adapter konfiguracji wskaże docelowy katalog w R5.
+
+Deklaracja zapamiętuje folder docelowy; zmiana ustawień nie przenosi rozpoczętych plików. Po restarcie odtwarzamy skrót i strażnika z prefiksu. Zatwierdzenie zapisuje zamiar przed przeniesieniem, wymusza dane na nośniku, rozwiązuje konflikt bez nadpisywania, ustawia daty i utrwala odbiór. Kopie oraz twarde dowiązania korzystają z tej samej ścieżki. Opis kompromisów jest w D-129–D-131, a mapa testów w [TESTY-ZAPISU.md](TESTY-ZAPISU.md).
+
+R2 udostępnia trwały magazyn i testy z mock-phone/HTTPS; zwykły mock-ciemnia nadal celowo symuluje awarie w pamięci. R3 wprowadzi indeks odbiorów, query/presence, rename i podłączy pełny zestaw zgodności. Uruchomienie serwera w aplikacji Windows pozostaje w kolejnych etapach R.
