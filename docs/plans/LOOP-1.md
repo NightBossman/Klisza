@@ -171,6 +171,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
   - **Części** (jedna sesja na część):
     1. ogłaszanie i wycofywanie mDNS, nasłuch tylko przy spełnionych warunkach (CI-SERWER-2), wybór portu i stan błędu.
     2. reakcja na wybudzenie i zmianę adresów sieciowych bez odpytywania (CI-ZYCIE-7).
+  Wynik (2026-10-10): Część 1/2 ukończona: mDNS ogłasza rzeczywisty port, nazwę komputera i TXT na aktywnych prywatnych IPv4, wycofuje usługę pakietem TTL 0 oraz kończy wątek; nasłuch zależy od odbierania i urządzenia/parowania, a błąd portu lub mDNS pozostaje dostępny dla UI bez ponawiania przy odczycie stanu (D-134/D-135; mapa docs/TESTY-WYKRYWANIA.md). Wszystkie 199 testów Rust przeszło bez pominięć, w tym rzeczywisty multicast, 31 testów serwera i natywna nazwa Windows; release workspace, fmt/clippy, repo-guard, generatory i kontrole PE/ikon/rozmiaru przeszły. Okresowe sprawdzanie adresów jest wyłączone; zdarzenia Windows pozostają w części 2/2, a ikona i powiadomienia w R5/R6.
 - **R5 · Zasobnik i dane** (CI-ZASOBNIK-1 do CI-ZASOBNIK-6, CI-DANE-1 do CI-DANE-5, DS-GRAFIKA-2).
   - **Części** (jedna sesja na część):
     1. konfiguracja i dane: pliki, zapis atomowy, DPAPI, wartości domyślne, folder Obrazy i ostrzeżenie o OneDrive.

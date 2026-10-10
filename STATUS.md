@@ -1,12 +1,13 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.2.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
-Bieżący etap: R4 · część 1/2 — ogłaszanie i nasłuch (w toku)
+Bieżący etap: R4 · część 2/2 — zdarzenia wybudzenia i sieci (nierozpoczęty)
 
 ## Kategorie
 A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
 
 ## Ostatnie etapy (najwyżej 8, najnowsze na górze)
+- R4 · część 1/2 (2026-10-10): mDNS/TTL 0 i prywatne IPv4, warunki nasłuchu, rzeczywisty port i trwały stan błędu; 199 testów Rust bez pominięć (D-134/D-135).
 - R3 (2026-10-10): indeks JSONL, query/presence i trwałe rename; 186 testów Rust bez pominięć, wszystkie 14 scenariuszy PR-TEST-3 na DiskStorage (D-132/D-133).
 - R2 (2026-10-10): trwały zapis i wznowienie, 4 układy, mapa albumów, atomowe zatwierdzanie, kopie/dowiązania i daty Windows; 175 testów Rust przeszło, 1 czeka na R3 (D-129–D-131).
 - R1 (2026-10-10): strażnik 14 typów, przyrostowe sygnatury ftyp/EBML, NFC i bezpieczne nazwy; E-F3 przez HTTPS, osobne zdarzenia nazw; 149 testów Rust przeszło, 1 czeka na R2–R3 (D-127/D-128).
@@ -14,15 +15,15 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - P4 (2026-10-09): mock-ciemnia bez UI, wszystkie awarie PR-TEST-2, symulowany magazyn i trwała tożsamość; 21 testów (D-125).
 - P3 (2026-10-09): wszystkie polecenia mock-phone, przypięty TLS, trwała paczka, przerwanie i wznowienie; 22 testy parsera/CLI/HTTPS (D-124).
 - P2 (2026-10-09): serwer TLS 1.3, stały certyfikat P-256, parowanie i autoryzacja, diagnostyka, końcówki Storage, jeden wątek i kanały UI (D-122/D-123).
-- P1 (2026-10-09): typy JSON i wersja protokołu, 23 błędy z klasami/HTTP/radami; testy 22 przykładów i katalogu bezpośrednio z PROTOCOL.md (D-121).
 
 ## Następne
-- R4 · część 1/2: mDNS, warunki nasłuchu, port i stan błędu; następnie część 2/2 oraz R5.
+- R4 · część 2/2: zdarzenia wybudzenia i zmiany interfejsów Windows, odświeżenie adresów i ogłoszenia; następnie R5 · część 1/3.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- R4 część 1/2: mDNS oraz cykl nasłuchu gotowe; błędy trwałe w snapshot/kanałach, nazwa z Windows, połączenia zamykane w 2 s (D-134/D-135).
-- Zostało: pełny zestaw Rust, release i kontrole PE/ikon/rozmiaru, mapa wymagań i zamknięcie części 1/2.
-- 31 testów serwera z test-faults, 2 nowe testy mDNS i test nazwy Windows przechodzą. Zdarzenia Windows dopiero w części 2/2.
+- R4 część 1/2 ukończona i sprawdzona; mapa docs/TESTY-WYKRYWANIA.md, D-134/D-135.
+- Część 2/2: podłącz WM_POWERBROADCAST i NotifyIpInterfaceChange bez odpytywania, odśwież prywatne IPv4 i ogłoszenie, ponów błędny nasłuch.
+- MdnsDiscovery ma wyłączony okresowy IP check; spawn_with_discovery podłącza adapter, spawn w narzędziach pozostaje bez mDNS.
+- Składanie konfiguracji, zasobnika, powiadomień i procesu pozostaje w R5–R7; obecna binarka nie uruchamia jeszcze serwera.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista A: odbierz prywatne repozytorium na GitHubie, zielone CI i najnowsze wydanie v0.2.0 z klisza.apk oraz ciemnia.exe.
@@ -30,10 +31,10 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - Włącz „Instaluj przez USB” i „Debugowanie USB (ustawienia zabezpieczeń)” w MIUI; zaakceptuj instalację, jeśli pojawi się pytanie.
 
 ## Pomiary (najwyżej 6 linii)
+- R4 część 1/2: 199 testów Rust przeszło, 0 pominiętych; release workspace, fmt/clippy, repo-guard, generatory i kontrole PE/ikon/rozmiaru przeszły; Ciemnia 225792 bajty.
+- R4 część 1/2: rzeczywisty multicast/SRV/TXT i TTL 0 na loopback, 31 testów serwera oraz nazwa Windows; zamknięcie bezczynnego TLS po 2 s; mapa docs/TESTY-WYKRYWANIA.md.
 - R3: 186 testów Rust przeszło, 0 pominiętych; 21 testów zgodności na DiskStorage; release workspace, fmt/clippy, repo-guard, generatory i kontrole PE/ikon/rozmiaru przeszły; Ciemnia 225792 bajty.
 - R3: indeks 100 000 odbiorów zajmuje 4 000 000 bajtów; 8 granic awarii rename, wznowienie i native MoveFileExW sprawdzone; mapa docs/TESTY-ODBIOROW.md; pełna pamięć procesu w R8.
-- R2: 175 testów Rust przeszło (26 nowych), 1 scenariusz query/presence czeka na R3; release workspace, fmt/clippy, repo-guard, generatory i kontrole PE/ikon przeszły; Ciemnia 225792 bajty.
-- R2: mock-phone/HTTPS wznowił z 73 bajtów po restarcie magazynu; kopia i deduplikacja na dysku, awarie przed/po przeniesieniu i oba czasy Windows sprawdzone; mapa docs/TESTY-ZAPISU.md.
 - P5: oba APK 0.2.0, 4 testy JVM, granice modułów i lint przeszły; podpis release zweryfikowany, versionCode 200; Ciemnia 225792 bajty.
 - A2: profil, 3 testy urządzenia i pomiar startu czekają na odblokowanie USB w MIUI; nie dotyczy to P5.
 

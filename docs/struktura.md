@@ -322,3 +322,9 @@ R2 udostępnia trwały magazyn i testy z mock-phone/HTTPS; zwykły mock-ciemnia 
 DiskStorage trzyma jedynie binarne skróty i pozycje odbiorów w uporządkowanej tablicy; szczegóły odczytuje na żądanie z receipts.jsonl. Query sprawdza istnienie i rozmiar, zachowując historię znikniętych plików. Rename zapisuje album-rename.json, przenosi folder i atomowo przepisuje dziennik, mapę albumów oraz metadane rozpoczętych plików; restart dokańcza zamiar przed obsługą magazynu.
 
 Wspólna Fixture w tools/mock-ciemnia/tests/conformance_support podłącza DiskStorage przez MockServer::start_with_storage. Wszystkie scenariusze PR-TEST-3 działają przez rzeczywisty TLS i zapis dyskowy, także po restarcie, bez pominięć. Decyzje D-132/D-133 i [mapa odbiorów](TESTY-ODBIOROW.md) opisują pamięć, obecność oraz granice awarii. Pełny pomiar zasobów procesu należy do R8 po integracji Windows.
+
+## Wykrywanie i nasłuch od R4
+
+`ciemnia-core::discovery` udostępnia Discovery, MdnsDiscovery, NoDiscovery i Advertisement. Serwer używa spawn_with_discovery, a Windows dostarcza nazwę komputera przez ciemnia::discovery::server_config. Ogłoszenie zawiera port rzeczywiście otwartego gniazda; powstaje tylko przy odbieraniu i sparowanym urządzeniu lub otwartym parowaniu. Wycofanie wysyła TTL 0 i kończy wątek mDNS. Biblioteka ma wyłączone okresowe sprawdzanie adresów; zdarzenia Windows należą do R4 · części 2/2.
+
+ServerSnapshot.failure oraz ServerEvent::ListenerFailed rozróżniają brak portu i awarię mDNS, zachowując kontroler dostępny po błędzie. Odczyt stanu nie ponawia nasłuchu. Włączenie odbierania lub otwarcie parowania ponawia próbę. Port zamyka się przed oczekiwaniem na wycofanie; istniejące sockety kończą się najpóźniej po 2 s, z zachowaniem E-C1 trwającego transferu. Ikona, powiadomienia i złożenie aplikacji Windows pozostają w R5–R7. [Mapa testów wykrywania](TESTY-WYKRYWANIA.md) opisuje także te granice.
