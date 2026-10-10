@@ -27,6 +27,12 @@ fn version_four_clicks_distinguish_mouse_keyboard_and_double_click() {
     click(0x0400);
     unsafe { SendMessageW(window, 0x0113, 1, 0) };
     assert_eq!(tray.take_interaction(), Some(TrayInteraction::Menu));
+    click(0x0203);
+    tray.take_interaction();
+    tray.context.suppress_select = Some(Instant::now() - Duration::from_secs(1));
+    click(0x0400);
+    unsafe { SendMessageW(window, 0x0113, 1, 0) };
+    assert_eq!(tray.take_interaction(), Some(TrayInteraction::Menu));
     unsafe { SendMessageW(window, WM_TRAY_CALLBACK, 0, (2 << 16) | 0x0401) };
     assert_eq!(tray.take_interaction(), None);
 }

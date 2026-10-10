@@ -71,6 +71,81 @@ fn response<T>(mut pending: PendingResponse<T>) -> T {
 }
 
 #[test]
+fn progress_recovers_thousands_of_receipts_without_retaining_completed_identifiers() {
+    let dir = Directory::new();
+    let events = Arc::new(Events::default());
+    let mut storage = dir.storage(events.clone());
+    let request = DeclareFileRequest {
+        file_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa".into(),
+        batch_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb".into(),
+        sha256: "12a2e0a5f3d8303ca88e469c07bc06215dd9ac610ec838c15c639f4c88e44dc2".into(),
+        size: 1024,
+        file_name: "demo.jpg".into(),
+        mime_type: "image/jpeg".into(),
+        mtime_ms: 1700000000000,
+        taken_local_date: "2026-10-10".into(),
+        album: Album {
+            album_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc".into(),
+            name: "Demo".into(),
+        },
+    };
+    let batch = OpenBatchRequest {
+        batch_id: request.batch_id.clone(),
+        item_count: 4100,
+        total_bytes: 4100 * 1024,
+    };
+    storage.open_batch(batch.clone()).unwrap();
+    storage.declare_file(request.clone()).unwrap();
+    storage.begin_chunk(&request.file_id, 0).unwrap();
+    storage
+        .write_chunk(&request.file_id, &media::jpeg_payload(1024))
+        .unwrap();
+    storage.commit_file(&request.file_id).unwrap();
+    drop(storage);
+    let path = dir.0.join("data/receipts.jsonl");
+    let first = fs::read_to_string(&path).unwrap();
+    let mut history = first.clone();
+    for index in 1..4097 {
+        history.push_str(
+            &first
+                .replace(
+                    &request.file_id,
+                    &format!("{index:08x}-aaaa-4aaa-8aaa-aaaaaaaaaaaa"),
+                )
+                .replace("\"via\":\"UPLOAD\"", "\"via\":\"DEDUP\""),
+        );
+    }
+    fs::write(path, history).unwrap();
+    let mut storage = dir.storage(events.clone());
+    storage.open_batch(batch).unwrap();
+    storage.declare_file(request.clone()).unwrap();
+    let mut next = request.clone();
+    next.file_id = "dddddddd-dddd-4ddd-8ddd-dddddddddddd".into();
+    assert!(matches!(
+        storage.declare_file(next.clone()).unwrap(),
+        DeclareFileResponse::AlreadyReceived { .. }
+    ));
+    storage.declare_file(next).unwrap();
+    let events = events.0.lock().unwrap();
+    assert!(events.iter().any(|event| matches!(
+        event,
+        ServerEvent::TransferProgress {
+            received: 4097,
+            total: 4100,
+            ..
+        }
+    )));
+    assert!(matches!(
+        events.last(),
+        Some(ServerEvent::TransferProgress {
+            received: 4098,
+            total: 4100,
+            ..
+        })
+    ));
+}
+
+#[test]
 fn live_settings_persist_restart_and_respect_listener_conditions() {
     let dir = Directory::new();
     let data = dir.data();

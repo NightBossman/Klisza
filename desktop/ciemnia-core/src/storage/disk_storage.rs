@@ -79,10 +79,19 @@ pub struct DiskStorage {
     albums: AlbumFolders,
     journal: Journal,
     batches: HashMap<String, OpenBatchRequest>,
+    batch_received: HashMap<String, u64>,
     files: HashMap<String, ActiveFile>,
 }
 
 impl DiskStorage {
+    pub fn batch_progress(&self, batch_id: &str) -> Option<(u64, u64)> {
+        self.batches.get(batch_id).map(|batch| {
+            (
+                self.batch_received.get(batch_id).copied().unwrap_or(0),
+                batch.item_count,
+            )
+        })
+    }
     pub fn set_max_file_bytes(&mut self, limit: u64) {
         self.max_file_bytes = limit;
     }
@@ -205,11 +214,22 @@ impl DiskStorage {
             albums: AlbumFolders::open(data_root)?,
             journal: Journal::open(data_root)?,
             batches,
+            batch_received: HashMap::new(),
             files: HashMap::new(),
         };
         storage.set_destination(&root, layout, strategy)?;
         storage.finish_rename()?;
         storage.recover()?;
+        storage.batch_received.clear();
+        storage.journal.find(|entry| {
+            if storage.batches.contains_key(&entry.request.batch_id) {
+                *storage
+                    .batch_received
+                    .entry(entry.request.batch_id.clone())
+                    .or_default() += 1;
+            }
+            false
+        })?;
         Ok(storage)
     }
 
@@ -433,13 +453,19 @@ impl DiskStorage {
             self.disk
                 .set_times(&target, file.metadata.request.mtime_ms)
                 .map_err(io_error)?;
-            self.journal.append(&Entry {
+            let appended = self.journal.append(&Entry {
                 receipt: receipt.clone(),
                 size: file.metadata.request.size,
                 album_id: file.metadata.request.album.album_id.clone(),
                 save_root: file.root.clone(),
                 request: file.metadata.request.clone(),
             })?;
+            if appended && self.batches.contains_key(&file.metadata.request.batch_id) {
+                *self
+                    .batch_received
+                    .entry(file.metadata.request.batch_id.clone())
+                    .or_default() += 1;
+            }
             remove_if_exists(&file.part())?;
             remove_if_exists(&file.sidecar())?;
             return Ok(receipt);
@@ -564,6 +590,7 @@ impl Storage for DiskStorage {
             &batches,
         )?;
         self.batches = batches;
+        self.batch_received.remove(batch_id);
         Ok(response)
     }
     fn declare_file(&mut self, request: DeclareFileRequest) -> StorageResult<DeclareFileResponse> {

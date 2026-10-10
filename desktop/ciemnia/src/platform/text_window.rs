@@ -73,7 +73,12 @@ impl TextWindow {
             thread: PhantomData,
         };
         let class = wide("EDIT");
-        let text = wide(&text.replace("\\n", "\n").replace('\n', "\r\n"));
+        let text = wide(
+            &text
+                .replace("\\n", "\n")
+                .replace("\r\n", "\n")
+                .replace('\n', "\r\n"),
+        );
         let mut rect = [0; 4];
         unsafe { GetClientRect(window, &mut rect) };
         let edit = unsafe {
@@ -170,9 +175,30 @@ unsafe extern "system" {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn GetWindowTextW(window: Handle, buffer: *mut u16, size: i32) -> i32;
+    }
     #[test]
     fn text_window_owns_and_destroys_native_controls() {
-        let window = TextWindow::new(0, "Test", "Synthetic licenses\nSecond line").unwrap();
+        let window =
+            TextWindow::new(0, "Test", "Synthetic licenses\r\nSecond line\nThird line").unwrap();
+        let mut buffer = [0u16; 128];
+        let length = unsafe {
+            GetWindowTextW(
+                window.context.edit.get(),
+                buffer.as_mut_ptr(),
+                buffer.len() as i32,
+            )
+        };
+        assert_eq!(
+            String::from_utf16(&buffer[..length as usize]).unwrap(),
+            "Synthetic licenses\r\nSecond line\r\nThird line"
+        );
+        assert_ne!(
+            unsafe { GetWindowLongPtrW(window.context.edit.get(), -16) } & 0x800,
+            0
+        );
         assert!(!window.context.edit.get().is_null());
         assert!(!window.is_closed());
         window.close();

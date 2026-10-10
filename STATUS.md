@@ -21,10 +21,10 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
 - R5 części 1/3 i 2/3 ukończone; część 3/3: model menu i natywne podmenu gotowe (D-144).
-- Wszystkie 23 akcje mają identyfikatory, wybory radiowe, stan i skracanie ścieżki; lewy/prawy klik, klawiatura oraz dwuklik mają obsługę Windows.
+- Zostały końcowe kontrole workspace/PE/generatorów, mapa testów i dokumenty ukończenia. QR/powiadomienia w R6, instalacja/logi w R7.
 - ManagedStorage łączy trwałe ustawienia, zmianę magazynu i postęp; PendingResponse i Configure nie blokują UI (D-145); 4 testy integracji i 38 testów serwera przeszło.
 - Runtime i main są złożone: natywny wybór folderu/autostart, akcje menu, HTTPS/mDNS/NetworkEvents oraz kanał postępu; pętla nie wybudza sama siebie (D-146).
-- Został końcowy przegląd i mapa testów; sprawdź ograniczenie 4096 identyfikatorów postępu dla dużych paczek. QR/powiadomienia w R6, instalacja/logi w R7.
+- D-147 usuwa limit ukończonych identyfikatorów: postęp odtwarza 4097 odbiorów i jest idempotentny; 5 testów magazynu, 29 natywnych, release/clippy/guard przeszły.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista A: odbierz prywatne repozytorium na GitHubie, zielone CI i najnowsze wydanie v0.2.0 z klisza.apk oraz ciemnia.exe.

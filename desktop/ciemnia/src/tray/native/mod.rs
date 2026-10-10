@@ -9,6 +9,7 @@ use std::{
     ptr,
     rc::Rc,
     sync::{Arc, Mutex, OnceLock},
+    time::{Duration, Instant},
 };
 use win32::*;
 
@@ -134,7 +135,7 @@ struct Context {
     last_error: Option<io::Error>,
     mailbox: Arc<Mutex<Mailbox>>,
     action: Option<TrayInteraction>,
-    suppress_select: bool,
+    suppress_select: Option<Instant>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -274,7 +275,7 @@ impl TrayIcon {
             last_error: None,
             mailbox: Arc::new(Mutex::new(Mailbox::default())),
             action: None,
-            suppress_select: false,
+            suppress_select: None,
         });
         // Explorer and theme broadcasts do not reach message-only windows.
         let window = unsafe {
@@ -378,18 +379,24 @@ unsafe extern "system" fn window_proc(
                 match notification {
                     0x0203 => {
                         unsafe { KillTimer(window, 1) };
-                        context.suppress_select = true;
+                        context.suppress_select = Some(
+                            Instant::now()
+                                + Duration::from_millis(u64::from(unsafe { GetDoubleClickTime() })),
+                        );
                         context.action = Some(TrayInteraction::OpenFolder);
                     }
-                    0x0400 if context.suppress_select => {
-                        context.suppress_select = false;
-                    }
+                    0x0400
+                        if context
+                            .suppress_select
+                            .take()
+                            .is_some_and(|deadline| Instant::now() < deadline) => {}
                     0x0400 => {
                         if unsafe { SetTimer(window, 1, GetDoubleClickTime(), None) } == 0 {
                             context.action = Some(TrayInteraction::Menu);
                         }
                     }
                     0x007b | 0x0401 => {
+                        context.suppress_select = None;
                         unsafe { KillTimer(window, 1) };
                         context.action = Some(TrayInteraction::Menu);
                     }

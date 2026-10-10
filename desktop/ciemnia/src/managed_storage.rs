@@ -5,16 +5,9 @@ use ciemnia_core::{
     server::*,
     storage::DiskStorage,
 };
-use std::{
-    collections::{HashMap, HashSet},
-    path::PathBuf,
-    sync::Arc,
-    time::Instant,
-};
+use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Instant};
 
 struct BatchProgress {
-    total: u64,
-    received: HashSet<String>,
     started: Instant,
     bytes: u64,
 }
@@ -82,22 +75,22 @@ impl ManagedStorage {
         }
         result
     }
-    fn progress(&mut self, file_id: &str, bytes: u64, received: bool) {
-        let Some(batch) = self
-            .files
-            .get(file_id)
-            .and_then(|id| self.batches.get_mut(id))
-        else {
+    fn progress(&mut self, batch_id: &str, bytes: u64) {
+        let Some(batch) = self.batches.get_mut(batch_id) else {
             return;
         };
         batch.bytes = batch.bytes.saturating_add(bytes);
-        if received {
-            batch.received.insert(file_id.into());
-        }
+        let Some((received, total)) = self
+            .disk
+            .as_ref()
+            .and_then(|disk| disk.batch_progress(batch_id))
+        else {
+            return;
+        };
         let millis = batch.started.elapsed().as_millis().max(1);
         self.events.emit(ServerEvent::TransferProgress {
-            received: (batch.received.len() as u64).min(batch.total),
-            total: batch.total,
+            received: received.min(total),
+            total,
             bytes_per_second: (u128::from(batch.bytes) * 1000 / millis).min(u128::from(u64::MAX))
                 as u64,
         });
@@ -160,11 +153,8 @@ impl Storage for ManagedStorage {
     }
     fn open_batch(&mut self, request: OpenBatchRequest) -> StorageResult<()> {
         let id = request.batch_id.clone();
-        let total = request.item_count;
         self.call(|disk| disk.open_batch(request))?;
         self.batches.entry(id).or_insert_with(|| BatchProgress {
-            total,
-            received: HashSet::new(),
             started: Instant::now(),
             bytes: 0,
         });
@@ -180,31 +170,32 @@ impl Storage for ManagedStorage {
     fn declare_file(&mut self, request: DeclareFileRequest) -> StorageResult<DeclareFileResponse> {
         let id = request.file_id.clone();
         let batch = request.batch_id.clone();
-        if !self.files.contains_key(&id) && self.files.len() >= 4096 {
-            return Err(ErrorCode::X1.into());
-        }
         let response = self.call(|disk| disk.declare_file(request))?;
-        self.files.insert(id.clone(), batch);
-        self.progress(
-            &id,
-            0,
-            !matches!(response, DeclareFileResponse::Upload { .. }),
-        );
+        if matches!(response, DeclareFileResponse::Upload { .. }) {
+            self.files.insert(id, batch.clone());
+        }
+        self.progress(&batch, 0);
         Ok(response)
     }
     fn begin_chunk(&mut self, id: &str, offset: u64) -> StorageResult<()> {
         self.call(|disk| disk.begin_chunk(id, offset))?;
-        self.progress(id, 0, false);
+        if let Some(batch) = self.files.get(id).cloned() {
+            self.progress(&batch, 0);
+        }
         Ok(())
     }
     fn write_chunk(&mut self, id: &str, bytes: &[u8]) -> StorageResult<u64> {
         let offset = self.call(|disk| disk.write_chunk(id, bytes))?;
-        self.progress(id, bytes.len() as u64, false);
+        if let Some(batch) = self.files.get(id).cloned() {
+            self.progress(&batch, bytes.len() as u64);
+        }
         Ok(offset)
     }
     fn commit_file(&mut self, id: &str) -> StorageResult<CommitFileResponse> {
         let response = self.call(|disk| disk.commit_file(id))?;
-        self.progress(id, 0, true);
+        if let Some(batch) = self.files.remove(id) {
+            self.progress(&batch, 0);
+        }
         Ok(response)
     }
     fn cancel_file(&mut self, id: &str) -> StorageResult<()> {

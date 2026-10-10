@@ -128,7 +128,7 @@ impl Journal {
         Ok(())
     }
 
-    pub fn append(&mut self, entry: &Entry) -> StorageResult<()> {
+    pub fn append(&mut self, entry: &Entry) -> StorageResult<bool> {
         let key = hash_key(&entry.receipt.sha256)?;
         let mut exists = false;
         self.for_hash(&entry.receipt.sha256, |e| {
@@ -136,7 +136,7 @@ impl Journal {
             Ok(())
         })?;
         if exists {
-            return Ok(());
+            return Ok(false);
         }
         let mut bytes = serde_json::to_vec(entry).map_err(|_| ErrorCode::C6)?;
         bytes.push(b'\n');
@@ -151,7 +151,7 @@ impl Journal {
         }
         let position = self.index.partition_point(|item| item <= &(key, length));
         self.index.insert(position, (key, length));
-        Ok(())
+        Ok(true)
     }
 }
 
