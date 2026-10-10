@@ -1,3 +1,5 @@
+#[path = "support/discovery.rs"]
+mod discovery_support;
 #[path = "support/network.rs"]
 mod network;
 mod support;
@@ -185,10 +187,10 @@ fn listener_closes_and_existing_connection_reports_pause_or_revocation() {
     assert_eq!(client.request("GET", "/v1/ping", &token, None).0, 200);
     fixture.server.set_receiving(false).unwrap();
     assert!(fixture.server.snapshot().unwrap().address.is_none());
-    assert!(TcpStream::connect(address).is_err());
     let (status, body) = client.request("GET", "/v1/ping", &token, None);
     assert_eq!(status, 503);
     assert_eq!(body["error"]["code"], "E-C1");
+    assert!(TcpStream::connect_timeout(&address, Duration::from_millis(200)).is_err());
     fixture.server.set_receiving(true).unwrap();
     let address = fixture.server.snapshot().unwrap().address.unwrap();
     let mut client = fixture.client(address);
@@ -638,8 +640,7 @@ fn malformed_payloads_wrong_media_type_and_device_header_are_rejected() {
     assert!(fixture.storage.0.lock().unwrap().calls.is_empty());
 }
 
-#[test]
-fn listener_skips_busy_port_and_reports_exhausted_port_range() {
+fn reserve_ports() -> Vec<std::net::TcpListener> {
     use std::net::TcpListener;
     let mut reserved = Vec::new();
     for _ in 0..20 {
@@ -661,6 +662,12 @@ fn listener_skips_busy_port_and_reports_exhausted_port_range() {
         }
     }
     assert_eq!(reserved.len(), 20);
+    reserved
+}
+
+#[test]
+fn listener_skips_busy_port_and_reports_exhausted_port_range() {
+    let mut reserved = reserve_ports();
     let port = reserved[0].local_addr().unwrap().port();
     let (sender, events) = mpsc::channel();
     let config = ServerConfig {
@@ -668,19 +675,316 @@ fn listener_skips_busy_port_and_reports_exhausted_port_range() {
         preferred_port: port,
         ..Default::default()
     };
-    let server = ServerHandle::spawn(
+    let probe = discovery_support::Probe::default();
+    let server = ServerHandle::spawn_with_discovery(
         config,
         Box::new(support::MemorySecrets::default()),
         Box::new(UnavailableStorage),
         Arc::new(ChannelEvents::new(sender, || {})),
+        Box::new(probe.clone()),
     )
     .unwrap();
     assert!(matches!(server.begin_pairing(false), Err(ErrorCode::X1)));
     assert!(server.snapshot().unwrap().address.is_none());
-    assert!(events.try_iter().any(|event| event == ServerEvent::Failed));
+    assert_eq!(
+        server.snapshot().unwrap().failure,
+        Some(ListenerFailure::PortUnavailable)
+    );
+    assert_eq!(
+        events
+            .try_iter()
+            .filter(|event| *event == ServerEvent::ListenerFailed(ListenerFailure::PortUnavailable))
+            .count(),
+        1
+    );
+    assert!(probe.published.lock().unwrap().history.is_empty());
     reserved.truncate(1);
     let session = server.begin_pairing(false).unwrap();
     assert!(session.address.port() > port && session.address.port() <= port + 19);
+    assert_eq!(
+        probe
+            .published
+            .lock()
+            .unwrap()
+            .current
+            .as_ref()
+            .unwrap()
+            .port,
+        session.address.port()
+    );
+    assert!(server.snapshot().unwrap().failure.is_none());
     server.cancel_pairing().unwrap();
     assert!(server.snapshot().unwrap().address.is_none());
+}
+
+#[test]
+fn paired_startup_port_failure_keeps_controller_alive_and_state_readable() {
+    let (fixture, _) = discovered_fixture(true);
+    fixture.pair();
+    let secrets = fixture.secrets.clone();
+    drop(fixture);
+    let reserved = reserve_ports();
+    let probe = discovery_support::Probe::default();
+    let fixture = Fixture::with_discovery(
+        ServerConfig {
+            bind_address: Ipv4Addr::LOCALHOST,
+            preferred_port: reserved[0].local_addr().unwrap().port(),
+            ..Default::default()
+        },
+        secrets,
+        Box::new(probe.clone()),
+    );
+    let state = fixture.server.snapshot().unwrap();
+    assert!(state.address.is_none());
+    assert_eq!(state.failure, Some(ListenerFailure::PortUnavailable));
+    assert!(state.device_name.is_some());
+    assert!(probe.published.lock().unwrap().history.is_empty());
+    drop(reserved);
+    assert!(fixture.server.snapshot().unwrap().address.is_none());
+    fixture.server.set_receiving(true).unwrap();
+    assert!(fixture.server.snapshot().unwrap().address.is_some());
+    assert!(fixture.server.snapshot().unwrap().failure.is_none());
+}
+
+#[test]
+fn fifth_invalid_pairing_token_withdraws_advertisement() {
+    let (fixture, probe) = discovered_fixture(true);
+    let session = fixture.server.begin_pairing(false).unwrap();
+    for _ in 0..5 {
+        assert_eq!(fixture.client(session.address).request("POST", "/v1/pairing", "", Some(json!({
+            "pairingToken":"wrong", "deviceId":DEVICE, "deviceName":"Test", "kliszaVersion":"0.2.0"
+        }))).0, 401);
+    }
+    assert!(fixture.server.snapshot().unwrap().address.is_none());
+    assert_eq!(probe.published.lock().unwrap().withdrawals, 1);
+}
+
+#[cfg(feature = "test-faults")]
+#[test]
+fn pairing_expiration_withdraws_advertisement_without_polling() {
+    let probe = discovery_support::Probe::default();
+    let fixture = Fixture::with_discovery(
+        ServerConfig {
+            bind_address: Ipv4Addr::LOCALHOST,
+            preferred_port: 0,
+            test_faults: TestFaults {
+                pairing_lifetime: Some(Duration::from_millis(150)),
+                ..Default::default()
+            },
+            ..Default::default()
+        },
+        support::MemorySecrets::default(),
+        Box::new(probe.clone()),
+    );
+    fixture.server.begin_pairing(false).unwrap();
+    loop {
+        if fixture.events.recv_timeout(Duration::from_secs(2)).unwrap()
+            == ServerEvent::Listening(None)
+        {
+            break;
+        }
+    }
+    assert!(probe.published.lock().unwrap().current.is_none());
+    assert_eq!(probe.published.lock().unwrap().withdrawals, 1);
+}
+
+fn discovered_fixture(receiving: bool) -> (Fixture, discovery_support::Probe) {
+    let probe = discovery_support::Probe::default();
+    let fixture = Fixture::with_discovery(
+        ServerConfig {
+            name: "Test computer".into(),
+            bind_address: Ipv4Addr::LOCALHOST,
+            preferred_port: 0,
+            receiving,
+            ..Default::default()
+        },
+        support::MemorySecrets::default(),
+        Box::new(probe.clone()),
+    );
+    (fixture, probe)
+}
+
+#[test]
+fn advertisement_follows_receiving_pairing_and_forgetting_conditions() {
+    let (fixture, probe) = discovered_fixture(false);
+    assert!(fixture.server.snapshot().unwrap().address.is_none());
+    assert!(probe.published.lock().unwrap().history.is_empty());
+    assert!(matches!(
+        fixture.server.begin_pairing(false),
+        Err(ErrorCode::C1)
+    ));
+    fixture.server.set_receiving(true).unwrap();
+    assert!(fixture.server.snapshot().unwrap().address.is_none());
+    let session = fixture.server.begin_pairing(false).unwrap();
+    let advertisement = probe.published.lock().unwrap().current.clone().unwrap();
+    assert_eq!(advertisement.name, "Test computer");
+    assert_eq!(advertisement.ciemnia_id, fixture.server.ciemnia_id);
+    assert_eq!(advertisement.port, session.address.port());
+    fixture.server.cancel_pairing().unwrap();
+    assert!(fixture.server.snapshot().unwrap().address.is_none());
+    assert!(probe.published.lock().unwrap().current.is_none());
+    let (address, token) = fixture.pair();
+    fixture.server.cancel_pairing().unwrap();
+    assert_eq!(fixture.server.snapshot().unwrap().address, Some(address));
+    assert_eq!(probe.published.lock().unwrap().history.len(), 2);
+    fixture.server.set_receiving(false).unwrap();
+    assert!(probe.published.lock().unwrap().current.is_none());
+    fixture.server.set_receiving(true).unwrap();
+    assert!(fixture.server.snapshot().unwrap().address.is_some());
+    let address = fixture.server.snapshot().unwrap().address.unwrap();
+    assert_eq!(
+        fixture
+            .client(address)
+            .request("GET", "/v1/ping", &token, None)
+            .0,
+        200
+    );
+    fixture.server.forget_device().unwrap();
+    assert!(fixture.server.snapshot().unwrap().address.is_none());
+    let published = probe.published.lock().unwrap();
+    assert!(published.current.is_none());
+    assert_eq!(published.withdrawals, 3);
+}
+
+#[test]
+fn pairing_cancellation_by_http_and_server_shutdown_withdraw_advertisement() {
+    let (fixture, probe) = discovered_fixture(true);
+    let (address, token) = fixture.pair();
+    assert_eq!(
+        fixture
+            .client(address)
+            .request("DELETE", "/v1/pairing", &token, None)
+            .0,
+        204
+    );
+    assert!(fixture.server.snapshot().unwrap().address.is_none());
+    assert_eq!(probe.published.lock().unwrap().withdrawals, 1);
+    fixture.server.begin_pairing(false).unwrap();
+    drop(fixture);
+    assert!(probe.published.lock().unwrap().current.is_none());
+    assert_eq!(probe.published.lock().unwrap().withdrawals, 2);
+}
+
+#[test]
+fn advertisement_failure_closes_port_persists_error_and_allows_explicit_retry() {
+    use std::sync::atomic::Ordering;
+    let (fixture, probe) = discovered_fixture(true);
+    probe.fail_publish.store(true, Ordering::SeqCst);
+    assert!(matches!(
+        fixture.server.begin_pairing(false),
+        Err(ErrorCode::X1)
+    ));
+    let state = fixture.server.snapshot().unwrap();
+    assert!(state.address.is_none());
+    assert!(!state.pairing_open);
+    assert_eq!(state.failure, Some(ListenerFailure::DiscoveryUnavailable));
+    assert!(
+        fixture.events.try_iter().any(
+            |event| event == ServerEvent::ListenerFailed(ListenerFailure::DiscoveryUnavailable)
+        )
+    );
+    probe.fail_publish.store(false, Ordering::SeqCst);
+    fixture.server.begin_pairing(false).unwrap();
+    assert!(fixture.server.snapshot().unwrap().failure.is_none());
+    assert!(probe.published.lock().unwrap().current.is_some());
+}
+
+#[test]
+fn asynchronous_daemon_failure_withdraws_and_closes_listener() {
+    let (fixture, probe) = discovered_fixture(true);
+    fixture.server.begin_pairing(false).unwrap();
+    fixture.events.try_iter().for_each(drop);
+    probe.raise_error();
+    loop {
+        if fixture.events.recv_timeout(Duration::from_secs(2)).unwrap()
+            == ServerEvent::ListenerFailed(ListenerFailure::DiscoveryUnavailable)
+        {
+            break;
+        }
+    }
+    assert!(fixture.server.snapshot().unwrap().address.is_none());
+    assert_eq!(probe.published.lock().unwrap().withdrawals, 1);
+    fixture.server.set_receiving(true).unwrap();
+    assert!(fixture.server.snapshot().unwrap().address.is_some());
+    assert!(fixture.server.snapshot().unwrap().failure.is_none());
+}
+
+#[test]
+fn withdrawal_failure_does_not_leave_tcp_port_open() {
+    let (fixture, probe) = discovered_fixture(true);
+    let session = fixture.server.begin_pairing(false).unwrap();
+    probe
+        .fail_withdraw
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    assert!(matches!(
+        fixture.server.set_receiving(false),
+        Err(ErrorCode::X1)
+    ));
+    assert_eq!(
+        fixture.server.snapshot().unwrap().failure,
+        Some(ListenerFailure::DiscoveryUnavailable)
+    );
+    assert!(TcpStream::connect_timeout(&session.address, Duration::from_millis(200)).is_err());
+}
+
+#[test]
+fn paired_restart_listens_on_ipv4_wildcard_and_publishes_actual_port() {
+    let (fixture, _) = discovered_fixture(true);
+    fixture.pair();
+    let secrets = fixture.secrets.clone();
+    drop(fixture);
+    let probe = discovery_support::Probe::default();
+    let fixture = Fixture::with_discovery(
+        ServerConfig {
+            preferred_port: 0,
+            ..Default::default()
+        },
+        secrets,
+        Box::new(probe.clone()),
+    );
+    let state = fixture.server.snapshot().unwrap();
+    assert_eq!(state.address.unwrap().ip(), Ipv4Addr::UNSPECIFIED);
+    assert!(!state.pairing_open);
+    assert!(state.device_name.is_some());
+    assert_eq!(
+        probe
+            .published
+            .lock()
+            .unwrap()
+            .current
+            .as_ref()
+            .unwrap()
+            .port,
+        state.address.unwrap().port()
+    );
+    assert_eq!(MAX_PARALLEL_UPLOADS, 2);
+}
+
+#[test]
+fn disabling_receiving_closes_idle_keep_alive_connection_within_two_seconds() {
+    let (fixture, _) = discovered_fixture(true);
+    let (address, token) = fixture.pair();
+    let mut client = fixture.client(address);
+    assert_eq!(client.request("GET", "/v1/ping", &token, None).0, 200);
+    let started = std::time::Instant::now();
+    fixture.server.set_receiving(false).unwrap();
+    client
+        .0
+        .sock
+        .set_read_timeout(Some(Duration::from_millis(2300)))
+        .unwrap();
+    let mut byte = [0];
+    match client.0.read(&mut byte) {
+        Ok(0) => {}
+        Err(error) => assert!(
+            !matches!(
+                error.kind(),
+                std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock
+            ),
+            "{error}"
+        ),
+        result => panic!("connection remained open: {result:?}"),
+    }
+    assert!(started.elapsed() < Duration::from_millis(2300));
+    assert!(fixture.server.snapshot().unwrap().address.is_none());
 }

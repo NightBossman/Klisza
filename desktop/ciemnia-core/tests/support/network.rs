@@ -140,19 +140,30 @@ pub struct Fixture {
 
 impl Fixture {
     pub fn new() -> Self {
-        let (sender, events) = mpsc::channel();
-        let storage = TestStorage::default();
-        let secrets = MemorySecrets::default();
         let config = ServerConfig {
             bind_address: Ipv4Addr::LOCALHOST,
             preferred_port: 0,
             ..Default::default()
         };
-        let server = ServerHandle::spawn(
+        Self::with_discovery(
+            config,
+            MemorySecrets::default(),
+            Box::new(ciemnia_core::discovery::NoDiscovery),
+        )
+    }
+    pub fn with_discovery(
+        config: ServerConfig,
+        secrets: MemorySecrets,
+        discovery: Box<dyn ciemnia_core::discovery::Discovery>,
+    ) -> Self {
+        let (sender, events) = mpsc::channel();
+        let storage = TestStorage::default();
+        let server = ServerHandle::spawn_with_discovery(
             config,
             Box::new(secrets.clone()),
             Box::new(storage.clone()),
             Arc::new(ChannelEvents::new(sender, || {})),
+            discovery,
         )
         .unwrap();
         Self {

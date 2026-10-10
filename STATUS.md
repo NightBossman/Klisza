@@ -20,9 +20,9 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R4 · część 1/2: mDNS, warunki nasłuchu, port i stan błędu; następnie część 2/2 oraz R5.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- R4 część 1/2: adapter Discovery/MdnsDiscovery, filtrowanie IPv4 i rzeczywisty test multicast/TTL 0 gotowe (D-134).
-- Zostało: podłączyć adapter do cyklu nasłuchu, utrwalić stan błędu w snapshot i sprawdzić przejścia oraz pełny zestaw Rust.
-- Rdzeń i oba testy mDNS przechodzą; nowe zależności i licencje przypięte. Zdarzenia Windows dopiero w części 2/2.
+- R4 część 1/2: mDNS oraz cykl nasłuchu gotowe; błędy trwałe w snapshot/kanałach, nazwa z Windows, połączenia zamykane w 2 s (D-134/D-135).
+- Zostało: pełny zestaw Rust, release i kontrole PE/ikon/rozmiaru, mapa wymagań i zamknięcie części 1/2.
+- 31 testów serwera z test-faults, 2 nowe testy mDNS i test nazwy Windows przechodzą. Zdarzenia Windows dopiero w części 2/2.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista A: odbierz prywatne repozytorium na GitHubie, zielone CI i najnowsze wydanie v0.2.0 z klisza.apk oraz ciemnia.exe.

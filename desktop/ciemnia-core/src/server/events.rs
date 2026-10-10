@@ -4,12 +4,19 @@ use std::{
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ListenerFailure {
+    PortUnavailable,
+    DiscoveryUnavailable,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ServerEvent {
     Listening(Option<SocketAddr>),
     PairingClosed,
     Paired { device_name: String },
     DeviceForgotten,
     Failed,
+    ListenerFailed(ListenerFailure),
     CommandCompleted,
     FileNameWithMultipleExtensions { file_id: String, rejected: bool },
     AlbumFolderRecreated { album_id: String },

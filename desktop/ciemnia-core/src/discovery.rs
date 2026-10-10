@@ -91,6 +91,95 @@ impl MdnsDiscovery {
     }
 }
 
+impl Discovery for MdnsDiscovery {
+    fn publish(&mut self, advertisement: &Advertisement) -> io::Result<()> {
+        let (port, addresses) = self.network()?;
+        let service = Self::service(advertisement, &addresses)?;
+        if self.daemon.is_none() {
+            let daemon = ServiceDaemon::new_with_port(port).map_err(io::Error::other)?;
+            self.daemon = Some(daemon);
+            let daemon = self.daemon.as_ref().unwrap();
+            daemon.set_ip_check_interval(0).map_err(io::Error::other)?;
+            daemon
+                .disable_interface(IfKind::All)
+                .map_err(io::Error::other)?;
+            for address in addresses {
+                daemon
+                    .enable_interface(std::net::IpAddr::V4(address))
+                    .map_err(io::Error::other)?;
+            }
+            self.monitor = Some(daemon.monitor().map_err(io::Error::other)?);
+        }
+        let fullname = service.get_fullname().to_owned();
+        self.daemon
+            .as_ref()
+            .unwrap()
+            .register(service)
+            .map_err(io::Error::other)?;
+        self.fullname = Some(fullname);
+        Ok(())
+    }
+
+    fn withdraw(&mut self) -> DiscoveryFuture<'_> {
+        Box::pin(async move {
+            self.monitor = None;
+            let mut result = Ok(());
+            if let Some(daemon) = self.daemon.take() {
+                let withdrawal = self
+                    .fullname
+                    .take()
+                    .map(|fullname| daemon.unregister(&fullname));
+                let shutdown = daemon.shutdown();
+                if let Some(withdrawal) = withdrawal {
+                    result = match withdrawal {
+                        Ok(receiver) => match receiver.recv_async().await {
+                            Ok(UnregisterStatus::OK) => Ok(()),
+                            _ => Err(io::Error::other("mDNS withdrawal failed")),
+                        },
+                        Err(error) => Err(io::Error::other(error)),
+                    };
+                }
+                let shutdown = match shutdown {
+                    Ok(receiver) => receiver
+                        .recv_async()
+                        .await
+                        .map(|_| ())
+                        .map_err(io::Error::other),
+                    Err(error) => Err(io::Error::other(error)),
+                };
+                result = result.and(shutdown);
+            }
+            result
+        })
+    }
+
+    fn next_error(&self) -> DiscoveryFuture<'_> {
+        Box::pin(async move {
+            let Some(receiver) = &self.monitor else {
+                return std::future::pending().await;
+            };
+            loop {
+                match receiver.recv_async().await {
+                    Ok(DaemonEvent::Error(error)) => return Err(io::Error::other(error)),
+                    Ok(_) => {}
+                    Err(error) => return Err(io::Error::other(error)),
+                }
+            }
+        })
+    }
+}
+
+impl Drop for MdnsDiscovery {
+    fn drop(&mut self) {
+        if let Some(daemon) = self.daemon.take() {
+            if let Some(fullname) = self.fullname.take() {
+                let _ = daemon.unregister(&fullname);
+            }
+            let _ = daemon.shutdown();
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -190,89 +279,5 @@ mod tests {
             .unwrap()
             .recv_timeout(Duration::from_secs(2))
             .unwrap();
-    }
-}
-
-impl Discovery for MdnsDiscovery {
-    fn publish(&mut self, advertisement: &Advertisement) -> io::Result<()> {
-        let (port, addresses) = self.network()?;
-        let service = Self::service(advertisement, &addresses)?;
-        if self.daemon.is_none() {
-            let daemon = ServiceDaemon::new_with_port(port).map_err(io::Error::other)?;
-            self.daemon = Some(daemon);
-            let daemon = self.daemon.as_ref().unwrap();
-            daemon.set_ip_check_interval(0).map_err(io::Error::other)?;
-            daemon
-                .disable_interface(IfKind::All)
-                .map_err(io::Error::other)?;
-            for address in addresses {
-                daemon
-                    .enable_interface(std::net::IpAddr::V4(address))
-                    .map_err(io::Error::other)?;
-            }
-            self.monitor = Some(daemon.monitor().map_err(io::Error::other)?);
-        }
-        let fullname = service.get_fullname().to_owned();
-        self.daemon
-            .as_ref()
-            .unwrap()
-            .register(service)
-            .map_err(io::Error::other)?;
-        self.fullname = Some(fullname);
-        Ok(())
-    }
-
-    fn withdraw(&mut self) -> DiscoveryFuture<'_> {
-        Box::pin(async move {
-            let mut result = Ok(());
-            if let Some(daemon) = self.daemon.take() {
-                if let Some(fullname) = self.fullname.take() {
-                    result = match daemon.unregister(&fullname) {
-                        Ok(receiver) => match receiver.recv_async().await {
-                            Ok(UnregisterStatus::OK) => Ok(()),
-                            _ => Err(io::Error::other("mDNS withdrawal failed")),
-                        },
-                        Err(error) => Err(io::Error::other(error)),
-                    };
-                }
-                let shutdown = match daemon.shutdown() {
-                    Ok(receiver) => receiver
-                        .recv_async()
-                        .await
-                        .map(|_| ())
-                        .map_err(io::Error::other),
-                    Err(error) => Err(io::Error::other(error)),
-                };
-                result = result.and(shutdown);
-            }
-            self.monitor = None;
-            result
-        })
-    }
-
-    fn next_error(&self) -> DiscoveryFuture<'_> {
-        Box::pin(async move {
-            let Some(receiver) = &self.monitor else {
-                return std::future::pending().await;
-            };
-            loop {
-                match receiver.recv_async().await {
-                    Ok(DaemonEvent::Error(error)) => return Err(io::Error::other(error)),
-                    Ok(_) => {}
-                    Err(error) => return Err(io::Error::other(error)),
-                }
-            }
-        })
-    }
-}
-
-impl Drop for MdnsDiscovery {
-    fn drop(&mut self) {
-        if let Some(daemon) = self.daemon.take() {
-            if let Some(fullname) = self.fullname.take() {
-                let _ = daemon.unregister(&fullname);
-            }
-            let _ = daemon.shutdown();
-        }
     }
 }
