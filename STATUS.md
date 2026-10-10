@@ -20,8 +20,9 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R2 → R3 → R4; w R3 wszystkie scenariusze PR-TEST-3 mają przejść na pełnym Storage.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- R2 krok 1: cztery układy, trwałe albums.json, konflikty i odtworzenie folderu ze zdarzeniem; adapter DiskOps/WindowsDisk (D-129).
-- Pozostało: trwałe pliki .part, wznowienie, zatwierdzanie, kopie lokalne, integracja i pełna weryfikacja R2.
+- R2 kroki 1–2: układy i adapter Windows; trwałe .part/metadane, wznowienie skrótu, zatwierdzanie bez nadpisania i dziennik przed potwierdzeniem (D-129/D-130).
+- Przeszły: 4 testy układów, 8 magazynu, 1 natywnego adaptera; build, clippy i repo-guard.
+- Pozostało: kopie lokalne, próby awarii zatwierdzania, integracja HTTPS i pełna weryfikacja R2.
 - Dziennik zapisu potrzebny R2; indeks odbiorów, query i rename pozostają zakresem R3.
 
 ## Zadania właściciela (najwyżej 5)

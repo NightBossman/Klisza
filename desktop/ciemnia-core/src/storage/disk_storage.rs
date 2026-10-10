@@ -1,0 +1,726 @@
+use super::{
+    AlbumFolders, DiskOps,
+    journal::{Entry, Journal},
+    platform::*,
+};
+use crate::{
+    file_guard::{FileGuard, SignatureGuard},
+    protocol::*,
+    server::{validation, *},
+};
+use ring::digest::{Context, SHA256};
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::HashMap,
+    fs::{self, File, OpenOptions},
+    io::{Read, Write},
+    path::{Path, PathBuf},
+    sync::Arc,
+    time::{Duration, SystemTime},
+};
+
+const SPACE_RESERVE: u64 = 1 << 30;
+const RETENTION: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+
+#[derive(Clone, Copy, Default)]
+pub enum DuplicateStrategy {
+    #[default]
+    Copy,
+    HardLink,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+struct Metadata {
+    request: DeclareFileRequest,
+    folder: String,
+    publishing: Option<Receipt>,
+    failure: Option<ErrorCode>,
+}
+
+struct ActiveFile {
+    root: PathBuf,
+    metadata: Metadata,
+    hash: Context,
+    signature: SignatureGuard,
+    offset: u64,
+}
+
+impl ActiveFile {
+    fn part(&self) -> PathBuf {
+        self.root
+            .join(".ciemnia/tmp")
+            .join(format!("{}.part", self.metadata.request.file_id))
+    }
+    fn sidecar(&self) -> PathBuf {
+        self.part().with_extension("json")
+    }
+    fn save(&self, disk: &dyn DiskOps) -> StorageResult<()> {
+        atomic_json(disk, &self.sidecar(), &self.metadata)
+    }
+}
+
+pub struct DiskStorage {
+    disk: Box<dyn DiskOps>,
+    events: Arc<dyn EventSink>,
+    root: PathBuf,
+    data_root: PathBuf,
+    roots: Vec<PathBuf>,
+    layout: SubfolderLayout,
+    strategy: DuplicateStrategy,
+    max_file_bytes: u64,
+    albums: AlbumFolders,
+    journal: Journal,
+    batches: HashMap<String, OpenBatchRequest>,
+    files: HashMap<String, ActiveFile>,
+}
+
+impl DiskStorage {
+    pub fn open(
+        root: &Path,
+        data_root: &Path,
+        disk: Box<dyn DiskOps>,
+        events: Arc<dyn EventSink>,
+        layout: SubfolderLayout,
+        strategy: DuplicateStrategy,
+        max_file_bytes: u64,
+    ) -> StorageResult<Self> {
+        fs::create_dir_all(data_root).map_err(io_error)?;
+        let root = fs::canonicalize(root).map_err(io_error)?;
+        let roots_path = data_root.join("storage-roots.json");
+        let roots = read_json_or(&roots_path, Vec::<PathBuf>::new())?;
+        let batches = read_json_or(&data_root.join("batches.json"), HashMap::new())?;
+        let mut storage = Self {
+            disk,
+            events,
+            root: root.clone(),
+            data_root: data_root.to_path_buf(),
+            roots,
+            layout,
+            strategy,
+            max_file_bytes,
+            albums: AlbumFolders::open(data_root)?,
+            journal: Journal::open(data_root)?,
+            batches,
+            files: HashMap::new(),
+        };
+        storage.set_destination(&root, layout, strategy)?;
+        storage.recover()?;
+        Ok(storage)
+    }
+
+    pub fn set_destination(
+        &mut self,
+        root: &Path,
+        layout: SubfolderLayout,
+        strategy: DuplicateStrategy,
+    ) -> StorageResult<()> {
+        let root = fs::canonicalize(root).map_err(io_error)?;
+        ensure_folder(&root, ".ciemnia/tmp")?;
+        self.disk
+            .hide_directory(&root.join(".ciemnia"))
+            .map_err(io_error)?;
+        self.disk
+            .hide_directory(&root.join(".ciemnia/tmp"))
+            .map_err(io_error)?;
+        self.disk.free_bytes(&root).map_err(io_error)?;
+        let mut roots = self.roots.clone();
+        if !roots.contains(&root) {
+            roots.push(root.clone());
+        }
+        atomic_json(
+            self.disk.as_ref(),
+            &self.data_root.join("storage-roots.json"),
+            &roots,
+        )?;
+        self.roots = roots;
+        self.root = root;
+        self.layout = layout;
+        self.strategy = strategy;
+        Ok(())
+    }
+
+    fn recover(&mut self) -> StorageResult<()> {
+        for root in &self.roots {
+            let temporary = root.join(".ciemnia/tmp");
+            reject_link(&root.join(".ciemnia"))?;
+            reject_link(&temporary)?;
+            let entries = match fs::read_dir(&temporary) {
+                Ok(entries) => entries,
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(error) => return Err(io_error(error)),
+            };
+            for entry in entries {
+                let path = entry.map_err(io_error)?.path();
+                if path.extension().is_none_or(|extension| extension != "json") {
+                    continue;
+                }
+                reject_link(&path)?;
+                let metadata: Metadata = read_json_or(&path, None)?.ok_or(ErrorCode::C6)?;
+                validate(&metadata.request, u64::MAX)?;
+                if path.file_stem().and_then(|s| s.to_str()) != Some(&metadata.request.file_id)
+                    || !safe_relative(&metadata.folder, true)
+                {
+                    return Err(ErrorCode::C6.into());
+                }
+                if metadata.publishing.as_ref().is_some_and(|r| {
+                    !safe_relative(&r.relative_path, false)
+                        || r.file_id != metadata.request.file_id
+                        || r.sha256 != metadata.request.sha256
+                }) {
+                    return Err(ErrorCode::C6.into());
+                }
+                let part = path.with_extension("part");
+                reject_link(&part)?;
+                if metadata.publishing.is_none() && stale(&part).unwrap_or(stale(&path)?) {
+                    remove_if_exists(&part)?;
+                    fs::remove_file(&path).map_err(io_error)?;
+                    continue;
+                }
+                let mut active = ActiveFile {
+                    root: root.clone(),
+                    signature: FileGuard::new(
+                        &metadata.request.file_name,
+                        &metadata.request.mime_type,
+                    )?
+                    .signature_guard(),
+                    metadata,
+                    hash: Context::new(&SHA256),
+                    offset: 0,
+                };
+                if part.exists() {
+                    let mut input = File::open(&part).map_err(io_error)?;
+                    let mut buffer = [0; 64 * 1024];
+                    loop {
+                        let count = input.read(&mut buffer).map_err(io_error)?;
+                        if count == 0 {
+                            break;
+                        }
+                        active.hash.update(&buffer[..count]);
+                        if let Err(code) = active.signature.push(&buffer[..count]) {
+                            active.metadata.failure = Some(code);
+                        }
+                        active.offset += count as u64;
+                    }
+                    if active.offset > active.metadata.request.size {
+                        active.metadata.failure = Some(ErrorCode::F4);
+                    }
+                    if active.metadata.failure.is_some() {
+                        drop(input);
+                        remove_if_exists(&part)?;
+                        active.save(self.disk.as_ref())?;
+                    }
+                } else if active.metadata.publishing.is_none() && active.metadata.failure.is_none()
+                {
+                    File::create_new(&part).map_err(io_error)?;
+                }
+                if self
+                    .files
+                    .insert(active.metadata.request.file_id.clone(), active)
+                    .is_some()
+                {
+                    return Err(ErrorCode::C6.into());
+                }
+            }
+            for entry in fs::read_dir(&temporary).map_err(io_error)? {
+                let path = entry.map_err(io_error)?.path();
+                if path.extension().is_some_and(|e| e == "part")
+                    && !path.with_extension("json").exists()
+                    && stale(&path)?
+                {
+                    reject_link(&path)?;
+                    fs::remove_file(path).map_err(io_error)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn space(&self, root: &Path, needed: u64, exclude: Option<&str>) -> StorageResult<()> {
+        let reserved = self
+            .files
+            .values()
+            .filter(|f| {
+                f.root == root
+                    && f.metadata.failure.is_none()
+                    && Some(f.metadata.request.file_id.as_str()) != exclude
+            })
+            .fold(0u64, |total, f| {
+                total.saturating_add(f.metadata.request.size.saturating_sub(f.offset))
+            });
+        if self
+            .disk
+            .free_bytes(root)
+            .map_err(io_error)?
+            .saturating_sub(reserved)
+            < needed.saturating_add(SPACE_RESERVE)
+        {
+            return Err(ErrorCode::C2.into());
+        }
+        Ok(())
+    }
+
+    fn finalize(&mut self, file: &mut ActiveFile) -> StorageResult<Receipt> {
+        let request = &file.metadata.request;
+        if let Some(code) = file.metadata.failure {
+            return Err(code.into());
+        }
+        ensure_folder(&file.root, &file.metadata.folder)?;
+        if file.metadata.publishing.is_none() {
+            if file.offset != request.size
+                || fs::metadata(file.part()).map_err(io_error)?.len() != request.size
+            {
+                return Err(ErrorCode::F2.into());
+            }
+            if hash_hex(file.hash.clone()) != request.sha256 {
+                OpenOptions::new()
+                    .write(true)
+                    .open(file.part())
+                    .map_err(io_error)?
+                    .set_len(0)
+                    .map_err(io_error)?;
+                file.hash = Context::new(&SHA256);
+                file.signature =
+                    FileGuard::new(&request.file_name, &request.mime_type)?.signature_guard();
+                file.offset = 0;
+                return Err(ErrorCode::F2.into());
+            }
+            if let Err(code) = file.signature.finish() {
+                file.metadata.failure = Some(code);
+                file.save(self.disk.as_ref())?;
+                remove_if_exists(&file.part())?;
+                return Err(code.into());
+            }
+            OpenOptions::new()
+                .write(true)
+                .open(file.part())
+                .map_err(io_error)?
+                .sync_all()
+                .map_err(io_error)?;
+        }
+        loop {
+            let receipt = match &file.metadata.publishing {
+                Some(receipt) => receipt.clone(),
+                None => self.destination(file)?,
+            };
+            file.metadata.publishing = Some(receipt.clone());
+            file.save(self.disk.as_ref())?;
+            let target = file.root.join(&receipt.relative_path);
+            reject_link(&target)?;
+            if receipt.via == ReceiptVia::Dedup {
+                verify(&target, &file.metadata.request)?;
+            } else if file.part().exists() {
+                match self.disk.move_file(&file.part(), &target, false) {
+                    Ok(()) => (),
+                    Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                        file.metadata.publishing = None;
+                        file.save(self.disk.as_ref())?;
+                        continue;
+                    }
+                    Err(error) => return Err(io_error(error)),
+                }
+            } else {
+                verify(&target, &file.metadata.request)?;
+            }
+            self.disk
+                .set_times(&target, file.metadata.request.mtime_ms)
+                .map_err(io_error)?;
+            self.journal.append(&Entry {
+                receipt: receipt.clone(),
+                size: file.metadata.request.size,
+                album_id: file.metadata.request.album.album_id.clone(),
+                save_root: file.root.clone(),
+                request: file.metadata.request.clone(),
+            })?;
+            remove_if_exists(&file.part())?;
+            remove_if_exists(&file.sidecar())?;
+            return Ok(receipt);
+        }
+    }
+
+    fn destination(&self, file: &ActiveFile) -> StorageResult<Receipt> {
+        let request = &file.metadata.request;
+        let safe = FileGuard::new(&request.file_name, &request.mime_type)?.file_name;
+        let path = Path::new(&safe);
+        let stem = path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .ok_or(ErrorCode::F3)?;
+        let extension = path
+            .extension()
+            .and_then(|s| s.to_str())
+            .ok_or(ErrorCode::F3)?;
+        for number in 1..=100_000 {
+            let name = if number == 1 {
+                safe.clone()
+            } else {
+                format!("{stem} ({number}).{extension}")
+            };
+            let relative = if file.metadata.folder.is_empty() {
+                name
+            } else {
+                format!("{}/{name}", file.metadata.folder)
+            };
+            let target = file.root.join(&relative);
+            reject_link(&target)?;
+            let via = match fs::metadata(&target) {
+                Ok(metadata) if metadata.is_file() && metadata.len() == request.size => {
+                    match verify(&target, request) {
+                        Ok(()) => ReceiptVia::Dedup,
+                        Err(StorageError::Protocol(ErrorCode::F2 | ErrorCode::F3)) => continue,
+                        Err(error) => return Err(error),
+                    }
+                }
+                Ok(_) => continue,
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => ReceiptVia::Upload,
+                Err(error) => return Err(io_error(error)),
+            };
+            return Ok(Receipt {
+                file_id: request.file_id.clone(),
+                sha256: request.sha256.clone(),
+                relative_path: relative,
+                received_at: timestamp()?,
+                via,
+            });
+        }
+        Err(ErrorCode::C6.into())
+    }
+}
+
+impl Storage for DiskStorage {
+    fn status(&self) -> StorageResult<StorageStatus> {
+        Ok(StorageStatus {
+            save_root_display: self.root.display().to_string(),
+            free_bytes: self.disk.free_bytes(&self.root).map_err(io_error)?,
+            subfolder_layout: self.layout,
+        })
+    }
+    fn open_batch(&mut self, request: OpenBatchRequest) -> StorageResult<()> {
+        if !validation::uuid_v4(&request.batch_id) {
+            return Err(ErrorCode::X1.into());
+        }
+        if let Some(previous) = self.batches.get(&request.batch_id) {
+            return if previous == &request {
+                Ok(())
+            } else {
+                Err(ErrorCode::X1.into())
+            };
+        }
+        if self.batches.len() >= 256 {
+            return Err(ErrorCode::X1.into());
+        }
+        let mut batches = self.batches.clone();
+        batches.insert(request.batch_id.clone(), request);
+        atomic_json(
+            self.disk.as_ref(),
+            &self.data_root.join("batches.json"),
+            &batches,
+        )?;
+        self.batches = batches;
+        Ok(())
+    }
+    fn finish_batch(&mut self, batch_id: &str) -> StorageResult<FinishBatchResponse> {
+        if !self.batches.contains_key(batch_id) {
+            return Err(ErrorCode::X1.into());
+        }
+        let mut response = FinishBatchResponse {
+            received: 0,
+            deduplicated: 0,
+            failed: vec![],
+        };
+        self.journal.find(|entry| {
+            if entry.request.batch_id == batch_id {
+                if entry.receipt.via == ReceiptVia::Dedup {
+                    response.deduplicated += 1;
+                } else {
+                    response.received += 1;
+                }
+            }
+            false
+        })?;
+        for file in self
+            .files
+            .values()
+            .filter(|f| f.metadata.request.batch_id == batch_id)
+        {
+            response.failed.push(FailedFile {
+                file_name: file.metadata.request.file_name.clone(),
+                code: file.metadata.failure.unwrap_or(ErrorCode::X1),
+            });
+        }
+        response
+            .failed
+            .sort_by(|a, b| a.file_name.cmp(&b.file_name));
+        let mut batches = self.batches.clone();
+        batches.remove(batch_id);
+        atomic_json(
+            self.disk.as_ref(),
+            &self.data_root.join("batches.json"),
+            &batches,
+        )?;
+        self.batches = batches;
+        Ok(response)
+    }
+    fn declare_file(&mut self, request: DeclareFileRequest) -> StorageResult<DeclareFileResponse> {
+        validate(&request, self.max_file_bytes)?;
+        if !self.batches.contains_key(&request.batch_id) {
+            return Err(ErrorCode::X1.into());
+        }
+        if let Some(entry) = self
+            .journal
+            .find(|e| e.receipt.file_id == request.file_id)?
+        {
+            if entry.request != request {
+                return Err(ErrorCode::X1.into());
+            }
+            verify(
+                &entry.save_root.join(&entry.receipt.relative_path),
+                &request,
+            )?;
+            return Ok(DeclareFileResponse::AlreadyReceived {
+                receipt: entry.receipt,
+            });
+        }
+        if let Some(file) = self.files.get(&request.file_id) {
+            if file.metadata.request != request {
+                return Err(ErrorCode::X1.into());
+            }
+            if let Some(code) = file.metadata.failure {
+                return Err(code.into());
+            }
+            if file.metadata.publishing.is_some() {
+                return Ok(DeclareFileResponse::AlreadyReceived {
+                    receipt: self.commit_file(&request.file_id)?.receipt,
+                });
+            }
+            self.space(
+                &file.root,
+                request.size.saturating_sub(file.offset),
+                Some(&request.file_id),
+            )?;
+            return Ok(DeclareFileResponse::Upload {
+                offset: file.offset,
+            });
+        }
+        if self.files.len() >= 4096 {
+            return Err(ErrorCode::X1.into());
+        }
+        self.space(&self.root, request.size, None)?;
+        let folder = self.albums.folder(
+            self.disk.as_ref(),
+            self.events.as_ref(),
+            &self.root,
+            self.layout,
+            &request,
+        )?;
+        let file = ActiveFile {
+            root: self.root.clone(),
+            signature: FileGuard::new(&request.file_name, &request.mime_type)?.signature_guard(),
+            metadata: Metadata {
+                request,
+                folder,
+                publishing: None,
+                failure: None,
+            },
+            hash: Context::new(&SHA256),
+            offset: 0,
+        };
+        File::create_new(file.part())
+            .map_err(io_error)?
+            .sync_all()
+            .map_err(io_error)?;
+        if let Err(error) = file.save(self.disk.as_ref()) {
+            remove_if_exists(&file.part())?;
+            return Err(error);
+        }
+        self.files
+            .insert(file.metadata.request.file_id.clone(), file);
+        Ok(DeclareFileResponse::Upload { offset: 0 })
+    }
+    fn begin_chunk(&mut self, file_id: &str, offset: u64) -> StorageResult<()> {
+        let file = self.files.get(file_id).ok_or(ErrorCode::X1)?;
+        if let Some(code) = file.metadata.failure {
+            return Err(code.into());
+        }
+        if file.metadata.publishing.is_some() {
+            return Err(ErrorCode::X1.into());
+        }
+        if offset != file.offset {
+            return Err(StorageError::Offset(file.offset));
+        }
+        Ok(())
+    }
+    fn write_chunk(&mut self, file_id: &str, bytes: &[u8]) -> StorageResult<u64> {
+        let file = self.files.get_mut(file_id).ok_or(ErrorCode::X1)?;
+        if let Some(code) = file.metadata.failure {
+            return Err(code.into());
+        }
+        if file.metadata.publishing.is_some() {
+            return Err(ErrorCode::X1.into());
+        }
+        if bytes.len() as u64 > file.metadata.request.size.saturating_sub(file.offset) {
+            return Err(ErrorCode::F4.into());
+        }
+        if let Err(code) = file.signature.push(bytes) {
+            file.metadata.failure = Some(code);
+            file.save(self.disk.as_ref())?;
+            remove_if_exists(&file.part())?;
+            return Err(code.into());
+        }
+        let mut output = OpenOptions::new()
+            .append(true)
+            .open(file.part())
+            .map_err(io_error)?;
+        if let Err(error) = output.write_all(bytes) {
+            output.set_len(file.offset).map_err(io_error)?;
+            file.signature = FileGuard::new(
+                &file.metadata.request.file_name,
+                &file.metadata.request.mime_type,
+            )?
+            .signature_guard();
+            let mut input = File::open(file.part()).map_err(io_error)?;
+            let mut buffer = [0; 64 * 1024];
+            loop {
+                let length = input.read(&mut buffer).map_err(io_error)?;
+                if length == 0 {
+                    break;
+                }
+                file.signature.push(&buffer[..length])?;
+            }
+            return Err(io_error(error));
+        }
+        file.hash.update(bytes);
+        file.offset += bytes.len() as u64;
+        Ok(file.offset)
+    }
+    fn commit_file(&mut self, file_id: &str) -> StorageResult<CommitFileResponse> {
+        if let Some(entry) = self
+            .journal
+            .find(|entry| entry.receipt.file_id == file_id)?
+        {
+            verify(
+                &entry.save_root.join(&entry.receipt.relative_path),
+                &entry.request,
+            )?;
+            return Ok(CommitFileResponse {
+                receipt: entry.receipt,
+            });
+        }
+        let mut file = self.files.remove(file_id).ok_or(ErrorCode::X1)?;
+        let result = self.finalize(&mut file);
+        if result.is_err() {
+            self.files.insert(file_id.into(), file);
+        }
+        result.map(|receipt| CommitFileResponse { receipt })
+    }
+    fn cancel_file(&mut self, file_id: &str) -> StorageResult<()> {
+        if let Some(file) = self.files.get(file_id) {
+            remove_if_exists(&file.part())?;
+            remove_if_exists(&file.sidecar())?;
+        }
+        self.files.remove(file_id);
+        Ok(())
+    }
+    fn query_receipts(&mut self, _: QueryReceiptsRequest) -> StorageResult<QueryReceiptsResponse> {
+        Err(ErrorCode::C3.into())
+    }
+    fn rename_album(
+        &mut self,
+        _: &str,
+        _: RenameAlbumRequest,
+    ) -> StorageResult<RenameAlbumResponse> {
+        Err(ErrorCode::C3.into())
+    }
+}
+
+fn validate(request: &DeclareFileRequest, max_file_bytes: u64) -> StorageResult<()> {
+    if !validation::uuid_v4(&request.file_id)
+        || !validation::uuid_v4(&request.batch_id)
+        || !validation::uuid_v4(&request.album.album_id)
+        || !validation::hash(&request.sha256)
+        || !validation::date(&request.taken_local_date)
+    {
+        return Err(ErrorCode::X1.into());
+    }
+    FileGuard::new(&request.file_name, &request.mime_type)?;
+    if request.size > max_file_bytes {
+        return Err(ErrorCode::F4.into());
+    }
+    Ok(())
+}
+
+fn read_json_or<T: serde::de::DeserializeOwned>(path: &Path, default: T) -> StorageResult<T> {
+    reject_link(path)?;
+    match fs::read(path) {
+        Ok(bytes) => serde_json::from_slice(&bytes).map_err(|_| ErrorCode::C6.into()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(default),
+        Err(error) => Err(io_error(error)),
+    }
+}
+
+fn safe_relative(path: &str, empty: bool) -> bool {
+    (empty && path.is_empty()) || (!path.is_empty() && path.split('/').all(safe_segment))
+}
+
+fn remove_if_exists(path: &Path) -> StorageResult<()> {
+    match fs::remove_file(path) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(io_error(error)),
+    }
+}
+
+fn stale(path: &Path) -> StorageResult<bool> {
+    let modified = fs::metadata(path)
+        .map_err(io_error)?
+        .modified()
+        .map_err(io_error)?;
+    Ok(SystemTime::now()
+        .duration_since(modified)
+        .unwrap_or_default()
+        > RETENTION)
+}
+
+fn hash_hex(context: Context) -> String {
+    context
+        .finish()
+        .as_ref()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+fn verify(path: &Path, request: &DeclareFileRequest) -> StorageResult<()> {
+    reject_link(path)?;
+    let mut file = File::open(path).map_err(io_error)?;
+    let metadata = file.metadata().map_err(io_error)?;
+    if !metadata.is_file() || metadata.len() != request.size {
+        return Err(ErrorCode::F2.into());
+    }
+    let mut signature = FileGuard::new(&request.file_name, &request.mime_type)?.signature_guard();
+    let mut hash = Context::new(&SHA256);
+    let mut buffer = [0; 64 * 1024];
+    loop {
+        let count = file.read(&mut buffer).map_err(io_error)?;
+        if count == 0 {
+            break;
+        }
+        signature.push(&buffer[..count])?;
+        hash.update(&buffer[..count]);
+    }
+    signature.finish()?;
+    if hash_hex(hash) != request.sha256 {
+        return Err(ErrorCode::F2.into());
+    }
+    Ok(())
+}
+
+fn timestamp() -> StorageResult<String> {
+    time::OffsetDateTime::now_utc()
+        .format(
+            &time::format_description::parse_borrowed::<2>(
+                "[year]-[month]-[day]T[hour]:[minute]:[second].[subsecond digits:3]Z",
+            )
+            .map_err(|_| ErrorCode::C6)?,
+        )
+        .map_err(|_| ErrorCode::C6.into())
+}
