@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.2.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
-Bieżący etap: R5 · część 1/3 — konfiguracja i dane (nierozpoczęty)
+Bieżący etap: R5 · część 1/3 — konfiguracja i dane (w toku)
 
 ## Kategorie
 A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,7 +20,9 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R5 · część 1/3: konfiguracja, zapis atomowy, DPAPI, wartości domyślne, folder Obrazy i ostrzeżenie o OneDrive.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- R5 część 1/3: konfiguracja TOML, wartości domyślne, walidacja, zapis atomowy i odzyskiwanie do .bak są gotowe (D-138).
+- 9 testów konfiguracji przeszło; rdzeń pozostaje przenośny. Domyślny folder Obrazy jest parametrem adaptera.
+- Zostały: SecretStore z DPAPI, systemowe foldery, wykrywanie OneDrive, testy i mapa CI-DANE; UI powiadomień w R6.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista A: odbierz prywatne repozytorium na GitHubie, zielone CI i najnowsze wydanie v0.2.0 z klisza.apk oraz ciemnia.exe.

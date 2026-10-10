@@ -25,7 +25,8 @@ const RETENTION: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 #[path = "rename.rs"]
 mod rename;
 
-#[derive(Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum DuplicateStrategy {
     #[default]
     Copy,

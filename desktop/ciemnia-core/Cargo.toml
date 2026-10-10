@@ -11,6 +11,7 @@ test-faults = []
 [dependencies]
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.151"
+toml = "=1.1.8"
 unicode-normalization = "=0.1.25"
 mdns-sd = { version = "=0.21.5", default-features = false, features = ["async"] }
 if-addrs = { version = "=0.15.0", features = ["link-local"] }

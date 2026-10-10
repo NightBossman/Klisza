@@ -55,9 +55,9 @@ Zależności przechodnie embed-resource (wyłącznie budowanie, wersje z Cargo.l
 | serde_spanned | 1.1.2 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/serde_spanned/1.1.2) |
 | shlex | 2.0.1 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/shlex/2.0.1) |
 | syn | 3.0.6 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/syn/3.0.6) |
-| toml | 1.1.7+spec-1.1.0 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/toml/1.1.7+spec-1.1.0) |
+| toml | 1.1.8+spec-1.1.0 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/toml/1.1.8+spec-1.1.0) |
 | toml_datetime | 1.1.2+spec-1.1.0 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/toml_datetime/1.1.2+spec-1.1.0) |
-| toml_parser | 1.1.4+spec-1.1.0 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/toml_parser/1.1.4+spec-1.1.0) |
+| toml_parser | 1.1.5+spec-1.1.0 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/toml_parser/1.1.5+spec-1.1.0) |
 | toml_writer | 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 | [źródło](https://crates.io/crates/toml_writer/1.1.3+spec-1.1.0) |
 | unicode-ident | 1.0.26 | (MIT OR Apache-2.0) AND Unicode-3.0 | [źródło](https://crates.io/crates/unicode-ident/1.0.26) |
 | vswhom | 0.1.0 | MIT | [źródło](https://crates.io/crates/vswhom/0.1.0) |
@@ -237,3 +237,7 @@ Wersje bezpośrednie są przypięte w Cargo.toml, a nowe przechodnie w Cargo.loc
 | scopeguard | 1.2.0 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/scopeguard/1.2.0) |
 | socket-pktinfo | 0.4.1 | MIT, [źródło](https://crates.io/crates/socket-pktinfo/0.4.1) |
 | spin | 0.9.9 | MIT, [źródło](https://crates.io/crates/spin/0.9.9) |
+
+## Konfiguracja TOML (R5)
+
+Rdzeń używa toml 1.1.8+spec-1.1.0 jako zależności wykonawczej, przypiętej w Cargo.toml (D-138). Licencja MIT lub Apache-2.0 oraz źródła toml, serde_spanned, toml_datetime, toml_parser, toml_writer i winnow są w tabeli Rust powyżej; wcześniejsze użycie dotyczyło jedynie budowania zasobów. DPAPI i znane foldery używają systemowego Win32, bez nowej biblioteki.
