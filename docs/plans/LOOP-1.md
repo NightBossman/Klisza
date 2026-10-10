@@ -161,6 +161,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 ## R · Ciemnia
 
 - **R1 · Strażnik plików** (CI-STRAZ-1 do CI-STRAZ-6, PROTOCOL sekcja 8).
+  Wynik (2026-10-10): Strażnik sprawdza 14 rodzin typów, zgodność rozszerzenia/MIME i przyrostowe sygnatury, marki ftyp oraz DocType MKV/WebM; oczyszcza nazwy przez NFC, neutralizuje nazwy zarezerwowane i egzekwuje limity, a podwójne rozszerzenia mają osobne zdarzenia (D-127/D-128; mapa w docs/TESTY-STRAZNIKA.md). Odrzucanie MZ przemianowanego na JPEG przechodzi przez rzeczywisty HTTPS, bez potwierdzenia i bez obejścia przez deduplikację/kopię; 149 testów Rust i 20 testów zestawu zgodności przeszło, jedyny oczekujący scenariusz dotyczy trwałego restartu w R2–R3. Release workspace, fmt/clippy, repo-guard, oba generatory, 9 kontroli PE i limit rozmiaru Ciemni przeszły; CI-STRAZ-5 ma pozycję na liście właściciela R.
 - **R2 · Zapis i układy** (CI-ZAPIS-1 do CI-ZAPIS-7, CI-ALBUMY-1, CI-ALBUMY-3, D-076).
 - **R3 · Dziennik odbiorów i albumy** (CI-ODBIORY-1 do CI-ODBIORY-3, CI-ALBUMY-2, PROTOCOL 7.5–7.6).
   - Gotowe, gdy wszystkie scenariusze PR-TEST-3 przechodzą na `mock-phone` przeciw prawdziwemu rdzeniowi.

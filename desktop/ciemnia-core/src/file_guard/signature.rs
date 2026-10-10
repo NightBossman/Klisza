@@ -5,6 +5,7 @@ enum State {
     Prefix(Vec<u8>),
     Ftyp {
         remaining: u64,
+        to_eof: bool,
         word: Vec<u8>,
         matched: bool,
     },
@@ -57,7 +58,9 @@ impl SignatureGuard {
     }
 
     pub fn finish(&self) -> Result<(), ErrorCode> {
-        if matches!(self.state, State::Accepted) {
+        if matches!(self.state, State::Accepted)
+            || matches!(&self.state, State::Ftyp { to_eof: true, matched: true, word, .. } if word.is_empty())
+        {
             Ok(())
         } else {
             Err(ErrorCode::F3)
@@ -72,16 +75,19 @@ impl SignatureGuard {
             }
             State::Ftyp {
                 remaining,
+                to_eof,
                 word,
                 matched,
             } => {
                 word.push(byte);
-                *remaining -= 1;
+                if !*to_eof {
+                    *remaining -= 1;
+                }
                 if word.len() == 4 {
                     *matched |= brand_matches(self.file_type, word);
                     word.clear();
                 }
-                if *remaining == 0 {
+                if !*to_eof && *remaining == 0 {
                     if !*matched {
                         return Err(());
                     }
@@ -200,7 +206,7 @@ fn inspect_prefix(file_type: FileType, bytes: &[u8]) -> Result<Option<State>, ()
             return inspect_ftyp(file_type, bytes);
         }
     };
-    if signatures.iter().any(|signature| *signature == bytes) {
+    if signatures.contains(&bytes) {
         return Ok(Some(State::Accepted));
     }
     if signatures
@@ -229,15 +235,16 @@ fn inspect_ftyp(file_type: FileType, bytes: &[u8]) -> Result<Option<State>, ()> 
     } else {
         (u64::from(size), 16)
     };
-    if size < header as u64 || (size - header as u64) % 4 != 0 {
+    let to_eof = size == 0 && header == 16;
+    if !to_eof && (size < header as u64 || !(size - header as u64).is_multiple_of(4)) {
         return Err(());
     }
     if bytes.len() < header {
         return Ok(None);
     }
     let matched = brand_matches(file_type, &bytes[header - 8..header - 4]);
-    let remaining = size - header as u64;
-    if remaining == 0 {
+    let remaining = size.saturating_sub(header as u64);
+    if !to_eof && remaining == 0 {
         return if matched {
             Ok(Some(State::Accepted))
         } else {
@@ -246,6 +253,7 @@ fn inspect_ftyp(file_type: FileType, bytes: &[u8]) -> Result<Option<State>, ()> 
     }
     Ok(Some(State::Ftyp {
         remaining,
+        to_eof,
         word: Vec::new(),
         matched,
     }))

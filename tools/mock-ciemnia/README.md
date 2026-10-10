@@ -65,7 +65,9 @@ Dla urządzenia w tej samej sieci podaj w --advertise prywatny adres komputera i
 
 Magazyn trzyma bajty oraz metadane wyłącznie w pamięci. Limit zgłoszonych danych całej instancji i pojedynczego pliku wynosi 64 MiB; deduplikacja nie rezerwuje dodatkowych bajtów. Metadane są ograniczone do 4096 plików i 256 paczek, także dla plików pustych. SHA-256 powstaje przyrostowo podczas zapisu, a potwierdzenie dopiero po zgodności długości i skrótu. Deduplikacja, kopia do innego albumu, zapytanie o obecność, anulowanie i zmiana nazwy operują na tym stanie. Ponowne zgłoszenie tego samego fileId wymaga identycznych metadanych.
 
-Restart usuwa dane transferu i potwierdzenia, zachowując certyfikat oraz sparowane urządzenie. Trwałe pliki .part, rzeczywisty zapis i dzienniki, rozpoznawanie formatów i sygnatur oraz układy katalogów powstają w R1–R3. P4 nie zastępuje ich ani zestawu zgodności P5.
+Od R1 magazyn używa strażnika rdzenia: zgodność rozszerzenia/MIME, przyrostowe sygnatury, ftyp z markami zgodnymi oraz DocType EBML. Oczyszcza nazwy plików i albumów. Niezgodny typ daje E-F3 bez potwierdzenia; dalszy zapis tego fileId jest blokowany. Podwójne rozszerzenia mają osobny wpis na stderr z fileId i wynikiem, bez surowej nazwy. Deduplikacja i kopia nie mogą obejść typu zweryfikowanej zawartości. Pokrycie opisuje [TESTY-STRAZNIKA.md](../../docs/TESTY-STRAZNIKA.md).
+
+Restart usuwa dane transferu i potwierdzenia, zachowując certyfikat oraz sparowane urządzenie. Trwałe pliki .part, rzeczywisty zapis, dzienniki i układy katalogów powstają w R2–R3. Symulacja w pamięci nie zastępuje ich.
 
 Kody wyjścia: 0 — normalne zakończenie, 1 — błąd serwera lub lokalnego stanu, 2 — błędne argumenty. --help nie tworzy stanu ani serwera.
 
@@ -80,4 +82,4 @@ cargo build -q --locked --release -p mock-ciemnia
 
 ## Zestaw zgodności
 
-Wspólne testy PR-TEST-3, ich pokrycie i dwa scenariusze oczekujące na pełny Storage opisuje [TESTY-PROTOKOLU.md](../../docs/TESTY-PROTOKOLU.md). Uruchomienie: cargo test -q --locked -p mock-ciemnia --test conformance. Wygasanie kodu ma testowy czas ważności ustawiany wyłącznie przez API test-faults; zwykłe parowanie nadal trwa 5 minut.
+Wspólne testy PR-TEST-3, ich pokrycie i ostatni scenariusz oczekujący na pełny Storage opisuje [TESTY-PROTOKOLU.md](../../docs/TESTY-PROTOKOLU.md). Od R1 odrzucanie typu przechodzi, również dla MZ przemianowanego na JPEG. Zestaw ma także regresje nazw, typów przez HTTPS, deduplikacji/kopii i niepełnej sygnatury. Uruchomienie: cargo test -q --locked -p mock-ciemnia --test conformance. Wygasanie kodu ma testowy czas ważności ustawiany wyłącznie przez API test-faults; zwykłe parowanie nadal trwa 5 minut.

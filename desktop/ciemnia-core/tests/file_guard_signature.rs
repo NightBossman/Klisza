@@ -104,17 +104,24 @@ fn ftyp_checks_boundaries_extended_sizes_and_does_not_scan_payload() {
     let mut bytes = media::ftyp(b"zzzz", &[]);
     bytes.extend_from_slice(b"isom");
     assert_eq!(guard.verify_content(&bytes), Err(ErrorCode::F3));
-    for size in [0u32, 8, 15, 17, u32::MAX] {
+    for size in [8u32, 15, 17, u32::MAX] {
         let mut bytes = media::ftyp(b"isom", &[]);
         bytes[..4].copy_from_slice(&size.to_be_bytes());
         assert_eq!(guard.verify_content(&bytes), Err(ErrorCode::F3));
     }
     let normal = media::ftyp(b"zzzz", &[*b"isom"]);
+    let mut to_eof = normal.clone();
+    to_eof[..4].copy_from_slice(&0u32.to_be_bytes());
+    assert_eq!(guard.verify_content(&to_eof), Ok(()));
+    to_eof.push(0);
+    assert_eq!(guard.verify_content(&to_eof), Err(ErrorCode::F3));
     let mut extended = 1u32.to_be_bytes().to_vec();
     extended.extend_from_slice(b"ftyp");
     extended.extend_from_slice(&28u64.to_be_bytes());
     extended.extend_from_slice(&normal[8..]);
     assert_eq!(guard.verify_content(&extended), Ok(()));
+    extended[8..16].copy_from_slice(&0u64.to_be_bytes());
+    assert_eq!(guard.verify_content(&extended), Err(ErrorCode::F3));
     extended[8..16].copy_from_slice(&u64::MAX.to_be_bytes());
     assert_eq!(guard.verify_content(&extended), Err(ErrorCode::F3));
 }

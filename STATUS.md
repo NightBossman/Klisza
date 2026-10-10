@@ -1,12 +1,13 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.2.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
-Bieżący etap: R1 — strażnik plików (w toku)
+Bieżący etap: R2 — zapis i układy (nierozpoczęty)
 
 ## Kategorie
 A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
 
 ## Ostatnie etapy (najwyżej 8, najnowsze na górze)
+- R1 (2026-10-10): strażnik 14 typów, przyrostowe sygnatury ftyp/EBML, NFC i bezpieczne nazwy; E-F3 przez HTTPS, osobne zdarzenia nazw; 149 testów Rust przeszło, 1 czeka na R2–R3 (D-127/D-128).
 - P5 (2026-10-09): 14 scenariuszy zgodności, 2 regresje i mapa PR-TEST-3; 15 testów przeszło, 2 oczekują na R1–R3; wydana wersja 0.2.0 i aktualny README (D-126).
 - P4 (2026-10-09): mock-ciemnia bez UI, wszystkie awarie PR-TEST-2, symulowany magazyn i trwała tożsamość; 21 testów (D-125).
 - P3 (2026-10-09): wszystkie polecenia mock-phone, przypięty TLS, trwała paczka, przerwanie i wznowienie; 22 testy parsera/CLI/HTTPS (D-124).
@@ -14,16 +15,12 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - P1 (2026-10-09): typy JSON i wersja protokołu, 23 błędy z klasami/HTTP/radami; testy 22 przykładów i katalogu bezpośrednio z PROTOCOL.md (D-121).
 - A6 (2026-10-09): przypięte 46 SVG Lucide i znak Ciemni → Compose; 11 ICO i 2 PNG; kontrola zmian generatorów w CI; Fundament wydany jako v0.1.0 (D-120).
 - A5 (2026-10-08): zielone CI Android/Windows/Linux; podpisana para w próbnym wydaniu odebrana i usunięta wraz z tagiem; 22 testy reguł wydań (D-119).
-- A4 (2026-10-08): repo-guard i hook indeksu Gita; 23 testy przeszły, w tym 5 rzeczywistych blokad commitów; release/test/fmt/clippy i strażnik bez błędów.
 
 ## Następne
-- R1 → R2 → R3; w R3 wszystkie scenariusze PR-TEST-3 mają przejść na pełnym Storage.
+- R2 → R3 → R4; w R3 wszystkie scenariusze PR-TEST-3 mają przejść na pełnym Storage.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- R1: nazwy i lista 14 typów gotowe (D-127); przyrostowe sygnatury, ftyp/EBML, HTTPS i osobne zdarzenia nazw podłączone (D-128).
-- Strażnik odblokował scenariusz odrzucenia typu P5; 20 testów zgodności przechodzi, restart trwałych danych nadal czeka na R2–R3.
-- Pozostały pełna weryfikacja workspace/release, mapa CI-STRAZ, wynik w planie i końcowy commit/push.
-- R2–R3 nadal odpowiadają za trwały Storage; nie zmieniać protokołu ani przedstawiać pamięci jako zapisu na dysku.
+- brak
 
 ## Zadania właściciela (najwyżej 5)
 - Lista A: odbierz prywatne repozytorium na GitHubie, zielone CI i najnowsze wydanie v0.2.0 z klisza.apk oraz ciemnia.exe.
@@ -31,11 +28,11 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - Włącz „Instaluj przez USB” i „Debugowanie USB (ustawienia zabezpieczeń)” w MIUI; zaakceptuj instalację, jeśli pojawi się pytanie.
 
 ## Pomiary (najwyżej 6 linii)
+- R1: 149 testów Rust przeszło, 1 czeka na trwały restart w R2–R3; release workspace, fmt/clippy, repo-guard, generatory i 9 kontroli PE przeszły.
+- R1: 20 testów zgodności przeszło, 1 oczekuje; MZ udające JPEG odrzucone bez odbioru, typów nie omija deduplikacja/kopia; mapa w docs/TESTY-STRAZNIKA.md.
 - P5: 132 testy Rust przeszły, 2 oczekują; release workspace, fmt/clippy, repo-guard, generatory, kontrole ikon/PE i 22 kontrole wydań przeszły.
 - P5: oba APK 0.2.0, 4 testy JVM, granice modułów i lint przeszły; podpis release zweryfikowany, versionCode 200; Ciemnia 225792 bajty.
 - P5: CI 37926977015 i Release 37925874258 zielone; v0.2.0 opublikowano z klisza.apk oraz ciemnia.exe; mapa w docs/TESTY-PROTOKOLU.md.
-- P4: dokładny prefiks przed zerwaniem TLS, wznowienie, HTTP/klasy błędów, E-F2 bez odbioru, zapas 1 GiB, limity i sterowanie podczas opóźnienia.
-- P3: 22 testy narzędzia i pełne 96 testów Rust, build release workspace, fmt/clippy, repo-guard, oba generatory i 9 kontroli PE przeszły.
 - A2: profil, 3 testy urządzenia i pomiar startu czekają na odblokowanie USB w MIUI; nie dotyczy to P5.
 
 ## Znane odstępstwa od planu (najwyżej 8)

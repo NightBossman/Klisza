@@ -301,4 +301,10 @@ PR-TLS-1 i PR-TLS-3–5 mają dodatkowe sprawdzenia trwałości tożsamości i u
 
 ## Zestaw zgodności od P5
 
-Mapa wszystkich scenariuszy PR-TEST-3, polecenie i warunki odblokowania dwóch testów zapisu są w [TESTY-PROTOKOLU.md](TESTY-PROTOKOLU.md). Zestaw wykonuje rzeczywiste połączenia TLS między kodem mock-phone i mock-ciemnia; osobny krok CI na Windows i Linuksie obejmuje również dotychczasowe testy mock-ciemnia. Pełny Storage zostanie podłączony do wspólnej Fixture w R1–R3, wtedy wszystkie scenariusze muszą przechodzić bez pominięć.
+Mapa wszystkich scenariuszy PR-TEST-3, polecenie i warunki odblokowania testu restartu są w [TESTY-PROTOKOLU.md](TESTY-PROTOKOLU.md). Zestaw wykonuje rzeczywiste połączenia TLS między kodem mock-phone i mock-ciemnia; osobny krok CI na Windows i Linuksie obejmuje również dotychczasowe testy mock-ciemnia. R1 odblokował odrzucanie typu. Pełny Storage zostanie podłączony do wspólnej Fixture w R2–R3, wtedy wszystkie scenariusze muszą przechodzić bez pominięć.
+
+## Strażnik plików od R1
+
+`ciemnia-core::file_guard` zawiera ALLOWED_TYPES, FileGuard, SignatureGuard i oczyszczanie nazw plików/albumów. Nazwy przechodzą NFC, ograniczenie do ostatniego segmentu, usunięcie sterowania i niedozwolonych znaków oraz obsługę nazw zarezerwowanych i limitów. FileGuard sprawdza rozszerzenie/MIME przed Storage; SignatureGuard otrzymuje bajty przy zapisie i musi zakończyć się sukcesem przed potwierdzeniem. Odtworzenie po restarcie wymaga ponownego przepuszczenia istniejącego prefiksu .part przez parser w R2.
+
+Parser nie buforuje całego nagłówka ani pliku. ftyp obsługuje marki główne i zgodne w granicach boxu, a EBML rozróżnia DocType matroska/webm. Serwer emituje osobne zdarzenie podwójnego rozszerzenia, bez surowych nazw. MemoryStorage używa tego API także dla ścieżek i nie dopuszcza obejścia typu przez deduplikację/kopię; pozostaje magazynem w pamięci. Decyzje D-127/D-128 i [mapa CI-STRAZ](TESTY-STRAZNIKA.md) opisują testy oraz dalszy zakres R2–R3.
