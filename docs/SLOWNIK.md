@@ -158,6 +158,10 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Konfiguracja Ciemni | `Config`, `ConfigStore` | Ustawienia PC zapisane atomowo w `config.toml`. (R5) |
 | Tryb powiadomień | `NotificationMode` (`All`, `CompletionOnly`, `Off`) | Wszystkie / Tylko zakończenie / Wyłączone. (R5) |
 | Magazyn sekretów | `SecretFiles`, `SecretProtection` | Trwały certyfikat, chroniony klucz i skrót tokenu urządzenia; ochrona Windows przez DPAPI. (R5) |
+| Stan zasobnika | `TrayStatus`, `TrayError` | Gotowa / odbieranie / wstrzymana / niesparowana / błąd; wybór ikony i podpowiedzi Windows. (R5) |
+| Motyw paska zadań | `TaskbarTheme` (`Light`, `Dark`) | Jasny lub ciemny pasek Windows, odczytywany z SystemUsesLightTheme. (R5) |
+| Postęp odbierania | `TransferProgress` | Liczba odebranych elementów, liczba wszystkich elementów i szybkość w MB/s. (R5) |
+| Ikona zasobnika | `TrayIcon`, `TraySender` | Natywna ikona Windows oraz skrzynka ostatniego stanu budząca wątek UI komunikatem. (R5) |
 
 ## Stałe etykiety UI
 

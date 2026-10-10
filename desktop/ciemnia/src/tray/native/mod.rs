@@ -69,8 +69,12 @@ impl Shell for WindowsShell {
 }
 
 fn system_theme() -> TaskbarTheme {
+    theme_from_subkey("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize")
+}
+
+fn theme_from_subkey(subkey: &str) -> TaskbarTheme {
     let key = 0x80000001u32 as i32 as isize as Handle;
-    let subkey = wide("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize");
+    let subkey = wide(subkey);
     let name = wide("SystemUsesLightTheme");
     let mut value = 1u32;
     let mut size = size_of::<u32>() as u32;

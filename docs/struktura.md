@@ -331,6 +331,8 @@ ServerSnapshot.failure oraz ServerEvent::ListenerFailed rozróżniają brak port
 
 ## Konfiguracja i dane od R5
 
+Adapter zasobnika jest w desktop/ciemnia/src/tray: model pięciu stanów i limit podpowiedzi UTF-16 są przenośne, a natywny adapter Windows używa ukrytego okna, Shell_NotifyIconW i skrzynki ostatniego stanu z PostMessageW. Dziesięć ICO jest osadzonych jako zasoby 101–110; verify-icons.ps1 porównuje 67 ramek aplikacji i zasobnika z wynikami generatora. Teksty Ciemni mają własny desktop/ciemnia/resources/strings.xml, kompilowany do stałych Rust w OUT_DIR. Mapa wymagań i ograniczenia integracji: docs/TESTY-ZASOBNIKA.md. Podłączenie do menu i serwera następuje w R5 · części 3/3.
+
 Moduły config i data rdzenia zawierają ConfigStore, wartości domyślne oraz atomowy zapis. Moduł secrets implementuje SecretFiles i cechę SecretProtection. Windows dostarcza Dpapi oraz app_data::AppData/AppPaths; obie biblioteki nie wymagają uruchomienia serwera ani instalacji. D-138–D-140 opisują odzyskiwanie konfiguracji, publikację tożsamości i foldery systemowe. [Mapa danych](TESTY-DANYCH.md) wskazuje testy i pozostały odbiór UI.
 
 Certyfikat DER i klucz zaszyfrowany DPAPI leżą w cert; kompletna para jest publikowana przeniesieniem cert.pending. device.json przechowuje tylko skrót tokenu; null oznacza brak urządzenia. AppData odczytuje dane z RoamingAppData, a lokalizację programu z LocalAppData. Konfiguracja używa rzeczywistego znanego folderu Obrazy. Informacje o odzyskaniu i OneDrive są przekazywane do przyszłych powiadomień R6; główna binarka zostanie złożona w pozostałych częściach R5–R7.

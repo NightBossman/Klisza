@@ -1,12 +1,13 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.2.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
-Bieżący etap: R5 · część 2/3 — ikona w zasobniku (w toku)
+Bieżący etap: R5 · część 3/3 — menu i złożenie procesu (nierozpoczęty)
 
 ## Kategorie
 A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
 
 ## Ostatnie etapy (najwyżej 8, najnowsze na górze)
+- R5 część 2/3 (2026-10-10): pięć stanów zasobnika, motyw paska i DPI, podpowiedzi UTF-16, powrót po TaskbarCreated i skrzynka bez odpytywania; 246 testów Rust (D-141/D-142).
 - R5 część 1/3 (2026-10-10): konfiguracja TOML i zapis atomowy, DPAPI, trwałe urządzenie i tożsamość, folder Obrazy oraz wykrywanie OneDrive; 232 testy Rust (D-138–D-140).
 - R4 (2026-10-10): mDNS/TTL 0, prywatne IPv4, warunki nasłuchu i błędy; natywne zdarzenia Windows odświeżają sieć i ponawiają nasłuch bez przerywania HTTPS; 210 testów Rust (D-134–D-137).
 - R3 (2026-10-10): indeks JSONL, query/presence i trwałe rename; 186 testów Rust bez pominięć, wszystkie 14 scenariuszy PR-TEST-3 na DiskStorage (D-132/D-133).
@@ -14,15 +15,17 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R1 (2026-10-10): strażnik 14 typów, przyrostowe sygnatury ftyp/EBML, NFC i bezpieczne nazwy; E-F3 przez HTTPS, osobne zdarzenia nazw; 149 testów Rust przeszło, 1 czeka na R2–R3 (D-127/D-128).
 - P5 (2026-10-09): 14 scenariuszy zgodności, 2 regresje i mapa PR-TEST-3; 15 testów przeszło, 2 oczekują na R1–R3; wydana wersja 0.2.0 i aktualny README (D-126).
 - P4 (2026-10-09): mock-ciemnia bez UI, wszystkie awarie PR-TEST-2, symulowany magazyn i trwała tożsamość; 21 testów (D-125).
-- P3 (2026-10-09): wszystkie polecenia mock-phone, przypięty TLS, trwała paczka, przerwanie i wznowienie; 22 testy parsera/CLI/HTTPS (D-124).
 
 ## Następne
-- R5 · część 2/3: ikona w zasobniku, pięć stanów, motyw paska, podpowiedź i powrót po TaskbarCreated.
+- R5 · część 3/3: menu i podmenu, kliknięcia i dwuklik, wybór folderu zapisu, autostart oraz połączenie konfiguracji, serwera i zasobnika.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- R5 część 2/3: model i natywny adapter zasobnika gotowe (D-141/D-142); 19 testów biblioteki, w tym rzeczywista ikona Windows i 60 wariantów DPI.
-- Pozostały końcowe kontrole workspace, mapa wymagań, README i kontrola 10 ikon w PE.
-- AppData/AppPaths, ConfigStore i SecretFiles<Dpapi> gotowe; złożenie procesu z menu w części 3/3, powiadomienia w R6 i instalacja w R7.
+- R5 części 1/3 i 2/3 ukończone; mapy docs/TESTY-DANYCH.md i docs/TESTY-ZASOBNIKA.md (D-138–D-142).
+- TrayIcon tworzy własne ukryte okno; TraySender scala stany i budzi UI przez PostMessageW. Motyw, DPI i TaskbarCreated są obsługiwane bez timerów.
+- Część 3/3 musi złożyć main.rs i pętlę Win32 z AppData, ConfigStore, SecretFiles<Dpapi>, WindowsDisk, MdnsDiscovery oraz NetworkEvents.
+- Dodaj obsługę menu/kliknięć i połącz kanał ServerEvent ze stanem zasobnika; postęp paczki i błąd folderu wymagają podłączenia, ListenerFailure już istnieje.
+- Teksty Windows tylko w desktop/ciemnia/resources/strings.xml; zasoby ikon 101–110, mapa stanów w tray/status.rs. Binarka nadal jest szkieletem.
+- AppData przekazuje ConfigRecovered/OneDriveSaveRoot; powiadomienia w R6, instalacja i pełny cykl życia w R7.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista A: odbierz prywatne repozytorium na GitHubie, zielone CI i najnowsze wydanie v0.2.0 z klisza.apk oraz ciemnia.exe.
@@ -30,9 +33,9 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - Włącz „Instaluj przez USB” i „Debugowanie USB (ustawienia zabezpieczeń)” w MIUI; zaakceptuj instalację, jeśli pojawi się pytanie.
 
 ## Pomiary (najwyżej 6 linii)
-- R5 część 1/3: 232 testy Rust przeszły, 0 pominiętych; release workspace i końcowy release Ciemni, fmt/clippy, repo-guard, generatory oraz kontrole PE/ikon/rozmiaru przeszły; Ciemnia 225792 bajty.
-- R5: 9 testów konfiguracji, 7 sekretów i 6 nowych natywnych kontroli Windows; 6 granic publikacji tożsamości, rzeczywiste DPAPI i restart, OneDrive dla różnych zapisów ścieżki; mapa docs/TESTY-DANYCH.md.
-- R4: 210 testów Rust przeszło, 0 pominiętych; release workspace, fmt/clippy, repo-guard, generatory i kontrole PE/ikon/rozmiaru przeszły; Ciemnia 225792 bajty.
+- R5 część 2/3: 246 testów Rust przeszło, 0 pominiętych; release workspace i końcowy release Ciemni, fmt/clippy, repo-guard, generatory i kontrole PE/ikon/rozmiaru przeszły; Ciemnia 268288 bajtów.
+- R5: 14 nowych testów zasobnika, 60 natywnie załadowanych wariantów DPI i 67 ramek zgodnych z generatorem w PE; 1000 aktualizacji → 1 komunikat UI, test sprzecznych motywów systemu/aplikacji i odtwarzania ikony.
+- R5 część 1/3: konfiguracja, sekrety i foldery Windows mają 22 nowe kontrole; 6 granic publikacji tożsamości, rzeczywiste DPAPI i restart, OneDrive dla różnych zapisów ścieżki; mapa docs/TESTY-DANYCH.md.
 - R3: indeks 100 000 odbiorów zajmuje 4 000 000 bajtów; 8 granic awarii rename, wznowienie i native MoveFileExW sprawdzone; mapa docs/TESTY-ODBIOROW.md; pełna pamięć procesu w R8.
 - P5: oba APK 0.2.0, 4 testy JVM, granice modułów i lint przeszły; podpis release zweryfikowany, versionCode 200; Ciemnia 225792 bajty.
 - A2: profil, 3 testy urządzenia i pomiar startu czekają na odblokowanie USB w MIUI; nie dotyczy to P5.

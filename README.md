@@ -6,9 +6,13 @@
 
 Aktualna wersja: **0.2.0** ([wydanie](https://github.com/NightBossman/Klisza/releases/tag/v0.2.0)). Ukończono Fundament i Protokół. Klisza ma pusty ekran Compose i podpisany APK; funkcje galerii i transferu powstaną w kolejnych kategoriach.
 
-Rdzeń Ciemni obsługuje TLS 1.3, parowanie i API protokołu. Narzędzia `mock-phone` i `mock-ciemnia` umożliwiają testowanie transferu na symulowanym magazynie, a zestaw zgodności działa w CI na Windows i Linuksie. Pełny zapis plików i interfejs odbiornika Windows powstaną w kategorii R; następny etap to R1 — strażnik plików.
+Rdzeń Ciemni obsługuje TLS 1.3, parowanie, pełny zapis plików, wznowienie, dziennik odbiorów i wykrywanie w sieci. Narzędzia `mock-phone` i `mock-ciemnia` oraz zestaw zgodności działają w CI na Windows i Linuksie. Powstaje interfejs odbiornika Windows: gotowe są konfiguracja, ochrona sekretów i adapter ikony w zasobniku; menu i połączenie tych elementów w działający proces należą do R5 · części 3/3. Wydanie v0.2.0 zawiera jeszcze szkielet odbiornika.
 
 Aktualny etap, zadania właściciela i przekazanie między sesjami są w [STATUS.md](STATUS.md). Kolejność prac określa [plan pętli 1](docs/plans/LOOP-1.md).
+
+## Ikona Ciemni w Windows
+
+Windows 11 domyślnie ukrywa nowe ikony w obszarze przepełnienia zasobnika. Po uruchomieniu gotowej Ciemni kliknij strzałkę obok zegara i przeciągnij jej ikonę na pasek zadań. Możesz też otworzyć **Ustawienia → Personalizacja → Pasek zadań → Inne ikony zasobnika systemowego** i włączyć Ciemnię; nazwy sekcji zależą od wersji Windows. Szczegóły opisuje [pomoc Microsoft](https://support.microsoft.com/pl-pl/windows/experience/personalization/customize-the-taskbar-in-windows).
 
 ## Struktura
 

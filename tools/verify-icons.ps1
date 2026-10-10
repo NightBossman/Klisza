@@ -32,25 +32,34 @@ $exe = (Resolve-Path (Join-Path $repoRoot $Executable)).Path
 $module = [IconResources]::LoadLibraryEx($exe, [IntPtr]::Zero, 2)
 if ($module -eq [IntPtr]::Zero) { throw 'Cannot open PE resources.' }
 try {
-    $group = [IconResources]::Read($module, 14, 1)
-    $ico = [IO.File]::ReadAllBytes((Join-Path $repoRoot 'desktop/ciemnia/resources/ciemnia.ico'))
-    $sizes = @(16, 20, 24, 32, 48, 64, 256)
-    if ([BitConverter]::ToUInt16($group, 4) -ne $sizes.Count) { throw 'Wrong embedded icon count.' }
-    for ($index = 0; $index -lt $sizes.Count; $index++) {
-        $position = 6 + $index * 14
-        $size = if ($group[$position] -eq 0) { 256 } else { [int]$group[$position] }
-        if ($size -ne $sizes[$index]) { throw 'Wrong embedded icon dimensions.' }
-        $id = [BitConverter]::ToUInt16($group, $position + 12)
-        $image = [IconResources]::Read($module, 3, $id)
-        $length = [BitConverter]::ToUInt32($ico, 6 + $index * 16 + 8)
-        $offset = [BitConverter]::ToUInt32($ico, 6 + $index * 16 + 12)
-        $expected = [byte[]]::new($length)
-        [Array]::Copy($ico, $offset, $expected, 0, $length)
-        if ([Convert]::ToBase64String($image) -ne [Convert]::ToBase64String($expected)) {
-            throw 'Embedded icon differs from the generator output.'
+    function Assert-IconGroup([int]$ResourceId, [string]$FileName, [int[]]$Sizes) {
+        $group = [IconResources]::Read($module, 14, $ResourceId)
+        $ico = [IO.File]::ReadAllBytes((Join-Path $repoRoot "desktop/ciemnia/resources/$FileName"))
+        if ([BitConverter]::ToUInt16($group, 4) -ne $Sizes.Count) { throw "Wrong embedded icon count: $FileName" }
+        for ($index = 0; $index -lt $Sizes.Count; $index++) {
+            $position = 6 + $index * 14
+            $size = if ($group[$position] -eq 0) { 256 } else { [int]$group[$position] }
+            if ($size -ne $Sizes[$index]) { throw "Wrong embedded icon dimensions: $FileName" }
+            $id = [BitConverter]::ToUInt16($group, $position + 12)
+            $image = [IconResources]::Read($module, 3, $id)
+            $length = [BitConverter]::ToUInt32($ico, 6 + $index * 16 + 8)
+            $offset = [BitConverter]::ToUInt32($ico, 6 + $index * 16 + 12)
+            $expected = [byte[]]::new($length)
+            [Array]::Copy($ico, $offset, $expected, 0, $length)
+            if ([Convert]::ToBase64String($image) -ne [Convert]::ToBase64String($expected)) {
+                throw "Embedded icon differs from the generator output: $FileName"
+            }
         }
     }
-    Write-Output 'PASS: all seven generated icon frames are embedded in Ciemnia.'
+    Assert-IconGroup 1 'ciemnia.ico' @(16, 20, 24, 32, 48, 64, 256)
+    $resourceId = 101
+    foreach ($state in @('idle', 'receiving', 'paused', 'unpaired', 'error')) {
+        foreach ($theme in @('light', 'dark')) {
+            Assert-IconGroup $resourceId "tray-$state-$theme.ico" @(16, 20, 24, 32, 40, 48)
+            $resourceId++
+        }
+    }
+    Write-Output 'PASS: all 67 generated frames of the app icon and ten tray icons are embedded in Ciemnia.'
 } finally {
     [void][IconResources]::FreeLibrary($module)
 }

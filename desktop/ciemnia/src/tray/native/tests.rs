@@ -72,6 +72,31 @@ unsafe extern "system" {
     fn Shell_NotifyIconGetRect(identifier: *const IconIdentifier, rect: *mut [i32; 4]) -> i32;
 }
 
+#[link(name = "advapi32")]
+unsafe extern "system" {
+    fn RegCreateKeyExW(
+        key: Handle,
+        subkey: *const u16,
+        reserved: u32,
+        class: *mut u16,
+        options: u32,
+        access: u32,
+        security: *const c_void,
+        result: *mut Handle,
+        disposition: *mut u32,
+    ) -> i32;
+    fn RegSetValueExW(
+        key: Handle,
+        name: *const u16,
+        reserved: u32,
+        kind: u32,
+        data: *const u8,
+        size: u32,
+    ) -> i32;
+    fn RegCloseKey(key: Handle) -> i32;
+    fn RegDeleteKeyW(key: Handle, subkey: *const u16) -> i32;
+}
+
 #[derive(Debug)]
 struct Call {
     operation: u32,
@@ -160,6 +185,77 @@ fn native_layout_matches_windows_x64_sdk() {
     assert_eq!(offset_of!(NotifyIconData, guid), 952);
     assert_eq!(offset_of!(NotifyIconData, balloon_icon), 968);
     assert_eq!(size_of::<WindowClass>(), 80);
+}
+
+#[test]
+fn native_theme_reader_uses_system_theme_even_when_apps_theme_disagrees() {
+    struct TestKey {
+        handle: Handle,
+        path: String,
+    }
+    impl Drop for TestKey {
+        fn drop(&mut self) {
+            unsafe {
+                RegCloseKey(self.handle);
+                RegDeleteKeyW(
+                    0x80000001u32 as i32 as isize as Handle,
+                    wide(&self.path).as_ptr(),
+                );
+            }
+        }
+    }
+    let path = format!(
+        "Software\\CiemniaTrayTest-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    );
+    let mut handle = ptr::null_mut();
+    assert_eq!(
+        unsafe {
+            RegCreateKeyExW(
+                0x80000001u32 as i32 as isize as Handle,
+                wide(&path).as_ptr(),
+                0,
+                ptr::null_mut(),
+                0,
+                0x2001f,
+                ptr::null(),
+                &mut handle,
+                ptr::null_mut(),
+            )
+        },
+        0
+    );
+    let key = TestKey { handle, path };
+    for (system, apps, expected) in [
+        (0u32, 1u32, TaskbarTheme::Dark),
+        (1, 0, TaskbarTheme::Light),
+    ] {
+        for (name, value) in [
+            ("SystemUsesLightTheme", system),
+            ("AppsUseLightTheme", apps),
+        ] {
+            assert_eq!(
+                unsafe {
+                    RegSetValueExW(
+                        key.handle,
+                        wide(name).as_ptr(),
+                        0,
+                        4,
+                        value.to_le_bytes().as_ptr(),
+                        4,
+                    )
+                },
+                0
+            );
+        }
+        assert_eq!(theme_from_subkey(&key.path), expected);
+    }
+    let missing = format!("{}\\Missing", key.path);
+    assert_eq!(theme_from_subkey(&missing), TaskbarTheme::Light);
 }
 
 #[test]
