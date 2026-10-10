@@ -26,6 +26,7 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - Lista A: odbierz prywatne repozytorium na GitHubie, zielone CI i najnowsze wydanie v0.2.0 z klisza.apk oraz ciemnia.exe.
 - Lista A: skopiuj keystore i hasła z %USERPROFILE%\.klisza\ do menedżera haseł; klucz jest stały, nigdy go nie generować ponownie.
 - Włącz „Instaluj przez USB” i „Debugowanie USB (ustawienia zabezpieczeń)” w MIUI; zaakceptuj instalację, jeśli pojawi się pytanie.
+- Zaloguj ponownie GitHub CLI przez gh auth login -h github.com; obecny token jest nieważny i nie pozwala odczytać CI (404), choć git push działa.
 
 ## Pomiary (najwyżej 6 linii)
 - R5: 264 testy Rust przeszły, 0 pominiętych; release workspace, fmt/clippy, repo-guard, generatory i PE przeszły; 67 ramek ikon, Ciemnia 2221056 bajtów. Pamięć i CPU całego procesu w R8.
