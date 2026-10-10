@@ -2,6 +2,8 @@
 
 R5 · część 1/3. Decyzje D-138–D-140. Testy używają syntetycznych danych i odrębnych katalogów tymczasowych; nie zapisują niczego w instalacji właściciela. Odczyt znanych folderów i kont OneDrive jest tylko do odczytu, a ścieżki nie są wypisywane ani utrwalane w repozytorium.
 
+Wynik (2026-10-10): 232 testy Rust przeszły bez pominięć, w tym 9 konfiguracji, 7 sekretów i 6 nowych kontroli natywnych Windows. Build release, fmt/clippy, strażnik repozytorium, generatory i kontrole gotowego PE/ikon/rozmiaru przeszły. Po rozszerzeniu porównywania ścieżek o `/`, końcowy separator i UNC powtórzono testy zmienionych modułów oraz pełny zestaw workspace z tym samym wynikiem.
+
 | Wymaganie | Dowód | Dalszy zakres |
 |---|---|---|
 | CI-DANE-1 | AppPaths pobiera LocalAppData i RoamingAppData z Win32; SecretFiles zapisuje cert/certificate.der, cert/private-key.dpapi, device.json i tworzy logs. Natywny test potwierdza DPAPI, brak jawnego klucza na dysku i stałą tożsamość po restarcie. Testy sekretów sprawdzają wymianę i zapomnienie urządzenia oraz brak deviceToken w JSON. Odbiory i mapa albumów mają testy R2–R3. | Kopiowanie pliku programu do LocalAppData w R7; zapis dziennika zdarzeń w R7. |

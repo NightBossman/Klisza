@@ -153,8 +153,22 @@ fn known_folder(folder: &Guid) -> io::Result<PathBuf> {
 }
 
 pub(super) fn same_path(first: &Path, second: &Path) -> bool {
-    let first: Vec<u16> = first.as_os_str().encode_wide().collect();
-    let second: Vec<u16> = second.as_os_str().encode_wide().collect();
+    let first: PathBuf = first.components().collect();
+    let second: PathBuf = second.components().collect();
+    let normalized = |path: &Path| {
+        path.as_os_str()
+            .encode_wide()
+            .map(|unit| {
+                if unit == u16::from(b'/') {
+                    u16::from(b'\\')
+                } else {
+                    unit
+                }
+            })
+            .collect::<Vec<_>>()
+    };
+    let first = normalized(&first);
+    let second = normalized(&second);
     let (Ok(first_len), Ok(second_len)) = (i32::try_from(first.len()), i32::try_from(second.len()))
     else {
         return false;

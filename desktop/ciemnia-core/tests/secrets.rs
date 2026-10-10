@@ -95,6 +95,9 @@ fn corrupt_device_is_an_error_without_backup_or_data_loss() {
     invalid.paired_at = "invalid".into();
     assert!(store(&directory.0).save_device(Some(&invalid)).is_err());
     assert!(!directory.0.join("device.json.bak").exists());
+    invalid = device();
+    invalid.device_name = "   ".into();
+    assert!(store(&directory.0).save_device(Some(&invalid)).is_err());
 }
 
 #[test]

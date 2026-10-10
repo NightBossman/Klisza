@@ -113,6 +113,14 @@ fn cloud_detection_is_case_insensitive_and_respects_directory_boundaries() {
         root
     ));
     assert!(is_within(root, root));
+    assert!(is_within(
+        Path::new("D:/Cloud Archive/Pictures"),
+        Path::new("D:\\Cloud Archive\\")
+    ));
+    assert!(is_within(
+        Path::new("\\\\server\\share\\Cloud\\Pictures"),
+        Path::new("//SERVER/share/Cloud/")
+    ));
     assert!(!is_within(
         Path::new("D:\\Cloud Archive old\\Pictures"),
         root

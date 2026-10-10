@@ -110,7 +110,7 @@ impl<P: SecretProtection> SecretStore for SecretFiles<P> {
 
 fn validate_device(device: &PairedDevice) -> io::Result<()> {
     if !validation::uuid_v4(&device.device_id)
-        || device.device_name.is_empty()
+        || device.device_name.trim().is_empty()
         || device.device_name.len() > 1024
         || device.device_name.chars().any(char::is_control)
         || time::OffsetDateTime::parse(

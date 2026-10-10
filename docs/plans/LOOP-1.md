@@ -178,6 +178,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
     1. konfiguracja i dane: pliki, zapis atomowy, DPAPI, wartości domyślne, folder Obrazy i ostrzeżenie o OneDrive.
     2. ikona w zasobniku: pięć stanów, motyw paska, podpowiedź, powrót po `TaskbarCreated`.
     3. menu z podmenu i wszystkimi akcjami, w tym wybór folderu zapisu i przełącznik autostartu.
+  Wynik (2026-10-10): Część 1/3 ukończona: ConfigStore zapisuje i odzyskuje TOML atomowo, SecretFiles przechowuje urządzenie oraz publikuje certyfikat z kluczem chronionym DPAPI użytkownika, a AppPaths odczytuje znane foldery Windows i wykrywa OneDrive (D-138–D-140; mapa docs/TESTY-DANYCH.md). Wszystkie 232 testy Rust przeszły bez pominięć, w tym 22 nowe kontrole konfiguracji, sekretów i natywnego Windows; release workspace, końcowy release Ciemni, fmt/clippy, repo-guard, generatory oraz kontrole PE/ikon/rozmiaru przeszły. Ikona i menu pozostają w częściach 2/3 i 3/3, wyświetlenie powiadomień w R6, a instalacja i złożenie procesu w R5–R7.
 - **R6 · Okno parowania i powiadomienia** (CI-PAROWANIE-1 do CI-PAROWANIE-4, CI-POWIAD-1 do CI-POWIAD-3, DS-WINDOWS-1 do DS-WINDOWS-3).
   - **Części** (jedna sesja na część):
     1. okno parowania: Win32, tło Mica, ciemny pasek tytułu, kod QR, odliczanie, potwierdzenie zastąpienia urządzenia.
