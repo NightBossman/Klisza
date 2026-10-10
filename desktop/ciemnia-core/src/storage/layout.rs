@@ -26,6 +26,35 @@ pub struct AlbumFolders {
 }
 
 impl AlbumFolders {
+    pub(crate) fn mapped_folder(&self, id: &str) -> Option<&str> {
+        self.albums
+            .get(id)
+            .map(|entry| entry.relative_folder.as_str())
+    }
+
+    pub(crate) fn conflicts(&self, id: &str, name: &str) -> bool {
+        name.eq_ignore_ascii_case(".ciemnia")
+            || self.albums.iter().any(|(other, entry)| {
+                other != id && entry.relative_folder.to_lowercase() == name.to_lowercase()
+            })
+    }
+
+    pub(crate) fn renamed(
+        &mut self,
+        disk: &dyn DiskOps,
+        id: &str,
+        name: &str,
+        folder: &str,
+    ) -> StorageResult<()> {
+        let mut updated = self.albums.clone();
+        let entry = updated.get_mut(id).ok_or(ErrorCode::C6)?;
+        entry.last_name = name.into();
+        entry.relative_folder = folder.into();
+        atomic_json(disk, &self.path, &updated)?;
+        self.albums = updated;
+        Ok(())
+    }
+
     pub fn open(data_root: &Path) -> StorageResult<Self> {
         let path = data_root.join("albums.json");
         let albums: BTreeMap<String, AlbumFolder> = match fs::read(&path) {

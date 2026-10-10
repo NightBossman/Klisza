@@ -22,7 +22,8 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
 - R3: indeks skrótów i query/presence są gotowe; szczegóły odbiorów czytane z pozycji JSONL (D-132).
 - Test 100 000 odbiorów sprawdza 4 000 000 bajtów indeksu; obecność zależy tylko od istnienia i rozmiaru.
-- Pozostało: trwałe rename z aktualizacją dziennika i trwających plików oraz wszystkie scenariusze na DiskStorage.
+- R3: trwałe rename aktualizuje mapę, dziennik i rozpoczęte pliki; 6 granic awarii i native Win32 sprawdzone (D-133).
+- Pozostało: wszystkie scenariusze zgodności na DiskStorage, mapa wymagań i pełne kontrole końcowe.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista A: odbierz prywatne repozytorium na GitHubie, zielone CI i najnowsze wydanie v0.2.0 z klisza.apk oraz ciemnia.exe.

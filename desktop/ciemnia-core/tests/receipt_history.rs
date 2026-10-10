@@ -119,3 +119,214 @@ fn query_enforces_hash_format_and_limit_and_preserves_request_order() {
         hashes
     );
 }
+
+fn rename(store: &mut DiskStorage, id: &str, name: &str) -> StorageResult<RenameAlbumResponse> {
+    store.rename_album(
+        id,
+        RenameAlbumRequest {
+            new_name: name.into(),
+        },
+    )
+}
+
+#[test]
+fn rename_updates_history_copies_and_resumable_files_after_restart() {
+    let dir = Directory::new();
+    let bytes = media::jpeg_payload(128);
+    let req = request(1, &bytes);
+    let mut store = storage(&dir);
+    upload(&mut store, &req, &bytes);
+    let mut pending = request(2, &media::jpeg_payload(129));
+    pending.file_name = "pending.jpg".into();
+    store.declare_file(pending.clone()).unwrap();
+    store
+        .write_chunk(&pending.file_id, &media::jpeg_payload(129)[..73])
+        .unwrap();
+    assert_eq!(
+        rename(&mut store, &req.album.album_id, "Nowy"),
+        Ok(RenameAlbumResponse::Renamed {
+            relative_folder: "Nowy".into()
+        })
+    );
+    assert!(!dir.0.join("Wakacje").exists());
+    assert_eq!(fs::read(dir.0.join("Nowy/photo.jpg")).unwrap(), bytes);
+    assert_eq!(
+        query(&mut store, &req.sha256, true).relative_paths,
+        ["Nowy/photo.jpg"]
+    );
+    drop(store);
+    let mut store = storage(&dir);
+    assert_eq!(
+        store
+            .commit_file(&req.file_id)
+            .unwrap()
+            .receipt
+            .relative_path,
+        "Nowy/photo.jpg"
+    );
+    assert_eq!(
+        store.declare_file(pending.clone()).unwrap(),
+        DeclareFileResponse::Upload { offset: 73 }
+    );
+    store
+        .write_chunk(&pending.file_id, &media::jpeg_payload(129)[73..])
+        .unwrap();
+    assert_eq!(
+        store
+            .commit_file(&pending.file_id)
+            .unwrap()
+            .receipt
+            .relative_path,
+        "Nowy/pending.jpg"
+    );
+    assert!(query(&mut store, &pending.sha256, true).present);
+    let mut copy = request(3, &bytes);
+    copy.album.album_id = copy.file_id.clone();
+    copy.album.name = "Kopia".into();
+    upload(&mut store, &copy, &bytes);
+    assert_eq!(
+        query(&mut store, &req.sha256, true).relative_paths,
+        ["Kopia/photo.jpg", "Nowy/photo.jpg"]
+    );
+}
+
+#[test]
+fn rename_preserves_unrelated_prefixes_and_rejects_existing_or_reserved_folders() {
+    let dir = Directory::new();
+    let bytes = media::jpeg_payload(128);
+    let req = request(1, &bytes);
+    let mut store = storage(&dir);
+    upload(&mut store, &req, &bytes);
+    let mut other = request(2, &bytes);
+    other.album.album_id = other.file_id.clone();
+    other.album.name = "WakacjeDalsze".into();
+    upload(&mut store, &other, &bytes);
+    fs::create_dir(dir.0.join("Zajety")).unwrap();
+    fs::write(dir.0.join("Zajety/keep"), b"keep").unwrap();
+    for name in ["Zajety", "zajety", "WakacjeDalsze", ".ciemnia"] {
+        assert_eq!(
+            rename(&mut store, &req.album.album_id, name),
+            Err(ErrorCode::C5.into())
+        );
+    }
+    assert!(!dir.0.join("state/album-rename.json").exists());
+    rename(&mut store, &req.album.album_id, "../CON").unwrap();
+    assert_eq!(
+        query(&mut store, &req.sha256, true).relative_paths,
+        ["CON_/photo.jpg", "WakacjeDalsze/photo.jpg"]
+    );
+    assert_eq!(fs::read(dir.0.join("Zajety/keep")).unwrap(), b"keep");
+    rename(&mut store, &req.album.album_id, "CON").unwrap();
+    assert!(query(&mut store, &req.sha256, true).present);
+}
+
+#[test]
+fn rename_unmapped_or_in_another_layout_does_nothing() {
+    let dir = Directory::new();
+    let bytes = media::jpeg_payload(128);
+    let req = request(1, &bytes);
+    let mut store = storage(&dir);
+    assert_eq!(
+        rename(&mut store, &req.album.album_id, "Nowy"),
+        Ok(RenameAlbumResponse::NotMapped)
+    );
+    upload(&mut store, &req, &bytes);
+    store
+        .set_destination(&dir.0, SubfolderLayout::YearMonth, DuplicateStrategy::Copy)
+        .unwrap();
+    assert_eq!(
+        rename(&mut store, &req.album.album_id, "Nowy"),
+        Ok(RenameAlbumResponse::NotMapped)
+    );
+    assert!(dir.0.join("Wakacje/photo.jpg").exists());
+}
+
+struct FailingDisk {
+    target: String,
+    after: bool,
+    armed: Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl DiskOps for FailingDisk {
+    fn free_bytes(&self, root: &std::path::Path) -> std::io::Result<u64> {
+        TestDisk::default().free_bytes(root)
+    }
+    fn hide_directory(&self, path: &std::path::Path) -> std::io::Result<()> {
+        TestDisk::default().hide_directory(path)
+    }
+    fn move_file(
+        &self,
+        source: &std::path::Path,
+        target: &std::path::Path,
+        replace: bool,
+    ) -> std::io::Result<()> {
+        use std::sync::atomic::Ordering;
+        let fail = target.file_name().unwrap() == self.target.as_str()
+            && self.armed.swap(false, Ordering::Relaxed);
+        if fail && !self.after {
+            return Err(std::io::Error::other("injected before move"));
+        }
+        TestDisk::default().move_file(source, target, replace)?;
+        if fail {
+            return Err(std::io::Error::other("injected after move"));
+        }
+        Ok(())
+    }
+    fn copy_file(&self, source: &std::path::Path, target: &std::path::Path) -> std::io::Result<()> {
+        TestDisk::default().copy_file(source, target)
+    }
+    fn hard_link(&self, source: &std::path::Path, target: &std::path::Path) -> std::io::Result<()> {
+        TestDisk::default().hard_link(source, target)
+    }
+    fn set_times(&self, path: &std::path::Path, ms: i64) -> std::io::Result<()> {
+        TestDisk::default().set_times(path, ms)
+    }
+}
+
+#[test]
+fn interrupted_rename_recovers_every_persistence_boundary() {
+    for target in ["Nowy", "receipts.jsonl", "albums.json"] {
+        for after in [false, true] {
+            let dir = Directory::new();
+            let bytes = media::jpeg_payload(128);
+            let req = request(1, &bytes);
+            let armed = Arc::new(std::sync::atomic::AtomicBool::new(false));
+            let mut store = DiskStorage::open(
+                &dir.0,
+                &dir.0.join("state"),
+                Box::new(FailingDisk {
+                    target: target.into(),
+                    after,
+                    armed: armed.clone(),
+                }),
+                Arc::new(Events::default()),
+                SubfolderLayout::ByAlbum,
+                DuplicateStrategy::Copy,
+                1 << 32,
+            )
+            .unwrap();
+            upload(&mut store, &req, &bytes);
+            armed.store(true, std::sync::atomic::Ordering::Relaxed);
+            assert_eq!(
+                rename(&mut store, &req.album.album_id, "Nowy"),
+                Err(ErrorCode::C6.into())
+            );
+            drop(store);
+            let mut store = storage(&dir);
+            assert_eq!(
+                query(&mut store, &req.sha256, true).relative_paths,
+                ["Nowy/photo.jpg"]
+            );
+            assert!(query(&mut store, &req.sha256, true).present);
+            assert_eq!(
+                store
+                    .commit_file(&req.file_id)
+                    .unwrap()
+                    .receipt
+                    .relative_path,
+                "Nowy/photo.jpg"
+            );
+            assert!(!dir.0.join("state/album-rename.json").exists());
+        }
+    }
+}

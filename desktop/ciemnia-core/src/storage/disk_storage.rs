@@ -22,6 +22,9 @@ use std::{
 const SPACE_RESERVE: u64 = 1 << 30;
 const RETENTION: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 
+#[path = "rename.rs"]
+mod rename;
+
 #[derive(Clone, Copy, Default)]
 pub enum DuplicateStrategy {
     #[default]
@@ -199,6 +202,7 @@ impl DiskStorage {
             files: HashMap::new(),
         };
         storage.set_destination(&root, layout, strategy)?;
+        storage.finish_rename()?;
         storage.recover()?;
         Ok(storage)
     }
@@ -209,6 +213,7 @@ impl DiskStorage {
         layout: SubfolderLayout,
         strategy: DuplicateStrategy,
     ) -> StorageResult<()> {
+        self.finish_rename()?;
         let root = fs::canonicalize(root).map_err(io_error)?;
         ensure_folder(&root, ".ciemnia/tmp")?;
         self.disk
@@ -484,6 +489,7 @@ impl Storage for DiskStorage {
         })
     }
     fn open_batch(&mut self, request: OpenBatchRequest) -> StorageResult<()> {
+        self.finish_rename()?;
         if !validation::uuid_v4(&request.batch_id) {
             return Err(ErrorCode::X1.into());
         }
@@ -508,6 +514,7 @@ impl Storage for DiskStorage {
         Ok(())
     }
     fn finish_batch(&mut self, batch_id: &str) -> StorageResult<FinishBatchResponse> {
+        self.finish_rename()?;
         if !self.batches.contains_key(batch_id) {
             return Err(ErrorCode::X1.into());
         }
@@ -550,6 +557,7 @@ impl Storage for DiskStorage {
         Ok(response)
     }
     fn declare_file(&mut self, request: DeclareFileRequest) -> StorageResult<DeclareFileResponse> {
+        self.finish_rename()?;
         validate(&request, self.max_file_bytes)?;
         if !self.batches.contains_key(&request.batch_id) {
             return Err(ErrorCode::X1.into());
@@ -650,6 +658,7 @@ impl Storage for DiskStorage {
         Ok(DeclareFileResponse::Upload { offset: 0 })
     }
     fn begin_chunk(&mut self, file_id: &str, offset: u64) -> StorageResult<()> {
+        self.finish_rename()?;
         let file = self.files.get(file_id).ok_or(ErrorCode::X1)?;
         if let Some(code) = file.metadata.failure {
             return Err(code.into());
@@ -663,6 +672,7 @@ impl Storage for DiskStorage {
         Ok(())
     }
     fn write_chunk(&mut self, file_id: &str, bytes: &[u8]) -> StorageResult<u64> {
+        self.finish_rename()?;
         let file = self.files.get_mut(file_id).ok_or(ErrorCode::X1)?;
         if let Some(code) = file.metadata.failure {
             return Err(code.into());
@@ -708,6 +718,7 @@ impl Storage for DiskStorage {
         Ok(file.offset)
     }
     fn commit_file(&mut self, file_id: &str) -> StorageResult<CommitFileResponse> {
+        self.finish_rename()?;
         if let Some(entry) = self
             .journal
             .find(|entry| entry.receipt.file_id == file_id)?
@@ -734,6 +745,7 @@ impl Storage for DiskStorage {
         result.map(|receipt| CommitFileResponse { receipt })
     }
     fn cancel_file(&mut self, file_id: &str) -> StorageResult<()> {
+        self.finish_rename()?;
         if let Some(file) = self.files.get(file_id) {
             remove_if_exists(&file.part())?;
             remove_if_exists(&file.sidecar())?;
@@ -745,6 +757,7 @@ impl Storage for DiskStorage {
         &mut self,
         request: QueryReceiptsRequest,
     ) -> StorageResult<QueryReceiptsResponse> {
+        self.finish_rename()?;
         if request.sha256.len() > 500 || request.sha256.iter().any(|hash| !validation::hash(hash)) {
             return Err(ErrorCode::X1.into());
         }
@@ -781,10 +794,10 @@ impl Storage for DiskStorage {
     }
     fn rename_album(
         &mut self,
-        _: &str,
-        _: RenameAlbumRequest,
+        album_id: &str,
+        request: RenameAlbumRequest,
     ) -> StorageResult<RenameAlbumResponse> {
-        Err(ErrorCode::C3.into())
+        self.rename_folder(album_id, request)
     }
 }
 

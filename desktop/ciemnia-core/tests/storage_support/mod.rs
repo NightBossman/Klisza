@@ -29,7 +29,15 @@ impl DiskOps for TestDisk {
         Ok(())
     }
     fn move_file(&self, source: &Path, target: &Path, replace: bool) -> io::Result<()> {
-        if replace {
+        if replace || source.is_dir() {
+            if source.is_dir()
+                && !replace
+                && target.exists()
+                && source.to_string_lossy().to_lowercase()
+                    != target.to_string_lossy().to_lowercase()
+            {
+                return Err(io::ErrorKind::AlreadyExists.into());
+            }
             fs::rename(source, target)
         } else {
             fs::hard_link(source, target)?;

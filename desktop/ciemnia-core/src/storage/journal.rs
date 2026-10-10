@@ -3,7 +3,7 @@ use crate::{protocol::*, server::StorageResult};
 use serde::{Deserialize, Serialize};
 use std::{
     fs::{File, OpenOptions},
-    io::{BufRead, BufReader, Read, Seek, SeekFrom, Write},
+    io::{BufRead, BufReader, BufWriter, Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
 };
 
@@ -24,6 +24,31 @@ pub(crate) struct Journal {
 }
 
 impl Journal {
+    pub fn rewrite(
+        &mut self,
+        disk: &dyn super::DiskOps,
+        mut update: impl FnMut(&mut Entry),
+    ) -> StorageResult<()> {
+        let temporary = self.path.with_extension("jsonl.new");
+        reject_link(&temporary)?;
+        let mut writer = BufWriter::new(File::create(&temporary).map_err(io_error)?);
+        let reader = BufReader::new(File::open(&self.path).map_err(io_error)?);
+        for line in reader.lines() {
+            let mut entry: Entry =
+                serde_json::from_str(&line.map_err(io_error)?).map_err(|_| ErrorCode::C6)?;
+            update(&mut entry);
+            serde_json::to_writer(&mut writer, &entry).map_err(|_| ErrorCode::C6)?;
+            writer.write_all(b"\n").map_err(io_error)?;
+        }
+        writer.flush().map_err(io_error)?;
+        writer.get_ref().sync_all().map_err(io_error)?;
+        drop(writer);
+        disk.move_file(&temporary, &self.path, true)
+            .map_err(io_error)?;
+        *self = Self::open(self.path.parent().ok_or(ErrorCode::C6)?)?;
+        Ok(())
+    }
+
     pub fn open(data_root: &Path) -> StorageResult<Self> {
         let path = data_root.join("receipts.jsonl");
         reject_link(&path)?;
@@ -135,7 +160,7 @@ fn hash_key(hash: &str) -> StorageResult<[u8; 32]> {
         return Err(ErrorCode::X1.into());
     }
     let mut key = [0; 32];
-    for (index, pair) in hash.as_bytes().chunks_exact(2).enumerate() {
+    for (index, pair) in hash.as_bytes().as_chunks::<2>().0.iter().enumerate() {
         let digit = |byte: u8| {
             if byte <= b'9' {
                 byte - b'0'
