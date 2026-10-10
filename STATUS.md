@@ -20,10 +20,11 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R4 · część 2/2: zdarzenia wybudzenia i zmiany interfejsów Windows, odświeżenie adresów i ogłoszenia; następnie R5 · część 1/3.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- R4 część 2/2: rdzeń odświeża mDNS bez przerywania HTTPS, ponawia błędny nasłuch; 5 testów odświeżania przechodzi (D-136).
-- Pozostało: adapter Windows dla WM_POWERBROADCAST oraz zdarzeń interfejsów i adresów IP, natywne testy, pełna weryfikacja i mapa wymagań.
+- R4 część 2/2: rdzeń i adapter Windows gotowe; 5 testów odświeżania i 4 natywne testy zdarzeń przechodzi (D-136/D-137).
+- Pozostało: pełna weryfikacja Rust/release, test ponownej publikacji rzeczywistego multicastu, aktualizacja mapy wymagań i zakończenie etapu.
 - NetworkRefresh jest klonowalnym sygnałem Notify; scala zdarzenia także przy pełnej kolejce poleceń, kończy zdarzeniem NetworkRefreshed.
 - MdnsDiscovery przy odświeżeniu wycofuje usługę i tworzy nowy daemon z aktualnymi prywatnymi IPv4; okresowy IP check jest wyłączony.
+- NetworkEvents::new(server.network_refresh()) tworzy ukryte okno najwyższego poziomu i oba callbacki IPv4; wymaga pętli komunikatów UI z R5–R7.
 - Składanie konfiguracji, zasobnika, powiadomień i procesu pozostaje w R5–R7; obecna binarka nie uruchamia jeszcze serwera.
 
 ## Zadania właściciela (najwyżej 5)
