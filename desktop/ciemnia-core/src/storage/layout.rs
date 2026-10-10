@@ -1,6 +1,6 @@
 use super::{
     DiskOps,
-    platform::{atomic_json, ensure_folder, io_error, safe_segment},
+    platform::{atomic_json, ensure_folder, io_error, safe_segment, suffixed_name},
 };
 use crate::{
     file_guard::sanitize_album_name,
@@ -95,7 +95,7 @@ impl AlbumFolders {
                     .any(|a| a.relative_folder.to_lowercase() == candidate.to_lowercase())
             {
                 number += 1;
-                candidate = format!("{name} ({number})");
+                candidate = suffixed_name(&name, number, false);
             }
             entry.relative_folder = candidate;
         }

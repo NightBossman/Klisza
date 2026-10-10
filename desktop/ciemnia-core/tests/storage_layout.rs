@@ -116,3 +116,23 @@ fn io_errors_follow_protocol_codes() {
         );
     }
 }
+
+#[cfg(windows)]
+#[test]
+fn windows_disk_errors_include_removed_drives_and_write_protection() {
+    for (number, code) in [
+        (15, ErrorCode::C3),
+        (21, ErrorCode::C3),
+        (53, ErrorCode::C3),
+        (1167, ErrorCode::C3),
+        (19, ErrorCode::C4),
+        (39, ErrorCode::C2),
+        (112, ErrorCode::C2),
+        (1117, ErrorCode::C6),
+    ] {
+        assert_eq!(
+            io_error(std::io::Error::from_raw_os_error(number)),
+            StorageError::Protocol(code)
+        );
+    }
+}

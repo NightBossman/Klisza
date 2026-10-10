@@ -104,10 +104,7 @@ impl DiskOps for WindowsDisk {
         let result = checked(unsafe {
             CreateHardLinkW(target_wide.as_ptr(), source_wide.as_ptr(), std::ptr::null())
         });
-        match result {
-            Err(error) if error.raw_os_error() == Some(17) => self.copy_file(source, target),
-            other => other,
-        }
+        copy_across_volumes(result, || self.copy_file(source, target))
     }
     fn set_times(&self, path: &Path, mtime_ms: i64) -> io::Result<()> {
         let ticks = (i128::from(mtime_ms) + 11_644_473_600_000) * 10_000;
@@ -120,5 +117,35 @@ impl DiskOps for WindowsDisk {
         let file: File = fs::OpenOptions::new().write(true).open(path)?;
         checked(unsafe { SetFileTime(file.as_raw_handle(), &time, std::ptr::null(), &time) })?;
         file.sync_all()
+    }
+}
+
+fn copy_across_volumes(
+    result: io::Result<()>,
+    copy: impl FnOnce() -> io::Result<()>,
+) -> io::Result<()> {
+    match result {
+        Err(error) if error.raw_os_error() == Some(17) => copy(),
+        other => other,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cross_volume_link_uses_copy_but_other_failures_are_preserved() {
+        let mut copied = false;
+        copy_across_volumes(Err(io::Error::from_raw_os_error(17)), || {
+            copied = true;
+            Ok(())
+        })
+        .unwrap();
+        assert!(copied);
+        let result = copy_across_volumes(Err(io::Error::from_raw_os_error(5)), || {
+            panic!("must not hide access denial")
+        });
+        assert_eq!(result.unwrap_err().raw_os_error(), Some(5));
     }
 }

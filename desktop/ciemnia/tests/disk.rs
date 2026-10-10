@@ -26,6 +26,9 @@ fn native_disk_preserves_files_flushes_metadata_and_sets_both_times() {
     disk.move_file(&a, &b, true).unwrap();
     disk.copy_file(&b, &c).unwrap();
     disk.hard_link(&b, &a).unwrap();
+    fs::write(&a, b"linked").unwrap();
+    assert_eq!(fs::read(&b).unwrap(), b"linked");
+    assert_eq!(fs::read(&c).unwrap(), b"first");
     disk.set_times(&c, 1_700_000_000_123).unwrap();
     let metadata = fs::metadata(&c).unwrap();
     let expected = SystemTime::UNIX_EPOCH + Duration::from_millis(1_700_000_000_123);

@@ -32,10 +32,12 @@ fn open(store: &mut DiskStorage, request: &DeclareFileRequest) {
 
 fn upload(store: &mut DiskStorage, request: &DeclareFileRequest, bytes: &[u8]) -> Receipt {
     open(store, request);
-    assert_eq!(
-        store.declare_file(request.clone()).unwrap(),
-        DeclareFileResponse::Upload { offset: 0 }
-    );
+    match store.declare_file(request.clone()).unwrap() {
+        DeclareFileResponse::Upload { offset: 0 } => (),
+        DeclareFileResponse::AlreadyReceived { receipt }
+        | DeclareFileResponse::CopiedOnPc { receipt } => return receipt,
+        other => panic!("unexpected response: {other:?}"),
+    }
     store.begin_chunk(&request.file_id, 0).unwrap();
     for chunk in bytes.chunks(37) {
         store.write_chunk(&request.file_id, chunk).unwrap();
@@ -304,4 +306,329 @@ fn declaration_validates_identifiers_and_immutable_metadata() {
     store.declare_file(r.clone()).unwrap();
     r.file_name = "changed.jpg".into();
     assert_eq!(store.declare_file(r), Err(ErrorCode::X1.into()));
+}
+
+#[test]
+fn copies_from_journal_after_restart_and_uploads_when_source_disappears() {
+    for strategy in [DuplicateStrategy::Copy, DuplicateStrategy::HardLink] {
+        let dir = Directory::new();
+        let mut store = storage(&dir, TestDisk::default());
+        let bytes = media::jpeg_payload(128);
+        let first = upload(&mut store, &request(1, &bytes), &bytes);
+        drop(store);
+        let mut store = storage(&dir, TestDisk::default());
+        store
+            .set_destination(&dir.0, SubfolderLayout::ByAlbum, strategy)
+            .unwrap();
+        let mut second = request(2, &bytes);
+        second.album.album_id = "30000000-0000-4000-8000-000000000000".into();
+        second.album.name = "Drugi".into();
+        let DeclareFileResponse::CopiedOnPc { receipt } = store.declare_file(second).unwrap()
+        else {
+            panic!("expected local copy")
+        };
+        assert_eq!(receipt.via, ReceiptVia::Copy);
+        assert_eq!(receipt.relative_path, "Drugi/photo.jpg");
+        assert_eq!(fs::read(dir.0.join(&receipt.relative_path)).unwrap(), bytes);
+        assert_eq!(
+            fs::metadata(dir.0.join(&receipt.relative_path))
+                .unwrap()
+                .modified()
+                .unwrap(),
+            SystemTime::UNIX_EPOCH + Duration::from_millis(1_700_000_000_123)
+        );
+        fs::remove_file(dir.0.join(first.relative_path)).unwrap();
+        fs::remove_file(dir.0.join(receipt.relative_path)).unwrap();
+        assert_eq!(
+            store.declare_file(request(3, &bytes)).unwrap(),
+            DeclareFileResponse::Upload { offset: 0 }
+        );
+    }
+}
+
+#[test]
+fn known_hash_does_not_bypass_guard_or_copy_space_reserve() {
+    let dir = Directory::new();
+    let disk = TestDisk::default();
+    let mut store = storage(&dir, disk.clone());
+    let bytes = media::jpeg_payload(128);
+    upload(&mut store, &request(1, &bytes), &bytes);
+    let mut other_type = request(2, &bytes);
+    other_type.file_name = "photo.png".into();
+    other_type.mime_type = "image/png".into();
+    assert_eq!(store.declare_file(other_type), Err(ErrorCode::F3.into()));
+    let mut copy = request(3, &bytes);
+    copy.album.album_id = "30000000-0000-4000-8000-000000000000".into();
+    copy.album.name = "Drugi".into();
+    disk.0.store((1 << 30) + 127, Ordering::Relaxed);
+    assert_eq!(store.declare_file(copy.clone()), Err(ErrorCode::C2.into()));
+    disk.0.store((1 << 30) + 128, Ordering::Relaxed);
+    assert!(matches!(
+        store.declare_file(copy).unwrap(),
+        DeclareFileResponse::CopiedOnPc { .. }
+    ));
+    disk.0.store(0, Ordering::Relaxed);
+    assert!(matches!(
+        store.declare_file(request(4, &bytes)).unwrap(),
+        DeclareFileResponse::AlreadyReceived { .. }
+    ));
+}
+
+struct FaultDisk {
+    mode: u8,
+    disk: TestDisk,
+}
+impl DiskOps for FaultDisk {
+    fn free_bytes(&self, root: &std::path::Path) -> std::io::Result<u64> {
+        self.disk.free_bytes(root)
+    }
+    fn hide_directory(&self, path: &std::path::Path) -> std::io::Result<()> {
+        self.disk.hide_directory(path)
+    }
+    fn move_file(
+        &self,
+        source: &std::path::Path,
+        target: &std::path::Path,
+        replace: bool,
+    ) -> std::io::Result<()> {
+        if !replace && self.mode == 1 {
+            return Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied));
+        }
+        if !replace && self.mode == 3 && target.file_name().unwrap() == "photo.jpg" {
+            fs::write(target, media::jpeg_payload(129))?;
+            return Err(std::io::Error::from(std::io::ErrorKind::AlreadyExists));
+        }
+        self.disk.move_file(source, target, replace)
+    }
+    fn copy_file(&self, source: &std::path::Path, target: &std::path::Path) -> std::io::Result<()> {
+        if self.mode == 4 {
+            fs::remove_file(source)?;
+        }
+        self.disk.copy_file(source, target)
+    }
+    fn hard_link(&self, source: &std::path::Path, target: &std::path::Path) -> std::io::Result<()> {
+        self.disk.hard_link(source, target)
+    }
+    fn set_times(&self, path: &std::path::Path, ms: i64) -> std::io::Result<()> {
+        if self.mode == 2 {
+            return Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied));
+        }
+        self.disk.set_times(path, ms)
+    }
+}
+
+fn fault_storage(dir: &Directory, mode: u8) -> DiskStorage {
+    DiskStorage::open(
+        &dir.0,
+        &dir.0.join("state"),
+        Box::new(FaultDisk {
+            mode,
+            disk: TestDisk::default(),
+        }),
+        Arc::new(Events::default()),
+        SubfolderLayout::ByAlbum,
+        DuplicateStrategy::Copy,
+        1 << 32,
+    )
+    .unwrap()
+}
+
+#[test]
+fn restart_completes_commit_before_or_after_move_without_duplicate() {
+    for mode in [1, 2] {
+        let dir = Directory::new();
+        let mut store = fault_storage(&dir, mode);
+        let bytes = media::jpeg_payload(128);
+        let r = request(1, &bytes);
+        open(&mut store, &r);
+        store.declare_file(r.clone()).unwrap();
+        store.write_chunk(&r.file_id, &bytes).unwrap();
+        assert_eq!(store.commit_file(&r.file_id), Err(ErrorCode::C4.into()));
+        assert_eq!(
+            fs::metadata(dir.0.join("state/receipts.jsonl"))
+                .unwrap()
+                .len(),
+            0
+        );
+        assert_eq!(dir.0.join("Wakacje/photo.jpg").exists(), mode == 2);
+        drop(store);
+        let mut store = storage(&dir, TestDisk::default());
+        let DeclareFileResponse::AlreadyReceived { receipt } =
+            store.declare_file(r.clone()).unwrap()
+        else {
+            panic!("expected recovered receipt")
+        };
+        assert_eq!(receipt.via, ReceiptVia::Upload);
+        assert_eq!(fs::read_dir(dir.0.join("Wakacje")).unwrap().count(), 1);
+        assert_eq!(fs::read(dir.0.join(&receipt.relative_path)).unwrap(), bytes);
+        assert_eq!(
+            fs::read_to_string(dir.0.join("state/receipts.jsonl"))
+                .unwrap()
+                .lines()
+                .count(),
+            1
+        );
+        assert_eq!(store.commit_file(&r.file_id).unwrap().receipt, receipt);
+    }
+}
+
+#[test]
+fn publication_race_chooses_new_suffix_without_replacing_new_file() {
+    let dir = Directory::new();
+    let mut store = fault_storage(&dir, 3);
+    let bytes = media::jpeg_payload(128);
+    let receipt = upload(&mut store, &request(1, &bytes), &bytes);
+    assert_eq!(receipt.relative_path, "Wakacje/photo (2).jpg");
+    assert_eq!(
+        fs::read(dir.0.join("Wakacje/photo.jpg")).unwrap(),
+        media::jpeg_payload(129)
+    );
+}
+
+#[test]
+fn disappearing_source_during_copy_falls_back_to_upload() {
+    let dir = Directory::new();
+    let mut store = fault_storage(&dir, 4);
+    let bytes = media::jpeg_payload(128);
+    upload(&mut store, &request(1, &bytes), &bytes);
+    let mut r = request(2, &bytes);
+    r.album.album_id = "30000000-0000-4000-8000-000000000000".into();
+    assert_eq!(
+        store.declare_file(r.clone()).unwrap(),
+        DeclareFileResponse::Upload { offset: 0 }
+    );
+    store.write_chunk(&r.file_id, &bytes).unwrap();
+    assert_eq!(
+        store.commit_file(&r.file_id).unwrap().receipt.via,
+        ReceiptVia::Upload
+    );
+}
+
+#[test]
+fn commit_deduplicates_file_created_after_declaration() {
+    let dir = Directory::new();
+    let mut store = storage(&dir, TestDisk::default());
+    let bytes = media::jpeg_payload(128);
+    let r = request(1, &bytes);
+    open(&mut store, &r);
+    store.declare_file(r.clone()).unwrap();
+    fs::write(dir.0.join("Wakacje/photo.jpg"), &bytes).unwrap();
+    store.write_chunk(&r.file_id, &bytes).unwrap();
+    assert_eq!(
+        store.commit_file(&r.file_id).unwrap().receipt.via,
+        ReceiptVia::Dedup
+    );
+    assert_eq!(fs::read_dir(dir.0.join("Wakacje")).unwrap().count(), 1);
+}
+
+#[test]
+fn unfinished_hard_link_copy_never_truncates_its_source() {
+    let dir = Directory::new();
+    let bytes = media::jpeg_payload(128);
+    let mut store = storage(&dir, TestDisk::default());
+    let r = request(1, &bytes);
+    open(&mut store, &r);
+    store.declare_file(r.clone()).unwrap();
+    drop(store);
+    let part = dir.0.join(format!(".ciemnia/tmp/{}.part", r.file_id));
+    let sidecar = part.with_extension("json");
+    let mut metadata: serde_json::Value =
+        serde_json::from_slice(&fs::read(&sidecar).unwrap()).unwrap();
+    metadata["via"] = serde_json::json!("COPY");
+    fs::write(&sidecar, serde_json::to_vec(&metadata).unwrap()).unwrap();
+    fs::remove_file(&part).unwrap();
+    let source = dir.0.join("source.jpg");
+    let changed = media::jpeg_payload(127);
+    fs::write(&source, &changed).unwrap();
+    fs::hard_link(&source, &part).unwrap();
+    let mut store = storage(&dir, TestDisk::default());
+    assert_eq!(
+        store.begin_chunk(&r.file_id, 127),
+        Err(ErrorCode::X1.into())
+    );
+    assert_eq!(
+        store.write_chunk(&r.file_id, b"x"),
+        Err(ErrorCode::X1.into())
+    );
+    assert_eq!(store.declare_file(r.clone()), Err(ErrorCode::F2.into()));
+    assert_eq!(fs::read(&source).unwrap(), changed);
+    assert_eq!(
+        store.declare_file(r.clone()).unwrap(),
+        DeclareFileResponse::Upload { offset: 0 }
+    );
+    store.write_chunk(&r.file_id, &bytes).unwrap();
+    store.commit_file(&r.file_id).unwrap();
+    assert_eq!(fs::read(&source).unwrap(), changed);
+}
+
+#[test]
+fn restart_cleans_already_journaled_publication_and_orphan_prefix_can_be_reused() {
+    let dir = Directory::new();
+    let bytes = media::jpeg_payload(128);
+    let mut store = storage(&dir, TestDisk::default());
+    let r = request(1, &bytes);
+    open(&mut store, &r);
+    store.declare_file(r.clone()).unwrap();
+    let sidecar = dir.0.join(format!(".ciemnia/tmp/{}.json", r.file_id));
+    let saved = fs::read(&sidecar).unwrap();
+    store.write_chunk(&r.file_id, &bytes).unwrap();
+    store.commit_file(&r.file_id).unwrap();
+    fs::write(&sidecar, saved).unwrap();
+    drop(store);
+    let mut store = storage(&dir, TestDisk::default());
+    assert!(!sidecar.exists());
+    assert!(store.finish_batch(&r.batch_id).unwrap().failed.is_empty());
+    let next = request(2, &bytes);
+    open(&mut store, &next);
+    fs::remove_file(dir.0.join("Wakacje/photo.jpg")).unwrap();
+    let part = dir.0.join(format!(".ciemnia/tmp/{}.part", next.file_id));
+    fs::write(&part, &bytes[..5]).unwrap();
+    assert_eq!(
+        store.declare_file(next).unwrap(),
+        DeclareFileResponse::Upload { offset: 0 }
+    );
+    assert_eq!(fs::metadata(part).unwrap().len(), 0);
+}
+
+#[test]
+fn conflict_suffixes_keep_file_and_album_utf16_limits() {
+    let dir = Directory::new();
+    let mut store = storage(&dir, TestDisk::default());
+    let first = media::jpeg_payload(128);
+    let second = media::jpeg_payload(129);
+    let mut r1 = request(1, &first);
+    r1.file_name = format!("{}.jpg", "a".repeat(196));
+    r1.album.name = "😀".repeat(50);
+    upload(&mut store, &r1, &first);
+    let mut r2 = request(2, &second);
+    r2.file_name = r1.file_name.clone();
+    r2.album = r1.album.clone();
+    let receipt = upload(&mut store, &r2, &second);
+    let name = receipt.relative_path.rsplit('/').next().unwrap();
+    assert_eq!(name.encode_utf16().count(), 200);
+    assert!(name.ends_with(" (2).jpg"));
+    let mut r3 = request(3, &first);
+    r3.album.name = r1.album.name;
+    r3.album.album_id = "30000000-0000-4000-8000-000000000000".into();
+    let receipt = upload(&mut store, &r3, &first);
+    let folder = receipt.relative_path.split('/').next().unwrap();
+    assert_eq!(folder.encode_utf16().count(), 100);
+    assert!(folder.ends_with(" (2)"));
+}
+
+#[cfg(unix)]
+#[test]
+fn album_symlink_cannot_redirect_upload_outside_save_root() {
+    let dir = Directory::new();
+    let outside = Directory::new();
+    let mut store = storage(&dir, TestDisk::default());
+    let bytes = media::jpeg_payload(128);
+    let r = request(1, &bytes);
+    open(&mut store, &r);
+    store.declare_file(r.clone()).unwrap();
+    store.write_chunk(&r.file_id, &bytes).unwrap();
+    fs::remove_dir(dir.0.join("Wakacje")).unwrap();
+    std::os::unix::fs::symlink(&outside.0, dir.0.join("Wakacje")).unwrap();
+    assert_eq!(store.commit_file(&r.file_id), Err(ErrorCode::C4.into()));
+    assert_eq!(fs::read_dir(&outside.0).unwrap().count(), 0);
 }

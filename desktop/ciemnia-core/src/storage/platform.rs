@@ -16,6 +16,13 @@ pub trait DiskOps: Send {
 }
 
 pub fn io_error(error: io::Error) -> crate::server::StorageError {
+    #[cfg(windows)]
+    match error.raw_os_error() {
+        Some(2 | 3 | 15 | 21 | 53 | 55 | 67 | 1167) => return ErrorCode::C3.into(),
+        Some(5 | 19) => return ErrorCode::C4.into(),
+        Some(39 | 112) => return ErrorCode::C2.into(),
+        _ => (),
+    }
     let code = match error.kind() {
         io::ErrorKind::NotFound | io::ErrorKind::NotADirectory => ErrorCode::C3,
         io::ErrorKind::PermissionDenied => ErrorCode::C4,
@@ -88,4 +95,27 @@ pub(crate) fn safe_segment(segment: &str) -> bool {
         && segment != "."
         && segment != ".."
         && !segment.contains(['/', '\\', ':', '\0'])
+}
+
+pub(crate) fn suffixed_name(name: &str, number: u32, file: bool) -> String {
+    let (base, extension) = if file {
+        name.rsplit_once('.').unwrap_or((name, ""))
+    } else {
+        (name, "")
+    };
+    let suffix = if extension.is_empty() {
+        format!(" ({number})")
+    } else {
+        format!(" ({number}).{extension}")
+    };
+    let limit = (if file { 200usize } else { 100 }).saturating_sub(suffix.encode_utf16().count());
+    let mut used = 0;
+    let base: String = base
+        .chars()
+        .take_while(|ch| {
+            used += ch.len_utf16();
+            used <= limit
+        })
+        .collect();
+    format!("{base}{suffix}")
 }

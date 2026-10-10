@@ -35,6 +35,8 @@ struct Metadata {
     folder: String,
     publishing: Option<Receipt>,
     failure: Option<ErrorCode>,
+    #[serde(default = "upload_via")]
+    via: ReceiptVia,
 }
 
 struct ActiveFile {
@@ -75,6 +77,100 @@ pub struct DiskStorage {
 }
 
 impl DiskStorage {
+    fn try_existing(&mut self, file: &mut ActiveFile) -> StorageResult<Option<Receipt>> {
+        let request = &file.metadata.request;
+        let expected_type = FileGuard::new(&request.file_name, &request.mime_type)?.file_type;
+        let mut invalid_type = false;
+        let mut same_folder = None;
+        let source = self.journal.find(|entry| {
+            if entry.receipt.sha256 != request.sha256 {
+                return false;
+            }
+            if entry.size != request.size
+                || FileGuard::new(&entry.request.file_name, &entry.request.mime_type)
+                    .map_or(true, |guard| guard.file_type != expected_type)
+            {
+                invalid_type = true;
+                return false;
+            }
+            if !safe_relative(&entry.receipt.relative_path, false) {
+                return false;
+            }
+            let source = entry.save_root.join(&entry.receipt.relative_path);
+            if check_parents(&entry.save_root, &entry.receipt.relative_path).is_err()
+                || verify(&source, request).is_err()
+            {
+                return false;
+            }
+            let parent = entry
+                .receipt
+                .relative_path
+                .rsplit_once('/')
+                .map_or("", |(parent, _)| parent);
+            if entry.save_root == file.root && parent == file.metadata.folder {
+                same_folder = Some(entry.clone());
+            }
+            true
+        })?;
+        if invalid_type {
+            return Err(ErrorCode::F3.into());
+        }
+        if let Some(entry) = same_folder {
+            file.metadata.publishing = Some(Receipt {
+                file_id: request.file_id.clone(),
+                sha256: request.sha256.clone(),
+                relative_path: entry.receipt.relative_path,
+                received_at: timestamp()?,
+                via: ReceiptVia::Dedup,
+            });
+            file.save(self.disk.as_ref())?;
+            return self.finalize(file).map(Some);
+        }
+        let Some(entry) = source else {
+            return Ok(None);
+        };
+        self.space(&file.root, request.size, None)?;
+        file.metadata.via = ReceiptVia::Copy;
+        file.save(self.disk.as_ref())?;
+        let source = entry.save_root.join(entry.receipt.relative_path);
+        let result = match self.strategy {
+            DuplicateStrategy::Copy => self.disk.copy_file(&source, &file.part()),
+            DuplicateStrategy::HardLink => self.disk.hard_link(&source, &file.part()),
+        };
+        if let Err(error) = result {
+            remove_if_exists(&file.part())?;
+            remove_if_exists(&file.sidecar())?;
+            file.metadata.via = ReceiptVia::Upload;
+            if error.kind() == std::io::ErrorKind::NotFound {
+                return Ok(None);
+            }
+            return Err(io_error(error));
+        }
+        if let Err(error) = verify(&file.part(), request) {
+            remove_if_exists(&file.part())?;
+            remove_if_exists(&file.sidecar())?;
+            file.metadata.via = ReceiptVia::Upload;
+            return match error {
+                StorageError::Protocol(ErrorCode::F2 | ErrorCode::F3) => Ok(None),
+                other => Err(other),
+            };
+        }
+        file.signature = FileGuard::new(&request.file_name, &request.mime_type)?.signature_guard();
+        let mut input = File::open(file.part()).map_err(io_error)?;
+        let mut buffer = [0; 64 * 1024];
+        loop {
+            let count = input.read(&mut buffer).map_err(io_error)?;
+            if count == 0 {
+                break;
+            }
+            file.hash.update(&buffer[..count]);
+            file.signature.push(&buffer[..count])?;
+            file.offset += count as u64;
+        }
+        drop(input);
+        self.finalize(file).map(Some)
+    }
+
     pub fn open(
         root: &Path,
         data_root: &Path,
@@ -171,6 +267,15 @@ impl DiskStorage {
                 }
                 let part = path.with_extension("part");
                 reject_link(&part)?;
+                if self
+                    .journal
+                    .find(|entry| entry.receipt.file_id == metadata.request.file_id)?
+                    .is_some()
+                {
+                    remove_if_exists(&part)?;
+                    fs::remove_file(&path).map_err(io_error)?;
+                    continue;
+                }
                 if metadata.publishing.is_none() && stale(&part).unwrap_or(stale(&path)?) {
                     remove_if_exists(&part)?;
                     fs::remove_file(&path).map_err(io_error)?;
@@ -269,19 +374,13 @@ impl DiskStorage {
             if file.offset != request.size
                 || fs::metadata(file.part()).map_err(io_error)?.len() != request.size
             {
+                if file.metadata.via == ReceiptVia::Copy {
+                    reset_upload(file, self.disk.as_ref())?;
+                }
                 return Err(ErrorCode::F2.into());
             }
             if hash_hex(file.hash.clone()) != request.sha256 {
-                OpenOptions::new()
-                    .write(true)
-                    .open(file.part())
-                    .map_err(io_error)?
-                    .set_len(0)
-                    .map_err(io_error)?;
-                file.hash = Context::new(&SHA256);
-                file.signature =
-                    FileGuard::new(&request.file_name, &request.mime_type)?.signature_guard();
-                file.offset = 0;
+                reset_upload(file, self.disk.as_ref())?;
                 return Err(ErrorCode::F2.into());
             }
             if let Err(code) = file.signature.finish() {
@@ -340,20 +439,11 @@ impl DiskStorage {
     fn destination(&self, file: &ActiveFile) -> StorageResult<Receipt> {
         let request = &file.metadata.request;
         let safe = FileGuard::new(&request.file_name, &request.mime_type)?.file_name;
-        let path = Path::new(&safe);
-        let stem = path
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .ok_or(ErrorCode::F3)?;
-        let extension = path
-            .extension()
-            .and_then(|s| s.to_str())
-            .ok_or(ErrorCode::F3)?;
         for number in 1..=100_000 {
             let name = if number == 1 {
                 safe.clone()
             } else {
-                format!("{stem} ({number}).{extension}")
+                suffixed_name(&safe, number, true)
             };
             let relative = if file.metadata.folder.is_empty() {
                 name
@@ -371,7 +461,7 @@ impl DiskStorage {
                     }
                 }
                 Ok(_) => continue,
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => ReceiptVia::Upload,
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => file.metadata.via,
                 Err(error) => return Err(io_error(error)),
             };
             return Ok(Receipt {
@@ -472,12 +562,13 @@ impl Storage for DiskStorage {
             if entry.request != request {
                 return Err(ErrorCode::X1.into());
             }
+            check_parents(&entry.save_root, &entry.receipt.relative_path)?;
             verify(
                 &entry.save_root.join(&entry.receipt.relative_path),
                 &request,
             )?;
             return Ok(DeclareFileResponse::AlreadyReceived {
-                receipt: entry.receipt,
+                receipt: self.commit_file(&request.file_id)?.receipt,
             });
         }
         if let Some(file) = self.files.get(&request.file_id) {
@@ -487,7 +578,7 @@ impl Storage for DiskStorage {
             if let Some(code) = file.metadata.failure {
                 return Err(code.into());
             }
-            if file.metadata.publishing.is_some() {
+            if file.metadata.publishing.is_some() || file.metadata.via == ReceiptVia::Copy {
                 return Ok(DeclareFileResponse::AlreadyReceived {
                     receipt: self.commit_file(&request.file_id)?.receipt,
                 });
@@ -504,7 +595,6 @@ impl Storage for DiskStorage {
         if self.files.len() >= 4096 {
             return Err(ErrorCode::X1.into());
         }
-        self.space(&self.root, request.size, None)?;
         let folder = self.albums.folder(
             self.disk.as_ref(),
             self.events.as_ref(),
@@ -512,7 +602,7 @@ impl Storage for DiskStorage {
             self.layout,
             &request,
         )?;
-        let file = ActiveFile {
+        let mut file = ActiveFile {
             root: self.root.clone(),
             signature: FileGuard::new(&request.file_name, &request.mime_type)?.signature_guard(),
             metadata: Metadata {
@@ -520,10 +610,34 @@ impl Storage for DiskStorage {
                 folder,
                 publishing: None,
                 failure: None,
+                via: ReceiptVia::Upload,
             },
             hash: Context::new(&SHA256),
             offset: 0,
         };
+        match self.try_existing(&mut file) {
+            Ok(Some(receipt)) => {
+                return Ok(if receipt.via == ReceiptVia::Dedup {
+                    DeclareFileResponse::AlreadyReceived { receipt }
+                } else {
+                    DeclareFileResponse::CopiedOnPc { receipt }
+                });
+            }
+            Ok(None) => (),
+            Err(error) => {
+                if file.sidecar().exists() {
+                    self.files
+                        .insert(file.metadata.request.file_id.clone(), file);
+                }
+                return Err(error);
+            }
+        }
+        self.space(&file.root, file.metadata.request.size, None)?;
+        check_parents(
+            &file.root,
+            &format!(".ciemnia/tmp/{}.part", file.metadata.request.file_id),
+        )?;
+        remove_if_exists(&file.part())?;
         File::create_new(file.part())
             .map_err(io_error)?
             .sync_all()
@@ -541,7 +655,7 @@ impl Storage for DiskStorage {
         if let Some(code) = file.metadata.failure {
             return Err(code.into());
         }
-        if file.metadata.publishing.is_some() {
+        if file.metadata.publishing.is_some() || file.metadata.via == ReceiptVia::Copy {
             return Err(ErrorCode::X1.into());
         }
         if offset != file.offset {
@@ -554,22 +668,24 @@ impl Storage for DiskStorage {
         if let Some(code) = file.metadata.failure {
             return Err(code.into());
         }
-        if file.metadata.publishing.is_some() {
+        if file.metadata.publishing.is_some() || file.metadata.via == ReceiptVia::Copy {
             return Err(ErrorCode::X1.into());
         }
         if bytes.len() as u64 > file.metadata.request.size.saturating_sub(file.offset) {
             return Err(ErrorCode::F4.into());
         }
-        if let Err(code) = file.signature.push(bytes) {
-            file.metadata.failure = Some(code);
-            file.save(self.disk.as_ref())?;
-            remove_if_exists(&file.part())?;
-            return Err(code.into());
-        }
+        check_parents(&file.root, &format!(".ciemnia/tmp/{}.part", file_id))?;
         let mut output = OpenOptions::new()
             .append(true)
             .open(file.part())
             .map_err(io_error)?;
+        if let Err(code) = file.signature.push(bytes) {
+            file.metadata.failure = Some(code);
+            file.save(self.disk.as_ref())?;
+            drop(output);
+            remove_if_exists(&file.part())?;
+            return Err(code.into());
+        }
         if let Err(error) = output.write_all(bytes) {
             output.set_len(file.offset).map_err(io_error)?;
             file.signature = FileGuard::new(
@@ -597,10 +713,16 @@ impl Storage for DiskStorage {
             .journal
             .find(|entry| entry.receipt.file_id == file_id)?
         {
+            check_parents(&entry.save_root, &entry.receipt.relative_path)?;
             verify(
                 &entry.save_root.join(&entry.receipt.relative_path),
                 &entry.request,
             )?;
+            if let Some(file) = self.files.get(file_id) {
+                remove_if_exists(&file.part())?;
+                remove_if_exists(&file.sidecar())?;
+            }
+            self.files.remove(file_id);
             return Ok(CommitFileResponse {
                 receipt: entry.receipt,
             });
@@ -644,6 +766,37 @@ fn validate(request: &DeclareFileRequest, max_file_bytes: u64) -> StorageResult<
     FileGuard::new(&request.file_name, &request.mime_type)?;
     if request.size > max_file_bytes {
         return Err(ErrorCode::F4.into());
+    }
+    Ok(())
+}
+
+fn upload_via() -> ReceiptVia {
+    ReceiptVia::Upload
+}
+
+fn reset_upload(file: &mut ActiveFile, disk: &dyn DiskOps) -> StorageResult<()> {
+    // Unlink first: a local copy may share its data with the original through a hard link.
+    remove_if_exists(&file.part())?;
+    File::create_new(file.part()).map_err(io_error)?;
+    file.hash = Context::new(&SHA256);
+    file.signature = FileGuard::new(
+        &file.metadata.request.file_name,
+        &file.metadata.request.mime_type,
+    )?
+    .signature_guard();
+    file.offset = 0;
+    file.metadata.via = ReceiptVia::Upload;
+    file.save(disk)
+}
+
+fn check_parents(root: &Path, relative: &str) -> StorageResult<()> {
+    let mut path = root.to_path_buf();
+    for segment in relative.split('/') {
+        if !safe_segment(segment) {
+            return Err(ErrorCode::C4.into());
+        }
+        path.push(segment);
+        reject_link(&path)?;
     }
     Ok(())
 }
