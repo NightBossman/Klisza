@@ -1138,59 +1138,12 @@ fn network_refresh_closes_listener_on_mdns_failure_and_recovers_on_next_event() 
 
 #[test]
 fn network_refresh_coalesces_bursts_even_when_command_queue_is_full() {
-    use ciemnia_core::discovery::{Advertisement, Discovery, DiscoveryFuture};
-    use std::{
-        io,
-        sync::atomic::{AtomicBool, Ordering},
-    };
-    use tokio::sync::Notify;
-
-    struct GateDiscovery {
-        probe: discovery_support::Probe,
-        pause: Arc<AtomicBool>,
-        entered: mpsc::Sender<()>,
-        resume: Arc<Notify>,
-    }
-    impl Discovery for GateDiscovery {
-        fn publish(&mut self, advertisement: &Advertisement) -> io::Result<()> {
-            self.probe.publish(advertisement)
-        }
-        fn withdraw(&mut self) -> DiscoveryFuture<'_> {
-            Box::pin(async move {
-                if self.pause.swap(false, Ordering::SeqCst) {
-                    self.entered.send(()).unwrap();
-                    self.resume.notified().await;
-                }
-                self.probe.withdraw().await
-            })
-        }
-        fn next_error(&self) -> DiscoveryFuture<'_> {
-            self.probe.next_error()
-        }
-    }
-    let probe = discovery_support::Probe::default();
-    let pause = Arc::new(AtomicBool::new(false));
-    let resume = Arc::new(Notify::new());
-    let (entered_tx, entered_rx) = mpsc::channel();
-    let fixture = Fixture::with_discovery(
-        ServerConfig {
-            bind_address: Ipv4Addr::LOCALHOST,
-            preferred_port: 0,
-            ..Default::default()
-        },
-        support::MemorySecrets::default(),
-        Box::new(GateDiscovery {
-            probe: probe.clone(),
-            pause: pause.clone(),
-            entered: entered_tx,
-            resume: resume.clone(),
-        }),
-    );
+    let (fixture, probe) = discovered_fixture(true);
     fixture.pair();
-    pause.store(true, Ordering::SeqCst);
+    let entered = probe.pause_withdrawal();
     let refresh = fixture.server.network_refresh();
     refresh.request();
-    entered_rx.recv_timeout(Duration::from_secs(2)).unwrap();
+    entered.recv_timeout(Duration::from_secs(2)).unwrap();
     for _ in 0..16 {
         let (tx, _) = tokio::sync::oneshot::channel();
         fixture
@@ -1206,11 +1159,30 @@ fn network_refresh_coalesces_bursts_even_when_command_queue_is_full() {
     for _ in 0..1000 {
         refresh.request();
     }
-    resume.notify_one();
+    probe.resume_withdrawal();
     wait_network_refresh(&fixture);
     wait_network_refresh(&fixture);
     assert!(fixture.server.snapshot().unwrap().address.is_some());
     let published = probe.published.lock().unwrap();
     assert_eq!(published.history.len(), 3);
     assert_eq!(published.withdrawals, 2);
+}
+
+#[test]
+fn network_refresh_does_not_republish_after_device_is_forgotten_during_withdrawal() {
+    let (fixture, probe) = discovered_fixture(true);
+    let (address, token) = fixture.pair();
+    let mut client = fixture.client(address);
+    assert_eq!(client.request("GET", "/v1/ping", &token, None).0, 200);
+    let entered = probe.pause_withdrawal();
+    fixture.server.network_refresh().request();
+    entered.recv_timeout(Duration::from_secs(2)).unwrap();
+    assert_eq!(client.request("DELETE", "/v1/pairing", &token, None).0, 204);
+    probe.resume_withdrawal();
+    wait_network_refresh(&fixture);
+    assert!(fixture.server.snapshot().unwrap().address.is_none());
+    let published = probe.published.lock().unwrap();
+    assert!(published.current.is_none());
+    assert_eq!(published.history.len(), 1);
+    assert_eq!(published.withdrawals, 1);
 }

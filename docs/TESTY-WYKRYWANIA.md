@@ -1,6 +1,6 @@
 # Testy wykrywania i nasłuchu
 
-Etap R4 · część 1/2, decyzje D-134 i D-135. Protokół pozostaje w wersji 1. Testy multicastu używają wyłącznie pętli zwrotnej i losowego portu UDP; testy HTTPS korzystają z syntetycznego urządzenia i sekretów w pamięci. Test nazwy Windows nie zapisuje ani nie wypisuje nazwy komputera właściciela.
+Etap R4 · obie części, decyzje D-134–D-137. Protokół pozostaje w wersji 1. Testy multicastu używają wyłącznie pętli zwrotnej i losowych portów UDP; testy HTTPS korzystają z syntetycznego urządzenia i sekretów w pamięci. Test nazwy Windows nie zapisuje ani nie wypisuje nazwy komputera właściciela. Testy natywne nie usypiają PC i nie zmieniają sieci: używają komunikatu wysłanego do własnego ukrytego okna oraz rzeczywistych początkowych callbacków IP Helper.
 
 ## Pokrycie wymagań
 
@@ -15,7 +15,10 @@ Etap R4 · część 1/2, decyzje D-134 i D-135. Protokół pozostaje w wersji 1.
 | PR-TRANSFER-6 | Istniejące testy server i conformance sprawdzają E-C1, przerwanie trwającej treści i szybkie wyłączenie/włączenie. disabling_receiving_closes_idle_keep_alive_connection_within_two_seconds sprawdza również zamknięcie bezczynnego TLS po 2 s; tolerancja pomiaru testu wynosi 300 ms. |
 | CI-ARCH-1 do CI-ARCH-3, D-072 | Rdzeń nie wywołuje Win32. Discovery działa w istniejącym wątku sieciowym, mDNS w jednym wątku biblioteki; jego błędy są oczekiwane asynchronicznie. Rzeczywisty test sprawdza set_ip_check_interval(0). Powiadomienia kanału nadal budzą UI przez callback, bez blokowania pętli Win32. |
 | CI-SERWER-5 | Reguły zapory nie są modyfikowane. Powiadomienie powitalne powstanie w R6 · część 2/2; odbiór jest na liście R w LOOP-1.md: „Okno zapory Windows: zezwól w sieciach prywatnych”. |
-| CI-ZYCIE-7 | Reakcja na WM_POWERBROADCAST i NotifyIpInterfaceChange pozostaje w R4 · część 2/2; okresowe sprawdzanie adresów jest już wyłączone. |
+| CI-ZYCIE-7: Windows | native_power_message_republishes_from_hidden_top_level_window przepuszcza WM_POWERBROADCAST/PBT_APMRESUMEAUTOMATIC przez PostMessageW, GetMessageW i DispatchMessageW, a następnie sprawdza ponowną publikację. native_power_status_suspend_and_interactive_resume_do_not_repeat_refresh odrzuca inne zdarzenia i powtórzenie po obecności użytkownika. native_interface_and_unicast_callbacks_refresh_and_cancel_safely sprawdza prawdziwe callbacki NotifyIpInterfaceChange i NotifyUnicastIpAddressChange oraz CancelMibChangeNotify2; początkowe powiadomienie jest włączone tylko w teście. native_adapter_registers_both_ipv4_sources_and_releases_windows_repeatedly sprawdza 16 pełnych cykli obu subskrypcji i okna. |
+| CI-ZYCIE-7: sygnał i warunki | network_refresh_republishes_same_port_without_interrupting_tls_or_pairing zachowuje port, kod parowania i aktywne TLS. network_refresh_respects_receiving_and_device_conditions nie otwiera nasłuchu bez urządzenia ani przy wyłączonym odbieraniu. network_refresh_coalesces_bursts_even_when_command_queue_is_full scala 1000 zgłoszeń w jedno oczekujące, także przy zajętych wszystkich 16 miejscach poleceń. network_refresh_does_not_republish_after_device_is_forgotten_during_withdrawal usuwa parowanie przez istniejące HTTPS podczas wstrzymanego wycofania i sprawdza brak kolejnej publikacji. |
+| CI-ZYCIE-7, CI-SERWER-4: odczyt sieci | multicast_republication_uses_new_network_snapshot_after_disconnect dwukrotnie przechodzi od pustej listy adresów do pętli zwrotnej, zmieniając testowy port UDP i rekord SRV. Rzeczywiste multicastowe odbiorniki widzą aktualny adres, port i id oraz oba pakiety TTL 0; daemon znika po wycofaniu i za każdym razem ma set_ip_check_interval(0). Produkcyjny odczyt if-addrs ponownie filtruje aktywne prywatne IPv4 przy każdej publikacji. |
+| CI-ZYCIE-7, CI-SERWER-6: ponowienie | network_refresh_retries_busy_ports_and_clears_failure_after_recovery ponawia zajęty zakres, a po zwolnieniu wybiera i ogłasza następny port. network_refresh_closes_listener_on_mdns_failure_and_recovers_on_next_event sprawdza awarie wycofania oraz publikacji, zamknięcie portu i odtworzenie na kolejne zdarzenie, bez ponawiania przy odczycie stanu. |
 | PR-WYKRYWANIE-4, PR-WYKRYWANIE-5 i PR-WYKRYWANIE-7 | Zachowanie Kliszy należy do T1/T3: wybór zgodnego id, kolejność adresów i warunki wykrywania. Ciemnia dostarcza id zgodne z certyfikatem oraz rzeczywisty port, sprawdzane powyżej. |
 
 ## Uruchomienie
@@ -24,7 +27,10 @@ Etap R4 · część 1/2, decyzje D-134 i D-135. Protokół pozostaje w wersji 1.
 cargo test -q --locked -p ciemnia-core --lib discovery
 cargo test -q --locked -p ciemnia-core --test server --features test-faults
 cargo test -q --locked -p ciemnia --test discovery
+cargo test -q --locked -p ciemnia --lib network_events
 cargo test -q --locked --workspace
 ```
 
-Serwer z ogłoszeniami uruchamia ServerHandle::spawn_with_discovery z MdnsDiscovery::default(); konfigurację Windows dostarcza ciemnia::discovery::server_config. Dotychczasowe ServerHandle::spawn w narzędziach używa NoDiscovery i nie rozgłasza testowych instancji w sieci właściciela. Powiązanie z konfiguracją, oknem parowania, zasobnikiem i uruchomieniem procesu zostanie złożone w R5–R7 wraz z ich adapterami; w tej części nie powstaje nowe UI.
+Serwer z ogłoszeniami uruchamia ServerHandle::spawn_with_discovery z MdnsDiscovery::default(); konfigurację Windows dostarcza ciemnia::discovery::server_config. NetworkEvents::new(server.network_refresh()) należy utworzyć na wątku UI i zachować podczas blokującej pętli GetMessageW/DispatchMessageW; jest przypisany do wątku tworzącego i nie wymaga timera ani dodatkowego wątku. Przy zakończeniu należy najpierw zwolnić adapter zdarzeń, potem serwer. NetworkRefreshed jest emitowane po próbie odświeżenia i budzi UI przez istniejący kanał. Rejestracje produkcyjne nie zgłaszają początkowego callbacka.
+
+Dotychczasowe ServerHandle::spawn w narzędziach używa NoDiscovery i nie rozgłasza testowych instancji w sieci właściciela. Powiązanie z trwałą konfiguracją, oknem parowania, zasobnikiem i uruchomieniem procesu zostanie złożone w R5–R7; obecna binarka nie uruchamia jeszcze serwera ani pętli komunikatów. Ręczny odbiór rzeczywistego uśpienia i zmiany sieci po złożeniu aplikacji znajduje się na liście kontrolnej R w LOOP-1.md.

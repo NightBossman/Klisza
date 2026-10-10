@@ -357,8 +357,21 @@ async fn refresh_network(
     let result = tokio::time::timeout(Duration::from_secs(1), discovery.withdraw())
         .await
         .map_err(io::Error::other)
-        .and_then(|result| result)
-        .and_then(|()| discovery.publish(&advertisement));
+        .and_then(|result| result);
+    let result = match result {
+        Ok(()) => {
+            let wanted = {
+                let state = state.borrow();
+                state.config.receiving
+                    && (state.pairing.device().is_some() || state.pairing.is_open(Instant::now()))
+            };
+            if !wanted {
+                return reconcile(state, listener, discovery).await;
+            }
+            discovery.publish(&advertisement)
+        }
+        Err(error) => Err(error),
+    };
     if let Err(error) = result {
         let _ = close_listener(state, listener, discovery).await;
         report_failure(state, ListenerFailure::DiscoveryUnavailable);

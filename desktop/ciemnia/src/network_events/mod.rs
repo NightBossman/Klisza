@@ -147,7 +147,7 @@ unsafe extern "system" fn window_proc(
     lparam: isize,
 ) -> isize {
     if message == WM_NCCREATE {
-        // lpCreateParams is the first field of the Windows-owned CREATESTRUCTW.
+        // Only lpCreateParams is needed; Windows owns the rest of CREATESTRUCTW.
         let context = unsafe { *(lparam as *const *mut c_void) };
         unsafe { SetWindowLongPtrW(window, GWLP_USERDATA, context as isize) };
         return 1;

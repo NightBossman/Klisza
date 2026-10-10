@@ -280,4 +280,78 @@ mod tests {
             .recv_timeout(Duration::from_secs(2))
             .unwrap();
     }
+
+    #[test]
+    fn multicast_republication_uses_new_network_snapshot_after_disconnect() {
+        let sockets = [
+            UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap(),
+            UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap(),
+        ];
+        let ports = sockets.map(|socket| socket.local_addr().unwrap().port());
+        let browsers = ports.map(|port| {
+            let daemon = ServiceDaemon::new_with_port(port).unwrap();
+            daemon.set_ip_check_interval(0).unwrap();
+            daemon.disable_interface(IfKind::All).unwrap();
+            daemon.enable_interface(IfKind::LoopbackV4).unwrap();
+            daemon
+        });
+        let events = browsers
+            .each_ref()
+            .map(|browser| browser.browse(SERVICE_TYPE).unwrap());
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let mut publisher = MdnsDiscovery::default();
+        let mut service = advertisement();
+        for (index, port) in ports.into_iter().enumerate() {
+            publisher.test_network = Some((port, vec![]));
+            publisher.publish(&service).unwrap();
+            runtime.block_on(publisher.withdraw()).unwrap();
+            publisher.test_network = Some((port, vec![Ipv4Addr::LOCALHOST]));
+            service.port += 1;
+            publisher.publish(&service).unwrap();
+            assert_eq!(
+                publisher
+                    .daemon
+                    .as_ref()
+                    .unwrap()
+                    .get_ip_check_interval()
+                    .unwrap(),
+                0
+            );
+            let deadline = std::time::Instant::now() + Duration::from_secs(8);
+            loop {
+                if let ServiceEvent::ServiceResolved(resolved) =
+                    events[index].recv_deadline(deadline).unwrap()
+                {
+                    assert_eq!(resolved.get_port(), service.port);
+                    assert_eq!(resolved.get_addresses_v4(), [Ipv4Addr::LOCALHOST].into());
+                    assert_eq!(
+                        resolved.get_property_val_str("id"),
+                        Some(service.ciemnia_id.as_str())
+                    );
+                    break;
+                }
+            }
+            runtime.block_on(publisher.withdraw()).unwrap();
+            assert!(publisher.daemon.is_none());
+            let deadline = std::time::Instant::now() + Duration::from_secs(4);
+            loop {
+                if let ServiceEvent::ServiceRemoved(_, _) =
+                    events[index].recv_deadline(deadline).unwrap()
+                {
+                    break;
+                }
+            }
+        }
+        for browser in browsers {
+            browser.stop_browse(SERVICE_TYPE).unwrap();
+            browser
+                .shutdown()
+                .unwrap()
+                .recv_timeout(Duration::from_secs(2))
+                .unwrap();
+        }
+    }
 }

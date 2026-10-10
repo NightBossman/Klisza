@@ -4,6 +4,7 @@ use std::{
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
+        mpsc,
     },
 };
 use tokio::sync::Notify;
@@ -22,12 +23,26 @@ pub struct Probe {
     pub fail_withdraw: Arc<AtomicBool>,
     pub fail_async: Arc<AtomicBool>,
     pub changed: Arc<Notify>,
+    pause_withdraw: Arc<AtomicBool>,
+    resume: Arc<Notify>,
+    entered: Arc<Mutex<Option<mpsc::Sender<()>>>>,
 }
 
 impl Probe {
     pub fn raise_error(&self) {
         self.fail_async.store(true, Ordering::SeqCst);
         self.changed.notify_one();
+    }
+
+    pub fn pause_withdrawal(&self) -> mpsc::Receiver<()> {
+        let (sender, receiver) = mpsc::channel();
+        *self.entered.lock().unwrap() = Some(sender);
+        self.pause_withdraw.store(true, Ordering::SeqCst);
+        receiver
+    }
+
+    pub fn resume_withdrawal(&self) {
+        self.resume.notify_one();
     }
 }
 
@@ -44,6 +59,16 @@ impl Discovery for Probe {
 
     fn withdraw(&mut self) -> DiscoveryFuture<'_> {
         Box::pin(async move {
+            if self.pause_withdraw.swap(false, Ordering::SeqCst) {
+                self.entered
+                    .lock()
+                    .unwrap()
+                    .take()
+                    .unwrap()
+                    .send(())
+                    .unwrap();
+                self.resume.notified().await;
+            }
             let mut published = self.published.lock().unwrap();
             if published.current.take().is_some() {
                 published.withdrawals += 1;
