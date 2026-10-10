@@ -12,6 +12,7 @@ pub enum ServerEvent {
     Failed,
     CommandCompleted,
     FileNameWithMultipleExtensions { file_id: String, rejected: bool },
+    AlbumFolderRecreated { album_id: String },
 }
 
 pub trait EventSink: Send + Sync {

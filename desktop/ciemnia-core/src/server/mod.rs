@@ -4,7 +4,7 @@ mod identity;
 mod pairing;
 mod runtime;
 mod storage;
-mod validation;
+pub(crate) mod validation;
 
 pub use events::*;
 pub use identity::*;

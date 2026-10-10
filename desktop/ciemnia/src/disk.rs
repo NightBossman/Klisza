@@ -1,0 +1,124 @@
+use ciemnia_core::storage::DiskOps;
+use std::{
+    ffi::c_void,
+    fs::{self, File},
+    io,
+    os::windows::{ffi::OsStrExt, io::AsRawHandle},
+    path::Path,
+};
+
+#[repr(C)]
+struct FileTime {
+    low: u32,
+    high: u32,
+}
+
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn GetDiskFreeSpaceExW(
+        path: *const u16,
+        available: *mut u64,
+        total: *mut u64,
+        free: *mut u64,
+    ) -> i32;
+    fn GetFileAttributesW(path: *const u16) -> u32;
+    fn SetFileAttributesW(path: *const u16, attributes: u32) -> i32;
+    fn MoveFileExW(source: *const u16, target: *const u16, flags: u32) -> i32;
+    fn CopyFileExW(
+        source: *const u16,
+        target: *const u16,
+        progress: *const c_void,
+        data: *mut c_void,
+        cancel: *mut i32,
+        flags: u32,
+    ) -> i32;
+    fn CreateHardLinkW(target: *const u16, source: *const u16, security: *const c_void) -> i32;
+    fn SetFileTime(
+        file: *mut c_void,
+        created: *const FileTime,
+        accessed: *const FileTime,
+        modified: *const FileTime,
+    ) -> i32;
+}
+
+fn wide(path: &Path) -> io::Result<Vec<u16>> {
+    let value: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    if value[..value.len() - 1].contains(&0) {
+        return Err(io::Error::from(io::ErrorKind::InvalidInput));
+    }
+    Ok(value)
+}
+
+fn checked(result: i32) -> io::Result<()> {
+    if result == 0 {
+        Err(io::Error::last_os_error())
+    } else {
+        Ok(())
+    }
+}
+
+pub struct WindowsDisk;
+
+impl DiskOps for WindowsDisk {
+    fn free_bytes(&self, root: &Path) -> io::Result<u64> {
+        let path = wide(root)?;
+        let mut available = 0;
+        // The buffers stay alive for this synchronous Win32 call.
+        checked(unsafe {
+            GetDiskFreeSpaceExW(
+                path.as_ptr(),
+                &mut available,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        })?;
+        Ok(available)
+    }
+    fn hide_directory(&self, path: &Path) -> io::Result<()> {
+        let path = wide(path)?;
+        let attributes = unsafe { GetFileAttributesW(path.as_ptr()) };
+        if attributes == u32::MAX {
+            return Err(io::Error::last_os_error());
+        }
+        checked(unsafe { SetFileAttributesW(path.as_ptr(), attributes | 2) })
+    }
+    fn move_file(&self, source: &Path, target: &Path, replace: bool) -> io::Result<()> {
+        let (source, target) = (wide(source)?, wide(target)?);
+        checked(unsafe { MoveFileExW(source.as_ptr(), target.as_ptr(), 8 | u32::from(replace)) })
+    }
+    fn copy_file(&self, source: &Path, target: &Path) -> io::Result<()> {
+        let (source, target) = (wide(source)?, wide(target)?);
+        checked(unsafe {
+            CopyFileExW(
+                source.as_ptr(),
+                target.as_ptr(),
+                std::ptr::null(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                1,
+            )
+        })
+    }
+    fn hard_link(&self, source: &Path, target: &Path) -> io::Result<()> {
+        let (source_wide, target_wide) = (wide(source)?, wide(target)?);
+        let result = checked(unsafe {
+            CreateHardLinkW(target_wide.as_ptr(), source_wide.as_ptr(), std::ptr::null())
+        });
+        match result {
+            Err(error) if error.raw_os_error() == Some(17) => self.copy_file(source, target),
+            other => other,
+        }
+    }
+    fn set_times(&self, path: &Path, mtime_ms: i64) -> io::Result<()> {
+        let ticks = (i128::from(mtime_ms) + 11_644_473_600_000) * 10_000;
+        let ticks =
+            u64::try_from(ticks).map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
+        let time = FileTime {
+            low: ticks as u32,
+            high: (ticks >> 32) as u32,
+        };
+        let file: File = fs::OpenOptions::new().write(true).open(path)?;
+        checked(unsafe { SetFileTime(file.as_raw_handle(), &time, std::ptr::null(), &time) })?;
+        file.sync_all()
+    }
+}

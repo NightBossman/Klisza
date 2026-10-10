@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.2.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
-Bieżący etap: R2 — zapis i układy (nierozpoczęty)
+Bieżący etap: R2 — zapis i układy (w toku)
 
 ## Kategorie
 A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,7 +20,9 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R2 → R3 → R4; w R3 wszystkie scenariusze PR-TEST-3 mają przejść na pełnym Storage.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- R2 krok 1: cztery układy, trwałe albums.json, konflikty i odtworzenie folderu ze zdarzeniem; adapter DiskOps/WindowsDisk (D-129).
+- Pozostało: trwałe pliki .part, wznowienie, zatwierdzanie, kopie lokalne, integracja i pełna weryfikacja R2.
+- Dziennik zapisu potrzebny R2; indeks odbiorów, query i rename pozostają zakresem R3.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista A: odbierz prywatne repozytorium na GitHubie, zielone CI i najnowsze wydanie v0.2.0 z klisza.apk oraz ciemnia.exe.
