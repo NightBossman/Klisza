@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.2.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
-Bieżący etap: R1 — strażnik plików (nierozpoczęty)
+Bieżący etap: R1 — strażnik plików (w toku)
 
 ## Kategorie
 A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,7 +20,9 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R1 → R2 → R3; w R3 wszystkie scenariusze PR-TEST-3 mają przejść na pełnym Storage.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- R1: lista 14 typów i zgodność rozszerzenia/MIME, NFC, oczyszczanie nazw plików i albumów oraz testy nazw gotowe (D-127).
+- Pozostały sygnatury, podłączenie do serwera i magazynu testowego, osobne zdarzenia podwójnych rozszerzeń oraz pełna weryfikacja.
+- R2–R3 nadal odpowiadają za trwały Storage; nie zmieniać protokołu ani przedstawiać pamięci jako zapisu na dysku.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista A: odbierz prywatne repozytorium na GitHubie, zielone CI i najnowsze wydanie v0.2.0 z klisza.apk oraz ciemnia.exe.

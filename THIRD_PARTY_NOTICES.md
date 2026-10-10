@@ -212,3 +212,12 @@ Wersje bezpośrednie przypięto w Cargo.toml, przechodnie w Cargo.lock (D-122).
 Od P3 narzędzie mock-phone używa także powyższych bibliotek base64, ring, rustls, serde, serde_json, time i httparse w tych samych przypiętych wersjach i na tych samych licencjach.
 
 Od P4 mock-ciemnia korzysta również z powyższych serde, serde_json, base64, ring i time, a jego testy z rustls i httparse, w tych samych przypiętych wersjach i na tych samych licencjach.
+
+## Strażnik plików (R1)
+
+NFC używa wersji bezpośredniej przypiętej w Cargo.toml oraz przechodniej przypiętej w Cargo.lock (D-127).
+
+| Składnik | Wersja | Licencja i źródło |
+|---|---|---|
+| unicode-normalization | 0.1.25 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/unicode-normalization/0.1.25) |
+| tinyvec | 1.13.3 | Zlib OR Apache-2.0 OR MIT, [źródło](https://crates.io/crates/tinyvec/1.13.3) |
