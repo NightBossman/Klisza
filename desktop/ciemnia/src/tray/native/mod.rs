@@ -1,3 +1,4 @@
+mod menu;
 mod win32;
 
 use super::{TaskbarTheme, TrayStatus};
@@ -132,6 +133,14 @@ struct Context {
     present: bool,
     last_error: Option<io::Error>,
     mailbox: Arc<Mutex<Mailbox>>,
+    action: Option<TrayInteraction>,
+    suppress_select: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrayInteraction {
+    Menu,
+    OpenFolder,
 }
 
 impl Context {
@@ -264,6 +273,8 @@ impl TrayIcon {
             present: false,
             last_error: None,
             mailbox: Arc::new(Mutex::new(Mailbox::default())),
+            action: None,
+            suppress_select: false,
         });
         // Explorer and theme broadcasts do not reach message-only windows.
         let window = unsafe {
@@ -310,6 +321,21 @@ impl TrayIcon {
     pub fn is_present(&self) -> bool {
         self.context.present
     }
+
+    pub fn window(&self) -> usize {
+        self.context.window as usize
+    }
+
+    pub fn take_interaction(&mut self) -> Option<TrayInteraction> {
+        self.context.action.take()
+    }
+
+    pub fn show_menu(
+        &self,
+        items: &[crate::tray::menu::MenuItem],
+    ) -> io::Result<Option<crate::tray::menu::MenuAction>> {
+        Ok(menu::Popup::new(items)?.show(self.context.window))
+    }
 }
 
 impl Drop for TrayIcon {
@@ -346,6 +372,37 @@ unsafe extern "system" fn window_proc(
     if let Some(context) = unsafe { context.as_mut() }
         && !context.window.is_null()
     {
+        if message == WM_TRAY_CALLBACK {
+            let notification = lparam as u32 & 0xffff;
+            if lparam as u32 >> 16 == TRAY_ID {
+                match notification {
+                    0x0203 => {
+                        unsafe { KillTimer(window, 1) };
+                        context.suppress_select = true;
+                        context.action = Some(TrayInteraction::OpenFolder);
+                    }
+                    0x0400 if context.suppress_select => {
+                        context.suppress_select = false;
+                    }
+                    0x0400 => {
+                        if unsafe { SetTimer(window, 1, GetDoubleClickTime(), ptr::null()) } == 0 {
+                            context.action = Some(TrayInteraction::Menu);
+                        }
+                    }
+                    0x007b | 0x0401 => {
+                        unsafe { KillTimer(window, 1) };
+                        context.action = Some(TrayInteraction::Menu);
+                    }
+                    _ => {}
+                }
+            }
+            return 0;
+        }
+        if message == 0x0113 && wparam == 1 {
+            unsafe { KillTimer(window, 1) };
+            context.action = Some(TrayInteraction::Menu);
+            return 0;
+        }
         context.handle_message(message);
     }
     unsafe { DefWindowProcW(window, message, wparam, lparam) }

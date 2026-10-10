@@ -35,6 +35,18 @@ pub(super) struct NotifyIconData {
     pub balloon_icon: Handle,
 }
 
+#[link(name = "user32")]
+unsafe extern "system" {
+    pub(super) fn SetTimer(
+        window: Handle,
+        id: usize,
+        milliseconds: u32,
+        callback: *const c_void,
+    ) -> usize;
+    pub(super) fn KillTimer(window: Handle, id: usize) -> i32;
+    pub(super) fn GetDoubleClickTime() -> u32;
+}
+
 #[link(name = "shell32")]
 unsafe extern "system" {
     pub(super) fn Shell_NotifyIconW(operation: u32, data: *const NotifyIconData) -> i32;

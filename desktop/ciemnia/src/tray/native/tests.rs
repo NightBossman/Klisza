@@ -2,6 +2,35 @@ use super::*;
 use crate::tray::{TransferProgress, TrayError};
 use std::{cell::RefCell, mem::offset_of};
 
+#[test]
+fn version_four_clicks_distinguish_mouse_keyboard_and_double_click() {
+    let mut tray = TrayIcon::new(TrayStatus::Unpaired).unwrap();
+    let window = tray.context.window;
+    let click = |message| unsafe {
+        SendMessageW(
+            window,
+            WM_TRAY_CALLBACK,
+            0,
+            ((TRAY_ID << 16) | message) as isize,
+        )
+    };
+    click(0x007b);
+    assert_eq!(tray.take_interaction(), Some(TrayInteraction::Menu));
+    click(0x0401);
+    assert_eq!(tray.take_interaction(), Some(TrayInteraction::Menu));
+    click(0x0400);
+    assert_eq!(tray.take_interaction(), None);
+    click(0x0203);
+    click(0x0400);
+    assert_eq!(tray.take_interaction(), Some(TrayInteraction::OpenFolder));
+    assert_eq!(tray.take_interaction(), None);
+    click(0x0400);
+    unsafe { SendMessageW(window, 0x0113, 1, 0) };
+    assert_eq!(tray.take_interaction(), Some(TrayInteraction::Menu));
+    unsafe { SendMessageW(window, WM_TRAY_CALLBACK, 0, (2 << 16) | 0x0401) };
+    assert_eq!(tray.take_interaction(), None);
+}
+
 #[repr(C)]
 #[derive(Default)]
 struct Message {

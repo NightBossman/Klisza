@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.2.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
-Bieżący etap: R5 · część 3/3 — menu i złożenie procesu (nierozpoczęty)
+Bieżący etap: R5 · część 3/3 — menu i złożenie procesu (w toku)
 
 ## Kategorie
 A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,12 +20,11 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R5 · część 3/3: menu i podmenu, kliknięcia i dwuklik, wybór folderu zapisu, autostart oraz połączenie konfiguracji, serwera i zasobnika.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- R5 części 1/3 i 2/3 ukończone; poprawiono konflikt 409 ujawniony w CI f7a3e00 (D-143); mapy danych, zasobnika i protokołu w docs/TESTY-*.md.
-- TrayIcon tworzy własne ukryte okno; TraySender scala stany i budzi UI przez PostMessageW. Motyw, DPI i TaskbarCreated są obsługiwane bez timerów.
-- Część 3/3 musi złożyć main.rs i pętlę Win32 z AppData, ConfigStore, SecretFiles<Dpapi>, WindowsDisk, MdnsDiscovery oraz NetworkEvents.
-- Dodaj obsługę menu/kliknięć i połącz kanał ServerEvent ze stanem zasobnika; postęp paczki i błąd folderu wymagają podłączenia, ListenerFailure już istnieje.
-- Teksty Windows tylko w desktop/ciemnia/resources/strings.xml; zasoby ikon 101–110, mapa stanów w tray/status.rs. Binarka nadal jest szkieletem.
-- AppData przekazuje ConfigRecovered/OneDriveSaveRoot; powiadomienia w R6, instalacja i pełny cykl życia w R7.
+- R5 części 1/3 i 2/3 ukończone; część 3/3: model menu i natywne podmenu gotowe (D-144).
+- Wszystkie 23 akcje mają identyfikatory, wybory radiowe, stan i skracanie ścieżki; lewy/prawy klik, klawiatura oraz dwuklik mają obsługę Windows.
+- Zostały adaptery wyboru folderu, autostartu i akcji, połączenie main.rs z AppData, WindowsDisk, MdnsDiscovery i NetworkEvents.
+- Podłącz kanał zdarzeń serwera, postęp paczki i błąd folderu; użyj nieblokujących poleceń UI.
+- Okno QR i powiadomienia pozostają w R6, instalacja i pełny cykl życia w R7.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista A: odbierz prywatne repozytorium na GitHubie, zielone CI i najnowsze wydanie v0.2.0 z klisza.apk oraz ciemnia.exe.
