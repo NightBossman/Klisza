@@ -20,8 +20,8 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R5 · część 2/3: ikona w zasobniku, pięć stanów, motyw paska, podpowiedź i powrót po TaskbarCreated.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- R5 część 2/3: model pięciu stanów, podpowiedzi UTF-16 i 10 zasobów ikon gotowe (D-141).
-- Pozostał adapter Shell_NotifyIconW: komunikaty motywu, TaskbarCreated, kanał aktualizacji i testy Windows.
+- R5 część 2/3: model i natywny adapter zasobnika gotowe (D-141/D-142); 19 testów biblioteki, w tym rzeczywista ikona Windows i 60 wariantów DPI.
+- Pozostały końcowe kontrole workspace, mapa wymagań, README i kontrola 10 ikon w PE.
 - AppData/AppPaths, ConfigStore i SecretFiles<Dpapi> gotowe; złożenie procesu z menu w części 3/3, powiadomienia w R6 i instalacja w R7.
 
 ## Zadania właściciela (najwyżej 5)

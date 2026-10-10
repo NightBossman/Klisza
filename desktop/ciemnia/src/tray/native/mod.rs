@@ -1,0 +1,355 @@
+mod win32;
+
+use super::{TaskbarTheme, TrayStatus};
+use std::{
+    ffi::c_void,
+    io,
+    marker::PhantomData,
+    ptr,
+    rc::Rc,
+    sync::{Arc, Mutex, OnceLock},
+};
+use win32::*;
+
+struct Icon(Handle);
+
+impl Drop for Icon {
+    fn drop(&mut self) {
+        unsafe { DestroyIcon(self.0) };
+    }
+}
+
+trait Shell {
+    fn theme(&self) -> TaskbarTheme;
+    fn icon_size(&self) -> (i32, i32);
+    fn load_icon(&self, id: u16, size: (i32, i32)) -> io::Result<Icon>;
+    fn notify(&mut self, operation: u32, data: &NotifyIconData) -> io::Result<()>;
+}
+
+struct WindowsShell;
+
+impl Shell for WindowsShell {
+    fn theme(&self) -> TaskbarTheme {
+        system_theme()
+    }
+
+    fn icon_size(&self) -> (i32, i32) {
+        let class = wide("Shell_TrayWnd");
+        let window = unsafe { FindWindowW(class.as_ptr(), ptr::null()) };
+        let mut dpi = unsafe { GetDpiForWindow(window) };
+        if dpi == 0 {
+            dpi = unsafe { GetDpiForSystem() }.max(96);
+        }
+        unsafe {
+            (
+                GetSystemMetricsForDpi(49, dpi),
+                GetSystemMetricsForDpi(50, dpi),
+            )
+        }
+    }
+
+    fn load_icon(&self, id: u16, size: (i32, i32)) -> io::Result<Icon> {
+        let module = unsafe { GetModuleHandleW(ptr::null()) };
+        let icon =
+            unsafe { LoadImageW(module, usize::from(id) as *const u16, 1, size.0, size.1, 0) };
+        if icon.is_null() {
+            Err(io::Error::last_os_error())
+        } else {
+            Ok(Icon(icon))
+        }
+    }
+
+    fn notify(&mut self, operation: u32, data: &NotifyIconData) -> io::Result<()> {
+        if unsafe { Shell_NotifyIconW(operation, data) } == 0 {
+            Err(io::Error::other("Windows notification area is unavailable"))
+        } else {
+            Ok(())
+        }
+    }
+}
+
+fn system_theme() -> TaskbarTheme {
+    let key = 0x80000001u32 as i32 as isize as Handle;
+    let subkey = wide("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize");
+    let name = wide("SystemUsesLightTheme");
+    let mut value = 1u32;
+    let mut size = size_of::<u32>() as u32;
+    let result = unsafe {
+        RegGetValueW(
+            key,
+            subkey.as_ptr(),
+            name.as_ptr(),
+            0x10,
+            ptr::null_mut(),
+            (&mut value as *mut u32).cast(),
+            &mut size,
+        )
+    };
+    TaskbarTheme::from_system_value((result == 0 && size == 4).then_some(value))
+}
+
+#[derive(Default)]
+struct Mailbox {
+    window: usize,
+    pending: Option<TrayStatus>,
+}
+
+#[derive(Clone)]
+pub struct TraySender(Arc<Mutex<Mailbox>>);
+
+impl TraySender {
+    pub fn send(&self, status: TrayStatus) -> io::Result<()> {
+        let mut mailbox = self
+            .0
+            .lock()
+            .map_err(|_| io::Error::other("Tray mailbox is poisoned"))?;
+        if mailbox.window == 0 {
+            return Err(io::ErrorKind::BrokenPipe.into());
+        }
+        let already_posted = mailbox.pending.is_some();
+        mailbox.pending = Some(status);
+        if !already_posted
+            && unsafe { PostMessageW(mailbox.window as Handle, WM_TRAY_UPDATE, 0, 0) } == 0
+        {
+            mailbox.pending = None;
+            return Err(io::Error::last_os_error());
+        }
+        Ok(())
+    }
+}
+
+struct Context {
+    window: Handle,
+    taskbar_created: u32,
+    status: TrayStatus,
+    icon: Option<Icon>,
+    resource: Option<(u16, (i32, i32))>,
+    shell: Box<dyn Shell>,
+    present: bool,
+    last_error: Option<io::Error>,
+    mailbox: Arc<Mutex<Mailbox>>,
+}
+
+impl Context {
+    fn data(&self) -> NotifyIconData {
+        NotifyIconData {
+            size: size_of::<NotifyIconData>() as u32,
+            window: self.window,
+            id: TRAY_ID,
+            flags: 1 | 2 | 4 | 0x80,
+            callback_message: WM_TRAY_CALLBACK,
+            icon: self.icon.as_ref().map_or(ptr::null_mut(), |icon| icon.0),
+            tip: self.status.tooltip_utf16(),
+            state: 0,
+            state_mask: 0,
+            info: [0; 256],
+            version: 4,
+            info_title: [0; 64],
+            info_flags: 0,
+            guid: [0; 16],
+            balloon_icon: ptr::null_mut(),
+        }
+    }
+
+    fn refresh(&mut self) -> io::Result<()> {
+        let resource = (
+            self.status.resource_id(self.shell.theme()),
+            self.shell.icon_size(),
+        );
+        if self.resource != Some(resource) {
+            let icon = self.shell.load_icon(resource.0, resource.1)?;
+            self.icon = Some(icon);
+            self.resource = Some(resource);
+        }
+        let data = self.data();
+        if self.present {
+            let result = self.shell.notify(NIM_MODIFY, &data);
+            if result.is_ok() {
+                return result;
+            }
+            let _ = self.shell.notify(NIM_DELETE, &data);
+            self.present = false;
+            return result;
+        }
+        self.shell.notify(NIM_ADD, &data)?;
+        if let Err(error) = self.shell.notify(NIM_SETVERSION, &data) {
+            let _ = self.shell.notify(NIM_DELETE, &data);
+            return Err(error);
+        }
+        self.present = true;
+        Ok(())
+    }
+
+    fn handle_message(&mut self, message: u32) {
+        if message == self.taskbar_created {
+            self.present = false;
+        } else if message == WM_TRAY_UPDATE {
+            let pending = match self.mailbox.lock() {
+                Ok(mut mailbox) => mailbox.pending.take(),
+                Err(_) => {
+                    self.last_error = Some(io::Error::other("Tray mailbox is poisoned"));
+                    return;
+                }
+            };
+            if let Some(status) = pending {
+                self.status = status;
+            }
+        } else if !matches!(message, WM_SETTINGCHANGE | WM_DISPLAYCHANGE | WM_DPICHANGED) {
+            return;
+        }
+        self.last_error = self.refresh().err();
+    }
+
+    fn remove(&mut self) {
+        let data = self.data();
+        let _ = self.shell.notify(NIM_DELETE, &data);
+        self.present = false;
+    }
+}
+
+pub struct TrayIcon {
+    context: Box<Context>,
+    thread_owner: PhantomData<Rc<()>>,
+}
+
+impl TrayIcon {
+    pub fn new(status: TrayStatus) -> io::Result<Self> {
+        Self::with_shell(status, Box::new(WindowsShell))
+    }
+
+    fn with_shell(status: TrayStatus, shell: Box<dyn Shell>) -> io::Result<Self> {
+        let class_name = wide("CiemniaTray");
+        let instance = unsafe { GetModuleHandleW(ptr::null()) };
+        static CLASS: OnceLock<Result<(), i32>> = OnceLock::new();
+        let registered = CLASS.get_or_init(|| {
+            let class = WindowClass {
+                size: size_of::<WindowClass>() as u32,
+                style: 8,
+                procedure: Some(window_proc),
+                class_extra: 0,
+                window_extra: 0,
+                instance,
+                icon: ptr::null_mut(),
+                cursor: ptr::null_mut(),
+                background: ptr::null_mut(),
+                menu_name: ptr::null(),
+                class_name: class_name.as_ptr(),
+                small_icon: ptr::null_mut(),
+            };
+            if unsafe { RegisterClassExW(&class) } == 0 {
+                Err(io::Error::last_os_error().raw_os_error().unwrap_or(1))
+            } else {
+                Ok(())
+            }
+        });
+        if let Err(error) = registered {
+            return Err(io::Error::from_raw_os_error(*error));
+        }
+        let taskbar_name = wide("TaskbarCreated");
+        let taskbar_created = unsafe { RegisterWindowMessageW(taskbar_name.as_ptr()) };
+        if taskbar_created == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        let mut context = Box::new(Context {
+            window: ptr::null_mut(),
+            taskbar_created,
+            status,
+            icon: None,
+            resource: None,
+            shell,
+            present: false,
+            last_error: None,
+            mailbox: Arc::new(Mutex::new(Mailbox::default())),
+        });
+        // Explorer and theme broadcasts do not reach message-only windows.
+        let window = unsafe {
+            CreateWindowExW(
+                0,
+                class_name.as_ptr(),
+                ptr::null(),
+                0x8000_0000,
+                0,
+                0,
+                0,
+                0,
+                ptr::null_mut(),
+                ptr::null_mut(),
+                instance,
+                (&mut *context as *mut Context).cast(),
+            )
+        };
+        if window.is_null() {
+            return Err(io::Error::last_os_error());
+        }
+        context.window = window;
+        context
+            .mailbox
+            .lock()
+            .map_err(|_| io::Error::other("Tray mailbox is poisoned"))?
+            .window = window as usize;
+        let mut tray = Self {
+            context,
+            thread_owner: PhantomData,
+        };
+        tray.context.last_error = tray.context.refresh().err();
+        Ok(tray)
+    }
+
+    pub fn sender(&self) -> TraySender {
+        TraySender(self.context.mailbox.clone())
+    }
+
+    pub fn take_error(&mut self) -> Option<io::Error> {
+        self.context.last_error.take()
+    }
+
+    pub fn is_present(&self) -> bool {
+        self.context.present
+    }
+}
+
+impl Drop for TrayIcon {
+    fn drop(&mut self) {
+        let mut mailbox = self
+            .context
+            .mailbox
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        mailbox.window = 0;
+        mailbox.pending = None;
+        drop(mailbox);
+        unsafe { SetWindowLongPtrW(self.context.window, GWLP_USERDATA, 0) };
+        self.context.remove();
+        unsafe { DestroyWindow(self.context.window) };
+    }
+}
+
+unsafe extern "system" fn window_proc(
+    window: Handle,
+    message: u32,
+    wparam: usize,
+    lparam: isize,
+) -> isize {
+    if message == WM_NCCREATE {
+        let context = unsafe { *(lparam as *const *mut c_void) };
+        unsafe { SetWindowLongPtrW(window, GWLP_USERDATA, context as isize) };
+        return 1;
+    }
+    if message == WM_NCDESTROY {
+        unsafe { SetWindowLongPtrW(window, GWLP_USERDATA, 0) };
+    }
+    let context = unsafe { GetWindowLongPtrW(window, GWLP_USERDATA) } as *mut Context;
+    if let Some(context) = unsafe { context.as_mut() }
+        && !context.window.is_null()
+    {
+        context.handle_message(message);
+    }
+    unsafe { DefWindowProcW(window, message, wparam, lparam) }
+}
+
+fn wide(value: &str) -> Vec<u16> {
+    value.encode_utf16().chain(Some(0)).collect()
+}
+
+#[cfg(test)]
+mod tests;

@@ -15,7 +15,7 @@ fn main() {
             println!("cargo:rerun-if-changed=resources/tray-{state}-{theme}.ico");
         }
     }
-    embed_resource::compile("resources/ciemnia.rc", macros)
+    embed_resource::compile_for_everything("resources/ciemnia.rc", macros)
         .manifest_required()
         .expect("Windows resources must be embedded in Ciemnia");
 }

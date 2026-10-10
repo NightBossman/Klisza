@@ -1,0 +1,391 @@
+use super::*;
+use crate::tray::{TransferProgress, TrayError};
+use std::{cell::RefCell, mem::offset_of};
+
+#[repr(C)]
+#[derive(Default)]
+struct Message {
+    window: Handle,
+    message: u32,
+    wparam: usize,
+    lparam: isize,
+    time: u32,
+    point: [i32; 2],
+    private: u32,
+}
+
+#[repr(C)]
+#[derive(Default)]
+struct IconInfo {
+    icon: i32,
+    hotspot_x: u32,
+    hotspot_y: u32,
+    mask: Handle,
+    color: Handle,
+}
+
+#[repr(C)]
+#[derive(Default)]
+struct Bitmap {
+    kind: i32,
+    width: i32,
+    height: i32,
+    row_bytes: i32,
+    planes: u16,
+    bits_per_pixel: u16,
+    bits: Handle,
+}
+
+#[repr(C)]
+struct IconIdentifier {
+    size: u32,
+    window: Handle,
+    id: u32,
+    guid: [u8; 16],
+}
+
+#[link(name = "user32")]
+unsafe extern "system" {
+    fn SendMessageW(window: Handle, message: u32, wparam: usize, lparam: isize) -> isize;
+    fn PeekMessageW(
+        message: *mut Message,
+        window: Handle,
+        minimum: u32,
+        maximum: u32,
+        remove: u32,
+    ) -> i32;
+    fn DispatchMessageW(message: *const Message) -> isize;
+    fn IsWindow(window: Handle) -> i32;
+    fn IsWindowVisible(window: Handle) -> i32;
+    fn GetParent(window: Handle) -> Handle;
+    fn GetIconInfo(icon: Handle, info: *mut IconInfo) -> i32;
+}
+
+#[link(name = "gdi32")]
+unsafe extern "system" {
+    fn GetObjectW(object: Handle, size: i32, data: *mut c_void) -> i32;
+    fn DeleteObject(object: Handle) -> i32;
+}
+
+#[link(name = "shell32")]
+unsafe extern "system" {
+    fn Shell_NotifyIconGetRect(identifier: *const IconIdentifier, rect: *mut [i32; 4]) -> i32;
+}
+
+#[derive(Debug)]
+struct Call {
+    operation: u32,
+    tooltip: String,
+    flags: u32,
+    version: u32,
+}
+
+struct Observations {
+    theme: TaskbarTheme,
+    size: (i32, i32),
+    resources: Vec<(u16, (i32, i32))>,
+    calls: Vec<Call>,
+    fail_once: Option<u32>,
+}
+
+struct TestShell(Rc<RefCell<Observations>>);
+
+impl Shell for TestShell {
+    fn theme(&self) -> TaskbarTheme {
+        self.0.borrow().theme
+    }
+    fn icon_size(&self) -> (i32, i32) {
+        self.0.borrow().size
+    }
+    fn load_icon(&self, id: u16, size: (i32, i32)) -> io::Result<Icon> {
+        self.0.borrow_mut().resources.push((id, size));
+        WindowsShell.load_icon(id, size)
+    }
+    fn notify(&mut self, operation: u32, data: &NotifyIconData) -> io::Result<()> {
+        let mut observations = self.0.borrow_mut();
+        let end = data.tip.iter().position(|unit| *unit == 0).unwrap();
+        observations.calls.push(Call {
+            operation,
+            tooltip: String::from_utf16(&data.tip[..end]).unwrap(),
+            flags: data.flags,
+            version: data.version,
+        });
+        if observations.fail_once == Some(operation) {
+            observations.fail_once = None;
+            Err(io::Error::other("Injected shell failure"))
+        } else {
+            Ok(())
+        }
+    }
+}
+
+fn test_tray(fail_once: Option<u32>) -> (TrayIcon, Rc<RefCell<Observations>>) {
+    let observations = Rc::new(RefCell::new(Observations {
+        theme: TaskbarTheme::Light,
+        size: (16, 16),
+        resources: vec![],
+        calls: vec![],
+        fail_once,
+    }));
+    let tray = TrayIcon::with_shell(
+        TrayStatus::Unpaired,
+        Box::new(TestShell(observations.clone())),
+    )
+    .unwrap();
+    (tray, observations)
+}
+
+fn pump_update(tray: &TrayIcon) -> bool {
+    let mut message = Message::default();
+    if unsafe {
+        PeekMessageW(
+            &mut message,
+            tray.context.window,
+            WM_TRAY_UPDATE,
+            WM_TRAY_UPDATE,
+            1,
+        )
+    } == 0
+    {
+        return false;
+    }
+    unsafe { DispatchMessageW(&message) };
+    true
+}
+
+#[test]
+fn native_layout_matches_windows_x64_sdk() {
+    assert_eq!(size_of::<NotifyIconData>(), 976);
+    assert_eq!(offset_of!(NotifyIconData, tip), 40);
+    assert_eq!(offset_of!(NotifyIconData, guid), 952);
+    assert_eq!(offset_of!(NotifyIconData, balloon_icon), 968);
+    assert_eq!(size_of::<WindowClass>(), 80);
+}
+
+#[test]
+fn all_embedded_variants_load_at_every_generated_dpi_size() {
+    for resource in 101..=110 {
+        for size in [16, 20, 24, 32, 40, 48] {
+            let icon = WindowsShell.load_icon(resource, (size, size)).unwrap();
+            let mut info = IconInfo::default();
+            assert_ne!(unsafe { GetIconInfo(icon.0, &mut info) }, 0);
+            let mut bitmap = Bitmap::default();
+            assert_ne!(
+                unsafe {
+                    GetObjectW(
+                        info.color,
+                        size_of::<Bitmap>() as i32,
+                        (&mut bitmap as *mut Bitmap).cast(),
+                    )
+                },
+                0
+            );
+            assert_eq!((bitmap.width, bitmap.height), (size, size));
+            unsafe {
+                assert_ne!(DeleteObject(info.mask), 0);
+                assert_ne!(DeleteObject(info.color), 0);
+            }
+        }
+    }
+}
+
+#[test]
+fn setting_and_display_messages_reload_theme_and_dpi_without_a_timer() {
+    let (tray, observations) = test_tray(None);
+    unsafe {
+        assert_eq!(IsWindowVisible(tray.context.window), 0);
+        assert!(GetParent(tray.context.window).is_null());
+    }
+    assert_eq!(observations.borrow().resources, [(107, (16, 16))]);
+    observations.borrow_mut().theme = TaskbarTheme::Dark;
+    unsafe { SendMessageW(tray.context.window, WM_SETTINGCHANGE, 0, 0) };
+    assert_eq!(tray.context.resource, Some((108, (16, 16))));
+    observations.borrow_mut().size = (24, 24);
+    unsafe { SendMessageW(tray.context.window, WM_DISPLAYCHANGE, 0, 0) };
+    assert_eq!(tray.context.resource, Some((108, (24, 24))));
+    observations.borrow_mut().theme = TaskbarTheme::Light;
+    observations.borrow_mut().size = (32, 32);
+    unsafe { SendMessageW(tray.context.window, WM_DPICHANGED, 0, 0) };
+    assert_eq!(tray.context.resource, Some((107, (32, 32))));
+    let calls = &observations.borrow().calls;
+    assert_eq!(
+        calls.iter().map(|call| call.operation).collect::<Vec<_>>(),
+        [NIM_ADD, NIM_SETVERSION, NIM_MODIFY, NIM_MODIFY, NIM_MODIFY]
+    );
+    assert!(
+        calls
+            .iter()
+            .all(|call| call.flags & 0x80 != 0 && call.version == 4)
+    );
+}
+
+#[test]
+fn thousand_worker_updates_share_one_posted_message_and_use_the_latest_status() {
+    let (tray, observations) = test_tray(None);
+    let sender = tray.sender();
+    std::thread::spawn(move || {
+        for received in 0..1000 {
+            sender
+                .send(TrayStatus::Receiving(TransferProgress {
+                    received,
+                    total: 1000,
+                    megabytes_per_second: 46,
+                }))
+                .unwrap();
+        }
+    })
+    .join()
+    .unwrap();
+    assert_eq!(observations.borrow().calls.len(), 2);
+    assert!(pump_update(&tray));
+    assert!(!pump_update(&tray));
+    assert_eq!(observations.borrow().calls.len(), 3);
+    assert_eq!(
+        observations.borrow().calls.last().unwrap().tooltip,
+        "Ciemnia · odbieranie 999/1000 · 46 MB/s"
+    );
+    assert_eq!(tray.context.resource, Some((103, (16, 16))));
+}
+
+#[test]
+fn explorer_restart_readds_latest_icon_and_sets_version_each_time() {
+    let (tray, observations) = test_tray(None);
+    tray.sender()
+        .send(TrayStatus::Error(TrayError::SaveRootUnavailable))
+        .unwrap();
+    assert!(pump_update(&tray));
+    for _ in 0..3 {
+        observations.borrow_mut().theme = TaskbarTheme::Dark;
+        unsafe { SendMessageW(tray.context.window, tray.context.taskbar_created, 0, 0) };
+        assert!(tray.is_present());
+        assert_eq!(tray.context.resource, Some((110, (16, 16))));
+    }
+    let observations = observations.borrow();
+    assert_eq!(
+        observations
+            .calls
+            .iter()
+            .filter(|call| call.operation == NIM_ADD)
+            .count(),
+        4
+    );
+    assert_eq!(
+        observations
+            .calls
+            .iter()
+            .filter(|call| call.operation == NIM_SETVERSION)
+            .count(),
+        4
+    );
+    assert_eq!(
+        observations.calls.last().unwrap().tooltip,
+        TrayStatus::Error(TrayError::SaveRootUnavailable).tooltip()
+    );
+}
+
+#[test]
+fn absent_explorer_preserves_status_and_recovers_on_taskbar_created() {
+    let (mut tray, observations) = test_tray(Some(NIM_ADD));
+    assert!(!tray.is_present());
+    assert!(tray.take_error().is_some());
+    assert!(tray.take_error().is_none());
+    tray.sender().send(TrayStatus::Paused).unwrap();
+    assert!(pump_update(&tray));
+    assert!(tray.is_present());
+    observations.borrow_mut().fail_once = Some(NIM_MODIFY);
+    tray.sender()
+        .send(TrayStatus::Idle {
+            device_name: "Test phone".into(),
+        })
+        .unwrap();
+    assert!(pump_update(&tray));
+    assert!(!tray.is_present());
+    assert!(tray.take_error().is_some());
+    unsafe { SendMessageW(tray.context.window, tray.context.taskbar_created, 0, 0) };
+    assert!(tray.is_present());
+    assert!(tray.take_error().is_none());
+    assert_eq!(
+        observations.borrow().calls.last().unwrap().tooltip,
+        "Ciemnia · gotowa · Test phone"
+    );
+}
+
+#[test]
+fn failed_version_negotiation_deletes_partial_registration_then_recovers() {
+    let (mut tray, observations) = test_tray(Some(NIM_SETVERSION));
+    assert!(!tray.is_present());
+    assert!(tray.take_error().is_some());
+    assert_eq!(
+        observations
+            .borrow()
+            .calls
+            .iter()
+            .map(|call| call.operation)
+            .collect::<Vec<_>>(),
+        [NIM_ADD, NIM_SETVERSION, NIM_DELETE]
+    );
+    unsafe { SendMessageW(tray.context.window, tray.context.taskbar_created, 0, 0) };
+    assert!(tray.is_present());
+}
+
+#[test]
+fn drop_deletes_the_icon_window_and_invalidates_pending_senders() {
+    let (tray, observations) = test_tray(None);
+    let sender = tray.sender();
+    let window = tray.context.window;
+    sender.send(TrayStatus::Paused).unwrap();
+    drop(tray);
+    assert_eq!(unsafe { IsWindow(window) }, 0);
+    assert_eq!(
+        observations.borrow().calls.last().unwrap().operation,
+        NIM_DELETE
+    );
+    assert_eq!(
+        sender.send(TrayStatus::Unpaired).unwrap_err().kind(),
+        io::ErrorKind::BrokenPipe
+    );
+    assert!(sender.0.lock().unwrap().pending.is_none());
+}
+
+#[test]
+fn native_shell_accepts_icon_updates_and_deletion_or_reports_missing_desktop() {
+    let mut tray = TrayIcon::new(TrayStatus::Unpaired).unwrap();
+    let window = tray.context.window;
+    if unsafe { FindWindowW(wide("Shell_TrayWnd").as_ptr(), ptr::null()) }.is_null() {
+        assert!(!tray.is_present());
+        assert!(tray.take_error().is_some());
+        return;
+    }
+    assert!(tray.is_present());
+    assert!(tray.take_error().is_none());
+    let identifier = IconIdentifier {
+        size: size_of::<IconIdentifier>() as u32,
+        window,
+        id: TRAY_ID,
+        guid: [0; 16],
+    };
+    let mut rect = [0; 4];
+    assert!(unsafe { Shell_NotifyIconGetRect(&identifier, &mut rect) } >= 0);
+    assert!(rect[2] > rect[0] && rect[3] > rect[1]);
+    for status in [
+        TrayStatus::Paused,
+        TrayStatus::Receiving(TransferProgress {
+            received: 6,
+            total: 14,
+            megabytes_per_second: 46,
+        }),
+        TrayStatus::Error(TrayError::PortUnavailable),
+    ] {
+        tray.sender().send(status.clone()).unwrap();
+        assert!(pump_update(&tray));
+        assert!(tray.is_present());
+        assert!(tray.take_error().is_none());
+        assert_eq!(tray.context.status, status);
+    }
+    tray.context.remove();
+    unsafe { SendMessageW(window, tray.context.taskbar_created, 0, 0) };
+    assert!(tray.is_present());
+    assert!(unsafe { Shell_NotifyIconGetRect(&identifier, &mut rect) } >= 0);
+    drop(tray);
+    assert!(unsafe { Shell_NotifyIconGetRect(&identifier, &mut rect) } < 0);
+}

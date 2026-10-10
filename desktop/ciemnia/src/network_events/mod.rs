@@ -1,4 +1,4 @@
-mod win32;
+pub(crate) mod win32;
 
 use ciemnia_core::server::NetworkRefresh;
 use std::{ffi::c_void, io, marker::PhantomData, ptr, rc::Rc, sync::OnceLock};
