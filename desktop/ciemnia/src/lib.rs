@@ -8,3 +8,8 @@ pub mod disk;
 pub mod dpapi;
 #[cfg(windows)]
 pub mod network_events;
+pub mod tray;
+
+mod strings {
+    include!(concat!(env!("OUT_DIR"), "/strings.rs"));
+}

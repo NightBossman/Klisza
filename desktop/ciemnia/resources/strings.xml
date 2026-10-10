@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tray_idle">Ciemnia · gotowa · {device}</string>
+    <string name="tray_receiving">Ciemnia · odbieranie {received}/{total} · {speed} MB/s</string>
+    <string name="tray_paused">Ciemnia · wstrzymana</string>
+    <string name="tray_unpaired">Ciemnia · niesparowana</string>
+    <string name="tray_error_folder">Ciemnia · błąd: folder zapisu niedostępny (C3)</string>
+    <string name="tray_error_port">Ciemnia · błąd: nie można otworzyć portu (N4)</string>
+    <string name="tray_error_discovery">Ciemnia · błąd: wykrywanie w sieci niedostępne (N4)</string>
+</resources>

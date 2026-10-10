@@ -2,6 +2,16 @@
 
 1 RT_MANIFEST "ciemnia.manifest"
 1 ICON "ciemnia.ico"
+101 ICON "tray-idle-light.ico"
+102 ICON "tray-idle-dark.ico"
+103 ICON "tray-receiving-light.ico"
+104 ICON "tray-receiving-dark.ico"
+105 ICON "tray-paused-light.ico"
+106 ICON "tray-paused-dark.ico"
+107 ICON "tray-unpaired-light.ico"
+108 ICON "tray-unpaired-dark.ico"
+109 ICON "tray-error-light.ico"
+110 ICON "tray-error-dark.ico"
 
 1 VERSIONINFO
 FILEVERSION APP_VERSION

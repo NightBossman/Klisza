@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.2.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
-Bieżący etap: R5 · część 2/3 — ikona w zasobniku (nierozpoczęty)
+Bieżący etap: R5 · część 2/3 — ikona w zasobniku (w toku)
 
 ## Kategorie
 A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,9 +20,9 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R5 · część 2/3: ikona w zasobniku, pięć stanów, motyw paska, podpowiedź i powrót po TaskbarCreated.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- R5 część 1/3 ukończona; mapa CI-DANE i odbiór powiadomień w docs/TESTY-DANYCH.md (D-138–D-140).
-- W części 2/3 użyj AppData/AppPaths, ConfigStore i SecretFiles<Dpapi>; ServerHandle już ma kanały UI oraz stan błędu nasłuchu.
-- AppData przekazuje ConfigRecovered/OneDriveSaveRoot i stan folderu w chmurze; wyświetlenie w R6, instalacja w R7. Binarka nadal czeka na złożenie procesu.
+- R5 część 2/3: model pięciu stanów, podpowiedzi UTF-16 i 10 zasobów ikon gotowe (D-141).
+- Pozostał adapter Shell_NotifyIconW: komunikaty motywu, TaskbarCreated, kanał aktualizacji i testy Windows.
+- AppData/AppPaths, ConfigStore i SecretFiles<Dpapi> gotowe; złożenie procesu z menu w części 3/3, powiadomienia w R6 i instalacja w R7.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista A: odbierz prywatne repozytorium na GitHubie, zielone CI i najnowsze wydanie v0.2.0 z klisza.apk oraz ciemnia.exe.
