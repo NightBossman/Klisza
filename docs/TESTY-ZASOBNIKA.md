@@ -24,7 +24,7 @@ Polecenia:
 ```text
 cargo test -q --locked -p ciemnia
 cargo test -q --locked --workspace
-cargo build -q --locked --release
+cargo build -q --locked --release -p ciemnia
 ./tools/verify-icons.ps1
 ```
 

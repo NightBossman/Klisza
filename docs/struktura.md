@@ -158,7 +158,7 @@ Rust 1.98.1, edition 2024, resolver 3; przypięte wersje są w Cargo.toml i rust
 Z katalogu głównego:
 
 ```powershell
-cargo build -q --locked --release
+cargo build -q --locked --release -p ciemnia
 cargo test -q --locked --workspace
 cargo fmt --all -- --check
 cargo clippy -q --locked --workspace --all-targets -- -D warnings
@@ -206,7 +206,7 @@ Kod wyjścia 0 oznacza brak naruszeń, 1 naruszenie, a 2 błąd wykonania, argum
 
 ## CI i wydania od A5
 
-.github/workflows/ci.yml działa przy pushu gałęzi i na żądanie; jest też wspólnym workflow wywoływanym przez release.yml dla tagów v*. Android używa pakietu platforms;android-37.0 i build-tools;37.0.0 z repozytorium Google; na ubuntu-latest buduje debug i podpisany release, uruchamia testy JVM, lintDebug i verifyModuleBoundaries, a potem apksigner. Rust przechodzi build, testy, fmt, clippy i repo-guard na Windows oraz Linuksie (bez binarki Windows). Windows sprawdza dodatkowo release PE przez verify-rust.ps1 i limit CI-ZASOBY-3 przez check-ciemnia-size.ps1. Od A6 oba systemy sprawdzają także generatory i ich reakcję na ręczne zmiany, a Windows porównuje siedem klatek ikony w zasobach PE.
+.github/workflows/ci.yml działa przy pushu gałęzi i na żądanie; jest też wspólnym workflow wywoływanym przez release.yml dla tagów v*. Android używa pakietu platforms;android-37.0 i build-tools;37.0.0 z repozytorium Google; na ubuntu-latest buduje debug i podpisany release, uruchamia testy JVM, lintDebug i verifyModuleBoundaries, a potem apksigner. Rust przechodzi build, testy, fmt, clippy i repo-guard na Windows oraz Linuksie (bez binarki Windows). Na Windows równolegle działają dwa zadania: rust-windows-release buduje release wyłącznie z `-p ciemnia` (build całego workspace'u włączyłby test-faults przez mock-ciemnia), sprawdza PE przez verify-rust.ps1 i verify-icons.ps1, limit CI-ZASOBY-3 przez check-ciemnia-size.ps1 oraz clippy; rust-windows-test wykonuje testy, fmt, repo-guard, generatory, reguły wydań i testy protokołu. Zadania Rust zachowują rejestr Cargo i target w actions/cache, a Android pamięć Gradle przez setup-java (D-149). Od A6 oba systemy sprawdzają także generatory i ich reakcję na ręczne zmiany, a Windows porównuje siedem klatek ikony w zasobach PE.
 
 Sekrety podpisujące muszą być dostępne w repozytorium (nazwy w sekcji „Podpisywanie”). Klucz powstaje wyłącznie w katalogu tymczasowym runnera i jest usuwany po buildzie, również po błędzie. Artefakty klisza i ciemnia są przechowywane przez 7 dni. Workflow nie zapisuje klucza ani haseł do artefaktów.
 

@@ -82,6 +82,7 @@ Rewizje akcji są przypięte w workflow i w workspace.metadata.ci-actions w Carg
 | Składnik | Wersja | Licencja i źródło |
 |---|---|---|
 | actions/checkout | 7.0.1 | MIT, [źródło](https://github.com/actions/checkout/tree/3d3c42e5aac5ba805825da76410c181273ba90b1) |
+| actions/cache | 6.1.0 | MIT, [źródło](https://github.com/actions/cache/tree/55cc8345863c7cc4c66a329aec7e433d2d1c52a9) |
 | actions/setup-java | 6.0.1 | MIT, [źródło](https://github.com/actions/setup-java/tree/de7274f081f381c8f8158605e0321c36c376e2e6) |
 | actions/upload-artifact | 7.0.2 | MIT, [źródło](https://github.com/actions/upload-artifact/tree/cf430e030ddbb5b0abf93d22962f4752f3646cd9) |
 | actions/download-artifact | 8.0.2 | MIT, [źródło](https://github.com/actions/download-artifact/tree/9000827ccba6bdab643e8b6fd33ac0654aef8333) |
