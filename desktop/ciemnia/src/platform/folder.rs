@@ -210,7 +210,13 @@ mod tests {
             unsafe { std::mem::transmute(dialog.method(13)) };
         let mut item = ptr::null_mut();
         check(unsafe { get_folder(dialog.0, &mut item) }).unwrap();
-        assert_eq!(Com(item).path().unwrap(), root);
+        let selected = Com(item).path().unwrap();
+        assert_eq!(selected.file_name(), root.file_name());
+        // Shell expands 8.3 aliases in ancestor names, including CI temporary paths.
+        assert_eq!(
+            std::fs::canonicalize(selected).unwrap(),
+            std::fs::canonicalize(&root).unwrap()
+        );
         std::fs::remove_dir(root).unwrap();
     }
 }
