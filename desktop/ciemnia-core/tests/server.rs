@@ -988,3 +988,229 @@ fn disabling_receiving_closes_idle_keep_alive_connection_within_two_seconds() {
     assert!(started.elapsed() < Duration::from_millis(2300));
     assert!(fixture.server.snapshot().unwrap().address.is_none());
 }
+
+fn wait_network_refresh(fixture: &Fixture) {
+    let deadline = std::time::Instant::now() + Duration::from_secs(4);
+    loop {
+        if fixture
+            .events
+            .recv_timeout(deadline.saturating_duration_since(std::time::Instant::now()))
+            .unwrap()
+            == ServerEvent::NetworkRefreshed
+        {
+            break;
+        }
+    }
+}
+
+#[test]
+fn network_refresh_republishes_same_port_without_interrupting_tls_or_pairing() {
+    let (fixture, probe) = discovered_fixture(true);
+    let session = fixture.server.begin_pairing(false).unwrap();
+    fixture.server.network_refresh().request();
+    wait_network_refresh(&fixture);
+    assert!(fixture.server.snapshot().unwrap().pairing_open);
+    assert_eq!(
+        fixture.server.snapshot().unwrap().address,
+        Some(session.address)
+    );
+    let (address, token) = fixture.pair();
+    let mut client = fixture.client(address);
+    assert_eq!(client.request("GET", "/v1/ping", &token, None).0, 200);
+    let before = probe.published.lock().unwrap().history.len();
+    fixture.server.network_refresh().request();
+    wait_network_refresh(&fixture);
+    assert_eq!(client.request("GET", "/v1/ping", &token, None).0, 200);
+    let state = fixture.server.snapshot().unwrap();
+    assert_eq!(state.address, Some(address));
+    assert!(state.failure.is_none());
+    let published = probe.published.lock().unwrap();
+    assert_eq!(published.history.len(), before + 1);
+    assert_eq!(published.withdrawals, 2);
+    assert!(
+        published
+            .history
+            .iter()
+            .all(|item| item.port == address.port())
+    );
+    assert!(
+        fixture
+            .events
+            .try_iter()
+            .all(|event| event != ServerEvent::Listening(None))
+    );
+}
+
+#[test]
+fn network_refresh_respects_receiving_and_device_conditions() {
+    let (fixture, probe) = discovered_fixture(true);
+    fixture.server.network_refresh().request();
+    wait_network_refresh(&fixture);
+    assert!(fixture.server.snapshot().unwrap().address.is_none());
+    assert!(probe.published.lock().unwrap().history.is_empty());
+    fixture.pair();
+    fixture.server.set_receiving(false).unwrap();
+    let before = probe.published.lock().unwrap().history.len();
+    fixture.server.network_refresh().request();
+    wait_network_refresh(&fixture);
+    assert!(fixture.server.snapshot().unwrap().address.is_none());
+    assert_eq!(probe.published.lock().unwrap().history.len(), before);
+    fixture.server.set_receiving(true).unwrap();
+    fixture.server.forget_device().unwrap();
+    fixture.server.network_refresh().request();
+    wait_network_refresh(&fixture);
+    assert!(fixture.server.snapshot().unwrap().address.is_none());
+    assert!(probe.published.lock().unwrap().current.is_none());
+}
+
+#[test]
+fn network_refresh_retries_busy_ports_and_clears_failure_after_recovery() {
+    let (fixture, _) = discovered_fixture(true);
+    fixture.pair();
+    let secrets = fixture.secrets.clone();
+    drop(fixture);
+    let mut reserved = reserve_ports();
+    let port = reserved[0].local_addr().unwrap().port();
+    let probe = discovery_support::Probe::default();
+    let fixture = Fixture::with_discovery(
+        ServerConfig {
+            bind_address: Ipv4Addr::LOCALHOST,
+            preferred_port: port,
+            ..Default::default()
+        },
+        secrets,
+        Box::new(probe.clone()),
+    );
+    assert_eq!(
+        fixture.server.snapshot().unwrap().failure,
+        Some(ListenerFailure::PortUnavailable)
+    );
+    fixture.server.network_refresh().request();
+    wait_network_refresh(&fixture);
+    assert!(fixture.server.snapshot().unwrap().address.is_none());
+    reserved.truncate(1);
+    fixture.server.network_refresh().request();
+    wait_network_refresh(&fixture);
+    let state = fixture.server.snapshot().unwrap();
+    let address = state.address.unwrap();
+    assert!(address.port() > port && address.port() <= port + 19);
+    assert!(state.failure.is_none());
+    assert_eq!(
+        probe
+            .published
+            .lock()
+            .unwrap()
+            .current
+            .as_ref()
+            .unwrap()
+            .port,
+        address.port()
+    );
+}
+
+#[test]
+fn network_refresh_closes_listener_on_mdns_failure_and_recovers_on_next_event() {
+    use std::sync::atomic::Ordering;
+    for withdrawal in [false, true] {
+        let (fixture, probe) = discovered_fixture(true);
+        let (address, _) = fixture.pair();
+        let fault = if withdrawal {
+            &probe.fail_withdraw
+        } else {
+            &probe.fail_publish
+        };
+        fault.store(true, Ordering::SeqCst);
+        fixture.server.network_refresh().request();
+        wait_network_refresh(&fixture);
+        let state = fixture.server.snapshot().unwrap();
+        assert!(state.address.is_none());
+        assert_eq!(state.failure, Some(ListenerFailure::DiscoveryUnavailable));
+        assert!(TcpStream::connect_timeout(&address, Duration::from_millis(100)).is_err());
+        assert!(probe.published.lock().unwrap().current.is_none());
+        fault.store(false, Ordering::SeqCst);
+        assert!(fixture.server.snapshot().unwrap().address.is_none());
+        fixture.server.network_refresh().request();
+        wait_network_refresh(&fixture);
+        assert!(fixture.server.snapshot().unwrap().address.is_some());
+        assert!(fixture.server.snapshot().unwrap().failure.is_none());
+    }
+}
+
+#[test]
+fn network_refresh_coalesces_bursts_even_when_command_queue_is_full() {
+    use ciemnia_core::discovery::{Advertisement, Discovery, DiscoveryFuture};
+    use std::{
+        io,
+        sync::atomic::{AtomicBool, Ordering},
+    };
+    use tokio::sync::Notify;
+
+    struct GateDiscovery {
+        probe: discovery_support::Probe,
+        pause: Arc<AtomicBool>,
+        entered: mpsc::Sender<()>,
+        resume: Arc<Notify>,
+    }
+    impl Discovery for GateDiscovery {
+        fn publish(&mut self, advertisement: &Advertisement) -> io::Result<()> {
+            self.probe.publish(advertisement)
+        }
+        fn withdraw(&mut self) -> DiscoveryFuture<'_> {
+            Box::pin(async move {
+                if self.pause.swap(false, Ordering::SeqCst) {
+                    self.entered.send(()).unwrap();
+                    self.resume.notified().await;
+                }
+                self.probe.withdraw().await
+            })
+        }
+        fn next_error(&self) -> DiscoveryFuture<'_> {
+            self.probe.next_error()
+        }
+    }
+    let probe = discovery_support::Probe::default();
+    let pause = Arc::new(AtomicBool::new(false));
+    let resume = Arc::new(Notify::new());
+    let (entered_tx, entered_rx) = mpsc::channel();
+    let fixture = Fixture::with_discovery(
+        ServerConfig {
+            bind_address: Ipv4Addr::LOCALHOST,
+            preferred_port: 0,
+            ..Default::default()
+        },
+        support::MemorySecrets::default(),
+        Box::new(GateDiscovery {
+            probe: probe.clone(),
+            pause: pause.clone(),
+            entered: entered_tx,
+            resume: resume.clone(),
+        }),
+    );
+    fixture.pair();
+    pause.store(true, Ordering::SeqCst);
+    let refresh = fixture.server.network_refresh();
+    refresh.request();
+    entered_rx.recv_timeout(Duration::from_secs(2)).unwrap();
+    for _ in 0..16 {
+        let (tx, _) = tokio::sync::oneshot::channel();
+        fixture
+            .server
+            .try_command(ServerCommand::Snapshot(tx))
+            .unwrap();
+    }
+    let (tx, _) = tokio::sync::oneshot::channel();
+    assert_eq!(
+        fixture.server.try_command(ServerCommand::Snapshot(tx)),
+        Err(ErrorCode::X1)
+    );
+    for _ in 0..1000 {
+        refresh.request();
+    }
+    resume.notify_one();
+    wait_network_refresh(&fixture);
+    wait_network_refresh(&fixture);
+    assert!(fixture.server.snapshot().unwrap().address.is_some());
+    let published = probe.published.lock().unwrap();
+    assert_eq!(published.history.len(), 3);
+    assert_eq!(published.withdrawals, 2);
+}

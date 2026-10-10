@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.2.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
-Bieżący etap: R4 · część 2/2 — zdarzenia wybudzenia i sieci (nierozpoczęty)
+Bieżący etap: R4 · część 2/2 — zdarzenia wybudzenia i sieci (w toku)
 
 ## Kategorie
 A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,9 +20,10 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R4 · część 2/2: zdarzenia wybudzenia i zmiany interfejsów Windows, odświeżenie adresów i ogłoszenia; następnie R5 · część 1/3.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- R4 część 1/2 ukończona i sprawdzona; mapa docs/TESTY-WYKRYWANIA.md, D-134/D-135.
-- Część 2/2: podłącz WM_POWERBROADCAST i NotifyIpInterfaceChange bez odpytywania, odśwież prywatne IPv4 i ogłoszenie, ponów błędny nasłuch.
-- MdnsDiscovery ma wyłączony okresowy IP check; spawn_with_discovery podłącza adapter, spawn w narzędziach pozostaje bez mDNS.
+- R4 część 2/2: rdzeń odświeża mDNS bez przerywania HTTPS, ponawia błędny nasłuch; 5 testów odświeżania przechodzi (D-136).
+- Pozostało: adapter Windows dla WM_POWERBROADCAST oraz zdarzeń interfejsów i adresów IP, natywne testy, pełna weryfikacja i mapa wymagań.
+- NetworkRefresh jest klonowalnym sygnałem Notify; scala zdarzenia także przy pełnej kolejce poleceń, kończy zdarzeniem NetworkRefreshed.
+- MdnsDiscovery przy odświeżeniu wycofuje usługę i tworzy nowy daemon z aktualnymi prywatnymi IPv4; okresowy IP check jest wyłączony.
 - Składanie konfiguracji, zasobnika, powiadomień i procesu pozostaje w R5–R7; obecna binarka nie uruchamia jeszcze serwera.
 
 ## Zadania właściciela (najwyżej 5)

@@ -106,8 +106,18 @@ pub enum ServerCommand {
     Stop,
 }
 
+#[derive(Clone)]
+pub struct NetworkRefresh(Arc<Notify>);
+
+impl NetworkRefresh {
+    pub fn request(&self) {
+        self.0.notify_one();
+    }
+}
+
 pub struct ServerHandle {
     sender: mpsc::Sender<ServerCommand>,
+    network_refresh: NetworkRefresh,
     worker: Option<thread::JoinHandle<()>>,
     pub certificate_der: Vec<u8>,
     pub fingerprint: [u8; 32],
@@ -137,6 +147,8 @@ impl ServerHandle {
         let fingerprint = identity.fingerprint;
         let ciemnia_id = identity.ciemnia_id.clone();
         let (sender, receiver) = mpsc::channel(16);
+        let network_refresh = NetworkRefresh(Arc::new(Notify::new()));
+        let refresh = network_refresh.clone();
         let (ready_tx, ready_rx) = std_mpsc::sync_channel(1);
         let worker = thread::Builder::new()
             .name("ciemnia-network".into())
@@ -165,11 +177,13 @@ impl ServerHandle {
                     failure: None,
                     connections_closing: Arc::new(Notify::new()),
                 }));
-                LocalSet::new().block_on(&runtime, run(state, receiver, ready_tx, discovery));
+                LocalSet::new()
+                    .block_on(&runtime, run(state, receiver, ready_tx, discovery, refresh));
             })?;
         ready_rx.recv().map_err(io::Error::other)??;
         Ok(Self {
             sender,
+            network_refresh,
             worker: Some(worker),
             certificate_der,
             fingerprint,
@@ -179,6 +193,10 @@ impl ServerHandle {
 
     pub fn try_command(&self, command: ServerCommand) -> Result<(), ErrorCode> {
         self.sender.try_send(command).map_err(|_| ErrorCode::X1)
+    }
+
+    pub fn network_refresh(&self) -> NetworkRefresh {
+        self.network_refresh.clone()
     }
 
     fn send(&self, command: ServerCommand) -> Result<(), ErrorCode> {
@@ -314,6 +332,41 @@ async fn reconcile(
     Ok(())
 }
 
+async fn refresh_network(
+    state: &Shared,
+    listener: &mut Option<TcpListener>,
+    discovery: &mut dyn Discovery,
+) -> io::Result<()> {
+    state.borrow_mut().failure = None;
+    let wanted = {
+        let state = state.borrow();
+        state.config.receiving
+            && (state.pairing.device().is_some() || state.pairing.is_open(Instant::now()))
+    };
+    if !wanted || listener.is_none() {
+        return reconcile(state, listener, discovery).await;
+    }
+    let advertisement = {
+        let state = state.borrow();
+        Advertisement {
+            name: state.config.name.clone(),
+            ciemnia_id: state.identity.ciemnia_id.clone(),
+            port: listener.as_ref().unwrap().local_addr()?.port(),
+        }
+    };
+    let result = tokio::time::timeout(Duration::from_secs(1), discovery.withdraw())
+        .await
+        .map_err(io::Error::other)
+        .and_then(|result| result)
+        .and_then(|()| discovery.publish(&advertisement));
+    if let Err(error) = result {
+        let _ = close_listener(state, listener, discovery).await;
+        report_failure(state, ListenerFailure::DiscoveryUnavailable);
+        return Err(error);
+    }
+    Ok(())
+}
+
 async fn serve_connection(state: Shared, stream: tokio::net::TcpStream, generation: (u64, u64)) {
     {
         let state = state.borrow();
@@ -370,6 +423,7 @@ async fn run(
     mut commands: mpsc::Receiver<ServerCommand>,
     ready: std_mpsc::SyncSender<io::Result<()>>,
     mut discovery: Box<dyn Discovery>,
+    refresh: NetworkRefresh,
 ) {
     let mut listener = None;
     let _ = reconcile(&state, &mut listener, discovery.as_mut()).await;
@@ -457,6 +511,10 @@ async fn run(
                 let _ = reconcile(&state, &mut listener, discovery.as_mut()).await;
             },
             _ = changed.notified() => { let _ = reconcile(&state, &mut listener, discovery.as_mut()).await; },
+            _ = refresh.0.notified() => {
+                let _ = refresh_network(&state, &mut listener, discovery.as_mut()).await;
+                state.borrow().events.emit(ServerEvent::NetworkRefreshed);
+            },
             error = discovery.next_error() => {
                 if error.is_err() {
                     let _ = close_listener(&state, &mut listener, discovery.as_mut()).await;

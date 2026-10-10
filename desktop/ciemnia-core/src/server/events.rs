@@ -18,6 +18,7 @@ pub enum ServerEvent {
     Failed,
     ListenerFailed(ListenerFailure),
     CommandCompleted,
+    NetworkRefreshed,
     FileNameWithMultipleExtensions { file_id: String, rejected: bool },
     AlbumFolderRecreated { album_id: String },
 }
