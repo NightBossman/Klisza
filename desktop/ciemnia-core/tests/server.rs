@@ -1,5 +1,7 @@
 #[path = "support/discovery.rs"]
 mod discovery_support;
+#[path = "../../../tools/demo-media/fixtures/protocol_payload.rs"]
+mod media;
 #[path = "support/network.rs"]
 mod network;
 mod support;
@@ -338,6 +340,81 @@ fn content_offset_conflict_and_storage_error_envelopes() {
         assert_eq!(status, code.info().http_status.unwrap());
         let decoded: ErrorResponse = serde_json::from_value(body).unwrap();
         assert_eq!(decoded.error.code, code);
+    }
+}
+
+#[test]
+fn offset_conflict_drains_a_delayed_body_and_reuses_tls_without_writing_it() {
+    for chunked in [false, true] {
+        let fixture = Fixture::new();
+        let (address, token) = fixture.pair();
+        let mut client = fixture.client(address);
+        let (sender, notices) = mpsc::channel();
+        {
+            let mut probe = fixture.storage.0.lock().unwrap();
+            probe.offsets.insert(FILE.into(), 3);
+            probe.notices = Some(sender);
+        }
+        let body = media::jpeg_payload(128 * 1024);
+        let framing = if chunked {
+            "Transfer-Encoding: chunked\r\n".into()
+        } else {
+            format!("Content-Length: {}\r\n", body.len())
+        };
+        client.send(format!("PUT /v1/files/{FILE}/content?offset=0 HTTP/1.1\r\nHost: ciemnia.local\r\nCiemnia-Protocol: 1\r\n{}Content-Type: application/octet-stream\r\n{framing}\r\n", Client::auth(&token)).as_bytes());
+        assert_eq!(
+            notices.recv_timeout(Duration::from_secs(3)).unwrap(),
+            "begin"
+        );
+        for part in body.chunks(8192) {
+            if chunked {
+                client.send(format!("{:x}\r\n", part.len()).as_bytes());
+            }
+            client.send(part);
+            if chunked {
+                client.send(b"\r\n");
+            }
+        }
+        if chunked {
+            client.send(b"0\r\n\r\n");
+        }
+        assert_eq!(client.response(), (409, json!({"offset":3})));
+        assert!(fixture.storage.0.lock().unwrap().write_sizes.is_empty());
+        client.send(format!("PUT /v1/files/{FILE}/content?offset=3 HTTP/1.1\r\nHost: ciemnia.local\r\nCiemnia-Protocol: 1\r\n{}Content-Type: application/octet-stream\r\nContent-Length: 4\r\n\r\ntest", Client::auth(&token)).as_bytes());
+        assert_eq!(client.response(), (200, json!({"offset":7})));
+        assert_eq!(client.request("GET", "/v1/ping", &token, None).0, 200);
+        let probe = fixture.storage.0.lock().unwrap();
+        assert_eq!(probe.offsets[FILE], 7);
+        assert_eq!(probe.write_sizes.iter().sum::<usize>(), 4);
+    }
+}
+
+#[test]
+fn draining_an_offset_conflict_stops_on_pause_or_device_revocation() {
+    for revoke in [false, true] {
+        let fixture = Fixture::new();
+        let (address, token) = fixture.pair();
+        let mut client = fixture.client(address);
+        let (sender, notices) = mpsc::channel();
+        fixture.storage.0.lock().unwrap().notices = Some(sender);
+        client.send(format!("PUT /v1/files/{FILE}/content?offset=99 HTTP/1.1\r\nHost: ciemnia.local\r\nCiemnia-Protocol: 1\r\n{}Content-Type: application/octet-stream\r\nContent-Length: 32\r\n\r\n", Client::auth(&token)).as_bytes());
+        assert_eq!(
+            notices.recv_timeout(Duration::from_secs(3)).unwrap(),
+            "begin"
+        );
+        let expected = if revoke {
+            fixture.server.forget_device().unwrap();
+            ErrorCode::S2
+        } else {
+            fixture.server.set_receiving(false).unwrap();
+            ErrorCode::C1
+        };
+        let (status, response) = client.response();
+        assert_eq!(status, expected.info().http_status.unwrap());
+        assert_eq!(response["error"]["code"], expected.as_str());
+        let probe = fixture.storage.0.lock().unwrap();
+        assert_eq!(probe.offsets[FILE], 0);
+        assert!(probe.write_sizes.is_empty());
     }
 }
 

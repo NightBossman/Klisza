@@ -499,14 +499,19 @@ async fn upload(
 ) -> Result<Reply> {
     content_type(&request, FILE_CONTENT_TYPE)?;
     length_limit(&request, CHUNK_MAX_BYTES)?;
-    {
+    let conflicting_offset = {
         let mut state = state.borrow_mut();
         if state.uploads.len() >= MAX_PARALLEL_UPLOADS as usize || state.uploads.contains(file_id) {
             return Err(ErrorCode::X1.into());
         }
-        state.storage.begin_chunk(file_id, offset)?;
+        let conflicting_offset = match state.storage.begin_chunk(file_id, offset) {
+            Ok(()) => None,
+            Err(StorageError::Offset(actual)) => Some(actual),
+            Err(error) => return Err(error),
+        };
         state.uploads.insert(file_id.into());
-    }
+        conflicting_offset
+    };
     let _guard = UploadGuard {
         state: state.clone(),
         file_id: file_id.into(),
@@ -514,6 +519,17 @@ async fn upload(
     let mut bytes = 0;
     let mut offset = offset;
     let mut body = request.into_body();
+    if let Some(actual) = conflicting_offset {
+        // Dropping an unread body can abort TLS before the client receives 409.
+        while let Some(data) = next_authorized_data(&state, generation, &mut body).await? {
+            bytes += data.len() as u64;
+            if bytes > CHUNK_MAX_BYTES {
+                return Err(ErrorCode::F4.into());
+            }
+        }
+        authorized(&state, generation)?;
+        return Err(StorageError::Offset(actual));
+    }
     #[cfg(feature = "test-faults")]
     if state.borrow().config.test_faults.drop_after == Some(0) {
         state.borrow_mut().config.test_faults.drop_after = None;
