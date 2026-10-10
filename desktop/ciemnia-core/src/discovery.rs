@@ -53,6 +53,18 @@ pub fn private_addresses(addresses: impl IntoIterator<Item = Ipv4Addr>) -> Vec<I
     addresses
 }
 
+pub fn local_addresses() -> io::Result<Vec<Ipv4Addr>> {
+    Ok(private_addresses(
+        if_addrs::get_if_addrs()?
+            .into_iter()
+            .filter(|interface| interface.is_oper_up())
+            .filter_map(|interface| match interface.ip() {
+                std::net::IpAddr::V4(address) => Some(address),
+                _ => None,
+            }),
+    ))
+}
+
 impl MdnsDiscovery {
     fn service(advertisement: &Advertisement, addresses: &[Ipv4Addr]) -> io::Result<ServiceInfo> {
         let addresses: Vec<_> = addresses
@@ -80,14 +92,7 @@ impl MdnsDiscovery {
         if let Some(network) = &self.test_network {
             return Ok(network.clone());
         }
-        let addresses = if_addrs::get_if_addrs()?
-            .into_iter()
-            .filter(|interface| interface.is_oper_up())
-            .filter_map(|interface| match interface.ip() {
-                std::net::IpAddr::V4(address) => Some(address),
-                _ => None,
-            });
-        Ok((5353, private_addresses(addresses)))
+        Ok((5353, local_addresses()?))
     }
 }
 

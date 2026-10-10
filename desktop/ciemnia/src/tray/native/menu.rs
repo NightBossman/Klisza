@@ -26,9 +26,9 @@ impl Popup {
             let flags = if item.label.is_empty() {
                 0x800
             } else {
-                u32::from(!item.enabled) * 3
-                    | u32::from(item.checked) * 8
-                    | u32::from(child.is_some()) * 0x10
+                (u32::from(!item.enabled) * 3)
+                    | (u32::from(item.checked) * 8)
+                    | (u32::from(child.is_some()) * 0x10)
             };
             let id = child
                 .as_ref()

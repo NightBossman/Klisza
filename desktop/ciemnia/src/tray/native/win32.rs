@@ -41,7 +41,7 @@ unsafe extern "system" {
         window: Handle,
         id: usize,
         milliseconds: u32,
-        callback: *const c_void,
+        callback: Option<unsafe extern "system" fn(Handle, u32, usize, u32)>,
     ) -> usize;
     pub(super) fn KillTimer(window: Handle, id: usize) -> i32;
     pub(super) fn GetDoubleClickTime() -> u32;

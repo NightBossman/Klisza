@@ -10,6 +10,10 @@ pub mod dpapi;
 pub mod managed_storage;
 #[cfg(windows)]
 pub mod network_events;
+#[cfg(windows)]
+pub mod platform;
+#[cfg(windows)]
+pub mod runtime;
 pub mod tray;
 
 mod strings {

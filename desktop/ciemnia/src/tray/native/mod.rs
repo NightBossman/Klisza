@@ -331,10 +331,10 @@ impl TrayIcon {
     }
 
     pub fn show_menu(
-        &self,
+        window: usize,
         items: &[crate::tray::menu::MenuItem],
     ) -> io::Result<Option<crate::tray::menu::MenuAction>> {
-        Ok(menu::Popup::new(items)?.show(self.context.window))
+        Ok(menu::Popup::new(items)?.show(window as Handle))
     }
 }
 
@@ -385,7 +385,7 @@ unsafe extern "system" fn window_proc(
                         context.suppress_select = false;
                     }
                     0x0400 => {
-                        if unsafe { SetTimer(window, 1, GetDoubleClickTime(), ptr::null()) } == 0 {
+                        if unsafe { SetTimer(window, 1, GetDoubleClickTime(), None) } == 0 {
                             context.action = Some(TrayInteraction::Menu);
                         }
                     }

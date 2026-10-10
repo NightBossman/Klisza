@@ -23,8 +23,8 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R5 części 1/3 i 2/3 ukończone; część 3/3: model menu i natywne podmenu gotowe (D-144).
 - Wszystkie 23 akcje mają identyfikatory, wybory radiowe, stan i skracanie ścieżki; lewy/prawy klik, klawiatura oraz dwuklik mają obsługę Windows.
 - ManagedStorage łączy trwałe ustawienia, zmianę magazynu i postęp; PendingResponse i Configure nie blokują UI (D-145); 4 testy integracji i 38 testów serwera przeszło.
-- Zostały adaptery wyboru folderu/autostartu/akcji oraz main.rs: połącz kanał zdarzeń, zasobnik i NetworkEvents; release i repo-guard przeszły.
-- Okno QR i powiadomienia pozostają w R6, instalacja i pełny cykl życia w R7.
+- Runtime i main są złożone: natywny wybór folderu/autostart, akcje menu, HTTPS/mDNS/NetworkEvents oraz kanał postępu; pętla nie wybudza sama siebie (D-146).
+- Został końcowy przegląd i mapa testów; sprawdź ograniczenie 4096 identyfikatorów postępu dla dużych paczek. QR/powiadomienia w R6, instalacja/logi w R7.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista A: odbierz prywatne repozytorium na GitHubie, zielone CI i najnowsze wydanie v0.2.0 z klisza.apk oraz ciemnia.exe.

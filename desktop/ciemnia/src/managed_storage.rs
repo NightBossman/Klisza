@@ -72,7 +72,10 @@ impl ManagedStorage {
             .as_mut()
             .ok_or(StorageError::Protocol(ErrorCode::C3))
             .and_then(action);
-        if matches!(result, Err(StorageError::Protocol(ErrorCode::C3))) {
+        if matches!(
+            result,
+            Err(StorageError::Protocol(ErrorCode::C3 | ErrorCode::C4))
+        ) {
             self.events.emit(ServerEvent::SaveRootAvailable(false));
         } else if result.is_ok() {
             self.events.emit(ServerEvent::SaveRootAvailable(true));

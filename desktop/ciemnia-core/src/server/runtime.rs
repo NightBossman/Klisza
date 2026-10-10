@@ -138,6 +138,7 @@ pub struct ServerHandle {
     pub certificate_der: Vec<u8>,
     pub fingerprint: [u8; 32],
     pub ciemnia_id: String,
+    pub qr_fingerprint: String,
 }
 
 impl ServerHandle {
@@ -199,6 +200,7 @@ impl ServerHandle {
         let certificate_der = identity.certificate_der.clone();
         let fingerprint = identity.fingerprint;
         let ciemnia_id = identity.ciemnia_id.clone();
+        let qr_fingerprint = identity.qr_fingerprint();
         let (sender, receiver) = mpsc::channel(16);
         let network_refresh = NetworkRefresh(Arc::new(Notify::new()));
         let refresh = network_refresh.clone();
@@ -241,6 +243,7 @@ impl ServerHandle {
             certificate_der,
             fingerprint,
             ciemnia_id,
+            qr_fingerprint,
         })
     }
 

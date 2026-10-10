@@ -1,0 +1,448 @@
+mod events;
+use crate::{
+    app_data::{AppData, AppPaths, StartupNotice},
+    discovery::server_config,
+    managed_storage::ManagedStorage,
+    network_events::NetworkEvents,
+    platform::{self, Apartment, Autostart, TextWindow},
+    strings,
+    tray::{
+        TransferProgress, TrayError, TrayIcon, TrayInteraction, TrayStatus,
+        menu::{self, MenuAction},
+    },
+};
+use ciemnia_core::{
+    config::Config,
+    discovery::{Discovery, MdnsDiscovery, local_addresses},
+    protocol::{ErrorCode, PROTOCOL_VERSION},
+    server::*,
+};
+use events::{Events, listener_error};
+use std::{
+    fs::{self, OpenOptions},
+    io::{self, Write},
+    path::PathBuf,
+    sync::Arc,
+};
+
+pub struct Runtime {
+    network_events: Option<NetworkEvents>,
+    server: Option<ServerHandle>,
+    events: Arc<Events>,
+    tray: TrayIcon,
+    rendered_status: TrayStatus,
+    config: Config,
+    paths: AppPaths,
+    device: Option<String>,
+    failure: Option<TrayError>,
+    folder_available: bool,
+    progress: Option<TransferProgress>,
+    config_pending: Option<(Config, PendingResponse<Result<(), ErrorCode>>)>,
+    snapshot_pending: Option<PendingResponse<ServerSnapshot>>,
+    snapshot_dirty: bool,
+    action_pending: Option<PendingResponse<Result<(), ErrorCode>>>,
+    pairing_pending: Option<PendingResponse<Result<PairingSession, ErrorCode>>>,
+    pairing_window: Option<TextWindow>,
+    about_window: Option<TextWindow>,
+    autostart: Autostart,
+    executable: PathBuf,
+    notices: Vec<StartupNotice>,
+    running: bool,
+    _apartment: Apartment,
+}
+
+impl Runtime {
+    pub fn new(paths: AppPaths) -> io::Result<Self> {
+        Self::with_discovery(paths, Box::new(MdnsDiscovery::default()), None)
+    }
+    pub fn with_discovery(
+        paths: AppPaths,
+        discovery: Box<dyn Discovery>,
+        port: Option<u16>,
+    ) -> io::Result<Self> {
+        let apartment = Apartment::new()?;
+        let mut data = AppData::open(paths)?;
+        let config = data.loaded_config.config;
+        let device = data.secrets.load_device()?.map(|device| device.device_name);
+        // Identity corruption must stop startup before storage recovery changes files.
+        ServerIdentity::load_or_create(&mut data.secrets)?;
+        let rendered_status =
+            TrayStatus::from_conditions(config.receiving, device.as_deref(), None, None);
+        let tray = TrayIcon::new(rendered_status.clone())?;
+        let events = Arc::new(Events::new(tray.window()));
+        let storage = ManagedStorage::new(
+            data.paths.data_root.clone(),
+            config.clone(),
+            data.config_store,
+            events.clone(),
+        );
+        let mut server_config = server_config()?;
+        server_config.receiving = config.receiving;
+        server_config.max_file_bytes = config.max_file_bytes;
+        server_config.preferred_port = port.unwrap_or(config.preferred_port);
+        let server = ServerHandle::spawn_with_discovery(
+            server_config,
+            Box::new(data.secrets),
+            Box::new(storage),
+            events.clone(),
+            discovery,
+        )?;
+        let network_events = NetworkEvents::new(server.network_refresh())?;
+        let executable = std::env::current_exe()?;
+        let log = data.paths.data_root.join("logs/events.log");
+        let mut output = OpenOptions::new().create(true).append(true).open(log)?;
+        writeln!(output, "{}", strings::LOG_STARTED)?;
+        let mut runtime = Self {
+            network_events: Some(network_events),
+            server: Some(server),
+            events,
+            tray,
+            rendered_status,
+            config,
+            paths: data.paths,
+            device,
+            failure: None,
+            folder_available: true,
+            progress: None,
+            config_pending: None,
+            snapshot_pending: None,
+            snapshot_dirty: true,
+            action_pending: None,
+            pairing_pending: None,
+            pairing_window: None,
+            about_window: None,
+            autostart: Autostart::default(),
+            executable,
+            notices: data.notices,
+            running: true,
+            _apartment: apartment,
+        };
+        runtime.process()?;
+        Ok(runtime)
+    }
+    fn server(&self) -> &ServerHandle {
+        self.server.as_ref().expect("running server")
+    }
+    pub fn status(&self) -> TrayStatus {
+        let error = if self.folder_available {
+            self.failure
+        } else {
+            Some(TrayError::SaveRootUnavailable)
+        };
+        TrayStatus::from_conditions(
+            self.config.receiving,
+            self.device.as_deref(),
+            self.progress,
+            error,
+        )
+    }
+    pub fn config(&self) -> &Config {
+        &self.config
+    }
+    pub fn busy(&self) -> bool {
+        self.config_pending.is_some()
+            || self.action_pending.is_some()
+            || self.pairing_pending.is_some()
+    }
+    pub fn take_notices(&mut self) -> Vec<StartupNotice> {
+        std::mem::take(&mut self.notices)
+    }
+    pub fn run(mut self) -> io::Result<()> {
+        while self.running && platform::next_message()? {
+            self.process()?;
+        }
+        Ok(())
+    }
+    pub fn process(&mut self) -> io::Result<()> {
+        self.refresh()?;
+        if let Some(interaction) = self.tray.take_interaction() {
+            let action = match interaction {
+                TrayInteraction::OpenFolder => Some(MenuAction::OpenFolder),
+                TrayInteraction::Menu => {
+                    let autostart = self.autostart.enabled(&self.executable).unwrap_or(false);
+                    TrayIcon::show_menu(
+                        self.tray.window(),
+                        &menu::menu(
+                            &self.config,
+                            &self.status(),
+                            self.device.as_deref(),
+                            autostart,
+                            self.busy(),
+                        ),
+                    )?
+                }
+            };
+            self.refresh()?;
+            if let Some(action) = action
+                && let Err(error) = self.action(action)
+            {
+                platform::message(
+                    self.tray.window(),
+                    &strings::ACTION_FAILED.replace("{code}", &error.to_string()),
+                    0x10,
+                );
+            }
+        }
+        Ok(())
+    }
+    fn refresh(&mut self) -> io::Result<()> {
+        let updates = self.events.take();
+        self.snapshot_dirty |= updates.changed;
+        if let Some(progress) = updates.progress {
+            self.progress = progress;
+        }
+        if let Some(available) = updates.folder_available {
+            self.folder_available = available;
+        }
+        if updates.pairing_closed {
+            self.pairing_window.take();
+        }
+        if self
+            .pairing_window
+            .as_ref()
+            .is_some_and(TextWindow::is_closed)
+        {
+            self.pairing_window.take();
+            self.action_pending = Some(
+                self.server()
+                    .request_cancel_pairing()
+                    .map_err(protocol_error)?,
+            );
+        }
+        if self
+            .about_window
+            .as_ref()
+            .is_some_and(TextWindow::is_closed)
+        {
+            self.about_window.take();
+        }
+        if let Some((_, pending)) = &mut self.config_pending {
+            match pending.try_take() {
+                Ok(Some(result)) => {
+                    let (config, _) = self.config_pending.take().unwrap();
+                    match result {
+                        Ok(()) => {
+                            self.config = config;
+                            self.snapshot_dirty = true;
+                        }
+                        Err(code) => self.show_error(code),
+                    }
+                }
+                Err(code) => {
+                    self.config_pending.take();
+                    self.show_error(code);
+                }
+                _ => {}
+            }
+        }
+        if let Some(pending) = &mut self.action_pending {
+            match pending.try_take() {
+                Ok(Some(result)) => {
+                    self.action_pending.take();
+                    if let Err(code) = result {
+                        self.show_error(code);
+                    }
+                    self.snapshot_dirty = true;
+                }
+                Err(code) => {
+                    self.action_pending.take();
+                    self.show_error(code);
+                }
+                _ => {}
+            }
+        }
+        if let Some(pending) = &mut self.pairing_pending {
+            match pending.try_take() {
+                Ok(Some(result)) => {
+                    self.pairing_pending.take();
+                    match result {
+                        Ok(session) => {
+                            let addresses = local_addresses()?;
+                            let uri = pairing_uri(
+                                &server_config()?.name,
+                                &addresses,
+                                session.address.port(),
+                                &session.code.token,
+                                &self.server().qr_fingerprint,
+                            );
+                            let text = strings::PAIR_TEXT.replace("{uri}", &uri);
+                            self.pairing_window = Some(TextWindow::new(
+                                self.tray.window(),
+                                strings::PAIR_TITLE,
+                                &text,
+                            )?);
+                        }
+                        Err(code) => self.show_error(code),
+                    }
+                }
+                Err(code) => {
+                    self.pairing_pending.take();
+                    self.show_error(code);
+                }
+                _ => {}
+            }
+        }
+        if let Some(pending) = &mut self.snapshot_pending {
+            match pending.try_take() {
+                Ok(Some(snapshot)) => {
+                    self.snapshot_pending.take();
+                    self.device = snapshot.device_name;
+                    self.failure = listener_error(snapshot.failure.as_ref());
+                }
+                Err(code) => {
+                    self.snapshot_pending.take();
+                    self.show_error(code);
+                }
+                _ => {}
+            }
+        }
+        if self.snapshot_dirty && self.snapshot_pending.is_none() {
+            self.snapshot_pending = Some(self.server().request_snapshot().map_err(protocol_error)?);
+            self.snapshot_dirty = false;
+        }
+        let status = self.status();
+        if self.rendered_status != status {
+            self.tray.sender().send(status.clone())?;
+            self.rendered_status = status;
+        }
+        Ok(())
+    }
+    fn show_error(&self, code: ErrorCode) {
+        platform::message(
+            self.tray.window(),
+            &strings::ACTION_FAILED.replace("{code}", &format!("{code:?}")),
+            0x10,
+        );
+    }
+    pub fn configure(&mut self, config: Config) -> Result<(), ErrorCode> {
+        if self.busy() {
+            return Err(ErrorCode::X1);
+        }
+        let pending = self.server().request_configure(config.clone())?;
+        self.config_pending = Some((config, pending));
+        Ok(())
+    }
+    pub fn action(&mut self, action: MenuAction) -> io::Result<()> {
+        let mut config = self.config.clone();
+        match action {
+            MenuAction::Receiving => config.receiving = !config.receiving,
+            MenuAction::Layout(layout) => config.subfolder_layout = layout,
+            MenuAction::Notifications(mode) => config.notifications = mode,
+            MenuAction::FileLimit(limit) => config.max_file_bytes = limit,
+            MenuAction::Duplicates(strategy) => config.duplicate_strategy = strategy,
+            MenuAction::SaveRoot => {
+                let Some(root) = platform::choose_folder(self.tray.window(), &config.save_root)?
+                else {
+                    return Ok(());
+                };
+                if self.paths.is_onedrive(&root) {
+                    platform::message(self.tray.window(), strings::ONEDRIVE_WARNING, 0x40);
+                }
+                config.save_root = root;
+            }
+            MenuAction::OpenFolder => {
+                fs::create_dir_all(&config.save_root)?;
+                return platform::open_path(self.tray.window(), &config.save_root);
+            }
+            MenuAction::OpenLog => {
+                return platform::open_path(
+                    self.tray.window(),
+                    &self.paths.data_root.join("logs/events.log"),
+                );
+            }
+            MenuAction::About => {
+                let text = strings::ABOUT_TEXT
+                    .replace("{version}", env!("CARGO_PKG_VERSION"))
+                    .replace("{protocol}", &PROTOCOL_VERSION.to_string())
+                    .replace(
+                        "{licenses}",
+                        include_str!("../../../../THIRD_PARTY_NOTICES.md"),
+                    );
+                self.about_window = Some(TextWindow::new(
+                    self.tray.window(),
+                    strings::MENU_ABOUT,
+                    &text,
+                )?);
+                return Ok(());
+            }
+            MenuAction::Autostart => {
+                let enabled = self.autostart.enabled(&self.executable)?;
+                return self.autostart.set(&self.executable, !enabled);
+            }
+            MenuAction::Pair => {
+                if self.busy() {
+                    return Err(protocol_error(ErrorCode::X1));
+                }
+                let confirmed = if let Some(device) = &self.device {
+                    platform::message(
+                        self.tray.window(),
+                        &strings::CONFIRM_REPLACE.replace("{device}", device),
+                        4 | 0x20 | 0x100,
+                    )
+                } else {
+                    true
+                };
+                if confirmed {
+                    self.pairing_window.take();
+                    self.pairing_pending = Some(
+                        self.server()
+                            .request_pairing(confirmed)
+                            .map_err(protocol_error)?,
+                    );
+                }
+                return Ok(());
+            }
+            MenuAction::Forget => {
+                if self.busy() {
+                    return Err(protocol_error(ErrorCode::X1));
+                }
+                if let Some(device) = &self.device
+                    && platform::message(
+                        self.tray.window(),
+                        &strings::CONFIRM_FORGET.replace("{device}", device),
+                        4 | 0x20 | 0x100,
+                    )
+                {
+                    self.action_pending =
+                        Some(self.server().request_forget().map_err(protocol_error)?);
+                }
+                return Ok(());
+            }
+            MenuAction::Exit => {
+                let confirmed = self.progress.is_none_or(|progress| {
+                    platform::message(
+                        self.tray.window(),
+                        &strings::CONFIRM_EXIT
+                            .replace("{received}", &progress.received.to_string())
+                            .replace("{total}", &progress.total.to_string()),
+                        4 | 0x20 | 0x100,
+                    )
+                });
+                if confirmed {
+                    self.running = false;
+                }
+                return Ok(());
+            }
+        }
+        self.configure(config).map_err(protocol_error)
+    }
+}
+impl Drop for Runtime {
+    fn drop(&mut self) {
+        self.network_events.take();
+        self.server.take();
+        self.events.close();
+        self.pairing_window.take();
+        self.about_window.take();
+    }
+}
+fn protocol_error(code: ErrorCode) -> io::Error {
+    io::Error::other(format!("{code:?}"))
+}
+
+pub fn run() -> io::Result<()> {
+    Runtime::new(AppPaths::resolve()?)?.run()
+}
+pub fn show_startup_error() {
+    platform::message(0, strings::STARTUP_FAILED, 0x10);
+}
