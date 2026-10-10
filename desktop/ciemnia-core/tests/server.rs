@@ -838,6 +838,54 @@ fn fifth_invalid_pairing_token_withdraws_advertisement() {
 
 #[cfg(feature = "test-faults")]
 #[test]
+fn injected_pairing_error_reads_delayed_json_before_closing_tls() {
+    for chunked in [false, true] {
+        let fixture = Fixture::with_discovery(
+            ServerConfig {
+                bind_address: Ipv4Addr::LOCALHOST,
+                preferred_port: 0,
+                test_faults: TestFaults {
+                    fail: Some(ErrorCode::S4),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+            support::MemorySecrets::default(),
+            Box::new(ciemnia_core::discovery::NoDiscovery),
+        );
+        let session = fixture.server.begin_pairing(false).unwrap();
+        let mut client = fixture.client(session.address);
+        let body = json!({
+            "pairingToken": session.code.token,
+            "deviceId": DEVICE,
+            "deviceName": "Test phone",
+            "kliszaVersion": "0.2.0"
+        })
+        .to_string();
+        let framing = if chunked {
+            "Transfer-Encoding: chunked\r\n".into()
+        } else {
+            format!("Content-Length: {}\r\n", body.len())
+        };
+        client.send(format!("POST /v1/pairing HTTP/1.1\r\nHost: ciemnia.local\r\nCiemnia-Protocol: 1\r\nContent-Type: application/json\r\n{framing}\r\n").as_bytes());
+        std::thread::sleep(Duration::from_millis(100));
+        if chunked {
+            client.send(format!("{:x}\r\n{body}\r\n0\r\n\r\n", body.len()).as_bytes());
+        } else {
+            client.send(body.as_bytes());
+        }
+        let (status, body) = client.response();
+        assert_eq!(status, ErrorCode::S4.info().http_status.unwrap());
+        let error: ErrorResponse = serde_json::from_value(body).unwrap();
+        assert_eq!(error.error.code, ErrorCode::S4);
+        let snapshot = fixture.server.snapshot().unwrap();
+        assert!(snapshot.pairing_open);
+        assert!(snapshot.device_name.is_none());
+    }
+}
+
+#[cfg(feature = "test-faults")]
+#[test]
 fn pairing_expiration_withdraws_advertisement_without_polling() {
     let probe = discovery_support::Probe::default();
     let fixture = Fixture::with_discovery(

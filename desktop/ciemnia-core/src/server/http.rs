@@ -230,7 +230,7 @@ async fn dispatch(
     if let Some(code) = state.borrow().config.test_faults.fail {
         let inject = match code {
             ErrorCode::S3 => true,
-            ErrorCode::S4 => path == "/v1/pairing" && method == "POST",
+            ErrorCode::S4 => false,
             _ => !public,
         };
         if inject {
@@ -257,6 +257,11 @@ async fn dispatch(
         }
         ("POST", "/v1/pairing") => {
             let request: PairingRequest = read_json(request).await?;
+            // An unread JSON body can abort TLS before the injected error reaches Windows.
+            #[cfg(feature = "test-faults")]
+            if state.borrow().config.test_faults.fail == Some(ErrorCode::S4) {
+                return Err(ErrorCode::S4.into());
+            }
             let mut state = state.borrow_mut();
             if !state.config.receiving {
                 return Err(ErrorCode::C1.into());

@@ -78,7 +78,9 @@ jobs:
           cargo clippy -q --locked --workspace --exclude ciemnia --all-targets -- -D warnings
           cargo run -q --locked -p repo-guard
       - name: Protocol conformance and mock server
-        run: cargo test -q --locked -p mock-ciemnia
+        run: |
+          cargo test -q --locked -p ciemnia-core --features test-faults --test server injected_pairing_error_reads_delayed_json_before_closing_tls
+          cargo test -q --locked -p mock-ciemnia
       - name: Verify generated icons
         run: |
           cargo run -q --locked -p lucide-gen -- --check
@@ -121,7 +123,10 @@ jobs:
           ./tools/test-release.ps1
       - name: Protocol conformance and mock server
         shell: pwsh
-        run: cargo test -q --locked -p mock-ciemnia
+        run: |
+          cargo test -q --locked -p ciemnia-core --features test-faults --test server injected_pairing_error_reads_delayed_json_before_closing_tls
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test -q --locked -p mock-ciemnia
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ciemnia
