@@ -221,3 +221,19 @@ NFC używa wersji bezpośredniej przypiętej w Cargo.toml oraz przechodniej przy
 |---|---|---|
 | unicode-normalization | 0.1.25 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/unicode-normalization/0.1.25) |
 | tinyvec | 1.13.3 | Zlib OR Apache-2.0 OR MIT, [źródło](https://crates.io/crates/tinyvec/1.13.3) |
+
+## Wykrywanie mDNS (R4)
+
+Wersje bezpośrednie są przypięte w Cargo.toml, a nowe przechodnie w Cargo.lock (D-134). Pozostałe zależności współdzielą wersje i licencje z powyższych tabel.
+
+| Składnik | Wersja | Licencja i źródło |
+|---|---|---|
+| mdns-sd | 0.21.5 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/mdns-sd/0.21.5) |
+| if-addrs | 0.15.0 | MIT OR BSD-3-Clause, [źródło](https://crates.io/crates/if-addrs/0.15.0) |
+| fastrand | 2.5.0 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/fastrand/2.5.0) |
+| flume | 0.12.0 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/flume/0.12.0) |
+| futures-sink | 0.3.34 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/futures-sink/0.3.34) |
+| lock_api | 0.4.14 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/lock_api/0.4.14) |
+| scopeguard | 1.2.0 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/scopeguard/1.2.0) |
+| socket-pktinfo | 0.4.1 | MIT, [źródło](https://crates.io/crates/socket-pktinfo/0.4.1) |
+| spin | 0.9.9 | MIT, [źródło](https://crates.io/crates/spin/0.9.9) |

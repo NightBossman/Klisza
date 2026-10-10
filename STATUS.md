@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.2.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
-Bieżący etap: R4 · część 1/2 — ogłaszanie i nasłuch (nierozpoczęty)
+Bieżący etap: R4 · część 1/2 — ogłaszanie i nasłuch (w toku)
 
 ## Kategorie
 A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,7 +20,9 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R4 · część 1/2: mDNS, warunki nasłuchu, port i stan błędu; następnie część 2/2 oraz R5.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- R4 część 1/2: adapter Discovery/MdnsDiscovery, filtrowanie IPv4 i rzeczywisty test multicast/TTL 0 gotowe (D-134).
+- Zostało: podłączyć adapter do cyklu nasłuchu, utrwalić stan błędu w snapshot i sprawdzić przejścia oraz pełny zestaw Rust.
+- Rdzeń i oba testy mDNS przechodzą; nowe zależności i licencje przypięte. Zdarzenia Windows dopiero w części 2/2.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista A: odbierz prywatne repozytorium na GitHubie, zielone CI i najnowsze wydanie v0.2.0 z klisza.apk oraz ciemnia.exe.
