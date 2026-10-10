@@ -6,13 +6,15 @@
 
 Aktualna wersja: **0.2.0** ([wydanie](https://github.com/NightBossman/Klisza/releases/tag/v0.2.0)). Ukończono Fundament i Protokół. Klisza ma pusty ekran Compose i podpisany APK; funkcje galerii i transferu powstaną w kolejnych kategoriach.
 
-Rdzeń Ciemni obsługuje TLS 1.3, parowanie, pełny zapis plików, wznowienie, dziennik odbiorów i wykrywanie w sieci. Narzędzia `mock-phone` i `mock-ciemnia` oraz zestaw zgodności działają w CI na Windows i Linuksie. Powstaje interfejs odbiornika Windows: gotowe są konfiguracja, ochrona sekretów i adapter ikony w zasobniku; menu i połączenie tych elementów w działający proces należą do R5 · części 3/3. Wydanie v0.2.0 zawiera jeszcze szkielet odbiornika.
+Rdzeń Ciemni obsługuje TLS 1.3, parowanie, pełny zapis plików, wznowienie, dziennik odbiorów i wykrywanie w sieci. Narzędzia `mock-phone` i `mock-ciemnia` oraz zestaw zgodności działają w CI na Windows i Linuksie. Aktualne źródła uruchamiają odbiornik Windows z konfiguracją, ochroną sekretów DPAPI, ikoną i natywnym menu zasobnika. Działają wybór folderu, ustawienia odbierania, podfolderów i duplikatów oraz przełącznik autostartu. Okno QR i powiadomienia powstaną w R6, a instalacja i pełny cykl życia w R7. Wydanie v0.2.0 zawiera jeszcze szkielet odbiornika.
 
 Aktualny etap, zadania właściciela i przekazanie między sesjami są w [STATUS.md](STATUS.md). Kolejność prac określa [plan pętli 1](docs/plans/LOOP-1.md).
 
 ## Ikona Ciemni w Windows
 
 Windows 11 domyślnie ukrywa nowe ikony w obszarze przepełnienia zasobnika. Po uruchomieniu gotowej Ciemni kliknij strzałkę obok zegara i przeciągnij jej ikonę na pasek zadań. Możesz też otworzyć **Ustawienia → Personalizacja → Pasek zadań → Inne ikony zasobnika systemowego** i włączyć Ciemnię; nazwy sekcji zależą od wersji Windows. Szczegóły opisuje [pomoc Microsoft](https://support.microsoft.com/pl-pl/windows/experience/personalization/customize-the-taskbar-in-windows).
+
+Lewy lub prawy klik otwiera menu, a dwuklik otwiera folder zapisu w Eksploratorze. Zmiany ustawień są zapamiętywane; wybór nowego folderu nie przenosi plików już odebranych ani rozpoczętych odbiorów. „O Ciemni” pokazuje wersję aplikacji, protokołu i licencje zależności. Do czasu R6 akcja parowania pokazuje kod w postaci URI, bez QR. Autostart dotyczy uruchomionej binarki; automatyczne kopiowanie programu do jego stałego folderu instalacji dojdzie w R7.
 
 ## Struktura
 
