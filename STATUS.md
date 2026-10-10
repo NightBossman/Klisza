@@ -28,7 +28,7 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - Włącz „Instaluj przez USB” i „Debugowanie USB (ustawienia zabezpieczeń)” w MIUI; zaakceptuj instalację, jeśli pojawi się pytanie.
 
 ## Pomiary (najwyżej 6 linii)
-- R5: 265 testów Rust przeszło, 0 pominiętych; release Ciemni, fmt/clippy i repo-guard przeszły; generatory i PE także w Windows CI po poprawce folderu. 67 ramek ikon, Ciemnia 2221056 bajtów; pamięć i CPU w R8.
+- R5: 265 testów Rust przeszło, 0 pominiętych; release Ciemni, fmt/clippy i repo-guard przeszły; generatory i PE także w Windows CI po poprawce folderu. 67 ramek ikon, Ciemnia 2218496 bajtów; pamięć i CPU w R8.
 - R5: 14 nowych testów zasobnika, 60 natywnie załadowanych wariantów DPI i 67 ramek zgodnych z generatorem w PE; 1000 aktualizacji → 1 komunikat UI, test sprzecznych motywów systemu/aplikacji i odtwarzania ikony.
 - R5 część 1/3: konfiguracja, sekrety i foldery Windows mają 22 nowe kontrole; 6 granic publikacji tożsamości, rzeczywiste DPAPI i restart, OneDrive dla różnych zapisów ścieżki; mapa docs/TESTY-DANYCH.md.
 - R3: indeks 100 000 odbiorów zajmuje 4 000 000 bajtów; 8 granic awarii rename, wznowienie i native MoveFileExW sprawdzone; mapa docs/TESTY-ODBIOROW.md; pełna pamięć procesu w R8.
