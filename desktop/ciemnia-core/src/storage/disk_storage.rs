@@ -82,25 +82,23 @@ impl DiskStorage {
         let expected_type = FileGuard::new(&request.file_name, &request.mime_type)?.file_type;
         let mut invalid_type = false;
         let mut same_folder = None;
-        let source = self.journal.find(|entry| {
-            if entry.receipt.sha256 != request.sha256 {
-                return false;
-            }
+        let mut source = None;
+        self.journal.for_hash(&request.sha256, |entry| {
             if entry.size != request.size
                 || FileGuard::new(&entry.request.file_name, &entry.request.mime_type)
                     .map_or(true, |guard| guard.file_type != expected_type)
             {
                 invalid_type = true;
-                return false;
+                return Ok(());
             }
             if !safe_relative(&entry.receipt.relative_path, false) {
-                return false;
+                return Ok(());
             }
-            let source = entry.save_root.join(&entry.receipt.relative_path);
+            let source_path = entry.save_root.join(&entry.receipt.relative_path);
             if check_parents(&entry.save_root, &entry.receipt.relative_path).is_err()
-                || verify(&source, request).is_err()
+                || verify(&source_path, request).is_err()
             {
-                return false;
+                return Ok(());
             }
             let parent = entry
                 .receipt
@@ -110,7 +108,8 @@ impl DiskStorage {
             if entry.save_root == file.root && parent == file.metadata.folder {
                 same_folder = Some(entry.clone());
             }
-            true
+            source = Some(entry);
+            Ok(())
         })?;
         if invalid_type {
             return Err(ErrorCode::F3.into());
@@ -742,8 +741,43 @@ impl Storage for DiskStorage {
         self.files.remove(file_id);
         Ok(())
     }
-    fn query_receipts(&mut self, _: QueryReceiptsRequest) -> StorageResult<QueryReceiptsResponse> {
-        Err(ErrorCode::C3.into())
+    fn query_receipts(
+        &mut self,
+        request: QueryReceiptsRequest,
+    ) -> StorageResult<QueryReceiptsResponse> {
+        if request.sha256.len() > 500 || request.sha256.iter().any(|hash| !validation::hash(hash)) {
+            return Err(ErrorCode::X1.into());
+        }
+        let mut items = Vec::with_capacity(request.sha256.len());
+        for hash in request.sha256 {
+            let mut item = ReceiptPresence {
+                sha256: hash.clone(),
+                known: false,
+                relative_paths: Vec::new(),
+                present: false,
+            };
+            self.journal.for_hash(&hash, |entry| {
+                item.known = true;
+                item.relative_paths
+                    .push(entry.receipt.relative_path.clone());
+                if request.check_presence {
+                    item.present |= check_parents(&entry.save_root, &entry.receipt.relative_path)
+                        .is_ok()
+                        && fs::metadata(entry.save_root.join(&entry.receipt.relative_path))
+                            .is_ok_and(|metadata| {
+                                metadata.is_file() && metadata.len() == entry.size
+                            });
+                }
+                Ok(())
+            })?;
+            item.relative_paths.sort();
+            item.relative_paths.dedup();
+            if !request.check_presence {
+                item.present = item.known;
+            }
+            items.push(item);
+        }
+        Ok(QueryReceiptsResponse { items })
     }
     fn rename_album(
         &mut self,

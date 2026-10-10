@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.2.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
-Bieżący etap: R3 — dziennik odbiorów i albumy (nierozpoczęty)
+Bieżący etap: R3 — dziennik odbiorów i albumy (w toku)
 
 ## Kategorie
 A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,7 +20,9 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R3 → R4 → R5; w R3 indeks odbiorów, query/presence i rename oraz wszystkie scenariusze PR-TEST-3 na DiskStorage.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- R3: indeks skrótów i query/presence są gotowe; szczegóły odbiorów czytane z pozycji JSONL (D-132).
+- Test 100 000 odbiorów sprawdza 4 000 000 bajtów indeksu; obecność zależy tylko od istnienia i rozmiaru.
+- Pozostało: trwałe rename z aktualizacją dziennika i trwających plików oraz wszystkie scenariusze na DiskStorage.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista A: odbierz prywatne repozytorium na GitHubie, zielone CI i najnowsze wydanie v0.2.0 z klisza.apk oraz ciemnia.exe.
