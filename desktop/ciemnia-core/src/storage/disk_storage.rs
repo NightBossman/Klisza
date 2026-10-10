@@ -83,6 +83,9 @@ pub struct DiskStorage {
 }
 
 impl DiskStorage {
+    pub fn set_max_file_bytes(&mut self, limit: u64) {
+        self.max_file_bytes = limit;
+    }
     fn try_existing(&mut self, file: &mut ActiveFile) -> StorageResult<Option<Receipt>> {
         let request = &file.metadata.request;
         let expected_type = FileGuard::new(&request.file_name, &request.mime_type)?.file_type;

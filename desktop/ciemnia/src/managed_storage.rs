@@ -1,0 +1,225 @@
+use crate::disk::WindowsDisk;
+use ciemnia_core::{
+    config::{Config, ConfigStore},
+    protocol::*,
+    server::*,
+    storage::DiskStorage,
+};
+use std::{
+    collections::{HashMap, HashSet},
+    path::PathBuf,
+    sync::Arc,
+    time::Instant,
+};
+
+struct BatchProgress {
+    total: u64,
+    received: HashSet<String>,
+    started: Instant,
+    bytes: u64,
+}
+
+pub struct ManagedStorage {
+    disk: Option<DiskStorage>,
+    data_root: PathBuf,
+    config: Config,
+    store: ConfigStore,
+    events: Arc<dyn EventSink>,
+    batches: HashMap<String, BatchProgress>,
+    files: HashMap<String, String>,
+}
+
+impl ManagedStorage {
+    pub fn new(
+        data_root: PathBuf,
+        config: Config,
+        store: ConfigStore,
+        events: Arc<dyn EventSink>,
+    ) -> Self {
+        let mut storage = Self {
+            disk: None,
+            data_root,
+            config,
+            store,
+            events,
+            batches: HashMap::new(),
+            files: HashMap::new(),
+        };
+        storage.disk = storage.open_disk(&storage.config).ok();
+        storage
+            .events
+            .emit(ServerEvent::SaveRootAvailable(storage.disk.is_some()));
+        storage
+    }
+    fn open_disk(&self, config: &Config) -> StorageResult<DiskStorage> {
+        std::fs::create_dir_all(&config.save_root).map_err(ciemnia_core::storage::io_error)?;
+        DiskStorage::open(
+            &config.save_root,
+            &self.data_root,
+            Box::new(WindowsDisk),
+            self.events.clone(),
+            config.subfolder_layout,
+            config.duplicate_strategy,
+            config.max_file_bytes,
+        )
+    }
+    fn call<T>(
+        &mut self,
+        action: impl FnOnce(&mut DiskStorage) -> StorageResult<T>,
+    ) -> StorageResult<T> {
+        let result = self
+            .disk
+            .as_mut()
+            .ok_or(StorageError::Protocol(ErrorCode::C3))
+            .and_then(action);
+        if matches!(result, Err(StorageError::Protocol(ErrorCode::C3))) {
+            self.events.emit(ServerEvent::SaveRootAvailable(false));
+        } else if result.is_ok() {
+            self.events.emit(ServerEvent::SaveRootAvailable(true));
+        }
+        result
+    }
+    fn progress(&mut self, file_id: &str, bytes: u64, received: bool) {
+        let Some(batch) = self
+            .files
+            .get(file_id)
+            .and_then(|id| self.batches.get_mut(id))
+        else {
+            return;
+        };
+        batch.bytes = batch.bytes.saturating_add(bytes);
+        if received {
+            batch.received.insert(file_id.into());
+        }
+        let millis = batch.started.elapsed().as_millis().max(1);
+        self.events.emit(ServerEvent::TransferProgress {
+            received: (batch.received.len() as u64).min(batch.total),
+            total: batch.total,
+            bytes_per_second: (u128::from(batch.bytes) * 1000 / millis).min(u128::from(u64::MAX))
+                as u64,
+        });
+    }
+}
+
+impl Storage for ManagedStorage {
+    fn configure(&mut self, config: &Config) -> StorageResult<()> {
+        config
+            .validate()
+            .map_err(|_| StorageError::Protocol(ErrorCode::X1))?;
+        let old = self.config.clone();
+        let destination_changed = old.save_root != config.save_root
+            || old.subfolder_layout != config.subfolder_layout
+            || old.duplicate_strategy != config.duplicate_strategy;
+        if let Some(disk) = &mut self.disk {
+            if destination_changed {
+                std::fs::create_dir_all(&config.save_root)
+                    .map_err(ciemnia_core::storage::io_error)?;
+                disk.set_destination(
+                    &config.save_root,
+                    config.subfolder_layout,
+                    config.duplicate_strategy,
+                )?;
+            }
+        } else {
+            match self.open_disk(config) {
+                Ok(disk) => self.disk = Some(disk),
+                Err(error) if old.save_root != config.save_root => return Err(error),
+                Err(_) => {}
+            }
+        }
+        if let Err(error) = self.store.save(config) {
+            if let Some(disk) = &mut self.disk {
+                let _ = disk.set_destination(
+                    &old.save_root,
+                    old.subfolder_layout,
+                    old.duplicate_strategy,
+                );
+            }
+            return Err(ciemnia_core::storage::io_error(error));
+        }
+        if let Some(disk) = &mut self.disk {
+            disk.set_max_file_bytes(config.max_file_bytes);
+        }
+        self.config = config.clone();
+        self.events
+            .emit(ServerEvent::SaveRootAvailable(self.disk.is_some()));
+        Ok(())
+    }
+    fn status(&self) -> StorageResult<StorageStatus> {
+        let result = self
+            .disk
+            .as_ref()
+            .ok_or(StorageError::Protocol(ErrorCode::C3))
+            .and_then(Storage::status);
+        self.events
+            .emit(ServerEvent::SaveRootAvailable(result.is_ok()));
+        result
+    }
+    fn open_batch(&mut self, request: OpenBatchRequest) -> StorageResult<()> {
+        let id = request.batch_id.clone();
+        let total = request.item_count;
+        self.call(|disk| disk.open_batch(request))?;
+        self.batches.entry(id).or_insert_with(|| BatchProgress {
+            total,
+            received: HashSet::new(),
+            started: Instant::now(),
+            bytes: 0,
+        });
+        Ok(())
+    }
+    fn finish_batch(&mut self, id: &str) -> StorageResult<FinishBatchResponse> {
+        let response = self.call(|disk| disk.finish_batch(id))?;
+        self.batches.remove(id);
+        self.files.retain(|_, batch| batch != id);
+        self.events.emit(ServerEvent::TransferIdle);
+        Ok(response)
+    }
+    fn declare_file(&mut self, request: DeclareFileRequest) -> StorageResult<DeclareFileResponse> {
+        let id = request.file_id.clone();
+        let batch = request.batch_id.clone();
+        if !self.files.contains_key(&id) && self.files.len() >= 4096 {
+            return Err(ErrorCode::X1.into());
+        }
+        let response = self.call(|disk| disk.declare_file(request))?;
+        self.files.insert(id.clone(), batch);
+        self.progress(
+            &id,
+            0,
+            !matches!(response, DeclareFileResponse::Upload { .. }),
+        );
+        Ok(response)
+    }
+    fn begin_chunk(&mut self, id: &str, offset: u64) -> StorageResult<()> {
+        self.call(|disk| disk.begin_chunk(id, offset))?;
+        self.progress(id, 0, false);
+        Ok(())
+    }
+    fn write_chunk(&mut self, id: &str, bytes: &[u8]) -> StorageResult<u64> {
+        let offset = self.call(|disk| disk.write_chunk(id, bytes))?;
+        self.progress(id, bytes.len() as u64, false);
+        Ok(offset)
+    }
+    fn commit_file(&mut self, id: &str) -> StorageResult<CommitFileResponse> {
+        let response = self.call(|disk| disk.commit_file(id))?;
+        self.progress(id, 0, true);
+        Ok(response)
+    }
+    fn cancel_file(&mut self, id: &str) -> StorageResult<()> {
+        self.call(|disk| disk.cancel_file(id))?;
+        self.files.remove(id);
+        Ok(())
+    }
+    fn query_receipts(
+        &mut self,
+        request: QueryReceiptsRequest,
+    ) -> StorageResult<QueryReceiptsResponse> {
+        self.call(|disk| disk.query_receipts(request))
+    }
+    fn rename_album(
+        &mut self,
+        id: &str,
+        request: RenameAlbumRequest,
+    ) -> StorageResult<RenameAlbumResponse> {
+        self.call(|disk| disk.rename_album(id, request))
+    }
+}

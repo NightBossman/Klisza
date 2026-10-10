@@ -13,14 +13,28 @@ pub enum ListenerFailure {
 pub enum ServerEvent {
     Listening(Option<SocketAddr>),
     PairingClosed,
-    Paired { device_name: String },
+    Paired {
+        device_name: String,
+    },
     DeviceForgotten,
     Failed,
     ListenerFailed(ListenerFailure),
     CommandCompleted,
     NetworkRefreshed,
-    FileNameWithMultipleExtensions { file_id: String, rejected: bool },
-    AlbumFolderRecreated { album_id: String },
+    SaveRootAvailable(bool),
+    TransferProgress {
+        received: u64,
+        total: u64,
+        bytes_per_second: u64,
+    },
+    TransferIdle,
+    FileNameWithMultipleExtensions {
+        file_id: String,
+        rejected: bool,
+    },
+    AlbumFolderRecreated {
+        album_id: String,
+    },
 }
 
 pub trait EventSink: Send + Sync {

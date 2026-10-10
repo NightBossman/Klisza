@@ -98,12 +98,28 @@ pub struct PairingSession {
 }
 
 pub enum ServerCommand {
+    Configure(
+        crate::config::Config,
+        oneshot::Sender<Result<(), ErrorCode>>,
+    ),
     Pair(bool, oneshot::Sender<Result<PairingSession, ErrorCode>>),
     Cancel(oneshot::Sender<Result<(), ErrorCode>>),
     Forget(oneshot::Sender<Result<(), ErrorCode>>),
     Receiving(bool, oneshot::Sender<Result<(), ErrorCode>>),
     Snapshot(oneshot::Sender<ServerSnapshot>),
     Stop,
+}
+
+pub struct PendingResponse<T>(oneshot::Receiver<T>);
+
+impl<T> PendingResponse<T> {
+    pub fn try_take(&mut self) -> Result<Option<T>, ErrorCode> {
+        match self.0.try_recv() {
+            Ok(value) => Ok(Some(value)),
+            Err(oneshot::error::TryRecvError::Empty) => Ok(None),
+            Err(oneshot::error::TryRecvError::Closed) => Err(ErrorCode::X1),
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -125,6 +141,43 @@ pub struct ServerHandle {
 }
 
 impl ServerHandle {
+    pub fn request_configure(
+        &self,
+        config: crate::config::Config,
+    ) -> Result<PendingResponse<Result<(), ErrorCode>>, ErrorCode> {
+        let (tx, rx) = oneshot::channel();
+        self.try_command(ServerCommand::Configure(config, tx))?;
+        Ok(PendingResponse(rx))
+    }
+
+    pub fn request_snapshot(&self) -> Result<PendingResponse<ServerSnapshot>, ErrorCode> {
+        let (tx, rx) = oneshot::channel();
+        self.try_command(ServerCommand::Snapshot(tx))?;
+        Ok(PendingResponse(rx))
+    }
+
+    pub fn request_forget(&self) -> Result<PendingResponse<Result<(), ErrorCode>>, ErrorCode> {
+        let (tx, rx) = oneshot::channel();
+        self.try_command(ServerCommand::Forget(tx))?;
+        Ok(PendingResponse(rx))
+    }
+
+    pub fn request_pairing(
+        &self,
+        confirmed: bool,
+    ) -> Result<PendingResponse<Result<PairingSession, ErrorCode>>, ErrorCode> {
+        let (tx, rx) = oneshot::channel();
+        self.try_command(ServerCommand::Pair(confirmed, tx))?;
+        Ok(PendingResponse(rx))
+    }
+
+    pub fn request_cancel_pairing(
+        &self,
+    ) -> Result<PendingResponse<Result<(), ErrorCode>>, ErrorCode> {
+        let (tx, rx) = oneshot::channel();
+        self.try_command(ServerCommand::Cancel(tx))?;
+        Ok(PendingResponse(rx))
+    }
     pub fn spawn(
         config: ServerConfig,
         secrets: Box<dyn SecretStore>,
@@ -447,6 +500,27 @@ async fn run(
         let deadline = state.borrow().pairing.deadline();
         tokio::select! {
             command = commands.recv() => { match command {
+                Some(ServerCommand::Configure(config, reply)) => {
+                    let result = state.borrow_mut().storage.configure(&config);
+                    match result {
+                        Ok(()) => {
+                            {
+                                let mut state = state.borrow_mut();
+                                if state.config.receiving && !config.receiving {
+                                    state.receiving_generation += 1;
+                                    state.interrupted.notify_waiters();
+                                }
+                                state.config.receiving = config.receiving;
+                                state.config.max_file_bytes = config.max_file_bytes;
+                                state.failure = None;
+                            }
+                            let _ = reconcile(&state, &mut listener, discovery.as_mut()).await;
+                            let _ = reply.send(Ok(()));
+                        }
+                        Err(super::StorageError::Protocol(code)) => { let _ = reply.send(Err(code)); }
+                        Err(_) => { let _ = reply.send(Err(ErrorCode::X1)); }
+                    }
+                }
                 Some(ServerCommand::Pair(confirmed, reply)) => {
                     state.borrow_mut().failure = None;
                     let result = if state.borrow().config.receiving {

@@ -21,6 +21,9 @@ impl From<ErrorCode> for StorageError {
 pub type StorageResult<T> = Result<T, StorageError>;
 
 pub trait Storage: Send {
+    fn configure(&mut self, _: &crate::config::Config) -> StorageResult<()> {
+        Err(ErrorCode::X1.into())
+    }
     fn status(&self) -> StorageResult<StorageStatus>;
     fn open_batch(&mut self, request: OpenBatchRequest) -> StorageResult<()>;
     fn finish_batch(&mut self, batch_id: &str) -> StorageResult<FinishBatchResponse>;

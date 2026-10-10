@@ -22,8 +22,8 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
 - R5 części 1/3 i 2/3 ukończone; część 3/3: model menu i natywne podmenu gotowe (D-144).
 - Wszystkie 23 akcje mają identyfikatory, wybory radiowe, stan i skracanie ścieżki; lewy/prawy klik, klawiatura oraz dwuklik mają obsługę Windows.
-- Zostały adaptery wyboru folderu, autostartu i akcji, połączenie main.rs z AppData, WindowsDisk, MdnsDiscovery i NetworkEvents.
-- Podłącz kanał zdarzeń serwera, postęp paczki i błąd folderu; użyj nieblokujących poleceń UI.
+- ManagedStorage łączy trwałe ustawienia, zmianę magazynu i postęp; PendingResponse i Configure nie blokują UI (D-145); 4 testy integracji i 38 testów serwera przeszło.
+- Zostały adaptery wyboru folderu/autostartu/akcji oraz main.rs: połącz kanał zdarzeń, zasobnik i NetworkEvents; release i repo-guard przeszły.
 - Okno QR i powiadomienia pozostają w R6, instalacja i pełny cykl życia w R7.
 
 ## Zadania właściciela (najwyżej 5)

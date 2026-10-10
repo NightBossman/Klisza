@@ -485,7 +485,11 @@ struct UploadGuard {
 
 impl Drop for UploadGuard {
     fn drop(&mut self) {
-        self.state.borrow_mut().uploads.remove(&self.file_id);
+        let mut state = self.state.borrow_mut();
+        state.uploads.remove(&self.file_id);
+        if state.uploads.is_empty() {
+            state.events.emit(ServerEvent::TransferIdle);
+        }
     }
 }
 
