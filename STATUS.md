@@ -20,8 +20,9 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R1 → R2 → R3; w R3 wszystkie scenariusze PR-TEST-3 mają przejść na pełnym Storage.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- R1: lista 14 typów i zgodność rozszerzenia/MIME, NFC, oczyszczanie nazw plików i albumów oraz testy nazw gotowe (D-127).
-- Pozostały sygnatury, podłączenie do serwera i magazynu testowego, osobne zdarzenia podwójnych rozszerzeń oraz pełna weryfikacja.
+- R1: nazwy i lista 14 typów gotowe (D-127); przyrostowe sygnatury, ftyp/EBML, HTTPS i osobne zdarzenia nazw podłączone (D-128).
+- Strażnik odblokował scenariusz odrzucenia typu P5; 20 testów zgodności przechodzi, restart trwałych danych nadal czeka na R2–R3.
+- Pozostały pełna weryfikacja workspace/release, mapa CI-STRAZ, wynik w planie i końcowy commit/push.
 - R2–R3 nadal odpowiadają za trwały Storage; nie zmieniać protokołu ani przedstawiać pamięci jako zapisu na dysku.
 
 ## Zadania właściciela (najwyżej 5)

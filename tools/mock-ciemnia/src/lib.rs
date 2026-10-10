@@ -11,6 +11,9 @@ pub const MEMORY_LIMIT: u64 = 64 * 1024 * 1024;
 struct Events(PathBuf);
 impl EventSink for Events {
     fn emit(&self, event: ServerEvent) {
+        if let ServerEvent::FileNameWithMultipleExtensions { file_id, rejected } = &event {
+            eprintln!("multiple-extensions fileId={file_id} rejected={rejected}");
+        }
         if matches!(
             event,
             ServerEvent::Paired { .. } | ServerEvent::PairingClosed | ServerEvent::DeviceForgotten

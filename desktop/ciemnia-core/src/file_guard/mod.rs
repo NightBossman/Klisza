@@ -1,8 +1,10 @@
 mod names;
+mod signature;
 
 use crate::protocol::ErrorCode;
 
 pub use names::{sanitize_album_name, sanitize_file_name};
+pub use signature::SignatureGuard;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FileType {
@@ -108,6 +110,16 @@ pub struct FileGuard {
 }
 
 impl FileGuard {
+    pub fn signature_guard(&self) -> SignatureGuard {
+        SignatureGuard::new(self.file_type)
+    }
+
+    pub fn verify_content(&self, bytes: &[u8]) -> Result<(), ErrorCode> {
+        let mut signature = self.signature_guard();
+        signature.push(bytes)?;
+        signature.finish()
+    }
+
     pub fn new(file_name: &str, mime_type: &str) -> Result<Self, ErrorCode> {
         let file_name = sanitize_file_name(file_name)?;
         let extension = file_name.rsplit_once('.').ok_or(ErrorCode::F3)?.1;

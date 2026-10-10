@@ -8,6 +8,151 @@ use ciemnia_core::protocol::*;
 use conformance_support::*;
 use std::time::{Duration, Instant};
 
+#[path = "../../demo-media/fixtures/guard_payload.rs"]
+mod guard_media;
+
+fn upload_guarded(fixture: &Fixture, request: &DeclareFileRequest, payload: &[u8]) -> Receipt {
+    fixture.open(request);
+    assert_eq!(fixture.offset(request), 0);
+    let path = format!("/v1/files/{}/content?offset=0", request.file_id);
+    assert_eq!(
+        fixture
+            .client()
+            .raw("PUT", &path, FILE_CONTENT_TYPE, payload)
+            .unwrap()
+            .0,
+        200
+    );
+    let response: CommitFileResponse = fixture
+        .client()
+        .json(
+            "POST",
+            &format!("/v1/files/{}/commit", request.file_id),
+            &(),
+            200,
+        )
+        .unwrap();
+    response.receipt
+}
+
+#[test]
+fn all_guarded_types_are_received_over_https() {
+    for (extension, mime, payload) in guard_media::signature_cases() {
+        let fixture = Fixture::new(&[]);
+        fixture.pair();
+        let mut request = fixture.request(&payload);
+        request.file_name = format!("a.{extension}");
+        request.mime_type = mime.into();
+        let receipt = upload_guarded(&fixture, &request, &payload);
+        assert_eq!(receipt.relative_path, format!("Test/a.{extension}"));
+    }
+}
+
+#[test]
+fn receipts_use_safe_file_and_album_names() {
+    let fixture = Fixture::new(&[]);
+    fixture.pair();
+    let payload = media::jpeg_payload(128);
+    let mut request = fixture.request(&payload);
+    request.file_name = "..\\..\\Windows\\CON. .JPG. ".into();
+    request.album.name = "../a\u{328}e\u{328}\u{202e}<>".into();
+    let receipt = upload_guarded(&fixture, &request, &payload);
+    assert_eq!(receipt.relative_path, "ąę__/CON_.JPG");
+    let rename: RenameAlbumResponse = fixture
+        .client()
+        .json(
+            "POST",
+            &format!("/v1/albums/{}/rename", request.album.album_id),
+            &RenameAlbumRequest {
+                new_name: "..\\NUL. ".into(),
+            },
+            200,
+        )
+        .unwrap();
+    assert_eq!(
+        rename,
+        RenameAlbumResponse::Renamed {
+            relative_folder: "NUL_".into()
+        }
+    );
+}
+
+#[test]
+fn dedup_and_local_copy_cannot_bypass_content_type() {
+    for same_album in [false, true] {
+        let fixture = Fixture::new(&[]);
+        fixture.pair();
+        let payload = media::jpeg_payload(128);
+        let first = fixture.request(&payload);
+        upload_guarded(&fixture, &first, &payload);
+        let mut second = fixture.request(&payload);
+        if same_album {
+            second.album = first.album.clone();
+        }
+        second.file_name = "disguised.png".into();
+        second.mime_type = "image/png".into();
+        fixture.open(&second);
+        expect_error(
+            fixture
+                .client()
+                .raw(
+                    "POST",
+                    "/v1/files",
+                    JSON_CONTENT_TYPE,
+                    &serde_json::to_vec(&second).unwrap(),
+                )
+                .unwrap(),
+            ErrorCode::F3,
+        );
+    }
+}
+
+#[test]
+fn incomplete_signature_has_no_receipt_and_failure_is_permanent() {
+    let fixture = Fixture::new(&[]);
+    fixture.pair();
+    let payload = &guard_media::signature_cases()[0].2[..2];
+    let request = fixture.declare(payload);
+    let path = format!("/v1/files/{}/content?offset=0", request.file_id);
+    assert_eq!(
+        fixture
+            .client()
+            .raw("PUT", &path, FILE_CONTENT_TYPE, payload)
+            .unwrap()
+            .0,
+        200
+    );
+    let commit = format!("/v1/files/{}/commit", request.file_id);
+    for _ in 0..2 {
+        expect_error(
+            fixture
+                .client()
+                .raw("POST", &commit, JSON_CONTENT_TYPE, b"")
+                .unwrap(),
+            ErrorCode::F3,
+        );
+    }
+    expect_error(
+        fixture
+            .client()
+            .raw("PUT", &path, FILE_CONTENT_TYPE, payload)
+            .unwrap(),
+        ErrorCode::F3,
+    );
+    assert_eq!(fixture.query(&request.sha256)["items"][0]["known"], false);
+    let result: FinishBatchResponse = fixture
+        .client()
+        .json(
+            "POST",
+            &format!("/v1/batches/{}/finish", request.batch_id),
+            &(),
+            200,
+        )
+        .unwrap();
+    assert_eq!(result.received, 0);
+    assert_eq!(result.failed[0].code, ErrorCode::F3);
+}
+
 #[test]
 fn receiving_disabled_during_transfer() {
     let fixture = Fixture::new(&[]);
@@ -180,7 +325,6 @@ fn mismatched_hash() {
 }
 
 #[test]
-#[ignore = "R1/R2: connect file_guard Storage; reject executable declarations and disguised JPEG signatures"]
 fn rejected_type_including_renamed_executable() {
     for disguised in [false, true] {
         let fixture = Fixture::new(&[]);

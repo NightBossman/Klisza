@@ -20,7 +20,7 @@ Osobny krok „Protocol conformance and mock server” w CI wykonuje wszystkie t
 | wznowienie po przerwaniu | resume_after_interruption | Przechodzi |
 | wznowienie po restarcie Ciemni | resume_after_ciemnia_restart | Oczekuje na R2/R3 |
 | niezgodny skrót | mismatched_hash | Przechodzi |
-| odrzucony typ (także `.exe` przemianowany na `.jpg`) | rejected_type_including_renamed_executable | Oczekuje na R1/R2 |
+| odrzucony typ (także `.exe` przemianowany na `.jpg`) | rejected_type_including_renamed_executable | Przechodzi (strażnik R1) |
 | plik za duży | oversized_file | Przechodzi |
 | brak miejsca | insufficient_space | Przechodzi |
 | deduplikacja w tym samym folderze | deduplication_in_same_folder | Przechodzi |
@@ -39,10 +39,10 @@ Dwie dodatkowe regresje PR-TRANSFER-6 sprawdzają, że ponowne włączenie odbie
 
 ## Oczekujące testy i odbiór w R3
 
-Dwa oczekujące testy zawierają pełne asercje i atrybut ignore z przyczyną. Nie są pustymi zastępczymi testami. Plan P5 dopuszcza to wyłącznie do wdrożenia pełnego magazynu. Deduplikacja, kopia i zmiana nazwy przechodzą teraz na magazynie symulowanym; poprawność operacji na dysku także trzeba sprawdzić po podłączeniu Storage z R.
+Jeden oczekujący test restartu zawiera pełne asercje i atrybut ignore z przyczyną. Plan P5 dopuszcza to wyłącznie do wdrożenia pełnego magazynu. Deduplikacja, kopia i zmiana nazwy przechodzą teraz na magazynie symulowanym; poprawność operacji na dysku także trzeba sprawdzić po podłączeniu Storage z R.
 
-W R1/R2 należy podłączyć strażnik typów do Storage używanego przez Fixture. Test odrzucenia sprawdza deklarację .exe oraz pierwsze 64 bajty pliku MZ udającego JPEG; dane pochodzą z tools/demo-media/fixtures/executable_payload.rs i nie są działającym programem. Ładunki JPEG w protocol_payload.rs są syntetycznymi bajtami transportu z sygnaturą, a nie zdjęciami do wizualnego odbioru.
+R1 podłączył strażnik rozszerzenia/MIME do serwera oraz przyrostowy strażnik sygnatury do MemoryStorage używanego przez Fixture. Test odrzucenia sprawdza deklarację .exe oraz pierwsze 64 bajty pliku MZ udającego JPEG; dane pochodzą z tools/demo-media/fixtures/executable_payload.rs i nie są działającym programem. Ładunki JPEG w protocol_payload.rs są syntetycznymi bajtami transportu z sygnaturą, a nie zdjęciami do wizualnego odbioru. Dodatkowe regresje sprawdzają oczyszczone ścieżki, wszystkie typy przez HTTPS i brak obejścia sygnatury przez deduplikację lub kopię.
 
 W R2/R3 należy zastąpić magazyn MemoryStorage pełnym Storage w inicjalizacji i restarcie Fixture. Restart ma zachować metadane paczki i pliku, dokładny prefiks .part, odtworzony skrót i tożsamość serwera. Samo ponowne przesłanie pliku od początku nie spełnia testu.
 
-Po podłączeniu pełnego magazynu trzeba usunąć oba atrybuty ignore, zmienić stany w tabeli i uruchomić cały zestaw bez pominięć. Warunek odbioru R3 wymaga wszystkich 14 scenariuszy PR-TEST-3 przeciw rzeczywistemu rdzeniowi i pełnemu Storage.
+Po podłączeniu pełnego magazynu trzeba usunąć ostatni atrybut ignore, zmienić stan w tabeli i uruchomić cały zestaw bez pominięć. Warunek odbioru R3 wymaga wszystkich 14 scenariuszy PR-TEST-3 przeciw rzeczywistemu rdzeniowi i pełnemu Storage.

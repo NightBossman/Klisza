@@ -13,7 +13,7 @@ fn paths_reserved_empty_and_trailing_names_are_safe() {
         ("COM1.jpg", "COM1_.jpg"),
         ("lpt9.jpg", "lpt9_.jpg"),
         ("COM10.jpg", "COM10.jpg"),
-        ("CON.backup.jpg", "CON.backup_.jpg"),
+        ("CON.backup.jpg", "CON_.backup.jpg"),
         (".jpg", "plik.jpg"),
         ("photo. .jpg", "photo.jpg"),
         ("photo.jpg. ", "photo.jpg"),
@@ -62,6 +62,7 @@ fn file_and_album_limits_preserve_extensions_and_utf16_boundaries() {
         100
     );
     assert_eq!(sanitize_album_name("../CON. "), "CON_");
+    assert_eq!(sanitize_album_name("CON.album"), "CON_.album");
     assert_eq!(sanitize_album_name("..\\ąęłńóśźż"), "ąęłńóśźż");
     assert_eq!(sanitize_album_name("... "), "plik");
     assert_eq!(

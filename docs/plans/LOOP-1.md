@@ -189,6 +189,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 - [ ] Uruchomienie `ciemnia.exe` z folderu Pobrane: ikona w zasobniku i powiadomienie powitalne.
 - [ ] Okno zapory Windows: zezwól w sieciach prywatnych.
 - [ ] Menu ma wszystkie pozycje z CI-ZASOBNIK-4, a zmiana folderu zapisu działa.
+- [ ] „Otwórz folder odebranych” otwiera tylko folder w Eksploratorze; Ciemnia nie otwiera ani nie uruchamia odebranych plików (CI-STRAZ-5).
 - [ ] Przełączenie motywu Windows zmienia wariant ikony.
 - [ ] Restart Eksploratora w Menedżerze zadań: ikona wraca.
 - [ ] Ponowne uruchomienie pliku pokazuje dymek „Ciemnia już działa”.

@@ -372,6 +372,17 @@ async fn dispatch(
             if state.borrow().uploads.contains(&request.file_id) {
                 return Err(ErrorCode::X1.into());
             }
+            let guard = crate::file_guard::FileGuard::new(&request.file_name, &request.mime_type);
+            if crate::file_guard::FileGuard::has_multiple_extensions(&request.file_name) {
+                state
+                    .borrow()
+                    .events
+                    .emit(ServerEvent::FileNameWithMultipleExtensions {
+                        file_id: request.file_id.clone(),
+                        rejected: guard.is_err(),
+                    });
+            }
+            guard?;
             let response = state.borrow_mut().storage.declare_file(request)?;
             Ok(json(200, &response))
         }

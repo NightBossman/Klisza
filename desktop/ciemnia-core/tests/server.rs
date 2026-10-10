@@ -17,6 +17,54 @@ use std::{
 };
 
 #[test]
+fn file_metadata_is_guarded_before_storage_and_double_extensions_have_separate_events() {
+    for (name, mime, expected, rejected) in [
+        ("a.jpg.exe", "image/jpeg", 415, true),
+        ("foto.exe.jpg", "image/jpeg", 200, false),
+        ("a.jpg", "image/png", 415, true),
+    ] {
+        let fixture = Fixture::new();
+        let (address, token) = fixture.pair();
+        let mut request = declaration();
+        request["fileName"] = json!(name);
+        request["mimeType"] = json!(mime);
+        let (status, response) =
+            fixture
+                .client(address)
+                .request("POST", "/v1/files", &token, Some(request));
+        assert_eq!(status, expected);
+        if rejected {
+            assert_eq!(response["error"]["code"], "E-F3");
+        }
+        let called = fixture
+            .storage
+            .0
+            .lock()
+            .unwrap()
+            .calls
+            .iter()
+            .any(|call| call.starts_with("declare"));
+        assert_eq!(called, !rejected);
+        let events: Vec<_> = fixture
+            .events
+            .try_iter()
+            .filter(|event| matches!(event, ServerEvent::FileNameWithMultipleExtensions { .. }))
+            .collect();
+        if name.matches('.').count() > 1 {
+            assert_eq!(
+                events,
+                vec![ServerEvent::FileNameWithMultipleExtensions {
+                    file_id: FILE.into(),
+                    rejected
+                }]
+            );
+        } else {
+            assert!(events.is_empty());
+        }
+    }
+}
+
+#[test]
 fn tls13_keep_alive_hello_pairing_status_and_ping() {
     let fixture = Fixture::new();
     assert!(fixture.server.snapshot().unwrap().address.is_none());

@@ -11,6 +11,7 @@ pub enum ServerEvent {
     DeviceForgotten,
     Failed,
     CommandCompleted,
+    FileNameWithMultipleExtensions { file_id: String, rejected: bool },
 }
 
 pub trait EventSink: Send + Sync {

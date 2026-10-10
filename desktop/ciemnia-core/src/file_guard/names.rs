@@ -23,9 +23,12 @@ fn reserved(stem: &str) -> bool {
 
 fn safe_stem(stem: &str, budget: usize) -> String {
     let stem = stem.trim_end_matches(['.', ' ']);
-    let suffix = if reserved(stem) { "_" } else { "" };
-    let mut remaining = budget - suffix.len();
-    let mut result: String = stem
+    let mut adjusted = stem.to_owned();
+    if reserved(stem) {
+        adjusted.insert(stem.find('.').unwrap_or(stem.len()), '_');
+    }
+    let mut remaining = budget;
+    let mut result: String = adjusted
         .chars()
         .take_while(|c| {
             if c.len_utf16() > remaining {
@@ -36,15 +39,14 @@ fn safe_stem(stem: &str, budget: usize) -> String {
         })
         .collect();
     result = result.trim_end_matches(['.', ' ']).to_owned();
-    result.push_str(suffix);
     if result.is_empty() {
         result = "plik".chars().take(budget).collect();
     }
-    if suffix.is_empty() && reserved(&result) {
+    if reserved(&result) {
         if result.encode_utf16().count() == budget {
             result.pop();
         }
-        result.push('_');
+        result.insert(result.find('.').unwrap_or(result.len()), '_');
     }
     result
 }

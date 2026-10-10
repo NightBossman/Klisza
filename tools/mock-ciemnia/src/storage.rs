@@ -1,4 +1,5 @@
 use crate::MEMORY_LIMIT;
+use ciemnia_core::file_guard::{FileGuard, SignatureGuard, sanitize_album_name};
 use ciemnia_core::{protocol::*, server::*};
 use ring::digest::{Context, SHA256};
 use std::collections::HashMap;
@@ -10,6 +11,8 @@ const MAX_BATCHES: usize = 256;
 
 struct File {
     request: DeclareFileRequest,
+    guard: FileGuard,
+    signature: SignatureGuard,
     bytes: Vec<u8>,
     hash: Context,
     receipt: Option<Receipt>,
@@ -54,7 +57,10 @@ impl MemoryStorage {
     }
     fn receipt(&self, request: &DeclareFileRequest, via: ReceiptVia) -> Receipt {
         let folder = &self.albums[&request.album.album_id];
-        let mut name = request.file_name.clone();
+        let safe_name = FileGuard::new(&request.file_name, &request.mime_type)
+            .unwrap()
+            .file_name;
+        let mut name = safe_name.clone();
         let mut number = 1;
         while self.files.values().any(|f| {
             f.receipt
@@ -62,7 +68,7 @@ impl MemoryStorage {
                 .is_some_and(|r| r.relative_path == format!("{folder}/{name}"))
         }) {
             number += 1;
-            let path = std::path::Path::new(&request.file_name);
+            let path = std::path::Path::new(&safe_name);
             let stem = path.file_stem().unwrap().to_string_lossy();
             let extension = path
                 .extension()
@@ -89,17 +95,6 @@ impl MemoryStorage {
             via,
         }
     }
-}
-
-fn component(name: &str) -> bool {
-    !name.is_empty()
-        && name.chars().count() <= 255
-        && name != "."
-        && name != ".."
-        && !name.ends_with([' ', '.'])
-        && !name
-            .chars()
-            .any(|c| c.is_control() || "<>:\"/\\|?*".contains(c))
 }
 
 impl Storage for MemoryStorage {
@@ -156,10 +151,9 @@ impl Storage for MemoryStorage {
         Ok(result)
     }
     fn declare_file(&mut self, request: DeclareFileRequest) -> StorageResult<DeclareFileResponse> {
-        if !self.batches.contains_key(&request.batch_id)
-            || !component(&request.file_name)
-            || !component(&request.album.name)
-        {
+        let guard = FileGuard::new(&request.file_name, &request.mime_type)?;
+        let album_name = sanitize_album_name(&request.album.name);
+        if !self.batches.contains_key(&request.batch_id) {
             return Err(ErrorCode::X1.into());
         }
         if let Some(file) = self.files.get(&request.file_id) {
@@ -177,6 +171,13 @@ impl Storage for MemoryStorage {
         }
         if self.files.len() == MAX_FILES {
             return Err(ErrorCode::X1.into());
+        }
+        if self.files.values().any(|file| {
+            file.request.sha256 == request.sha256
+                && file.receipt.is_some()
+                && (file.guard.file_type != guard.file_type || file.request.size != request.size)
+        }) {
+            return Err(ErrorCode::F3.into());
         }
         let dedup = self
             .files
@@ -215,11 +216,11 @@ impl Storage for MemoryStorage {
             return Err(ErrorCode::C2.into());
         }
         if !self.albums.contains_key(&request.album.album_id) {
-            if self.albums.values().any(|name| name == &request.album.name) {
+            if self.albums.values().any(|name| name == &album_name) {
                 return Err(ErrorCode::C5.into());
             }
             self.albums
-                .insert(request.album.album_id.clone(), request.album.name.clone());
+                .insert(request.album.album_id.clone(), album_name);
         }
         let copy = if dedup.is_none() {
             source_id.map(|id| self.files[&id].bytes.clone())
@@ -252,6 +253,8 @@ impl Storage for MemoryStorage {
             request.file_id.clone(),
             File {
                 request,
+                signature: guard.signature_guard(),
+                guard,
                 bytes,
                 hash,
                 receipt,
@@ -262,6 +265,9 @@ impl Storage for MemoryStorage {
     }
     fn begin_chunk(&mut self, file_id: &str, offset: u64) -> StorageResult<()> {
         let file = self.files.get(file_id).ok_or(ErrorCode::X1)?;
+        if file.failure == Some(ErrorCode::F3) {
+            return Err(ErrorCode::F3.into());
+        }
         if file.receipt.is_some() {
             return Err(ErrorCode::X1.into());
         }
@@ -273,6 +279,9 @@ impl Storage for MemoryStorage {
     }
     fn write_chunk(&mut self, file_id: &str, bytes: &[u8]) -> StorageResult<u64> {
         let file = self.files.get_mut(file_id).ok_or(ErrorCode::X1)?;
+        if file.failure == Some(ErrorCode::F3) {
+            return Err(ErrorCode::F3.into());
+        }
         if file.receipt.is_some() {
             return Err(ErrorCode::X1.into());
         }
@@ -282,12 +291,20 @@ impl Storage for MemoryStorage {
         file.bytes
             .try_reserve_exact(bytes.len())
             .map_err(|_| ErrorCode::C6)?;
+        if let Err(code) = file.signature.push(bytes) {
+            file.failure = Some(code);
+            file.bytes.clear();
+            return Err(code.into());
+        }
         file.hash.update(bytes);
         file.bytes.extend_from_slice(bytes);
         Ok(file.bytes.len() as u64)
     }
     fn commit_file(&mut self, file_id: &str) -> StorageResult<CommitFileResponse> {
         let file = self.files.get(file_id).ok_or(ErrorCode::X1)?;
+        if file.failure == Some(ErrorCode::F3) {
+            return Err(ErrorCode::F3.into());
+        }
         if let Some(receipt) = &file.receipt {
             return Ok(CommitFileResponse {
                 receipt: receipt.clone(),
@@ -307,6 +324,12 @@ impl Storage for MemoryStorage {
         {
             self.files.get_mut(file_id).unwrap().failure = Some(ErrorCode::F2);
             return Err(ErrorCode::F2.into());
+        }
+        if let Err(code) = file.signature.finish() {
+            let file = self.files.get_mut(file_id).unwrap();
+            file.failure = Some(code);
+            file.bytes.clear();
+            return Err(code.into());
         }
         let receipt = self.receipt(&file.request, ReceiptVia::Upload);
         self.files.get_mut(file_id).unwrap().receipt = Some(receipt.clone());
@@ -354,13 +377,11 @@ impl Storage for MemoryStorage {
         if !self.albums.contains_key(album_id) {
             return Ok(RenameAlbumResponse::NotMapped);
         }
-        if !component(&request.new_name) {
-            return Err(ErrorCode::C5.into());
-        }
+        let new_name = sanitize_album_name(&request.new_name);
         if self
             .albums
             .iter()
-            .any(|(id, name)| id != album_id && name == &request.new_name)
+            .any(|(id, name)| id != album_id && name == &new_name)
         {
             return Err(ErrorCode::C5.into());
         }
@@ -371,13 +392,12 @@ impl Storage for MemoryStorage {
         {
             if let Some(receipt) = &mut file.receipt {
                 let (_, name) = receipt.relative_path.split_once('/').unwrap();
-                receipt.relative_path = format!("{}/{name}", request.new_name);
+                receipt.relative_path = format!("{new_name}/{name}");
             }
         }
-        self.albums
-            .insert(album_id.into(), request.new_name.clone());
+        self.albums.insert(album_id.into(), new_name.clone());
         Ok(RenameAlbumResponse::Renamed {
-            relative_folder: request.new_name,
+            relative_folder: new_name,
         })
     }
 }
