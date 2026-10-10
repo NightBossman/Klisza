@@ -1,6 +1,6 @@
 use super::{app, cli, client, state, transfer};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-use ciemnia_core::{protocol::*, server::*};
+use ciemnia_core::{protocol::*, server::*, storage::*};
 use mock_ciemnia::{MockServer, cli::Options};
 use rustls::{ClientConfig, ClientConnection, RootCertStore, StreamOwned, pki_types::*};
 use serde_json::Value;
@@ -16,11 +16,81 @@ use std::{
     time::{Duration, Instant},
 };
 
-#[path = "../../../demo-media/fixtures/protocol_payload.rs"]
-pub mod media;
+pub use storage_support::media;
 
 #[path = "../../../demo-media/fixtures/executable_payload.rs"]
 pub mod executable;
+
+#[allow(dead_code)]
+#[path = "../../../../desktop/ciemnia-core/tests/storage_support/mod.rs"]
+mod storage_support;
+
+struct FixtureDisk {
+    root: PathBuf,
+    free_bytes: u64,
+}
+
+fn used_bytes(path: &std::path::Path) -> std::io::Result<u64> {
+    let mut used = 0;
+    for entry in fs::read_dir(path)? {
+        let entry = entry?;
+        if entry.file_type()?.is_dir() {
+            used += used_bytes(&entry.path())?;
+        } else if entry
+            .path()
+            .extension()
+            .is_none_or(|extension| extension != "json")
+        {
+            used += entry.metadata()?.len();
+        }
+    }
+    Ok(used)
+}
+
+impl DiskOps for FixtureDisk {
+    fn free_bytes(&self, _: &std::path::Path) -> std::io::Result<u64> {
+        Ok(self.free_bytes.saturating_sub(used_bytes(&self.root)?))
+    }
+    fn hide_directory(&self, path: &std::path::Path) -> std::io::Result<()> {
+        storage_support::TestDisk::default().hide_directory(path)
+    }
+    fn move_file(
+        &self,
+        source: &std::path::Path,
+        target: &std::path::Path,
+        replace: bool,
+    ) -> std::io::Result<()> {
+        storage_support::TestDisk::default().move_file(source, target, replace)
+    }
+    fn copy_file(&self, source: &std::path::Path, target: &std::path::Path) -> std::io::Result<()> {
+        storage_support::TestDisk::default().copy_file(source, target)
+    }
+    fn hard_link(&self, source: &std::path::Path, target: &std::path::Path) -> std::io::Result<()> {
+        storage_support::TestDisk::default().hard_link(source, target)
+    }
+    fn set_times(&self, path: &std::path::Path, ms: i64) -> std::io::Result<()> {
+        storage_support::TestDisk::default().set_times(path, ms)
+    }
+}
+
+fn start(options: Options) -> MockServer {
+    let root = options.directory.join("received");
+    fs::create_dir_all(&root).unwrap();
+    let disk = DiskStorage::open(
+        &root,
+        &options.directory.join("storage"),
+        Box::new(FixtureDisk {
+            root: root.clone(),
+            free_bytes: options.free_bytes,
+        }),
+        Arc::new(storage_support::Events::default()),
+        SubfolderLayout::ByAlbum,
+        DuplicateStrategy::Copy,
+        mock_ciemnia::MEMORY_LIMIT,
+    )
+    .unwrap();
+    MockServer::start_with_storage(options, Box::new(disk)).unwrap()
+}
 
 static NEXT: AtomicU64 = AtomicU64::new(0);
 
@@ -46,7 +116,7 @@ impl Fixture {
         values.extend(args.iter().map(|arg| arg.to_string()));
         let options = mock_ciemnia::cli::parse(values).unwrap().unwrap();
         Self {
-            mock: Some(MockServer::start(options).unwrap()),
+            mock: Some(start(options)),
             directory,
         }
     }
@@ -167,7 +237,7 @@ impl Fixture {
             ..Default::default()
         };
         options(&mut config);
-        self.mock = Some(MockServer::start(config).unwrap());
+        self.mock = Some(start(config));
         self.refresh_address();
     }
     pub fn refresh_address(&self) {

@@ -206,6 +206,16 @@ fn full_batch_upload() {
             fixture.query(&file.request.sha256)["items"][0]["present"],
             true
         );
+        assert_eq!(
+            std::fs::read(
+                fixture
+                    .directory
+                    .join("received")
+                    .join(&receipt.relative_path)
+            )
+            .unwrap(),
+            std::fs::read(&file.path).unwrap()
+        );
     }
 }
 
@@ -253,7 +263,6 @@ fn resume_after_interruption() {
 }
 
 #[test]
-#[ignore = "R2/R3: connect durable Storage to the fixture; .part metadata and hash must survive restart"]
 fn resume_after_ciemnia_restart() {
     let mut fixture = Fixture::new(&["--drop-after", "73"]);
     fixture.pair();

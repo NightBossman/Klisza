@@ -1,6 +1,6 @@
 # Testy zgodności protokołu
 
-Wymaganie PR-TEST-3, etap P5; kontrakt pozostaje w [PROTOCOL.md](PROTOCOL.md), wersja protokołu 1. Zestaw używa parsera i operacji mock-phone oraz serwera mock-ciemnia, przez rzeczywisty HTTP/1.1 i TLS 1.3. Testy działają na losowych portach pętli zwrotnej i w osobnych katalogach tymczasowych; nie korzystają z telefonu ani instalacji właściciela. Testy procesów CLI pozostają w zestawach e2e obu narzędzi.
+Wymaganie PR-TEST-3, etapy P5 i R3; kontrakt pozostaje w [PROTOCOL.md](PROTOCOL.md), wersja protokołu 1. Zestaw używa parsera i operacji mock-phone oraz serwera mock-ciemnia z rzeczywistym DiskStorage, przez HTTP/1.1 i TLS 1.3. Testy działają na losowych portach pętli zwrotnej i w osobnych katalogach tymczasowych; nie korzystają z telefonu ani instalacji właściciela. Testy procesów CLI pozostają w zestawach e2e obu narzędzi.
 
 ## Uruchomienie
 
@@ -18,7 +18,7 @@ Osobny krok „Protocol conformance and mock server” w CI wykonuje wszystkie t
 |---|---|---|
 | pełna wysyłka paczki | full_batch_upload | Przechodzi |
 | wznowienie po przerwaniu | resume_after_interruption | Przechodzi |
-| wznowienie po restarcie Ciemni | resume_after_ciemnia_restart | Oczekuje na R2/R3 |
+| wznowienie po restarcie Ciemni | resume_after_ciemnia_restart | Przechodzi (DiskStorage R3) |
 | niezgodny skrót | mismatched_hash | Przechodzi |
 | odrzucony typ (także `.exe` przemianowany na `.jpg`) | rejected_type_including_renamed_executable | Przechodzi (strażnik R1) |
 | plik za duży | oversized_file | Przechodzi |
@@ -37,12 +37,12 @@ Wygasanie działa przez skrócenie czasu ważności parowania do zera, wyłączn
 
 Dwie dodatkowe regresje PR-TRANSFER-6 sprawdzają, że ponowne włączenie odbierania nie przywraca starej wysyłki oraz że oczekujący throughput dostaje E-C1. Zatrzymanie nie wymaga kolejnych bajtów od klienta; port zamyka się, a odpowiedź na aktywną wysyłkę przychodzi przed upływem 2 sekund. Przebudzanie używa sygnału, bez okresowego odpytywania serwera.
 
-## Oczekujące testy i odbiór w R3
+## Odbiór R3
 
-Jeden oczekujący test restartu zawiera pełne asercje i atrybut ignore z przyczyną. Plan P5 dopuszcza to wyłącznie do wdrożenia pełnego magazynu. Deduplikacja, kopia i zmiana nazwy przechodzą teraz na magazynie symulowanym; poprawność operacji na dysku także trzeba sprawdzić po podłączeniu Storage z R.
+Wszystkie 21 testów zestawu przechodzą bez pominięć, w tym wszystkie 14 scenariuszy PR-TEST-3. Wspólna Fixture otwiera DiskStorage również po restarcie, z trwałą tożsamością TLS i tokenem urządzenia. Pełna paczka sprawdza bajty opublikowanych plików; wznowienie wymaga dokładnie 73 bajtów zachowanego prefiksu. Query i rename działają na dzienniku i rzeczywistych folderach.
 
 R1 podłączył strażnik rozszerzenia/MIME do serwera oraz przyrostowy strażnik sygnatury do MemoryStorage używanego przez Fixture. Test odrzucenia sprawdza deklarację .exe oraz pierwsze 64 bajty pliku MZ udającego JPEG; dane pochodzą z tools/demo-media/fixtures/executable_payload.rs i nie są działającym programem. Ładunki JPEG w protocol_payload.rs są syntetycznymi bajtami transportu z sygnaturą, a nie zdjęciami do wizualnego odbioru. Dodatkowe regresje sprawdzają oczyszczone ścieżki, wszystkie typy przez HTTPS i brak obejścia sygnatury przez deduplikację lub kopię.
 
-R2 dodał DiskStorage i osobny zestaw tools/mock-ciemnia/tests/disk_transfer.rs: mock-phone wznawia przez HTTPS po restarcie od 73 bajtów, zachowuje tożsamość i metadane, następnie sprawdza rzeczywiste kopie i deduplikację. Mapa operacji na dysku jest w [TESTY-ZAPISU.md](TESTY-ZAPISU.md). W R3 należy zastąpić MemoryStorage pełnym magazynem w inicjalizacji i restarcie wspólnej Fixture wraz z query/presence oraz rename. Samo ponowne przesłanie pliku od początku nie spełnia testu.
+R2 dodał DiskStorage i osobny zestaw tools/mock-ciemnia/tests/disk_transfer.rs: mock-phone wznawia przez HTTPS po restarcie od 73 bajtów, zachowuje tożsamość i metadane, następnie sprawdza rzeczywiste kopie i deduplikację. Mapa operacji na dysku jest w [TESTY-ZAPISU.md](TESTY-ZAPISU.md), a mapa indeksu, obecności i zmiany nazwy w [TESTY-ODBIOROW.md](TESTY-ODBIOROW.md).
 
-Po podłączeniu pełnego magazynu trzeba usunąć ostatni atrybut ignore, zmienić stan w tabeli i uruchomić cały zestaw bez pominięć. Warunek odbioru R3 wymaga wszystkich 14 scenariuszy PR-TEST-3 przeciw rzeczywistemu rdzeniowi i pełnemu Storage.
+Testowy adapter DiskOps wykonuje rzeczywisty zapis, kopiowanie, przenoszenie i ustawianie dat; symuluje wyłącznie pojemność dysku, aby sprawdzić granicę zapasu 1 GiB. Adapter Windows ma osobne testy MoveFileExW, odmowy nadpisania i zmiany wielkości liter. Zwykłe CLI mock-ciemnia zachowuje symulowany magazyn P4; API start_with_storage pozwala zestawowi zgodności podłączyć pełny magazyn, bez nowego przełącznika i zmiany kontraktu. Błąd skrótu jest zapamiętany w metadanych dla podsumowania paczki, także po restarcie, i nie blokuje ponownej poprawnej wysyłki.

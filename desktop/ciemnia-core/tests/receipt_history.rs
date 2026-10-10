@@ -285,7 +285,12 @@ impl DiskOps for FailingDisk {
 
 #[test]
 fn interrupted_rename_recovers_every_persistence_boundary() {
-    for target in ["Nowy", "receipts.jsonl", "albums.json"] {
+    for target in [
+        "Nowy",
+        "receipts.jsonl",
+        "albums.json",
+        "00000000-0000-4000-8000-000000000002.json",
+    ] {
         for after in [false, true] {
             let dir = Directory::new();
             let bytes = media::jpeg_payload(128);
@@ -306,6 +311,13 @@ fn interrupted_rename_recovers_every_persistence_boundary() {
             )
             .unwrap();
             upload(&mut store, &req, &bytes);
+            let pending_bytes = media::jpeg_payload(129);
+            let mut pending = request(2, &pending_bytes);
+            pending.file_name = "pending.jpg".into();
+            store.declare_file(pending.clone()).unwrap();
+            store
+                .write_chunk(&pending.file_id, &pending_bytes[..73])
+                .unwrap();
             armed.store(true, std::sync::atomic::Ordering::Relaxed);
             assert_eq!(
                 rename(&mut store, &req.album.album_id, "Nowy"),
@@ -327,6 +339,52 @@ fn interrupted_rename_recovers_every_persistence_boundary() {
                 "Nowy/photo.jpg"
             );
             assert!(!dir.0.join("state/album-rename.json").exists());
+            assert_eq!(
+                store.declare_file(pending.clone()).unwrap(),
+                DeclareFileResponse::Upload { offset: 73 }
+            );
+            store
+                .write_chunk(&pending.file_id, &pending_bytes[73..])
+                .unwrap();
+            assert_eq!(
+                store
+                    .commit_file(&pending.file_id)
+                    .unwrap()
+                    .receipt
+                    .relative_path,
+                "Nowy/pending.jpg"
+            );
         }
     }
+}
+
+#[test]
+fn failed_hash_survives_restart_in_batch_summary_and_can_be_retried() {
+    let dir = Directory::new();
+    let correct = media::jpeg_payload(128);
+    let mut wrong = correct.clone();
+    wrong[127] ^= 1;
+    let req = request(1, &correct);
+    let mut store = storage(&dir);
+    store
+        .open_batch(OpenBatchRequest {
+            batch_id: req.batch_id.clone(),
+            item_count: 1,
+            total_bytes: req.size,
+        })
+        .unwrap();
+    store.declare_file(req.clone()).unwrap();
+    store.write_chunk(&req.file_id, &wrong).unwrap();
+    assert_eq!(store.commit_file(&req.file_id), Err(ErrorCode::F2.into()));
+    drop(store);
+    let mut store = storage(&dir);
+    assert_eq!(
+        store.finish_batch(&req.batch_id).unwrap().failed[0].code,
+        ErrorCode::F2
+    );
+    upload(&mut store, &req, &correct);
+    let summary = store.finish_batch(&req.batch_id).unwrap();
+    assert_eq!(summary.received, 1);
+    assert!(summary.failed.is_empty());
+    assert!(query(&mut store, &req.sha256, true).present);
 }

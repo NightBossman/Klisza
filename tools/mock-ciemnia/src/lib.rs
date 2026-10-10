@@ -30,6 +30,16 @@ pub struct MockServer {
 
 impl MockServer {
     pub fn start(options: cli::Options) -> io::Result<Self> {
+        let storage = Box::new(storage::MemoryStorage::new(
+            options.free_bytes,
+            options.wrong_hash,
+        ));
+        Self::start_with_storage(options, storage)
+    }
+    pub fn start_with_storage(
+        options: cli::Options,
+        storage: Box<dyn Storage>,
+    ) -> io::Result<Self> {
         std::fs::create_dir_all(&options.directory)?;
         let server = ServerHandle::spawn(
             ServerConfig {
@@ -43,10 +53,7 @@ impl MockServer {
             Box::new(secrets::LocalSecrets::open(
                 options.directory.join("secrets.json"),
             )?),
-            Box::new(storage::MemoryStorage::new(
-                options.free_bytes,
-                options.wrong_hash,
-            )),
+            storage,
             Arc::new(Events(options.directory.join("pairing.json"))),
         )?;
         let mock = Self { server, options };

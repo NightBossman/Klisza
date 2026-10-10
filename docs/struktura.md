@@ -315,4 +315,10 @@ Parser nie buforuje całego nagłówka ani pliku. ftyp obsługuje marki główne
 
 Deklaracja zapamiętuje folder docelowy; zmiana ustawień nie przenosi rozpoczętych plików. Po restarcie odtwarzamy skrót i strażnika z prefiksu. Zatwierdzenie zapisuje zamiar przed przeniesieniem, wymusza dane na nośniku, rozwiązuje konflikt bez nadpisywania, ustawia daty i utrwala odbiór. Kopie oraz twarde dowiązania korzystają z tej samej ścieżki. Opis kompromisów jest w D-129–D-131, a mapa testów w [TESTY-ZAPISU.md](TESTY-ZAPISU.md).
 
-R2 udostępnia trwały magazyn i testy z mock-phone/HTTPS; zwykły mock-ciemnia nadal celowo symuluje awarie w pamięci. R3 wprowadzi indeks odbiorów, query/presence, rename i podłączy pełny zestaw zgodności. Uruchomienie serwera w aplikacji Windows pozostaje w kolejnych etapach R.
+R2 udostępnia trwały magazyn i testy z mock-phone/HTTPS; zwykły mock-ciemnia nadal celowo symuluje awarie w pamięci. Uruchomienie serwera w aplikacji Windows pozostaje w kolejnych etapach R.
+
+## Odbiory i albumy od R3
+
+DiskStorage trzyma jedynie binarne skróty i pozycje odbiorów w uporządkowanej tablicy; szczegóły odczytuje na żądanie z receipts.jsonl. Query sprawdza istnienie i rozmiar, zachowując historię znikniętych plików. Rename zapisuje album-rename.json, przenosi folder i atomowo przepisuje dziennik, mapę albumów oraz metadane rozpoczętych plików; restart dokańcza zamiar przed obsługą magazynu.
+
+Wspólna Fixture w tools/mock-ciemnia/tests/conformance_support podłącza DiskStorage przez MockServer::start_with_storage. Wszystkie scenariusze PR-TEST-3 działają przez rzeczywisty TLS i zapis dyskowy, także po restarcie, bez pominięć. Decyzje D-132/D-133 i [mapa odbiorów](TESTY-ODBIOROW.md) opisują pamięć, obecność oraz granice awarii. Pełny pomiar zasobów procesu należy do R8 po integracji Windows.

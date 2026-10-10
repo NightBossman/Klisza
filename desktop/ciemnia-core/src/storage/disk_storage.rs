@@ -38,6 +38,8 @@ struct Metadata {
     folder: String,
     publishing: Option<Receipt>,
     failure: Option<ErrorCode>,
+    #[serde(default)]
+    last_error: Option<ErrorCode>,
     #[serde(default = "upload_via")]
     via: ReceiptVia,
 }
@@ -540,7 +542,11 @@ impl Storage for DiskStorage {
         {
             response.failed.push(FailedFile {
                 file_name: file.metadata.request.file_name.clone(),
-                code: file.metadata.failure.unwrap_or(ErrorCode::X1),
+                code: file
+                    .metadata
+                    .failure
+                    .or(file.metadata.last_error)
+                    .unwrap_or(ErrorCode::X1),
             });
         }
         response
@@ -617,6 +623,7 @@ impl Storage for DiskStorage {
                 folder,
                 publishing: None,
                 failure: None,
+                last_error: None,
                 via: ReceiptVia::Upload,
             },
             hash: Context::new(&SHA256),
@@ -739,6 +746,13 @@ impl Storage for DiskStorage {
         }
         let mut file = self.files.remove(file_id).ok_or(ErrorCode::X1)?;
         let result = self.finalize(&mut file);
+        if let Err(StorageError::Protocol(code)) = &result {
+            file.metadata.last_error = Some(*code);
+            if let Err(error) = file.save(self.disk.as_ref()) {
+                self.files.insert(file_id.into(), file);
+                return Err(error);
+            }
+        }
         if result.is_err() {
             self.files.insert(file_id.into(), file);
         }

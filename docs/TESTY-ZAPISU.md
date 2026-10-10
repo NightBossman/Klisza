@@ -30,4 +30,4 @@ cargo test -q --locked -p ciemnia
 cargo test -q --locked -p mock-ciemnia --test disk_transfer
 ```
 
-R3 nadal obejmuje indeks pozycji receipts.jsonl, publiczne query/presence i rename albumu oraz przeniesienie całego zestawu zgodności na DiskStorage. Te metody DiskStorage obecnie jawnie zwracają E-C3. Jeden dotychczasowy scenariusz zgodności pozostaje oczekujący, ponieważ kończy się query/presence; osobny test R2 sprawdza już trwałe wznowienie i pliki na dysku. Uruchomienie rdzenia z zasobnikiem i konfiguracją właściciela nastąpi w dalszych etapach R.
+R3 dodał indeks pozycji receipts.jsonl, publiczne query/presence i rename albumu oraz podłączył cały zestaw zgodności do DiskStorage, bez oczekujących testów. Mapa dodatkowych kontroli jest w [TESTY-ODBIOROW.md](TESTY-ODBIOROW.md). Uruchomienie rdzenia z zasobnikiem i konfiguracją właściciela nastąpi w dalszych etapach R.
