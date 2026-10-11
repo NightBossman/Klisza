@@ -63,6 +63,9 @@ pub struct Runtime {
 }
 
 impl Runtime {
+    pub(crate) fn attach_lifecycle(&mut self, endpoint: Endpoint) {
+        self.lifecycle = Some(endpoint);
+    }
     pub fn new(paths: AppPaths) -> io::Result<Self> {
         Self::with_discovery(paths, Box::new(MdnsDiscovery::default()), None)
     }
@@ -610,7 +613,7 @@ pub fn run() -> io::Result<()> {
         return Ok(());
     };
     let mut runtime = Runtime::new(paths)?;
-    runtime.lifecycle = Some(Endpoint::new(lifecycle::WINDOW_NAME)?);
+    runtime.attach_lifecycle(Endpoint::new(lifecycle::WINDOW_NAME)?);
     drop(startup);
     runtime.debug_pairing_uri = debug_pairing_requested(std::env::args().skip(1));
     runtime.run()

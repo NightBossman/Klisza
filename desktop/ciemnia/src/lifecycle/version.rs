@@ -66,6 +66,13 @@ unsafe extern "system" {
 mod tests {
     use super::*;
     #[test]
+    fn native_resource_matches_current_package_version() {
+        assert_eq!(
+            Version::read(&std::env::current_exe().unwrap()).unwrap(),
+            Version::current()
+        );
+    }
+    #[test]
     fn versions_use_numeric_order_and_reject_non_executables() {
         assert!(Version([0, 10, 0, 0]) > Version([0, 9, 9, 0]));
         assert!(Version([1, 0, 0, 0]) > Version([0, 99, 0, 0]));

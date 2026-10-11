@@ -20,8 +20,9 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R7 · część 1/2: instalacja przy pierwszym uruchomieniu, autostart, jedna instancja i aktualizacja; zachowaj welcome.sent oraz istniejącą tożsamość DPAPI.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- R7 1/2: instalacja, porównanie wersji, publikacja EXE, rollback i Runtime z jedną instancją działają; 11 testów instalacji/Win32 i regresja HTTPS (D-162/D-163).
-- Pozostało sprawdzenie zakończenia procesu i timeoutu między procesami, końcowa walidacja oraz mapa wymagań.
+- R7 1/2: instalacja, wersje, rollback, jedna instancja i Runtime działają; natywny EXE instaluje się i aktualizuje z zachowaniem DPAPI/autostartu (D-162/D-163).
+- Testy między procesami sprawdzają odmowę, timeout i zakończenie procesu; pozostała pełna walidacja i mapa wymagań.
+- Natywny test autostartu wymaga wykonania poza piaskownicą; używa tylko własnego klucza HKCU i katalogów tymczasowych.
 - Zachowaj welcome.sent, dane i tożsamość DPAPI; czekaj na proces, nie tylko zwolnienie muteksu.
 
 ## Zadania właściciela (najwyżej 5)

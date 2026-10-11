@@ -14,6 +14,10 @@ impl Default for Autostart {
     }
 }
 impl Autostart {
+    #[cfg(test)]
+    pub(crate) fn testing(subkey: String) -> Self {
+        Self { subkey }
+    }
     pub fn enabled(&self, executable: &Path) -> io::Result<bool> {
         let key = wide(&self.subkey);
         let name = wide("Ciemnia");

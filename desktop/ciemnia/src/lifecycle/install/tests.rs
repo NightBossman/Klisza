@@ -1,4 +1,6 @@
 use super::*;
+use crate::test_media as media;
+mod native;
 use std::sync::{
     atomic::{AtomicU32, Ordering},
     mpsc,
@@ -249,11 +251,8 @@ fn idle_update_waits_for_instance_and_preserves_real_dpapi_identity_and_data() {
     .unwrap();
     fs::write(fixture.paths.data_root.join("albums.json"), b"demo albums").unwrap();
     fs::create_dir_all(&fixture.paths.pictures_root).unwrap();
-    fs::write(
-        fixture.paths.pictures_root.join("demo.jpg"),
-        b"demo received file",
-    )
-    .unwrap();
+    let media = media::jpeg_payload(128);
+    fs::write(fixture.paths.pictures_root.join("demo.jpg"), &media).unwrap();
     let config = fs::read(fixture.paths.data_root.join("config.toml")).unwrap();
     let mut host = Host {
         stop: Some(Running::new(&fixture.instance)),
@@ -285,7 +284,7 @@ fn idle_update_waits_for_instance_and_preserves_real_dpapi_identity_and_data() {
     );
     assert_eq!(
         fs::read(fixture.paths.pictures_root.join("demo.jpg")).unwrap(),
-        b"demo received file"
+        media
     );
     fixture.no_staging();
 }

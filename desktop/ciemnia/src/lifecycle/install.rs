@@ -29,29 +29,56 @@ trait InstallHost {
     fn stop(&mut self) -> io::Result<bool>;
     fn notice(&mut self, text: &str);
 }
-struct NativeHost;
+struct NativeHost {
+    autostart: Autostart,
+    window_name: String,
+}
+impl Default for NativeHost {
+    fn default() -> Self {
+        Self {
+            autostart: Autostart::default(),
+            window_name: WINDOW_NAME.into(),
+        }
+    }
+}
 impl InstallHost for NativeHost {
     fn version(&mut self, path: &Path) -> io::Result<Version> {
         Version::read(path)
     }
     fn launch(&mut self, path: &Path) -> io::Result<()> {
-        Command::new(path)
+        let mut command = Command::new(path);
+        command
             .args(std::env::args_os().skip(1))
             .creation_flags(0x0800_0000)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()?;
+            .stderr(Stdio::null());
+        #[cfg(test)]
+        if let Some(root) = std::env::var_os("CIEMNIA_INSTALL_TEST_ROOT") {
+            let output = fs::File::create(PathBuf::from(root).join("child-output.log"))?;
+            command.stdout(output.try_clone()?).stderr(output);
+        }
+        command.spawn().map_err(|error| {
+            io::Error::new(
+                error.kind(),
+                format!("Could not launch installed executable: {error}"),
+            )
+        })?;
         Ok(())
     }
     fn autostart(&mut self, path: &Path, enabled: bool) -> io::Result<()> {
-        Autostart::default().set(path, enabled)
+        self.autostart.set(path, enabled).map_err(|error| {
+            io::Error::new(
+                error.kind(),
+                format!("Could not register autostart: {error}"),
+            )
+        })
     }
     fn notify(&mut self) -> io::Result<()> {
-        notify_existing(WINDOW_NAME)
+        notify_existing(&self.window_name)
     }
     fn stop(&mut self) -> io::Result<bool> {
-        request_update(WINDOW_NAME)
+        request_update(&self.window_name)
     }
     fn notice(&mut self, text: &str) {
         platform::message(0, text, 0x40);
@@ -64,7 +91,7 @@ pub fn bootstrap(paths: &AppPaths) -> io::Result<Bootstrap> {
         Version::current(),
         INSTANCE_NAME,
         STARTUP_NAME,
-        &mut NativeHost,
+        &mut NativeHost::default(),
     )
 }
 fn bootstrap_with(
@@ -111,7 +138,9 @@ fn bootstrap_with(
             Ok(Bootstrap::Done)
         }
         _ => {
-            let mut files = InstallFiles::stage(source, &target, installed)?;
+            let mut files = InstallFiles::stage(source, &target, installed).map_err(|error| {
+                io::Error::new(error.kind(), format!("Could not stage executable: {error}"))
+            })?;
             if host.version(&files.staged)? != current {
                 return Err(io::ErrorKind::InvalidData.into());
             }
@@ -126,7 +155,12 @@ fn bootstrap_with(
                     io::Error::other("Instance lock remains occupied after shutdown")
                 })?
             };
-            files.publish()?;
+            files.publish().map_err(|error| {
+                io::Error::new(
+                    error.kind(),
+                    format!("Could not publish executable: {error}"),
+                )
+            })?;
             let mut registered = false;
             let result = if installed {
                 host.launch(&target)

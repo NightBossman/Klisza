@@ -84,9 +84,8 @@ fn request(token: String) -> PairingRequest {
 
 #[test]
 fn https_pairing_batch_receipts_and_preflight_rejections_reach_notification_mailbox() {
+    use crate::test_media as media;
     use ciemnia_core::protocol::*;
-    #[path = "../../../../tools/demo-media/fixtures/protocol_payload.rs"]
-    mod media;
     let mut fixture = Fixture::new();
     let (mut pairing, token) = fixture.open(false);
     let paired: PairingResponse = pairing

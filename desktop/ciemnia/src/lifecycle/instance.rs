@@ -257,6 +257,7 @@ unsafe extern "system" {
 
 #[cfg(test)]
 mod tests {
+    mod processes;
     use super::*;
     #[test]
     fn mutex_excludes_another_thread_and_recovers_after_release_and_abandonment() {
