@@ -21,8 +21,8 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
 - R6 1/2: QR, okno Win32, DPI/Mica/motyw aplikacji, klawiatura, przewijanie przy małym ekranie i licznik terminu serwera (D-150/D-151).
-- Runtime otwiera QR zamiast URI; zamknięcie anuluje sesję, debug URI jest tylko na jawne żądanie w debug. 7 testów parowania i build debug przeszły.
-- Zostało: niezależne dekodowanie renderu, kontrole wyglądu i integracji sesji, release oraz pełne testy i dokumentacja części.
+- 13 testów parowania przeszło: niezależny odczyt pikseli QR w 8 wariantach, rzeczywiste HTTPS, granica 5 prób, potwierdzenie wymiany, anulowanie, DPI, motyw i cyfry tabelaryczne (D-152).
+- Build debug i clippy Ciemni przeszły. Zostało: release, pełne testy Rust, generatory/PE, końcowa dokumentacja części i push.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista A: odbierz prywatne repozytorium na GitHubie, zielone CI i najnowsze wydanie v0.2.0 z klisza.apk oraz ciemnia.exe.

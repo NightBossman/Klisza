@@ -246,3 +246,5 @@ Rdzeń używa toml 1.1.8+spec-1.1.0 jako zależności wykonawczej, przypiętej w
 ## Okno parowania (R6)
 
 qrcodegen 1.8.0, MIT, Copyright © Project Nayuki, [źródło i licencja](https://github.com/nayuki/QR-Code-generator/tree/v1.8.0/rust). Biblioteka koduje QR bez dodatkowych zależności; renderowanie i okno używają systemowego Win32.
+
+Testy korzystają z quircs 0.10.3, MIT, [źródło i licencja](https://docs.rs/crate/quircs/0.10.3/source/LICENSE), oraz num-derive 0.4.2, MIT OR Apache-2.0, [źródło](https://crates.io/crates/num-derive/0.4.2). Pozostałe zależności dekodera oraz klienta mock-phone mają te same wersje i licencje co w powyższych tabelach. Nie trafiają z tego powodu do binarki Ciemni.

@@ -1,4 +1,6 @@
 #[cfg(test)]
+mod render_tests;
+#[cfg(test)]
 mod tests;
 mod win32;
 use super::{PairingQr, countdown, scale, seconds_left};
@@ -9,7 +11,7 @@ use crate::{
 use std::{cell::Cell, io, marker::PhantomData, ptr, rc::Rc, sync::OnceLock, time::Instant};
 use win32::*;
 
-const STYLE: u32 = 0x00c80000;
+const STYLE: u32 = 0x02c80000;
 const TIMER: usize = 1;
 const CANCEL: usize = 2;
 const THEME_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
@@ -292,7 +294,10 @@ impl Context {
         }
     }
     fn theme(&self, window: Handle) {
-        self.dark.set(app_dark(THEME_KEY));
+        self.apply_theme(window, app_dark(THEME_KEY));
+    }
+    fn apply_theme(&self, window: Handle, dark_mode: bool) {
+        self.dark.set(dark_mode);
         let (background, _) = self.colors();
         let brush = unsafe { CreateSolidBrush(background) };
         if !brush.is_null() {
@@ -332,7 +337,7 @@ impl Context {
         let icon = unsafe {
             LoadImageW(
                 GetModuleHandleW(ptr::null()),
-                1usize as *const u16,
+                ptr::without_provenance(1),
                 1,
                 s(32),
                 s(32),
@@ -537,6 +542,25 @@ impl Context {
 }
 
 fn create_font(height: i32, weight: i32) -> io::Result<Object> {
+    let font = named_font(height, weight, "Segoe UI Variable Text")?;
+    let dc = unsafe { GetDC(ptr::null_mut()) };
+    if !dc.is_null() {
+        let mut name = [0u16; 64];
+        let previous = unsafe { SelectObject(dc, font.0) };
+        let length = unsafe { GetTextFaceW(dc, name.len() as i32, name.as_mut_ptr()) };
+        unsafe {
+            SelectObject(dc, previous);
+            ReleaseDC(ptr::null_mut(), dc);
+        }
+        if length > 0
+            && String::from_utf16_lossy(&name[..length as usize]).starts_with("Segoe UI Variable")
+        {
+            return Ok(font);
+        }
+    }
+    named_font(height, weight, "Segoe UI")
+}
+fn named_font(height: i32, weight: i32, face: &str) -> io::Result<Object> {
     let font = unsafe {
         CreateFontW(
             -height,
@@ -552,7 +576,7 @@ fn create_font(height: i32, weight: i32) -> io::Result<Object> {
             0,
             5,
             0,
-            wide("Segoe UI Variable").as_ptr(),
+            wide(face).as_ptr(),
         )
     };
     if font.is_null() {

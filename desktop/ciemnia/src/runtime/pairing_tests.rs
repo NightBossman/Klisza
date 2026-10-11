@@ -1,0 +1,151 @@
+use super::*;
+use crate::client::Client;
+use ciemnia_core::{
+    discovery::NoDiscovery,
+    protocol::{JSON_CONTENT_TYPE, PairingRequest, PairingResponse},
+};
+use std::{
+    net::{Ipv4Addr, SocketAddrV4},
+    time::{Duration, Instant},
+};
+
+struct Fixture {
+    runtime: Option<Runtime>,
+    root: PathBuf,
+}
+impl Fixture {
+    fn new() -> Self {
+        let root = std::env::temp_dir().join(format!(
+            "ciemnia-pairing-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&root).unwrap();
+        let paths = AppPaths {
+            install_root: root.join("install"),
+            data_root: root.join("data"),
+            pictures_root: root.join("pictures"),
+            one_drive_roots: vec![],
+        };
+        let runtime = Runtime::with_discovery(paths, Box::new(NoDiscovery), Some(0)).unwrap();
+        Self {
+            runtime: Some(runtime),
+            root,
+        }
+    }
+    fn runtime(&mut self) -> &mut Runtime {
+        self.runtime.as_mut().unwrap()
+    }
+    fn open(&mut self, confirmed: bool) -> (Client, String) {
+        let runtime = self.runtime();
+        let session = runtime.server().begin_pairing(confirmed).unwrap();
+        let token = session.code.token.clone();
+        let client = Client::connect(
+            SocketAddrV4::new(Ipv4Addr::LOCALHOST, session.address.port()),
+            &runtime.server().qr_fingerprint,
+            "",
+            "",
+        )
+        .unwrap();
+        runtime.open_pairing(session).unwrap();
+        assert!(runtime.pairing_open());
+        (client, token)
+    }
+    fn wait_for(&mut self, expected: bool) {
+        let end = Instant::now() + Duration::from_secs(5);
+        loop {
+            let runtime = self.runtime();
+            runtime.refresh().unwrap();
+            if runtime.pairing_open() == expected && !runtime.busy() {
+                break;
+            }
+            assert!(Instant::now() < end);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+}
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        self.runtime.take();
+        fs::remove_dir_all(&self.root).unwrap();
+    }
+}
+fn request(token: String) -> PairingRequest {
+    PairingRequest {
+        pairing_token: token,
+        device_id: "00000000-0000-4000-8000-000000000001".into(),
+        device_name: "Demo phone".into(),
+        klisza_version: env!("CARGO_PKG_VERSION").into(),
+    }
+}
+
+#[test]
+fn successful_https_pairing_closes_qr_and_replacement_requires_confirmation() {
+    let mut fixture = Fixture::new();
+    let (mut client, token) = fixture.open(false);
+    let _: PairingResponse = client
+        .json("POST", "/v1/pairing", &request(token), 200)
+        .unwrap();
+    fixture.wait_for(false);
+    assert!(fixture.runtime().server().begin_pairing(false).is_err());
+    assert!(!fixture.runtime().pairing_open());
+    let (_client, _token) = fixture.open(true);
+    fixture.runtime().cancel_pairing();
+    fixture.wait_for(false);
+    let state = fixture.runtime().server().snapshot().unwrap();
+    assert!(!state.pairing_open);
+    assert_eq!(state.device_name.as_deref(), Some("Demo phone"));
+}
+
+#[test]
+fn fifth_wrong_https_token_closes_qr_and_listener() {
+    let mut fixture = Fixture::new();
+    let (client, _) = fixture.open(false);
+    drop(client);
+    let snapshot = fixture.runtime().server().snapshot().unwrap();
+    let address = SocketAddrV4::new(Ipv4Addr::LOCALHOST, snapshot.address.unwrap().port());
+    for attempt in 1..=5 {
+        let mut client =
+            Client::connect(address, &fixture.runtime().server().qr_fingerprint, "", "").unwrap();
+        let (status, _) = client.raw("POST", "/v1/pairing", JSON_CONTENT_TYPE,
+            br#"{"pairingToken":"wrong","deviceId":"00000000-0000-4000-8000-000000000001","deviceName":"Demo","kliszaVersion":"0.2.0"}"#).unwrap();
+        assert_eq!(status, 401);
+        fixture.runtime().refresh().unwrap();
+        if attempt < 5 {
+            assert!(fixture.runtime().pairing_open());
+        }
+    }
+    fixture.wait_for(false);
+    let state = fixture.runtime().server().snapshot().unwrap();
+    assert!(!state.pairing_open);
+    assert!(state.address.is_none());
+}
+
+#[test]
+fn cancel_reopen_and_debug_logging_follow_the_window_lifetime() {
+    let mut fixture = Fixture::new();
+    fixture.runtime().action(MenuAction::Pair).unwrap();
+    fixture.wait_for(true);
+    fixture.runtime().action(MenuAction::Pair).unwrap();
+    assert!(!fixture.runtime().busy());
+    fixture.runtime().cancel_pairing();
+    fixture.wait_for(false);
+    assert!(!fixture.runtime().server().snapshot().unwrap().pairing_open);
+    let log = fixture.root.join("data/logs/events.log");
+    assert!(!fs::read_to_string(&log).unwrap().contains("ciemnia://"));
+    fixture.runtime().debug_pairing_uri = true;
+    fixture.runtime().action(MenuAction::Pair).unwrap();
+    fixture.wait_for(true);
+    assert_eq!(
+        fs::read_to_string(log).unwrap().contains("ciemnia://"),
+        cfg!(debug_assertions)
+    );
+    assert!(!debug_pairing_requested(std::iter::empty()));
+    assert_eq!(
+        debug_pairing_requested(["--debug-pairing-uri".into()].into_iter()),
+        cfg!(debug_assertions)
+    );
+}

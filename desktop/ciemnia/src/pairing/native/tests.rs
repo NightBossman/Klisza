@@ -82,3 +82,87 @@ fn tab_keeps_keyboard_access_to_addresses_and_cancel() {
         ..message
     }));
 }
+
+#[test]
+fn application_theme_ignores_opposite_taskbar_theme() {
+    #[link(name = "advapi32")]
+    unsafe extern "system" {
+        fn RegCreateKeyExW(
+            key: Handle,
+            subkey: *const u16,
+            reserved: u32,
+            class: *mut u16,
+            options: u32,
+            access: u32,
+            security: *const std::ffi::c_void,
+            result: *mut Handle,
+            disposition: *mut u32,
+        ) -> i32;
+        fn RegSetValueExW(
+            key: Handle,
+            name: *const u16,
+            reserved: u32,
+            kind: u32,
+            data: *const u8,
+            size: u32,
+        ) -> i32;
+        fn RegCloseKey(key: Handle) -> i32;
+        fn RegDeleteKeyW(key: Handle, subkey: *const u16) -> i32;
+    }
+    struct Key {
+        handle: Handle,
+        path: String,
+    }
+    impl Drop for Key {
+        fn drop(&mut self) {
+            unsafe {
+                RegCloseKey(self.handle);
+                RegDeleteKeyW(
+                    0x80000001u32 as i32 as isize as Handle,
+                    wide(&self.path).as_ptr(),
+                );
+            }
+        }
+    }
+    let path = format!("Software\\CiemniaPairingTest-{}", std::process::id());
+    let mut handle = ptr::null_mut();
+    assert_eq!(
+        unsafe {
+            RegCreateKeyExW(
+                0x80000001u32 as i32 as isize as Handle,
+                wide(&path).as_ptr(),
+                0,
+                ptr::null_mut(),
+                0,
+                0x2001f,
+                ptr::null(),
+                &mut handle,
+                ptr::null_mut(),
+            )
+        },
+        0
+    );
+    let key = Key { handle, path };
+    for (apps, taskbar) in [(0u32, 1u32), (1, 0)] {
+        for (name, value) in [
+            ("AppsUseLightTheme", apps),
+            ("SystemUsesLightTheme", taskbar),
+        ] {
+            assert_eq!(
+                unsafe {
+                    RegSetValueExW(
+                        handle,
+                        wide(name).as_ptr(),
+                        0,
+                        4,
+                        value.to_le_bytes().as_ptr(),
+                        4,
+                    )
+                },
+                0
+            );
+        }
+        assert_eq!(app_dark(&key.path), apps == 0);
+    }
+    assert!(!app_dark(&format!("{}\\Missing", key.path)));
+}

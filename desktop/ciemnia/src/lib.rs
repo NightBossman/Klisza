@@ -21,3 +21,10 @@ pub mod tray;
 mod strings {
     include!(concat!(env!("OUT_DIR"), "/strings.rs"));
 }
+
+#[cfg(all(windows, test))]
+#[allow(dead_code)]
+#[path = "../../../tools/mock-phone/src/lib.rs"]
+mod phone;
+#[cfg(all(windows, test))]
+pub use phone::{Result, app, cli, client, invalid, state, transfer};

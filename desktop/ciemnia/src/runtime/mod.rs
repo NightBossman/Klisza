@@ -1,4 +1,6 @@
 mod events;
+#[cfg(test)]
+mod pairing_tests;
 use crate::{
     app_data::{AppData, AppPaths, StartupNotice},
     discovery::server_config,
@@ -266,9 +268,13 @@ impl Runtime {
                     self.pairing_pending.take();
                     match result {
                         Ok(session) => {
-                            if !updates.pairing_closed
-                                && let Err(error) = self.open_pairing(session)
-                            {
+                            if updates.pairing_closed {
+                                self.action_pending = Some(
+                                    self.server()
+                                        .request_cancel_pairing()
+                                        .map_err(protocol_error)?,
+                                );
+                            } else if let Err(error) = self.open_pairing(session) {
                                 self.action_pending = Some(
                                     self.server()
                                         .request_cancel_pairing()

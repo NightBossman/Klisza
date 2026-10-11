@@ -39,6 +39,8 @@ pub(super) struct ScrollInfo {
 #[link(name = "user32")]
 unsafe extern "system" {
     pub fn GetClientRect(window: Handle, rect: *mut [i32; 4]) -> i32;
+    pub fn GetDC(window: Handle) -> Handle;
+    pub fn ReleaseDC(window: Handle, dc: Handle) -> i32;
     pub fn GetWindowRect(window: Handle, rect: *mut [i32; 4]) -> i32;
     pub fn ShowWindow(window: Handle, command: i32) -> i32;
     pub fn SetForegroundWindow(window: Handle) -> i32;
@@ -110,6 +112,7 @@ unsafe extern "system" {
     pub fn GetStockObject(index: i32) -> Handle;
     pub fn SetTextColor(dc: Handle, color: u32) -> u32;
     pub fn SetBkColor(dc: Handle, color: u32) -> u32;
+    pub fn GetTextFaceW(dc: Handle, count: i32, name: *mut u16) -> i32;
     pub fn CreateFontW(
         height: i32,
         width: i32,
