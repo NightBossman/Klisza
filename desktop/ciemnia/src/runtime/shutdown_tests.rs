@@ -115,6 +115,9 @@ fn run_scenario(session_shutdown: bool) {
         let rebound = TcpListener::bind(address).unwrap();
         drop(rebound);
         runtime.process().unwrap();
+        runtime.exit_with(|_| panic!("Session shutdown must not prompt"));
+        runtime.action(MenuAction::Pair).unwrap();
+        runtime.configure(runtime.config.clone()).unwrap();
     } else {
         runtime.exit_with(|text| {
             assert_eq!(text, "Trwa odbieranie (0/14). Zakończyć?");

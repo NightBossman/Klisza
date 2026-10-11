@@ -80,9 +80,10 @@ impl Events {
 }
 impl EventSink for Events {
     fn emit(&self, event: ServerEvent) {
-        if let Some(log) = &self.log {
-            let _ = log.event(&event);
-        }
+        let log_failed = self
+            .log
+            .as_ref()
+            .is_some_and(|log| log.event(&event).is_err());
         let mut mailbox = self
             .mailbox
             .lock()
@@ -133,6 +134,7 @@ impl EventSink for Events {
             | ServerEvent::NetworkRefreshed
             | ServerEvent::Failed => mailbox.updates.changed = true,
             ServerEvent::CommandCompleted => {}
+            _ if log_failed => mailbox.updates.changed = true,
             _ => return,
         }
         if !mailbox.posted {
@@ -151,6 +153,33 @@ pub(super) fn listener_error(failure: Option<&ListenerFailure>) -> Option<TrayEr
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn log_failure_wakes_ui_even_when_the_request_has_no_display_event() {
+        let root = std::env::temp_dir().join(format!("ciemnia-log-mailbox-{}", std::process::id()));
+        let log = std::sync::Arc::new(EventLog::open(&root).unwrap());
+        std::fs::create_dir(root.join("logs/ciemnia.2.log")).unwrap();
+        let mut failed = false;
+        for _ in 0..400 {
+            if log.record("INFO", &"x".repeat(4000)).is_err() {
+                failed = true;
+                break;
+            }
+        }
+        assert!(failed);
+        let events = Events::with_log(0, log.clone());
+        events.emit(ServerEvent::RequestCompleted {
+            operation: "file",
+            file_id: None,
+            batch_id: None,
+            status: 415,
+            code: Some(ErrorCode::F3),
+        });
+        assert!(events.take().changed);
+        assert!(log.failed());
+        drop(events);
+        drop(log);
+        std::fs::remove_dir_all(root).unwrap();
+    }
     #[test]
     fn pairing_and_batch_messages_survive_progress_bursts_and_use_saved_mode() {
         let events = Events::new(0);

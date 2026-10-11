@@ -178,6 +178,7 @@ fn self_unlink_helper() {
     )
     .unwrap();
     println!("cleanup_pid={}", child.id());
+    drop(child);
 }
 #[link(name = "kernel32")]
 unsafe extern "system" {

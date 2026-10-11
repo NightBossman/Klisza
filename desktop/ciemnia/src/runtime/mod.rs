@@ -26,12 +26,9 @@ use ciemnia_core::{
     server::*,
 };
 use events::{Events, listener_error};
-use std::{
-    fs::{self, OpenOptions},
-    io::{self, Write},
-    path::PathBuf,
-    sync::Arc,
-};
+use std::{fs, io, path::PathBuf, sync::Arc};
+#[cfg(debug_assertions)]
+use std::{fs::OpenOptions, io::Write};
 
 pub struct Runtime {
     log: Arc<EventLog>,
@@ -304,8 +301,12 @@ impl Runtime {
                 }
             };
             self.refresh()?;
+            if !self.running {
+                return Ok(());
+            }
             if let Some(action) = action
                 && let Err(error) = self.action(action)
+                && !self.lifecycle.as_ref().is_some_and(Endpoint::stopping)
             {
                 platform::message(
                     self.tray.window(),
@@ -557,6 +558,10 @@ impl Runtime {
         Ok(())
     }
     pub fn action(&mut self, action: MenuAction) -> io::Result<()> {
+        if self.lifecycle.as_ref().is_some_and(Endpoint::stopping) {
+            self.running = false;
+            return Ok(());
+        }
         let mut config = self.config.clone();
         match action {
             MenuAction::Receiving => config.receiving = !config.receiving,
@@ -569,6 +574,9 @@ impl Runtime {
                 else {
                     return Ok(());
                 };
+                if self.lifecycle.as_ref().is_some_and(Endpoint::stopping) {
+                    return Ok(());
+                }
                 if self.paths.is_onedrive(&root) {
                     platform::message(self.tray.window(), strings::ONEDRIVE_WARNING, 0x40);
                 }

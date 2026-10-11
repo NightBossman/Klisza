@@ -72,7 +72,7 @@ impl EventLog {
                 end -= 1;
             }
             line.truncate(end);
-            line.push_str("…");
+            line.push('…');
         }
         line.push('\n');
         let mut writer = self

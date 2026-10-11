@@ -1,8 +1,10 @@
 # Testy cyklu życia Ciemni
 
-Mapa R7 · części 1/2, decyzje D-162 i D-163. Testy używają katalogów tymczasowych, własnych nazw obiektów Windows i osobnego klucza HKCU Software\CiemniaInstallTest. Nie instalują programu w katalogu właściciela i nie zmieniają jego autostartu. Odbierane media pochodzą z tools/demo-media.
+Mapa R7 · części 1/2 i 2/2, decyzje D-162–D-167. Testy używają katalogów tymczasowych, własnych nazw obiektów Windows i osobnych kluczy HKCU Software\CiemniaInstallTest oraz Software\CiemniaUninstallTest. Nie instalują programu w katalogu właściciela i nie zmieniają jego autostartu. Odbierane media pochodzą z tools/demo-media.
 
 Wynik (2026-10-11): R7 · część 1/2 ukończona. Wszystkie 319 testów Rust przeszło bez błędów i pominięć, w tym 19 testów lifecycle oraz regresja HTTPS. Debug/release Ciemni, fmt/clippy workspace, repo-guard, generatory, 9 kontroli PE i 67 ramek ikon przeszły; EXE ma 2349056 bajtów.
+
+Wynik (2026-10-11): R7 · część 2/2 i cały etap ukończone. Wszystkie 333 testy Rust przeszły bez błędów i pominięć, w tym 26 lifecycle, 3 dziennika i 2 wznowienia HTTPS po zamknięciu. Dodatkowo ponowiono 9 testów runtime po końcowej ochronie akcji UI podczas wylogowania; debug/release Ciemni, fmt/clippy workspace, repo-guard, generatory, 9 kontroli PE i 67 ramek ikon przeszły; EXE ma 2373632 bajty. Pamięć/CPU i wydanie 0.3.0 należą do R8.
 
 | Wymaganie | Pokrycie automatyczne | Odbiór właściciela |
 |---|---|---|
@@ -11,11 +13,18 @@ Wynik (2026-10-11): R7 · część 1/2 ukończona. Wszystkie 319 testów Rust pr
 | CI-ZYCIE-2 — odmowa i termin | Regresja HTTPS zatrzymuje wysyłkę po nagłówkach, oczekuje odmowy i następnie kończy ten sam transfer. Po odbiorze PrepareUpdate atomowo zamyka nasłuch. instance/tests/processes.rs sprawdza między procesami odmowę, timeout bez zakończenia odbiornika oraz oczekiwanie na zakończenie procesu nawet po wcześniejszym zwolnieniu muteksu. Test skraca sam termin; produkcyjny limit wynosi 10 s. | — |
 | CI-ZYCIE-3 — jedna instancja | Natywny muteks wyklucza drugi wątek i drugi proces, przeżywa porzucenie właściciela i zwalnia się po zakończeniu procesu. Ukryte okno odbiera komunikat drugiego uruchomienia; Runtime kolejkuje powiadomienie z strings.xml. Blokada startu pozostaje zajęta do utworzenia okna, bez odpytywania. | Uruchom tę samą wersję ponownie: jeden odbiornik, dymek „Ciemnia już działa”. |
 | CI-ZYCIE-4 — kolejność startu | Runtime otwiera konfigurację i tożsamość przed ManagedStorage. DiskStorage odczytuje indeks dziennika przed mapą albumów, następnie odtwarza magazyn i sprząta stare części; dopiero gotowy magazyn trafia do serwera. Istniejące testy konfiguracji, sekretów, storage i runtime obejmują uszkodzenie danych, odtwarzanie i restart. Natywny test uruchamia ten sam Runtime w osobnym procesie. | — |
+| CI-ZYCIE-5 — Zakończ | runtime/shutdown_tests.rs utrzymuje rzeczywisty niedokończony PUT przez TLS. Odmowa potwierdzenia pozostawia odbiornik; zgoda kończy serwer, zachowuje prefiks 64 KiB i konfigurację. Restart zachowuje DPAPI/parowanie, zgłasza dokładny offset i przyjmuje resztę pliku. Drop synchronizuje dziennik i usuwa ikonę, której cykl ma testy zasobnika. | Podczas odbierania kliknij Zakończ: sprawdź postęp w pytaniu, odmowę i zgodę. Wznowienie Kliszą po T3. |
+| CI-ZYCIE-6 — wylogowanie i zamknięcie systemu | instance.rs sprawdza zgodę WM_QUERYENDSESSION, anulowane WM_ENDSESSION/FALSE oraz jednokrotne synchroniczne sprzątanie TRUE. runtime/shutdown_tests.rs wysyła natywne komunikaty podczas PUT, sprawdza zwolnienie portu przed powrotem z WM_ENDSESSION i pełne wznowienie po restarcie. Obsługa kończącej się sesji wygasza także akcje modalnego UI. | Przy wylogowaniu i zamknięciu Windows Ciemnia nie pyta o zgodę. |
 | CI-ZYCIE-7 — wybudzenie i sieć | Ukończone w R4; mapa docs/TESTY-WYKRYWANIA.md. Instalacja nie dodaje wątku ani timera. | Po wybudzeniu i zmianie sieci sprawdź odbieranie; wcześniej wyłączone pozostaje wyłączone. |
+| CI-ZYCIE-8 — odinstalowanie | uninstall/tests.rs sprawdza autostart, pozostawienie wszystkich danych po odmowie, usunięcie znanych danych po zgodzie, puste katalogi i ponowienie. Demonstracyjne JPEG pozostają także wewnątrz katalogów programu, danych, logs i cert. Natywny EXE uruchamia helper po własnym zakończeniu; test czeka na jego proces i sprawdza usunięcie programu ze ścieżki ze spacjami, apostrofem i emoji. install/tests/native.rs sprawdza zakończenie działającego odbiornika i zachowanie TOML. | Uruchom --uninstall; odmów usunięcia danych, potem sprawdź wariant ze zgodą po ponownej instalacji. Odebrane pliki pozostają w obu przypadkach. |
+| CI-ZYCIE-8, CI-PLATFORMA-4 — wersje | tests/cli.rs uruchamia rzeczywisty EXE z --version, sprawdza kod 0, puste stderr i obie wersje na stdout. AttachConsole działa tylko przy braku przekierowania; ten przełącznik nie uruchamia instalacji. | W konsoli sprawdź --version; wersja aplikacji i protokołu są czytelne. |
+| CI-DZIENNIK-1 — format i rotacja | ciemnia-core/tests/event_log.rs sprawdza UTC z milisekundami, trzy pliki po najwyżej 1 MiB, kolejność rotacji, dopisanie po restarcie, równoległe kompletne wpisy i ograniczenie wiersza Unicode do 4 KiB. | — |
+| CI-DZIENNIK-2 — zdarzenia i prywatność | Testy dziennika sprawdzają nazwy, rozmiary, kody, UPLOAD i pomijanie postępu. runtime/pairing_tests.rs wykonuje HTTPS z UPLOAD/DEDUP/F3/F4 i sprawdza brak tokenu w logu. shutdown_tests.rs sprawdza brak obu tokenów po restarcie. Nazwa ze sterowaniem nie może sfałszować wiersza; jawny debug URI jest poza logs, w pairing-debug.txt. | Po transferze obejrzyj zdarzenia; pliki logs pozostają wyłącznie lokalne. |
+| CI-DZIENNIK-3 — otwieranie folderu | Akcja OpenLog wskazuje istniejący folder logs, ten sam, który tworzy EventLog. Adapter otwierania korzysta z istniejącego ShellExecuteW. | Kliknij Otwórz dziennik zdarzeń: Eksplorator pokazuje folder logs. |
 
 Powitanie raz, przyjęcie przez powłokę i tryby powiadomień mają osobną mapę docs/TESTY-POWIADOMIEN.md. Test natywnej instalacji wymaga zwykłych uprawnień użytkownika do testowego klucza HKCU; piaskownica lokalna blokuje taki zapis przez skopiowany EXE, dlatego pełną walidację wykonuje się poza nią. Windows CI wykonuje te same testy bez pomijania. Testowe programy i klucze są sprzątane także przy niepowodzeniu.
 
-CI-ZYCIE-5, CI-ZYCIE-6, CI-ZYCIE-8 oraz CI-DZIENNIK-1 do CI-DZIENNIK-3 należą do R7 · części 2/2. Przełącznik --version również powstaje w tej części. Wersja aplikacji i wydanie pozostają 0.2.0 do ukończenia kategorii R.
+Wersja aplikacji i wydanie pozostają 0.2.0 do ukończenia kategorii R w R8. Zainstalowany EXE sprząta systemowy Windows PowerShell bez widocznej konsoli i bez skryptu zapisanego na dysku. Znane metadane usuwamy wyłącznie po potwierdzeniu; odebrane pliki i nieznane elementy katalogów pozostają.
 
 Polecenia: `cargo test -q --locked -p ciemnia lifecycle --lib`, `cargo test -q --locked -p ciemnia-core --test server update_refuses`, `cargo test -q --locked --workspace`.
 
@@ -26,3 +35,6 @@ Lista odbioru właściciela:
 - [ ] Po restarcie komputera włączony autostart uruchamia Ciemnię; wyłączony pozostaje wyłączony po aktualizacji.
 - [ ] Aktualizacja podczas odbierania odmawia, a po zakończeniu działa; parowanie, folder zapisu i odebrane pliki pozostają.
 - [ ] Starsza wersja wyświetla komunikat i pozostawia zainstalowaną nowszą wersję.
+- [ ] Zakończ podczas odbierania pokazuje postęp i respektuje odmowę; wylogowanie oraz zamknięcie Windows nie pytają.
+- [ ] --uninstall usuwa program i autostart; osobne Nie zachowuje dane, Tak usuwa ustawienia/parowanie/dzienniki; zdjęcia i filmy pozostają w obu wariantach.
+- [ ] --version wypisuje obie wersje; Otwórz dziennik zdarzeń otwiera folder logs.
