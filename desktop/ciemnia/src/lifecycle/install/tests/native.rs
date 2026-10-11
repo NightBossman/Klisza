@@ -85,6 +85,23 @@ impl Drop for NativeFixture {
 const HKCU: Handle = 0x80000001u32 as i32 as isize as Handle;
 
 #[test]
+fn uninstall_stop_waits_for_the_receiver_process_and_preserves_data() {
+    let mut native = NativeFixture::new();
+    fs::copy(std::env::current_exe().unwrap(), &native.fixture.source).unwrap();
+    native.start();
+    let config = native.fixture.paths.data_root.join("config.toml");
+    let before = fs::read(&config).unwrap();
+    request_stop(&native.fixture.instance).unwrap();
+    native.active = false;
+    assert!(
+        NamedMutex::acquire(&native.fixture.instance, 0)
+            .unwrap()
+            .is_some()
+    );
+    assert_eq!(fs::read(config).unwrap(), before);
+}
+
+#[test]
 fn bootstrap_process_helper() {
     let Some(root) = std::env::var_os("CIEMNIA_INSTALL_TEST_ROOT") else {
         return;

@@ -10,6 +10,13 @@ fn main() {
         }
         return;
     }
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--uninstall")) {
+        if ciemnia::lifecycle::uninstall().is_err() {
+            ciemnia::lifecycle::show_uninstall_error();
+            std::process::exit(1);
+        }
+        return;
+    }
     if ciemnia::runtime::run().is_err() {
         ciemnia::runtime::show_startup_error();
         std::process::exit(1);
