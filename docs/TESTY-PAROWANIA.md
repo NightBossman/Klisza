@@ -1,10 +1,10 @@
 # Okno parowania — R6 · część 1/2
 
-Okno w `desktop/ciemnia/src/pairing` korzysta z sesji serwera, bez zmiany protokołu. Powiadomienia o sukcesie i innych zdarzeniach należą do R6 · części 2/2. Decyzje: D-150–D-152.
+Okno w `desktop/ciemnia/src/pairing` korzysta z sesji serwera, bez zmiany protokołu. Powiadomienia o sukcesie i innych zdarzeniach należą do R6 · części 2/2. Decyzje: D-150–D-153.
 
 ## Kontrole automatyczne
 
-Polecenie modułu: `cargo test -q --locked -p ciemnia pairing`. Wykonuje 13 testów, w tym rzeczywiste okna Win32, niezależny odczyt QR i HTTPS. Test rejestru tworzy wyłącznie własny tymczasowy klucz i usuwa go; nie zmienia ustawień Windows. Całość: `cargo test -q --locked --workspace`.
+Polecenie modułu: `cargo test -q --locked -p ciemnia pairing`. Wykonuje 15 testów, w tym rzeczywiste okna Win32, niezależny odczyt QR i HTTPS. Test rejestru tworzy wyłącznie własny tymczasowy klucz i usuwa go; nie zmienia ustawień Windows. Całość: `cargo test -q --locked --workspace`.
 
 | Wymaganie | Dowód |
 |---|---|
@@ -16,7 +16,7 @@ Polecenie modułu: `cargo test -q --locked -p ciemnia pairing`. Wykonuje 13 test
 | PR-PAROWANIE-4–6 | Testy R6 wykonują rzeczywiste żądania TLS przez kod mock-phone; sprawdzają sukces i granicę pięciu prób, okno oraz nasłuch. Pokrycie kryptografii, trwałości i jednorazowości kodu pozostaje w `ciemnia-core/tests/pairing.rs`, `server.rs` i `secrets.rs`. Powiadomienie po sukcesie pozostaje w części 2/2. |
 | PR-PAROWANIE-7–8 | Obsługa URI w Kliszy pozostaje w T2. Lokalne zapomnienie i DELETE oraz utrata autoryzacji mają istniejące testy rdzenia; okno nie zmienia tego kontraktu. |
 | DS-WINDOWS-1–2 | Menu zasobnika zachowuje implementację R5. Okno ma wygenerowaną ikonę, natywne teksty i kontrolki, font Segoe UI Variable Text lub systemowy Segoe UI, DWM Mica i pasek tytułu w motywie aplikacji. Odbiór rzeczywistego materiału Mica jest na liście właściciela. |
-| DS-TYPO-3, DS-DOSTEP-1–4 | GDI potwierdza równe szerokości cyfr przy czterech DPI. Tekst ma kontrast ponad 14:1 w obu motywach; przycisk ma 48 px wysokości skalowanej przez DPI. Kontrolki zachowują natywne nazwy dostępności, adresy można przewijać i kopiować, Tab/Escape działają, układ przy 200% nie traci dolnej treści. |
+| DS-TYPO-3, DS-DOSTEP-1–4 | Renderer nadaje cyfrom stały odstęp, także gdy metryki fontu są nierówne. Test porównuje piksele z osobno pozycjonowanymi znakami dla fontu systemowego, Segoe UI i Arial przy czterech DPI; test kontrolki sprawdza zmianę obrazu oraz tekstu dostępności po odliczeniu sekundy. Tekst ma kontrast ponad 14:1 w obu motywach; przycisk ma 48 px wysokości skalowanej przez DPI. Kontrolki zachowują natywne nazwy dostępności, adresy można przewijać i kopiować, Tab/Escape działają, układ przy 200% nie traci dolnej treści. |
 | CI-ARCH-1–3, CI-ZASOBY-2 | Okno i renderer pozostają w adapterze Windows; UI nie czeka na odpowiedzi serwera. Jedyny timer okna działa podczas parowania, a KillTimer i zniszczenie okna kończą jego życie (D-151). Testy spoczynku runtime z R5 pozostają aktywne. |
 | Przełącznik R6 | Test sprawdza brak URI w zwykłym dzienniku oraz jawne włączenie zapisu przez `--debug-pairing-uri` tylko przy debug_assertions. Końcowa kontrola release szuka również braku tekstu przełącznika w binarce. |
 

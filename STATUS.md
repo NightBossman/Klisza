@@ -7,7 +7,7 @@ Bieżący etap: R6 · część 2/2 — powiadomienia (nierozpoczęty)
 A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
 
 ## Ostatnie etapy (najwyżej 8, najnowsze na górze)
-- R6 część 1/2 (2026-10-11): okno Win32 z QR, DPI, Mica i motywem aplikacji, odliczaniem, klawiaturą i potwierdzeniem wymiany; 13 nowych testów parowania, 278 testów Rust (D-150–D-152; docs/TESTY-PAROWANIA.md).
+- R6 część 1/2 i poprawka CI (2026-10-11): okno Win32 z QR, DPI, Mica, odliczaniem i klawiaturą; stałe odstępy cyfr niezależne od metryk fontu, 15 testów parowania i 280 testów Rust (D-150–D-153; docs/TESTY-PAROWANIA.md).
 - CI poza etapem (2026-10-10): Windows dzieli się na równoległe release `-p ciemnia` i testy, z actions/cache oraz pamięcią Gradle; ciemnia.exe z CI nie zawiera już test-faults. Najdłuższe zadanie 7:26 bez cache i 4:24 z cache, wcześniej 11:27 (D-149).
 - R5 poprawka CI (2026-10-10): test folderu uwzględnia aliasy 8.3; wstrzyknięty E-S4 odczytuje JSON przed zamknięciem TLS, z regresją 10053 w CI obu systemów (D-148).
 - R5 część 3/3 i etap R5 (2026-10-10): natywne menu i kliknięcia, folder/autostart, trwałe ustawienia oraz złożony odbiornik; 264 testy Rust i 4097 odbiorów po restarcie (D-144–D-147); test folderu porównuje lokalizację po rozwinięciu aliasów 8.3 w Windows CI.
@@ -30,7 +30,7 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - Włącz „Instaluj przez USB” i „Debugowanie USB (ustawienia zabezpieczeń)” w MIUI; zaakceptuj instalację, jeśli pojawi się pytanie.
 
 ## Pomiary (najwyżej 6 linii)
-- R6 1/2: 278 testów Rust, 0 pominiętych; debug/release Ciemni, fmt/clippy workspace, repo-guard, generatory i PE przeszły. 67 ramek ikon; EXE 2247680 bajtów, bez przełącznika debug URI; pamięć i CPU w R8.
+- R6 1/2 po poprawce CI: lokalnie 280 testów Rust, 0 pominiętych; release Ciemni, fmt/clippy workspace, repo-guard, generatory i PE przeszły. 67 ramek ikon; EXE 2248192 bajty; pamięć i CPU w R8.
 - R5: 14 nowych testów zasobnika, 60 natywnie załadowanych wariantów DPI i 67 ramek zgodnych z generatorem w PE; 1000 aktualizacji → 1 komunikat UI, test sprzecznych motywów systemu/aplikacji i odtwarzania ikony.
 - R5 część 1/3: konfiguracja, sekrety i foldery Windows mają 22 nowe kontrole; 6 granic publikacji tożsamości, rzeczywiste DPAPI i restart, OneDrive dla różnych zapisów ścieżki; mapa docs/TESTY-DANYCH.md.
 - R3: indeks 100 000 odbiorów zajmuje 4 000 000 bajtów; 8 granic awarii rename, wznowienie i native MoveFileExW sprawdzone; mapa docs/TESTY-ODBIOROW.md; pełna pamięć procesu w R8.

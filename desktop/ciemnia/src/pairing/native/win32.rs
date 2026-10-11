@@ -19,6 +19,18 @@ pub(super) struct Paint {
     pub reserved: [u8; 32],
 }
 #[repr(C)]
+pub(super) struct DrawItem {
+    pub kind: u32,
+    pub control: u32,
+    pub item: u32,
+    pub action: u32,
+    pub state: u32,
+    pub window: Handle,
+    pub dc: Handle,
+    pub rect: [i32; 4],
+    pub data: usize,
+}
+#[repr(C)]
 pub(super) struct MonitorInfo {
     pub size: u32,
     pub monitor: [i32; 4],
@@ -107,6 +119,25 @@ unsafe extern "system" {
 #[link(name = "gdi32")]
 unsafe extern "system" {
     pub fn CreateSolidBrush(color: u32) -> Handle;
+    pub fn SaveDC(dc: Handle) -> i32;
+    pub fn RestoreDC(dc: Handle, saved: i32) -> i32;
+    pub fn SetTextAlign(dc: Handle, alignment: u32) -> u32;
+    pub fn GetTextExtentPoint32W(
+        dc: Handle,
+        text: *const u16,
+        length: i32,
+        size: *mut [i32; 2],
+    ) -> i32;
+    pub fn ExtTextOutW(
+        dc: Handle,
+        x: i32,
+        y: i32,
+        options: u32,
+        rect: *const [i32; 4],
+        text: *const u16,
+        length: u32,
+        advances: *const i32,
+    ) -> i32;
     pub fn DeleteObject(object: Handle) -> i32;
     pub fn SelectObject(dc: Handle, object: Handle) -> Handle;
     pub fn GetStockObject(index: i32) -> Handle;

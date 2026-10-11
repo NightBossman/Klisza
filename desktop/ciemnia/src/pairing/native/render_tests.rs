@@ -13,9 +13,8 @@ unsafe extern "system" {
         section: Handle,
         offset: u32,
     ) -> Handle;
-    fn GetTextExtentPoint32W(dc: Handle, text: *const u16, length: i32, size: *mut [i32; 2])
-    -> i32;
     fn GdiFlush() -> i32;
+    fn SetBkMode(dc: Handle, mode: i32) -> i32;
 }
 #[link(name = "user32")]
 unsafe extern "system" {
@@ -175,29 +174,109 @@ fn native_pixels_decode_to_exact_uri_in_both_themes_at_four_densities() {
 }
 
 #[test]
-fn native_countdown_font_has_equal_digit_advances() {
-    let surface = Surface::new(100, 100);
+fn native_countdown_draws_digits_in_equal_cells_with_system_and_fallback_fonts() {
     for dpi in [96, 120, 144, 192] {
-        let font = create_font(scale(24, dpi), 600).unwrap();
-        let previous = unsafe { SelectObject(surface.dc, font.0) };
-        let widths: Vec<_> = ('0'..='9')
-            .map(|digit| {
-                let mut size = [0; 2];
-                assert_ne!(
-                    unsafe {
-                        GetTextExtentPoint32W(
-                            surface.dc,
-                            wide(&digit.to_string()).as_ptr(),
-                            1,
-                            &mut size,
-                        )
-                    },
-                    0
+        for font in [
+            create_font(scale(24, dpi), 600).unwrap(),
+            named_font(scale(24, dpi), 600, "Segoe UI").unwrap(),
+            named_font(scale(24, dpi), 600, "Arial").unwrap(),
+        ] {
+            let width = scale(300, dpi);
+            let height = scale(40, dpi);
+            let actual = Surface::new(width, height);
+            let expected = Surface::new(width, height);
+            unsafe { SelectObject(expected.dc, font.0) };
+            let cell = (b'0'..=b'9')
+                .map(|digit| {
+                    let mut size = [0; 2];
+                    assert_ne!(
+                        unsafe {
+                            GetTextExtentPoint32W(expected.dc, &u16::from(digit), 1, &mut size)
+                        },
+                        0
+                    );
+                    size[0]
+                })
+                .max()
+                .unwrap();
+            for text in ["0123456789", "5:00", "4:59", "1:11", "0:00"] {
+                assert!(countdown_text::draw(
+                    actual.dc,
+                    font.0,
+                    [0, 0, width, height],
+                    text,
+                    (0xffffff, 0)
+                ));
+                unsafe {
+                    SetBkColor(expected.dc, 0xffffff);
+                    SetTextColor(expected.dc, 0);
+                    assert_ne!(
+                        ExtTextOutW(
+                            expected.dc,
+                            0,
+                            0,
+                            2,
+                            &[0, 0, width, height],
+                            ptr::null(),
+                            0,
+                            ptr::null()
+                        ),
+                        0
+                    );
+                    SetBkMode(expected.dc, 1);
+                }
+                for (index, digit) in text.encode_utf16().enumerate() {
+                    assert_ne!(
+                        unsafe {
+                            ExtTextOutW(
+                                expected.dc,
+                                index as i32 * cell,
+                                0,
+                                0,
+                                ptr::null(),
+                                &digit,
+                                1,
+                                ptr::null(),
+                            )
+                        },
+                        0
+                    );
+                }
+                assert!(actual.pixels().iter().any(|pixel| pixel & 0xffffff == 0));
+                assert!(
+                    actual.pixels() == expected.pixels(),
+                    "dpi={dpi}, text={text}"
                 );
-                size[0]
-            })
-            .collect();
-        unsafe { SelectObject(surface.dc, previous) };
-        assert!(widths.iter().all(|width| *width == widths[0]));
+            }
+        }
+    }
+}
+
+#[test]
+fn native_countdown_control_repaints_and_keeps_accessible_text_after_tick() {
+    let deadline = Instant::now() + Duration::from_secs(300);
+    let window = PairingWindow::new(0, "klisza://synthetic", "Demo", deadline).unwrap();
+    let control = window.context.remaining.get();
+    let mut rect = [0; 4];
+    assert_ne!(unsafe { GetClientRect(control, &mut rect) }, 0);
+    let actual = Surface::new(rect[2], rect[3]);
+    let expected = Surface::new(rect[2], rect[3]);
+    for (seconds, text) in [(300, "5:00"), (299, "4:59"), (71, "1:11")] {
+        window
+            .context
+            .tick(window.window, deadline - Duration::from_secs(seconds));
+        let mut label = [0u16; 16];
+        let length =
+            unsafe { SendMessageW(control, 0xd, label.len(), label.as_mut_ptr() as isize) };
+        assert_eq!(String::from_utf16(&label[..length as usize]).unwrap(), text);
+        unsafe { SendMessageW(control, 0x318, actual.dc as usize, 4) };
+        assert!(countdown_text::draw(
+            expected.dc,
+            window.context.heading_font.get(),
+            rect,
+            text,
+            window.context.colors()
+        ));
+        assert!(actual.pixels() == expected.pixels(), "seconds={seconds}");
     }
 }

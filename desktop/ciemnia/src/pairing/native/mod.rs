@@ -1,3 +1,4 @@
+mod countdown_text;
 #[cfg(test)]
 mod render_tests;
 #[cfg(test)]
@@ -168,7 +169,7 @@ impl PairingWindow {
             window,
             "STATIC",
             &countdown(c.seconds.get()),
-            0,
+            0x0d,
             13,
         )?);
         c.cancel.set(control(
@@ -616,6 +617,20 @@ unsafe extern "system" fn procedure(
     let pointer = unsafe { GetWindowLongPtrW(window, GWLP_USERDATA) } as *const Context;
     if let Some(c) = unsafe { pointer.as_ref() } {
         match message {
+            0x2b if wparam == 13 => {
+                if let Some(item) = unsafe { (lparam as *const DrawItem).as_ref() }
+                    && item.window == c.remaining.get()
+                {
+                    countdown_text::draw(
+                        item.dc,
+                        c.heading_font.get(),
+                        item.rect,
+                        &countdown(c.seconds.get()),
+                        c.colors(),
+                    );
+                    return 1;
+                }
+            }
             0x0f => {
                 let mut paint = Paint::default();
                 let dc = unsafe { BeginPaint(window, &mut paint) };
