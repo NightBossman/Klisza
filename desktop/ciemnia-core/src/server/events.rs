@@ -1,5 +1,6 @@
 use std::{
     net::{IpAddr, Ipv4Addr, SocketAddr},
+    path::PathBuf,
     sync::{Arc, mpsc},
 };
 
@@ -28,6 +29,14 @@ pub enum ServerEvent {
         bytes_per_second: u64,
     },
     TransferIdle,
+    BatchStarted {
+        item_count: u64,
+    },
+    BatchFinished {
+        result: crate::protocol::FinishBatchResponse,
+        received_bytes: u64,
+        folder: PathBuf,
+    },
     FileNameWithMultipleExtensions {
         file_id: String,
         rejected: bool,

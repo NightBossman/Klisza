@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.2.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
-Bieżący etap: R6 · część 2/2 — powiadomienia (nierozpoczęty)
+Bieżący etap: R6 · część 2/2 — powiadomienia (w toku)
 
 ## Kategorie
 A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,8 +20,8 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R6 · część 2/2: powiadomienia Shell_NotifyIcon z CI-POWIAD-2 i obsługa kliknięć; wykorzystaj StartupNotice, zdarzenia serwera i tryb powiadomień.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- R6 1/2 ukończona. Została część 2/2: powiadomienia, także po sukcesie parowania; nie ma jeszcze toastów ani NIN_BALLOONUSERCLICK.
-- Runtime odbiera zamknięcie sesji, a PairingWindow obsługuje timer tylko podczas parowania. Pełny dziennik i rotacja nadal należą do R7.
+- R6 2/2: trwały magazyn emituje start i koniec paczki z wynikiem, rzeczywistym rozmiarem oraz folderem; testy obejmują restart, duplikaty i różne foldery.
+- Zostały Shell_NotifyIcon/NIF_INFO, kolejka powiadomień, tryby, kliknięcia, błędy krytyczne i informacje startowe; pełny dziennik oraz instalacja nadal należą do R7.
 
 ## Zadania właściciela (najwyżej 5)
 - Odbierz okno parowania: jasny/ciemny motyw, Mica na Windows 11 22H2+, DPI, QR, odliczanie i Anuluj; szczegóły w docs/TESTY-PAROWANIA.md. Skanowanie Kliszą po T2.

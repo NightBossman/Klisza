@@ -46,6 +46,120 @@ fn upload(store: &mut DiskStorage, request: &DeclareFileRequest, bytes: &[u8]) -
 }
 
 #[test]
+fn batch_notifications_use_durable_receipts_after_restart_and_skip_repeated_open() {
+    let dir = Directory::new();
+    let bytes = media::jpeg_payload(128);
+    let first = request(1, &bytes);
+    let events = Arc::new(Events::default());
+    let create = || {
+        DiskStorage::open(
+            &dir.0,
+            &dir.0.join("state"),
+            Box::new(TestDisk::default()),
+            events.clone(),
+            SubfolderLayout::ByAlbum,
+            DuplicateStrategy::Copy,
+            1 << 32,
+        )
+        .unwrap()
+    };
+    let mut store = create();
+    upload(&mut store, &first, &bytes);
+    upload(&mut store, &request(2, &bytes), &bytes);
+    assert_eq!(
+        events
+            .0
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|e| matches!(e, ServerEvent::BatchStarted { .. }))
+            .count(),
+        1
+    );
+    drop(store);
+    let mut store = create();
+    open(&mut store, &first);
+    let result = store.finish_batch(&first.batch_id).unwrap();
+    assert_eq!((result.received, result.deduplicated), (1, 1));
+    assert_eq!(
+        events.0.lock().unwrap().last(),
+        Some(&ServerEvent::BatchFinished {
+            result,
+            received_bytes: 128,
+            folder: fs::canonicalize(dir.0.join("Wakacje")).unwrap(),
+        })
+    );
+    assert!(store.finish_batch(&first.batch_id).is_err());
+    assert_eq!(
+        events
+            .0
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|e| matches!(e, ServerEvent::BatchFinished { .. }))
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn mixed_and_empty_batches_open_save_root_and_failed_receipts_add_no_bytes() {
+    let dir = Directory::new();
+    let events = Arc::new(Events::default());
+    let mut store = DiskStorage::open(
+        &dir.0,
+        &dir.0.join("state"),
+        Box::new(TestDisk::default()),
+        events.clone(),
+        SubfolderLayout::ByAlbum,
+        DuplicateStrategy::Copy,
+        1 << 32,
+    )
+    .unwrap();
+    let bytes = media::jpeg_payload(128);
+    let first = request(1, &bytes);
+    upload(&mut store, &first, &bytes);
+    let mut second = request(2, &bytes);
+    second.album.album_id = "30000000-0000-4000-8000-000000000000".into();
+    second.album.name = "Demo".into();
+    upload(&mut store, &second, &bytes);
+    let bad = request(3, &[0; 128]);
+    store.declare_file(bad.clone()).unwrap();
+    assert_eq!(
+        store.write_chunk(&bad.file_id, &[0; 128]),
+        Err(ErrorCode::F3.into())
+    );
+    let result = store.finish_batch(&first.batch_id).unwrap();
+    assert_eq!(result.failed[0].code, ErrorCode::F3);
+    assert_eq!(
+        events.0.lock().unwrap().last(),
+        Some(&ServerEvent::BatchFinished {
+            result,
+            received_bytes: 256,
+            folder: fs::canonicalize(&dir.0).unwrap(),
+        })
+    );
+    open(&mut store, &first);
+    let empty_id = request(4, &bytes).batch_id.replace("10000000", "40000000");
+    store
+        .open_batch(OpenBatchRequest {
+            batch_id: empty_id.clone(),
+            item_count: 0,
+            total_bytes: 0,
+        })
+        .unwrap();
+    let result = store.finish_batch(&empty_id).unwrap();
+    assert_eq!(
+        events.0.lock().unwrap().last(),
+        Some(&ServerEvent::BatchFinished {
+            result,
+            received_bytes: 0,
+            folder: fs::canonicalize(&dir.0).unwrap(),
+        })
+    );
+}
+
+#[test]
 fn resumes_disk_prefix_after_restart_and_confirms_only_final_file() {
     let dir = Directory::new();
     let bytes = media::jpeg_payload(128 * 1024);

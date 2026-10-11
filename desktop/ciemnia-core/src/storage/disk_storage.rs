@@ -536,6 +536,7 @@ impl Storage for DiskStorage {
             return Err(ErrorCode::X1.into());
         }
         let mut batches = self.batches.clone();
+        let item_count = request.item_count;
         batches.insert(request.batch_id.clone(), request);
         atomic_json(
             self.disk.as_ref(),
@@ -543,6 +544,7 @@ impl Storage for DiskStorage {
             &batches,
         )?;
         self.batches = batches;
+        self.events.emit(ServerEvent::BatchStarted { item_count });
         Ok(())
     }
     fn finish_batch(&mut self, batch_id: &str) -> StorageResult<FinishBatchResponse> {
@@ -555,12 +557,23 @@ impl Storage for DiskStorage {
             deduplicated: 0,
             failed: vec![],
         };
+        let mut received_bytes = 0u64;
+        let mut common_folder = None;
+        let mut mixed_folders = false;
         self.journal.find(|entry| {
             if entry.request.batch_id == batch_id {
                 if entry.receipt.via == ReceiptVia::Dedup {
                     response.deduplicated += 1;
                 } else {
                     response.received += 1;
+                    received_bytes = received_bytes.saturating_add(entry.size);
+                }
+                let path = entry.save_root.join(&entry.receipt.relative_path);
+                let folder = path.parent().unwrap_or(&entry.save_root).to_path_buf();
+                if let Some(previous) = &common_folder {
+                    mixed_folders |= previous != &folder;
+                } else {
+                    common_folder = Some(folder);
                 }
             }
             false
@@ -591,6 +604,15 @@ impl Storage for DiskStorage {
         )?;
         self.batches = batches;
         self.batch_received.remove(batch_id);
+        self.events.emit(ServerEvent::BatchFinished {
+            result: response.clone(),
+            received_bytes,
+            folder: if mixed_folders {
+                self.root.clone()
+            } else {
+                common_folder.unwrap_or_else(|| self.root.clone())
+            },
+        });
         Ok(response)
     }
     fn declare_file(&mut self, request: DeclareFileRequest) -> StorageResult<DeclareFileResponse> {
