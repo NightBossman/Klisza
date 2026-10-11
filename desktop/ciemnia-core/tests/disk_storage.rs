@@ -46,6 +46,55 @@ fn upload(store: &mut DiskStorage, request: &DeclareFileRequest, bytes: &[u8]) -
 }
 
 #[test]
+fn declaration_rejections_survive_restart_count_once_and_disappear_after_receipt() {
+    let dir = Directory::new();
+    let events = Arc::new(Events::default());
+    let create = || {
+        DiskStorage::open(
+            &dir.0,
+            &dir.0.join("state"),
+            Box::new(TestDisk::default()),
+            events.clone(),
+            SubfolderLayout::ByAlbum,
+            DuplicateStrategy::Copy,
+            1 << 32,
+        )
+        .unwrap()
+    };
+    let bytes = media::jpeg_payload(128);
+    let first = request(1, &bytes);
+    let second = request(2, &bytes);
+    let mut store = create();
+    open(&mut store, &first);
+    for _ in 0..3 {
+        store
+            .record_rejection(&first.batch_id, &first.file_id, ErrorCode::F3)
+            .unwrap();
+    }
+    store
+        .record_rejection(&second.batch_id, &second.file_id, ErrorCode::F4)
+        .unwrap();
+    drop(store);
+    let mut store = create();
+    upload(&mut store, &second, &bytes);
+    store.finish_batch(&first.batch_id).unwrap();
+    assert!(
+        matches!(events.0.lock().unwrap().last(), Some(ServerEvent::BatchFinished {
+        rejected, result, ..
+    }) if rejected == &vec![(ErrorCode::F3, 1)] && result.received == 1)
+    );
+    drop(store);
+    let mut store = create();
+    open(&mut store, &first);
+    store.finish_batch(&first.batch_id).unwrap();
+    assert!(
+        matches!(events.0.lock().unwrap().last(), Some(ServerEvent::BatchFinished {
+        rejected, ..
+    }) if rejected.is_empty())
+    );
+}
+
+#[test]
 fn batch_notifications_use_durable_receipts_after_restart_and_skip_repeated_open() {
     let dir = Directory::new();
     let bytes = media::jpeg_payload(128);
@@ -84,6 +133,7 @@ fn batch_notifications_use_durable_receipts_after_restart_and_skip_repeated_open
     assert_eq!(
         events.0.lock().unwrap().last(),
         Some(&ServerEvent::BatchFinished {
+            rejected: vec![],
             result,
             received_bytes: 128,
             folder: fs::canonicalize(dir.0.join("Wakacje")).unwrap(),
@@ -134,6 +184,7 @@ fn mixed_and_empty_batches_open_save_root_and_failed_receipts_add_no_bytes() {
     assert_eq!(
         events.0.lock().unwrap().last(),
         Some(&ServerEvent::BatchFinished {
+            rejected: vec![],
             result,
             received_bytes: 256,
             folder: fs::canonicalize(&dir.0).unwrap(),
@@ -152,6 +203,7 @@ fn mixed_and_empty_batches_open_save_root_and_failed_receipts_add_no_bytes() {
     assert_eq!(
         events.0.lock().unwrap().last(),
         Some(&ServerEvent::BatchFinished {
+            rejected: vec![],
             result,
             received_bytes: 0,
             folder: fs::canonicalize(&dir.0).unwrap(),

@@ -20,7 +20,7 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R6 · część 2/2: powiadomienia Shell_NotifyIcon z CI-POWIAD-2 i obsługa kliknięć; wykorzystaj StartupNotice, zdarzenia serwera i tryb powiadomień.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- R6 2/2: trwały magazyn emituje start i koniec paczki z wynikiem, rzeczywistym rozmiarem oraz folderem; testy obejmują restart, duplikaty i różne foldery.
+- R6 2/2: trwały magazyn emituje start i koniec paczki z wynikiem, rozmiarem oraz folderem; odrzucenia deklaracji F3/F4 są trwałe i liczone raz, także po restarcie.
 - Zostały Shell_NotifyIcon/NIF_INFO, kolejka powiadomień, tryby, kliknięcia, błędy krytyczne i informacje startowe; pełny dziennik oraz instalacja nadal należą do R7.
 
 ## Zadania właściciela (najwyżej 5)

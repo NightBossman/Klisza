@@ -98,6 +98,9 @@ impl ManagedStorage {
 }
 
 impl Storage for ManagedStorage {
+    fn record_rejection(&mut self, batch: &str, file: &str, code: ErrorCode) -> StorageResult<()> {
+        self.call(|disk| disk.record_rejection(batch, file, code))
+    }
     fn configure(&mut self, config: &Config) -> StorageResult<()> {
         config
             .validate()

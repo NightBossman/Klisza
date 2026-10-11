@@ -370,7 +370,13 @@ async fn dispatch(
             if !hash(&request.sha256) || !date(&request.taken_local_date) {
                 return Err(ErrorCode::X1.into());
             }
+            authorized(&state, generation)?;
             if request.size > state.borrow().config.max_file_bytes {
+                state.borrow_mut().storage.record_rejection(
+                    &request.batch_id,
+                    &request.file_id,
+                    ErrorCode::F4,
+                )?;
                 return Err(ErrorCode::F4.into());
             }
             authorized(&state, generation)?;
@@ -387,7 +393,14 @@ async fn dispatch(
                         rejected: guard.is_err(),
                     });
             }
-            guard?;
+            if let Err(code) = guard {
+                state.borrow_mut().storage.record_rejection(
+                    &request.batch_id,
+                    &request.file_id,
+                    code,
+                )?;
+                return Err(code.into());
+            }
             let response = state.borrow_mut().storage.declare_file(request)?;
             Ok(json(200, &response))
         }

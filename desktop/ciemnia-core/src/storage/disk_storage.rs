@@ -53,6 +53,12 @@ struct ActiveFile {
     offset: u64,
 }
 
+#[derive(Clone, Serialize, Deserialize)]
+struct Rejection {
+    batch_id: String,
+    code: ErrorCode,
+}
+
 impl ActiveFile {
     fn part(&self) -> PathBuf {
         self.root
@@ -80,6 +86,7 @@ pub struct DiskStorage {
     journal: Journal,
     batches: HashMap<String, OpenBatchRequest>,
     batch_received: HashMap<String, u64>,
+    rejections: HashMap<String, Rejection>,
     files: HashMap<String, ActiveFile>,
 }
 
@@ -215,8 +222,15 @@ impl DiskStorage {
             journal: Journal::open(data_root)?,
             batches,
             batch_received: HashMap::new(),
+            rejections: read_json_or(&data_root.join("batch-rejections.json"), HashMap::new())?,
             files: HashMap::new(),
         };
+        if storage.rejections.len() > 4096 {
+            return Err(ErrorCode::C6.into());
+        }
+        storage
+            .rejections
+            .retain(|_, rejection| storage.batches.contains_key(&rejection.batch_id));
         storage.set_destination(&root, layout, strategy)?;
         storage.finish_rename()?;
         storage.recover()?;
@@ -513,6 +527,44 @@ impl DiskStorage {
 }
 
 impl Storage for DiskStorage {
+    fn record_rejection(
+        &mut self,
+        batch_id: &str,
+        file_id: &str,
+        code: ErrorCode,
+    ) -> StorageResult<()> {
+        if !self.batches.contains_key(batch_id) {
+            return Ok(());
+        }
+        if !validation::uuid_v4(file_id) || !matches!(code, ErrorCode::F3 | ErrorCode::F4) {
+            return Err(ErrorCode::X1.into());
+        }
+        if let Some(previous) = self.rejections.get(file_id) {
+            if previous.batch_id != batch_id {
+                return Err(ErrorCode::X1.into());
+            }
+            if previous.code == code {
+                return Ok(());
+            }
+        } else if self.rejections.len() >= 4096 {
+            return Err(ErrorCode::X1.into());
+        }
+        let mut rejections = self.rejections.clone();
+        rejections.insert(
+            file_id.into(),
+            Rejection {
+                batch_id: batch_id.into(),
+                code,
+            },
+        );
+        atomic_json(
+            self.disk.as_ref(),
+            &self.data_root.join("batch-rejections.json"),
+            &rejections,
+        )?;
+        self.rejections = rejections;
+        Ok(())
+    }
     fn status(&self) -> StorageResult<StorageStatus> {
         Ok(StorageStatus {
             save_root_display: self.root.display().to_string(),
@@ -560,8 +612,15 @@ impl Storage for DiskStorage {
         let mut received_bytes = 0u64;
         let mut common_folder = None;
         let mut mixed_folders = false;
+        let mut rejected: HashMap<_, _> = self
+            .rejections
+            .iter()
+            .filter(|(_, rejection)| rejection.batch_id == batch_id)
+            .map(|(id, rejection)| (id.clone(), rejection.code))
+            .collect();
         self.journal.find(|entry| {
             if entry.request.batch_id == batch_id {
+                rejected.remove(&entry.receipt.file_id);
                 if entry.receipt.via == ReceiptVia::Dedup {
                     response.deduplicated += 1;
                 } else {
@@ -583,6 +642,7 @@ impl Storage for DiskStorage {
             .values()
             .filter(|f| f.metadata.request.batch_id == batch_id)
         {
+            rejected.remove(&file.metadata.request.file_id);
             response.failed.push(FailedFile {
                 file_name: file.metadata.request.file_name.clone(),
                 code: file
@@ -604,8 +664,18 @@ impl Storage for DiskStorage {
         )?;
         self.batches = batches;
         self.batch_received.remove(batch_id);
+        self.rejections
+            .retain(|_, rejection| rejection.batch_id != batch_id);
+        let mut rejection_counts = vec![];
+        for code in [ErrorCode::F3, ErrorCode::F4] {
+            let count = rejected.values().filter(|value| **value == code).count() as u64;
+            if count > 0 {
+                rejection_counts.push((code, count));
+            }
+        }
         self.events.emit(ServerEvent::BatchFinished {
             result: response.clone(),
+            rejected: rejection_counts,
             received_bytes,
             folder: if mixed_folders {
                 self.root.clone()

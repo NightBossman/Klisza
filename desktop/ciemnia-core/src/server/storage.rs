@@ -21,6 +21,9 @@ impl From<ErrorCode> for StorageError {
 pub type StorageResult<T> = Result<T, StorageError>;
 
 pub trait Storage: Send {
+    fn record_rejection(&mut self, _: &str, _: &str, _: ErrorCode) -> StorageResult<()> {
+        Ok(())
+    }
     fn configure(&mut self, _: &crate::config::Config) -> StorageResult<()> {
         Err(ErrorCode::X1.into())
     }

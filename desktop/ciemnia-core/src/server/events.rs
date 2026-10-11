@@ -34,6 +34,7 @@ pub enum ServerEvent {
     },
     BatchFinished {
         result: crate::protocol::FinishBatchResponse,
+        rejected: Vec<(crate::protocol::ErrorCode, u64)>,
         received_bytes: u64,
         folder: PathBuf,
     },
