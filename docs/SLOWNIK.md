@@ -158,6 +158,7 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Uruchamiaj razem z Windowsem | `autostart` | Wpis w kluczu autostartu bieżącego użytkownika. |
 | Konfiguracja Ciemni | `Config`, `ConfigStore` | Ustawienia PC zapisane atomowo w `config.toml`. (R5) |
 | Tryb powiadomień | `NotificationMode` (`All`, `CompletionOnly`, `Off`) | Wszystkie / Tylko zakończenie / Wyłączone. (R5) |
+| Powiadomienie | `Notification`, `NotificationAction` | Komunikat zasobnika Windows z tekstem i akcją kliknięcia: brak, menu albo folder. (R6) |
 | Magazyn sekretów | `SecretFiles`, `SecretProtection` | Trwały certyfikat, chroniony klucz i skrót tokenu urządzenia; ochrona Windows przez DPAPI. (R5) |
 | Stan zasobnika | `TrayStatus`, `TrayError` | Gotowa / odbieranie / wstrzymana / niesparowana / błąd; wybór ikony i podpowiedzi Windows. (R5) |
 | Motyw paska zadań | `TaskbarTheme` (`Light`, `Dark`) | Jasny lub ciemny pasek Windows, odczytywany z SystemUsesLightTheme. (R5) |

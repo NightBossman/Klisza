@@ -1,0 +1,28 @@
+# Testy powiadomień Ciemni
+
+Mapa R6 · części 2/2, decyzje D-154–D-157. Testy używają izolowanych katalogów i danych demonstracyjnych z tools/demo-media. Testy adaptera tworzą rzeczywiste okno Windows, ale przechwytują wywołania powłoki, więc nie wysyłają serii toastów na pulpit właściciela. Test HTTPS używa rzeczywistego TLS i trwałego magazynu; nie odczytuje danych Kliszy.
+
+Wynik (2026-10-11): R6 ukończony, 296 testów Rust przeszło bez błędów i pominięć. Debug/release Ciemni, fmt/clippy workspace, repo-guard, generatory, 9 kontroli PE i wszystkie 67 ramek ikon przeszły; EXE ma 2280960 bajtów. D-158 zachowuje wyniki po anulowaniu, D-159 stabilizuje istniejący test zajętych portów bez osłabienia asercji. Odbiór wyglądu i systemowego wyciszania jest poniżej.
+
+| Wymaganie | Pokrycie automatyczne | Odbiór właściciela |
+|---|---|---|
+| CI-POWIAD-1 — NIF_INFO i kliknięcie | Testy native/tests.rs sprawdzają NIM_MODIFY z NIF_INFO, pola szInfo/szInfoTitle, NIIF_USER, ikonę 32 px oraz komunikaty NIN_BALLOONUSERCLICK na rzeczywistym oknie. Pierwsze powiadomienie zachowuje własny folder, nawet gdy drugie już czeka; drugie otwiera menu. Obcy identyfikator ikony, timeout, ukrycie oraz komunikat bez akcji nie otwierają niczego. | Kliknij powiadomienie końcowe i krytyczne. |
+| CI-POWIAD-2 — start paczki | DiskStorage emituje start po trwałym zapisie; powtórzone open nie emituje go drugi raz. Test trybów obejmuje Wszystkie, Tylko zakończenie i Wyłączone. Test HTTPS sprawdza nazwę sparowanego urządzenia i pojedynczy start po dwóch POST-ach. | W trybie Wszystkie sprawdź toast początku odbierania. |
+| CI-POWIAD-2 — koniec paczki | Test podsumowania odwzorowuje przykład 14 plików, 312 MB, 1 duplikatu i 1 odrzucenia F3. Trzy testy DiskStorage sprawdzają trwałe odbiory po restarcie, UPLOAD/COPY/DEDUP, rozmiar, wspólny folder, różne foldery, pustą paczkę i brak powiadomienia po nieudanym finish. Odrzucenia deklaracji F3/F4 przetrwają restart; ponowienia nie zwiększają licznika, a późniejszy odbiór usuwa odrzucenie z wyniku. Test HTTPS sprawdza cały przepływ i wynik bez zmiany odpowiedzi protokołu. | Wyślij demonstracyjną paczkę do jednego folderu, potem do różnych folderów; kliknięcie otwiera odpowiednio wspólny folder albo folder zapisu. |
+| CI-POWIAD-2 — sparowano zawsze | Wszystkie trzy tryby zachowują powiadomienie sparowania bez akcji. Skrzynka zachowuje je obok zmian sterowania i 1000 aktualizacji postępu. Test HTTPS potwierdza tekst z nazwą urządzenia. | Sparuj z mock-phone, również przy Wyłączonych powiadomieniach. |
+| CI-POWIAD-2 — błąd krytyczny zawsze | Przyczyny C2/C3/C4 i N4 korzystają z tekstów resources/strings.xml. Test krytycznych komunikatów sprawdza brak powtórzeń przy 1000 odczytach, nowy komunikat po odzyskaniu i zmianę przyczyny. Kliknięcie ma akcję menu; wybór trybu nie filtruje tych komunikatów. Istniejące testy runtime i serwera obejmują niedostępny folder, odzyskanie oraz awarie portu/mDNS. | Sprawdź błąd niedostępnego folderu i kliknięcie otwierające menu. |
+| CI-POWIAD-2 — powitanie raz | StartupNotice przekazuje powitanie do pętli UI. welcome.sent powstaje po przyjęciu komunikatu przez zasobnik; test potwierdza ponowienie przed przyjęciem, idempotentny znacznik oraz brak powtórzenia po usunięciu konfiguracji. Odzyskanie konfiguracji i OneDrive mają osobne komunikaty z zasobów. | Na pierwszym uruchomieniu sprawdź powitanie; po ponownym uruchomieniu nie powinno wrócić. Instalacja i aktualizacja integrują ten sam znacznik w R7. |
+| CI-POWIAD-3 — Nie przeszkadzać | Adapter przekazuje NIIF_RESPECT_QUIET_TIME i nie odczytuje ustawień ciszy ani nie dodaje własnej logiki. Testy HIDE/TIMEOUT sprawdzają zwolnienie kolejki bez akcji i bez timera. | Włącz Nie przeszkadzać w Windows, wyślij paczkę i sprawdź wyciszenie; wyłącz tryb i sprawdź następną paczkę. |
+| DS-WINDOWS-3 — ikona i treść | Test sprawdza osadzoną ikonę aplikacji jako hBalloonIcon oraz polskie teksty, odmianę liczb, grupowanie kodów i rozmiary. Test UTF-16 sprawdza granice 63/255 jednostek, emoji, podział wiersza i usunięcie sterowania. | Sprawdź wygląd toastu w swoim Windows. |
+
+Odporność: dwie kolejki mają limit po 256 komunikatów; najpierw usuwają starty paczek. Testy sprawdzają granicę pamięci, zachowanie zakończeń i komunikatów istotnych, ponowienie po błędzie powłoki oraz TaskbarCreated. Restart Eksploratora unieważnia aktywną akcję i uruchamia kolejny oczekujący komunikat. Zamknięcie lub wyciszenie powiadomienia nie uruchamia jego akcji. Dodatkowa regresja D-158 zachowuje wynik F3/F2 po anulowaniu, usunięciu danych roboczych i restarcie; zmiana trybu nie nadpisuje nazwy z ostatniego zdarzenia parowania. Pełny dziennik, rotacja i instalacja należą do R7, pomiary pamięci i CPU do R8.
+
+Polecenia: `cargo test -q --locked -p ciemnia --lib`, `cargo test -q --locked -p ciemnia --test app_data`, `cargo test -q --locked -p ciemnia-core --test disk_storage`. Końcowy zestaw: `cargo test -q --locked --workspace` oraz build release Ciemni, fmt/clippy, repo-guard i generatory.
+
+## Odbiór właściciela
+
+- [ ] W obu motywach Windows powiadomienie ma ikonę Ciemni i czytelny polski tekst.
+- [ ] Wszystkie pokazuje start i koniec; Tylko zakończenie pokazuje koniec; Wyłączone pomija oba. Każdy tryb pokazuje sparowanie i błąd krytyczny.
+- [ ] Kliknięcie końca otwiera właściwy folder w Eksploratorze; nigdy nie otwiera odebranego pliku. Kliknięcie błędu lub powitania otwiera menu zasobnika.
+- [ ] Nie przeszkadzać wycisza powiadomienia. Zamknięcie toastu niczego nie otwiera; kolejna paczka działa po wyłączeniu ciszy.
+- [ ] Powitanie pojawia się raz. Po restarcie Eksploratora ikona wraca, a kolejne powiadomienia działają.
