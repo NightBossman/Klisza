@@ -69,6 +69,35 @@ fn file_metadata_is_guarded_before_storage_and_double_extensions_have_separate_e
 }
 
 #[test]
+fn update_refuses_a_stalled_upload_then_atomically_closes_idle_listener() {
+    let fixture = Fixture::new();
+    let (address, token) = fixture.pair();
+    let (tx, rx) = mpsc::channel();
+    fixture.storage.0.lock().unwrap().notices = Some(tx);
+    let mut client = fixture.client(address);
+    client.send(format!("PUT /v1/files/{FILE}/content?offset=0 HTTP/1.1\r\nHost: ciemnia.local\r\nCiemnia-Protocol: 1\r\n{}Content-Type: application/octet-stream\r\nContent-Length: 4\r\n\r\n", Client::auth(&token)).as_bytes());
+    assert_eq!(rx.recv_timeout(Duration::from_secs(2)).unwrap(), "begin");
+    let wait = |mut pending: PendingResponse<bool>| {
+        let deadline = std::time::Instant::now() + Duration::from_secs(2);
+        loop {
+            if let Some(idle) = pending.try_take().unwrap() {
+                break idle;
+            }
+            assert!(std::time::Instant::now() < deadline);
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    };
+    assert!(!wait(fixture.server.request_prepare_update().unwrap()));
+    assert!(fixture.server.snapshot().unwrap().receiving);
+    client.send(b"test");
+    assert_eq!(client.response().0, 200);
+    assert!(wait(fixture.server.request_prepare_update().unwrap()));
+    assert!(fixture.server.snapshot().unwrap().address.is_none());
+    assert!(!fixture.server.snapshot().unwrap().receiving);
+    assert!(std::net::TcpStream::connect(address).is_err());
+}
+
+#[test]
 fn tls13_keep_alive_hello_pairing_status_and_ping() {
     let fixture = Fixture::new();
     assert!(fixture.server.snapshot().unwrap().address.is_none());

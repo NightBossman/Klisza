@@ -107,6 +107,7 @@ pub enum ServerCommand {
     Forget(oneshot::Sender<Result<(), ErrorCode>>),
     Receiving(bool, oneshot::Sender<Result<(), ErrorCode>>),
     Snapshot(oneshot::Sender<ServerSnapshot>),
+    PrepareUpdate(oneshot::Sender<bool>),
     Stop,
 }
 
@@ -142,6 +143,11 @@ pub struct ServerHandle {
 }
 
 impl ServerHandle {
+    pub fn request_prepare_update(&self) -> Result<PendingResponse<bool>, ErrorCode> {
+        let (tx, rx) = oneshot::channel();
+        self.try_command(ServerCommand::PrepareUpdate(tx))?;
+        Ok(PendingResponse(rx))
+    }
     pub fn request_configure(
         &self,
         config: crate::config::Config,
@@ -579,6 +585,15 @@ async fn run(
                     let state = state.borrow();
                     let _ = reply.send(ServerSnapshot { address: listener.as_ref().and_then(|socket| socket.local_addr().ok()),
                         pairing_open: state.pairing.is_open(Instant::now()), device_name: state.pairing.device().map(|device| device.device_name.clone()), receiving: state.config.receiving, failure: state.failure.clone() });
+                }
+                Some(ServerCommand::PrepareUpdate(reply)) => {
+                    let idle = state.borrow().uploads.is_empty();
+                    if idle {
+                        // Check and pause share the network thread, so a new upload cannot race them.
+                        state.borrow_mut().config.receiving = false;
+                        let _ = close_listener(&state, &mut listener, discovery.as_mut()).await;
+                    }
+                    let _ = reply.send(idle);
                 }
                 Some(ServerCommand::Stop) | None => break,
             } state.borrow().events.emit(ServerEvent::CommandCompleted); },

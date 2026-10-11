@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.2.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
-Bieżący etap: R7 · część 1/2 — instalacja i jedna instancja (nierozpoczęty)
+Bieżący etap: R7 · część 1/2 — instalacja i jedna instancja (w toku)
 
 ## Kategorie
 A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,7 +20,9 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R7 · część 1/2: instalacja przy pierwszym uruchomieniu, autostart, jedna instancja i aktualizacja; zachowaj welcome.sent oraz istniejącą tożsamość DPAPI.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- R7 1/2: gotowe natywne muteksy, ukryte okno, sygnał drugiej instancji i odmowa aktualizacji podczas odbioru (D-162).
+- Pozostało kopiowanie i publikacja EXE, autostart instalacji, złożenie z Runtime oraz testy aktualizacji i pełna walidacja.
+- Zachowaj welcome.sent, dane i tożsamość DPAPI; czekaj na proces, nie tylko zwolnienie muteksu.
 
 ## Zadania właściciela (najwyżej 5)
 - Odbierz parowanie i powiadomienia: motywy, DPI, QR, odliczanie, tryby, kliknięcia folder/menu i Nie przeszkadzać; listy w docs/TESTY-PAROWANIA.md oraz docs/TESTY-POWIADOMIEN.md. Skanowanie Kliszą po T2.

@@ -7,6 +7,8 @@ pub mod disk;
 #[cfg(windows)]
 pub mod dpapi;
 #[cfg(windows)]
+pub mod lifecycle;
+#[cfg(windows)]
 pub mod managed_storage;
 #[cfg(windows)]
 pub mod network_events;
