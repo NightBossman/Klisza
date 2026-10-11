@@ -1,12 +1,13 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.2.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
-Bieżący etap: R7 · część 1/2 — instalacja i jedna instancja (w toku)
+Bieżący etap: R7 · część 2/2 — zamykanie, odinstalowanie i dziennik (nierozpoczęty)
 
 ## Kategorie
 A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
 
 ## Ostatnie etapy (najwyżej 8, najnowsze na górze)
+- R7 część 1/2 (2026-10-11): instalacja, autostart, jedna instancja i aktualizacja z zachowaniem danych; natywne procesy, odmowa i timeout, rollback oraz DPAPI. 319 testów Rust, 0 pominiętych (D-162/D-163; docs/TESTY-CYKLU-ZYCIA.md).
 - R6 poprawka CI (2026-10-11): odmowa S2 opróżnia ograniczony JSON przed zamknięciem TLS, bez parsowania i Storage; C1 przerywa od razu. 299 testów Rust, 0 pominiętych (D-160/D-161; docs/TESTY-PROTOKOLU.md).
 - R6 część 2/2 i etap R6 (2026-10-11): natywne powiadomienia, tryby, wyniki paczek, kliknięcia, powitanie raz i błędy krytyczne; 296 testów Rust, 0 pominiętych (D-154–D-159; docs/TESTY-POWIADOMIEN.md).
 - R6 część 1/2 i poprawka CI (2026-10-11): okno Win32 z QR, DPI, Mica, odliczaniem i klawiaturą; stałe odstępy cyfr niezależne od metryk fontu, 15 testów parowania i 280 testów Rust (D-150–D-153; docs/TESTY-PAROWANIA.md).
@@ -14,25 +15,24 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R5 poprawka CI (2026-10-10): test folderu uwzględnia aliasy 8.3; wstrzyknięty E-S4 odczytuje JSON przed zamknięciem TLS, z regresją 10053 w CI obu systemów (D-148).
 - R5 część 3/3 i etap R5 (2026-10-10): natywne menu i kliknięcia, folder/autostart, trwałe ustawienia oraz złożony odbiornik; 264 testy Rust i 4097 odbiorów po restarcie (D-144–D-147); test folderu porównuje lokalizację po rozwinięciu aliasów 8.3 w Windows CI.
 - R5 poprawka CI (2026-10-10): konflikt 409 odczytuje odrzucony kawałek bez zapisu i zachowuje TLS do ponowienia; dwie regresje odtwarzają 10053 oraz sprawdzają C1/S2; 248 testów Rust (D-143).
-- R5 część 2/3 (2026-10-10): pięć stanów zasobnika, motyw paska i DPI, podpowiedzi UTF-16, powrót po TaskbarCreated i skrzynka bez odpytywania; 246 testów Rust (D-141/D-142).
 
 ## Następne
-- R7 · część 1/2: instalacja przy pierwszym uruchomieniu, autostart, jedna instancja i aktualizacja; zachowaj welcome.sent oraz istniejącą tożsamość DPAPI.
+- R7 · część 2/2: zamykanie i wylogowanie, --uninstall, --version oraz dziennik logs\ciemnia.log z rotacją.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- R7 1/2: instalacja, wersje, rollback, jedna instancja i Runtime działają; natywny EXE instaluje się i aktualizuje z zachowaniem DPAPI/autostartu (D-162/D-163).
-- Testy między procesami sprawdzają odmowę, timeout i zakończenie procesu; pozostała pełna walidacja i mapa wymagań.
+- R7 1/2 ukończona: instalacja, autostart, jedna instancja i aktualizacja; mapa docs/TESTY-CYKLU-ZYCIA.md (D-162/D-163).
+- R7 2/2: dodaj zamykanie systemowe, --uninstall i --version oraz pełny dziennik; odebrane pliki muszą pozostać.
 - Natywny test autostartu wymaga wykonania poza piaskownicą; używa tylko własnego klucza HKCU i katalogów tymczasowych.
-- Zachowaj welcome.sent, dane i tożsamość DPAPI; czekaj na proces, nie tylko zwolnienie muteksu.
 
 ## Zadania właściciela (najwyżej 5)
+- Odbierz instalację, drugie uruchomienie, autostart po restarcie oraz aktualizację; lista w docs/TESTY-CYKLU-ZYCIA.md. Nowszą wersję do ręcznego odbioru aktualizacji przyniesie wydanie 0.3.0 po R8.
 - Odbierz parowanie i powiadomienia: motywy, DPI, QR, odliczanie, tryby, kliknięcia folder/menu i Nie przeszkadzać; listy w docs/TESTY-PAROWANIA.md oraz docs/TESTY-POWIADOMIEN.md. Skanowanie Kliszą po T2.
 - Lista A: odbierz prywatne repozytorium na GitHubie, zielone CI i najnowsze wydanie v0.2.0 z klisza.apk oraz ciemnia.exe.
 - Lista A: skopiuj keystore i hasła z %USERPROFILE%\.klisza\ do menedżera haseł; klucz jest stały, nigdy go nie generować ponownie.
 - Włącz „Instaluj przez USB” i „Debugowanie USB (ustawienia zabezpieczeń)” w MIUI; zaakceptuj instalację, jeśli pojawi się pytanie.
 
 ## Pomiary (najwyżej 6 linii)
-- R6 z poprawką CI: 299 testów Rust, 0 pominiętych; debug/release Ciemni, fmt/clippy workspace, repo-guard, generatory i 9 kontroli PE przeszły. 67 ramek ikon; EXE 2283008 bajtów; pamięć i CPU w R8.
+- R7 1/2: 319 testów Rust, 0 pominiętych, w tym 19 testów lifecycle i regresja HTTPS; debug/release Ciemni, fmt/clippy workspace, repo-guard, generatory i 9 kontroli PE przeszły. 67 ramek ikon; EXE 2349056 bajtów; pamięć i CPU w R8.
 - R5: 14 nowych testów zasobnika, 60 natywnie załadowanych wariantów DPI i 67 ramek zgodnych z generatorem w PE; 1000 aktualizacji → 1 komunikat UI, test sprzecznych motywów systemu/aplikacji i odtwarzania ikony.
 - R5 część 1/3: konfiguracja, sekrety i foldery Windows mają 22 nowe kontrole; 6 granic publikacji tożsamości, rzeczywiste DPAPI i restart, OneDrive dla różnych zapisów ścieżki; mapa docs/TESTY-DANYCH.md.
 - R3: indeks 100 000 odbiorów zajmuje 4 000 000 bajtów; 8 granic awarii rename, wznowienie i native MoveFileExW sprawdzone; mapa docs/TESTY-ODBIOROW.md; pełna pamięć procesu w R8.

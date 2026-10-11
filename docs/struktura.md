@@ -346,3 +346,7 @@ main.rs uruchamia runtime::Runtime z AppData, ManagedStorage, ServerHandle, Mdns
 ## Powiadomienia od R6
 
 notifications zawiera polskie podsumowania, tryby i akcje kliknięć; Events zachowuje komunikaty obok scalonego postępu. Zasobnik używa NIF_INFO, ikony aplikacji oraz jednej aktywnej akcji, zwalnianej przez zdarzenia powłoki. Oczekujące komunikaty mają ograniczone kolejki, bez okresowego odpytywania. BatchFinished pochodzi z trwałego dziennika; batch-rejections.json zachowuje odrzucenia deklaracji i wynik błędu po anulowaniu pliku. welcome.sent oznacza przyjęte powitanie, niezależnie od konfiguracji. Szczegóły i lista odbioru są w docs/TESTY-POWIADOMIEN.md (D-154–D-158).
+
+## Instalacja i jedna instancja od R7
+
+lifecycle zawiera bootstrap, porównanie osadzonej wersji PE, muteksy i ukryte okno sterowania. Instalacja publikuje zsynchronizowaną kopię w LocalAppData, rejestruje HKCU Run i uruchamia skopiowany EXE; aktualizacja zachowuje dane w RoamingAppData i dotychczasowy autostart. PrepareUpdate działa na wątku sieciowym i odmawia przy aktywnej wysyłce, a w bezczynności zamyka nasłuch. Aktualizator czeka na uchwyt procesu lub zdarzenie odmowy, bez odpytywania; Runtime odbiera wynik przez istniejącą skrzynkę. Błąd uruchomienia przywraca poprzednią binarkę. Szczegóły oraz izolacja natywnych testów są w docs/TESTY-CYKLU-ZYCIA.md (D-162/D-163); zamykanie systemowe, odinstalowanie i pełny dziennik pozostają w części 2/2.

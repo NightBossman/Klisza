@@ -197,6 +197,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
   - **Części** (jedna sesja na część):
     1. instalacja przy pierwszym uruchomieniu, autostart, jedna instancja, aktualizacja.
     2. zamykanie (Zakończ, wylogowanie), odinstalowanie, `--version`, dziennik zdarzeń z rotacją.
+  Wynik (2026-10-11): Część 1/2 ukończona: instalacja z dowolnego miejsca, autostart tylko przy pierwszej instalacji, muteks jednej instancji, dymek drugiego uruchomienia oraz aktualizacja uzgadniana z wątkiem sieciowym i czekająca na zakończenie procesu (D-162/D-163; mapa docs/TESTY-CYKLU-ZYCIA.md). Rzeczywisty EXE instaluje się i aktualizuje w izolowanym teście z zachowaniem DPAPI, powitania i ustawień; starsza wersja, aktywny odbiór i timeout nie zmieniają instalacji, a błąd uruchomienia przywraca poprzednią kopię. Wszystkie 319 testów Rust przeszło bez pominięć, debug/release Ciemni, fmt/clippy workspace, repo-guard, generatory i 9 kontroli PE przeszły; EXE ma 2349056 bajtów i 67 ramek ikon. Część 2/2 oraz pomiary R8 pozostają do wykonania.
 - **R8 · Zasoby** (CI-ZASOBY-1 do CI-ZASOBY-5).
   - Gotowe, gdy wynik `measure-ciemnia.ps1` jest w sekcji „Pomiary” w `STATUS.md` i mieści się w limitach.
 
@@ -208,6 +209,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 - [ ] Przełączenie motywu Windows zmienia wariant ikony.
 - [ ] Restart Eksploratora w Menedżerze zadań: ikona wraca.
 - [ ] Ponowne uruchomienie pliku pokazuje dymek „Ciemnia już działa”.
+- [ ] Aktualizacja w bezczynności zachowuje parowanie i ustawienia, podczas odbierania odmawia, a starsza wersja nie zmienia instalacji; szczegóły w docs/TESTY-CYKLU-ZYCIA.md.
 - [ ] Po restarcie komputera Ciemnia startuje sama.
 - [ ] Po uśpieniu i wybudzeniu PC oraz odłączeniu/podłączeniu sieci odbieranie ponownie działa; wyłączone odbieranie pozostaje wyłączone (CI-ZYCIE-7).
 - [ ] Okno parowania wygląda czytelnie w obu motywach i przy zmianie DPI (Mica na Windows 11 22H2+, kod QR, odliczanie); Anuluj, Escape i Tab działają. Szczegóły: docs/TESTY-PAROWANIA.md.
