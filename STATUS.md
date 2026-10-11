@@ -1,12 +1,13 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.2.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
-Bieżący etap: R6 · część 1/2 — okno parowania (w toku)
+Bieżący etap: R6 · część 2/2 — powiadomienia (nierozpoczęty)
 
 ## Kategorie
 A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
 
 ## Ostatnie etapy (najwyżej 8, najnowsze na górze)
+- R6 część 1/2 (2026-10-11): okno Win32 z QR, DPI, Mica i motywem aplikacji, odliczaniem, klawiaturą i potwierdzeniem wymiany; 13 nowych testów parowania, 278 testów Rust (D-150–D-152; docs/TESTY-PAROWANIA.md).
 - CI poza etapem (2026-10-10): Windows dzieli się na równoległe release `-p ciemnia` i testy, z actions/cache oraz pamięcią Gradle; ciemnia.exe z CI nie zawiera już test-faults. Najdłuższe zadanie 7:26 bez cache i 4:24 z cache, wcześniej 11:27 (D-149).
 - R5 poprawka CI (2026-10-10): test folderu uwzględnia aliasy 8.3; wstrzyknięty E-S4 odczytuje JSON przed zamknięciem TLS, z regresją 10053 w CI obu systemów (D-148).
 - R5 część 3/3 i etap R5 (2026-10-10): natywne menu i kliknięcia, folder/autostart, trwałe ustawienia oraz złożony odbiornik; 264 testy Rust i 4097 odbiorów po restarcie (D-144–D-147); test folderu porównuje lokalizację po rozwinięciu aliasów 8.3 w Windows CI.
@@ -14,23 +15,22 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R5 część 2/3 (2026-10-10): pięć stanów zasobnika, motyw paska i DPI, podpowiedzi UTF-16, powrót po TaskbarCreated i skrzynka bez odpytywania; 246 testów Rust (D-141/D-142).
 - R5 część 1/3 (2026-10-10): konfiguracja TOML i zapis atomowy, DPAPI, trwałe urządzenie i tożsamość, folder Obrazy oraz wykrywanie OneDrive; 232 testy Rust (D-138–D-140).
 - R4 (2026-10-10): mDNS/TTL 0, prywatne IPv4, warunki nasłuchu i błędy; natywne zdarzenia Windows odświeżają sieć i ponawiają nasłuch bez przerywania HTTPS; 210 testów Rust (D-134–D-137).
-- R3 (2026-10-10): indeks JSONL, query/presence i trwałe rename; 186 testów Rust bez pominięć, wszystkie 14 scenariuszy PR-TEST-3 na DiskStorage (D-132/D-133).
 
 ## Następne
-- R6 · część 1/2: zastąp tekstowe okno URI parowania pełnym oknem Win32 z QR, DPI, Mica, motywem aplikacji i odliczaniem; most sesji i polecenia są w runtime.
+- R6 · część 2/2: powiadomienia Shell_NotifyIcon z CI-POWIAD-2 i obsługa kliknięć; wykorzystaj StartupNotice, zdarzenia serwera i tryb powiadomień.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- R6 1/2: QR, okno Win32, DPI/Mica/motyw aplikacji, klawiatura, przewijanie przy małym ekranie i licznik terminu serwera (D-150/D-151).
-- 13 testów parowania przeszło: niezależny odczyt pikseli QR w 8 wariantach, rzeczywiste HTTPS, granica 5 prób, potwierdzenie wymiany, anulowanie, DPI, motyw i cyfry tabelaryczne (D-152).
-- Build debug i clippy Ciemni przeszły. Zostało: release, pełne testy Rust, generatory/PE, końcowa dokumentacja części i push.
+- R6 1/2 ukończona. Została część 2/2: powiadomienia, także po sukcesie parowania; nie ma jeszcze toastów ani NIN_BALLOONUSERCLICK.
+- Runtime odbiera zamknięcie sesji, a PairingWindow obsługuje timer tylko podczas parowania. Pełny dziennik i rotacja nadal należą do R7.
 
 ## Zadania właściciela (najwyżej 5)
+- Odbierz okno parowania: jasny/ciemny motyw, Mica na Windows 11 22H2+, DPI, QR, odliczanie i Anuluj; szczegóły w docs/TESTY-PAROWANIA.md. Skanowanie Kliszą po T2.
 - Lista A: odbierz prywatne repozytorium na GitHubie, zielone CI i najnowsze wydanie v0.2.0 z klisza.apk oraz ciemnia.exe.
 - Lista A: skopiuj keystore i hasła z %USERPROFILE%\.klisza\ do menedżera haseł; klucz jest stały, nigdy go nie generować ponownie.
 - Włącz „Instaluj przez USB” i „Debugowanie USB (ustawienia zabezpieczeń)” w MIUI; zaakceptuj instalację, jeśli pojawi się pytanie.
 
 ## Pomiary (najwyżej 6 linii)
-- R5: 265 testów Rust przeszło, 0 pominiętych; release Ciemni, fmt/clippy i repo-guard przeszły; generatory i PE także w Windows CI po poprawce folderu. 67 ramek ikon, Ciemnia 2218496 bajtów; pamięć i CPU w R8.
+- R6 1/2: 278 testów Rust, 0 pominiętych; debug/release Ciemni, fmt/clippy workspace, repo-guard, generatory i PE przeszły. 67 ramek ikon; EXE 2247680 bajtów, bez przełącznika debug URI; pamięć i CPU w R8.
 - R5: 14 nowych testów zasobnika, 60 natywnie załadowanych wariantów DPI i 67 ramek zgodnych z generatorem w PE; 1000 aktualizacji → 1 komunikat UI, test sprzecznych motywów systemu/aplikacji i odtwarzania ikony.
 - R5 część 1/3: konfiguracja, sekrety i foldery Windows mają 22 nowe kontrole; 6 granic publikacji tożsamości, rzeczywiste DPAPI i restart, OneDrive dla różnych zapisów ścieżki; mapa docs/TESTY-DANYCH.md.
 - R3: indeks 100 000 odbiorów zajmuje 4 000 000 bajtów; 8 granic awarii rename, wznowienie i native MoveFileExW sprawdzone; mapa docs/TESTY-ODBIOROW.md; pełna pamięć procesu w R8.

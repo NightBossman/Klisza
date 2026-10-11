@@ -189,6 +189,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
     1. okno parowania: Win32, tło Mica, ciemny pasek tytułu, kod QR, odliczanie, potwierdzenie zastąpienia urządzenia.
     2. powiadomienia: wszystkie zdarzenia z tabeli CI-POWIAD-2 i obsługa kliknięć.
   - Na potrzeby testów przełącznik `--debug-pairing-uri` wypisuje treść kodu QR do dziennika zdarzeń. Działa wyłącznie w buildzie debug.
+  Wynik (2026-10-11): Część 1/2 ukończona: natywne okno QR z DPI, motywem aplikacji, Mica przez publiczne DWM (z tłem zastępczym na starszych systemach), odliczaniem, klawiaturą, potwierdzeniem wymiany i zamykaniem według sesji; mapa docs/TESTY-PAROWANIA.md, decyzje D-150–D-152. Wszystkie 278 testów Rust przeszło bez pominięć, w tym 13 nowych testów parowania, niezależne dekodowanie pikseli QR w ośmiu wariantach i rzeczywiste HTTPS; debug/release, fmt/clippy workspace, repo-guard, generatory oraz PE przeszły, EXE ma 2247680 bajtów i nie zawiera przełącznika debug URI. Powiadomienia i kliknięcia pozostają w części 2/2, pełny dziennik w R7, a wizualny odbiór kompozytora Mica na liście właściciela.
 - **R7 · Cykl życia** (CI-ZYCIE-1 do CI-ZYCIE-8, CI-DZIENNIK-1 do CI-DZIENNIK-3).
   - **Części** (jedna sesja na część):
     1. instalacja przy pierwszym uruchomieniu, autostart, jedna instancja, aktualizacja.
@@ -206,7 +207,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 - [ ] Ponowne uruchomienie pliku pokazuje dymek „Ciemnia już działa”.
 - [ ] Po restarcie komputera Ciemnia startuje sama.
 - [ ] Po uśpieniu i wybudzeniu PC oraz odłączeniu/podłączeniu sieci odbieranie ponownie działa; wyłączone odbieranie pozostaje wyłączone (CI-ZYCIE-7).
-- [ ] Okno parowania wygląda czytelnie (tło Mica, kod QR, odliczanie).
+- [ ] Okno parowania wygląda czytelnie w obu motywach i przy zmianie DPI (Mica na Windows 11 22H2+, kod QR, odliczanie); Anuluj, Escape i Tab działają. Szczegóły: docs/TESTY-PAROWANIA.md.
 
 ---
 

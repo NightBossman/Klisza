@@ -137,6 +137,7 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Koordynator usuwania | `DeleteCoordinator` | Jedyna droga usuwania elementów w Kliszy. |
 | Poziom ostrzeżeń | `DeleteWarningLevel` (`OFF`, `ARCHIVED_ONLY`, `ALL`) | Wyłączony / Tylko albumy archiwizowane / Wszystko. |
 | Parowanie | `Pairing` | Jednorazowe powiązanie Kliszy z Ciemnią kodem QR. |
+| Okno parowania | `PairingWindow` | Natywne okno Ciemni z QR, danymi komputera i czasem ważności kodu. (R6) |
 | Sparowane urządzenie | `PairedDevice` | Druga strona zapamiętana po parowaniu. |
 | Przypięty certyfikat | `pinnedCertFingerprint` | Odcisk certyfikatu Ciemni zapisany przy parowaniu. |
 | Identyfikator Ciemni | `ciemniaId` | Pierwsze 16 znaków szesnastkowych odcisku certyfikatu Ciemni. |
