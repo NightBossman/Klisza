@@ -4,6 +4,7 @@ use crate::{
     platform::{self, Autostart},
     strings,
 };
+use base64::Engine;
 use ciemnia_core::data::reject_link;
 use std::{
     fs, io,
@@ -155,7 +156,8 @@ fn schedule_program_removal(
         .replace("__PARENT__", &parent.to_string())
         .replace("__STARTUP__", &literal(startup))
         .replace("__INSTANCE__", &literal(instance))
-        .replace("__ERROR__", &literal(strings::UNINSTALL_FAILED));
+        .replace("__ERROR__", &literal(strings::UNINSTALL_FAILED))
+        .replace("__TITLE__", &literal(strings::APP_TITLE));
     let mut system = [0u16; 32768];
     let length = unsafe { GetSystemDirectoryW(system.as_mut_ptr(), system.len() as u32) } as usize;
     if length == 0 || length >= system.len() {
@@ -165,21 +167,33 @@ fn schedule_program_removal(
         String::from_utf16(&system[..length]).map_err(|_| io::ErrorKind::InvalidData)?,
     )
     .join("WindowsPowerShell/v1.0/powershell.exe");
-    Command::new(powershell)
+    let mut command = Command::new(powershell);
+    let encoded = base64::engine::general_purpose::STANDARD.encode(
+        script
+            .encode_utf16()
+            .flat_map(u16::to_le_bytes)
+            .collect::<Vec<_>>(),
+    );
+    command
         .args([
             "-NoProfile",
             "-NonInteractive",
             "-WindowStyle",
             "Hidden",
-            "-Command",
-            &script,
+            "-EncodedCommand",
+            &encoded,
         ])
         .creation_flags(0x0800_0000)
         .current_dir(std::env::temp_dir())
         .stdin(Stdio::null())
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
+        .stderr(Stdio::null());
+    #[cfg(test)]
+    if std::env::var_os("CIEMNIA_SELF_UNLINK_TEST").is_some() {
+        let output = fs::File::create(root.parent().unwrap().join("cleanup-output.log"))?;
+        command.stdout(output.try_clone()?).stderr(output);
+    }
+    command.spawn()
 }
 #[link(name = "kernel32")]
 unsafe extern "system" {

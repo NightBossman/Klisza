@@ -214,6 +214,8 @@ Od P3 narzędzie mock-phone używa także powyższych bibliotek base64, ring, ru
 
 Od P4 mock-ciemnia korzysta również z powyższych serde, serde_json, base64, ring i time, a jego testy z rustls i httparse, w tych samych przypiętych wersjach i na tych samych licencjach.
 
+Od R7 Ciemnia używa także base64 0.23.1 do kodowania skryptu sprzątania jako UTF-16LE dla systemowego Windows PowerShell, na powyższej licencji.
+
 ## Strażnik plików (R1)
 
 NFC używa wersji bezpośredniej przypiętej w Cargo.toml oraz przechodniej przypiętej w Cargo.lock (D-127).

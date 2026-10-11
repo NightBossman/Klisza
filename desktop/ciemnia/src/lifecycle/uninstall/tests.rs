@@ -21,7 +21,7 @@ impl Fixture {
         );
         let root = std::env::temp_dir().join(format!("ciemnia-uninstall-{id}"));
         let paths = AppPaths {
-            install_root: root.join("install"),
+            install_root: root.join("install space ' 📷"),
             data_root: root.join("data"),
             pictures_root: root.join("pictures"),
             one_drive_roots: vec![],
@@ -157,7 +157,11 @@ fn installed_executable_is_removed_after_its_process_exits() {
         assert_eq!(unsafe { WaitForSingleObject(helper, 15_000) }, 0);
         unsafe { CloseHandle(helper) };
     }
-    assert!(!copy.exists());
+    assert!(
+        !copy.exists(),
+        "{}",
+        fs::read_to_string(fixture.root.join("cleanup-output.log")).unwrap_or_default()
+    );
     assert!(!fixture.paths.install_root.exists());
 }
 #[test]

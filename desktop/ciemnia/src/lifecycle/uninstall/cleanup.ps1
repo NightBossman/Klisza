@@ -27,7 +27,13 @@ try {
         if (Test-Path -LiteralPath $target) {
             $item = Get-Item -LiteralPath $target -Force
             if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Invalid program file' }
-            Remove-Item -LiteralPath $target -Force
+            for ($attempt = 0; $attempt -lt 4; $attempt++) {
+                try { Remove-Item -LiteralPath $target -Force; break }
+                catch {
+                    if ($attempt -eq 3 -or ($_.Exception -isnot [IO.IOException] -and $_.Exception -isnot [UnauthorizedAccessException])) { throw }
+                    Start-Sleep -Milliseconds (100 * [Math]::Pow(2, $attempt))
+                }
+            }
         }
     }
     if ((Test-Path -LiteralPath $root) -and @(Get-ChildItem -LiteralPath $root -Force).Count -eq 0) {
@@ -35,7 +41,7 @@ try {
     }
 } catch {
     Add-Type -AssemblyName System.Windows.Forms
-    [void][Windows.Forms.MessageBox]::Show(__ERROR__, 'Ciemnia')
+    [void][Windows.Forms.MessageBox]::Show(__ERROR__, __TITLE__)
     exit 1
 } finally {
     if ($hasInstance) { $instance.ReleaseMutex() }

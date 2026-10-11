@@ -1,6 +1,8 @@
 mod events;
 #[cfg(test)]
 mod pairing_tests;
+#[cfg(test)]
+mod shutdown_tests;
 use crate::{
     app_data::{AppData, AppPaths, StartupNotice},
     discovery::server_config,
@@ -315,6 +317,10 @@ impl Runtime {
         Ok(())
     }
     fn refresh(&mut self) -> io::Result<()> {
+        if self.lifecycle.as_ref().is_some_and(Endpoint::stopping) {
+            self.running = false;
+            return Ok(());
+        }
         if self.log.failed() && !self.log_error_shown {
             self.log_error_shown = true;
             let _ = self
@@ -475,6 +481,9 @@ impl Runtime {
         Ok(())
     }
     fn show_error(&self, code: ErrorCode) {
+        if self.lifecycle.as_ref().is_some_and(Endpoint::stopping) {
+            return;
+        }
         let _ = self
             .log
             .record("ERROR", &format!("action failed code=E-{code:?}"));
@@ -530,6 +539,9 @@ impl Runtime {
         }
     }
     pub fn configure(&mut self, config: Config) -> Result<(), ErrorCode> {
+        if self.lifecycle.as_ref().is_some_and(Endpoint::stopping) {
+            return Ok(());
+        }
         if self.busy() {
             return Err(ErrorCode::X1);
         }
@@ -640,6 +652,10 @@ impl Runtime {
         self.configure(config).map_err(protocol_error)
     }
     fn exit_with(&mut self, confirm: impl FnOnce(&str) -> bool) {
+        if self.lifecycle.as_ref().is_some_and(Endpoint::stopping) {
+            self.running = false;
+            return;
+        }
         let confirmed = self.progress.is_none_or(|progress| {
             confirm(
                 &strings::CONFIRM_EXIT

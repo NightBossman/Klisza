@@ -72,6 +72,7 @@
     <string name="notify_already_running">Ciemnia już działa</string>
     <string name="install_busy">Trwa odbieranie plików. Uruchom aktualizację po jego zakończeniu.</string>
     <string name="install_older">Zainstalowana Ciemnia ma nowszą wersję. Ta wersja nie zostanie uruchomiona.</string>
+    <string name="cli_version">Ciemnia {version}\nProtokół {protocol}</string>
     <string name="uninstall_data">Usunąć również ustawienia, parowanie i dzienniki Ciemni?\nOdebrane pliki pozostaną na dysku.</string>
     <string name="uninstall_failed">Nie udało się odinstalować Ciemni. Spróbuj ponownie.</string>
 </resources>

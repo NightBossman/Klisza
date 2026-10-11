@@ -93,6 +93,7 @@ unsafe extern "system" {
     fn RegCloseKey(key: *mut c_void) -> i32;
 }
 
+#[derive(Clone)]
 pub struct AppPaths {
     pub install_root: PathBuf,
     pub data_root: PathBuf,

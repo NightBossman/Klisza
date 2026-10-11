@@ -20,9 +20,10 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R7 · część 2/2: zamykanie i wylogowanie, --uninstall, --version oraz dziennik logs\ciemnia.log z rotacją.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- R7 2/2 kroki 1–3: zamykanie systemowe, --version, --uninstall oraz logs/ciemnia.log z rotacją i zdarzeniami (D-164–D-166).
+- R7 2/2 kroki 1–4: zamykanie systemowe, --version, --uninstall oraz logs/ciemnia.log z rotacją i zdarzeniami (D-164–D-167).
 - Odinstalowanie usuwa tylko znane metadane; odbiory w każdym katalogu pozostają. Zainstalowany EXE sprząta ukryty PowerShell po końcu procesu.
-- Build debug, 26 testów lifecycle, 3 testy dziennika i 4 testy runtime/HTTPS przeszły; zostały test wznowienia i końcowa regresja.
+- Dwie regresje menu/WM_ENDSESSION wznawiają rzeczywisty przerwany PUT po restarcie, zachowując prefiks, konfigurację, DPAPI i sekrety poza dziennikiem.
+- Została końcowa regresja workspace, release/PE i zamknięcie dokumentacji R7.
 - Natywny test autostartu wymaga wykonania poza piaskownicą; używa tylko własnego klucza HKCU i katalogów tymczasowych.
 
 ## Zadania właściciela (najwyżej 5)

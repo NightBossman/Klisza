@@ -8,6 +8,7 @@ publish.workspace = true
 [target.'cfg(windows)'.dependencies]
 ciemnia-core.workspace = true
 qrcodegen = "=1.8.0"
+base64 = "=0.23.1"
 
 [target.'cfg(windows)'.dev-dependencies]
 quircs = "=0.10.3"

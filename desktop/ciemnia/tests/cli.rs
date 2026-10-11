@@ -12,7 +12,7 @@ fn version_outputs_both_versions_without_starting_receiver() {
     assert_eq!(
         String::from_utf8(output.stdout).unwrap(),
         format!(
-            "Ciemnia {}\nProtocol {}\n",
+            "Ciemnia {}\nProtokół {}\n",
             env!("CARGO_PKG_VERSION"),
             ciemnia_core::protocol::PROTOCOL_VERSION
         )

@@ -11,9 +11,11 @@ pub fn print_version() -> io::Result<()> {
     }
     writeln!(
         io::stdout().lock(),
-        "Ciemnia {}\nProtocol {}",
-        env!("CARGO_PKG_VERSION"),
-        PROTOCOL_VERSION
+        "{}",
+        crate::strings::CLI_VERSION
+            .replace("{version}", env!("CARGO_PKG_VERSION"))
+            .replace("{protocol}", &PROTOCOL_VERSION.to_string())
+            .replace("\\n", "\n")
     )
 }
 
