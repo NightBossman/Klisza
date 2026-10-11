@@ -10,6 +10,7 @@ use std::{io, path::Path};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StartupNotice {
+    Welcome,
     ConfigRecovered,
     OneDriveSaveRoot,
 }
@@ -34,6 +35,9 @@ impl AppData {
         let secrets = SecretFiles::open(&paths.data_root, Box::new(WindowsDisk), Dpapi)?;
         let save_root_in_onedrive = paths.is_onedrive(&loaded_config.config.save_root);
         let mut notices = Vec::new();
+        if !paths.data_root.join("welcome.sent").try_exists()? {
+            notices.push(StartupNotice::Welcome);
+        }
         if loaded_config.recovered {
             notices.push(StartupNotice::ConfigRecovered);
         }
@@ -48,6 +52,18 @@ impl AppData {
             notices,
             save_root_in_onedrive,
         })
+    }
+}
+
+pub fn mark_welcome_sent(data_root: &Path) -> io::Result<()> {
+    match std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(data_root.join("welcome.sent"))
+    {
+        Ok(file) => file.sync_all(),
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(()),
+        Err(error) => Err(error),
     }
 }
 

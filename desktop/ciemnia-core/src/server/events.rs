@@ -23,6 +23,7 @@ pub enum ServerEvent {
     CommandCompleted,
     NetworkRefreshed,
     SaveRootAvailable(bool),
+    StorageBlocked(crate::protocol::ErrorCode),
     TransferProgress {
         received: u64,
         total: u64,

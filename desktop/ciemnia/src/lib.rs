@@ -10,6 +10,7 @@ pub mod dpapi;
 pub mod managed_storage;
 #[cfg(windows)]
 pub mod network_events;
+pub mod notifications;
 #[cfg(windows)]
 pub mod pairing;
 #[cfg(windows)]

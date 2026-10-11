@@ -21,7 +21,8 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
 - R6 2/2: trwały magazyn emituje start i koniec paczki z wynikiem, rozmiarem oraz folderem; odrzucenia deklaracji F3/F4 są trwałe i liczone raz, także po restarcie.
-- Zostały Shell_NotifyIcon/NIF_INFO, kolejka powiadomień, tryby, kliknięcia, błędy krytyczne i informacje startowe; pełny dziennik oraz instalacja nadal należą do R7.
+- NIF_INFO, ikona aplikacji, kolejka, tryby, kliknięcia, błędy krytyczne i informacje startowe działają; 54 testy biblioteki Ciemni i 6 danych przeszło.
+- Zostały test HTTPS całego przepływu, końcowe kontrole workspace/release i mapa odbioru; instalacja oraz pełny dziennik nadal należą do R7.
 
 ## Zadania właściciela (najwyżej 5)
 - Odbierz okno parowania: jasny/ciemny motyw, Mica na Windows 11 22H2+, DPI, QR, odliczanie i Anuluj; szczegóły w docs/TESTY-PAROWANIA.md. Skanowanie Kliszą po T2.

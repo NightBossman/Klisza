@@ -1,11 +1,19 @@
 use crate::{
+    notifications::{Notification, push_bounded},
     platform,
     tray::{TransferProgress, TrayError},
 };
-use ciemnia_core::server::{EventSink, ListenerFailure, ServerEvent};
-use std::sync::{
-    Mutex,
-    atomic::{AtomicUsize, Ordering},
+use ciemnia_core::{
+    config::NotificationMode,
+    protocol::ErrorCode,
+    server::{EventSink, ListenerFailure, ServerEvent},
+};
+use std::{
+    collections::VecDeque,
+    sync::{
+        Mutex,
+        atomic::{AtomicUsize, Ordering},
+    },
 };
 
 #[derive(Default)]
@@ -14,11 +22,15 @@ pub(super) struct Updates {
     pub progress: Option<Option<TransferProgress>>,
     pub folder_available: Option<bool>,
     pub pairing_closed: bool,
+    pub notifications: VecDeque<Notification>,
+    pub storage_error: Option<ErrorCode>,
 }
 #[derive(Default)]
 struct Mailbox {
     updates: Updates,
     posted: bool,
+    mode: NotificationMode,
+    device: Option<String>,
 }
 pub(super) struct Events {
     window: AtomicUsize,
@@ -38,6 +50,14 @@ impl Events {
             .unwrap_or_else(|error| error.into_inner());
         mailbox.posted = false;
         std::mem::take(&mut mailbox.updates)
+    }
+    pub fn set_context(&self, mode: NotificationMode, device: Option<String>) {
+        let mut mailbox = self
+            .mailbox
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        mailbox.mode = mode;
+        mailbox.device = device;
     }
     pub fn close(&self) {
         self.window.store(0, Ordering::Relaxed);
@@ -69,12 +89,28 @@ impl EventSink for Events {
                 mailbox.updates.pairing_closed = true;
                 mailbox.updates.changed = true;
             }
-            ServerEvent::Paired { .. } => {
+            ServerEvent::Paired { ref device_name } => {
                 mailbox.updates.pairing_closed = true;
+                mailbox.updates.changed = true;
+                mailbox.device = Some(device_name.clone());
+                let notice =
+                    Notification::from_event(event, mailbox.mode, mailbox.device.as_deref())
+                        .unwrap();
+                push_bounded(&mut mailbox.updates.notifications, notice);
+            }
+            ServerEvent::BatchStarted { .. } | ServerEvent::BatchFinished { .. } => {
+                if let Some(notice) =
+                    Notification::from_event(event, mailbox.mode, mailbox.device.as_deref())
+                {
+                    push_bounded(&mut mailbox.updates.notifications, notice);
+                }
+            }
+            ServerEvent::StorageBlocked(code) => mailbox.updates.storage_error = Some(code),
+            ServerEvent::DeviceForgotten => {
+                mailbox.device = None;
                 mailbox.updates.changed = true;
             }
             ServerEvent::Listening(_)
-            | ServerEvent::DeviceForgotten
             | ServerEvent::ListenerFailed(_)
             | ServerEvent::NetworkRefreshed
             | ServerEvent::Failed => mailbox.updates.changed = true,
@@ -97,6 +133,33 @@ pub(super) fn listener_error(failure: Option<&ListenerFailure>) -> Option<TrayEr
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn pairing_and_batch_messages_survive_progress_bursts_and_use_saved_mode() {
+        let events = Events::new(0);
+        events.set_context(NotificationMode::Off, None);
+        events.emit(ServerEvent::Paired {
+            device_name: "Demo phone".into(),
+        });
+        events.emit(ServerEvent::BatchStarted { item_count: 14 });
+        assert_eq!(events.take().notifications.len(), 1);
+        events.set_context(NotificationMode::All, Some("Demo phone".into()));
+        events.emit(ServerEvent::BatchStarted { item_count: 14 });
+        for received in 0..1000 {
+            events.emit(ServerEvent::TransferProgress {
+                received,
+                total: 1000,
+                bytes_per_second: 1,
+            });
+        }
+        let updates = events.take();
+        assert_eq!(
+            updates.notifications.front().unwrap().text,
+            "Odbieram 14 plików z Demo phone…"
+        );
+        assert_eq!(updates.progress.unwrap().unwrap().received, 999);
+        events.emit(ServerEvent::StorageBlocked(ErrorCode::C4));
+        assert_eq!(events.take().storage_error, Some(ErrorCode::C4));
+    }
     #[test]
     fn progress_bursts_coalesce_and_preserve_control_events() {
         let events = Events::new(0);

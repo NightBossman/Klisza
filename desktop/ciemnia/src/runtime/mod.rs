@@ -6,6 +6,7 @@ use crate::{
     discovery::server_config,
     managed_storage::ManagedStorage,
     network_events::NetworkEvents,
+    notifications::{CriticalNotifications, Notification, NotificationAction},
     pairing::PairingWindow,
     platform::{self, Apartment, Autostart, TextWindow},
     strings,
@@ -51,6 +52,9 @@ pub struct Runtime {
     autostart: Autostart,
     executable: PathBuf,
     notices: Vec<StartupNotice>,
+    notifications_enabled: bool,
+    storage_error: Option<ErrorCode>,
+    critical_notifications: CriticalNotifications,
     running: bool,
     _apartment: Apartment,
 }
@@ -74,6 +78,7 @@ impl Runtime {
             TrayStatus::from_conditions(config.receiving, device.as_deref(), None, None);
         let tray = TrayIcon::new(rendered_status.clone())?;
         let events = Arc::new(Events::new(tray.window()));
+        events.set_context(config.notifications, device.clone());
         let storage = ManagedStorage::new(
             data.paths.data_root.clone(),
             config.clone(),
@@ -119,6 +124,9 @@ impl Runtime {
             autostart: Autostart::default(),
             executable,
             notices: data.notices,
+            notifications_enabled: false,
+            storage_error: None,
+            critical_notifications: CriticalNotifications::default(),
             running: true,
             _apartment: apartment,
         };
@@ -153,6 +161,20 @@ impl Runtime {
         std::mem::take(&mut self.notices)
     }
     pub fn run(mut self) -> io::Result<()> {
+        self.notifications_enabled = true;
+        for notice in self.take_notices() {
+            let text = match notice {
+                StartupNotice::Welcome => strings::NOTIFY_WELCOME,
+                StartupNotice::ConfigRecovered => strings::NOTIFY_CONFIG_RECOVERED,
+                StartupNotice::OneDriveSaveRoot => strings::ONEDRIVE_WARNING,
+            };
+            if self.tray.notify(Notification::essential(text)).is_ok()
+                && notice == StartupNotice::Welcome
+            {
+                let _ = crate::app_data::mark_welcome_sent(&self.paths.data_root);
+            }
+        }
+        self.process()?;
         while self.running
             && platform::next_message_with(|message| {
                 self.pairing_window
@@ -169,7 +191,18 @@ impl Runtime {
         if let Some(interaction) = self.tray.take_interaction() {
             let action = match interaction {
                 TrayInteraction::OpenFolder => Some(MenuAction::OpenFolder),
-                TrayInteraction::Menu => {
+                TrayInteraction::Notification(NotificationAction::Folder(folder)) => {
+                    if let Err(error) = platform::open_folder(self.tray.window(), &folder) {
+                        platform::message(
+                            self.tray.window(),
+                            &strings::ACTION_FAILED.replace("{code}", &error.to_string()),
+                            0x10,
+                        );
+                    }
+                    None
+                }
+                TrayInteraction::Notification(NotificationAction::None) => None,
+                TrayInteraction::Menu | TrayInteraction::Notification(NotificationAction::Menu) => {
                     let autostart = self.autostart.enabled(&self.executable).unwrap_or(false);
                     TrayIcon::show_menu(
                         self.tray.window(),
@@ -204,6 +237,19 @@ impl Runtime {
         }
         if let Some(available) = updates.folder_available {
             self.folder_available = available;
+            if available {
+                self.storage_error = None;
+            }
+        }
+        if let Some(code) = updates.storage_error {
+            if !self.folder_available {
+                self.storage_error = Some(code);
+            }
+        }
+        if self.notifications_enabled {
+            for notification in updates.notifications {
+                let _ = self.tray.notify(notification);
+            }
         }
         if updates.pairing_closed {
             self.pairing_window.take();
@@ -234,6 +280,8 @@ impl Runtime {
                     match result {
                         Ok(()) => {
                             self.config = config;
+                            self.events
+                                .set_context(self.config.notifications, self.device.clone());
                             self.snapshot_dirty = true;
                         }
                         Err(code) => self.show_error(code),
@@ -302,6 +350,8 @@ impl Runtime {
                 Ok(Some(snapshot)) => {
                     self.snapshot_pending.take();
                     self.device = snapshot.device_name;
+                    self.events
+                        .set_context(self.config.notifications, self.device.clone());
                     self.failure = listener_error(snapshot.failure.as_ref());
                 }
                 Err(code) => {
@@ -316,6 +366,18 @@ impl Runtime {
             self.snapshot_dirty = false;
         }
         let status = self.status();
+        if self.notifications_enabled {
+            let critical = match status {
+                TrayStatus::Error(error) => Some(error),
+                _ => None,
+            };
+            if let Some(notice) = self
+                .critical_notifications
+                .update(critical, self.storage_error)
+            {
+                let _ = self.tray.notify(notice);
+            }
+        }
         if self.rendered_status != status {
             self.tray.sender().send(status.clone())?;
             self.rendered_status = status;

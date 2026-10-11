@@ -67,8 +67,13 @@ impl ManagedStorage {
             .and_then(action);
         if matches!(
             result,
-            Err(StorageError::Protocol(ErrorCode::C3 | ErrorCode::C4))
+            Err(StorageError::Protocol(
+                ErrorCode::C2 | ErrorCode::C3 | ErrorCode::C4
+            ))
         ) {
+            if let Err(StorageError::Protocol(code)) = &result {
+                self.events.emit(ServerEvent::StorageBlocked(*code));
+            }
             self.events.emit(ServerEvent::SaveRootAvailable(false));
         } else if result.is_ok() {
             self.events.emit(ServerEvent::SaveRootAvailable(true));

@@ -35,6 +35,21 @@ pub fn open_path(window: usize, path: &Path) -> io::Result<()> {
     }
 }
 
+pub fn open_folder(window: usize, path: &Path) -> io::Result<()> {
+    if !std::fs::metadata(path)?.is_dir() {
+        return Err(io::Error::other("Notification target is not a folder"));
+    }
+    let display = path.to_string_lossy();
+    let path = if let Some(unc) = display.strip_prefix("\\\\?\\UNC\\") {
+        std::path::PathBuf::from(format!("\\\\{unc}"))
+    } else if let Some(drive) = display.strip_prefix("\\\\?\\") {
+        std::path::PathBuf::from(drive)
+    } else {
+        path.to_path_buf()
+    };
+    open_path(window, &path)
+}
+
 #[repr(C)]
 #[derive(Default)]
 pub struct Message {

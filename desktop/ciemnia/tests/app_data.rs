@@ -69,6 +69,7 @@ fn native_secret_store_keeps_the_same_tls_identity_across_restart() {
     );
     data.loaded_config.config.receiving = false;
     data.config_store.save(&data.loaded_config.config).unwrap();
+    ciemnia::app_data::mark_welcome_sent(&data.paths.data_root).unwrap();
     drop(data);
     let mut data = AppData::open(directory.paths(false)).unwrap();
     let second = ServerIdentity::load_or_create(&mut data.secrets).unwrap();
@@ -78,11 +79,33 @@ fn native_secret_store_keeps_the_same_tls_identity_across_restart() {
 }
 
 #[test]
+fn welcome_remains_pending_until_accepted_and_is_not_repeated_after_config_reset() {
+    let directory = Directory::new();
+    for _ in 0..2 {
+        let data = AppData::open(directory.paths(false)).unwrap();
+        assert_eq!(data.notices, [StartupNotice::Welcome]);
+    }
+    ciemnia::app_data::mark_welcome_sent(&directory.paths(false).data_root).unwrap();
+    ciemnia::app_data::mark_welcome_sent(&directory.paths(false).data_root).unwrap();
+    fs::remove_file(directory.0.join("data/config.toml")).unwrap();
+    assert!(
+        AppData::open(directory.paths(false))
+            .unwrap()
+            .notices
+            .is_empty()
+    );
+}
+
+#[test]
 fn native_startup_prepares_cloud_warning_and_corrupt_config_notice() {
     let directory = Directory::new();
     let first = AppData::open(directory.paths(true)).unwrap();
     assert!(first.save_root_in_onedrive);
-    assert_eq!(first.notices, [StartupNotice::OneDriveSaveRoot]);
+    assert_eq!(
+        first.notices,
+        [StartupNotice::Welcome, StartupNotice::OneDriveSaveRoot]
+    );
+    ciemnia::app_data::mark_welcome_sent(&first.paths.data_root).unwrap();
     drop(first);
     assert!(
         AppData::open(directory.paths(true))
@@ -138,6 +161,7 @@ fn warning_follows_the_selected_root_instead_of_the_default_pictures_folder() {
     let mut data = AppData::open(directory.paths(true)).unwrap();
     data.loaded_config.config.save_root = directory.0.with_file_name("outside-cloud-test");
     data.config_store.save(&data.loaded_config.config).unwrap();
+    ciemnia::app_data::mark_welcome_sent(&data.paths.data_root).unwrap();
     let data = AppData::open(directory.paths(true)).unwrap();
     assert!(!data.save_root_in_onedrive);
     assert!(data.notices.is_empty());

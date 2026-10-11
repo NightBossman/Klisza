@@ -2,7 +2,12 @@ mod menu;
 mod win32;
 
 use super::{TaskbarTheme, TrayStatus};
+use crate::{
+    notifications::{Notification, NotificationAction, push_bounded, text_utf16},
+    strings,
+};
 use std::{
+    collections::VecDeque,
     ffi::c_void,
     io,
     marker::PhantomData,
@@ -136,15 +141,48 @@ struct Context {
     mailbox: Arc<Mutex<Mailbox>>,
     action: Option<TrayInteraction>,
     suppress_select: Option<Instant>,
+    notifications: VecDeque<Notification>,
+    active_notification: Option<Notification>,
+    notification_icon: Option<Icon>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TrayInteraction {
     Menu,
     OpenFolder,
+    Notification(NotificationAction),
 }
 
 impl Context {
+    fn show_next(&mut self) -> io::Result<()> {
+        if self.active_notification.is_some() || self.notifications.is_empty() {
+            return Ok(());
+        }
+        if !self.present {
+            self.refresh()?;
+        }
+        if self.notification_icon.is_none() {
+            self.notification_icon = Some(self.shell.load_icon(1, (32, 32))?);
+        }
+        let notification = self.notifications.front().unwrap();
+        let mut data = self.data();
+        data.flags = 0x10;
+        data.info = text_utf16(&notification.text);
+        data.info_title = text_utf16(strings::APP_TITLE);
+        data.info_flags = 4 | 0x20 | 0x80;
+        data.balloon_icon = self.notification_icon.as_ref().unwrap().0;
+        self.shell.notify(NIM_MODIFY, &data)?;
+        self.active_notification = self.notifications.pop_front();
+        Ok(())
+    }
+    fn finish_notification(&mut self, clicked: bool) {
+        if let Some(notification) = self.active_notification.take() {
+            if clicked && notification.action != NotificationAction::None {
+                self.action = Some(TrayInteraction::Notification(notification.action));
+            }
+            unsafe { PostMessageW(self.window, WM_NOTIFICATION_NEXT, 0, 0) };
+        }
+    }
     fn data(&self) -> NotifyIconData {
         NotifyIconData {
             size: size_of::<NotifyIconData>() as u32,
@@ -197,6 +235,10 @@ impl Context {
     fn handle_message(&mut self, message: u32) {
         if message == self.taskbar_created {
             self.present = false;
+            self.active_notification = None;
+        } else if message == WM_NOTIFICATION_NEXT {
+            self.last_error = self.show_next().err();
+            return;
         } else if message == WM_TRAY_UPDATE {
             let pending = match self.mailbox.lock() {
                 Ok(mut mailbox) => mailbox.pending.take(),
@@ -212,6 +254,9 @@ impl Context {
             return;
         }
         self.last_error = self.refresh().err();
+        if self.last_error.is_none() {
+            self.last_error = self.show_next().err();
+        }
     }
 
     fn remove(&mut self) {
@@ -276,6 +321,9 @@ impl TrayIcon {
             mailbox: Arc::new(Mutex::new(Mailbox::default())),
             action: None,
             suppress_select: None,
+            notifications: VecDeque::new(),
+            active_notification: None,
+            notification_icon: None,
         });
         // Explorer and theme broadcasts do not reach message-only windows.
         let window = unsafe {
@@ -330,6 +378,10 @@ impl TrayIcon {
     pub fn take_interaction(&mut self) -> Option<TrayInteraction> {
         self.context.action.take()
     }
+    pub fn notify(&mut self, notification: Notification) -> io::Result<()> {
+        push_bounded(&mut self.context.notifications, notification);
+        self.context.show_next()
+    }
 
     pub fn show_menu(
         window: usize,
@@ -377,6 +429,8 @@ unsafe extern "system" fn window_proc(
             let notification = lparam as u32 & 0xffff;
             if lparam as u32 >> 16 == TRAY_ID {
                 match notification {
+                    NIN_BALLOONUSERCLICK => context.finish_notification(true),
+                    NIN_BALLOONHIDE | NIN_BALLOONTIMEOUT => context.finish_notification(false),
                     0x0203 => {
                         unsafe { KillTimer(window, 1) };
                         context.suppress_select = Some(

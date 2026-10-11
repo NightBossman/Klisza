@@ -46,4 +46,27 @@
     <string name="pair_cancel">Anuluj</string>
     <string name="pair_details">{name}\nAdresy: {addresses}\nPort: {port}</string>
     <string name="log_started">Uruchomiono Ciemnię.</string>
+    <string name="notify_start">Odbieram {files} z {device}…</string>
+    <string name="notify_finish">Odebrano {files} ({size})</string>
+    <string name="notify_paired">Sparowano z {device}</string>
+    <string name="notify_klisza">Kliszy</string>
+    <string name="notify_welcome">Ciemnia działa w zasobniku. Gdy Windows zapyta o zaporę, zezwól w sieciach prywatnych.</string>
+    <string name="notify_config_recovered">Przywrócono domyślne ustawienia Ciemni. Kopia poprzedniej konfiguracji jest w config.toml.bak.</string>
+    <string name="notify_error_folder">Folder zapisu niedostępny (C3). Odbieranie wstrzymane.</string>
+    <string name="notify_error_permission">Brak uprawnień do folderu zapisu (C4). Odbieranie wstrzymane.</string>
+    <string name="notify_error_space">Za mało miejsca na dysku (C2). Odbieranie wstrzymane.</string>
+    <string name="notify_error_port">Nie można otworzyć portu (N4). Odbieranie wstrzymane.</string>
+    <string name="notify_error_discovery">Wykrywanie w sieci niedostępne (N4). Odbieranie wstrzymane.</string>
+    <string name="notify_files_one">{count} plik</string>
+    <string name="notify_files_few">{count} pliki</string>
+    <string name="notify_files_many">{count} plików</string>
+    <string name="notify_dedup_one">{count} duplikat pominięto</string>
+    <string name="notify_dedup_few">{count} duplikaty pominięto</string>
+    <string name="notify_dedup_many">{count} duplikatów pominięto</string>
+    <string name="notify_rejected_one">{count} plik odrzucono ({code})</string>
+    <string name="notify_rejected_few">{count} pliki odrzucono ({code})</string>
+    <string name="notify_rejected_many">{count} plików odrzucono ({code})</string>
+    <string name="notify_bytes">{size} B</string>
+    <string name="notify_kilobytes">{size} KB</string>
+    <string name="notify_megabytes">{size} MB</string>
 </resources>

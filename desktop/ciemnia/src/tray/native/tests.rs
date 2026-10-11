@@ -138,6 +138,10 @@ struct Call {
     tooltip: String,
     flags: u32,
     version: u32,
+    info: String,
+    title: String,
+    info_flags: u32,
+    balloon_icon: usize,
 }
 
 struct Observations {
@@ -169,6 +173,14 @@ impl Shell for TestShell {
             tooltip: String::from_utf16(&data.tip[..end]).unwrap(),
             flags: data.flags,
             version: data.version,
+            info: String::from_utf16(&data.info[..data.info.iter().position(|u| *u == 0).unwrap()])
+                .unwrap(),
+            title: String::from_utf16(
+                &data.info_title[..data.info_title.iter().position(|u| *u == 0).unwrap()],
+            )
+            .unwrap(),
+            info_flags: data.info_flags,
+            balloon_icon: data.balloon_icon as usize,
         });
         if observations.fail_once == Some(operation) {
             observations.fail_once = None;
@@ -193,6 +205,132 @@ fn test_tray(fail_once: Option<u32>) -> (TrayIcon, Rc<RefCell<Observations>>) {
     )
     .unwrap();
     (tray, observations)
+}
+
+fn balloon_callback(tray: &TrayIcon, event: u32) {
+    unsafe {
+        SendMessageW(
+            tray.context.window,
+            WM_TRAY_CALLBACK,
+            0,
+            ((TRAY_ID << 16) | event) as isize,
+        )
+    };
+}
+fn next_notification(tray: &TrayIcon) {
+    let mut message = Message::default();
+    assert_ne!(
+        unsafe {
+            PeekMessageW(
+                &mut message,
+                tray.context.window,
+                WM_NOTIFICATION_NEXT,
+                WM_NOTIFICATION_NEXT,
+                1,
+            )
+        },
+        0
+    );
+    unsafe { DispatchMessageW(&message) };
+}
+
+#[test]
+fn notifications_use_application_icon_and_keep_active_click_target_until_shell_finishes() {
+    let (mut tray, observations) = test_tray(None);
+    let first = Notification {
+        text: "Odebrano 1 plik (128 B)\n1 duplikat pominięto".into(),
+        action: NotificationAction::Folder("Demo".into()),
+        kind: crate::notifications::NotificationKind::Completion,
+    };
+    tray.notify(first.clone()).unwrap();
+    tray.notify(Notification::essential("test")).unwrap();
+    {
+        let observations = observations.borrow();
+        let call = observations.calls.last().unwrap();
+        assert_eq!(call.operation, NIM_MODIFY);
+        assert_eq!(call.flags, 0x10);
+        assert_eq!(call.info, first.text);
+        assert_eq!(call.title, strings::APP_TITLE);
+        assert_eq!(call.info_flags, 4 | 0x20 | 0x80);
+        assert_ne!(call.balloon_icon, 0);
+        assert!(observations.resources.contains(&(1, (32, 32))));
+    }
+    balloon_callback(&tray, NIN_BALLOONUSERCLICK);
+    assert_eq!(
+        tray.take_interaction(),
+        Some(TrayInteraction::Notification(first.action))
+    );
+    assert!(tray.context.active_notification.is_none());
+    next_notification(&tray);
+    balloon_callback(&tray, NIN_BALLOONUSERCLICK);
+    assert_eq!(
+        tray.take_interaction(),
+        Some(TrayInteraction::Notification(NotificationAction::Menu))
+    );
+    next_notification(&tray);
+    assert!(tray.context.active_notification.is_none());
+}
+
+#[test]
+fn timeout_quiet_hide_and_no_action_click_advance_without_creating_an_action() {
+    let (mut tray, observations) = test_tray(None);
+    let notice = Notification::from_event(
+        ciemnia_core::server::ServerEvent::Paired {
+            device_name: "Demo".into(),
+        },
+        ciemnia_core::config::NotificationMode::Off,
+        None,
+    )
+    .unwrap();
+    for event in [NIN_BALLOONHIDE, NIN_BALLOONTIMEOUT, NIN_BALLOONUSERCLICK] {
+        tray.notify(notice.clone()).unwrap();
+        unsafe {
+            SendMessageW(
+                tray.context.window,
+                WM_TRAY_CALLBACK,
+                0,
+                ((2 << 16) | event) as isize,
+            )
+        };
+        assert!(tray.context.active_notification.is_some());
+        balloon_callback(&tray, event);
+        assert_eq!(tray.take_interaction(), None);
+        next_notification(&tray);
+        balloon_callback(&tray, event);
+        assert_eq!(tray.take_interaction(), None);
+    }
+    assert_eq!(
+        observations
+            .borrow()
+            .calls
+            .iter()
+            .filter(|call| call.flags == 0x10)
+            .count(),
+        3
+    );
+}
+
+#[test]
+fn shell_failure_retains_pending_notice_and_explorer_restart_discards_stale_action() {
+    let (mut tray, observations) = test_tray(None);
+    observations.borrow_mut().fail_once = Some(NIM_MODIFY);
+    let notice = Notification::essential("first");
+    assert!(tray.notify(notice.clone()).is_err());
+    assert!(tray.context.active_notification.is_none());
+    assert_eq!(tray.context.notifications.front(), Some(&notice));
+    unsafe { SendMessageW(tray.context.window, WM_SETTINGCHANGE, 0, 0) };
+    assert_eq!(tray.context.active_notification, Some(notice));
+    tray.notify(Notification::essential("second")).unwrap();
+    unsafe { SendMessageW(tray.context.window, tray.context.taskbar_created, 0, 0) };
+    assert_eq!(
+        tray.context.active_notification.as_ref().unwrap().text,
+        "second"
+    );
+    balloon_callback(&tray, NIN_BALLOONUSERCLICK);
+    assert_eq!(
+        tray.take_interaction(),
+        Some(TrayInteraction::Notification(NotificationAction::Menu))
+    );
 }
 
 fn pump_update(tray: &TrayIcon) -> bool {
