@@ -20,8 +20,8 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R7 · część 1/2: instalacja przy pierwszym uruchomieniu, autostart, jedna instancja i aktualizacja; zachowaj welcome.sent oraz istniejącą tożsamość DPAPI.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- Poprawka CI R6: odtworzono 10053 przed odpowiedzią E-S2; odrzucone S2/C1 odczytują treść bez parsowania i dostępu do Storage, z limitem 1 MiB i 30 s (D-160).
-- 41 testów serwera i 14 mock-phone przeszło; build Ciemni działa. Zostały pełna regresja, release, kontrola zdalnego CI oraz końcowa dokumentacja.
+- Poprawka CI R6: odtworzono 10053 przed E-S2; odrzucony JSON S2 jest odczytywany bez parsowania i Storage, do 1 MiB i 30 s (D-160/D-161). C1 i strumienie binarne są odrzucane od razu.
+- Po zawężeniu przeszło 41 testów serwera, 14 mock-phone i regresja przerwania throughput; build oraz repo-guard poprawne. Zostały pełna regresja, release, zdalne CI oraz końcowa dokumentacja.
 
 ## Zadania właściciela (najwyżej 5)
 - Odbierz parowanie i powiadomienia: motywy, DPI, QR, odliczanie, tryby, kliknięcia folder/menu i Nie przeszkadzać; listy w docs/TESTY-PAROWANIA.md oraz docs/TESTY-POWIADOMIEN.md. Skanowanie Kliszą po T2.

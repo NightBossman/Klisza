@@ -913,15 +913,13 @@ fn forgotten_device_error_waits_for_delayed_json_without_touching_storage() {
 }
 
 #[test]
-fn paused_receiver_error_discards_delayed_body_without_executing_query() {
+fn paused_receiver_error_does_not_wait_for_json_body_or_execute_query() {
     let fixture = Fixture::new();
     let (address, token) = fixture.pair();
     let mut client = fixture.client(address);
     assert_eq!(client.request("GET", "/v1/hello", "", None).0, 200);
     fixture.server.set_receiving(false).unwrap();
     client.send(format!("POST /v1/receipts/query HTTP/1.1\r\nHost: ciemnia.local\r\nCiemnia-Protocol: 1\r\n{}Content-Type: application/json\r\nContent-Length: 2\r\n\r\n", Client::auth(&token)).as_bytes());
-    std::thread::sleep(Duration::from_millis(100));
-    client.send(b"{}");
     let (status, error) = client.response();
     assert_eq!(status, 503);
     assert_eq!(error["error"]["code"], "E-C1");

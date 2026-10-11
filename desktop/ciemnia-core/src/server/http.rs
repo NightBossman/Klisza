@@ -173,7 +173,7 @@ async fn no_body(request: Request<Incoming>) -> Result<()> {
     Ok(())
 }
 
-async fn reject_request(request: Request<Incoming>, code: ErrorCode) -> Result<Reply> {
+async fn reject_json_request(request: Request<Incoming>, code: ErrorCode) -> Result<Reply> {
     // Discard bounded input so unread TLS bytes do not hide the authorization error.
     let discard = async {
         length_limit(&request, MAX_JSON_BYTES as u64)?;
@@ -248,7 +248,10 @@ async fn dispatch(
         ((state.generation, state.receiving_generation), rejection)
     };
     if let Some(code) = rejection {
-        return reject_request(request, code).await;
+        if code == ErrorCode::S2 && content_type(&request, JSON_CONTENT_TYPE).is_ok() {
+            return reject_json_request(request, code).await;
+        }
+        return Err(code.into());
     }
     #[cfg(feature = "test-faults")]
     if let Some(code) = state.borrow().config.test_faults.fail {
