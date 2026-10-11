@@ -83,6 +83,148 @@ fn request(token: String) -> PairingRequest {
 }
 
 #[test]
+fn https_pairing_batch_receipts_and_preflight_rejections_reach_notification_mailbox() {
+    use ciemnia_core::protocol::*;
+    #[path = "../../../../tools/demo-media/fixtures/protocol_payload.rs"]
+    mod media;
+    let mut fixture = Fixture::new();
+    let (mut pairing, token) = fixture.open(false);
+    let paired: PairingResponse = pairing
+        .json("POST", "/v1/pairing", &request(token), 200)
+        .unwrap();
+    let notifications = fixture.runtime().events.take().notifications;
+    assert_eq!(
+        notifications.front().unwrap().text,
+        "Sparowano z Demo phone"
+    );
+    let snapshot = fixture.runtime().server().snapshot().unwrap();
+    let address = SocketAddrV4::new(Ipv4Addr::LOCALHOST, snapshot.address.unwrap().port());
+    let pin = fixture.runtime().server().qr_fingerprint.clone();
+    let connect = || {
+        Client::connect(
+            address,
+            &pin,
+            "00000000-0000-4000-8000-000000000001",
+            &paired.device_token,
+        )
+        .unwrap()
+    };
+    let mut client = connect();
+    let batch = OpenBatchRequest {
+        batch_id: "10000000-0000-4000-8000-000000000000".into(),
+        item_count: 4,
+        total_bytes: 512,
+    };
+    for _ in 0..2 {
+        assert_eq!(
+            client
+                .raw(
+                    "POST",
+                    "/v1/batches",
+                    JSON_CONTENT_TYPE,
+                    &serde_json::to_vec(&batch).unwrap()
+                )
+                .unwrap()
+                .0,
+            201
+        );
+    }
+    let bytes = media::jpeg_payload(128);
+    let first = DeclareFileRequest {
+        file_id: "20000000-0000-4000-8000-000000000000".into(),
+        batch_id: batch.batch_id.clone(),
+        sha256: ring::digest::digest(&ring::digest::SHA256, &bytes)
+            .as_ref()
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect(),
+        size: bytes.len() as u64,
+        file_name: "demo.jpg".into(),
+        mime_type: "image/jpeg".into(),
+        mtime_ms: 1700000000000,
+        taken_local_date: "2026-10-11".into(),
+        album: Album {
+            album_id: "30000000-0000-4000-8000-000000000000".into(),
+            name: "Demo".into(),
+        },
+    };
+    let response: DeclareFileResponse = client.json("POST", "/v1/files", &first, 200).unwrap();
+    assert!(matches!(response, DeclareFileResponse::Upload { .. }));
+    assert_eq!(
+        client
+            .raw(
+                "PUT",
+                &format!("/v1/files/{}/content?offset=0", first.file_id),
+                FILE_CONTENT_TYPE,
+                &bytes
+            )
+            .unwrap()
+            .0,
+        200
+    );
+    let _: CommitFileResponse = client
+        .json(
+            "POST",
+            &format!("/v1/files/{}/commit", first.file_id),
+            &(),
+            200,
+        )
+        .unwrap();
+    let mut duplicate = first.clone();
+    duplicate.file_id = "40000000-0000-4000-8000-000000000000".into();
+    let response: DeclareFileResponse = client.json("POST", "/v1/files", &duplicate, 200).unwrap();
+    assert!(matches!(
+        response,
+        DeclareFileResponse::AlreadyReceived { .. }
+    ));
+    for (id, code) in [
+        ("50000000-0000-4000-8000-000000000000", ErrorCode::F3),
+        ("60000000-0000-4000-8000-000000000000", ErrorCode::F4),
+    ] {
+        let mut rejected = first.clone();
+        rejected.file_id = id.into();
+        if code == ErrorCode::F3 {
+            rejected.file_name = "demo.exe".into();
+        } else {
+            rejected.size = fixture.runtime().config.max_file_bytes + 1;
+        }
+        for _ in 0..2 {
+            let mut client = connect();
+            let (status, body) = client
+                .raw(
+                    "POST",
+                    "/v1/files",
+                    JSON_CONTENT_TYPE,
+                    &serde_json::to_vec(&rejected).unwrap(),
+                )
+                .unwrap();
+            assert!(status >= 400);
+            let error: ErrorResponse = serde_json::from_slice(&body).unwrap();
+            assert_eq!(error.error.code, code);
+        }
+    }
+    let result: FinishBatchResponse = client
+        .json(
+            "POST",
+            &format!("/v1/batches/{}/finish", batch.batch_id),
+            &(),
+            200,
+        )
+        .unwrap();
+    assert_eq!((result.received, result.deduplicated), (1, 1));
+    let notifications = fixture.runtime().events.take().notifications;
+    assert_eq!(notifications.len(), 2);
+    assert_eq!(notifications[0].text, "Odbieram 4 pliki z Demo phone…");
+    assert_eq!(
+        notifications[1].text,
+        "Odebrano 1 plik (128 B)\n1 duplikat pominięto · 1 plik odrzucono (F3) · 1 plik odrzucono (F4)"
+    );
+    assert!(
+        matches!(&notifications[1].action, NotificationAction::Folder(folder) if folder.is_dir())
+    );
+}
+
+#[test]
 fn successful_https_pairing_closes_qr_and_replacement_requires_confirmation() {
     let mut fixture = Fixture::new();
     let (mut client, token) = fixture.open(false);
