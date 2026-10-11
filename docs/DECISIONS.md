@@ -1213,3 +1213,7 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 ### D-158 · Wynik błędu po anulowaniu pliku (etap R6)
 - **Decyzja:** Przed usunięciem pliku roboczego przez cancel magazyn utrwala jego ostatni błąd w mechanizmie z D-155, także dla F2 i błędów zapisu. Zwykłe anulowanie bez błędu nie jest odrzuceniem. Późniejszy poprawny odbiór tego fileId usuwa błąd z końcowych liczników; ponowienie anulowania nie zwiększa wyniku.
 - **Dlaczego:** Klient może anulować plik po trwałym błędzie lub po wyczerpaniu ponowień skrótu. Usunięcie samego .part i metadanych powinno zwolnić dane robocze, zachowując wynik paczki. Regresja sprawdza F3 oraz F2, dwukrotne anulowanie i restart przed zakończeniem.
+
+### D-159 · Stabilna rezerwacja portów w regresji (etap R6)
+- **Decyzja:** Istniejący test wyczerpania 20 portów szuka wolnego bloku po 20 w zakresie 10000–29999 na pętli zwrotnej. Zachowuje wszystkie uchwyty do chwili sprawdzenia błędu i zwalnia 19 z nich do testu ponowienia. Nie zmieniamy serwera ani asercji braku nasłuchu, błędu, mDNS i odzyskania.
+- **Dlaczego:** Druga pełna regresja R6 nie znalazła bloku przy 20 losowaniach początku przez port 0, mimo wcześniejszego przejścia testu. Równoległe połączenia i TIME_WAIT fragmentują porty efemeryczne. Przegląd rzeczywiście wolnych bloków poza domyślnymi zakresami efemerycznymi Windows i Linuksa usuwa to źródło losowości, bez pomijania testu.

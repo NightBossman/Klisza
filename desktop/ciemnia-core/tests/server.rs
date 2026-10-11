@@ -720,12 +720,11 @@ fn malformed_payloads_wrong_media_type_and_device_header_are_rejected() {
 fn reserve_ports() -> Vec<std::net::TcpListener> {
     use std::net::TcpListener;
     let mut reserved = Vec::new();
-    for _ in 0..20 {
-        let first = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
-        let port = first.local_addr().unwrap().port();
-        if port > u16::MAX - 19 {
+    // Ephemeral ports may be fragmented by concurrent tests and TIME_WAIT sockets.
+    for port in (10_000u16..30_000).step_by(20) {
+        let Ok(first) = TcpListener::bind((Ipv4Addr::LOCALHOST, port)) else {
             continue;
-        }
+        };
         let mut attempt = vec![first];
         for offset in 1..20 {
             match TcpListener::bind((Ipv4Addr::LOCALHOST, port + offset)) {
