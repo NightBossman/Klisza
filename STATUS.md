@@ -20,8 +20,8 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R7 · część 1/2: instalacja przy pierwszym uruchomieniu, autostart, jedna instancja i aktualizacja; zachowaj welcome.sent oraz istniejącą tożsamość DPAPI.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- R7 1/2: gotowe natywne muteksy, ukryte okno, sygnał drugiej instancji i odmowa aktualizacji podczas odbioru (D-162).
-- Pozostało kopiowanie i publikacja EXE, autostart instalacji, złożenie z Runtime oraz testy aktualizacji i pełna walidacja.
+- R7 1/2: instalacja, porównanie wersji, publikacja EXE, rollback i Runtime z jedną instancją działają; 11 testów instalacji/Win32 i regresja HTTPS (D-162/D-163).
+- Pozostało sprawdzenie zakończenia procesu i timeoutu między procesami, końcowa walidacja oraz mapa wymagań.
 - Zachowaj welcome.sent, dane i tożsamość DPAPI; czekaj na proces, nie tylko zwolnienie muteksu.
 
 ## Zadania właściciela (najwyżej 5)

@@ -152,7 +152,7 @@ fn known_folder(folder: &Guid) -> io::Result<PathBuf> {
     Ok(path)
 }
 
-pub(super) fn same_path(first: &Path, second: &Path) -> bool {
+pub(crate) fn same_path(first: &Path, second: &Path) -> bool {
     let first: PathBuf = first.components().collect();
     let second: PathBuf = second.components().collect();
     let normalized = |path: &Path| {

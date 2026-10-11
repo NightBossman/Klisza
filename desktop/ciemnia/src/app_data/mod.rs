@@ -1,4 +1,4 @@
-mod folders;
+pub(crate) mod folders;
 
 use crate::{disk::WindowsDisk, dpapi::Dpapi};
 use ciemnia_core::{

@@ -4,6 +4,7 @@ mod pairing_tests;
 use crate::{
     app_data::{AppData, AppPaths, StartupNotice},
     discovery::server_config,
+    lifecycle::{self, Endpoint},
     managed_storage::ManagedStorage,
     network_events::NetworkEvents,
     notifications::{CriticalNotifications, Notification, NotificationAction},
@@ -56,6 +57,8 @@ pub struct Runtime {
     storage_error: Option<ErrorCode>,
     critical_notifications: CriticalNotifications,
     running: bool,
+    lifecycle: Option<Endpoint>,
+    update_pending: Option<(usize, PendingResponse<bool>)>,
     _apartment: Apartment,
 }
 
@@ -128,6 +131,8 @@ impl Runtime {
             storage_error: None,
             critical_notifications: CriticalNotifications::default(),
             running: true,
+            lifecycle: None,
+            update_pending: None,
             _apartment: apartment,
         };
         runtime.process()?;
@@ -153,7 +158,8 @@ impl Runtime {
         &self.config
     }
     pub fn busy(&self) -> bool {
-        self.config_pending.is_some()
+        self.update_pending.is_some()
+            || self.config_pending.is_some()
             || self.action_pending.is_some()
             || self.pairing_pending.is_some()
     }
@@ -188,6 +194,37 @@ impl Runtime {
     }
     pub fn process(&mut self) -> io::Result<()> {
         self.refresh()?;
+        if let Some(endpoint) = &self.lifecycle {
+            if endpoint.take_duplicate() {
+                let _ = self
+                    .tray
+                    .notify(Notification::essential(strings::NOTIFY_ALREADY_RUNNING));
+            }
+            if let Some(updater) = endpoint.take_update() {
+                if self.busy() {
+                    lifecycle::signal_busy(updater);
+                } else {
+                    match self.server().request_prepare_update() {
+                        Ok(pending) => self.update_pending = Some((updater, pending)),
+                        Err(_) => lifecycle::signal_busy(updater),
+                    }
+                }
+            }
+        }
+        if let Some((updater, pending)) = &mut self.update_pending {
+            match pending.try_take() {
+                Ok(Some(true)) => {
+                    self.update_pending.take();
+                    self.running = false;
+                    return Ok(());
+                }
+                Ok(Some(false)) | Err(_) => {
+                    lifecycle::signal_busy(*updater);
+                    self.update_pending.take();
+                }
+                Ok(None) => {}
+            }
+        }
         if let Some(interaction) = self.tray.take_interaction() {
             let action = match interaction {
                 TrayInteraction::OpenFolder => Some(MenuAction::OpenFolder),
@@ -564,7 +601,17 @@ fn protocol_error(code: ErrorCode) -> io::Error {
 }
 
 pub fn run() -> io::Result<()> {
-    let mut runtime = Runtime::new(AppPaths::resolve()?)?;
+    let paths = AppPaths::resolve()?;
+    let lifecycle::Bootstrap::Start {
+        instance: _instance,
+        startup,
+    } = lifecycle::bootstrap(&paths)?
+    else {
+        return Ok(());
+    };
+    let mut runtime = Runtime::new(paths)?;
+    runtime.lifecycle = Some(Endpoint::new(lifecycle::WINDOW_NAME)?);
+    drop(startup);
     runtime.debug_pairing_uri = debug_pairing_requested(std::env::args().skip(1));
     runtime.run()
 }

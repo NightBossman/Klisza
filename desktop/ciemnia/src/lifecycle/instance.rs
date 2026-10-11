@@ -6,7 +6,10 @@ use std::{
     marker::PhantomData,
     ptr,
     rc::Rc,
-    sync::OnceLock,
+    sync::{
+        OnceLock,
+        atomic::{AtomicU32, Ordering},
+    },
     time::{Duration, Instant},
 };
 
@@ -50,7 +53,7 @@ impl Drop for NamedMutex {
 #[derive(Default)]
 struct Context {
     duplicate: Cell<bool>,
-    updater: Cell<Option<u32>>,
+    updater: Cell<Option<usize>>,
 }
 pub struct Endpoint {
     window: Handle,
@@ -122,7 +125,7 @@ impl Endpoint {
     pub fn take_duplicate(&self) -> bool {
         self.context.duplicate.replace(false)
     }
-    pub fn take_update(&self) -> Option<u32> {
+    pub fn take_update(&self) -> Option<usize> {
         self.context.updater.take()
     }
 }
@@ -146,9 +149,9 @@ unsafe extern "system" fn window_proc(
             context.duplicate.set(true);
             return 1;
         }
-        if message == UPDATE && wparam > 0 && wparam <= u32::MAX as usize {
+        if message == UPDATE && wparam > 0 {
             if context.updater.get().is_none() {
-                context.updater.set(Some(wparam as u32));
+                context.updater.set(Some(wparam));
                 unsafe { crate::platform::PostMessageW(window, 0x800c, 0, 0) };
                 return 1;
             }
@@ -174,11 +177,11 @@ pub fn notify_existing(name: &str) -> io::Result<()> {
         Ok(())
     }
 }
-fn reply_name(pid: u32) -> String {
-    format!("Local\\Ciemnia.Update.{pid}")
+fn reply_name(request: usize) -> String {
+    format!("Local\\Ciemnia.Update.{request:016x}")
 }
-pub fn signal_busy(pid: u32) {
-    let raw = unsafe { OpenEventW(2, 0, wide(&reply_name(pid)).as_ptr()) };
+pub fn signal_busy(request: usize) {
+    let raw = unsafe { OpenEventW(2, 0, wide(&reply_name(request)).as_ptr()) };
     if !raw.is_null() {
         let handle = HandleOwner(raw);
         unsafe { SetEvent(handle.0) };
@@ -189,6 +192,9 @@ pub fn request_update(name: &str) -> io::Result<bool> {
 }
 fn request_update_with_timeout(name: &str, timeout: u32) -> io::Result<bool> {
     let started = Instant::now();
+    static SEQUENCE: AtomicU32 = AtomicU32::new(1);
+    let request =
+        ((std::process::id() as usize) << 32) | SEQUENCE.fetch_add(1, Ordering::Relaxed) as usize;
     let window = find(name)?;
     let mut pid = 0;
     unsafe { GetWindowThreadProcessId(window, &mut pid) };
@@ -197,28 +203,14 @@ fn request_update_with_timeout(name: &str, timeout: u32) -> io::Result<bool> {
         return Err(io::Error::last_os_error());
     }
     let busy = HandleOwner(unsafe {
-        CreateEventW(
-            ptr::null(),
-            0,
-            0,
-            wide(&reply_name(std::process::id())).as_ptr(),
-        )
+        CreateEventW(ptr::null(), 0, 0, wide(&reply_name(request)).as_ptr())
     });
     if busy.0.is_null() {
         return Err(io::Error::last_os_error());
     }
     let mut reply = 0;
-    let sent = unsafe {
-        SendMessageTimeoutW(
-            window,
-            UPDATE,
-            std::process::id() as usize,
-            0,
-            0x23,
-            timeout,
-            &mut reply,
-        )
-    };
+    let sent =
+        unsafe { SendMessageTimeoutW(window, UPDATE, request, 0, 0x23, timeout, &mut reply) };
     if sent == 0 || reply != 1 {
         return Err(io::Error::other(
             "The running instance did not accept the update request",

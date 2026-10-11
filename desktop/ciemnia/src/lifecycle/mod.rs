@@ -1,5 +1,7 @@
+mod install;
 mod instance;
 mod version;
+pub use install::{Bootstrap, bootstrap};
 pub use instance::{Endpoint, NamedMutex, notify_existing, request_update, signal_busy};
 pub use version::Version;
 
