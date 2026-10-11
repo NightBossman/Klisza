@@ -883,6 +883,65 @@ fn injected_pairing_error_reads_delayed_json_before_closing_tls() {
     }
 }
 
+#[test]
+fn forgotten_device_error_waits_for_delayed_json_without_touching_storage() {
+    for chunked in [false, true] {
+        let fixture = Fixture::new();
+        let (_, token) = fixture.pair();
+        fixture.server.forget_device().unwrap();
+        let session = fixture.server.begin_pairing(false).unwrap();
+        let mut client = fixture.client(session.address);
+        let body = json!({"sha256": [HASH], "checkPresence": true}).to_string();
+        let framing = if chunked {
+            "Transfer-Encoding: chunked\r\n".into()
+        } else {
+            format!("Content-Length: {}\r\n", body.len())
+        };
+        client.send(format!("POST /v1/receipts/query HTTP/1.1\r\nHost: ciemnia.local\r\nCiemnia-Protocol: 1\r\n{}Content-Type: application/json\r\n{framing}\r\n", Client::auth(&token)).as_bytes());
+        std::thread::sleep(Duration::from_millis(100));
+        if chunked {
+            client.send(format!("{:x}\r\n{body}\r\n0\r\n\r\n", body.len()).as_bytes());
+        } else {
+            client.send(body.as_bytes());
+        }
+        let (status, error) = client.response();
+        assert_eq!(status, 401);
+        assert_eq!(error["error"]["code"], "E-S2");
+        assert!(fixture.storage.0.lock().unwrap().calls.is_empty());
+        assert!(fixture.server.snapshot().unwrap().device_name.is_none());
+    }
+}
+
+#[test]
+fn paused_receiver_error_discards_delayed_body_without_executing_query() {
+    let fixture = Fixture::new();
+    let (address, token) = fixture.pair();
+    let mut client = fixture.client(address);
+    assert_eq!(client.request("GET", "/v1/hello", "", None).0, 200);
+    fixture.server.set_receiving(false).unwrap();
+    client.send(format!("POST /v1/receipts/query HTTP/1.1\r\nHost: ciemnia.local\r\nCiemnia-Protocol: 1\r\n{}Content-Type: application/json\r\nContent-Length: 2\r\n\r\n", Client::auth(&token)).as_bytes());
+    std::thread::sleep(Duration::from_millis(100));
+    client.send(b"{}");
+    let (status, error) = client.response();
+    assert_eq!(status, 503);
+    assert_eq!(error["error"]["code"], "E-C1");
+    assert!(fixture.storage.0.lock().unwrap().calls.is_empty());
+}
+
+#[test]
+fn oversized_unauthorized_body_is_rejected_without_waiting_for_content() {
+    let fixture = Fixture::new();
+    let (_, token) = fixture.pair();
+    fixture.server.forget_device().unwrap();
+    let session = fixture.server.begin_pairing(false).unwrap();
+    let mut client = fixture.client(session.address);
+    client.send(format!("POST /v1/receipts/query HTTP/1.1\r\nHost: ciemnia.local\r\nCiemnia-Protocol: 1\r\n{}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n", Client::auth(&token), MAX_JSON_BYTES + 1).as_bytes());
+    let (status, error) = client.response();
+    assert_eq!(status, 401);
+    assert_eq!(error["error"]["code"], "E-S2");
+    assert!(fixture.storage.0.lock().unwrap().calls.is_empty());
+}
+
 #[cfg(feature = "test-faults")]
 #[test]
 fn pairing_expiration_withdraws_advertisement_without_polling() {

@@ -173,6 +173,24 @@ async fn no_body(request: Request<Incoming>) -> Result<()> {
     Ok(())
 }
 
+async fn reject_request(request: Request<Incoming>, code: ErrorCode) -> Result<Reply> {
+    // Discard bounded input so unread TLS bytes do not hide the authorization error.
+    let discard = async {
+        length_limit(&request, MAX_JSON_BYTES as u64)?;
+        let mut body = request.into_body();
+        let mut bytes = 0usize;
+        while let Some(data) = next_data(&mut body).await? {
+            bytes += data.len();
+            if bytes > MAX_JSON_BYTES {
+                return Err(ErrorCode::F4.into());
+            }
+        }
+        Ok::<_, StorageError>(())
+    };
+    let _ = tokio::time::timeout(Duration::from_secs(30), discard).await;
+    Err(code.into())
+}
+
 fn authorized(state: &Shared, generation: (u64, u64)) -> Result<()> {
     let state = state.borrow();
     if state.generation != generation.0 || state.pairing.device().is_none() {
@@ -210,22 +228,28 @@ async fn dispatch(
         (method.as_str(), path.as_str()),
         ("GET", "/v1/hello") | ("POST", "/v1/pairing")
     );
-    let generation = {
+    let (generation, rejection) = {
         let state = state.borrow();
-        if !public {
+        let rejection = if !public {
             let token = header(&request, "Authorization")
                 .and_then(|value| value.strip_prefix("Bearer "))
                 .unwrap_or("");
             let device = header(&request, DEVICE_HEADER).unwrap_or("");
             if !state.pairing.authorize(device, token) {
-                return Err(ErrorCode::S2.into());
+                Some(ErrorCode::S2)
+            } else if !state.config.receiving {
+                Some(ErrorCode::C1)
+            } else {
+                None
             }
-            if !state.config.receiving {
-                return Err(ErrorCode::C1.into());
-            }
-        }
-        (state.generation, state.receiving_generation)
+        } else {
+            None
+        };
+        ((state.generation, state.receiving_generation), rejection)
     };
+    if let Some(code) = rejection {
+        return reject_request(request, code).await;
+    }
     #[cfg(feature = "test-faults")]
     if let Some(code) = state.borrow().config.test_faults.fail {
         let inject = match code {

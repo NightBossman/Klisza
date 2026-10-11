@@ -20,11 +20,11 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R7 · część 1/2: instalacja przy pierwszym uruchomieniu, autostart, jedna instancja i aktualizacja; zachowaj welcome.sent oraz istniejącą tożsamość DPAPI.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- Poprawka CI R6: odtworzono 10053 przed odpowiedzią E-S2; odrzucone S2/C1 odczytują treść bez parsowania i dostępu do Storage, z limitem 1 MiB i 30 s (D-160).
+- 41 testów serwera i 14 mock-phone przeszło; build Ciemni działa. Zostały pełna regresja, release, kontrola zdalnego CI oraz końcowa dokumentacja.
 
 ## Zadania właściciela (najwyżej 5)
 - Odbierz parowanie i powiadomienia: motywy, DPI, QR, odliczanie, tryby, kliknięcia folder/menu i Nie przeszkadzać; listy w docs/TESTY-PAROWANIA.md oraz docs/TESTY-POWIADOMIEN.md. Skanowanie Kliszą po T2.
-- Odnów logowanie GitHub CLI: gh auth login -h github.com; zapisany token wygasł. Dostęp przez Git działa.
 - Lista A: odbierz prywatne repozytorium na GitHubie, zielone CI i najnowsze wydanie v0.2.0 z klisza.apk oraz ciemnia.exe.
 - Lista A: skopiuj keystore i hasła z %USERPROFILE%\.klisza\ do menedżera haseł; klucz jest stały, nigdy go nie generować ponownie.
 - Włącz „Instaluj przez USB” i „Debugowanie USB (ustawienia zabezpieczeń)” w MIUI; zaakceptuj instalację, jeśli pojawi się pytanie.

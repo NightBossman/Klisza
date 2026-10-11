@@ -611,7 +611,11 @@ fn saved_device_is_unauthorized_after_server_forgets_it() {
     state.save(&fixture.state_path).unwrap();
     let output = fixture.cli(&["query", &"a".repeat(64)]);
     assert_eq!(output.status.code(), Some(1));
-    assert!(String::from_utf8_lossy(&output.stderr).contains("E-S2"));
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("E-S2"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr).replace(&state.device_token, "[redacted]")
+    );
     assert!(!String::from_utf8_lossy(&output.stderr).contains(&state.device_token));
 }
 
