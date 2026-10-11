@@ -59,6 +59,12 @@ impl Events {
         mailbox.mode = mode;
         mailbox.device = device;
     }
+    pub fn set_mode(&self, mode: NotificationMode) {
+        self.mailbox
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .mode = mode;
+    }
     pub fn close(&self) {
         self.window.store(0, Ordering::Relaxed);
     }
@@ -142,7 +148,7 @@ mod tests {
         });
         events.emit(ServerEvent::BatchStarted { item_count: 14 });
         assert_eq!(events.take().notifications.len(), 1);
-        events.set_context(NotificationMode::All, Some("Demo phone".into()));
+        events.set_mode(NotificationMode::All);
         events.emit(ServerEvent::BatchStarted { item_count: 14 });
         for received in 0..1000 {
             events.emit(ServerEvent::TransferProgress {

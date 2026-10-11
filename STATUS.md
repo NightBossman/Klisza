@@ -23,7 +23,7 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R6 2/2: trwały magazyn emituje start i koniec paczki z wynikiem, rozmiarem oraz folderem; odrzucenia deklaracji F3/F4 są trwałe i liczone raz, także po restarcie.
 - NIF_INFO, ikona aplikacji, kolejka, tryby, kliknięcia, błędy krytyczne i informacje startowe działają; 54 testy biblioteki Ciemni i 6 danych przeszło.
 - Test rzeczywistego HTTPS potwierdził parowanie, start paczki, odbiór, duplikat i powtarzane F3/F4 w jednym końcowym komunikacie.
-- Zostały końcowe kontrole workspace/release i mapa odbioru; instalacja oraz pełny dziennik nadal należą do R7.
+- Pełne 295 testów Rust przeszło; poprawiono zachowanie błędu po anulowaniu pliku i nazwę urządzenia przy zmianie trybu (D-158). Zostały końcowe kontrole poprawki i release.
 
 ## Zadania właściciela (najwyżej 5)
 - Odbierz okno parowania: jasny/ciemny motyw, Mica na Windows 11 22H2+, DPI, QR, odliczanie i Anuluj; szczegóły w docs/TESTY-PAROWANIA.md. Skanowanie Kliszą po T2.

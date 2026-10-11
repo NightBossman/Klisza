@@ -46,6 +46,57 @@ fn upload(store: &mut DiskStorage, request: &DeclareFileRequest, bytes: &[u8]) -
 }
 
 #[test]
+fn cancelled_file_failures_still_count_once_after_restart() {
+    let dir = Directory::new();
+    let events = Arc::new(Events::default());
+    let create = || {
+        DiskStorage::open(
+            &dir.0,
+            &dir.0.join("state"),
+            Box::new(TestDisk::default()),
+            events.clone(),
+            SubfolderLayout::ByAlbum,
+            DuplicateStrategy::Copy,
+            1 << 32,
+        )
+        .unwrap()
+    };
+    let bad = request(1, &[0; 128]);
+    let mut store = create();
+    open(&mut store, &bad);
+    store.declare_file(bad.clone()).unwrap();
+    assert_eq!(
+        store.write_chunk(&bad.file_id, &[0; 128]),
+        Err(ErrorCode::F3.into())
+    );
+    store.cancel_file(&bad.file_id).unwrap();
+    store.cancel_file(&bad.file_id).unwrap();
+    drop(store);
+    let mut store = create();
+    let result = store.finish_batch(&bad.batch_id).unwrap();
+    assert!(result.failed.is_empty());
+    assert!(
+        matches!(events.0.lock().unwrap().last(), Some(ServerEvent::BatchFinished { rejected, .. }) if rejected == &vec![(ErrorCode::F3, 1)])
+    );
+    let bytes = media::jpeg_payload(128);
+    let bad_hash = request(2, &[0; 128]);
+    open(&mut store, &bad_hash);
+    store.declare_file(bad_hash.clone()).unwrap();
+    store.write_chunk(&bad_hash.file_id, &bytes).unwrap();
+    assert_eq!(
+        store.commit_file(&bad_hash.file_id),
+        Err(ErrorCode::F2.into())
+    );
+    store.cancel_file(&bad_hash.file_id).unwrap();
+    drop(store);
+    let mut store = create();
+    store.finish_batch(&bad_hash.batch_id).unwrap();
+    assert!(
+        matches!(events.0.lock().unwrap().last(), Some(ServerEvent::BatchFinished { rejected, .. }) if rejected == &vec![(ErrorCode::F2, 1)])
+    );
+}
+
+#[test]
 fn declaration_rejections_survive_restart_count_once_and_disappear_after_receipt() {
     let dir = Directory::new();
     let events = Arc::new(Events::default());

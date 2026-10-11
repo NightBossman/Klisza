@@ -241,10 +241,10 @@ impl Runtime {
                 self.storage_error = None;
             }
         }
-        if let Some(code) = updates.storage_error {
-            if !self.folder_available {
-                self.storage_error = Some(code);
-            }
+        if let Some(code) = updates.storage_error
+            && !self.folder_available
+        {
+            self.storage_error = Some(code);
         }
         if self.notifications_enabled {
             for notification in updates.notifications {
@@ -280,8 +280,7 @@ impl Runtime {
                     match result {
                         Ok(()) => {
                             self.config = config;
-                            self.events
-                                .set_context(self.config.notifications, self.device.clone());
+                            self.events.set_mode(self.config.notifications);
                             self.snapshot_dirty = true;
                         }
                         Err(code) => self.show_error(code),
@@ -350,8 +349,6 @@ impl Runtime {
                 Ok(Some(snapshot)) => {
                     self.snapshot_pending.take();
                     self.device = snapshot.device_name;
-                    self.events
-                        .set_context(self.config.notifications, self.device.clone());
                     self.failure = listener_error(snapshot.failure.as_ref());
                 }
                 Err(code) => {

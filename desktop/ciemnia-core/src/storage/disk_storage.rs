@@ -536,7 +536,7 @@ impl Storage for DiskStorage {
         if !self.batches.contains_key(batch_id) {
             return Ok(());
         }
-        if !validation::uuid_v4(file_id) || !matches!(code, ErrorCode::F3 | ErrorCode::F4) {
+        if !validation::uuid_v4(file_id) {
             return Err(ErrorCode::X1.into());
         }
         if let Some(previous) = self.rejections.get(file_id) {
@@ -667,12 +667,14 @@ impl Storage for DiskStorage {
         self.rejections
             .retain(|_, rejection| rejection.batch_id != batch_id);
         let mut rejection_counts = vec![];
-        for code in [ErrorCode::F3, ErrorCode::F4] {
-            let count = rejected.values().filter(|value| **value == code).count() as u64;
-            if count > 0 {
-                rejection_counts.push((code, count));
+        for code in rejected.values() {
+            if let Some((_, count)) = rejection_counts.iter_mut().find(|(value, _)| value == code) {
+                *count += 1;
+            } else {
+                rejection_counts.push((*code, 1));
             }
         }
+        rejection_counts.sort_by_key(|(code, _)| format!("{code:?}"));
         self.events.emit(ServerEvent::BatchFinished {
             result: response.clone(),
             rejected: rejection_counts,
@@ -883,6 +885,12 @@ impl Storage for DiskStorage {
     }
     fn cancel_file(&mut self, file_id: &str) -> StorageResult<()> {
         self.finish_rename()?;
+        if let Some(file) = self.files.get(file_id)
+            && let Some(code) = file.metadata.failure.or(file.metadata.last_error)
+        {
+            let batch_id = file.metadata.request.batch_id.clone();
+            self.record_rejection(&batch_id, file_id, code)?;
+        }
         if let Some(file) = self.files.get(file_id) {
             remove_if_exists(&file.part())?;
             remove_if_exists(&file.sidecar())?;
