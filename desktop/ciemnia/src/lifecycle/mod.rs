@@ -1,8 +1,12 @@
+mod cli;
 mod install;
 mod instance;
 mod version;
+pub use cli::print_version;
 pub use install::{Bootstrap, bootstrap};
-pub use instance::{Endpoint, NamedMutex, notify_existing, request_update, signal_busy};
+pub use instance::{
+    Endpoint, NamedMutex, notify_existing, request_stop, request_update, signal_busy,
+};
 pub use version::Version;
 
 pub const INSTANCE_NAME: &str = "Local\\Ciemnia.SingleInstance";

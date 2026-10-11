@@ -4,7 +4,7 @@ use std::{
     io,
     net::{Ipv4Addr, SocketAddr},
     rc::Rc,
-    sync::{Arc, mpsc as std_mpsc},
+    sync::{Arc, Mutex, mpsc as std_mpsc},
     thread,
     time::{Duration, Instant},
 };
@@ -135,7 +135,7 @@ impl NetworkRefresh {
 pub struct ServerHandle {
     sender: mpsc::Sender<ServerCommand>,
     network_refresh: NetworkRefresh,
-    worker: Option<thread::JoinHandle<()>>,
+    worker: Arc<Mutex<Option<thread::JoinHandle<()>>>>,
     pub certificate_der: Vec<u8>,
     pub fingerprint: [u8; 32],
     pub ciemnia_id: String,
@@ -245,7 +245,7 @@ impl ServerHandle {
         Ok(Self {
             sender,
             network_refresh,
-            worker: Some(worker),
+            worker: Arc::new(Mutex::new(Some(worker))),
             certificate_der,
             fingerprint,
             ciemnia_id,
@@ -300,9 +300,32 @@ impl ServerHandle {
 
 impl Drop for ServerHandle {
     fn drop(&mut self) {
-        let _ = self.sender.blocking_send(ServerCommand::Stop);
-        if let Some(worker) = self.worker.take() {
+        self.shutdown_handle().stop();
+    }
+}
+
+#[derive(Clone)]
+pub struct ServerShutdown {
+    sender: mpsc::Sender<ServerCommand>,
+    worker: Arc<Mutex<Option<thread::JoinHandle<()>>>>,
+}
+impl ServerShutdown {
+    pub fn stop(&self) {
+        let mut worker = self
+            .worker
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        if let Some(worker) = worker.take() {
+            let _ = self.sender.blocking_send(ServerCommand::Stop);
             let _ = worker.join();
+        }
+    }
+}
+impl ServerHandle {
+    pub fn shutdown_handle(&self) -> ServerShutdown {
+        ServerShutdown {
+            sender: self.sender.clone(),
+            worker: self.worker.clone(),
         }
     }
 }

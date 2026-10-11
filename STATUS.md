@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.2.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
-Bieżący etap: R7 · część 2/2 — zamykanie, odinstalowanie i dziennik (nierozpoczęty)
+Bieżący etap: R7 · część 2/2 — zamykanie, odinstalowanie i dziennik (w toku)
 
 ## Kategorie
 A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,8 +20,8 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R7 · część 2/2: zamykanie i wylogowanie, --uninstall, --version oraz dziennik logs\ciemnia.log z rotacją.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- R7 1/2 ukończona: instalacja, autostart, jedna instancja i aktualizacja; mapa docs/TESTY-CYKLU-ZYCIA.md (D-162/D-163).
-- R7 2/2: dodaj zamykanie systemowe, --uninstall i --version oraz pełny dziennik; odebrane pliki muszą pozostać.
+- R7 2/2 krok 1: WM_QUERYENDSESSION/WM_ENDSESSION, synchroniczne zatrzymanie serwera i usunięcie ikony; --version wypisuje obie wersje (D-164).
+- Build debug, 8 testów instance i test CLI przeszły; zostały --uninstall, pełny dziennik, test wznowienia i końcowa regresja.
 - Natywny test autostartu wymaga wykonania poza piaskownicą; używa tylko własnego klucza HKCU i katalogów tymczasowych.
 
 ## Zadania właściciela (najwyżej 5)

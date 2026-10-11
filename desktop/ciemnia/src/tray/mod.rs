@@ -7,4 +7,4 @@ pub mod menu;
 #[cfg(windows)]
 mod native;
 #[cfg(windows)]
-pub use native::{TrayIcon, TrayInteraction, TraySender};
+pub use native::{TrayIcon, TrayInteraction, TraySender, remove_for_shutdown};

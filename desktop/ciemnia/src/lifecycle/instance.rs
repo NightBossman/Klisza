@@ -15,6 +15,7 @@ use std::{
 
 const DUPLICATE: u32 = 0x800a;
 const UPDATE: u32 = 0x800b;
+const STOP: u32 = 0x800d;
 const LIMIT: u32 = 10_000;
 
 struct HandleOwner(Handle);
@@ -54,6 +55,8 @@ impl Drop for NamedMutex {
 struct Context {
     duplicate: Cell<bool>,
     updater: Cell<Option<usize>>,
+    stopping: Cell<bool>,
+    on_shutdown: Option<Box<dyn Fn()>>,
 }
 pub struct Endpoint {
     window: Handle,
@@ -62,6 +65,9 @@ pub struct Endpoint {
 }
 impl Endpoint {
     pub fn new(name: &str) -> io::Result<Self> {
+        Self::with_shutdown(name, None)
+    }
+    pub fn with_shutdown(name: &str, on_shutdown: Option<Box<dyn Fn()>>) -> io::Result<Self> {
         static CLASS: OnceLock<Result<(), i32>> = OnceLock::new();
         let class_name = wide("CiemniaLifecycleWindow");
         let instance = unsafe { GetModuleHandleW(ptr::null()) };
@@ -89,7 +95,10 @@ impl Endpoint {
         if let Err(error) = registered {
             return Err(io::Error::from_raw_os_error(*error));
         }
-        let context = Box::<Context>::default();
+        let context = Box::new(Context {
+            on_shutdown,
+            ..Context::default()
+        });
         let window = unsafe {
             CreateWindowExW(
                 0,
@@ -128,6 +137,9 @@ impl Endpoint {
     pub fn take_update(&self) -> Option<usize> {
         self.context.updater.take()
     }
+    pub fn stopping(&self) -> bool {
+        self.context.stopping.get()
+    }
 }
 impl Drop for Endpoint {
     fn drop(&mut self) {
@@ -145,6 +157,24 @@ unsafe extern "system" fn window_proc(
 ) -> isize {
     let context = unsafe { (GetWindowLongPtrW(window, GWLP_USERDATA) as *const Context).as_ref() };
     if let Some(context) = context {
+        if message == 0x11 {
+            return 1;
+        }
+        if message == 0x16 {
+            if wparam != 0 && !context.stopping.replace(true) {
+                // Windows may terminate us as soon as WM_ENDSESSION returns.
+                if let Some(shutdown) = &context.on_shutdown {
+                    shutdown();
+                }
+                unsafe { crate::platform::PostMessageW(window, 0x800c, 0, 0) };
+            }
+            return 0;
+        }
+        if message == STOP {
+            context.stopping.set(true);
+            unsafe { crate::platform::PostMessageW(window, 0x800c, 0, 0) };
+            return 1;
+        }
         if message == DUPLICATE {
             context.duplicate.set(true);
             return 1;
@@ -191,6 +221,18 @@ pub fn request_update(name: &str) -> io::Result<bool> {
     request_update_with_timeout(name, LIMIT)
 }
 fn request_update_with_timeout(name: &str, timeout: u32) -> io::Result<bool> {
+    request_with_timeout(name, timeout, UPDATE)
+}
+pub fn request_stop(name: &str) -> io::Result<()> {
+    request_with_timeout(name, LIMIT, STOP).and_then(|stopped| {
+        if stopped {
+            Ok(())
+        } else {
+            Err(io::ErrorKind::Interrupted.into())
+        }
+    })
+}
+fn request_with_timeout(name: &str, timeout: u32, message: u32) -> io::Result<bool> {
     let started = Instant::now();
     static SEQUENCE: AtomicU32 = AtomicU32::new(1);
     let request =
@@ -210,7 +252,7 @@ fn request_update_with_timeout(name: &str, timeout: u32) -> io::Result<bool> {
     }
     let mut reply = 0;
     let sent =
-        unsafe { SendMessageTimeoutW(window, UPDATE, request, 0, 0x23, timeout, &mut reply) };
+        unsafe { SendMessageTimeoutW(window, message, request, 0, 0x23, timeout, &mut reply) };
     if sent == 0 || reply != 1 {
         return Err(io::Error::other(
             "The running instance did not accept the update request",
@@ -259,6 +301,43 @@ unsafe extern "system" {
 mod tests {
     mod processes;
     use super::*;
+    #[test]
+    fn session_shutdown_is_synchronous_and_cancelled_shutdown_keeps_running() {
+        let calls = Rc::new(Cell::new(0));
+        let counter = calls.clone();
+        let endpoint = Endpoint::with_shutdown(
+            "CiemniaSessionTest",
+            Some(Box::new(move || counter.set(counter.get() + 1))),
+        )
+        .unwrap();
+        let send = |message, wparam, flags| {
+            let mut reply = 9;
+            assert_ne!(
+                unsafe {
+                    SendMessageTimeoutW(
+                        endpoint.window,
+                        message,
+                        wparam,
+                        flags,
+                        0x23,
+                        1000,
+                        &mut reply,
+                    )
+                },
+                0
+            );
+            reply
+        };
+        assert_eq!(send(0x11, 0, 0), 1);
+        assert_eq!(calls.get(), 0);
+        assert_eq!(send(0x16, 0, 0), 0);
+        assert!(!endpoint.stopping());
+        assert_eq!(send(0x16, 1, 0x80000000), 0);
+        assert!(endpoint.stopping());
+        assert_eq!(calls.get(), 1);
+        send(0x16, 1, 0);
+        assert_eq!(calls.get(), 1);
+    }
     #[test]
     fn mutex_excludes_another_thread_and_recovers_after_release_and_abandonment() {
         let name = format!("Local\\CiemniaMutexTest.{}", std::process::id());

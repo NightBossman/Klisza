@@ -196,6 +196,10 @@ impl Runtime {
         Ok(())
     }
     pub fn process(&mut self) -> io::Result<()> {
+        if self.lifecycle.as_ref().is_some_and(Endpoint::stopping) {
+            self.running = false;
+            return Ok(());
+        }
         self.refresh()?;
         if let Some(endpoint) = &self.lifecycle {
             if endpoint.take_duplicate() {
@@ -613,7 +617,15 @@ pub fn run() -> io::Result<()> {
         return Ok(());
     };
     let mut runtime = Runtime::new(paths)?;
-    runtime.attach_lifecycle(Endpoint::new(lifecycle::WINDOW_NAME)?);
+    let shutdown = runtime.server().shutdown_handle();
+    let tray_window = runtime.tray.window();
+    runtime.attach_lifecycle(Endpoint::with_shutdown(
+        lifecycle::WINDOW_NAME,
+        Some(Box::new(move || {
+            shutdown.stop();
+            crate::tray::remove_for_shutdown(tray_window);
+        })),
+    )?);
     drop(startup);
     runtime.debug_pairing_uri = debug_pairing_requested(std::env::args().skip(1));
     runtime.run()

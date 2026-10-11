@@ -35,6 +35,16 @@ trait Shell {
 
 struct WindowsShell;
 
+pub fn remove_for_shutdown(window: usize) {
+    let data = NotifyIconData {
+        size: size_of::<NotifyIconData>() as u32,
+        window: window as Handle,
+        id: TRAY_ID,
+        ..unsafe { std::mem::zeroed() }
+    };
+    unsafe { Shell_NotifyIconW(NIM_DELETE, &data) };
+}
+
 impl Shell for WindowsShell {
     fn theme(&self) -> TaskbarTheme {
         system_theme()
