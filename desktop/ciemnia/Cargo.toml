@@ -7,6 +7,7 @@ publish.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 ciemnia-core.workspace = true
+qrcodegen = "=1.8.0"
 
 [target.'cfg(windows)'.build-dependencies]
 embed-resource.workspace = true

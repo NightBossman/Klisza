@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.2.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
-Bieżący etap: R6 · część 1/2 — okno parowania (nierozpoczęty)
+Bieżący etap: R6 · część 1/2 — okno parowania (w toku)
 
 ## Kategorie
 A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,7 +20,8 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R6 · część 1/2: zastąp tekstowe okno URI parowania pełnym oknem Win32 z QR, DPI, Mica, motywem aplikacji i odliczaniem; most sesji i polecenia są w runtime.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- R6 1/2: model QR z marginesem 4 modułów, skalowanie całkowitych pikseli i licznik według terminu serwera (D-150).
+- Zostało: natywne okno, DPI/Mica/motyw, podłączenie runtime, debug URI, testy integracji i końcowe kontrole.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista A: odbierz prywatne repozytorium na GitHubie, zielone CI i najnowsze wydanie v0.2.0 z klisza.apk oraz ciemnia.exe.

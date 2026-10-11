@@ -242,3 +242,7 @@ Wersje bezpośrednie są przypięte w Cargo.toml, a nowe przechodnie w Cargo.loc
 ## Konfiguracja TOML (R5)
 
 Rdzeń używa toml 1.1.8+spec-1.1.0 jako zależności wykonawczej, przypiętej w Cargo.toml (D-138). Licencja MIT lub Apache-2.0 oraz źródła toml, serde_spanned, toml_datetime, toml_parser, toml_writer i winnow są w tabeli Rust powyżej; wcześniejsze użycie dotyczyło jedynie budowania zasobów. DPAPI i znane foldery używają systemowego Win32, bez nowej biblioteki.
+
+## Okno parowania (R6)
+
+qrcodegen 1.8.0, MIT, Copyright © Project Nayuki, [źródło i licencja](https://github.com/nayuki/QR-Code-generator/tree/v1.8.0/rust). Biblioteka koduje QR bez dodatkowych zależności; renderowanie i okno używają systemowego Win32.
