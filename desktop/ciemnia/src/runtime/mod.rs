@@ -4,6 +4,7 @@ use crate::{
     discovery::server_config,
     managed_storage::ManagedStorage,
     network_events::NetworkEvents,
+    pairing::PairingWindow,
     platform::{self, Apartment, Autostart, TextWindow},
     strings,
     tray::{
@@ -42,7 +43,8 @@ pub struct Runtime {
     snapshot_dirty: bool,
     action_pending: Option<PendingResponse<Result<(), ErrorCode>>>,
     pairing_pending: Option<PendingResponse<Result<PairingSession, ErrorCode>>>,
-    pairing_window: Option<TextWindow>,
+    pairing_window: Option<PairingWindow>,
+    debug_pairing_uri: bool,
     about_window: Option<TextWindow>,
     autostart: Autostart,
     executable: PathBuf,
@@ -110,6 +112,7 @@ impl Runtime {
             action_pending: None,
             pairing_pending: None,
             pairing_window: None,
+            debug_pairing_uri: false,
             about_window: None,
             autostart: Autostart::default(),
             executable,
@@ -148,7 +151,13 @@ impl Runtime {
         std::mem::take(&mut self.notices)
     }
     pub fn run(mut self) -> io::Result<()> {
-        while self.running && platform::next_message()? {
+        while self.running
+            && platform::next_message_with(|message| {
+                self.pairing_window
+                    .as_ref()
+                    .is_some_and(|window| window.handle_message(message))
+            })?
+        {
             self.process()?;
         }
         Ok(())
@@ -200,7 +209,7 @@ impl Runtime {
         if self
             .pairing_window
             .as_ref()
-            .is_some_and(TextWindow::is_closed)
+            .is_some_and(PairingWindow::is_closed)
         {
             self.pairing_window.take();
             self.action_pending = Some(
@@ -257,20 +266,20 @@ impl Runtime {
                     self.pairing_pending.take();
                     match result {
                         Ok(session) => {
-                            let addresses = local_addresses()?;
-                            let uri = pairing_uri(
-                                &server_config()?.name,
-                                &addresses,
-                                session.address.port(),
-                                &session.code.token,
-                                &self.server().qr_fingerprint,
-                            );
-                            let text = strings::PAIR_TEXT.replace("{uri}", &uri);
-                            self.pairing_window = Some(TextWindow::new(
-                                self.tray.window(),
-                                strings::PAIR_TITLE,
-                                &text,
-                            )?);
+                            if !updates.pairing_closed
+                                && let Err(error) = self.open_pairing(session)
+                            {
+                                self.action_pending = Some(
+                                    self.server()
+                                        .request_cancel_pairing()
+                                        .map_err(protocol_error)?,
+                                );
+                                platform::message(
+                                    self.tray.window(),
+                                    &strings::ACTION_FAILED.replace("{code}", &error.to_string()),
+                                    0x10,
+                                );
+                            }
                         }
                         Err(code) => self.show_error(code),
                     }
@@ -313,6 +322,51 @@ impl Runtime {
             &strings::ACTION_FAILED.replace("{code}", &format!("{code:?}")),
             0x10,
         );
+    }
+    fn open_pairing(&mut self, session: PairingSession) -> io::Result<()> {
+        let addresses = local_addresses()?;
+        let name = server_config()?.name;
+        let uri = pairing_uri(
+            &name,
+            &addresses,
+            session.address.port(),
+            &session.code.token,
+            &self.server().qr_fingerprint,
+        );
+        let details = strings::PAIR_DETAILS
+            .replace("{name}", &name)
+            .replace(
+                "{addresses}",
+                &addresses
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            )
+            .replace("{port}", &session.address.port().to_string())
+            .replace("\\n", "\r\n");
+        let window =
+            PairingWindow::new(self.tray.window(), &uri, &details, session.code.expires_at)?;
+        #[cfg(debug_assertions)]
+        if self.debug_pairing_uri {
+            let mut log = OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(self.paths.data_root.join("logs/events.log"))?;
+            writeln!(log, "{uri}")?;
+        }
+        self.pairing_window = Some(window);
+        Ok(())
+    }
+    pub fn pairing_open(&self) -> bool {
+        self.pairing_window
+            .as_ref()
+            .is_some_and(|window| !window.is_closed())
+    }
+    pub fn cancel_pairing(&mut self) {
+        if let Some(window) = &self.pairing_window {
+            window.close();
+        }
     }
     pub fn configure(&mut self, config: Config) -> Result<(), ErrorCode> {
         if self.busy() {
@@ -370,6 +424,10 @@ impl Runtime {
                 return self.autostart.set(&self.executable, !enabled);
             }
             MenuAction::Pair => {
+                if let Some(window) = &self.pairing_window {
+                    window.activate();
+                    return Ok(());
+                }
                 if self.busy() {
                     return Err(protocol_error(ErrorCode::X1));
                 }
@@ -441,7 +499,12 @@ fn protocol_error(code: ErrorCode) -> io::Error {
 }
 
 pub fn run() -> io::Result<()> {
-    Runtime::new(AppPaths::resolve()?)?.run()
+    let mut runtime = Runtime::new(AppPaths::resolve()?)?;
+    runtime.debug_pairing_uri = debug_pairing_requested(std::env::args().skip(1));
+    runtime.run()
+}
+fn debug_pairing_requested(args: impl Iterator<Item = String>) -> bool {
+    cfg!(debug_assertions) && args.into_iter().any(|arg| arg == "--debug-pairing-uri")
 }
 pub fn show_startup_error() {
     platform::message(0, strings::STARTUP_FAILED, 0x10);

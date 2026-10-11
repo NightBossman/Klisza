@@ -48,11 +48,17 @@ pub struct Message {
 }
 
 pub fn next_message() -> io::Result<bool> {
+    next_message_with(|_| false)
+}
+pub fn next_message_with(mut filter: impl FnMut(&Message) -> bool) -> io::Result<bool> {
     let mut message = Message::default();
     match unsafe { GetMessageW(&mut message, ptr::null_mut(), 0, 0) } {
         -1 => Err(io::Error::last_os_error()),
         0 => Ok(false),
         _ => {
+            if filter(&message) {
+                return Ok(true);
+            }
             unsafe {
                 TranslateMessage(&message);
                 DispatchMessageW(&message);

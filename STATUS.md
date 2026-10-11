@@ -20,8 +20,9 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R6 · część 1/2: zastąp tekstowe okno URI parowania pełnym oknem Win32 z QR, DPI, Mica, motywem aplikacji i odliczaniem; most sesji i polecenia są w runtime.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- R6 1/2: model QR z marginesem 4 modułów, skalowanie całkowitych pikseli i licznik według terminu serwera (D-150).
-- Zostało: natywne okno, DPI/Mica/motyw, podłączenie runtime, debug URI, testy integracji i końcowe kontrole.
+- R6 1/2: QR, okno Win32, DPI/Mica/motyw aplikacji, klawiatura, przewijanie przy małym ekranie i licznik terminu serwera (D-150/D-151).
+- Runtime otwiera QR zamiast URI; zamknięcie anuluje sesję, debug URI jest tylko na jawne żądanie w debug. 7 testów parowania i build debug przeszły.
+- Zostało: niezależne dekodowanie renderu, kontrole wyglądu i integracji sesji, release oraz pełne testy i dokumentacja części.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista A: odbierz prywatne repozytorium na GitHubie, zielone CI i najnowsze wydanie v0.2.0 z klisza.apk oraz ciemnia.exe.
@@ -37,6 +38,7 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - A2: profil, 3 testy urządzenia i pomiar startu czekają na odblokowanie USB w MIUI; nie dotyczy to P5.
 
 ## Znane odstępstwa od planu (najwyżej 8)
+- D-151: timer tylko w otwartym parowaniu; Mica przez publiczne DWM od Windows 11 22H2, na starszych systemach tło jednolite.
 - D-120: Lucide 1.50.0 używa fingerprint-pattern zamiast fingerprint i trash zamiast trash-2; API Kotlin zachowuje nazwy z DESIGN.
 - D-114: wariant benchmark jest nazwany benchmarkRelease zgodnie z wtyczką; polecenie z planu działa przez alias.
 - D-022: kontrole telefonu z A2 należy ponowić po odblokowaniu instalacji w MIUI; przygotowano testy i generator profilu.

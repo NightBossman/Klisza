@@ -1,6 +1,9 @@
 use qrcodegen::{QrCode, QrCodeEcc};
 use std::{io, time::Instant};
 
+mod native;
+pub use native::PairingWindow;
+
 pub struct PairingQr {
     code: QrCode,
 }

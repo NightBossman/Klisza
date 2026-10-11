@@ -38,10 +38,12 @@
     <string name="action_failed">Nie udało się wykonać akcji. Sprawdź dostęp do folderu i spróbuj ponownie. ({code})</string>
     <string name="startup_failed">Nie można uruchomić Ciemni. Sprawdź dostęp do danych i folderu zapisu.</string>
     <string name="confirm_forget">Zapomnieć urządzenie {device}? Klisza będzie wymagała ponownego parowania.</string>
-    <string name="confirm_replace">Zastąpić urządzenie {device}? Poprzednia Klisza straci dostęp po nowym parowaniu.</string>
+    <string name="confirm_replace">Obecne urządzenie ({device}) zostanie zapomniane. Kontynuować?</string>
     <string name="confirm_exit">Trwa odbieranie ({received}/{total}). Zakończyć?</string>
     <string name="onedrive_warning">Wybrany folder zapisu jest w OneDrive. Odebrane pliki trafią także do chmury. Możesz wybrać inny folder zapisu.</string>
     <string name="pair_title">Sparuj Kliszę</string>
-    <string name="pair_text">W Kliszy otwórz Centrum Ciemni i wybierz Sparuj.\n\nKod parowania:\n{uri}\n\nKod jest ważny przez 5 minut. Zamknij okno, aby anulować parowanie.</string>
+    <string name="pair_instruction">W Kliszy otwórz Centrum Ciemni i wybierz Sparuj, a potem zeskanuj kod</string>
+    <string name="pair_cancel">Anuluj</string>
+    <string name="pair_details">{name}\nAdresy: {addresses}\nPort: {port}</string>
     <string name="log_started">Uruchomiono Ciemnię.</string>
 </resources>
