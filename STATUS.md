@@ -20,9 +20,9 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R7 · część 2/2: zamykanie i wylogowanie, --uninstall, --version oraz dziennik logs\ciemnia.log z rotacją.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- R7 2/2 kroki 1–2: zamykanie systemowe, --version i --uninstall z osobnym potwierdzeniem danych (D-164/D-165).
+- R7 2/2 kroki 1–3: zamykanie systemowe, --version, --uninstall oraz logs/ciemnia.log z rotacją i zdarzeniami (D-164–D-166).
 - Odinstalowanie usuwa tylko znane metadane; odbiory w każdym katalogu pozostają. Zainstalowany EXE sprząta ukryty PowerShell po końcu procesu.
-- Build debug i 5 testów uninstall przeszły; zostały pełny dziennik, test wznowienia i końcowa regresja.
+- Build debug, 26 testów lifecycle, 3 testy dziennika i 4 testy runtime/HTTPS przeszły; zostały test wznowienia i końcowa regresja.
 - Natywny test autostartu wymaga wykonania poza piaskownicą; używa tylko własnego klucza HKCU i katalogów tymczasowych.
 
 ## Zadania właściciela (najwyżej 5)

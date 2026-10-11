@@ -27,26 +27,50 @@ pub(crate) async fn handle(
     request: Request<Incoming>,
     #[cfg(feature = "test-faults")] disconnect: std::sync::Arc<tokio::sync::Notify>,
 ) -> std::result::Result<Reply, Infallible> {
+    let path: Vec<_> = request.uri().path().split('/').collect();
+    let operation = match path.get(2).copied() {
+        Some("hello") => "hello",
+        Some("pairing") => "pairing",
+        Some("status") => "status",
+        Some("batches") => "batch",
+        Some("files") => "file",
+        Some("receipts") => "receipts",
+        Some("albums") => "album",
+        Some("throughput") => "throughput",
+        _ => "unknown",
+    };
+    let item_id = path
+        .get(3)
+        .filter(|value| uuid_v4(value))
+        .map(|value| value.to_string());
+    let file_id = (operation == "file").then(|| item_id.clone()).flatten();
+    let batch_id = (operation == "batch").then_some(item_id).flatten();
     #[cfg(feature = "test-faults")]
     let slow = state.borrow().config.test_faults.slow;
     #[cfg(feature = "test-faults")]
     if !slow.is_zero() {
         tokio::time::sleep(slow).await;
     }
-    Ok(
-        match dispatch(
-            state,
-            request,
-            #[cfg(feature = "test-faults")]
-            disconnect,
-        )
-        .await
-        {
-            Ok(reply) => reply,
-            Err(StorageError::Protocol(code)) => error(code),
-            Err(StorageError::Offset(offset)) => json(409, &OffsetResponse { offset }),
-        },
+    let result = dispatch(
+        state.clone(),
+        request,
+        #[cfg(feature = "test-faults")]
+        disconnect,
     )
+    .await;
+    let (reply, code) = match result {
+        Ok(reply) => (reply, None),
+        Err(StorageError::Protocol(code)) => (error(code), Some(code)),
+        Err(StorageError::Offset(offset)) => (json(409, &OffsetResponse { offset }), None),
+    };
+    state.borrow().events.emit(ServerEvent::RequestCompleted {
+        operation,
+        file_id,
+        batch_id,
+        status: reply.status().as_u16(),
+        code,
+    });
+    Ok(reply)
 }
 
 fn json(status: u16, value: &impl Serialize) -> Reply {
@@ -398,6 +422,12 @@ async fn dispatch(
                 return Err(ErrorCode::X1.into());
             }
             authorized(&state, generation)?;
+            state.borrow().events.emit(ServerEvent::FileDeclared {
+                batch_id: request.batch_id.clone(),
+                file_id: request.file_id.clone(),
+                name: request.file_name.clone(),
+                size: request.size,
+            });
             if request.size > state.borrow().config.max_file_bytes {
                 state.borrow_mut().storage.record_rejection(
                     &request.batch_id,
@@ -429,6 +459,14 @@ async fn dispatch(
                 return Err(code.into());
             }
             let response = state.borrow_mut().storage.declare_file(request)?;
+            if let DeclareFileResponse::AlreadyReceived { receipt }
+            | DeclareFileResponse::CopiedOnPc { receipt } = &response
+            {
+                state
+                    .borrow()
+                    .events
+                    .emit(ServerEvent::FileReceived(receipt.clone()));
+            }
             Ok(json(200, &response))
         }
         ("POST", "/v1/receipts/query") => {
@@ -509,6 +547,10 @@ async fn dispatch_item(
                 Ok(empty(204))
             } else {
                 let response = state.borrow_mut().storage.commit_file(file_id)?;
+                state
+                    .borrow()
+                    .events
+                    .emit(ServerEvent::FileReceived(response.receipt.clone()));
                 Ok(json(200, &response))
             }
         }

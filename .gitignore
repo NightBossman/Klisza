@@ -43,6 +43,7 @@ desktop.ini
 # === Dzienniki, pomiary i dane lokalne (D-103) ===
 *.log
 logs/
+pairing-debug.txt
 /measurements/
 /local/
 

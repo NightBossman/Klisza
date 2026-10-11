@@ -18,6 +18,7 @@ const DATA_FILES: &[&str] = &[
     "config.toml.bak",
     "device.json",
     "welcome.sent",
+    "pairing-debug.txt",
     "receipts.jsonl",
     "albums.json",
     "batches.json",
@@ -38,6 +39,10 @@ pub fn uninstall() -> io::Result<()> {
     let paths = AppPaths::resolve()?;
     let _startup = NamedMutex::acquire(STARTUP_NAME, 10_000)?.ok_or(io::ErrorKind::TimedOut)?;
     let _instance = stop_instance(INSTANCE_NAME, WINDOW_NAME)?;
+    if let Ok(log) = ciemnia_core::event_log::EventLog::open(&paths.data_root) {
+        let _ = log.record("INFO", "uninstall requested");
+        let _ = log.sync();
+    }
     let purge = platform::message(0, strings::UNINSTALL_DATA, 4 | 0x20 | 0x100);
     remove(&paths, purge, &Autostart::default())
 }

@@ -19,6 +19,7 @@ use crate::{
 use ciemnia_core::{
     config::Config,
     discovery::{Discovery, MdnsDiscovery, local_addresses},
+    event_log::EventLog,
     protocol::{ErrorCode, PROTOCOL_VERSION},
     server::*,
 };
@@ -31,6 +32,8 @@ use std::{
 };
 
 pub struct Runtime {
+    log: Arc<EventLog>,
+    log_error_shown: bool,
     network_events: Option<NetworkEvents>,
     server: Option<ServerHandle>,
     events: Arc<Events>,
@@ -66,6 +69,21 @@ impl Runtime {
     pub(crate) fn attach_lifecycle(&mut self, endpoint: Endpoint) {
         self.lifecycle = Some(endpoint);
     }
+    pub(crate) fn attach_system_lifecycle(&mut self, name: &str) -> io::Result<()> {
+        let shutdown = self.server().shutdown_handle();
+        let log = self.log.clone();
+        let tray_window = self.tray.window();
+        self.attach_lifecycle(Endpoint::with_shutdown(
+            name,
+            Some(Box::new(move || {
+                let _ = log.record("INFO", "shutdown reason=session");
+                shutdown.stop();
+                crate::tray::remove_for_shutdown(tray_window);
+                let _ = log.sync();
+            })),
+        )?);
+        Ok(())
+    }
     pub fn new(paths: AppPaths) -> io::Result<Self> {
         Self::with_discovery(paths, Box::new(MdnsDiscovery::default()), None)
     }
@@ -75,15 +93,37 @@ impl Runtime {
         port: Option<u16>,
     ) -> io::Result<Self> {
         let apartment = Apartment::new()?;
-        let mut data = AppData::open(paths)?;
+        let log = Arc::new(EventLog::open(&paths.data_root)?);
+        log.record(
+            "INFO",
+            &format!(
+                "startup application={} protocol={PROTOCOL_VERSION}",
+                env!("CARGO_PKG_VERSION")
+            ),
+        )?;
+        let mut data = AppData::open(paths).inspect_err(|error| {
+            let _ = log.record(
+                "ERROR",
+                &format!(
+                    "startup stage=data kind={:?} os={:?}",
+                    error.kind(),
+                    error.raw_os_error()
+                ),
+            );
+        })?;
         let config = data.loaded_config.config;
         let device = data.secrets.load_device()?.map(|device| device.device_name);
         // Identity corruption must stop startup before storage recovery changes files.
-        ServerIdentity::load_or_create(&mut data.secrets)?;
+        ServerIdentity::load_or_create(&mut data.secrets).inspect_err(|error| {
+            let _ = log.record(
+                "ERROR",
+                &format!("startup stage=identity kind={:?}", error.kind()),
+            );
+        })?;
         let rendered_status =
             TrayStatus::from_conditions(config.receiving, device.as_deref(), None, None);
         let tray = TrayIcon::new(rendered_status.clone())?;
-        let events = Arc::new(Events::new(tray.window()));
+        let events = Arc::new(Events::with_log(tray.window(), log.clone()));
         events.set_context(config.notifications, device.clone());
         let storage = ManagedStorage::new(
             data.paths.data_root.clone(),
@@ -104,10 +144,9 @@ impl Runtime {
         )?;
         let network_events = NetworkEvents::new(server.network_refresh())?;
         let executable = std::env::current_exe()?;
-        let log = data.paths.data_root.join("logs/events.log");
-        let mut output = OpenOptions::new().create(true).append(true).open(log)?;
-        writeln!(output, "{}", strings::LOG_STARTED)?;
         let mut runtime = Self {
+            log,
+            log_error_shown: false,
             network_events: Some(network_events),
             server: Some(server),
             events,
@@ -197,6 +236,7 @@ impl Runtime {
     }
     pub fn process(&mut self) -> io::Result<()> {
         if self.lifecycle.as_ref().is_some_and(Endpoint::stopping) {
+            let _ = self.log.record("INFO", "shutdown requested by lifecycle");
             self.running = false;
             return Ok(());
         }
@@ -221,6 +261,7 @@ impl Runtime {
         if let Some((updater, pending)) = &mut self.update_pending {
             match pending.try_take() {
                 Ok(Some(true)) => {
+                    let _ = self.log.record("INFO", "shutdown reason=update");
                     self.update_pending.take();
                     self.running = false;
                     return Ok(());
@@ -274,6 +315,14 @@ impl Runtime {
         Ok(())
     }
     fn refresh(&mut self) -> io::Result<()> {
+        if self.log.failed() && !self.log_error_shown {
+            self.log_error_shown = true;
+            let _ = self
+                .tray
+                .notify(Notification::essential(strings::LOG_FAILED));
+        } else if !self.log.failed() {
+            self.log_error_shown = false;
+        }
         let updates = self.events.take();
         self.snapshot_dirty |= updates.changed;
         if let Some(progress) = updates.progress {
@@ -426,6 +475,9 @@ impl Runtime {
         Ok(())
     }
     fn show_error(&self, code: ErrorCode) {
+        let _ = self
+            .log
+            .record("ERROR", &format!("action failed code=E-{code:?}"));
         platform::message(
             self.tray.window(),
             &strings::ACTION_FAILED.replace("{code}", &format!("{code:?}")),
@@ -461,7 +513,7 @@ impl Runtime {
             let mut log = OpenOptions::new()
                 .create(true)
                 .append(true)
-                .open(self.paths.data_root.join("logs/events.log"))?;
+                .open(self.paths.data_root.join("pairing-debug.txt"))?;
             writeln!(log, "{uri}")?;
         }
         self.pairing_window = Some(window);
@@ -482,6 +534,13 @@ impl Runtime {
             return Err(ErrorCode::X1);
         }
         let pending = self.server().request_configure(config.clone())?;
+        let _ = self.log.record(
+            "INFO",
+            &format!(
+                "configuration requested receiving={} limit={} layout={:?}",
+                config.receiving, config.max_file_bytes, config.subfolder_layout
+            ),
+        );
         self.config_pending = Some((config, pending));
         Ok(())
     }
@@ -508,10 +567,7 @@ impl Runtime {
                 return platform::open_path(self.tray.window(), &config.save_root);
             }
             MenuAction::OpenLog => {
-                return platform::open_path(
-                    self.tray.window(),
-                    &self.paths.data_root.join("logs/events.log"),
-                );
+                return platform::open_path(self.tray.window(), &self.paths.data_root.join("logs"));
             }
             MenuAction::About => {
                 let text = strings::ABOUT_TEXT
@@ -576,28 +632,33 @@ impl Runtime {
                 return Ok(());
             }
             MenuAction::Exit => {
-                let confirmed = self.progress.is_none_or(|progress| {
-                    platform::message(
-                        self.tray.window(),
-                        &strings::CONFIRM_EXIT
-                            .replace("{received}", &progress.received.to_string())
-                            .replace("{total}", &progress.total.to_string()),
-                        4 | 0x20 | 0x100,
-                    )
-                });
-                if confirmed {
-                    self.running = false;
-                }
+                let window = self.tray.window();
+                self.exit_with(|text| platform::message(window, text, 4 | 0x20 | 0x100));
                 return Ok(());
             }
         }
         self.configure(config).map_err(protocol_error)
+    }
+    fn exit_with(&mut self, confirm: impl FnOnce(&str) -> bool) {
+        let confirmed = self.progress.is_none_or(|progress| {
+            confirm(
+                &strings::CONFIRM_EXIT
+                    .replace("{received}", &progress.received.to_string())
+                    .replace("{total}", &progress.total.to_string()),
+            )
+        });
+        if confirmed {
+            let _ = self.log.record("INFO", "shutdown reason=menu");
+            self.running = false;
+        }
     }
 }
 impl Drop for Runtime {
     fn drop(&mut self) {
         self.network_events.take();
         self.server.take();
+        let _ = self.log.record("INFO", "shutdown completed");
+        let _ = self.log.sync();
         self.events.close();
         self.pairing_window.take();
         self.about_window.take();
@@ -617,15 +678,7 @@ pub fn run() -> io::Result<()> {
         return Ok(());
     };
     let mut runtime = Runtime::new(paths)?;
-    let shutdown = runtime.server().shutdown_handle();
-    let tray_window = runtime.tray.window();
-    runtime.attach_lifecycle(Endpoint::with_shutdown(
-        lifecycle::WINDOW_NAME,
-        Some(Box::new(move || {
-            shutdown.stop();
-            crate::tray::remove_for_shutdown(tray_window);
-        })),
-    )?);
+    runtime.attach_system_lifecycle(lifecycle::WINDOW_NAME)?;
     drop(startup);
     runtime.debug_pairing_uri = debug_pairing_requested(std::env::args().skip(1));
     runtime.run()

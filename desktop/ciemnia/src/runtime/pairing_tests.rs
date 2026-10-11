@@ -221,6 +221,22 @@ fn https_pairing_batch_receipts_and_preflight_rejections_reach_notification_mail
     assert!(
         matches!(&notifications[1].action, NotificationAction::Folder(folder) if folder.is_dir())
     );
+    let log = fs::read_to_string(fixture.root.join("data/logs/ciemnia.log")).unwrap();
+    for required in [
+        "size=128",
+        "demo.jpg",
+        "via=UPLOAD",
+        "via=DEDUP",
+        "code=E-F3",
+        "code=E-F4",
+        &first.batch_id,
+        &first.file_id,
+    ] {
+        assert!(log.contains(required), "missing {required}");
+    }
+    assert!(!log.contains(&paired.device_token));
+    assert!(!log.contains("ciemnia://"));
+    assert!(!log.contains("PRIVATE KEY"));
 }
 
 #[test]
@@ -275,15 +291,18 @@ fn cancel_reopen_and_debug_logging_follow_the_window_lifetime() {
     fixture.runtime().cancel_pairing();
     fixture.wait_for(false);
     assert!(!fixture.runtime().server().snapshot().unwrap().pairing_open);
-    let log = fixture.root.join("data/logs/events.log");
+    let log = fixture.root.join("data/logs/ciemnia.log");
     assert!(!fs::read_to_string(&log).unwrap().contains("ciemnia://"));
     fixture.runtime().debug_pairing_uri = true;
     fixture.runtime().action(MenuAction::Pair).unwrap();
     fixture.wait_for(true);
     assert_eq!(
-        fs::read_to_string(log).unwrap().contains("ciemnia://"),
+        fs::read_to_string(fixture.root.join("data/pairing-debug.txt"))
+            .unwrap_or_default()
+            .contains("ciemnia://"),
         cfg!(debug_assertions)
     );
+    assert!(!fs::read_to_string(log).unwrap().contains("ciemnia://"));
     assert!(!debug_pairing_requested(std::iter::empty()));
     assert_eq!(
         debug_pairing_requested(["--debug-pairing-uri".into()].into_iter()),

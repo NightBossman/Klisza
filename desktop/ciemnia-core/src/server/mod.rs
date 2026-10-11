@@ -7,6 +7,7 @@ mod storage;
 pub(crate) mod validation;
 
 pub use events::*;
+pub(crate) use identity::timestamp;
 pub use identity::*;
 pub use pairing::*;
 pub use runtime::*;

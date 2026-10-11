@@ -45,7 +45,7 @@
     <string name="pair_instruction">W Kliszy otwórz Centrum Ciemni i wybierz Sparuj, a potem zeskanuj kod</string>
     <string name="pair_cancel">Anuluj</string>
     <string name="pair_details">{name}\nAdresy: {addresses}\nPort: {port}</string>
-    <string name="log_started">Uruchomiono Ciemnię.</string>
+    <string name="log_failed">Nie można zapisać dziennika zdarzeń.</string>
     <string name="notify_start">Odbieram {files} z {device}…</string>
     <string name="notify_finish">Odebrano {files} ({size})</string>
     <string name="notify_paired">Sparowano z {device}</string>

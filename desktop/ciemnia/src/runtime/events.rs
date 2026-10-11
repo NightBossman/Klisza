@@ -5,6 +5,7 @@ use crate::{
 };
 use ciemnia_core::{
     config::NotificationMode,
+    event_log::EventLog,
     protocol::ErrorCode,
     server::{EventSink, ListenerFailure, ServerEvent},
 };
@@ -35,12 +36,20 @@ struct Mailbox {
 pub(super) struct Events {
     window: AtomicUsize,
     mailbox: Mutex<Mailbox>,
+    log: Option<std::sync::Arc<EventLog>>,
 }
 impl Events {
     pub fn new(window: usize) -> Self {
         Self {
             window: AtomicUsize::new(window),
             mailbox: Mutex::new(Mailbox::default()),
+            log: None,
+        }
+    }
+    pub fn with_log(window: usize, log: std::sync::Arc<EventLog>) -> Self {
+        Self {
+            log: Some(log),
+            ..Self::new(window)
         }
     }
     pub fn take(&self) -> Updates {
@@ -71,6 +80,9 @@ impl Events {
 }
 impl EventSink for Events {
     fn emit(&self, event: ServerEvent) {
+        if let Some(log) = &self.log {
+            let _ = log.event(&event);
+        }
         let mut mailbox = self
             .mailbox
             .lock()

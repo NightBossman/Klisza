@@ -12,6 +12,20 @@ pub enum ListenerFailure {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ServerEvent {
+    RequestCompleted {
+        operation: &'static str,
+        file_id: Option<String>,
+        batch_id: Option<String>,
+        status: u16,
+        code: Option<crate::protocol::ErrorCode>,
+    },
+    FileDeclared {
+        batch_id: String,
+        file_id: String,
+        name: String,
+        size: u64,
+    },
+    FileReceived(crate::protocol::Receipt),
     Listening(Option<SocketAddr>),
     PairingClosed,
     Paired {

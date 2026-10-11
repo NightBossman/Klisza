@@ -208,6 +208,18 @@ impl Client {
         self.stream.sock.shutdown(Shutdown::Both)?;
         Ok(())
     }
+    #[cfg(test)]
+    pub fn suspend_content(
+        &mut self,
+        path: &str,
+        bytes: &[u8],
+        declared_length: u64,
+    ) -> Result<()> {
+        self.headers("PUT", path, FILE_CONTENT_TYPE, declared_length)?;
+        self.stream.write_all(bytes)?;
+        self.stream.flush()?;
+        Ok(())
+    }
 }
 
 pub fn check_status(actual: u16, expected: u16, bytes: &[u8]) -> Result<()> {
