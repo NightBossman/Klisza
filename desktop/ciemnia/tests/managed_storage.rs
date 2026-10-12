@@ -71,6 +71,69 @@ fn response<T>(mut pending: PendingResponse<T>) -> T {
 }
 
 #[test]
+fn streaming_progress_is_bounded_and_completion_is_reported_immediately() {
+    let dir = Directory::new();
+    let events = Arc::new(Events::default());
+    let mut storage = dir.storage(events.clone());
+    let bytes = media::jpeg_payload(256 * 1024);
+    let request = DeclareFileRequest {
+        file_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa".into(),
+        batch_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb".into(),
+        album: Album {
+            album_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc".into(),
+            name: "Test".into(),
+        },
+        file_name: "demo.jpg".into(),
+        mime_type: "image/jpeg".into(),
+        sha256: ring::digest::digest(&ring::digest::SHA256, &bytes)
+            .as_ref()
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect(),
+        size: bytes.len() as u64,
+        mtime_ms: 0,
+        taken_local_date: "2026-10-12".into(),
+    };
+    let start = Instant::now();
+    storage
+        .open_batch(OpenBatchRequest {
+            batch_id: request.batch_id.clone(),
+            item_count: 1,
+            total_bytes: request.size,
+        })
+        .unwrap();
+    storage.declare_file(request.clone()).unwrap();
+    storage.begin_chunk(&request.file_id, 0).unwrap();
+    for bytes in bytes.chunks(1024) {
+        storage.write_chunk(&request.file_id, bytes).unwrap();
+    }
+    storage.end_chunk(&request.file_id).unwrap();
+    storage.commit_file(&request.file_id).unwrap();
+    let elapsed = start.elapsed();
+    let events = events.0.lock().unwrap();
+    let progress = events
+        .iter()
+        .filter(|event| matches!(event, ServerEvent::TransferProgress { .. }))
+        .count();
+    assert!(progress <= (elapsed.as_millis() / 100) as usize + 3);
+    assert_eq!(
+        events
+            .iter()
+            .filter(|event| matches!(event, ServerEvent::SaveRootAvailable(_)))
+            .count(),
+        1
+    );
+    assert!(matches!(
+        events.last(),
+        Some(ServerEvent::TransferProgress {
+            received: 1,
+            total: 1,
+            ..
+        })
+    ));
+}
+
+#[test]
 fn progress_recovers_thousands_of_receipts_without_retaining_completed_identifiers() {
     let dir = Directory::new();
     let events = Arc::new(Events::default());

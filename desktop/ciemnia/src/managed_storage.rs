@@ -5,11 +5,18 @@ use ciemnia_core::{
     server::*,
     storage::DiskStorage,
 };
-use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Instant};
+use std::{
+    cell::Cell,
+    collections::HashMap,
+    path::PathBuf,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 struct BatchProgress {
     started: Instant,
     bytes: u64,
+    last_reported: Option<(u64, u64, Instant)>,
 }
 
 pub struct ManagedStorage {
@@ -20,6 +27,7 @@ pub struct ManagedStorage {
     events: Arc<dyn EventSink>,
     batches: HashMap<String, BatchProgress>,
     files: HashMap<String, String>,
+    folder_available: Cell<Option<bool>>,
 }
 
 impl ManagedStorage {
@@ -37,12 +45,16 @@ impl ManagedStorage {
             events,
             batches: HashMap::new(),
             files: HashMap::new(),
+            folder_available: Cell::new(None),
         };
         storage.disk = storage.open_disk(&storage.config).ok();
+        storage.report_folder(storage.disk.is_some());
         storage
-            .events
-            .emit(ServerEvent::SaveRootAvailable(storage.disk.is_some()));
-        storage
+    }
+    fn report_folder(&self, available: bool) {
+        if self.folder_available.replace(Some(available)) != Some(available) {
+            self.events.emit(ServerEvent::SaveRootAvailable(available));
+        }
     }
     fn open_disk(&self, config: &Config) -> StorageResult<DiskStorage> {
         std::fs::create_dir_all(&config.save_root).map_err(ciemnia_core::storage::io_error)?;
@@ -74,9 +86,9 @@ impl ManagedStorage {
             if let Err(StorageError::Protocol(code)) = &result {
                 self.events.emit(ServerEvent::StorageBlocked(*code));
             }
-            self.events.emit(ServerEvent::SaveRootAvailable(false));
+            self.report_folder(false);
         } else if result.is_ok() {
-            self.events.emit(ServerEvent::SaveRootAvailable(true));
+            self.report_folder(true);
         }
         result
     }
@@ -92,6 +104,18 @@ impl ManagedStorage {
         else {
             return;
         };
+        let now = Instant::now();
+        if batch
+            .last_reported
+            .is_some_and(|(previous, previous_total, time)| {
+                previous == received
+                    && previous_total == total
+                    && now.duration_since(time) < Duration::from_millis(100)
+            })
+        {
+            return;
+        }
+        batch.last_reported = Some((received, total, now));
         let millis = batch.started.elapsed().as_millis().max(1);
         self.events.emit(ServerEvent::TransferProgress {
             received: received.min(total),
@@ -145,8 +169,7 @@ impl Storage for ManagedStorage {
             disk.set_max_file_bytes(config.max_file_bytes);
         }
         self.config = config.clone();
-        self.events
-            .emit(ServerEvent::SaveRootAvailable(self.disk.is_some()));
+        self.report_folder(self.disk.is_some());
         Ok(())
     }
     fn status(&self) -> StorageResult<StorageStatus> {
@@ -155,8 +178,7 @@ impl Storage for ManagedStorage {
             .as_ref()
             .ok_or(StorageError::Protocol(ErrorCode::C3))
             .and_then(Storage::status);
-        self.events
-            .emit(ServerEvent::SaveRootAvailable(result.is_ok()));
+        self.report_folder(result.is_ok());
         result
     }
     fn open_batch(&mut self, request: OpenBatchRequest) -> StorageResult<()> {
@@ -165,6 +187,7 @@ impl Storage for ManagedStorage {
         self.batches.entry(id).or_insert_with(|| BatchProgress {
             started: Instant::now(),
             bytes: 0,
+            last_reported: None,
         });
         Ok(())
     }

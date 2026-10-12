@@ -182,6 +182,9 @@ impl Runtime {
     fn server(&self) -> &ServerHandle {
         self.server.as_ref().expect("running server")
     }
+    pub fn listening_address(&self) -> Result<Option<std::net::SocketAddr>, ErrorCode> {
+        self.server().snapshot().map(|snapshot| snapshot.address)
+    }
     pub fn status(&self) -> TrayStatus {
         let error = if self.folder_available {
             self.failure

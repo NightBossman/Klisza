@@ -20,7 +20,7 @@ pub(crate) struct Entry {
 
 pub(crate) struct Journal {
     path: PathBuf,
-    index: Vec<([u8; 32], u64)>,
+    index: Vec<([u8; 8], u64)>,
 }
 
 impl Journal {
@@ -123,7 +123,10 @@ impl Journal {
             reader.seek(SeekFrom::Start(*offset)).map_err(io_error)?;
             line.clear();
             reader.read_line(&mut line).map_err(io_error)?;
-            visit(serde_json::from_str(&line).map_err(|_| ErrorCode::C6)?)?;
+            let entry: Entry = serde_json::from_str(&line).map_err(|_| ErrorCode::C6)?;
+            if entry.receipt.sha256 == hash {
+                visit(entry)?;
+            }
         }
         Ok(())
     }
@@ -137,6 +140,11 @@ impl Journal {
         })?;
         if exists {
             return Ok(false);
+        }
+        if self.index.len() == self.index.capacity() {
+            self.index
+                .try_reserve_exact(1024)
+                .map_err(|_| ErrorCode::C6)?;
         }
         let mut bytes = serde_json::to_vec(entry).map_err(|_| ErrorCode::C6)?;
         bytes.push(b'\n');
@@ -155,11 +163,11 @@ impl Journal {
     }
 }
 
-fn hash_key(hash: &str) -> StorageResult<[u8; 32]> {
+fn hash_key(hash: &str) -> StorageResult<[u8; 8]> {
     if !crate::server::validation::hash(hash) {
         return Err(ErrorCode::X1.into());
     }
-    let mut key = [0; 32];
+    let mut key = [0; 8];
     for (index, pair) in hash.as_bytes().as_chunks::<2>().0.iter().enumerate() {
         let digit = |byte: u8| {
             if byte <= b'9' {
@@ -168,7 +176,7 @@ fn hash_key(hash: &str) -> StorageResult<[u8; 32]> {
                 byte - b'a' + 10
             }
         };
-        key[index] = digit(pair[0]) * 16 + digit(pair[1]);
+        key[index % 8] ^= digit(pair[0]) * 16 + digit(pair[1]);
     }
     Ok(key)
 }
@@ -179,7 +187,63 @@ mod tests {
     use std::io::BufWriter;
 
     #[test]
-    fn hundred_thousand_entries_keep_only_four_megabytes_of_index() {
+    fn compressed_index_filters_colliding_keys_by_the_full_sha256() {
+        let root =
+            std::env::temp_dir().join(format!("ciemnia-journal-collision-{}", std::process::id()));
+        std::fs::create_dir(&root).unwrap();
+        let hashes = [format!("{:064x}", 1), format!("{:032x}{:032x}", 1, 0)];
+        assert_eq!(hash_key(&hashes[0]).unwrap(), hash_key(&hashes[1]).unwrap());
+        let mut journal = Journal::open(&root).unwrap();
+        for (number, hash) in hashes.iter().enumerate() {
+            let request = DeclareFileRequest {
+                file_id: format!("00000000-0000-4000-8000-{number:012}"),
+                batch_id: "10000000-0000-4000-8000-000000000000".into(),
+                album: Album {
+                    album_id: "20000000-0000-4000-8000-000000000000".into(),
+                    name: "Test".into(),
+                },
+                file_name: "demo.jpg".into(),
+                mime_type: "image/jpeg".into(),
+                sha256: hash.clone(),
+                size: 128,
+                mtime_ms: 0,
+                taken_local_date: "2026-10-12".into(),
+            };
+            let entry = Entry {
+                receipt: Receipt {
+                    file_id: request.file_id.clone(),
+                    sha256: hash.clone(),
+                    relative_path: "Test/demo.jpg".into(),
+                    received_at: "2026-10-12T00:00:00.000Z".into(),
+                    via: ReceiptVia::Upload,
+                },
+                size: 128,
+                album_id: request.album.album_id.clone(),
+                save_root: root.clone(),
+                request,
+            };
+            assert!(journal.append(&entry).unwrap());
+            assert!(!journal.append(&entry).unwrap());
+        }
+        drop(journal);
+        let journal = Journal::open(&root).unwrap();
+        for (number, hash) in hashes.iter().enumerate() {
+            let mut found = vec![];
+            journal
+                .for_hash(hash, |entry| {
+                    found.push(entry.receipt.file_id);
+                    Ok(())
+                })
+                .unwrap();
+            assert_eq!(found, [format!("00000000-0000-4000-8000-{number:012}")]);
+        }
+        drop(journal);
+        std::fs::remove_file(root.join("receipts.jsonl")).unwrap();
+        std::fs::remove_dir(root).unwrap();
+    }
+
+    #[test]
+    fn hundred_thousand_entries_keep_only_sixteen_bytes_per_entry() {
         let root =
             std::env::temp_dir().join(format!("ciemnia-journal-index-{}", std::process::id()));
         std::fs::create_dir(&root).unwrap();
@@ -219,11 +283,11 @@ mod tests {
         }
         file.flush().unwrap();
         drop(file);
-        let journal = Journal::open(&root).unwrap();
+        let mut journal = Journal::open(&root).unwrap();
         assert_eq!(journal.index.len(), 100_000);
         assert_eq!(
-            journal.index.capacity() * std::mem::size_of::<([u8; 32], u64)>(),
-            4_000_000
+            journal.index.capacity() * std::mem::size_of::<([u8; 8], u64)>(),
+            1_600_000
         );
         for number in [0, 50_000, 99_999] {
             let mut found = 0;
@@ -239,6 +303,18 @@ mod tests {
                 .unwrap();
             assert_eq!(found, 1);
         }
+        let mut extra = None;
+        journal
+            .for_hash(&format!("{:064x}", 0), |entry| {
+                extra = Some(entry);
+                Ok(())
+            })
+            .unwrap();
+        let mut extra = extra.unwrap();
+        extra.receipt.file_id = "00000000-0000-4000-8000-000000100000".into();
+        extra.request.file_id = extra.receipt.file_id.clone();
+        assert!(journal.append(&extra).unwrap());
+        assert!(journal.index.capacity() * std::mem::size_of::<([u8; 8], u64)>() <= 1_616_384);
         drop(journal);
         std::fs::remove_file(path).unwrap();
         std::fs::remove_dir(root).unwrap();

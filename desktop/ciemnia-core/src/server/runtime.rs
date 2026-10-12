@@ -466,6 +466,10 @@ async fn refresh_network(
 }
 
 async fn serve_connection(state: Shared, stream: tokio::net::TcpStream, generation: (u64, u64)) {
+    // Separate TLS records for HTTP headers and content must not wait for delayed ACKs.
+    if super::socket::configure_socket(socket2::SockRef::from(&stream)).is_err() {
+        return;
+    }
     {
         let state = state.borrow();
         if generation != (state.generation, state.receiving_generation)

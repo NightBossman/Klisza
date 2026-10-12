@@ -181,7 +181,7 @@ Manifest i plik .rc są źródłami zasobów; wersja .rc pochodzi z Cargo podcza
 | CI-PLATFORMA-2 | Importy DLL gotowego release bez vcruntime, msvcp, msvcr, concrt, ucrtbase i api-ms-win-crt; test negatywny odrzucił plik z importem msvcr120.dll. |
 | CI-PLATFORMA-3 | Ekstrakcja manifestu z PE: PerMonitorV2, longPathAware, zgodność Windows, asInvoker; kontrola wersji z Cargo. Test negatywny odrzucił zmienione longPathAware. Ikona z generatora należy do A6. |
 | CI-PLATFORMA-4 | Podsystem GUI w PE; test negatywny odrzucił podsystem konsolowy. AttachConsole dojdzie razem z przełącznikami CLI w kategorii R. |
-| CI-PLATFORMA-5 | Build release z opt-level z, LTO, jednym codegen-unit, strip i panic abort (D-072). |
+| CI-PLATFORMA-5 | Build release z opt-level s, LTO, jednym codegen-unit, strip i panic abort; ring/rustls z opt-level 3 (D-072/D-174). |
 | CI-PLATFORMA-6 | Brak katalogu certyfikatu w PE; opis SmartScreen w README należy do W1. |
 | CI-ARCH-1 | Cargo metadata sprawdza osiem pakietów i dozwolone zależności lokalne. |
 | CI-ARCH-2 | Rdzeń bez zależności platformowych; oba mocki zależą od rdzenia; kompilacja dla Linuksa. Cechy usług systemowych dojdą z ich implementacją w P2/R. |

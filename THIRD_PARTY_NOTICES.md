@@ -216,6 +216,8 @@ Od P4 mock-ciemnia korzysta również z powyższych serde, serde_json, base64, r
 
 Od R7 Ciemnia używa także base64 0.23.1 do kodowania skryptu sprzątania jako UTF-16LE dla systemowego Windows PowerShell, na powyższej licencji.
 
+Od R8 ciemnia-core używa socket2 0.6.5 także bezpośrednio do ustawienia ograniczonych buforów TCP oraz TCP_NODELAY, na powyższej licencji MIT OR Apache-2.0 (D-176).
+
 ## Strażnik plików (R1)
 
 NFC używa wersji bezpośredniej przypiętej w Cargo.toml oraz przechodniej przypiętej w Cargo.lock (D-127).

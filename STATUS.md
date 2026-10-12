@@ -20,9 +20,9 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R8: pomiary zasobów procesu release przez measure-ciemnia.ps1, sprawdzenie limitów i ukończenie kategorii R z wersją 0.3.0.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- R8: uchwyty PUT i bufory 64 KiB przetestowane; sonda ma dokładny CPU i dwie fazy pomiaru (D-168–D-171).
-- Treść: 134,070 MB/s; cały trwały odbiór: 93,053 MB/s. 100 000 wpisów: 15,970 MB; oba koszty wymagają optymalizacji.
-- Pozostały pomiary 600 s, regresja, wersja i wydanie 0.3.0. Surowe dane/token wyłącznie w ignorowanym local/.
+- R8: indeks 16 B/wpis z małym przyrostem, UI 10 Hz, bufory TCP i pełne sondy release gotowe (D-168–D-177).
+- 339 testów Rust, 0 pominiętych; fmt/clippy, guard, generatory, PE i skrypty przeszły. Pomiar 600 s w local/r8-idle-final/ trwa.
+- Nadal brak 200 MB/s; próby zapełniły SSD do 2,76 GiB, usunięto własne media i sonda sprząta pliki. Powtórzyć po spoczynku.
 
 ## Zadania właściciela (najwyżej 5)
 - Odbierz cykl życia: instalację, autostart, aktualizację, Zakończ/wylogowanie, oba warianty --uninstall, --version i otwieranie logs; lista w docs/TESTY-CYKLU-ZYCIA.md. Nowszy EXE do odbioru aktualizacji przyniesie 0.3.0 po R8.
@@ -40,7 +40,7 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - A2: profil, 3 testy urządzenia i pomiar startu czekają na odblokowanie USB w MIUI; nie dotyczy to P5.
 
 ## Znane odstępstwa od planu (najwyżej 8)
-- D-171: 200 MB/s dla treści z SHA-256; osobny wynik obejmuje trwały odbiór. Sam SSD z flush osiągnął 151,462 MB/s.
+- D-171: osobne wyniki treści z SHA-256 i trwałego odbioru; niski wynik SSD wymaga ponowienia po sprzątnięciu danych próbnych.
 - D-151: timer tylko w otwartym parowaniu; Mica przez publiczne DWM od Windows 11 22H2, na starszych systemach tło jednolite.
 - D-120: Lucide 1.50.0 używa fingerprint-pattern zamiast fingerprint i trash zamiast trash-2; API Kotlin zachowuje nazwy z DESIGN.
 - D-114: wariant benchmark jest nazwany benchmarkRelease zgodnie z wtyczką; polecenie z planu działa przez alias.

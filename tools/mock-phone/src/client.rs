@@ -92,7 +92,7 @@ impl Client {
                 .with_no_client_auth();
         config.alpn_protocols = vec![b"http/1.1".to_vec()];
         let socket = TcpStream::connect_timeout(&address.into(), Duration::from_secs(3))?;
-        socket.set_nodelay(true)?;
+        ciemnia_core::server::configure_client_tcp(&socket)?;
         socket.set_read_timeout(Some(Duration::from_secs(30)))?;
         socket.set_write_timeout(Some(Duration::from_secs(30)))?;
         let connection = ClientConnection::new(

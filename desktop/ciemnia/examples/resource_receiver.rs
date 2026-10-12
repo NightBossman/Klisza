@@ -123,8 +123,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         NamedMutex::acquire(&format!("Local\\{name}"), 0)?.ok_or("Probe already running")?;
     let mut runtime = Runtime::new(paths)?;
     runtime.attach_system_lifecycle(&name)?;
+    let port = runtime
+        .listening_address()
+        .map_err(|_| "Listener snapshot failed")?
+        .ok_or("Probe listener unavailable")?
+        .port();
     let state = serde_json::json!({
-        "address": SocketAddrV4::new(Ipv4Addr::LOCALHOST, config.preferred_port),
+        "address": SocketAddrV4::new(Ipv4Addr::LOCALHOST, port),
         "fingerprint": pin,
         "device_id": device_id,
         "device_token": token,

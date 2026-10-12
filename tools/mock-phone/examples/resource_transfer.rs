@@ -72,11 +72,17 @@ fn main() -> Result<()> {
     let mut source = File::open(&input)?;
     let mut buffer = vec![0; chunk];
     let mut offset = 0;
+    let mut read_seconds = 0.0;
+    let mut network_seconds = 0.0;
     while offset < size {
         let count = buffer.len().min((size - offset) as usize);
+        let phase = Instant::now();
         source.read_exact(&mut buffer[..count])?;
+        read_seconds += phase.elapsed().as_secs_f64();
+        let phase = Instant::now();
         let path = format!("/v1/files/{}/content?offset={offset}", request.file_id);
         let (code, body) = client.raw("PUT", &path, FILE_CONTENT_TYPE, &buffer[..count])?;
+        network_seconds += phase.elapsed().as_secs_f64();
         check_status(code, 200, &body)?;
         let acknowledged: OffsetResponse = serde_json::from_slice(&body)?;
         offset += count as u64;
@@ -86,6 +92,9 @@ fn main() -> Result<()> {
     }
     drop(source);
     let content_elapsed = start.elapsed().as_secs_f64();
+    println!(
+        "Source reads: {read_seconds:.3} s; TLS, disk writes and acknowledgements: {network_seconds:.3} s."
+    );
     let committed: CommitFileResponse = client.json(
         "POST",
         &format!("/v1/files/{}/commit", request.file_id),
@@ -124,6 +133,7 @@ fn main() -> Result<()> {
         "Upload: {size} bytes, content {speed:.3} MB/s, including durable receipt {durable_speed:.3} MB/s ({elapsed:.3} s); independent SHA-256 OK."
     );
     fs::remove_file(input)?;
+    fs::remove_file(received)?;
     if speed < 200.0 {
         return Err(invalid("CI-ZASOBY-4: disk upload is below 200 MB/s"));
     }

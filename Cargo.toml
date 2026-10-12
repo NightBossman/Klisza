@@ -19,11 +19,17 @@ rust = "1.98.1"
 unsafe_op_in_unsafe_fn = "deny"
 
 [profile.release]
-opt-level = "z"
+opt-level = "s"
 lto = true
 codegen-units = 1
 strip = true
 panic = "abort"
+
+[profile.release.package.ring]
+opt-level = 3
+
+[profile.release.package.rustls]
+opt-level = 3
 
 [workspace.metadata.ci-actions]
 checkout = "3d3c42e5aac5ba805825da76410c181273ba90b1"
