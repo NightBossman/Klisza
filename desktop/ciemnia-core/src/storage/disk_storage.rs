@@ -917,7 +917,11 @@ impl Storage for DiskStorage {
             uncached.as_mut().expect("opened output").write_all(bytes)
         };
         if let Err(error) = result {
-            self.chunk_outputs.remove(file_id);
+            let error = if let Some(output) = self.chunk_outputs.remove(file_id) {
+                output.failure(error)
+            } else {
+                error
+            };
             drop(uncached);
             file.reload_prefix()?;
             return Err(io_error(error));

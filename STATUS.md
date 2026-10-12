@@ -20,9 +20,10 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R8: pomiary zasobów procesu release przez measure-ciemnia.ps1, sprawdzenie limitów i ukończenie kategorii R z wersją 0.3.0.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- R8: indeks 16 B/wpis, UI 10 Hz, TCP i sondy release; zapis/SHA równolegle z TLS przez porcje 1 MiB (D-168–D-179).
-- 340 testów Rust, 0 pominiętych; release, fmt/clippy, guard, generatory, PE i skrypty przeszły. Ponowny spoczynek 600 s w local/r8-coalesced-worker/.
-- Strumień 205,350 / 154,759 / 202,840 MB/s, trwały odbiór 118,510–126,612 MB/s; jedna próba za wolna. Powtórzyć bez buildów, po spoczynku SSD.
+- R8: indeks 16 B/wpis, UI 10 Hz, TCP i sondy release; ograniczeni pracownicy zapisu/SHA i zachowanie pierwotnych błędów dysku (D-168–D-180).
+- 341 testów Rust, 0 pominiętych; release, fmt/clippy, guard, generatory, PE i skrypty przeszły. Spoczynek 600,01 s: 14,410 MB i CPU 0%; szczyt transferu 19,837 MB.
+- R8 nieukończony: ostatnie transfery 93,014 / 92,845 / 114,934 MB/s; próg 200 MB/s niezaliczony. Logi w local/r8-source-generator/ i local/r8-native-host/; mało wolnego RAM wpływało na warunki pomiaru.
+- Sesję zakończono po przekroczeniu budżetu czasu. Kolejna sesja ma ograniczyć zakres i czas diagnostyki; nie rozpoczynać następnego etapu ani wydania 0.3.0.
 
 ## Zadania właściciela (najwyżej 5)
 - Odbierz cykl życia: instalację, autostart, aktualizację, Zakończ/wylogowanie, oba warianty --uninstall, --version i otwieranie logs; lista w docs/TESTY-CYKLU-ZYCIA.md. Nowszy EXE do odbioru aktualizacji przyniesie 0.3.0 po R8.
@@ -32,12 +33,11 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - Włącz „Instaluj przez USB” i „Debugowanie USB (ustawienia zabezpieczeń)” w MIUI; zaakceptuj instalację, jeśli pojawi się pytanie.
 
 ## Pomiary (najwyżej 6 linii)
-- R8: Idle, 600.02 s, WS maks. 13.996 MB, CPU 0.0000% jednego rdzenia, 594 próbki; OK. Historia 100 000 odbiorów; ponowny spoczynek po transferach trwa.
-- R8: Transfer, 90.01 s, WS maks. 17.850 MB, szczyt 18.006 MB; OK. 340 testów Rust, 0 pominiętych, EXE 2761216 bajtów; szybkość jeszcze niestabilna; docs/TESTY-ZASOBOW.md.
+- R8: Idle po transferach, 600,01 s, WS maks. 14,410 MB, CPU 0,0000% jednego rdzenia, 594 próbki; OK. Historia 100 000 odbiorów.
+- R8: Transfer, 90,01 s, WS maks. 19,743 MB, szczyt 19,837 MB; pamięć OK. 341 testów Rust, 0 pominiętych, EXE 2761216 bajtów; szybkość niezaliczona; docs/TESTY-ZASOBOW.md.
 - R5: 14 nowych testów zasobnika, 60 natywnie załadowanych wariantów DPI i 67 ramek zgodnych z generatorem w PE; 1000 aktualizacji → 1 komunikat UI, test sprzecznych motywów systemu/aplikacji i odtwarzania ikony.
 - R5 część 1/3: konfiguracja, sekrety i foldery Windows mają 22 nowe kontrole; 6 granic publikacji tożsamości, rzeczywiste DPAPI i restart, OneDrive dla różnych zapisów ścieżki; mapa docs/TESTY-DANYCH.md.
 - R3/R8: indeks 100 000 odbiorów zajmuje 1 600 000 bajtów; dokładne SHA-256 weryfikuje kandydatów i kolizje; docs/TESTY-ODBIOROW.md.
-- P5: oba APK 0.2.0, 4 testy JVM, granice modułów i lint przeszły; podpis release zweryfikowany, versionCode 200; Ciemnia 225792 bajty.
 - A2: profil, 3 testy urządzenia i pomiar startu czekają na odblokowanie USB w MIUI; nie dotyczy to P5.
 
 ## Znane odstępstwa od planu (najwyżej 8)

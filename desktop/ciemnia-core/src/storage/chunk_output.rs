@@ -113,6 +113,10 @@ impl ChunkOutput {
             .join()
             .map_err(|_| closed())?
     }
+
+    pub fn failure(mut self, cause: io::Error) -> io::Error {
+        self.finish().err().unwrap_or(cause)
+    }
 }
 
 impl Drop for ChunkOutput {
@@ -125,4 +129,40 @@ impl Drop for ChunkOutput {
 
 fn closed() -> io::Error {
     io::Error::other("Upload writer stopped")
+}
+
+#[cfg(test)]
+#[path = "../../../../tools/demo-media/fixtures/protocol_payload.rs"]
+mod media;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn closed_queue_preserves_the_original_disk_error() {
+        let path = std::env::temp_dir().join(format!(
+            "ciemnia-writer-{}-{}.part",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        File::create(&path).unwrap();
+        let readonly = File::open(&path).unwrap();
+        let expected = readonly
+            .try_clone()
+            .unwrap()
+            .write(&media::jpeg_payload(64))
+            .unwrap_err();
+        let mut output = ChunkOutput::new(readonly, Context::new(&ring::digest::SHA256)).unwrap();
+        let disconnected = output
+            .write(&media::jpeg_payload(3 * FRAME_BYTES), false)
+            .unwrap_err();
+        let original = output.failure(disconnected);
+        assert_eq!(original.kind(), expected.kind());
+        assert_eq!(original.raw_os_error(), expected.raw_os_error());
+        std::fs::remove_file(path).unwrap();
+    }
 }

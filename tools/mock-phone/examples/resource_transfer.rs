@@ -53,12 +53,22 @@ fn main() -> Result<()> {
     let mut block = media::jpeg_payload(1024 * 1024);
     block[3..39].copy_from_slice(uuid()?.as_bytes());
     let mut source = File::create(&input)?;
-    for _ in 0..1024 {
-        source.write_all(&block)?;
-    }
+    source.write_all(&block)?;
     source.sync_all()?;
     drop(source);
-    let plan = prepare(&mut state, vec![input.clone()], "Resource probe".into())?;
+    let mut plan = prepare(&mut state, vec![input.clone()], "Resource probe".into())?;
+    let mut hash = ring::digest::Context::new(&ring::digest::SHA256);
+    for _ in 0..1024 {
+        hash.update(&block);
+    }
+    plan.batch.total_bytes = size;
+    plan.files[0].request.size = size;
+    plan.files[0].request.sha256 = hash
+        .finish()
+        .as_ref()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
     let request = &plan.files[0].request;
     let start = Instant::now();
     let _: serde_json::Value = client.json("POST", "/v1/batches", &plan.batch, 201)?;
