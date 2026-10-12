@@ -38,6 +38,12 @@ Tryb `resource_transfer.exe $probeRoot diagnose` osobno mierzy TLS bez magazynu,
 
 ## Wyniki
 
+### R10 · część 1/3 — potwierdzenie przed wdrożeniem (2026-10-12)
+
+Rozszerzono `resource_transfer diagnose` o dwa zapisy 1 GiB z SHA-256 porcjami 1 MiB: jeden uchwyt oraz zamknięcie i otwarcie co 8 MiB. Release klienta i sondy przeszedł. Jedno uruchomienie w `local/r10-diagnostics/`, przy średnim CPU 7,5% z 10 odczytów CIM i 9,852 GB wolnego RAM, bez buildów/testów, dało 348,522 MB/s (3,081 s) oraz 243,246 MB/s (4,414 s). Z sync_all: 180,551 i 156,583 MB/s. Oba pliki miały zgodną długość i niezależny SHA-256; zostały usunięte po weryfikacji. TLS bez magazynu: 1045,804 MB/s; SHA-256 bez zapisu: 414,094 MB/s.
+
+Różnica 1,333 s potwierdza przesłankę D-187. Same wywołania open zajęły 0,015 s; wynik obejmuje również skutki zamykania uchwytu i kolejnych zapisów, więc nie przypisujemy całej różnicy samemu open. To diagnostyka, bez zaliczenia CI-ZASOBY-4; wdrożenie sesji i regresja pozostają w tej części.
+
 R8 ukończono w podzielonym zakresie zasobów i narzędzi (D-181); próg szybkości 200 MB/s nie został stabilnie zaliczony i pozostaje warunkiem R9. Spoczynek po transferach z historią 100 000 odbiorów: 600,01 s, maksymalnie 14,410 MB, CPU 0,0000% jednego rdzenia, 594 próbki. Pomiar transferu przez 90,01 s: maksymalnie 19,743 MB, szczyt procesu 19,837 MB. EXE ma 2761216 bajtów. Release, 341 testów Rust bez pominięć, fmt/clippy, repo-guard, generatory, PE i skrypty przeszły.
 
 Wcześniejsze trzy próby: 205,350 / 154,759 / 202,840 MB/s; trwała operacja: 124,415 / 126,612 / 118,510 MB/s. Ostatnie trzy próby poza ograniczonym środowiskiem narzędzi: 93,014 / 92,845 / 114,934 MB/s; trwała operacja: 68,957 / 74,244 / 84,253 MB/s. Każdy plik przeszedł niezależny SHA-256. Podczas ostatniej diagnostyki dostępne było około 0,4 GB RAM, a inny proces zajmował około 6,5 GB. Te warunki ograniczają porównywalność prób, ale nie zaliczają wymagania ani nie uzasadniają przekroczenia budżetu sesji. Logi pozostają w ignorowanych local/r8-source-generator/ oraz local/r8-native-host/.

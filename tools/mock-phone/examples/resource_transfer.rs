@@ -7,7 +7,7 @@ use mock_phone::{
     transfer::{file_hash, prepare, validate_receipt},
 };
 use std::{
-    fs::{self, File},
+    fs::{self, File, OpenOptions},
     io::Write,
     path::PathBuf,
     time::Instant,
@@ -180,25 +180,50 @@ fn diagnose(root: &std::path::Path, client: &mut Client) -> Result<()> {
         "SHA-256 without storage: {:.3} MB/s.",
         size as f64 / started.elapsed().as_secs_f64() / 1_000_000.0
     );
-    let input = root.join(format!("diagnostic-{}.part", uuid()?));
-    let mut output = File::create(&input)?;
-    let started = Instant::now();
-    let mut hash = ring::digest::Context::new(&ring::digest::SHA256);
-    for _ in 0..128 {
-        for frame in block.chunks(64 * 1024) {
-            output.write_all(frame)?;
-            hash.update(frame);
+    for reopen in [false, true] {
+        let input = root.join(format!("diagnostic-{}.part", uuid()?));
+        let mut output = Some(File::create_new(&input)?);
+        let started = Instant::now();
+        let mut opening_seconds = 0.0;
+        let mut hash = ring::digest::Context::new(&ring::digest::SHA256);
+        for chunk in 0..128 {
+            if reopen && chunk != 0 {
+                drop(output.take());
+                let opening = Instant::now();
+                output = Some(OpenOptions::new().append(true).open(&input)?);
+                opening_seconds += opening.elapsed().as_secs_f64();
+            }
+            for frame in block.chunks(1024 * 1024) {
+                output.as_mut().unwrap().write_all(frame)?;
+                hash.update(frame);
+            }
         }
+        let written = started.elapsed().as_secs_f64();
+        output.as_ref().unwrap().sync_all()?;
+        let durable = started.elapsed().as_secs_f64();
+        drop(output);
+        let expected: String = hash
+            .finish()
+            .as_ref()
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        if file_hash(&input)? != (expected, size as u64) {
+            return Err(invalid(
+                "Diagnostic file failed independent SHA-256 or length",
+            ));
+        }
+        let mode = if reopen {
+            "reopen every 8 MiB"
+        } else {
+            "one handle"
+        };
+        println!(
+            "Disk and SHA-256, 1 MiB writes, {mode}: {:.3} MB/s ({written:.3} s); with durable flush: {:.3} MB/s; reopening: {opening_seconds:.3} s; independent SHA-256 and length OK.",
+            size as f64 / written / 1_000_000.0,
+            size as f64 / durable / 1_000_000.0
+        );
+        fs::remove_file(input)?;
     }
-    std::hint::black_box(hash.finish());
-    let written = started.elapsed().as_secs_f64();
-    output.sync_all()?;
-    println!(
-        "Disk and SHA-256: {:.3} MB/s; with durable flush: {:.3} MB/s.",
-        size as f64 / written / 1_000_000.0,
-        size as f64 / started.elapsed().as_secs_f64() / 1_000_000.0
-    );
-    drop(output);
-    fs::remove_file(input)?;
     Ok(())
 }

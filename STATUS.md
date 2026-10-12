@@ -21,7 +21,8 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R10 część 2/3: jedna seria trzech świeżych UPLOAD 1 GiB z warunkami wstępnymi; przy niepowodzeniu wyłącznie SHA-256 równolegle z zapisem i jedna nowa seria. Część 3/3: regresja, spoczynek 600 s, pamięć transferu, wydanie 0.3.0.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- R10 1/3: rozszerzone diagnose potwierdziło różnicę: jeden uchwyt 348,522 MB/s, otwarcie co 8 MiB 243,246 MB/s; długości i niezależne SHA-256 zgodne (docs/TESTY-ZASOBOW.md).
+- Pozostała sesja zapisu, bariera PUT, zamykanie w magazynie/serwerze i testy D-187. Pomiar nie zalicza szybkości CI-ZASOBY-4; nie wykonywać serii UPLOAD przed częścią 2/3.
 
 ## Zadania właściciela (najwyżej 5)
 - Odbierz cykl życia: instalację, autostart, aktualizację, Zakończ/wylogowanie, oba warianty --uninstall, --version i otwieranie logs; lista w docs/TESTY-CYKLU-ZYCIA.md. Nowszy EXE do odbioru aktualizacji przyniesie 0.3.0 po R10.
