@@ -15,7 +15,7 @@ DiskStorage w ciemnia-core realizuje zapis na rzeczywistym systemie plików. Win
 | CI-ALBUMY-3 | Usunięcie pustego folderu z mapy i ponowne zgłoszenie odtwarza go ze zdarzeniem AlbumFolderRecreated. |
 | PR-TRANSFER-3–4 | Przyrostowy skrót oraz ponowne liczenie z .part; rzeczywisty mock-phone/HTTPS po zerwaniu na 73 bajtach i ponownym uruchomieniu serwera/magazynu. |
 | PR-TRANSFER-7 | Części starsze niż 7 dni są usuwane wraz z metadanymi, pliki poza katalogiem roboczym pozostają; nowe części nie wygasają. |
-| CI-ARCH-1–4 | Trait DiskOps bez Win32 w rdzeniu, ograniczony bufor 64 KiB, magazyn wywoływany przez istniejący wątek serwera. Testy rdzenia także w linuksowym CI. |
+| CI-ARCH-1–4 | Trait DiskOps bez Win32 w rdzeniu, odtwarzanie prefiksu buforem 64 KiB, magazyn wywoływany przez istniejący wątek serwera. D-178/D-187 przeniosły zapis i SHA-256 do najwyżej dwóch pracowników; każda sesja ma trzy bufory 1 MiB i stos 256 KiB, bez timerów. Testy rdzenia także w linuksowym CI. |
 | CI-STRAZ-1–4, CI-STRAZ-6 | Ponowne użycie strażnika R1 przy zapisie, wznowieniu i kopii; MZ udające JPEG odrzucane przez HTTPS, bez .part i bez odbioru. Sufiksy nie przekraczają limitów nazw; test linuksowy blokuje przekierowanie folderu przez symlink. |
 
 Kontrole dodatkowe: anulowanie, niezmienność zgłoszenia pod fileId, błędne identyfikatory, przerwany koniec dziennika, uszkodzona pełna linia, sprzątanie po zapisanym odbiorze, odzyskanie osieroconego prefiksu, ponowienie kopii bez skrócenia źródła twardego dowiązania.
@@ -31,3 +31,5 @@ cargo test -q --locked -p mock-ciemnia --test disk_transfer
 ```
 
 R3 dodał indeks pozycji receipts.jsonl, publiczne query/presence i rename albumu oraz podłączył cały zestaw zgodności do DiskStorage, bez oczekujących testów. Mapa dodatkowych kontroli jest w [TESTY-ODBIOROW.md](TESTY-ODBIOROW.md). Uruchomienie rdzenia z zasobnikiem i konfiguracją właściciela nastąpi w dalszych etapach R.
+
+R10 część 1/3 utrzymuje sesję zapisu między PUT (D-187/D-188). `consecutive_requests_reuse_the_native_handle_until_session_close` przenosi .part przy otwartym uchwycie i potwierdza dalszy zapis bez ponownego otwarcia. `sessions_evict_idle_files_without_exceeding_two_active_writers` kontroluje limit i brak wyparcia aktywnego PUT. `every_session_close_drains_bytes_and_releases_the_native_handle` sprawdza wyłączne otwarcie dowiązania tego samego pliku po wszystkich zamknięciach magazynu oraz zgodny prefiks/SHA-256 po wznowieniu. Natywne LockFileEx sprawdza błąd flush, całej porcji i późniejszej porcji 1 MiB, także restart. Test `native_write_sessions_release_handles_after_connection_and_server_teardown` w zestawie zgodności wykonuje rzeczywisty TLS/mock-phone: rozłączenie, pauzę, zamknięcie serwera, przerwany PUT oraz przejęcie połączenia; za każdym razem kontroluje natywny uchwyt, rzeczywisty prefiks i końcowy SHA-256. Pełny wynik jest w [TESTY-ZASOBOW.md](TESTY-ZASOBOW.md).

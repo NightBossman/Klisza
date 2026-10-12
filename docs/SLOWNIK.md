@@ -163,6 +163,7 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Stan zasobnika | `TrayStatus`, `TrayError` | Gotowa / odbieranie / wstrzymana / niesparowana / błąd; wybór ikony i podpowiedzi Windows. (R5) |
 | Motyw paska zadań | `TaskbarTheme` (`Light`, `Dark`) | Jasny lub ciemny pasek Windows, odczytywany z SystemUsesLightTheme. (R5) |
 | Postęp odbierania | `TransferProgress` | Liczba odebranych elementów, liczba wszystkich elementów i szybkość w MB/s. (R5) |
+| Sesja zapisu | `ChunkOutput` | Uchwyt, pracownik, kontekst SHA-256 i trzy bufory 1 MiB utrzymywane pomiędzy PUT tego samego pliku; koniec PUT jest barierą. (R10) |
 | Ikona zasobnika | `TrayIcon`, `TraySender` | Natywna ikona Windows oraz skrzynka ostatniego stanu budząca wątek UI komunikatem. (R5) |
 
 ## Stałe etykiety UI
