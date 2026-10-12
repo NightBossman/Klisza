@@ -1,6 +1,6 @@
 # Zasoby Ciemni
 
-Mapa wymagań R8 i R9 po podziale zatwierdzonym przez właściciela (D-181). R8 obejmuje zasoby i narzędzia; R9 diagnostykę szybkości, jej zaliczenie i zamknięcie kategorii. Pomiary wykonujemy na komputerze właściciela w profilu release, w dziesiętnych MB i MB/s. Dane są demonstracyjne; stan klienta, adresy, ścieżki i surowe wyniki pozostają w ignorowanym `local/`.
+Mapa wymagań R8–R10 po podziałach zatwierdzonych przez właściciela (D-181, D-187). R8 obejmuje zasoby i narzędzia, R9 diagnostykę szybkości, a R10 sesję zapisu, zaliczenie szybkości i zamknięcie kategorii. Pomiary wykonujemy na komputerze właściciela w profilu release, w dziesiętnych MB i MB/s. Dane są demonstracyjne; stan klienta, adresy, ścieżki i surowe wyniki pozostają w ignorowanym `local/`.
 
 | Wymaganie | Dowód |
 |---|---|
@@ -8,7 +8,7 @@ Mapa wymagań R8 i R9 po podziale zatwierdzonym przez właściciela (D-181). R8 
 | CI-ZASOBY-2 | Pętla Win32 przez GetMessage, sieć przez zdarzenia Tokio, mDNS z wyłączonym IP polling. Test `composed_process_persists_menu_choices_and_returns_to_idle_without_self_wakeups` i przegląd miejsc timerów: tylko aktywne parowanie, pojedynczy klik oraz terminy aktywnych połączeń (D-123, D-134, D-144, D-151). |
 | CI-ZASOBY-3 | `check-ciemnia-size.ps1`, granice w `test-release.ps1`, obowiązkowe Windows CI oraz artefakt właściwego `ciemnia.exe`. |
 | CI-ZASOBY-4 — pamięć (R8) | `measure-ciemnia.ps1 -Mode Transfer` kontroluje szczyt zestawu roboczego od startu procesu, bez przeoczenia krótkich skoków; limit 50 000 000 bajtów. |
-| CI-ZASOBY-4 — szybkość (R9) | `resource_transfer`: świeży UPLOAD 1 GiB przez klienta `mock-phone`, pętlę zwrotną, TLS 1.3 i rzeczywisty WindowsDisk. Każda z trzech kolejnych prób musi osiągnąć co najmniej 200 MB/s dla wszystkich PUT z przygotowanego bufora; osobno raportujemy otwarcie paczki, commit/finish i szybkość całej operacji z trwałym odbiorem (D-171/D-179/D-180). Odbiornik liczy SHA-256 przy zapisie, a klient po pomiarze niezależnie sprawdza cały odebrany plik. |
+| CI-ZASOBY-4 — szybkość (R10) | `resource_transfer`: świeży UPLOAD 1 GiB przez klienta `mock-phone`, pętlę zwrotną, TLS 1.3 i rzeczywisty WindowsDisk. Każda z trzech kolejnych prób musi osiągnąć co najmniej 200 MB/s dla wszystkich PUT z przygotowanego bufora; osobno raportujemy otwarcie paczki, commit/finish i szybkość całej operacji z trwałym odbiorem (D-171/D-179/D-180). Odbiornik liczy SHA-256 przy zapisie, a klient po pomiarze niezależnie sprawdza cały odebrany plik. Próbę rozpoczynamy po spełnieniu warunków wstępnych D-187. |
 | CI-ZASOBY-5 | `test-measure-ciemnia.ps1`: 10 kontroli prawdziwych liczników procesu, pełnego czasu, argumentów i przedwczesnego zakończenia; Windows/Linux CI. Skrypt drukuje pojedynczy wiersz gotowy do STATUS.md; `-AsObject` oddaje również dokładne wartości. |
 | CI-TEST-1, CI-TEST-2, CI-SERWER-1 | Pełne `cargo test --workspace`, mapy wcześniejszych etapów R i wszystkie scenariusze PR-TEST-3 w `TESTY-PROTOKOLU.md`. |
 | CI-TEST-3 | Wspólny workflow CI i wydania: release Ciemni bez test-faults, testy Windows/Linux, repo-guard i limit EXE. |
@@ -284,3 +284,30 @@ Szacunek całego wariantu A: **6–8 sesji po najwyżej 40 minut, około 4–5 g
 **B · Formalnie zmienić wymaganie i zaakceptować obecny zakres wydajności.** Konkretny wariant do zatwierdzenia: CI-ZASOBY-4 wymaga co najmniej **100 MB/s w każdej z trzech świeżych prób UPLOAD 1 GiB** z zapisem i SHA-256; 200 MB/s pozostaje celem. Metoda D-171/D-179/D-180, niezależne długości/skróty, osobne czasy trwałego odbioru, `sync_all`, limit pamięci 50 MB, spoczynek i limit EXE pozostają. Próg 100 MB/s daje margines wobec obserwowanego minimum 120,794 MB/s, ale oznacza zgodę na limit dwukrotnie mniej wymagający niż obecny. Nie potwierdza pierwotnego założenia, że ograniczeniem zawsze będzie sieć.
 
 Wariant B wymaga jawnej decyzji właściciela, wpisu w dzienniku, aktualizacji SPEC-CIEMNIA, planu, mapy testów i bramki sondy. Następnie agent wykonuje jedną nową serię według nowej bramki, pełną regresję, spoczynek 600 s i zamknięcie R/wydanie 0.3.0. Szacunek: **2–3 sesje, około 80–120 minut pracy**. Dzisiejszej serii nie zaliczamy wstecz pod innym progiem; SPEC-CIEMNIA nadal wymaga 200 MB/s. Jeżeli pierwotne 200 MB/s ma pozostać warunkiem wydania, wybór to A; B jest świadomą zmianą oczekiwania produktu, nie poprawką pomiaru.
+
+## R9 · samodzielny pomiar granic PUT i decyzja D-187 (2026-10-12)
+
+Przed wyborem wariantu wykonano samodzielny program pomiarowy poza Ciemnią i siecią: release, `ring` 0.17.14, bufor 1 MiB wyrównany do 4096 bajtów, 1 GiB na tym samym woluminie NTFS 499,499 GB z 22,055 GB wolnego miejsca (4,4%). Komputer ma 4 rdzenie i 4 wątki generacji Haswell, bez instrukcji SHA. TRIM i ochrona w czasie rzeczywistym były włączone. Przed pomiarem CIM pokazał CPU 11% i 7,93 GB wolnego RAM. Każdy tryb tworzył i usuwał własny plik 1 GiB; między trybami odczekano 5–8 s. Wynik nie zalicza CI-ZASOBY-4.
+
+| Tryb | Strumień | sync_all | Obserwacja |
+|---|---|---|---|
+| Samo SHA-256 | 394,0 / 396,2 MB/s | — | 2,710–2,725 s na 1 GiB, połowa budżetu 5,369 s |
+| Sam zapis buforowany, wywołania 64 KiB | 1050,2 MB/s | 3,697 s | najdłuższy zapis 25 ms |
+| Sam zapis buforowany, wywołania 1 MiB | 1557,3 MB/s | 4,853 s | najdłuższy zapis 28 ms |
+| Zapis niebuforowany (`FILE_FLAG_NO_BUFFERING`), 1 MiB | 274,9 / 224,4 MB/s | 0,020 / 0,019 s | fizyczna szybkość SSD przy jednym żądaniu w kolejce |
+| Zapis 64 KiB i SHA-256 szeregowo, jeden uchwyt | 288,7 / 289,2 MB/s | 2,281 / 1,671 s | najdłuższy zapis 5 ms |
+| To samo, zamknięcie i otwarcie append co 8 MiB | 203,6 / 202,1 MB/s | 1,681 / 0,933 s | otwieranie łącznie 1,456 / 1,359 s |
+| Zapis 1 MiB i SHA-256 szeregowo, jeden uchwyt | 325,5 / 346,9 MB/s | 1,893 / 1,577 s | najdłuższy zapis 9 ms |
+| Zapis 1 MiB i SHA-256 w osobnym wątku | 394,7 / 400,4 MB/s | 0,451 / 1,442 s | górna granica wyznaczona przez SHA-256 |
+
+Ponowne otwarcie pliku co 8 MiB odtwarza wzorzec granic PUT Ciemni. Zwykle trwa krótko, ale w seriach zajmuje po 70–100 ms, w okolicach 224, 560–700 i 850–990 MiB. Odpowiada to klastrom zatrzymań D-183 w okolicach 280, 560 i 840 MiB. Na utrzymanym uchwycie, przy tym samym tempie zapisu i SHA-256, nie wystąpił żaden zapis dłuższy niż 9 ms. Pomiar nie rozróżnia, czy opóźnienie otwierania wynika z zapisu leniwego pamięci podręcznej Windows, czy ze skanowania pliku przy zamknięciu; dla poprawki nie ma to znaczenia, bo usuwa ona samo ponowne otwieranie.
+
+Wnioski dla dalszej pracy:
+
+- Rozdzielenie faz z części 1/2 mierzyło zapis z SHA-256 jednym ciągiem na jednym uchwycie (290,107 MB/s) i dlatego nie odtwarzało straty na granicach PUT.
+- Rezerwacja alokacji z wariantu A nie jest potrzebna: utrzymany uchwyt bez rezerwacji nie miał zatrzymań.
+- Zapis niebuforowany ograniczyłby strumień do fizycznej szybkości SSD przy prawie pełnym woluminie, 224,4–274,9 MB/s, bez zapasu na SHA-256 i obciążenie.
+- Wywołania 64 KiB z D-185 kosztują 11–17% przepustowości pracownika względem 1 MiB.
+- SHA-256 jest twardym kosztem około 2,7 s na 1 GiB, więc każda szeregowa przerwa w potoku od razu narusza próg. Zapas daje dopiero potok bez granic PUT: szacunkowo 280–320 MB/s, a z SHA-256 równolegle do zapisu do około 395 MB/s. To szacunek z pomiaru samodzielnego, nie wynik Ciemni.
+
+Właściciel wybrał okrojony wariant A (D-187): sesję zapisu utrzymywaną między PUT tego samego pliku, powrót do zapisu porcji 1 MiB i warunki wstępne próby. Zakres, kolejność i kryteria są w opisie etapu R10 w `docs/plans/LOOP-1.md`. Program pomiarowy i surowe wyniki pozostają w ignorowanym `local/r9-iobench/`; część 1 R10 przenosi porównanie jednego uchwytu i ponownego otwarcia do `resource_transfer diagnose`.
