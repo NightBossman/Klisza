@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.2.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
-Bieżący etap: R9 · część 2/2 — ponowne używanie buforów i weryfikacja (do rozpoczęcia)
+Bieżący etap: R9 · część 2/2 — ponowne używanie buforów i weryfikacja (w trakcie)
 
 ## Kategorie
 A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -17,13 +17,13 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - CI poza etapem (2026-10-10): Windows dzieli się na równoległe release `-p ciemnia` i testy, z actions/cache oraz pamięcią Gradle; ciemnia.exe z CI nie zawiera już test-faults. Najdłuższe zadanie 7:26 bez cache i 4:24 z cache, wcześniej 11:27 (D-149).
 
 ## Następne
-- R9 część 2/2: wyłącznie obieg buforów 1 MiB według D-182, testy modułu i trzy świeże transfery. Po zaliczeniu szybkości końcowa regresja/zasoby i zamknięcie R z wersją 0.3.0. Sesja najwyżej 40 minut; ostatnie 5 minut na zapis stanu.
+- R9 część 2/2: obieg buforów D-182 wdrożony; pozostają trzy świeże transfery. Po zaliczeniu szybkości końcowa regresja/zasoby i zamknięcie R z wersją 0.3.0. Sesja najwyżej 40 minut; ostatnie 5 minut na zapis stanu.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- Część 1/2 ukończona: jedna seria i jedno diagnose; raport oraz warunki CPU/RAM/SSD w docs/TESTY-ZASOBOW.md, lokalne wyniki w local/r9-diagnostics/.
-- Część 2/2 wdraża tylko D-182: najwyżej trzy ponownie używane bufory 1 MiB na aktywny PUT; bez innych optymalizacji ani zmiany metody D-171/D-179/D-180.
-- Zachowaj kolejkę jednej porcji, dwóch pracowników tylko w PUT, pierwszy zapis 64 KiB, pełne opróżnienie/SHA-256 przed HTTP 200 i odzyskiwanie prefiksu po błędzie.
-- Szybkość niezaliczona; po trzech świeżych transferach ≥200 MB/s pozostają pełna regresja, spoczynek 600 s, pamięć transferu i wydanie 0.3.0. Przy niepowodzeniu zapisz stan, bez kolejnej optymalizacji w tej sesji.
+- D-182 wdrożona: dokładnie trzy bufory 1 MiB krążą między producentem i pracownikiem PUT; kolejka nadal ma jedną porcję, pierwszy zapis 64 KiB jest opróżniany od razu.
+- Trzy testy ChunkOutput i 25 testów DiskStorage przeszły; sprawdzono tożsamość buforów, końcowy SHA-256, Drop, oryginalny błąd dysku i natywne odzyskanie prefiksu.
+- Pozostała jedna seria trzech świeżych transferów według D-171/D-179/D-180; bez innych optymalizacji. Wyniki części 1/2 w docs/TESTY-ZASOBOW.md i local/r9-diagnostics/.
+- Szybkość nadal niezaliczona; po trzech próbach ≥200 MB/s pozostają pełna regresja, spoczynek 600 s, pamięć transferu i wydanie 0.3.0. Przy niepowodzeniu zapisz stan i zakończ sesję.
 
 ## Zadania właściciela (najwyżej 5)
 - Odbierz cykl życia: instalację, autostart, aktualizację, Zakończ/wylogowanie, oba warianty --uninstall, --version i otwieranie logs; lista w docs/TESTY-CYKLU-ZYCIA.md. Nowszy EXE do odbioru aktualizacji przyniesie 0.3.0 po R9.
