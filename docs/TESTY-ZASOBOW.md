@@ -101,3 +101,37 @@ Diagnostyka zakończyła się kodem 0. Usunęła wyłącznie własny plik `.part
 W części 2/2 realizujemy wyłącznie tę zmianę, testy modułu i trzy świeże transfery. Nie zmieniamy równocześnie profilu release, liczby wątków, rozmiarów TCP/TLS ani trwałości potwierdzenia. Po ewentualnym zaliczeniu szybkości obowiązują pełna regresja, końcowe 600 s spoczynku, pomiar pamięci transferu i zamknięcie R; przy dalszym niepowodzeniu zapisujemy „Przekazanie” w limicie sesji. Raport kończy część 1/2, a R9 i wersja 0.3.0 pozostają otwarte.
 
 Walidacja po diagnostyce: build release Ciemni i obu sond, `cargo test -q --locked --workspace` — 341 testów, 0 pominiętych; fmt, repo-guard bez naruszeń, generatory w trybie `--check` oraz 9 kontroli architektury/PE przeszły. Wydawany EXE nadal ma 2 761 216 bajtów i wszystkie 67 wygenerowanych ramek ikon. Pełny log testów pozostał w `local/r9-diagnostics/workspace-tests.log`.
+
+## R9 · część 2/2 — obieg buforów i weryfikacja (2026-10-12)
+
+Zrealizowano wyłącznie D-182, w commicie `0deccc3`: aktywny PUT tworzy trzy bufory o pojemności 1 MiB, a pracownik po zapisie i SHA-256 zwraca opróżniony bufor producentowi. Kolejka danych nadal ma jedno miejsce. Kanał zwrotu mieści wszystkie trzy bufory, więc zakończenie i Drop nie blokują pracownika podczas opróżniania. Pozostają najwyżej dwa aktywne PUT, stos pracownika 256 KiB, pierwszy natychmiastowy zapis 64 KiB, przyjęcie końcowego SHA-256 przed HTTP 200 i obowiązkowe `sync_all` przy zatwierdzeniu. Nie zmieniono profilu release, transportu, protokołu ani metody D-171/D-179/D-180.
+
+Test `three_buffers_preserve_fragmented_bytes_flush_and_final_hash` sprawdza tożsamość dokładnie trzech alokacji w strumieniu ponad 8 MiB, stałą pojemność, natychmiastowy prefiks, pełne bajty i końcowy SHA-256. `dropping_recycled_buffers_drains_the_queue_and_partial_frame` sprawdza opróżnienie kolejki oraz ostatniej niepełnej porcji przy Drop. Wszystkie trzy testy ChunkOutput oraz 25 testów DiskStorage przeszły, w tym zachowanie oryginalnego błędu dysku, natywna blokada/flush, odzyskiwanie prefiksu po błędzie i wznowienie prawdziwego SHA-256 po restarcie. Te kontrole uzupełniają dowody CI-ZASOBY-4 i CI-TEST-1; nie zastępują pomiaru szybkości.
+
+### Warunki i jedyna seria trzech transferów
+
+Release Ciemni i obu sond zbudowano przed próbami. Pełny Runtime miał historię 100 000 odbiorów, zamknięte parowanie i włączone odbieranie. Pierwszy start pod ograniczeniami narzędzia nie mógł odczytać CIM i zakończył się przed pierwszym klientem transferu; sondę zamknięto normalnie. Właściwą serię wykonano poza tymi ograniczeniami, w nowym `local/r9-buffer-reuse-native/`, bez powtarzania transferów. Nie uruchamiano buildów ani testów podczas serii i nie zatrzymywano aplikacji właściciela.
+
+System widział ten sam wolumin NTFS o rozmiarze 499,499 GB; stan SSD był Healthy/OK. Migawki CIM bezpośrednio przed klientami:
+
+| Próba | Czas lokalny (CEST) | CPU wszystkich rdzeni | Wolny RAM | Wolne miejsce SSD | Kolejka dysku | Odczyt / zapis dysku |
+|---|---|---|---|---|---|---|
+| 1 | 11:17:12 | 66% | 6,718 GB | 24,993 GB | 0 | 0 / 0 MB/s |
+| 2 | 11:17:30 | 28% | 6,647 GB | 24,992 GB | 0 | 0 / 4,356 MB/s |
+| 3 | 11:17:48 | 12% | 6,708 GB | 24,992 GB | 0 | 0 / 0 MB/s |
+
+Są to chwilowe odczyty, a nie profil obciążenia w całym transferze. Nie dowodzą udziału konkretnej aplikacji ani przyczyny spadku szybkości.
+
+| Próba | Otwarcie/deklaracja i bufor | Strumień | Commit/finish | Cała operacja | Strumień MB/s | Trwały odbiór MB/s | Długość / SHA-256 | Próg 200 MB/s |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 0,525 s | 6,712 s | 2,320 s | 9,557 s | 159,973 | 112,349 | zgodne | niezaliczony |
+| 2 | 0,506 s | 6,323 s | 2,018 s | 8,847 s | 169,808 | 121,363 | zgodne | niezaliczony |
+| 3 | 0,475 s | 6,927 s | 2,233 s | 9,635 s | 155,000 | 111,438 | zgodne | niezaliczony |
+
+Każdy plik miał 1 073 741 824 bajty i trwały odbiór `via=UPLOAD`. Niezależny odczyt całego pliku potwierdził długość oraz SHA-256. Klient zwrócił kod 1 dopiero po tej weryfikacji i usunięciu własnych plików, wyłącznie z powodu szybkości. CPU sondy wyniosło kolejno 6,172 / 6,156 / 6,078 s; CPU klienta 7,109 / 7,250 / 7,266 s, przy czasie procesu klienta 16,269 / 15,564 / 16,102 s. Przedział obejmuje przygotowanie i niezależną weryfikację, więc nie przypisujemy CPU samej fazie strumienia.
+
+Pomiar pamięci obejmujący serię: 90,005 s, 814 próbek co około 100 ms, maksymalny zaobserwowany zestaw roboczy 20,353 MB i szczyt od startu 20,365 MB; limit transferu 50 MB zaliczony. Średnie CPU w tym przedziale wyniosło 20,4502% jednego rdzenia, bez limitu CPU dla aktywnego transferu. Sonda została zamknięta zwykłym poleceniem `--stop`; sprawdzono brak pozostałych plików `.jpg` i `.part`. Surowe logi, migawki przed/po, `report.json`, `transfer-memory.json` i stan sondy pozostają wyłącznie w ignorowanym katalogu, a lokalny skrypt `local/r9-verify.ps1` odmawia ponownego użycia istniejącego katalogu.
+
+**Szybkość nadal niezaliczona.** Obieg usuwa ponawiane alokacje w ramach PUT, ale ta seria nie potwierdziła osiągnięcia wymaganego tempa. Różne warunki obciążenia nie pozwalają wyliczyć jego wpływu na podstawie porównania z częścią 1/2; dokładna przyczyna pozostaje nierozstrzygnięta. Zgodnie z D-181/D-182 nie wykonano kolejnej optymalizacji, ponownej serii ani `diagnose`. Nie uruchomiono końcowego pomiaru spoczynku 600 s i nie zamknięto R ani wydania 0.3.0. Poprawka i jej weryfikacja są zapisane; część 2/2 oraz etap R9 pozostają otwarte z przekazaniem do następnej sesji.
+
+Walidacja końcowa: release Ciemni i sond, 343 testy Rust bez pominięć, fmt/clippy workspace, repo-guard, oba generatory w trybie `--check`, dziewięć kontroli PE/architektury, wszystkie 67 ramek ikon i limit rozmiaru przeszły. EXE ma 2 775 552 bajty. Pierwsza pełna regresja pod ograniczeniami narzędzia nie miała uprawnień do natywnych testów rejestru; uruchomienie poza tymi ograniczeniami przeszło w całości, bez zmian w testach. Log pozostaje w `local/r9-buffer-reuse-native/workspace-tests.log`. [CI commita z poprawką](https://github.com/NightBossman/Klisza/actions/runs/38228789068) zakończyło się powodzeniem.

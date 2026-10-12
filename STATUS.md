@@ -1,12 +1,13 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.2.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
-Bieżący etap: R9 · część 2/2 — ponowne używanie buforów i weryfikacja (w trakcie)
+Bieżący etap: R9 · część 2/2 — poprawka wdrożona, szybkość niezaliczona
 
 ## Kategorie
 A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
 
 ## Ostatnie etapy (najwyżej 8, najnowsze na górze)
+- R9 część 2/2 (2026-10-12): obieg trzech buforów 1 MiB wdrożony; 159,973 / 169,808 / 155,000 MB/s, długości/SHA-256 zgodne, szczyt 20,365 MB. 343 testy Rust i CI przeszły; szybkość niezaliczona, R9/R otwarte, wersja 0.2.0 (D-182; docs/TESTY-ZASOBOW.md).
 - R9 część 1/2 (2026-10-12): jedna seria trzech UPLOAD 1 GiB i rozdzielenie TLS/SHA-256/zapisu; dwa wyniki poniżej 200 MB/s, wszystkie SHA-256 i długości zgodne. Przyczyna nierozstrzygnięta; następny krok to obieg buforów 1 MiB (D-182; docs/TESTY-ZASOBOW.md). 341 testów Rust, 0 pominiętych.
 - R8 (2026-10-12): ukończony po podziale zakresu przez właściciela; spoczynek, pamięć transferu, rozmiar EXE i narzędzia zaliczone. 341 testów Rust, 0 pominiętych; szybkość i zamknięcie kategorii przeniesione do R9 (D-181; docs/TESTY-ZASOBOW.md).
 - R7 część 2/2 i etap R7 (2026-10-11): zamykanie menu/systemowe, wznowienie HTTPS po restarcie, --uninstall z zachowaniem odbiorów, --version i pełny dziennik z rotacją. 333 testy Rust, 0 pominiętych (D-164–D-167; docs/TESTY-CYKLU-ZYCIA.md).
@@ -14,16 +15,16 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R6 poprawka CI (2026-10-11): odmowa S2 opróżnia ograniczony JSON przed zamknięciem TLS, bez parsowania i Storage; C1 przerywa od razu. 299 testów Rust, 0 pominiętych (D-160/D-161; docs/TESTY-PROTOKOLU.md).
 - R6 część 2/2 i etap R6 (2026-10-11): natywne powiadomienia, tryby, wyniki paczek, kliknięcia, powitanie raz i błędy krytyczne; 296 testów Rust, 0 pominiętych (D-154–D-159; docs/TESTY-POWIADOMIEN.md).
 - R6 część 1/2 i poprawka CI (2026-10-11): okno Win32 z QR, DPI, Mica, odliczaniem i klawiaturą; stałe odstępy cyfr niezależne od metryk fontu, 15 testów parowania i 280 testów Rust (D-150–D-153; docs/TESTY-PAROWANIA.md).
-- CI poza etapem (2026-10-10): Windows dzieli się na równoległe release `-p ciemnia` i testy, z actions/cache oraz pamięcią Gradle; ciemnia.exe z CI nie zawiera już test-faults. Najdłuższe zadanie 7:26 bez cache i 4:24 z cache, wcześniej 11:27 (D-149).
 
 ## Następne
-- R9 część 2/2: obieg buforów D-182 wdrożony; pozostają trzy świeże transfery. Po zaliczeniu szybkości końcowa regresja/zasoby i zamknięcie R z wersją 0.3.0. Sesja najwyżej 40 minut; ostatnie 5 minut na zapis stanu.
+- R9 pozostaje otwarty: D-182 sprawdzona, próg nadal nieosiągnięty. Następna sesja wymaga wyboru jednego dalszego kroku z wpisem w dzienniku; bez powtarzania tej samej serii. Nadal obowiązuje limit D-181 i zaliczenie szybkości przed końcowymi zasobami/wydaniem 0.3.0.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- D-182 wdrożona: dokładnie trzy bufory 1 MiB krążą między producentem i pracownikiem PUT; kolejka nadal ma jedną porcję, pierwszy zapis 64 KiB jest opróżniany od razu.
-- Trzy testy ChunkOutput i 25 testów DiskStorage przeszły; sprawdzono tożsamość buforów, końcowy SHA-256, Drop, oryginalny błąd dysku i natywne odzyskanie prefiksu.
-- Pozostała jedna seria trzech świeżych transferów według D-171/D-179/D-180; bez innych optymalizacji. Wyniki części 1/2 w docs/TESTY-ZASOBOW.md i local/r9-diagnostics/.
-- Szybkość nadal niezaliczona; po trzech próbach ≥200 MB/s pozostają pełna regresja, spoczynek 600 s, pamięć transferu i wydanie 0.3.0. Przy niepowodzeniu zapisz stan i zakończ sesję.
+- D-182 wdrożona i sprawdzona w 0deccc3: trzy bufory 1 MiB, kolejka jednej porcji, pierwszy flush 64 KiB, końcowy SHA-256 i odzyskiwanie prefiksu zachowane.
+- Jedyna seria części 2/2: 159,973 / 169,808 / 155,000 MB/s; trwały odbiór 112,349 / 121,363 / 111,438 MB/s, wszystkie długości i SHA-256 zgodne; próg niezaliczony.
+- Transfer 90,005 s: WS maks. 20,353 MB, szczyt 20,365 MB; 343 testy Rust, 0 pominiętych, release/fmt/clippy/guard/generatory/PE przeszły; CI 0deccc3 zielone.
+- Raport i warunki w docs/TESTY-ZASOBOW.md; surowe wyniki local/r9-buffer-reuse-native/, skrypt local/r9-verify.ps1. Sonda zamknięta, pliki demonstracyjne usunięte po weryfikacji.
+- Nie ponawiać D-182 ani tej serii. Przyczyna nadal nierozstrzygnięta; dalszy pojedynczy krok wybrać i zapisać w następnej sesji. Końcowe 600 s spoczynku i wydanie 0.3.0 czekają na szybkość.
 
 ## Zadania właściciela (najwyżej 5)
 - Odbierz cykl życia: instalację, autostart, aktualizację, Zakończ/wylogowanie, oba warianty --uninstall, --version i otwieranie logs; lista w docs/TESTY-CYKLU-ZYCIA.md. Nowszy EXE do odbioru aktualizacji przyniesie 0.3.0 po R9.
@@ -33,8 +34,8 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - Włącz „Instaluj przez USB” i „Debugowanie USB (ustawienia zabezpieczeń)” w MIUI; zaakceptuj instalację, jeśli pojawi się pytanie.
 
 ## Pomiary (najwyżej 6 linii)
+- R9 2/2: strumień 159,973 / 169,808 / 155,000 MB/s; trwały odbiór 112,349 / 121,363 / 111,438 MB/s; SHA-256 i długości OK. Transfer 90,005 s, WS maks. 20,353 MB, szczyt 20,365 MB; pamięć OK, szybkość niezaliczona. EXE 2775552 bajty; docs/TESTY-ZASOBOW.md.
 - R8: Idle po transferach, 600,01 s, WS maks. 14,410 MB, CPU 0,0000% jednego rdzenia, 594 próbki; OK. Historia 100 000 odbiorów.
-- R8: Transfer, 90,01 s, WS maks. 19,743 MB, szczyt 19,837 MB; pamięć OK. 341 testów Rust, 0 pominiętych, EXE 2761216 bajtów; szybkość niezaliczona; docs/TESTY-ZASOBOW.md.
 - R9 1/2: strumień 218,143 / 163,084 / 164,471 MB/s; trwały odbiór 133,953 / 126,179 / 111,002 MB/s; SHA-256 i długości OK, szybkość niezaliczona. TLS 1073,506, SHA-256 411,534, zapis/SHA-256 290,107 MB/s; szczyt 20,267 MB, wolny RAM >7 GB; local/r9-diagnostics/.
 - R5: 14 nowych testów zasobnika, 60 natywnie załadowanych wariantów DPI i 67 ramek zgodnych z generatorem w PE; 1000 aktualizacji → 1 komunikat UI, test sprzecznych motywów systemu/aplikacji i odtwarzania ikony.
 - R5 część 1/3: konfiguracja, sekrety i foldery Windows mają 22 nowe kontrole; 6 granic publikacji tożsamości, rzeczywiste DPAPI i restart, OneDrive dla różnych zapisów ścieżki; mapa docs/TESTY-DANYCH.md.
