@@ -188,6 +188,38 @@ fn upload(store: &mut DiskStorage, request: &DeclareFileRequest, bytes: &[u8]) -
 }
 
 #[test]
+fn dropping_an_active_request_drains_queued_bytes_and_resumes_the_real_hash() {
+    let dir = Directory::new();
+    let bytes = media::jpeg_payload(2 * 1024 * 1024);
+    let r = request(1, &bytes);
+    let prefix = 1280 * 1024;
+    let mut store = storage(&dir, TestDisk::default());
+    open(&mut store, &r);
+    store.declare_file(r.clone()).unwrap();
+    store.begin_chunk(&r.file_id, 0).unwrap();
+    for frame in bytes[..prefix].chunks(32 * 1024) {
+        store.write_chunk(&r.file_id, frame).unwrap();
+    }
+    drop(store);
+    let part = dir.0.join(format!(".ciemnia/tmp/{}.part", r.file_id));
+    assert_eq!(fs::read(&part).unwrap(), bytes[..prefix]);
+    let mut store = storage(&dir, TestDisk::default());
+    assert_eq!(
+        store.declare_file(r.clone()).unwrap(),
+        DeclareFileResponse::Upload {
+            offset: prefix as u64
+        }
+    );
+    store.begin_chunk(&r.file_id, prefix as u64).unwrap();
+    for frame in bytes[prefix..].chunks(32 * 1024) {
+        store.write_chunk(&r.file_id, frame).unwrap();
+    }
+    store.end_chunk(&r.file_id).unwrap();
+    let receipt = store.commit_file(&r.file_id).unwrap().receipt;
+    assert_eq!(fs::read(dir.0.join(receipt.relative_path)).unwrap(), bytes);
+}
+
+#[test]
 fn cancelled_file_failures_still_count_once_after_restart() {
     let dir = Directory::new();
     let events = Arc::new(Events::default());

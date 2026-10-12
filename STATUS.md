@@ -20,9 +20,9 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R8: pomiary zasobów procesu release przez measure-ciemnia.ps1, sprawdzenie limitów i ukończenie kategorii R z wersją 0.3.0.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- R8: indeks 16 B/wpis z małym przyrostem, UI 10 Hz, bufory TCP i pełne sondy release gotowe (D-168–D-177).
-- 339 testów Rust, 0 pominiętych; fmt/clippy, guard, generatory, PE i skrypty przeszły. Pomiar 600 s w local/r8-idle-final/ trwa.
-- Nadal brak 200 MB/s; próby zapełniły SSD do 2,76 GiB, usunięto własne media i sonda sprząta pliki. Powtórzyć po spoczynku.
+- R8: indeks 16 B/wpis, UI 10 Hz, TCP i sondy release; zapis/SHA równolegle z TLS przez porcje 1 MiB (D-168–D-179).
+- 340 testów Rust, 0 pominiętych; release, fmt/clippy, guard, generatory, PE i skrypty przeszły. Ponowny spoczynek 600 s w local/r8-coalesced-worker/.
+- Strumień 205,350 / 154,759 / 202,840 MB/s, trwały odbiór 118,510–126,612 MB/s; jedna próba za wolna. Powtórzyć bez buildów, po spoczynku SSD.
 
 ## Zadania właściciela (najwyżej 5)
 - Odbierz cykl życia: instalację, autostart, aktualizację, Zakończ/wylogowanie, oba warianty --uninstall, --version i otwieranie logs; lista w docs/TESTY-CYKLU-ZYCIA.md. Nowszy EXE do odbioru aktualizacji przyniesie 0.3.0 po R8.
@@ -32,15 +32,16 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - Włącz „Instaluj przez USB” i „Debugowanie USB (ustawienia zabezpieczeń)” w MIUI; zaakceptuj instalację, jeśli pojawi się pytanie.
 
 ## Pomiary (najwyżej 6 linii)
-- R7: 333 testy Rust, 0 pominiętych, w tym 26 lifecycle, 3 dziennika i 2 zamykania/HTTPS; debug/release Ciemni, fmt/clippy workspace, repo-guard, generatory i 9 kontroli PE przeszły. 67 ramek ikon; EXE 2373632 bajty; pamięć i CPU w R8.
+- R8: Idle, 600.02 s, WS maks. 13.996 MB, CPU 0.0000% jednego rdzenia, 594 próbki; OK. Historia 100 000 odbiorów; ponowny spoczynek po transferach trwa.
+- R8: Transfer, 90.01 s, WS maks. 17.850 MB, szczyt 18.006 MB; OK. 340 testów Rust, 0 pominiętych, EXE 2761216 bajtów; szybkość jeszcze niestabilna; docs/TESTY-ZASOBOW.md.
 - R5: 14 nowych testów zasobnika, 60 natywnie załadowanych wariantów DPI i 67 ramek zgodnych z generatorem w PE; 1000 aktualizacji → 1 komunikat UI, test sprzecznych motywów systemu/aplikacji i odtwarzania ikony.
 - R5 część 1/3: konfiguracja, sekrety i foldery Windows mają 22 nowe kontrole; 6 granic publikacji tożsamości, rzeczywiste DPAPI i restart, OneDrive dla różnych zapisów ścieżki; mapa docs/TESTY-DANYCH.md.
-- R3: indeks 100 000 odbiorów zajmuje 4 000 000 bajtów; 8 granic awarii rename, wznowienie i native MoveFileExW sprawdzone; mapa docs/TESTY-ODBIOROW.md; pełna pamięć procesu w R8.
+- R3/R8: indeks 100 000 odbiorów zajmuje 1 600 000 bajtów; dokładne SHA-256 weryfikuje kandydatów i kolizje; docs/TESTY-ODBIOROW.md.
 - P5: oba APK 0.2.0, 4 testy JVM, granice modułów i lint przeszły; podpis release zweryfikowany, versionCode 200; Ciemnia 225792 bajty.
 - A2: profil, 3 testy urządzenia i pomiar startu czekają na odblokowanie USB w MIUI; nie dotyczy to P5.
 
 ## Znane odstępstwa od planu (najwyżej 8)
-- D-171: osobne wyniki treści z SHA-256 i trwałego odbioru; niski wynik SSD wymaga ponowienia po sprzątnięciu danych próbnych.
+- D-171/D-179: osobne wyniki strumienia z przygotowanego źródła i całej operacji; sync_all pozostaje wymagane. Transfer wymaga stabilnego 200 MB/s.
 - D-151: timer tylko w otwartym parowaniu; Mica przez publiczne DWM od Windows 11 22H2, na starszych systemach tło jednolite.
 - D-120: Lucide 1.50.0 używa fingerprint-pattern zamiast fingerprint i trash zamiast trash-2; API Kotlin zachowuje nazwy z DESIGN.
 - D-114: wariant benchmark jest nazwany benchmarkRelease zgodnie z wtyczką; polecenie z planu działa przez alias.

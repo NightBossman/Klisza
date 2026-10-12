@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
     fs::{self, File, OpenOptions},
-    io::{BufWriter, Read, Write},
+    io::{Read, Write},
     path::{Path, PathBuf},
     sync::Arc,
     time::{Duration, SystemTime},
@@ -22,8 +22,11 @@ use std::{
 const SPACE_RESERVE: u64 = 1 << 30;
 const RETENTION: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 
+#[path = "chunk_output.rs"]
+mod chunk_output;
 #[path = "rename.rs"]
 mod rename;
+use chunk_output::ChunkOutput;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
@@ -112,7 +115,7 @@ pub struct DiskStorage {
     batch_received: HashMap<String, u64>,
     rejections: HashMap<String, Rejection>,
     files: HashMap<String, ActiveFile>,
-    chunk_outputs: HashMap<String, BufWriter<File>>,
+    chunk_outputs: HashMap<String, ChunkOutput>,
 }
 
 impl DiskStorage {
@@ -851,19 +854,21 @@ impl Storage for DiskStorage {
             .append(true)
             .open(file.part())
             .map_err(io_error)?;
-        self.chunk_outputs
-            .insert(file_id.into(), BufWriter::with_capacity(64 * 1024, output));
+        self.chunk_outputs.insert(
+            file_id.into(),
+            ChunkOutput::new(output, file.hash.clone()).map_err(io_error)?,
+        );
         Ok(())
     }
     fn end_chunk(&mut self, file_id: &str) -> StorageResult<()> {
         if let Some(mut output) = self.chunk_outputs.remove(file_id) {
-            let result = output.flush();
-            drop(output.into_parts());
-            if let Err(error) = result {
-                if let Some(file) = self.files.get_mut(file_id) {
+            let file = self.files.get_mut(file_id).ok_or(ErrorCode::X1)?;
+            match output.finish() {
+                Ok(hash) => file.hash = hash,
+                Err(error) => {
                     file.reload_prefix()?;
+                    return Err(io_error(error));
                 }
-                return Err(io_error(error));
             }
         }
         Ok(())
@@ -905,26 +910,21 @@ impl Storage for DiskStorage {
             return Err(code.into());
         }
         // A request keeps the validated handle, so TLS frames do not reopen paths.
+        let queued = self.chunk_outputs.contains_key(file_id);
         let result = if let Some(output) = self.chunk_outputs.get_mut(file_id) {
-            output.write_all(bytes).and_then(|()| {
-                if file.offset < 64 * 1024 {
-                    output.flush()
-                } else {
-                    Ok(())
-                }
-            })
+            output.write(bytes, file.offset < 64 * 1024)
         } else {
             uncached.as_mut().expect("opened output").write_all(bytes)
         };
         if let Err(error) = result {
-            if let Some(output) = self.chunk_outputs.remove(file_id) {
-                drop(output.into_parts());
-            }
+            self.chunk_outputs.remove(file_id);
             drop(uncached);
             file.reload_prefix()?;
             return Err(io_error(error));
         }
-        file.hash.update(bytes);
+        if !queued {
+            file.hash.update(bytes);
+        }
         file.offset += bytes.len() as u64;
         Ok(file.offset)
     }

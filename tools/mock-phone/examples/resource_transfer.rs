@@ -8,7 +8,7 @@ use mock_phone::{
 };
 use std::{
     fs::{self, File},
-    io::{Read, Write},
+    io::Write,
     path::PathBuf,
     time::Instant,
 };
@@ -45,6 +45,9 @@ fn main() -> Result<()> {
         println!("Paired release receiver ready; HTTPS active; pairing closed.");
         return Ok(());
     }
+    if mode == "diagnose" {
+        return diagnose(&root, &mut client);
+    }
     let size = 1024u64 * 1024 * 1024;
     let input = root.join(format!("resource-{}.jpg", uuid()?));
     let mut block = media::jpeg_payload(1024 * 1024);
@@ -69,16 +72,12 @@ fn main() -> Result<()> {
     if chunk == 0 {
         return Err(invalid("Invalid chunk limit"));
     }
-    let mut source = File::open(&input)?;
-    let mut buffer = vec![0; chunk];
+    let buffer: Vec<_> = block.iter().copied().cycle().take(chunk).collect();
+    let content_started = Instant::now();
     let mut offset = 0;
-    let mut read_seconds = 0.0;
     let mut network_seconds = 0.0;
     while offset < size {
         let count = buffer.len().min((size - offset) as usize);
-        let phase = Instant::now();
-        source.read_exact(&mut buffer[..count])?;
-        read_seconds += phase.elapsed().as_secs_f64();
         let phase = Instant::now();
         let path = format!("/v1/files/{}/content?offset={offset}", request.file_id);
         let (code, body) = client.raw("PUT", &path, FILE_CONTENT_TYPE, &buffer[..count])?;
@@ -90,10 +89,10 @@ fn main() -> Result<()> {
             return Err(invalid("Incorrect acknowledged offset"));
         }
     }
-    drop(source);
-    let content_elapsed = start.elapsed().as_secs_f64();
+    let content_elapsed = content_started.elapsed().as_secs_f64();
+    let setup_elapsed = start.elapsed().as_secs_f64() - content_elapsed;
     println!(
-        "Source reads: {read_seconds:.3} s; TLS, disk writes and acknowledgements: {network_seconds:.3} s."
+        "Batch setup and prepared payload: {setup_elapsed:.3} s; TLS, disk writes and acknowledgements: {network_seconds:.3} s."
     );
     let committed: CommitFileResponse = client.json(
         "POST",
@@ -114,7 +113,7 @@ fn main() -> Result<()> {
     let elapsed = start.elapsed().as_secs_f64();
     println!(
         "Content: {content_elapsed:.3} s; durable commit and batch finish: {:.3} s.",
-        elapsed - content_elapsed
+        elapsed - content_elapsed - setup_elapsed
     );
     if !finished.failed.is_empty() {
         return Err(invalid("Batch reported failures"));
@@ -137,5 +136,59 @@ fn main() -> Result<()> {
     if speed < 200.0 {
         return Err(invalid("CI-ZASOBY-4: disk upload is below 200 MB/s"));
     }
+    Ok(())
+}
+
+fn diagnose(root: &std::path::Path, client: &mut Client) -> Result<()> {
+    let block = media::jpeg_payload(8 * 1024 * 1024);
+    let size = block.len() * 128;
+    let started = Instant::now();
+    for _ in 0..128 {
+        let (code, body) = client.raw(
+            "POST",
+            "/v1/diagnostics/throughput",
+            FILE_CONTENT_TYPE,
+            &block,
+        )?;
+        check_status(code, 200, &body)?;
+        let result: ThroughputResponse = serde_json::from_slice(&body)?;
+        if result.bytes != block.len() as u64 {
+            return Err(invalid("Incorrect diagnostic byte count"));
+        }
+    }
+    println!(
+        "TLS without storage: {:.3} MB/s.",
+        size as f64 / started.elapsed().as_secs_f64() / 1_000_000.0
+    );
+    let started = Instant::now();
+    let mut hash = ring::digest::Context::new(&ring::digest::SHA256);
+    for _ in 0..128 {
+        hash.update(&block);
+    }
+    std::hint::black_box(hash.finish());
+    println!(
+        "SHA-256 without storage: {:.3} MB/s.",
+        size as f64 / started.elapsed().as_secs_f64() / 1_000_000.0
+    );
+    let input = root.join(format!("diagnostic-{}.part", uuid()?));
+    let mut output = File::create(&input)?;
+    let started = Instant::now();
+    let mut hash = ring::digest::Context::new(&ring::digest::SHA256);
+    for _ in 0..128 {
+        for frame in block.chunks(64 * 1024) {
+            output.write_all(frame)?;
+            hash.update(frame);
+        }
+    }
+    std::hint::black_box(hash.finish());
+    let written = started.elapsed().as_secs_f64();
+    output.sync_all()?;
+    println!(
+        "Disk and SHA-256: {:.3} MB/s; with durable flush: {:.3} MB/s.",
+        size as f64 / written / 1_000_000.0,
+        size as f64 / started.elapsed().as_secs_f64() / 1_000_000.0
+    );
+    drop(output);
+    fs::remove_file(input)?;
     Ok(())
 }
