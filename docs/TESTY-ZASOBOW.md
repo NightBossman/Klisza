@@ -43,3 +43,61 @@ R8 ukończono w podzielonym zakresie zasobów i narzędzi (D-181); próg szybko�
 Wcześniejsze trzy próby: 205,350 / 154,759 / 202,840 MB/s; trwała operacja: 124,415 / 126,612 / 118,510 MB/s. Ostatnie trzy próby poza ograniczonym środowiskiem narzędzi: 93,014 / 92,845 / 114,934 MB/s; trwała operacja: 68,957 / 74,244 / 84,253 MB/s. Każdy plik przeszedł niezależny SHA-256. Podczas ostatniej diagnostyki dostępne było około 0,4 GB RAM, a inny proces zajmował około 6,5 GB. Te warunki ograniczają porównywalność prób, ale nie zaliczają wymagania ani nie uzasadniają przekroczenia budżetu sesji. Logi pozostają w ignorowanych local/r8-source-generator/ oraz local/r8-native-host/.
 
 Pierwszy pomiar wykrył 20,370 MB/s i szczyt 12,313 MB. D-169 usuwa otwieranie pliku/sprawdzanie ścieżki dla każdej ramki TLS przez uchwyt na czas PUT. Testy `request_handles_are_bounded_and_released_on_end_cancel_and_bad_signature` i `ending_a_request_releases_the_native_file_handle_before_the_next_request` kontrolują zasoby i wznowienie, a pełna regresja HTTPS obejmuje również przerwania i zmianę folderu.
+
+## R9 · część 1/2 — diagnostyka (2026-10-12)
+
+Wykonano dokładnie jedną serię trzech świeżych UPLOAD 1 GiB i jedno uruchomienie `diagnose`, bez ponawiania serii i bez zmian w kodzie produkcyjnym. Sonda oraz klient zostały zbudowane przez `cargo build -q --locked --release` na stanie `e2777c9`. Pełny Runtime miał historię 100 000 odbiorów, zamknięte parowanie i włączone odbieranie. Użyto nowego katalogu `local/r9-diagnostics/`; instalacja i aplikacje właściciela działały bez ingerencji. Podczas prób nie uruchamiano buildów ani testów.
+
+### Warunki przed próbami
+
+Poniższe wartości odczytano bezpośrednio przed uruchomieniem każdego klienta przez CIM. CPU oznacza chwilowy systemowy licznik dla wszystkich rdzeni, nie średnią z transferu. Wolny RAM to `FreePhysicalMemory`; jednostki GB są dziesiętne. System widział 17,103 GB RAM. Systemowy odczyt stanu nośników zwrócił Healthy/OK; folder sondy leżał na tym samym SSD co w R8, na woluminie NTFS o rozmiarze 499,499 GB.
+
+| Próba | Czas lokalny (CEST) | CPU | Wolny RAM | Wolne miejsce SSD | Kolejka dysku | Odczyt / zapis dysku |
+|---|---|---|---|---|---|---|
+| UPLOAD 1 | 10:52:55 | 74% | 7,109 GB | 27,541 GB | 0 | 46,929 / 0,031 MB/s |
+| UPLOAD 2 | 10:53:11 | 8% | 7,193 GB | 27,537 GB | 0 | 0 / 0 MB/s |
+| UPLOAD 3 | 10:53:27 | 12% | 7,172 GB | 27,521 GB | 0 | 0 / 0 MB/s |
+| Rozdzielenie faz | 10:53:45 | 77% | 7,153 GB | 27,511 GB | 0 | 0 / 0 MB/s |
+
+Surowy licznik `% Disk Time` wynosił przed pierwszą próbą 335%, a przed pozostałymi 0%; nie traktujemy go jako rozstrzygającej miary zajętości SSD. Przed pierwszą próbą `Pages Input/sec` i `Page Reads/sec` wynosiły po 31, przed pozostałymi po 0. Odczyty po próbach także zapisano w lokalnym raporcie. Są to migawki, które nie dowodzą braku obciążenia ani stronicowania w całym przedziale. Pierwsza próba nastąpiła po przygotowaniu historii i uruchomieniu sondy. Skoki CPU przed próbami ograniczają porównywalność faz; nie przypisujemy ich konkretnej aplikacji ani nie zatrzymujemy procesów właściciela.
+
+### Wynik jedynej serii
+
+Zachowano metodę D-171/D-179/D-180: źródłem jest demonstracyjny blok 1 MiB z losowym znacznikiem, powtarzany do 1 GiB w buforze klienta 8 MiB. Pełnego źródła nie zapisujemy na SSD. Przed zegarem strumienia powstają deklaracja rozmiaru i SHA-256 oraz bufor; strumień obejmuje wszystkie 128 PUT, zapis, SHA-256 odbiornika i ostatnią odpowiedź HTTP 200. Cała operacja obejmuje dodatkowo otwarcie/deklarację paczki i trwały commit/finish. Odczyt odebranego pliku po tych zegarach niezależnie sprawdza pełne SHA-256 i długość 1 073 741 824 bajtów. Każdy odbiór miał `via=UPLOAD`; żadna próba nie korzystała z COPY ani DEDUP.
+
+| Próba | Otwarcie/deklaracja i bufor | Strumień | Commit/finish | Cała operacja | Strumień MB/s | Trwały odbiór MB/s | Długość / SHA-256 | Próg 200 MB/s |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 0,507 s | 4,922 s | 2,587 s | 8,016 s | 218,143 | 133,953 | zgodne | zaliczony |
+| 2 | 0,435 s | 6,584 s | 1,491 s | 8,510 s | 163,084 | 126,179 | zgodne | niezaliczony |
+| 3 | 0,478 s | 6,528 s | 2,667 s | 9,673 s | 164,471 | 111,002 | zgodne | niezaliczony |
+
+Seria nie zalicza CI-ZASOBY-4: dwie z trzech prób były poniżej progu. Klient zakończył je kodem 1 dopiero po trwałym odbiorze, poprawnej niezależnej weryfikacji i usunięciu swoich plików demonstracyjnych. Nie powtórzono wolniejszych prób. Szczyt zestawu roboczego sondy od startu wyniósł 20,267 MB, poniżej 50 MB; ten odczyt diagnostyczny nie zastępuje końcowych pomiarów zasobów z części 2/2.
+
+| Próba | CPU sondy | CPU klienta | Czas całego procesu klienta |
+|---|---|---|---|
+| 1 | 6,281 s | 7,000 s | 14,412 s |
+| 2 | 6,188 s | 6,875 s | 14,798 s |
+| 3 | 6,641 s | 7,172 s | 15,828 s |
+
+Czasy CPU odczytano z `TotalProcessorTime`. Ten przedział obejmuje również przygotowanie źródłowego skrótu i niezależną weryfikację po odbiorze, dlatego nie dzielimy go przez sam czas strumienia i nie przypisujemy kosztu pojedynczej fazie Ciemni.
+
+### Jeden pomiar rozdzielający fazy
+
+| Faza istniejącego `diagnose` | Wynik | Zakres |
+|---|---|---|
+| TLS bez magazynu | 1073,506 MB/s | 128 żądań po 8 MiB z kontrolą liczby bajtów, bez zapisu i SHA-256 odbiornika |
+| SHA-256 bez dysku | 411,534 MB/s | 1 GiB z przygotowanej pamięci, liczone przez ring w kliencie |
+| Zapis z SHA-256 | 290,107 MB/s | 1 GiB na tym samym woluminie, zapisy po 64 KiB i przyrostowy ring, poza DiskStorage/ManagedStorage |
+| Zapis z SHA-256 i `sync_all` | 197,310 MB/s | Ta sama pojedyncza operacja dyskowa, z czasem końcowej synchronizacji |
+
+Diagnostyka zakończyła się kodem 0. Usunęła wyłącznie własny plik `.part`; sonda została zamknięta normalnym poleceniem `--stop`. W katalogu sondy nie pozostały pliki 1 GiB ani źródła `.jpg`/`.part`. Stan, logi, migawki CIM i lokalny skrypt wykonania zachowano poza Gitem: `local/r9-diagnostics/{upload-1,upload-2,upload-3,diagnosis}.log`, odpowiednie `.json`, `report.json`, `disk-health.json` oraz `local/r9-diagnose.ps1`. Lokalny skrypt odmawia powtórzenia serii w istniejącym katalogu.
+
+### Wniosek i jeden następny krok
+
+**Dokładna przyczyna pozostaje nierozstrzygnięta.** Sam transport TLS, sam SHA-256 oraz odrębny zapis z SHA-256 przekroczyły 200 MB/s, podczas gdy pełny strumień nie utrzymał tej szybkości. Potwierdzono więc stratę tempa w złożonej ścieżce odbioru względem tych oddzielnych pomiarów, ale nie jej udział w alokacjach, kopiowaniu, oczekiwaniu na kolejkę czy planowaniu wątków. Pomiar SHA-256 i dysku odbywa się w kliencie i kolejno po serii; nie jest profilem gorących funkcji odbiornika. Ponad 7 GB wolnego RAM przed każdą próbą nie potwierdza powtórzenia ograniczenia 0,4 GB z końca R8. Koszt `sync_all` nadal jawnie obniża szybkość trwałej operacji i pozostaje obowiązkowy.
+
+**Wybrany krok części 2/2 (D-182): ponowne używanie buforów 1 MiB w aktywnym PUT.** Przegląd `storage/chunk_output.rs` potwierdził, że każda pełna porcja przechodzi przez `mem::take`, a następna ponownie wykonuje `reserve_exact`; dla 1 GiB to około 1024 dużych alokacji i zwolnień. Zastąpimy je obiegiem najwyżej trzech buforów na aktywny PUT, zachowując kolejkę jednej porcji, dwóch pracowników tylko na czas PUT, natychmiastowy zapis pierwszych 64 KiB, opróżnienie i przyjęcie SHA-256 przed HTTP 200 oraz odzyskiwanie rzeczywistego prefiksu po błędzie. Jest to hipoteza poprawki oparta na kodzie, nie potwierdzone główne wąskie gardło ani obietnica zaliczenia progu.
+
+W części 2/2 realizujemy wyłącznie tę zmianę, testy modułu i trzy świeże transfery. Nie zmieniamy równocześnie profilu release, liczby wątków, rozmiarów TCP/TLS ani trwałości potwierdzenia. Po ewentualnym zaliczeniu szybkości obowiązują pełna regresja, końcowe 600 s spoczynku, pomiar pamięci transferu i zamknięcie R; przy dalszym niepowodzeniu zapisujemy „Przekazanie” w limicie sesji. Raport kończy część 1/2, a R9 i wersja 0.3.0 pozostają otwarte.
+
+Walidacja po diagnostyce: build release Ciemni i obu sond, `cargo test -q --locked --workspace` — 341 testów, 0 pominiętych; fmt, repo-guard bez naruszeń, generatory w trybie `--check` oraz 9 kontroli architektury/PE przeszły. Wydawany EXE nadal ma 2 761 216 bajtów i wszystkie 67 wygenerowanych ramek ikon. Pełny log testów pozostał w `local/r9-diagnostics/workspace-tests.log`.
