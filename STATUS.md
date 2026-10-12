@@ -17,14 +17,14 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R6 część 1/2 i poprawka CI (2026-10-11): okno Win32 z QR, DPI, Mica, odliczaniem i klawiaturą; stałe odstępy cyfr niezależne od metryk fontu, 15 testów parowania i 280 testów Rust (D-150–D-153; docs/TESTY-PAROWANIA.md).
 
 ## Następne
-- R9 pozostaje otwarty: D-182 sprawdzona, próg nadal nieosiągnięty. Następna sesja wymaga wyboru jednego dalszego kroku z wpisem w dzienniku; bez powtarzania tej samej serii. Nadal obowiązuje limit D-181 i zaliczenie szybkości przed końcowymi zasobami/wydaniem 0.3.0.
+- R9 według D-183: następna sesja mierzy pełną ścieżkę release (jeden transfer bazowy i jeden z licznikami), wskazuje dominujący koszt i jedną poprawkę; kolejna ją wdraża i sprawdza w trzech próbach. Po sukcesie końcowe zasoby/wydanie 0.3.0; po niepowodzeniu konkretny zakres większej przebudowy lub zmiany wymagania do decyzji właściciela. Każda sesja ≤40 minut.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
 - D-182 wdrożona i sprawdzona w 0deccc3: trzy bufory 1 MiB, kolejka jednej porcji, pierwszy flush 64 KiB, końcowy SHA-256 i odzyskiwanie prefiksu zachowane.
 - Jedyna seria części 2/2: 159,973 / 169,808 / 155,000 MB/s; trwały odbiór 112,349 / 121,363 / 111,438 MB/s, wszystkie długości i SHA-256 zgodne; próg niezaliczony.
 - Transfer 90,005 s: WS maks. 20,353 MB, szczyt 20,365 MB; 343 testy Rust, 0 pominiętych, release/fmt/clippy/guard/generatory/PE przeszły; CI 0deccc3 zielone.
 - Raport i warunki w docs/TESTY-ZASOBOW.md; surowe wyniki local/r9-buffer-reuse-native/, skrypt local/r9-verify.ps1. Sonda zamknięta, pliki demonstracyjne usunięte po weryfikacji.
-- Nie ponawiać D-182 ani tej serii. Przyczyna nadal nierozstrzygnięta; dalszy pojedynczy krok wybrać i zapisać w następnej sesji. Końcowe 600 s spoczynku i wydanie 0.3.0 czekają na szybkość.
+- Następny krok D-183: liczniki tylko sondy rozdzielają TLS/HTTP, magazyn/sygnaturę/postęp, kopiowanie, czekanie na kolejki, zapis/SHA-256 i granice PUT; porównanie z bazą określa narzut. Wynik ma wskazać jedną poprawkę, nie ponawiać D-182. Próg 200 MB/s oznacza ≤5,369 s dla 1 GiB.
 
 ## Zadania właściciela (najwyżej 5)
 - Odbierz cykl życia: instalację, autostart, aktualizację, Zakończ/wylogowanie, oba warianty --uninstall, --version i otwieranie logs; lista w docs/TESTY-CYKLU-ZYCIA.md. Nowszy EXE do odbioru aktualizacji przyniesie 0.3.0 po R9.
