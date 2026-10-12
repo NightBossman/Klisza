@@ -544,9 +544,11 @@ async fn dispatch_item(
             }
             if method == "DELETE" {
                 state.borrow_mut().storage.cancel_file(file_id)?;
+                state.borrow_mut().write_connections.remove(*file_id);
                 Ok(empty(204))
             } else {
                 let response = state.borrow_mut().storage.commit_file(file_id)?;
+                state.borrow_mut().write_connections.remove(*file_id);
                 state
                     .borrow()
                     .events
@@ -568,12 +570,16 @@ async fn dispatch_item(
 struct UploadGuard {
     state: Shared,
     file_id: String,
+    finished: bool,
 }
 
 impl Drop for UploadGuard {
     fn drop(&mut self) {
         let mut state = self.state.borrow_mut();
-        let _ = state.storage.end_chunk(&self.file_id);
+        if !self.finished {
+            let _ = state.storage.close_session(&self.file_id);
+            state.write_connections.remove(&self.file_id);
+        }
         state.uploads.remove(&self.file_id);
         if state.uploads.is_empty() {
             state.events.emit(ServerEvent::TransferIdle);
@@ -593,6 +599,10 @@ async fn upload(
     length_limit(&request, CHUNK_MAX_BYTES)?;
     #[cfg(feature = "resource-profile")]
     let mut profile = crate::resource_profile::Put::default();
+    let connection = request
+        .extensions()
+        .get::<super::runtime::ConnectionId>()
+        .copied();
     let conflicting_offset = {
         let mut state = state.borrow_mut();
         if state.uploads.len() >= MAX_PARALLEL_UPLOADS as usize || state.uploads.contains(file_id) {
@@ -600,16 +610,22 @@ async fn upload(
         }
         let conflicting_offset =
             match crate::resource_time!(BeginPut, state.storage.begin_chunk(file_id, offset)) {
-                Ok(()) => None,
+                Ok(()) => {
+                    if let Some(connection) = connection {
+                        state.write_connections.insert(file_id.into(), connection.0);
+                    }
+                    None
+                }
                 Err(StorageError::Offset(actual)) => Some(actual),
                 Err(error) => return Err(error),
             };
         state.uploads.insert(file_id.into());
         conflicting_offset
     };
-    let _guard = UploadGuard {
+    let mut guard = UploadGuard {
         state: state.clone(),
         file_id: file_id.into(),
+        finished: false,
     };
     let mut bytes = 0;
     let mut offset = offset;
@@ -677,5 +693,6 @@ async fn upload(
     }
     authorized(&state, generation)?;
     crate::resource_time!(EndPut, state.borrow_mut().storage.end_chunk(file_id))?;
+    guard.finished = true;
     Ok(json(200, &OffsetResponse { offset }))
 }

@@ -228,6 +228,12 @@ impl Storage for ManagedStorage {
     fn end_chunk(&mut self, id: &str) -> StorageResult<()> {
         self.call(|disk| disk.end_chunk(id))
     }
+    fn close_session(&mut self, id: &str) -> StorageResult<()> {
+        self.call(|disk| disk.close_session(id))
+    }
+    fn close_sessions(&mut self) -> StorageResult<()> {
+        self.call(|disk| disk.close_sessions())
+    }
     fn commit_file(&mut self, id: &str) -> StorageResult<CommitFileResponse> {
         let response = self.call(|disk| disk.commit_file(id))?;
         if let Some(batch) = self.files.remove(id) {

@@ -35,6 +35,12 @@ pub trait Storage: Send {
     fn end_chunk(&mut self, _: &str) -> StorageResult<()> {
         Ok(())
     }
+    fn close_session(&mut self, file_id: &str) -> StorageResult<()> {
+        self.end_chunk(file_id)
+    }
+    fn close_sessions(&mut self) -> StorageResult<()> {
+        Ok(())
+    }
     fn write_chunk(&mut self, file_id: &str, bytes: &[u8]) -> StorageResult<u64>;
     fn commit_file(&mut self, file_id: &str) -> StorageResult<CommitFileResponse>;
     fn cancel_file(&mut self, file_id: &str) -> StorageResult<()>;

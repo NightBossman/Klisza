@@ -75,6 +75,7 @@ pub(crate) struct State {
     pub changed: Arc<Notify>,
     pub interrupted: Arc<Notify>,
     pub uploads: HashSet<String>,
+    pub write_connections: std::collections::HashMap<String, u64>,
     pub generation: u64,
     pub receiving_generation: u64,
     pub failure: Option<ListenerFailure>,
@@ -82,6 +83,30 @@ pub(crate) struct State {
 }
 
 pub(crate) type Shared = Rc<RefCell<State>>;
+
+#[derive(Clone, Copy)]
+pub(super) struct ConnectionId(pub u64);
+
+struct ConnectionGuard {
+    state: Shared,
+    id: u64,
+}
+
+impl Drop for ConnectionGuard {
+    fn drop(&mut self) {
+        let mut state = self.state.borrow_mut();
+        let files: Vec<_> = state
+            .write_connections
+            .iter()
+            .filter(|(_, owner)| **owner == self.id)
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in files {
+            state.write_connections.remove(&id);
+            let _ = state.storage.close_session(&id);
+        }
+    }
+}
 
 #[derive(Debug, Clone)]
 pub struct ServerSnapshot {
@@ -233,6 +258,7 @@ impl ServerHandle {
                     changed: Arc::new(Notify::new()),
                     interrupted: Arc::new(Notify::new()),
                     uploads: HashSet::new(),
+                    write_connections: std::collections::HashMap::new(),
                     generation: 0,
                     receiving_generation: 0,
                     failure: None,
@@ -465,7 +491,12 @@ async fn refresh_network(
     Ok(())
 }
 
-async fn serve_connection(state: Shared, stream: tokio::net::TcpStream, generation: (u64, u64)) {
+async fn serve_connection(
+    state: Shared,
+    stream: tokio::net::TcpStream,
+    generation: (u64, u64),
+    id: u64,
+) {
     // Separate TLS records for HTTP headers and content must not wait for delayed ACKs.
     if super::socket::configure_socket(socket2::SockRef::from(&stream)).is_err() {
         return;
@@ -481,6 +512,10 @@ async fn serve_connection(state: Shared, stream: tokio::net::TcpStream, generati
         }
     }
     let closing = state.borrow().connections_closing.clone();
+    let _guard = ConnectionGuard {
+        state: state.clone(),
+        id,
+    };
     let closed = closing.notified();
     tokio::pin!(closed);
     closed.as_mut().enable();
@@ -493,7 +528,8 @@ async fn serve_connection(state: Shared, stream: tokio::net::TcpStream, generati
             let disconnect = Arc::new(Notify::new());
             #[cfg(feature = "test-faults")]
             let signal = disconnect.clone();
-            let service = service_fn(move |request| {
+            let service = service_fn(move |mut request: hyper::Request<hyper::body::Incoming>| {
+                request.extensions_mut().insert(ConnectionId(id));
                 super::http::handle(
                     state.clone(),
                     request,
@@ -539,6 +575,7 @@ async fn run(
     let _ = ready.send(Ok(()));
     let changed = state.borrow().changed.clone();
     let mut connections = JoinSet::new();
+    let mut connection_id = 0;
     loop {
         let deadline = state.borrow().pairing.deadline();
         tokio::select! {
@@ -550,6 +587,8 @@ async fn run(
                             {
                                 let mut state = state.borrow_mut();
                                 if state.config.receiving && !config.receiving {
+                                    let _ = state.storage.close_sessions();
+                                    state.write_connections.clear();
                                     state.receiving_generation += 1;
                                     state.interrupted.notify_waiters();
                                 }
@@ -596,7 +635,12 @@ async fn run(
                 Some(ServerCommand::Forget(reply)) => {
                     let result = state.borrow_mut().pairing.forget();
                     if result.is_ok() {
-                        state.borrow_mut().generation += 1;
+                        {
+                            let mut state = state.borrow_mut();
+                            let _ = state.storage.close_sessions();
+                            state.write_connections.clear();
+                            state.generation += 1;
+                        }
                         state.borrow().interrupted.notify_waiters();
                         state.borrow().events.emit(ServerEvent::DeviceForgotten);
                         let _ = reconcile(&state, &mut listener, discovery.as_mut()).await;
@@ -607,6 +651,8 @@ async fn run(
                     state.borrow_mut().failure = None;
                     if !receiving {
                         let mut state = state.borrow_mut();
+                        let _ = state.storage.close_sessions();
+                        state.write_connections.clear();
                         state.receiving_generation += 1;
                         state.interrupted.notify_waiters();
                     }
@@ -624,7 +670,12 @@ async fn run(
                     let idle = state.borrow().uploads.is_empty();
                     if idle {
                         // Check and pause share the network thread, so a new upload cannot race them.
-                        state.borrow_mut().config.receiving = false;
+                        {
+                            let mut state = state.borrow_mut();
+                            let _ = state.storage.close_sessions();
+                            state.write_connections.clear();
+                            state.config.receiving = false;
+                        }
                         let _ = close_listener(&state, &mut listener, discovery.as_mut()).await;
                     }
                     let _ = reply.send(idle);
@@ -635,7 +686,8 @@ async fn run(
                 match accepted {
                     Ok((stream, peer)) if allowed_peer(peer.ip()) && connections.len() < MAX_CONNECTIONS => {
                         let generation = { let state = state.borrow(); (state.generation, state.receiving_generation) };
-                        connections.spawn_local(serve_connection(state.clone(), stream, generation));
+                        connection_id += 1;
+                        connections.spawn_local(serve_connection(state.clone(), stream, generation, connection_id));
                     }
                     Ok(_) => {},
                     Err(_) => { report_failure(&state, ListenerFailure::PortUnavailable); let _ = close_listener(&state, &mut listener, discovery.as_mut()).await; }
@@ -665,6 +717,7 @@ async fn run(
     }
     connections.abort_all();
     while connections.join_next().await.is_some() {}
+    let _ = state.borrow_mut().storage.close_sessions();
     if close_listener(&state, &mut listener, discovery.as_mut())
         .await
         .is_err()

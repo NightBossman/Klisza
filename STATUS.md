@@ -21,8 +21,9 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R10 część 2/3: jedna seria trzech świeżych UPLOAD 1 GiB z warunkami wstępnymi; przy niepowodzeniu wyłącznie SHA-256 równolegle z zapisem i jedna nowa seria. Część 3/3: regresja, spoczynek 600 s, pamięć transferu, wydanie 0.3.0.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- R10 1/3: rozszerzone diagnose potwierdziło różnicę: jeden uchwyt 348,522 MB/s, otwarcie co 8 MiB 243,246 MB/s; długości i niezależne SHA-256 zgodne (docs/TESTY-ZASOBOW.md).
-- Pozostała sesja zapisu, bariera PUT, zamykanie w magazynie/serwerze i testy D-187. Pomiar nie zalicza szybkości CI-ZASOBY-4; nie wykonywać serii UPLOAD przed częścią 2/3.
+- R10 1/3: diagnose potwierdziło różnicę 348,522 vs 243,246 MB/s (docs/TESTY-ZASOBOW.md); wdrożono sesję zapisu, barierę po SHA-256, zamykanie w magazynie/serwerze i porcje 1 MiB.
+- Release, 4 testy pracownika, 26 magazynu i 42 HTTPS przeszły. Pozostały dodatkowe testy wszystkich zamknięć/przejęcia połączenia, pełna regresja i kontrole końca części.
+- Pomiar diagnostyczny nie zalicza CI-ZASOBY-4; seria UPLOAD dopiero w części 2/3. Przy błędzie pełnego zapisu Windows rzeczywisty prefiks wynosi 64 KiB (cofnięta D-185).
 
 ## Zadania właściciela (najwyżej 5)
 - Odbierz cykl życia: instalację, autostart, aktualizację, Zakończ/wylogowanie, oba warianty --uninstall, --version i otwieranie logs; lista w docs/TESTY-CYKLU-ZYCIA.md. Nowszy EXE do odbioru aktualizacji przyniesie 0.3.0 po R10.

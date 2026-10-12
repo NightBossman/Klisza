@@ -39,7 +39,7 @@ impl ChunkOutput {
                     {
                         let written = crate::resource_time!(
                             WorkerWrite,
-                            write_frame(&mut output, &frame.bytes).and_then(|()| {
+                            output.write_all(&frame.bytes).and_then(|()| {
                                 if frame.flushed.is_some() {
                                     output.flush()
                                 } else {
@@ -47,6 +47,9 @@ impl ChunkOutput {
                                 }
                             })
                         );
+                        if written.is_ok() {
+                            crate::resource_time!(WorkerHash, hash.update(&frame.bytes));
+                        }
                         if let Some(acknowledgement) = frame.flushed {
                             let acknowledged = written
                                 .as_ref()
@@ -55,7 +58,6 @@ impl ChunkOutput {
                             let _ = acknowledgement.send(acknowledged);
                         }
                         written?;
-                        crate::resource_time!(WorkerHash, hash.update(&frame.bytes));
                         frame.bytes.clear();
                         // Three buffers leave room to return every frame during shutdown.
                         let _ = crate::resource_time!(WorkerRecycle, recycle.send(frame.bytes));
@@ -136,6 +138,10 @@ impl ChunkOutput {
         )?
     }
 
+    pub fn barrier(&mut self) -> io::Result<()> {
+        self.send(true)
+    }
+
     pub fn failure(mut self, cause: io::Error) -> io::Error {
         self.finish().err().unwrap_or(cause)
     }
@@ -153,13 +159,6 @@ fn closed() -> io::Error {
     io::Error::other("Upload writer stopped")
 }
 
-fn write_frame(output: &mut impl Write, bytes: &[u8]) -> io::Result<()> {
-    for slice in bytes.chunks(WRITE_BYTES) {
-        output.write_all(slice)?;
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 #[path = "../../../../tools/demo-media/fixtures/protocol_payload.rs"]
 mod media;
@@ -167,57 +166,6 @@ mod media;
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[derive(Default)]
-    struct RecordingWriter {
-        bytes: Vec<u8>,
-        writes: Vec<usize>,
-        fail_on: Option<usize>,
-    }
-
-    impl Write for RecordingWriter {
-        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-            self.writes.push(bytes.len());
-            if self.fail_on == Some(self.writes.len()) {
-                return Err(io::Error::from_raw_os_error(33));
-            }
-            self.bytes.extend_from_slice(bytes);
-            Ok(bytes.len())
-        }
-
-        fn flush(&mut self) -> io::Result<()> {
-            Ok(())
-        }
-    }
-
-    #[test]
-    fn write_calls_are_bounded_and_preserve_the_partial_tail() {
-        let bytes = media::jpeg_payload(FRAME_BYTES + 211);
-        let mut output = BufWriter::with_capacity(WRITE_BYTES, RecordingWriter::default());
-        write_frame(&mut output, &bytes).unwrap();
-        output.flush().unwrap();
-        let writer = output.into_inner().map_err(|_| ()).unwrap();
-        assert_eq!(writer.bytes, bytes);
-        assert_eq!(writer.writes, [vec![WRITE_BYTES; 16], vec![211]].concat());
-    }
-
-    #[test]
-    fn second_write_failure_preserves_the_written_prefix_and_original_cause() {
-        let bytes = media::jpeg_payload(FRAME_BYTES);
-        let mut output = BufWriter::with_capacity(
-            WRITE_BYTES,
-            RecordingWriter {
-                fail_on: Some(2),
-                ..RecordingWriter::default()
-            },
-        );
-        let error = write_frame(&mut output, &bytes).unwrap_err();
-        assert_eq!(error.raw_os_error(), Some(33));
-        let (writer, unwritten) = output.into_parts();
-        assert_eq!(writer.bytes, bytes[..WRITE_BYTES]);
-        assert_eq!(writer.writes, vec![WRITE_BYTES; 2]);
-        assert!(unwritten.unwrap().is_empty());
-    }
 
     fn path() -> std::path::PathBuf {
         std::env::temp_dir().join(format!(
@@ -228,6 +176,36 @@ mod tests {
                 .unwrap()
                 .as_nanos()
         ))
+    }
+
+    #[test]
+    fn barriers_preserve_the_worker_buffers_and_hash_across_requests() {
+        let path = path();
+        let bytes = media::jpeg_payload(5 * FRAME_BYTES + 137);
+        let mut output = ChunkOutput::new(
+            File::create(&path).unwrap(),
+            Context::new(&ring::digest::SHA256),
+        )
+        .unwrap();
+        let worker = output.worker.as_ref().unwrap().thread().id();
+        let mut buffers = std::collections::HashSet::new();
+        for (index, chunk) in bytes.chunks(FRAME_BYTES + 39).enumerate() {
+            output.write(chunk, index == 0).unwrap();
+            output.barrier().unwrap();
+            assert_eq!(output.worker.as_ref().unwrap().thread().id(), worker);
+            assert_eq!(
+                std::fs::read(&path).unwrap(),
+                bytes[..((index + 1) * (FRAME_BYTES + 39)).min(bytes.len())]
+            );
+            buffers.insert(output.pending.as_ptr() as usize);
+            assert!(buffers.len() <= 3);
+        }
+        output.barrier().unwrap();
+        assert_eq!(
+            output.finish().unwrap().finish().as_ref(),
+            ring::digest::digest(&ring::digest::SHA256, &bytes).as_ref()
+        );
+        std::fs::remove_file(path).unwrap();
     }
 
     #[test]

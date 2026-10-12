@@ -31,7 +31,7 @@ fn open(store: &mut DiskStorage, request: &DeclareFileRequest) {
 }
 
 #[test]
-fn request_handles_are_bounded_and_released_on_end_cancel_and_bad_signature() {
+fn sessions_evict_idle_files_without_exceeding_two_active_writers() {
     let dir = Directory::new();
     let mut store = storage(&dir, TestDisk::default());
     let bytes = media::jpeg_payload(128);
@@ -74,7 +74,7 @@ fn request_handles_are_bounded_and_released_on_end_cancel_and_bad_signature() {
 
 #[cfg(windows)]
 #[test]
-fn ending_a_request_releases_the_native_file_handle_before_the_next_request() {
+fn consecutive_requests_reuse_the_native_handle_until_session_close() {
     use std::os::windows::fs::OpenOptionsExt;
     let dir = Directory::new();
     let mut store = storage(&dir, TestDisk::default());
@@ -93,16 +93,28 @@ fn ending_a_request_releases_the_native_file_handle_before_the_next_request() {
     );
     store.write_chunk(&r.file_id, &bytes[..73]).unwrap();
     store.end_chunk(&r.file_id).unwrap();
-    drop(
+    assert_eq!(fs::read(&part).unwrap(), bytes[..73]);
+    assert!(
         fs::OpenOptions::new()
             .read(true)
             .share_mode(0)
             .open(&part)
-            .unwrap(),
+            .is_err()
     );
+    let moved = part.with_extension("held");
+    fs::rename(&part, &moved).unwrap();
     store.begin_chunk(&r.file_id, 73).unwrap();
     store.write_chunk(&r.file_id, &bytes[73..]).unwrap();
     store.end_chunk(&r.file_id).unwrap();
+    store.close_session(&r.file_id).unwrap();
+    drop(
+        fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(&moved)
+            .unwrap(),
+    );
+    fs::rename(&moved, &part).unwrap();
     let receipt = store.commit_file(&r.file_id).unwrap().receipt;
     assert_eq!(fs::read(dir.0.join(receipt.relative_path)).unwrap(), bytes);
 }
@@ -115,8 +127,8 @@ fn failed_buffer_flush_recovers_the_real_prefix_and_hash_after_a_native_lock() {
 
 #[cfg(windows)]
 #[test]
-fn second_bounded_write_failure_resumes_the_real_prefix_and_hash() {
-    locked_write_recovers_prefix(128 * 1024, 64 * 1024 + 1024 * 1024, 128 * 1024);
+fn failed_full_frame_resumes_the_real_prefix_and_hash() {
+    locked_write_recovers_prefix(128 * 1024, 64 * 1024 + 1024 * 1024, 64 * 1024);
 }
 
 #[cfg(windows)]

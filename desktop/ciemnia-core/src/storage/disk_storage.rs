@@ -11,7 +11,7 @@ use crate::{
 use ring::digest::{Context, SHA256};
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fs::{self, File, OpenOptions},
     io::{Read, Write},
     path::{Path, PathBuf},
@@ -116,6 +116,7 @@ pub struct DiskStorage {
     rejections: HashMap<String, Rejection>,
     files: HashMap<String, ActiveFile>,
     chunk_outputs: HashMap<String, ChunkOutput>,
+    active_chunks: HashSet<String>,
 }
 
 impl DiskStorage {
@@ -253,6 +254,7 @@ impl DiskStorage {
             rejections: read_json_or(&data_root.join("batch-rejections.json"), HashMap::new())?,
             files: HashMap::new(),
             chunk_outputs: HashMap::new(),
+            active_chunks: HashSet::new(),
         };
         if storage.rejections.len() > 4096 {
             return Err(ErrorCode::C6.into());
@@ -282,6 +284,7 @@ impl DiskStorage {
         layout: SubfolderLayout,
         strategy: DuplicateStrategy,
     ) -> StorageResult<()> {
+        self.close_sessions()?;
         self.finish_rename()?;
         let root = fs::canonicalize(root).map_err(io_error)?;
         ensure_folder(&root, ".ciemnia/tmp")?;
@@ -829,8 +832,12 @@ impl Storage for DiskStorage {
         Ok(DeclareFileResponse::Upload { offset: 0 })
     }
     fn begin_chunk(&mut self, file_id: &str, offset: u64) -> StorageResult<()> {
-        self.end_chunk(file_id)?;
-        self.finish_rename()?;
+        if self.active_chunks.contains(file_id) {
+            return Err(ErrorCode::X1.into());
+        }
+        if !self.chunk_outputs.contains_key(file_id) {
+            self.finish_rename()?;
+        }
         let file = self.files.get_mut(file_id).ok_or(ErrorCode::X1)?;
         if file.needs_reload {
             file.reload_prefix()?;
@@ -844,11 +851,21 @@ impl Storage for DiskStorage {
         if offset != file.offset {
             return Err(StorageError::Offset(file.offset));
         }
-        if !self.chunk_outputs.contains_key(file_id)
-            && self.chunk_outputs.len() >= MAX_PARALLEL_UPLOADS as usize
-        {
-            return Err(ErrorCode::X1.into());
+        if self.chunk_outputs.contains_key(file_id) {
+            self.active_chunks.insert(file_id.into());
+            return Ok(());
         }
+        if self.chunk_outputs.len() >= MAX_PARALLEL_UPLOADS as usize {
+            let idle = self
+                .chunk_outputs
+                .keys()
+                .filter(|id| !self.active_chunks.contains(*id))
+                .min()
+                .cloned()
+                .ok_or(ErrorCode::X1)?;
+            self.close_session(&idle)?;
+        }
+        let file = self.files.get(file_id).ok_or(ErrorCode::X1)?;
         check_parents(&file.root, &format!(".ciemnia/tmp/{file_id}.part"))?;
         let output = OpenOptions::new()
             .append(true)
@@ -858,9 +875,29 @@ impl Storage for DiskStorage {
             file_id.into(),
             ChunkOutput::new(output, file.hash.clone()).map_err(io_error)?,
         );
+        self.active_chunks.insert(file_id.into());
         Ok(())
     }
     fn end_chunk(&mut self, file_id: &str) -> StorageResult<()> {
+        self.active_chunks.remove(file_id);
+        if let Some(output) = self.chunk_outputs.get_mut(file_id)
+            && let Err(error) = output.barrier()
+        {
+            let output = self
+                .chunk_outputs
+                .remove(file_id)
+                .expect("existing session");
+            let error = output.failure(error);
+            self.files
+                .get_mut(file_id)
+                .ok_or(ErrorCode::X1)?
+                .reload_prefix()?;
+            return Err(io_error(error));
+        }
+        Ok(())
+    }
+    fn close_session(&mut self, file_id: &str) -> StorageResult<()> {
+        self.active_chunks.remove(file_id);
         if let Some(mut output) = self.chunk_outputs.remove(file_id) {
             let file = self.files.get_mut(file_id).ok_or(ErrorCode::X1)?;
             match output.finish() {
@@ -872,6 +909,15 @@ impl Storage for DiskStorage {
             }
         }
         Ok(())
+    }
+    fn close_sessions(&mut self) -> StorageResult<()> {
+        let mut result = Ok(());
+        for id in self.chunk_outputs.keys().cloned().collect::<Vec<_>>() {
+            if let Err(error) = self.close_session(&id) {
+                result = Err(error);
+            }
+        }
+        result
     }
     fn write_chunk(&mut self, file_id: &str, bytes: &[u8]) -> StorageResult<u64> {
         if !self.chunk_outputs.contains_key(file_id) {
@@ -909,7 +955,7 @@ impl Storage for DiskStorage {
             remove_if_exists(&file.part())?;
             return Err(code.into());
         }
-        // A request keeps the validated handle, so TLS frames do not reopen paths.
+        // A session keeps the validated handle across requests and TLS frames.
         let queued = self.chunk_outputs.contains_key(file_id);
         let result = if let Some(output) = self.chunk_outputs.get_mut(file_id) {
             output.write(bytes, file.offset < 64 * 1024)
@@ -933,7 +979,7 @@ impl Storage for DiskStorage {
         Ok(file.offset)
     }
     fn commit_file(&mut self, file_id: &str) -> StorageResult<CommitFileResponse> {
-        self.end_chunk(file_id)?;
+        self.close_session(file_id)?;
         self.finish_rename()?;
         if let Some(entry) = self
             .journal
@@ -968,7 +1014,7 @@ impl Storage for DiskStorage {
         result.map(|receipt| CommitFileResponse { receipt })
     }
     fn cancel_file(&mut self, file_id: &str) -> StorageResult<()> {
-        let _ = self.end_chunk(file_id);
+        let _ = self.close_session(file_id);
         self.finish_rename()?;
         if let Some(file) = self.files.get(file_id)
             && let Some(code) = file.metadata.failure.or(file.metadata.last_error)
