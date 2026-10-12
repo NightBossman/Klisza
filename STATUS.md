@@ -20,8 +20,8 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R8: pomiary zasobów procesu release przez measure-ciemnia.ps1, sprawdzenie limitów i ukończenie kategorii R z wersją 0.3.0.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- R8: skrypt pomiarowy, 9 kontroli oraz sondy release gotowe (D-168, docs/TESTY-ZASOBOW.md).
-- Pozostały pełne pomiary 600 s / transfer, ewentualna optymalizacja, regresja, wersja 0.3.0 i wydanie.
+- R8: sondy i skrypt gotowe; uchwyty na czas PUT podniosły zapis z 20,370 do 72,382 MB/s (D-168/D-169).
+- Nadal brakuje 200 MB/s; sprawdzić koszt małych zapisów/UI, potem pomiary 600 s, regresja i wydanie 0.3.0.
 - Surowe dane i token testowy wyłącznie w ignorowanym local/; sondy korzystają z pełnego Runtime bez instalacji.
 
 ## Zadania właściciela (najwyżej 5)

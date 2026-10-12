@@ -35,3 +35,5 @@ W trakcie transferu w jednym terminalu uruchom pomiar pamięci na 60 s z odstęp
 ## Wyniki
 
 Pomiary i końcowa regresja są w toku; wyniki zostaną wpisane przy zamknięciu R8.
+
+Pierwszy pomiar wykrył 20,370 MB/s i szczyt 12,313 MB. D-169 usuwa otwieranie pliku/sprawdzanie ścieżki dla każdej ramki TLS przez uchwyt na czas PUT. Testy `request_handles_are_bounded_and_released_on_end_cancel_and_bad_signature` i `ending_a_request_releases_the_native_file_handle_before_the_next_request` kontrolują zasoby i wznowienie, a pełna regresja HTTPS obejmuje również przerwania i zmianę folderu.

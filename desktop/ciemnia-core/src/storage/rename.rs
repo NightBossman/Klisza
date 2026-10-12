@@ -16,6 +16,7 @@ impl DiskStorage {
         id: &str,
         request: RenameAlbumRequest,
     ) -> StorageResult<RenameAlbumResponse> {
+        self.chunk_outputs.clear();
         self.finish_rename()?;
         if !validation::uuid_v4(id) {
             return Err(ErrorCode::X1.into());

@@ -88,6 +88,7 @@ pub struct DiskStorage {
     batch_received: HashMap<String, u64>,
     rejections: HashMap<String, Rejection>,
     files: HashMap<String, ActiveFile>,
+    chunk_outputs: HashMap<String, File>,
 }
 
 impl DiskStorage {
@@ -224,6 +225,7 @@ impl DiskStorage {
             batch_received: HashMap::new(),
             rejections: read_json_or(&data_root.join("batch-rejections.json"), HashMap::new())?,
             files: HashMap::new(),
+            chunk_outputs: HashMap::new(),
         };
         if storage.rejections.len() > 4096 {
             return Err(ErrorCode::C6.into());
@@ -790,6 +792,7 @@ impl Storage for DiskStorage {
         Ok(DeclareFileResponse::Upload { offset: 0 })
     }
     fn begin_chunk(&mut self, file_id: &str, offset: u64) -> StorageResult<()> {
+        self.end_chunk(file_id);
         self.finish_rename()?;
         let file = self.files.get(file_id).ok_or(ErrorCode::X1)?;
         if let Some(code) = file.metadata.failure {
@@ -801,10 +804,26 @@ impl Storage for DiskStorage {
         if offset != file.offset {
             return Err(StorageError::Offset(file.offset));
         }
+        if !self.chunk_outputs.contains_key(file_id)
+            && self.chunk_outputs.len() >= MAX_PARALLEL_UPLOADS as usize
+        {
+            return Err(ErrorCode::X1.into());
+        }
+        check_parents(&file.root, &format!(".ciemnia/tmp/{file_id}.part"))?;
+        let output = OpenOptions::new()
+            .append(true)
+            .open(file.part())
+            .map_err(io_error)?;
+        self.chunk_outputs.insert(file_id.into(), output);
         Ok(())
     }
+    fn end_chunk(&mut self, file_id: &str) {
+        self.chunk_outputs.remove(file_id);
+    }
     fn write_chunk(&mut self, file_id: &str, bytes: &[u8]) -> StorageResult<u64> {
-        self.finish_rename()?;
+        if !self.chunk_outputs.contains_key(file_id) {
+            self.finish_rename()?;
+        }
         let file = self.files.get_mut(file_id).ok_or(ErrorCode::X1)?;
         if let Some(code) = file.metadata.failure {
             return Err(code.into());
@@ -815,18 +834,31 @@ impl Storage for DiskStorage {
         if bytes.len() as u64 > file.metadata.request.size.saturating_sub(file.offset) {
             return Err(ErrorCode::F4.into());
         }
-        check_parents(&file.root, &format!(".ciemnia/tmp/{}.part", file_id))?;
-        let mut output = OpenOptions::new()
-            .append(true)
-            .open(file.part())
-            .map_err(io_error)?;
+        let mut uncached = if self.chunk_outputs.contains_key(file_id) {
+            None
+        } else {
+            check_parents(&file.root, &format!(".ciemnia/tmp/{file_id}.part"))?;
+            Some(
+                OpenOptions::new()
+                    .append(true)
+                    .open(file.part())
+                    .map_err(io_error)?,
+            )
+        };
         if let Err(code) = file.signature.push(bytes) {
             file.metadata.failure = Some(code);
             file.save(self.disk.as_ref())?;
-            drop(output);
+            self.chunk_outputs.remove(file_id);
+            drop(uncached);
             remove_if_exists(&file.part())?;
             return Err(code.into());
         }
+        // A request keeps the validated handle, so TLS frames do not reopen paths.
+        let output = self
+            .chunk_outputs
+            .get_mut(file_id)
+            .or(uncached.as_mut())
+            .expect("opened output");
         if let Err(error) = output.write_all(bytes) {
             output.set_len(file.offset).map_err(io_error)?;
             file.signature = FileGuard::new(
@@ -850,6 +882,7 @@ impl Storage for DiskStorage {
         Ok(file.offset)
     }
     fn commit_file(&mut self, file_id: &str) -> StorageResult<CommitFileResponse> {
+        self.end_chunk(file_id);
         self.finish_rename()?;
         if let Some(entry) = self
             .journal
@@ -884,6 +917,7 @@ impl Storage for DiskStorage {
         result.map(|receipt| CommitFileResponse { receipt })
     }
     fn cancel_file(&mut self, file_id: &str) -> StorageResult<()> {
+        self.end_chunk(file_id);
         self.finish_rename()?;
         if let Some(file) = self.files.get(file_id)
             && let Some(code) = file.metadata.failure.or(file.metadata.last_error)

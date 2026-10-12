@@ -30,6 +30,83 @@ fn open(store: &mut DiskStorage, request: &DeclareFileRequest) {
         .unwrap();
 }
 
+#[test]
+fn request_handles_are_bounded_and_released_on_end_cancel_and_bad_signature() {
+    let dir = Directory::new();
+    let mut store = storage(&dir, TestDisk::default());
+    let bytes = media::jpeg_payload(128);
+    let requests: Vec<_> = (1..=4).map(|number| request(number, &bytes)).collect();
+    open(&mut store, &requests[0]);
+    for r in &requests {
+        store.declare_file(r.clone()).unwrap();
+    }
+    store.begin_chunk(&requests[0].file_id, 0).unwrap();
+    store.begin_chunk(&requests[1].file_id, 0).unwrap();
+    assert_eq!(
+        store.begin_chunk(&requests[2].file_id, 0),
+        Err(ErrorCode::X1.into())
+    );
+    store
+        .write_chunk(&requests[0].file_id, &bytes[..64])
+        .unwrap();
+    store.end_chunk(&requests[0].file_id);
+    store.begin_chunk(&requests[2].file_id, 0).unwrap();
+    store.cancel_file(&requests[1].file_id).unwrap();
+    store.begin_chunk(&requests[3].file_id, 0).unwrap();
+    assert_eq!(
+        store.write_chunk(&requests[3].file_id, b"MZ invalid media"),
+        Err(ErrorCode::F3.into())
+    );
+    store.begin_chunk(&requests[0].file_id, 64).unwrap();
+    store
+        .write_chunk(&requests[0].file_id, &bytes[64..])
+        .unwrap();
+    assert_eq!(
+        store.commit_file(&requests[0].file_id).unwrap().receipt.via,
+        ReceiptVia::Upload
+    );
+    store.write_chunk(&requests[2].file_id, &bytes).unwrap();
+    assert_eq!(
+        store.commit_file(&requests[2].file_id).unwrap().receipt.via,
+        ReceiptVia::Dedup
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn ending_a_request_releases_the_native_file_handle_before_the_next_request() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let dir = Directory::new();
+    let mut store = storage(&dir, TestDisk::default());
+    let bytes = media::jpeg_payload(128);
+    let r = request(1, &bytes);
+    open(&mut store, &r);
+    store.declare_file(r.clone()).unwrap();
+    store.begin_chunk(&r.file_id, 0).unwrap();
+    let part = dir.0.join(format!(".ciemnia/tmp/{}.part", r.file_id));
+    assert!(
+        fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(&part)
+            .is_err()
+    );
+    store.write_chunk(&r.file_id, &bytes[..73]).unwrap();
+    store.end_chunk(&r.file_id);
+    drop(
+        fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(&part)
+            .unwrap(),
+    );
+    store.begin_chunk(&r.file_id, 73).unwrap();
+    store.write_chunk(&r.file_id, &bytes[73..]).unwrap();
+    store.end_chunk(&r.file_id);
+    let receipt = store.commit_file(&r.file_id).unwrap().receipt;
+    assert_eq!(fs::read(dir.0.join(receipt.relative_path)).unwrap(), bytes);
+}
+
 fn upload(store: &mut DiskStorage, request: &DeclareFileRequest, bytes: &[u8]) -> Receipt {
     open(store, request);
     match store.declare_file(request.clone()).unwrap() {
