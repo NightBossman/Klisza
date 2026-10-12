@@ -199,10 +199,8 @@ impl Storage for ManagedStorage {
         }
         Ok(offset)
     }
-    fn end_chunk(&mut self, id: &str) {
-        if let Some(disk) = &mut self.disk {
-            disk.end_chunk(id);
-        }
+    fn end_chunk(&mut self, id: &str) -> StorageResult<()> {
+        self.call(|disk| disk.end_chunk(id))
     }
     fn commit_file(&mut self, id: &str) -> StorageResult<CommitFileResponse> {
         let response = self.call(|disk| disk.commit_file(id))?;

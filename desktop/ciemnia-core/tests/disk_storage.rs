@@ -49,7 +49,7 @@ fn request_handles_are_bounded_and_released_on_end_cancel_and_bad_signature() {
     store
         .write_chunk(&requests[0].file_id, &bytes[..64])
         .unwrap();
-    store.end_chunk(&requests[0].file_id);
+    store.end_chunk(&requests[0].file_id).unwrap();
     store.begin_chunk(&requests[2].file_id, 0).unwrap();
     store.cancel_file(&requests[1].file_id).unwrap();
     store.begin_chunk(&requests[3].file_id, 0).unwrap();
@@ -92,7 +92,7 @@ fn ending_a_request_releases_the_native_file_handle_before_the_next_request() {
             .is_err()
     );
     store.write_chunk(&r.file_id, &bytes[..73]).unwrap();
-    store.end_chunk(&r.file_id);
+    store.end_chunk(&r.file_id).unwrap();
     drop(
         fs::OpenOptions::new()
             .read(true)
@@ -102,7 +102,72 @@ fn ending_a_request_releases_the_native_file_handle_before_the_next_request() {
     );
     store.begin_chunk(&r.file_id, 73).unwrap();
     store.write_chunk(&r.file_id, &bytes[73..]).unwrap();
-    store.end_chunk(&r.file_id);
+    store.end_chunk(&r.file_id).unwrap();
+    let receipt = store.commit_file(&r.file_id).unwrap().receipt;
+    assert_eq!(fs::read(dir.0.join(receipt.relative_path)).unwrap(), bytes);
+}
+
+#[cfg(windows)]
+#[test]
+fn failed_buffer_flush_recovers_the_real_prefix_and_hash_after_a_native_lock() {
+    use std::{ffi::c_void, os::windows::io::AsRawHandle};
+    #[repr(C)]
+    #[derive(Default)]
+    struct Overlapped {
+        internal: usize,
+        internal_high: usize,
+        offset: u32,
+        offset_high: u32,
+        event: usize,
+    }
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn LockFileEx(
+            file: *mut c_void,
+            flags: u32,
+            reserved: u32,
+            low: u32,
+            high: u32,
+            overlapped: *mut Overlapped,
+        ) -> i32;
+        fn UnlockFileEx(
+            file: *mut c_void,
+            reserved: u32,
+            low: u32,
+            high: u32,
+            overlapped: *mut Overlapped,
+        ) -> i32;
+    }
+    let dir = Directory::new();
+    let mut store = storage(&dir, TestDisk::default());
+    let bytes = media::jpeg_payload(128 * 1024);
+    let r = request(1, &bytes);
+    open(&mut store, &r);
+    store.declare_file(r.clone()).unwrap();
+    store.begin_chunk(&r.file_id, 0).unwrap();
+    store.write_chunk(&r.file_id, &bytes[..65536]).unwrap();
+    store.write_chunk(&r.file_id, &bytes[65536..65576]).unwrap();
+    let part = dir.0.join(format!(".ciemnia/tmp/{}.part", r.file_id));
+    let lock = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(&part)
+        .unwrap();
+    let mut overlapped = Overlapped::default();
+    assert_ne!(
+        unsafe { LockFileEx(lock.as_raw_handle(), 3, 0, u32::MAX, 0, &mut overlapped) },
+        0
+    );
+    assert!(store.end_chunk(&r.file_id).is_err());
+    assert!(store.begin_chunk(&r.file_id, 65536).is_err());
+    assert_ne!(
+        unsafe { UnlockFileEx(lock.as_raw_handle(), 0, u32::MAX, 0, &mut overlapped) },
+        0
+    );
+    drop(lock);
+    store.begin_chunk(&r.file_id, 65536).unwrap();
+    store.write_chunk(&r.file_id, &bytes[65536..]).unwrap();
+    store.end_chunk(&r.file_id).unwrap();
     let receipt = store.commit_file(&r.file_id).unwrap().receipt;
     assert_eq!(fs::read(dir.0.join(receipt.relative_path)).unwrap(), bytes);
 }

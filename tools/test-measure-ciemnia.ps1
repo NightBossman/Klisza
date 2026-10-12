@@ -35,4 +35,17 @@ try {
     if (-not $child.HasExited) { $child.Kill() }
     $child.Dispose()
 }
+$info.Arguments = '-NoProfile -NonInteractive -Command "$timer = [Diagnostics.Stopwatch]::StartNew(); while ($timer.Elapsed.TotalSeconds -lt 4) { for ($n = 1; $n -lt 1000; $n++) { [Math]::Sqrt($n) | Out-Null } }"'
+$busy = [Diagnostics.Process]::Start($info)
+try {
+    $result = & $measure -ProcessId $busy.Id -DurationSeconds 1 -SampleIntervalMilliseconds 100 -Mode Transfer -AsObject
+    $expected = $result.CpuSeconds / $result.DurationSeconds * 100
+    if ($result.CpuSeconds -le 0 -or [Math]::Abs($result.CpuPercentOneCore - $expected) -gt 0.00000001) {
+        throw 'CPU utilization lost fractional precision or did not measure real CPU work.'
+    }
+    $checks++
+} finally {
+    if (-not $busy.HasExited) { $busy.Kill() }
+    $busy.Dispose()
+}
 Write-Output "Resource measurement: $checks checks passed."

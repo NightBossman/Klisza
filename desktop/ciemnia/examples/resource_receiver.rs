@@ -84,6 +84,40 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     data.config_store.save(&config)?;
     mark_welcome_sent(&paths.data_root)?;
     drop(data);
+    if std::env::args().nth(3).as_deref() == Some("100000") {
+        use ciemnia_core::protocol::*;
+        use std::io::{BufWriter, Write};
+        let mut journal = BufWriter::new(fs::File::create_new(
+            paths.data_root.join("receipts.jsonl"),
+        )?);
+        for number in 0..100_000u64 {
+            let hash = format!("{number:064x}");
+            let request = DeclareFileRequest {
+                file_id: format!("00000000-0000-4000-8000-{number:012}"),
+                batch_id: "10000000-0000-4000-8000-000000000000".into(),
+                album: Album {
+                    album_id: "20000000-0000-4000-8000-000000000000".into(),
+                    name: "History".into(),
+                },
+                file_name: "demo.jpg".into(),
+                mime_type: "image/jpeg".into(),
+                sha256: hash.clone(),
+                size: 128,
+                mtime_ms: 0,
+                taken_local_date: "2026-10-12".into(),
+            };
+            let entry = serde_json::json!({
+                "fileId": request.file_id, "sha256": hash, "relativePath": "History/demo.jpg",
+                "receivedAt": "2026-10-12T00:00:00.000Z", "via": ReceiptVia::Upload,
+                "size": 128, "albumId": request.album.album_id,
+                "saveRoot": config.save_root, "request": request,
+            });
+            serde_json::to_writer(&mut journal, &entry)?;
+            journal.write_all(b"\n")?;
+        }
+        journal.flush()?;
+        journal.get_ref().sync_all()?;
+    }
     let name = format!("Ciemnia.ResourceProbe.{}", std::process::id());
     let _instance =
         NamedMutex::acquire(&format!("Local\\{name}"), 0)?.ok_or("Probe already running")?;

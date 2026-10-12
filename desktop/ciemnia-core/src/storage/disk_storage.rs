@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
     fs::{self, File, OpenOptions},
-    io::{Read, Write},
+    io::{BufWriter, Read, Write},
     path::{Path, PathBuf},
     sync::Arc,
     time::{Duration, SystemTime},
@@ -51,6 +51,7 @@ struct ActiveFile {
     hash: Context,
     signature: SignatureGuard,
     offset: u64,
+    needs_reload: bool,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -71,6 +72,29 @@ impl ActiveFile {
     fn save(&self, disk: &dyn DiskOps) -> StorageResult<()> {
         atomic_json(disk, &self.sidecar(), &self.metadata)
     }
+    fn reload_prefix(&mut self) -> StorageResult<()> {
+        self.needs_reload = true;
+        self.hash = Context::new(&SHA256);
+        self.signature = FileGuard::new(
+            &self.metadata.request.file_name,
+            &self.metadata.request.mime_type,
+        )?
+        .signature_guard();
+        self.offset = 0;
+        let mut input = File::open(self.part()).map_err(io_error)?;
+        let mut buffer = [0; 64 * 1024];
+        loop {
+            let count = input.read(&mut buffer).map_err(io_error)?;
+            if count == 0 {
+                break;
+            }
+            self.signature.push(&buffer[..count])?;
+            self.hash.update(&buffer[..count]);
+            self.offset += count as u64;
+        }
+        self.needs_reload = false;
+        Ok(())
+    }
 }
 
 pub struct DiskStorage {
@@ -88,7 +112,7 @@ pub struct DiskStorage {
     batch_received: HashMap<String, u64>,
     rejections: HashMap<String, Rejection>,
     files: HashMap<String, ActiveFile>,
-    chunk_outputs: HashMap<String, File>,
+    chunk_outputs: HashMap<String, BufWriter<File>>,
 }
 
 impl DiskStorage {
@@ -337,6 +361,7 @@ impl DiskStorage {
                     metadata,
                     hash: Context::new(&SHA256),
                     offset: 0,
+                    needs_reload: false,
                 };
                 if part.exists() {
                     let mut input = File::open(&part).map_err(io_error)?;
@@ -411,6 +436,9 @@ impl DiskStorage {
     }
 
     fn finalize(&mut self, file: &mut ActiveFile) -> StorageResult<Receipt> {
+        if file.needs_reload {
+            file.reload_prefix()?;
+        }
         let request = &file.metadata.request;
         if let Some(code) = file.metadata.failure {
             return Err(code.into());
@@ -711,6 +739,11 @@ impl Storage for DiskStorage {
                 receipt: self.commit_file(&request.file_id)?.receipt,
             });
         }
+        if let Some(file) = self.files.get_mut(&request.file_id)
+            && file.needs_reload
+        {
+            file.reload_prefix()?;
+        }
         if let Some(file) = self.files.get(&request.file_id) {
             if file.metadata.request != request {
                 return Err(ErrorCode::X1.into());
@@ -755,6 +788,7 @@ impl Storage for DiskStorage {
             },
             hash: Context::new(&SHA256),
             offset: 0,
+            needs_reload: false,
         };
         match self.try_existing(&mut file) {
             Ok(Some(receipt)) => {
@@ -792,9 +826,12 @@ impl Storage for DiskStorage {
         Ok(DeclareFileResponse::Upload { offset: 0 })
     }
     fn begin_chunk(&mut self, file_id: &str, offset: u64) -> StorageResult<()> {
-        self.end_chunk(file_id);
+        self.end_chunk(file_id)?;
         self.finish_rename()?;
-        let file = self.files.get(file_id).ok_or(ErrorCode::X1)?;
+        let file = self.files.get_mut(file_id).ok_or(ErrorCode::X1)?;
+        if file.needs_reload {
+            file.reload_prefix()?;
+        }
         if let Some(code) = file.metadata.failure {
             return Err(code.into());
         }
@@ -814,17 +851,31 @@ impl Storage for DiskStorage {
             .append(true)
             .open(file.part())
             .map_err(io_error)?;
-        self.chunk_outputs.insert(file_id.into(), output);
+        self.chunk_outputs
+            .insert(file_id.into(), BufWriter::with_capacity(64 * 1024, output));
         Ok(())
     }
-    fn end_chunk(&mut self, file_id: &str) {
-        self.chunk_outputs.remove(file_id);
+    fn end_chunk(&mut self, file_id: &str) -> StorageResult<()> {
+        if let Some(mut output) = self.chunk_outputs.remove(file_id) {
+            let result = output.flush();
+            drop(output.into_parts());
+            if let Err(error) = result {
+                if let Some(file) = self.files.get_mut(file_id) {
+                    file.reload_prefix()?;
+                }
+                return Err(io_error(error));
+            }
+        }
+        Ok(())
     }
     fn write_chunk(&mut self, file_id: &str, bytes: &[u8]) -> StorageResult<u64> {
         if !self.chunk_outputs.contains_key(file_id) {
             self.finish_rename()?;
         }
         let file = self.files.get_mut(file_id).ok_or(ErrorCode::X1)?;
+        if file.needs_reload {
+            file.reload_prefix()?;
+        }
         if let Some(code) = file.metadata.failure {
             return Err(code.into());
         }
@@ -854,27 +905,23 @@ impl Storage for DiskStorage {
             return Err(code.into());
         }
         // A request keeps the validated handle, so TLS frames do not reopen paths.
-        let output = self
-            .chunk_outputs
-            .get_mut(file_id)
-            .or(uncached.as_mut())
-            .expect("opened output");
-        if let Err(error) = output.write_all(bytes) {
-            output.set_len(file.offset).map_err(io_error)?;
-            file.signature = FileGuard::new(
-                &file.metadata.request.file_name,
-                &file.metadata.request.mime_type,
-            )?
-            .signature_guard();
-            let mut input = File::open(file.part()).map_err(io_error)?;
-            let mut buffer = [0; 64 * 1024];
-            loop {
-                let length = input.read(&mut buffer).map_err(io_error)?;
-                if length == 0 {
-                    break;
+        let result = if let Some(output) = self.chunk_outputs.get_mut(file_id) {
+            output.write_all(bytes).and_then(|()| {
+                if file.offset < 64 * 1024 {
+                    output.flush()
+                } else {
+                    Ok(())
                 }
-                file.signature.push(&buffer[..length])?;
+            })
+        } else {
+            uncached.as_mut().expect("opened output").write_all(bytes)
+        };
+        if let Err(error) = result {
+            if let Some(output) = self.chunk_outputs.remove(file_id) {
+                drop(output.into_parts());
             }
+            drop(uncached);
+            file.reload_prefix()?;
             return Err(io_error(error));
         }
         file.hash.update(bytes);
@@ -882,7 +929,7 @@ impl Storage for DiskStorage {
         Ok(file.offset)
     }
     fn commit_file(&mut self, file_id: &str) -> StorageResult<CommitFileResponse> {
-        self.end_chunk(file_id);
+        self.end_chunk(file_id)?;
         self.finish_rename()?;
         if let Some(entry) = self
             .journal
@@ -917,7 +964,7 @@ impl Storage for DiskStorage {
         result.map(|receipt| CommitFileResponse { receipt })
     }
     fn cancel_file(&mut self, file_id: &str) -> StorageResult<()> {
-        self.end_chunk(file_id);
+        let _ = self.end_chunk(file_id);
         self.finish_rename()?;
         if let Some(file) = self.files.get(file_id)
             && let Some(code) = file.metadata.failure.or(file.metadata.last_error)

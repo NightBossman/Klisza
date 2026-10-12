@@ -41,7 +41,7 @@ fn used_bytes(path: &std::path::Path) -> std::io::Result<u64> {
             .extension()
             .is_none_or(|extension| extension != "json")
         {
-            used += entry.metadata()?.len();
+            used += fs::File::open(entry.path())?.metadata()?.len();
         }
     }
     Ok(used)

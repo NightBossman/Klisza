@@ -32,7 +32,9 @@ pub trait Storage: Send {
     fn finish_batch(&mut self, batch_id: &str) -> StorageResult<FinishBatchResponse>;
     fn declare_file(&mut self, request: DeclareFileRequest) -> StorageResult<DeclareFileResponse>;
     fn begin_chunk(&mut self, file_id: &str, offset: u64) -> StorageResult<()>;
-    fn end_chunk(&mut self, _: &str) {}
+    fn end_chunk(&mut self, _: &str) -> StorageResult<()> {
+        Ok(())
+    }
     fn write_chunk(&mut self, file_id: &str, bytes: &[u8]) -> StorageResult<u64>;
     fn commit_file(&mut self, file_id: &str) -> StorageResult<CommitFileResponse>;
     fn cancel_file(&mut self, file_id: &str) -> StorageResult<()>;

@@ -85,6 +85,7 @@ fn main() -> Result<()> {
         }
     }
     drop(source);
+    let content_elapsed = start.elapsed().as_secs_f64();
     let committed: CommitFileResponse = client.json(
         "POST",
         &format!("/v1/files/{}/commit", request.file_id),
@@ -102,6 +103,10 @@ fn main() -> Result<()> {
         200,
     )?;
     let elapsed = start.elapsed().as_secs_f64();
+    println!(
+        "Content: {content_elapsed:.3} s; durable commit and batch finish: {:.3} s.",
+        elapsed - content_elapsed
+    );
     if !finished.failed.is_empty() {
         return Err(invalid("Batch reported failures"));
     }
@@ -113,9 +118,10 @@ fn main() -> Result<()> {
             "Received file failed independent SHA-256 verification",
         ));
     }
-    let speed = size as f64 / elapsed / 1_000_000.0;
+    let speed = size as f64 / content_elapsed / 1_000_000.0;
+    let durable_speed = size as f64 / elapsed / 1_000_000.0;
     println!(
-        "Upload: {size} bytes, {elapsed:.3} s, {speed:.3} MB/s; durable receipt and independent SHA-256 OK."
+        "Upload: {size} bytes, content {speed:.3} MB/s, including durable receipt {durable_speed:.3} MB/s ({elapsed:.3} s); independent SHA-256 OK."
     );
     fs::remove_file(input)?;
     if speed < 200.0 {

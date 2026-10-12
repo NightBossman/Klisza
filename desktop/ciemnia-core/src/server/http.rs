@@ -573,7 +573,7 @@ struct UploadGuard {
 impl Drop for UploadGuard {
     fn drop(&mut self) {
         let mut state = self.state.borrow_mut();
-        state.storage.end_chunk(&self.file_id);
+        let _ = state.storage.end_chunk(&self.file_id);
         state.uploads.remove(&self.file_id);
         if state.uploads.is_empty() {
             state.events.emit(ServerEvent::TransferIdle);
@@ -657,5 +657,6 @@ async fn upload(
         }
     }
     authorized(&state, generation)?;
+    state.borrow_mut().storage.end_chunk(file_id)?;
     Ok(json(200, &OffsetResponse { offset }))
 }

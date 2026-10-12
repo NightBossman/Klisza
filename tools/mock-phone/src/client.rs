@@ -92,6 +92,7 @@ impl Client {
                 .with_no_client_auth();
         config.alpn_protocols = vec![b"http/1.1".to_vec()];
         let socket = TcpStream::connect_timeout(&address.into(), Duration::from_secs(3))?;
+        socket.set_nodelay(true)?;
         socket.set_read_timeout(Some(Duration::from_secs(30)))?;
         socket.set_write_timeout(Some(Duration::from_secs(30)))?;
         let connection = ClientConnection::new(
@@ -154,10 +155,10 @@ impl Client {
         } else {
             String::new()
         };
-        write!(
-            self.stream,
+        let headers = format!(
             "{method} {path} HTTP/1.1\r\nHost: ciemnia.local\r\nCiemnia-Protocol: {PROTOCOL_VERSION}\r\n{auth}Content-Type: {content_type}\r\nContent-Length: {length}\r\n\r\n"
-        )?;
+        );
+        self.stream.write_all(headers.as_bytes())?;
         Ok(())
     }
 

@@ -28,7 +28,7 @@ try {
         Start-Sleep -Milliseconds ([int][Math]::Min($SampleIntervalMilliseconds, [Math]::Ceiling($remaining)))
     } while ($true)
     $elapsed = $clock.Elapsed.TotalSeconds
-    $cpu = [Math]::Max(0, ($cpuEnd - $cpuStart) / $elapsed * 100)
+    $cpu = [Math]::Max([double]0, [double](($cpuEnd - $cpuStart) / $elapsed * 100))
     $memoryLimit = if ($Mode -eq 'Idle') { 15000000 } else { 50000000 }
     $memory = if ($Mode -eq 'Idle') { $maximumWorkingSet } else { $peakWorkingSet }
     $passed = $memory -le $memoryLimit -and ($Mode -ne 'Idle' -or ($elapsed -ge 600 -and $cpu -lt 0.1))
