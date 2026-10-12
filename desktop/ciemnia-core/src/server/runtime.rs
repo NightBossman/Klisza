@@ -507,7 +507,14 @@ async fn serve_connection(state: Shared, stream: tokio::net::TcpStream, generati
                 .max_buf_size(32 * 1024)
                 .timer(TokioTimer::new())
                 .header_read_timeout(Duration::from_secs(30));
+            #[cfg(feature = "resource-profile")]
+            let stream = crate::resource_profile::Tls(stream);
             let connection = builder.serve_connection(TokioIo::new(stream), service);
+            #[cfg(feature = "resource-profile")]
+            let connection = crate::resource_profile::polled(
+                crate::resource_profile::Metric::ConnectionPoll,
+                connection,
+            );
             #[cfg(feature = "test-faults")]
             tokio::select! { _ = connection => {}, _ = disconnect.notified() => {} }
             #[cfg(not(feature = "test-faults"))]

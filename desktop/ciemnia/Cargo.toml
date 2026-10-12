@@ -5,6 +5,9 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[features]
+resource-profile = ["ciemnia-core/resource-profile"]
+
 [target.'cfg(windows)'.dependencies]
 ciemnia-core.workspace = true
 qrcodegen = "=1.8.0"

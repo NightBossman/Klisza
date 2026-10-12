@@ -216,10 +216,13 @@ impl Storage for ManagedStorage {
         Ok(())
     }
     fn write_chunk(&mut self, id: &str, bytes: &[u8]) -> StorageResult<u64> {
-        let offset = self.call(|disk| disk.write_chunk(id, bytes))?;
-        if let Some(batch) = self.files.get(id).cloned() {
-            self.progress(&batch, bytes.len() as u64);
-        }
+        let offset =
+            ciemnia_core::resource_time!(DiskWrite, self.call(|disk| disk.write_chunk(id, bytes)))?;
+        ciemnia_core::resource_time!(Progress, {
+            if let Some(batch) = self.files.get(id).cloned() {
+                self.progress(&batch, bytes.len() as u64);
+            }
+        });
         Ok(offset)
     }
     fn end_chunk(&mut self, id: &str) -> StorageResult<()> {

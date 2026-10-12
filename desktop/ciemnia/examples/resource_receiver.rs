@@ -138,6 +138,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     fs::write(root.join("phone.json"), serde_json::to_vec(&state)?)?;
     fs::write(root.join("ready"), std::process::id().to_string())?;
     runtime.run()?;
+    #[cfg(feature = "resource-profile")]
+    fs::write(
+        root.join("profile.json"),
+        serde_json::to_vec_pretty(&ciemnia_core::resource_profile::report())?,
+    )?;
     Ok(())
 }
 

@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.2.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
-Bieżący etap: R9 · część 2/2 — poprawka wdrożona, szybkość niezaliczona
+Bieżący etap: R9 · część 2/2 — diagnostyka pełnej ścieżki według D-183
 
 ## Kategorie
 A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,11 +20,11 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R9 według D-183: następna sesja mierzy pełną ścieżkę release (jeden transfer bazowy i jeden z licznikami), wskazuje dominujący koszt i jedną poprawkę; kolejna ją wdraża i sprawdza w trzech próbach. Po sukcesie końcowe zasoby/wydanie 0.3.0; po niepowodzeniu konkretny zakres większej przebudowy lub zmiany wymagania do decyzji właściciela. Każda sesja ≤40 minut.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- D-182 wdrożona i sprawdzona w 0deccc3: trzy bufory 1 MiB, kolejka jednej porcji, pierwszy flush 64 KiB, końcowy SHA-256 i odzyskiwanie prefiksu zachowane.
-- Jedyna seria części 2/2: 159,973 / 169,808 / 155,000 MB/s; trwały odbiór 112,349 / 121,363 / 111,438 MB/s, wszystkie długości i SHA-256 zgodne; próg niezaliczony.
-- Transfer 90,005 s: WS maks. 20,353 MB, szczyt 20,365 MB; 343 testy Rust, 0 pominiętych, release/fmt/clippy/guard/generatory/PE przeszły; CI 0deccc3 zielone.
-- Raport i warunki w docs/TESTY-ZASOBOW.md; surowe wyniki local/r9-buffer-reuse-native/, skrypt local/r9-verify.ps1. Sonda zamknięta, pliki demonstracyjne usunięte po weryfikacji.
-- Następny krok D-183: liczniki tylko sondy rozdzielają TLS/HTTP, magazyn/sygnaturę/postęp, kopiowanie, czekanie na kolejki, zapis/SHA-256 i granice PUT; porównanie z bazą określa narzut. Wynik ma wskazać jedną poprawkę, nie ponawiać D-182. Próg 200 MB/s oznacza ≤5,369 s dla 1 GiB.
+- D-182 wdrożona w 0deccc3; jej trzy próby nie zaliczyły 200 MB/s. R9/R pozostają otwarte, wersja 0.2.0.
+- Przygotowano liczniki resource-profile (D-184), kompilowane wyłącznie w osobnej sondzie; zwykła sonda release jest bazą.
+- Do wykonania w tej sesji D-183: dokładnie jeden UPLOAD bazowy i jeden z licznikami, niezależna długość/SHA-256 oraz raport dominującego kosztu i jednej następnej poprawki.
+- Sondy i skrypt pod local/r9-profile-tools/ oraz local/r9-profile.ps1; planowane dane local/r9-path-baseline/ i local/r9-path-profile/. Nie ponawiać prób, jeśli katalog już istnieje.
+- Potem pełna regresja, dokumentacja, commit/push w limicie 40 minut. Wdrożenie wybranej poprawki należy do następnej sesji.
 
 ## Zadania właściciela (najwyżej 5)
 - Odbierz cykl życia: instalację, autostart, aktualizację, Zakończ/wylogowanie, oba warianty --uninstall, --version i otwieranie logs; lista w docs/TESTY-CYKLU-ZYCIA.md. Nowszy EXE do odbioru aktualizacji przyniesie 0.3.0 po R9.

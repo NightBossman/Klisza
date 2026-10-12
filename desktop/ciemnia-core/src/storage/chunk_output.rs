@@ -34,14 +34,18 @@ impl ChunkOutput {
                 let mut output = BufWriter::with_capacity(64 * 1024, file);
                 let mut hash = hash;
                 let result = (|| {
-                    for mut frame in receiver {
-                        let written = output.write_all(&frame.bytes).and_then(|()| {
-                            if frame.flushed.is_some() {
-                                output.flush()
-                            } else {
-                                Ok(())
-                            }
-                        });
+                    while let Ok(mut frame) = crate::resource_time!(WorkerReceive, receiver.recv())
+                    {
+                        let written = crate::resource_time!(
+                            WorkerWrite,
+                            output.write_all(&frame.bytes).and_then(|()| {
+                                if frame.flushed.is_some() {
+                                    output.flush()
+                                } else {
+                                    Ok(())
+                                }
+                            })
+                        );
                         if let Some(acknowledgement) = frame.flushed {
                             let acknowledged = written
                                 .as_ref()
@@ -50,12 +54,12 @@ impl ChunkOutput {
                             let _ = acknowledgement.send(acknowledged);
                         }
                         written?;
-                        hash.update(&frame.bytes);
+                        crate::resource_time!(WorkerHash, hash.update(&frame.bytes));
                         frame.bytes.clear();
                         // Three buffers leave room to return every frame during shutdown.
-                        let _ = recycle.send(frame.bytes);
+                        let _ = crate::resource_time!(WorkerRecycle, recycle.send(frame.bytes));
                     }
-                    output.flush()?;
+                    crate::resource_time!(WorkerFlush, output.flush())?;
                     Ok(hash)
                 })();
                 // Failed writes must discard unwritten bytes before prefix recovery.
@@ -78,14 +82,18 @@ impl ChunkOutput {
             (None, None)
         };
         let bytes = std::mem::take(&mut self.pending);
-        self.sender
-            .as_ref()
-            .ok_or_else(closed)?
-            .send(Frame { bytes, flushed })
-            .map_err(|_| closed())?;
-        self.pending = self.recycled.recv().map_err(|_| closed())?;
+        crate::resource_time!(
+            QueueSend,
+            self.sender
+                .as_ref()
+                .ok_or_else(closed)?
+                .send(Frame { bytes, flushed })
+                .map_err(|_| closed())
+        )?;
+        self.pending =
+            crate::resource_time!(RecycleWait, self.recycled.recv()).map_err(|_| closed())?;
         if let Some(acknowledgement) = acknowledgement {
-            acknowledgement.recv().map_err(|_| closed())??;
+            crate::resource_time!(FlushWait, acknowledgement.recv()).map_err(|_| closed())??;
         }
         Ok(())
     }
@@ -96,14 +104,14 @@ impl ChunkOutput {
                 self.send(true)?;
             }
             for frame in bytes.chunks(64 * 1024) {
-                self.pending.extend_from_slice(frame);
+                crate::resource_time!(Copy, self.pending.extend_from_slice(frame));
                 self.send(true)?;
             }
             return Ok(());
         }
         while !bytes.is_empty() {
             let count = (FRAME_BYTES - self.pending.len()).min(bytes.len());
-            self.pending.extend_from_slice(&bytes[..count]);
+            crate::resource_time!(Copy, self.pending.extend_from_slice(&bytes[..count]));
             bytes = &bytes[count..];
             if self.pending.len() == FRAME_BYTES {
                 self.send(false)?;
@@ -117,11 +125,14 @@ impl ChunkOutput {
             let _ = self.send(false);
         }
         self.sender.take();
-        self.worker
-            .take()
-            .ok_or_else(closed)?
-            .join()
-            .map_err(|_| closed())?
+        crate::resource_time!(
+            Join,
+            self.worker
+                .take()
+                .ok_or_else(closed)?
+                .join()
+                .map_err(|_| closed())
+        )?
     }
 
     pub fn failure(mut self, cause: io::Error) -> io::Error {

@@ -901,7 +901,7 @@ impl Storage for DiskStorage {
                     .map_err(io_error)?,
             )
         };
-        if let Err(code) = file.signature.push(bytes) {
+        if let Err(code) = crate::resource_time!(Signature, file.signature.push(bytes)) {
             file.metadata.failure = Some(code);
             file.save(self.disk.as_ref())?;
             self.chunk_outputs.remove(file_id);

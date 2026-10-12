@@ -591,16 +591,19 @@ async fn upload(
 ) -> Result<Reply> {
     content_type(&request, FILE_CONTENT_TYPE)?;
     length_limit(&request, CHUNK_MAX_BYTES)?;
+    #[cfg(feature = "resource-profile")]
+    let mut profile = crate::resource_profile::Put::default();
     let conflicting_offset = {
         let mut state = state.borrow_mut();
         if state.uploads.len() >= MAX_PARALLEL_UPLOADS as usize || state.uploads.contains(file_id) {
             return Err(ErrorCode::X1.into());
         }
-        let conflicting_offset = match state.storage.begin_chunk(file_id, offset) {
-            Ok(()) => None,
-            Err(StorageError::Offset(actual)) => Some(actual),
-            Err(error) => return Err(error),
-        };
+        let conflicting_offset =
+            match crate::resource_time!(BeginPut, state.storage.begin_chunk(file_id, offset)) {
+                Ok(()) => None,
+                Err(StorageError::Offset(actual)) => Some(actual),
+                Err(error) => return Err(error),
+            };
         state.uploads.insert(file_id.into());
         conflicting_offset
     };
@@ -628,7 +631,20 @@ async fn upload(
         disconnect.notify_one();
         return std::future::pending().await;
     }
-    while let Some(data) = next_authorized_data(&state, generation, &mut body).await? {
+    loop {
+        #[cfg(feature = "resource-profile")]
+        let started = std::time::Instant::now();
+        let data = next_authorized_data(&state, generation, &mut body).await;
+        #[cfg(feature = "resource-profile")]
+        crate::resource_profile::record(
+            crate::resource_profile::Metric::BodyAwait,
+            started.elapsed(),
+        );
+        let Some(data) = data? else {
+            break;
+        };
+        #[cfg(feature = "resource-profile")]
+        profile.bytes(data.len());
         authorized(&state, generation)?;
         bytes += data.len() as u64;
         if bytes > CHUNK_MAX_BYTES {
@@ -649,7 +665,10 @@ async fn upload(
                 None => (data, false),
             }
         };
-        offset = state.borrow_mut().storage.write_chunk(file_id, &data)?;
+        offset = crate::resource_time!(
+            StorageWrite,
+            state.borrow_mut().storage.write_chunk(file_id, &data)
+        )?;
         #[cfg(feature = "test-faults")]
         if drop_connection {
             disconnect.notify_one();
@@ -657,6 +676,6 @@ async fn upload(
         }
     }
     authorized(&state, generation)?;
-    state.borrow_mut().storage.end_chunk(file_id)?;
+    crate::resource_time!(EndPut, state.borrow_mut().storage.end_chunk(file_id))?;
     Ok(json(200, &OffsetResponse { offset }))
 }
