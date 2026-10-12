@@ -217,6 +217,8 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 
   Wynik (2026-10-12): W części 2/2 wdrożono wyłącznie obieg trzech buforów 1 MiB z D-182; trzy testy ChunkOutput, 25 testów DiskStorage i pełne 343 testy Rust bez pominięć przeszły, podobnie release, fmt/clippy, repo-guard, generatory, PE i CI commita 0deccc3. Jedyna seria świeżych UPLOAD 1 GiB osiągnęła 159,973 / 169,808 / 155,000 MB/s, trwały odbiór 112,349 / 121,363 / 111,438 MB/s; długości i niezależne SHA-256 zgodne, pamięć transferu maksymalnie 20,365 MB, EXE 2775552 bajty (docs/TESTY-ZASOBOW.md). Szybkość nadal niezaliczona; bez kolejnej optymalizacji zakończono sesję z przekazaniem, część 2/2 i R9 pozostają otwarte, końcowy spoczynek oraz zamknięcie R/wydanie 0.3.0 czekają na spełnienie progu.
 
+  Wynik (2026-10-12): Kontynuacja diagnostyczna D-183 ukończona: dokładnie jeden UPLOAD bazowy 146,763 MB/s i jeden z licznikami 146,477 MB/s, trwały odbiór 96,514 / 105,212 MB/s; oba 1 GiB i niezależne SHA-256 zgodne. Potwierdzono blokowanie przez zapis/kolejki pracownika, dwa zatrzymania zapisu po około 0,85 s stanowią 66,3% czasu zapisu; następna jedyna poprawka to wywołania zapisu po ≤64 KiB z zachowaniem buforów/SHA-256 1 MiB (D-184/D-185; raport docs/TESTY-ZASOBOW.md). Release, 343 testy Rust bez pominięć, dodatkowe trzy testy instrumentowanego ChunkOutput, fmt/clippy, repo-guard, generatory i kontrole PE/ikon przeszły; EXE 2775552 bajty, R9/R i wydanie 0.3.0 nadal otwarte.
+
 **Lista kontrolna właściciela (R):**
 - [ ] Uruchomienie `ciemnia.exe` z folderu Pobrane: ikona w zasobniku i powiadomienie powitalne.
 - [ ] Okno zapory Windows: zezwól w sieciach prywatnych.

@@ -135,3 +135,87 @@ Pomiar pamięci obejmujący serię: 90,005 s, 814 próbek co około 100 ms, maks
 **Szybkość nadal niezaliczona.** Obieg usuwa ponawiane alokacje w ramach PUT, ale ta seria nie potwierdziła osiągnięcia wymaganego tempa. Różne warunki obciążenia nie pozwalają wyliczyć jego wpływu na podstawie porównania z częścią 1/2; dokładna przyczyna pozostaje nierozstrzygnięta. Zgodnie z D-181/D-182 nie wykonano kolejnej optymalizacji, ponownej serii ani `diagnose`. Nie uruchomiono końcowego pomiaru spoczynku 600 s i nie zamknięto R ani wydania 0.3.0. Poprawka i jej weryfikacja są zapisane; część 2/2 oraz etap R9 pozostają otwarte z przekazaniem do następnej sesji.
 
 Walidacja końcowa: release Ciemni i sond, 343 testy Rust bez pominięć, fmt/clippy workspace, repo-guard, oba generatory w trybie `--check`, dziewięć kontroli PE/architektury, wszystkie 67 ramek ikon i limit rozmiaru przeszły. EXE ma 2 775 552 bajty. Pierwsza pełna regresja pod ograniczeniami narzędzia nie miała uprawnień do natywnych testów rejestru; uruchomienie poza tymi ograniczeniami przeszło w całości, bez zmian w testach. Log pozostaje w `local/r9-buffer-reuse-native/workspace-tests.log`. [CI commita z poprawką](https://github.com/NightBossman/Klisza/actions/runs/38228789068) zakończyło się powodzeniem.
+
+## R9 · kontynuacja D-183 — pełna ścieżka (2026-10-12)
+
+Wykonano dokładnie jeden świeży UPLOAD bazowy i jeden z licznikami, bez ponawiania prób i bez wdrażania poprawki produkcyjnej. Bazową sondę release zachowano ze stanu `ca9488a`; sondę z licznikami zbudowano ze stanu `407c43e`, przez niedomyślną funkcję Cargo `resource-profile` (D-184). Obie korzystają z tej samej implementacji trzech buforów, ustawień release, Runtime, WindowsDisk, TLS 1.3, historii 100 000 odbiorów i metody D-171/D-179/D-180. Nie zmieniono rozmiaru PUT, kryptografii, trwałości ani protokołu. Podczas prób nie uruchamiano buildów/testów ani nie zatrzymywano aplikacji właściciela.
+
+### Warunki i wynik dwóch prób
+
+System widział 17,103 GB RAM oraz ten sam wolumin NTFS 499,499 GB. Stan nośników SSD/HDD: Healthy/OK. Migawki CIM bezpośrednio przed klientami, czas lokalny CEST:
+
+| Próba | Czas | CPU wszystkich rdzeni | Wolny RAM | Wolne miejsce | Kolejka dysku | Odczyt / zapis dysku | Pages Input/sec |
+|---|---|---|---|---|---|---|---|
+| Bazowa | 11:50:32 | 38% | 5,651 GB | 22,535 GB | 0 | 0 / 0 MB/s | 0 |
+| Z licznikami | 11:50:57 | 22% | 5,411 GB | 22,460 GB | 0 | 0 / 0 MB/s | 3 |
+
+To chwilowe odczyty, nie profil całego transferu. Po bazie CPU wynosiło 50% i Pages Input/sec 30, po licznikach 32% i 0. Bez ETW nie przypisujemy zatrzymań aplikacji, sterownikowi, pamięci podręcznej ani fizycznemu SSD.
+
+| Próba | Otwarcie/deklaracja i bufor | Strumień | Commit/finish | Cała operacja | Strumień MB/s | Trwały odbiór MB/s | Długość / SHA-256 |
+|---|---|---|---|---|---|---|---|
+| Bazowa | 0,487 s | 7,316 s | 3,322 s | 11,125 s | 146,763 | 96,514 | zgodne |
+| Z licznikami | 0,484 s | 7,330 s | 2,391 s | 10,206 s | 146,477 | 105,212 | zgodne |
+
+Każda próba zapisała rzeczywiste 1 073 741 824 bajty i otrzymała trwały odbiór `via=UPLOAD`. Klient niezależnie odczytał i zweryfikował cały plik, usunął wyłącznie własne demonstracyjne pliki, a następnie zwrócił kod 1 z powodu progu szybkości. Sondy zamknięto zwykłym `--stop`; sprawdzono brak pozostałych `.jpg` i `.part`. Szczyt zestawu roboczego od startu: baza 20,107 MB, liczniki 20,673 MB. CPU sondy 6,031 / 5,891 s, klienta 7,297 / 7,188 s; przedział obejmuje także przygotowanie i niezależną weryfikację, nie tylko strumień. To diagnostyczne odczyty pamięci; nie zastępują końcowych zasobów po poprawce.
+
+### Liczniki i nakładanie pracy
+
+Raport potwierdza 128 PUT po 8 MiB, łącznie dokładnie 1 GiB, i 32 667 ramek danych. Bufory pracownika obejmują 1028 porcji, wraz z pierwszym natychmiastowym prefiksem i resztami. Zapis z SHA-256 nadal kończy się przed każdą odpowiedzią HTTP 200.
+
+| Wątek / przedział | Czas łączny | Interpretacja |
+|---|---|---|
+| Sieć: `begin_put` | 0,510 s | Walidacja ścieżki, otwarcie append, trzy bufory i uruchomienie pracownika |
+| Sieć: `body_await` | 1,241 s | Oczekiwanie na kolejną ramkę wraz z przetwarzaniem TLS/HTTP; nie jest samym kosztem sieci |
+| Sieć: `storage_write` | 3,517 s | Całe ManagedStorage, w tym DiskStorage, sygnatura, kopiowanie, kolejki i postęp |
+| Sieć: `end_put` | 2,022 s | Opróżnienie, zakończenie pracownika i przyjęcie SHA-256 |
+| Sieć: suma granic i powyższych przedziałów | 7,290 s | Rozłączne przedziały na wątku sieciowym; suma czasu wewnątrz PUT wynosi 7,300 s, reszta 0,011 s |
+| Poza obsługą PUT | 0,030 s | Przerwy klienta, nagłówki/odpowiedzi i granice między 128 żądaniami; razem od pierwszego do końca ostatniego PUT 7,330 s |
+| TLS: aktywne `poll_read` / zapis | 1,127 / 0,002 s | Praca wywołań TLS, zagnieżdżona w obsłudze połączenia; obejmuje też czas systemowych wywołań gniazda |
+| HTTP/TLS: aktywne poll połączenia | 7,263 s | Zawiera synchroniczne Storage, blokujące kanały i koniec PUT; nie dodawać do poprzednich czasów |
+| W Storage: kopiowanie / sygnatura / postęp | 0,150 / 0,002 / 0,022 s | Mały koszt względem kolejek; sumy są zagnieżdżone w `storage_write` |
+| W Storage: wysłanie do kolejki / odbiór bufora | 3,319 / 0,001 s | Blokujący kanał danych jest miejscem przeniesienia opóźnienia pracownika na sieć |
+| W końcu PUT: `join` | 1,976 s | Zagnieżdżone w `end_put`; nie jest dodatkowym niezależnym kosztem |
+| Pracownik: zapis / SHA-256 | 2,573 / 3,018 s | Te dwie fazy są szeregowe na pracowniku, równoległe względem sieci |
+| Pracownik: oczekiwanie na porcję / oddanie bufora | 0,065 / 0,001 s | Mała bezczynność pracownika; nie wskazuje niedostarczania danych przez TLS |
+
+Pierwszy natychmiastowy flush czekał 0,002 s; końcowe flush pracownika łącznie poniżej 0,001 s. Trwały `sync_all` należy do osobnego commit i pozostaje wymagany. Czasy pracy i oczekiwania są ścienne, zawierają wywłaszczenie przez system. Zbiorczy poll połączenia obejmuje końcowy poll PUT; różnic per-PUT tego licznika nie używamy jako rozłącznej miary, bo zapis czasu poll następuje po zakończeniu obsługi żądania. Nagłówki przed rozpoczęciem handlera i zapis odpowiedzi po jego końcu należą do 0,030 s poza PUT.
+
+### Dominujący koszt i ograniczenie wniosku
+
+**Potwierdzony problem leży na ścieżce blokującego zapisu i opróżniania pracownika.** Kolejka danych blokowała wątek sieciowy przez 3,319 s, a zakończenie pracownika przez 1,976 s. Pracownik niemal nie czekał na dane. SHA-256 zajęło 3,018 s, natomiast duża część zmienności wyniku powstała w operacjach plikowych i granicach PUT, nie w sygnaturze, postępie lub kopiowaniu.
+
+| PUT (liczony od 1) | Czas całego PUT | Begin | Zapis pracownika | SHA-256 | Czekanie na kolejkę | End |
+|---|---|---|---|---|---|---|
+| 35 | 0,139 s | 0,001 s | 0,004 s | 0,022 s | 0,013 s | 0,115 s |
+| 70 | 0,125 s | 0,001 s | 0,004 s | 0,023 s | 0,012 s | 0,102 s |
+| 71 | 1,319 s | 0,219 s | 0,851 s | 0,023 s | 0,649 s | 0,440 s |
+| 105 | 0,328 s | 0,001 s | 0,212 s | 0,023 s | 0,220 s | 0,096 s |
+| 106 | 1,127 s | 0,112 s | 0,854 s | 0,025 s | 0,647 s | 0,356 s |
+
+Dwa zapisy po około 0,85 s stanowią 66,3% całego czasu `worker_write`; razem z PUT 105 stanowią 74,5%. Opóźnienia skupiają się w okolicach 280, 560 i 840 MiB. Mediana całego PUT wynosi 0,032107 s, co dla 8 MiB odpowiada 261,268 MB/s; ten przelicznik opisuje medianę, nie zalicza szybkości całego pliku. Wymagany czas całego strumienia to najwyżej 5,369 s. Z samych liczników nie da się wskazać, czy przyczyną jest wzrost pliku/NTFS, obsługa brudnych stron, wywłaszczenie w trakcie I/O lub inna warstwa Windows. Nie ogłaszamy winy fizycznego SSD ani oprogramowania ochronnego.
+
+**Narzut:** dokładna różnica strumienia wynosi +0,014308 s (+0,196%) dla sondy z licznikami. Jedna para nie oddziela narzutu od zmienności obciążenia. Po zatrzymaniu sondy 100 000 par zegarów i dwóch zapisów atomowych kosztowało 0,011149 s; dla 302 693 wywołań przybliżenie to 0,034 s. Kalibracja pomija wpływ zmiany układu kodu/cache, współdzielenie linii atomowych i budowę 128 rekordów; nie jest dokładnym narzutem całego profilera. Bliski wynik bazowy potwierdza, że opisany spadek tempa występuje również bez liczników.
+
+### Jedna poprawka następnej sesji (D-185)
+
+**Pracownik zapisuje zawartość każdej porcji 1 MiB przez kolejne wywołania po najwyżej 64 KiB.** Zachowuje trzy istniejące bufory 1 MiB, kolejkę jednej porcji i SHA-256 liczone raz na tej samej porcji po udanym zapisie. Pierwszy prefiks, flush, odbiór kontekstu przed HTTP 200, odzyskiwanie realnego prefiksu po błędzie oraz `sync_all` nie zmieniają się. Nie zmieniamy transportu, wielkości PUT, liczby wątków, trwałości ani profilu release.
+
+Uzasadnienie jest hipotezą skierowaną w zmierzone miejsce: BufWriter 64 KiB omija bufor dla przekazywanych mu obecnie porcji 1 MiB, a pracownik blokuje się właśnie podczas tych zapisów. Samodzielny wcześniejszy pomiar na tym woluminie korzystał z zapisów po 64 KiB i przekroczył 200 MB/s z SHA-256 (R9 1/2: 290,107 MB/s); był innym wykonaniem i nie dowodzi sukcesu w Runtime. Zmniejszenie pojedynczego wywołania systemowego pozwala sprawdzić tę konkretną różnicę bez przebudowy potoku i zwiększania pamięci. Nadal możliwe jest, że Windows zachowa te same zatrzymania niezależnie od wielkości wywołania. Nie wdrożono tej poprawki w sesji diagnostycznej.
+
+Test poprawności kolejnej sesji: zapis demonstracyjnego strumienia >1 MiB z fragmentami i ostatnią niepełną porcją, pełne bajty/SHA-256, natychmiastowy prefiks 64 KiB oraz błąd drugiego zapisu z zachowaniem realnego prefiksu i oryginalnej przyczyny. Pozostają testy trzech tożsamości buforów, Drop/drain, natywnego flush/blokady, restartu/wznowienia oraz granicy HTTP 200. Następnie dokładnie jedna seria trzech świeżych UPLOAD 1 GiB według D-183; bez ponawiania niezaliczonych prób. Po ponownym niepowodzeniu obowiązuje propozycja zakresu/kosztu większej przebudowy i wariantu zmiany wymagania do decyzji właściciela.
+
+Odrzucono prostą rezerwację pliku jako ten krok: lokalny test rzeczywistego [FileAllocationInfo](https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-file_allocation_info) przez [SetFileInformationByHandle](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-setfileinformationbyhandle) zarezerwował 16 MiB bez zmiany EOF; po zapisie prefiksu 4096 bajtów i zamknięciu uchwytu ponowne otwarcie pokazało już tylko 4096 bajtów alokacji. Przy obecnym zwalnianiu uchwytu na każdej granicy PUT prosta rezerwacja nie pozostaje skuteczna. Zmiana EOF na zadeklarowany rozmiar fałszowałaby realny prefiks odzyskiwania, a utrzymywanie dodatkowych uchwytów wymaga szerszego projektu. Test API nie był dodatkowym transferem ani zmianą produkcyjną; jego plik usunięto po kontroli.
+
+### Odtworzenie i walidacja
+
+Zbuduj zwykłą sondę oraz klienta jak wcześniej i zachowaj kopię sondy przed budową wariantu z licznikami. Następnie:
+
+```powershell
+cargo build -q --locked --release -p ciemnia --features resource-profile --example resource_receiver
+```
+
+Uruchom kopię z własnego katalogu pod local/, z argumentami sondy opisanymi wyżej; wykonaj tylko jeden klient transferu, zatrzymaj sondę przez `--stop` i odczytaj `profile.json`. Wariant liczący nie służy do zaliczenia zasobów ani szybkości. Nie używaj go do profilowania kilku współbieżnych plików: per-PUT to różnice wspólnych liczników, nie izolowane ślady wątków. Normalne CI buduje wydawany EXE bez funkcji diagnostycznej; osobno sprawdza jej kompilację/clippy i zachowanie ChunkOutput.
+
+Walidacja: release Ciemni i sond, 343 testy Rust, 0 pominiętych; dodatkowo trzy testy ChunkOutput z `resource-profile`, fmt, clippy workspace i sondy, repo-guard, oba generatory, dziewięć kontroli PE, wszystkie 67 ramek ikon oraz limit rozmiaru przeszły. Wydawany EXE nadal ma 2 775 552 bajty. Log pełnej regresji jest w `local/r9-path-profile/workspace-tests.log`. Szybkość nadal niezaliczona; R9/R i wersja 0.3.0 pozostają otwarte. Raport kończy diagnostyczną sesję D-183.
+
+Surowe wyniki i migawki pozostają tylko w ignorowanych `local/r9-path-baseline/` i `local/r9-path-profile/`; ten drugi zawiera `profile.json` oraz `allocation-api-check.json`. Skrypt `local/r9-profile.ps1` odmawia użycia istniejących katalogów i nie ponawia transferów. Kopie sond są w `local/r9-profile-tools/`. Instalacja właściciela nie została zmieniona.
