@@ -219,3 +219,68 @@ Uruchom kopię z własnego katalogu pod local/, z argumentami sondy opisanymi wy
 Walidacja: release Ciemni i sond, 343 testy Rust, 0 pominiętych; dodatkowo trzy testy ChunkOutput z `resource-profile`, fmt, clippy workspace i sondy, repo-guard, oba generatory, dziewięć kontroli PE, wszystkie 67 ramek ikon oraz limit rozmiaru przeszły. Wydawany EXE nadal ma 2 775 552 bajty. Log pełnej regresji jest w `local/r9-path-profile/workspace-tests.log`. Szybkość nadal niezaliczona; R9/R i wersja 0.3.0 pozostają otwarte. Raport kończy diagnostyczną sesję D-183.
 
 Surowe wyniki i migawki pozostają tylko w ignorowanych `local/r9-path-baseline/` i `local/r9-path-profile/`; ten drugi zawiera `profile.json` oraz `allocation-api-check.json`. Skrypt `local/r9-profile.ps1` odmawia użycia istniejących katalogów i nie ponawia transferów. Kopie sond są w `local/r9-profile-tools/`. Instalacja właściciela nie została zmieniona.
+
+## R9 · weryfikacja D-185 — zapis po 64 KiB (2026-10-12)
+
+Zrealizowano wyłącznie D-185, w commicie `143d6f1`: pracownik zapisuje każdą porcję 1 MiB przez wywołania po najwyżej 64 KiB. SHA-256 pozostaje liczony na całej porcji po udanym zapisie. Trzy bufory, kolejka jednej porcji, liczba wątków, natychmiastowy prefiks, flush, granica odpowiedzi HTTP 200, odzyskiwanie prefiksu i `sync_all` pozostają zgodne z poprzednimi decyzjami. Nie zmieniano protokołu, kryptografii ani profilu release.
+
+### Poprawność i błędy
+
+- Pięć testów `ChunkOutput` sprawdza limit wywołań zapisu, pełne demonstracyjne bajty i niepełną porcję końcową, SHA-256, natychmiastowy prefiks 64 KiB, trzy tożsamości buforów oraz opróżnienie przy Drop. Kontrolowany błąd drugiego zapisu zachowuje pierwsze 64 KiB i oryginalny kod systemowy, bez dopisania reszty porcji.
+- Nowy natywny test `second_bounded_write_failure_resumes_the_real_prefix_and_hash` blokuje plik Windows od 128 KiB. Po pierwszym natychmiastowym prefiksie pracownik zapisuje pierwsze 64 KiB następnej porcji, a jej drugi zapis zawodzi. Dysk zachowuje dokładnie 128 KiB; po odblokowaniu i restarcie magazyn zwraca ten offset, wznawia odbiór i zatwierdza pełne bajty oraz właściwe SHA-256 pliku 2 MiB + 211 bajtów.
+- Istniejący test nieudanego flush nadal sprawdza odmowę odzyskania podczas blokady, poprawny prefiks i wznowienie. Wszystkie 26 testów `DiskStorage` przeszło. Nie zmieniano asercji granic protokołu ani testów architektonicznych.
+
+### Warunki i jedyna seria
+
+Zbudowano zwykły release Ciemni i obu sond, bez `resource-profile`, przed pomiarem. Pełny Runtime miał historię 100 000 odbiorów, zamknięte parowanie i włączone odbieranie. W nowym `local/r9-bounded-write-native/` wykonano dokładnie trzy świeże UPLOAD 1 GiB metodą D-171/D-179/D-180, bez ponawiania transferów i bez dodatkowej diagnostyki. Buildy i testy nie działały podczas serii; instalacja i aplikacje właściciela pozostały bez ingerencji.
+
+Wolumin NTFS miał 499,499 GB; system zgłaszał SSD Healthy/OK. Migawki CIM bezpośrednio przed klientami:
+
+| Próba | Czas lokalny (CEST) | CPU wszystkich rdzeni | Wolny RAM | Wolne miejsce SSD | Kolejka dysku | Odczyt / zapis dysku | Odczyty stron/s |
+|---|---|---|---|---|---|---|---|
+| 1 | 12:18:39 | 33% | 5,747 GB | 22,008 GB | 0 | 0,818 / 2,177 MB/s | 0 |
+| 2 | 12:18:59 | 18% | 5,681 GB | 22,006 GB | 0 | 0 / 4,719 MB/s | 18 |
+| 3 | 12:19:20 | 22% | 5,613 GB | 22,005 GB | 0 | 3,627 / 0 MB/s | 0 |
+
+Są to chwilowe odczyty systemu, a nie profil całego transferu. Nie ustalają wpływu aplikacji właściciela ani przyczyny opóźnień. W tej serii nie użyto liczników pełnej ścieżki, więc nie przypisujemy poszczególnych opóźnień do I/O na podstawie samej szybkości.
+
+| Próba | Otwarcie/deklaracja i bufor | Strumień | Commit/finish | Cała operacja | Strumień MB/s | Trwały odbiór MB/s | Długość / SHA-256 | Próg 200 MB/s |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 0,496 s | 8,232 s | 3,677 s | 12,406 s | 130,434 | 86,551 | zgodne | niezaliczony |
+| 2 | 0,495 s | 8,889 s | 2,698 s | 12,082 s | 120,794 | 88,869 | zgodne | niezaliczony |
+| 3 | 0,553 s | 8,546 s | 2,862 s | 11,961 s | 125,648 | 89,773 | zgodne | niezaliczony |
+
+W każdym przypadku potwierdzenie miało `via=UPLOAD`, a niezależny odczyt sprawdził SHA-256 i długość 1 073 741 824 bajtów. Źródło i odebrany plik usunięto dopiero po tej kontroli. CPU sondy wyniosło 6,469 / 6,641 / 6,859 s, CPU klienta 7,156 / 7,266 / 7,641 s; cały proces klienta trwał 18,885 / 19,057 / 19,437 s. Te przedziały obejmują przygotowanie i niezależną weryfikację, więc nie są kosztem samego strumienia. Drobne różnice sum czasów w tabeli wynikają z zaokrąglenia wyjścia klienta do milisekund.
+
+Pole `ClientExitCode` lokalnego skryptu Windows PowerShell 5.1 zwróciło `null` dla procesów po `WaitForExit`; nie jest dowodem kodu zakończenia. Klasyfikacja szybkości opiera się na liczbowych wynikach klienta, a jego stderr dla każdej próby zawiera wyłącznie odmowę progu 200 MB/s po poprawnej niezależnej weryfikacji. Nie ponawiano prób dla uzyskania kodów. Wynik skryptu `False` jest zgodny z trzema niezaliczonymi wynikami liczbowymi, ale samo to pole nie służy zaliczeniu bramki.
+
+Pomiar pamięci całej serii trwał 90,002 s i zebrał 804 próbki: maksymalnie zaobserwowano 20,316 MB, a szczyt od startu wyniósł 20,345 MB; limit 50 MB zaliczony. CPU w tym przedziale wyniosło 22,1870% jednego rdzenia; aktywny transfer nie ma limitu CPU. Sondę zamknięto normalnym `--stop`; sprawdzono brak pozostawionych `.jpg` i `.part`. Surowe migawki, logi, `report.json`, `transfer-memory.json` i stan pozostają wyłącznie pod `local/r9-bounded-write-native/`, skrypt odmawiający ponowienia pod `local/r9-bounded-write.ps1`.
+
+### Wynik i granice wniosku
+
+**D-185 nie zaliczyła szybkości.** Nie wykazała, że mniejsze wywołania rozwiązują zatrzymania zmierzone w D-183. Dzisiejsze wyniki są niższe od poprzedniej bazy 146,763 MB/s, ale inne warunki i brak pary bazowej w tej sesji nie pozwalają przypisać całej różnicy zmianie rozmiaru zapisu. Wymagany strumień 1 GiB musi trwać najwyżej 5,369 s; dzisiaj trwał 8,232–8,889 s. Dalsza przebudowa musi usunąć około 2,86–3,52 s, a jej skuteczności nie można zagwarantować na podstawie obecnych danych.
+
+Zgodnie z D-183 nie rozpoczęto kolejnej drobnej optymalizacji ani dodatkowej serii. R9, kategoria R i wydanie 0.3.0 pozostają otwarte, wersja wynosi 0.2.0. Końcowy pomiar spoczynku 600 s i zamknięcie kategorii czekają na spełnienie bramki albo jawną decyzję właściciela zmieniającą wymaganie; poprzedni pomiar R8 nie zastępuje końcowej kontroli po przyszłej zmianie.
+
+Walidacja: release Ciemni i sond, pełne 346 testów Rust bez pominięć, dodatkowe pięć testów zapisu z `resource-profile`, fmt/clippy workspace i sondy, repo-guard, oba generatory, dziewięć kontroli PE, wszystkie 67 ramek ikon i limit rozmiaru przeszły. EXE ma 2 775 552 bajty. Log regresji jest w `local/r9-bounded-write-native/workspace-tests.log`. [CI poprawki 143d6f1](https://github.com/NightBossman/Klisza/actions/runs/38235690188) zakończyło się powodzeniem: rust-windows-release, rust-windows-test, rust-linux oraz android.
+
+### Warianty dalszej pracy do decyzji właściciela (D-186)
+
+**A · Zachować 200 MB/s i przebudować potok odbioru.** Proponowany zakres obejmuje sesję zapisu dla aktywnego pliku, utrzymującą uchwyt, SHA-256 i najwyżej trzy bufory pomiędzy PUT, zamiast ponownego otwarcia i tworzenia/join pracownika na każdym z 128 PUT. Sesji mogą być najwyżej dwie; przejęcie miejsca przez inny plik zamyka poprzednią po opróżnieniu. Pauza, błąd, utrata połączenia, anulowanie, zatwierdzenie i zamknięcie aplikacji również zwalniają sesję. Nie ma odpytywania ani nowych timerów.
+
+Przebudowa dodaje do `DiskOps` przenośny kontrakt przygotowania wyjścia i jego rezerwacji, a Windows realizuje alokację na utrzymywanym uchwycie bez sztucznego zwiększania EOF. Obecny test D-185 wykazał utratę rezerwacji po zamknięciu uchwytu, dlatego sama rezerwacja na każdej granicy PUT jest niewystarczającą hipotezą. Windows udostępnia osobną wielkość alokacji przez [FILE_ALLOCATION_INFO](https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-file_allocation_info) i [SetFileInformationByHandle](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-setfileinformationbyhandle); większa alokacja musi pozostawić EOF równy rzeczywiście zapisanemu prefiksowi. Skuteczność utrzymania rezerwacji wymaga własnego natywnego testu w nowej sesji.
+
+Oczekiwanie sieci na miejsce w kolejce i zakończenie zapisu otrzymuje asynchroniczny most do pracownika, aby blokujący `send`/`join` nie zatrzymywał całego wątku Tokio. Zmiana obejmuje `server/storage.rs`, obsługę PUT/UploadGuard w `server/http.rs`, `storage/chunk_output.rs`, `storage/disk_storage.rs`, `storage/platform.rs`, WindowsDisk i ManagedStorage oraz adaptery magazynów testowych. Zapis pozostaje buforowany; bezpośrednie I/O jest poza tą propozycją, bo wymaga wyrównania bufora, offsetu i długości do sektorów, również dla końcowych bajtów ([wymagania Windows](https://learn.microsoft.com/en-us/windows/win32/fileio/file-buffering)). Samo przełączenie na overlapped I/O także nie gwarantuje przyspieszenia i wymaga zachowania buforów do zakończenia operacji ([dokumentacja Windows](https://learn.microsoft.com/en-us/windows/win32/fileio/synchronous-and-asynchronous-i-o)).
+
+| Część przebudowy | Koszt szacunkowy | Dowód ukończenia |
+|---|---|---|
+| Cykl życia sesji i kontrakt adapterów | 1–2 sesje | Limit dwóch sesji, zmiana pliku/połączenia, zwolnienie przy pauzie, commit, cancel i shutdown; działający build po każdym kroku |
+| Uchwyt Windows i rezerwacja bez zmiany prefiksu | 1 sesja | Natywna alokacja utrzymana pomiędzy PUT, rzeczywisty EOF po błędzie/restarcie, kontrolowane odmowy miejsca i dostępu |
+| Asynchroniczny most kolejki i zakończenia | 1–2 sesje | Drugi klient i polecenia reagują podczas zablokowanego zapisu; ograniczona pamięć i poprawne zakończenie przy anulowaniu |
+| Pełna regresja, jedna seria i zamknięcie po sukcesie | 2–3 sesje | Trzy świeże próby ≥200 MB/s, pełne bajty/SHA-256, trwały odbiór, pamięć, spoczynek 600 s, CI i wspólne wydanie |
+
+Szacunek całego wariantu A: **6–8 sesji po najwyżej 40 minut, około 4–5 godzin 20 minut pracy**, z niepewnością wynikającą z przebudowy interfejsu magazynu i Windows. W pierwszej sesji powstaje uzgodniony kontrakt i test rezerwacji; gdy test nie potwierdzi hipotezy, kończymy tę część raportem i korygujemy zakres, zamiast wdrażać resztę bez dowodu. Warunki HTTP 200, rzeczywisty prefiks, kontrola sygnatury, pełne SHA-256 i `sync_all` przed potwierdzeniem pozostają obowiązkowe. Sukces szybkości wymaga pomiaru; ta propozycja go nie obiecuje.
+
+**B · Formalnie zmienić wymaganie i zaakceptować obecny zakres wydajności.** Konkretny wariant do zatwierdzenia: CI-ZASOBY-4 wymaga co najmniej **100 MB/s w każdej z trzech świeżych prób UPLOAD 1 GiB** z zapisem i SHA-256; 200 MB/s pozostaje celem. Metoda D-171/D-179/D-180, niezależne długości/skróty, osobne czasy trwałego odbioru, `sync_all`, limit pamięci 50 MB, spoczynek i limit EXE pozostają. Próg 100 MB/s daje margines wobec obserwowanego minimum 120,794 MB/s, ale oznacza zgodę na limit dwukrotnie mniej wymagający niż obecny. Nie potwierdza pierwotnego założenia, że ograniczeniem zawsze będzie sieć.
+
+Wariant B wymaga jawnej decyzji właściciela, wpisu w dzienniku, aktualizacji SPEC-CIEMNIA, planu, mapy testów i bramki sondy. Następnie agent wykonuje jedną nową serię według nowej bramki, pełną regresję, spoczynek 600 s i zamknięcie R/wydanie 0.3.0. Szacunek: **2–3 sesje, około 80–120 minut pracy**. Dzisiejszej serii nie zaliczamy wstecz pod innym progiem; SPEC-CIEMNIA nadal wymaga 200 MB/s. Jeżeli pierwotne 200 MB/s ma pozostać warunkiem wydania, wybór to A; B jest świadomą zmianą oczekiwania produktu, nie poprawką pomiaru.
