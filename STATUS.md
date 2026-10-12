@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.2.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
-Bieżący etap: R9 · część 2/2 — diagnostyka D-183 ukończona, poprawka D-185 następna
+Bieżący etap: R9 · część 2/2 — poprawka D-185 wdrożona, weryfikacja szybkości następna
 
 ## Kategorie
 A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -17,14 +17,14 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R6 część 2/2 i etap R6 (2026-10-11): natywne powiadomienia, tryby, wyniki paczek, kliknięcia, powitanie raz i błędy krytyczne; 296 testów Rust, 0 pominiętych (D-154–D-159; docs/TESTY-POWIADOMIEN.md).
 
 ## Następne
-- R9 według D-185: tylko zapis porcji 1 MiB przez wywołania ≤64 KiB, testy poprawności/błędów i jedna seria trzech świeżych UPLOAD 1 GiB. Każda próba ≥200 MB/s z niezależną długością/SHA-256 oraz czasem trwałego odbioru. Po sukcesie końcowe zasoby/wydanie 0.3.0; po niepowodzeniu zakres/koszt większej przebudowy i wariant zmiany wymagania do decyzji właściciela. Sesja ≤40 minut.
+- R9 według D-185: jedna seria trzech świeżych UPLOAD 1 GiB. Każda próba ≥200 MB/s z niezależną długością/SHA-256 oraz czasem trwałego odbioru. Po sukcesie końcowe zasoby/wydanie 0.3.0; po niepowodzeniu zakres/koszt większej przebudowy i wariant zmiany wymagania do decyzji właściciela. Sesja ≤40 minut.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- Liczniki sondy resource-profile w 407c43e (D-184); diagnostyka D-183 ukończona w tej sesji. Kod produkcyjny bez nowej optymalizacji.
-- Jedyna para: baza 146,763 / trwały 96,514 MB/s; liczniki 146,477 / trwały 105,212 MB/s; 1 GiB i niezależne SHA-256 zgodne. Szczyty 20,107 / 20,673 MB. Progu nie zaliczono.
-- Raport docs/TESTY-ZASOBOW.md; local/r9-path-baseline/ i local/r9-path-profile/profile.json. 128 PUT: SHA-256 3,018 s, zapis 2,573 s, kolejka 3,319 s, end 2,022 s; nie sumować nakładających się czasów. Sondy zamknięte, pliki demonstracyjne usunięte.
-- Następna poprawka D-185: zapis ≤64 KiB na wywołanie, bez zmiany buforów 1 MiB, SHA-256, wątków, granic HTTP i sync_all. Test pełnych bajtów/skrótu oraz błędu drugiego zapisu i prefiksu, potem tylko trzy nowe próby. Nie ponawiać diagnostyki ani D-182.
-- Release, 343 testy Rust bez pominięć, dodatkowe 3 testy instrumentowanego ChunkOutput, fmt/clippy/guard/generatory/PE przeszły; EXE 2775552 bajty. Po nieudanej D-185 przedstawić większą przebudowę i wariant formalnej zmiany wymagania, bez dalszej serii drobnych poprawek.
+- D-185 wdrożona: ChunkOutput zapisuje porcję 1 MiB przez wywołania ≤64 KiB; SHA-256 nadal po całej udanej porcji. Bufory, kolejki, wątki, flush, HTTP i sync_all zachowane.
+- 5 testów ChunkOutput i 26 testów DiskStorage przeszło: limit wywołań, niepełna porcja, błąd drugiego zapisu i oryginalna przyczyna, realny prefiks, restart/wznowienie i pełne SHA-256.
+- Następna tylko jedna seria trzech świeżych UPLOAD 1 GiB, zwykła sonda release bez resource-profile; nie ponawiać diagnostyki ani D-182. Wyniki i migawki zostają pod local/.
+- Próg każdej próby ≥200 MB/s; długości/SHA-256 i czas trwałego odbioru obowiązkowe. Po niepowodzeniu propozycja większej przebudowy i formalnej zmiany wymagania, bez kolejnych drobnych optymalizacji.
+- R9/R nadal otwarte, wersja 0.2.0; końcowa regresja, zasoby i wydanie 0.3.0 zależą od weryfikacji szybkości.
 
 ## Zadania właściciela (najwyżej 5)
 - Odbierz cykl życia: instalację, autostart, aktualizację, Zakończ/wylogowanie, oba warianty --uninstall, --version i otwieranie logs; lista w docs/TESTY-CYKLU-ZYCIA.md. Nowszy EXE do odbioru aktualizacji przyniesie 0.3.0 po R9.

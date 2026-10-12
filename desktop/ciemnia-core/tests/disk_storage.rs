@@ -110,6 +110,17 @@ fn ending_a_request_releases_the_native_file_handle_before_the_next_request() {
 #[cfg(windows)]
 #[test]
 fn failed_buffer_flush_recovers_the_real_prefix_and_hash_after_a_native_lock() {
+    locked_write_recovers_prefix(0, 65576, 65536);
+}
+
+#[cfg(windows)]
+#[test]
+fn second_bounded_write_failure_resumes_the_real_prefix_and_hash() {
+    locked_write_recovers_prefix(128 * 1024, 64 * 1024 + 1024 * 1024, 128 * 1024);
+}
+
+#[cfg(windows)]
+fn locked_write_recovers_prefix(lock_offset: u32, write_end: usize, prefix: usize) {
     use std::{ffi::c_void, os::windows::io::AsRawHandle};
     #[repr(C)]
     #[derive(Default)]
@@ -140,35 +151,56 @@ fn failed_buffer_flush_recovers_the_real_prefix_and_hash_after_a_native_lock() {
     }
     let dir = Directory::new();
     let mut store = storage(&dir, TestDisk::default());
-    let bytes = media::jpeg_payload(128 * 1024);
+    let bytes = media::jpeg_payload(2 * 1024 * 1024 + 211);
     let r = request(1, &bytes);
     open(&mut store, &r);
     store.declare_file(r.clone()).unwrap();
     store.begin_chunk(&r.file_id, 0).unwrap();
     store.write_chunk(&r.file_id, &bytes[..65536]).unwrap();
-    store.write_chunk(&r.file_id, &bytes[65536..65576]).unwrap();
     let part = dir.0.join(format!(".ciemnia/tmp/{}.part", r.file_id));
     let lock = fs::OpenOptions::new()
         .read(true)
         .write(true)
         .open(&part)
         .unwrap();
-    let mut overlapped = Overlapped::default();
+    let mut overlapped = Overlapped {
+        offset: lock_offset,
+        ..Overlapped::default()
+    };
     assert_ne!(
         unsafe { LockFileEx(lock.as_raw_handle(), 3, 0, u32::MAX, 0, &mut overlapped) },
         0
     );
+    store
+        .write_chunk(&r.file_id, &bytes[65536..write_end])
+        .unwrap();
     assert!(store.end_chunk(&r.file_id).is_err());
-    assert!(store.begin_chunk(&r.file_id, 65536).is_err());
+    assert_eq!(
+        fs::File::open(&part).unwrap().metadata().unwrap().len(),
+        prefix as u64
+    );
+    if lock_offset == 0 {
+        assert!(store.begin_chunk(&r.file_id, prefix as u64).is_err());
+    }
     assert_ne!(
         unsafe { UnlockFileEx(lock.as_raw_handle(), 0, u32::MAX, 0, &mut overlapped) },
         0
     );
     drop(lock);
-    store.begin_chunk(&r.file_id, 65536).unwrap();
-    store.write_chunk(&r.file_id, &bytes[65536..]).unwrap();
+    assert_eq!(fs::read(&part).unwrap(), bytes[..prefix]);
+    drop(store);
+    let mut store = storage(&dir, TestDisk::default());
+    assert_eq!(
+        store.declare_file(r.clone()).unwrap(),
+        DeclareFileResponse::Upload {
+            offset: prefix as u64
+        }
+    );
+    store.begin_chunk(&r.file_id, prefix as u64).unwrap();
+    store.write_chunk(&r.file_id, &bytes[prefix..]).unwrap();
     store.end_chunk(&r.file_id).unwrap();
     let receipt = store.commit_file(&r.file_id).unwrap().receipt;
+    assert_eq!(receipt.sha256, r.sha256);
     assert_eq!(fs::read(dir.0.join(receipt.relative_path)).unwrap(), bytes);
 }
 

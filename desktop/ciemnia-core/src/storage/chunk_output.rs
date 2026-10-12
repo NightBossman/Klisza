@@ -7,6 +7,7 @@ use std::{
 };
 
 const FRAME_BYTES: usize = 1024 * 1024;
+const WRITE_BYTES: usize = 64 * 1024;
 
 struct Frame {
     bytes: Vec<u8>,
@@ -31,14 +32,14 @@ impl ChunkOutput {
             .name("ciemnia-write".into())
             .stack_size(256 * 1024)
             .spawn(move || {
-                let mut output = BufWriter::with_capacity(64 * 1024, file);
+                let mut output = BufWriter::with_capacity(WRITE_BYTES, file);
                 let mut hash = hash;
                 let result = (|| {
                     while let Ok(mut frame) = crate::resource_time!(WorkerReceive, receiver.recv())
                     {
                         let written = crate::resource_time!(
                             WorkerWrite,
-                            output.write_all(&frame.bytes).and_then(|()| {
+                            write_frame(&mut output, &frame.bytes).and_then(|()| {
                                 if frame.flushed.is_some() {
                                     output.flush()
                                 } else {
@@ -103,7 +104,7 @@ impl ChunkOutput {
             if !self.pending.is_empty() {
                 self.send(true)?;
             }
-            for frame in bytes.chunks(64 * 1024) {
+            for frame in bytes.chunks(WRITE_BYTES) {
                 crate::resource_time!(Copy, self.pending.extend_from_slice(frame));
                 self.send(true)?;
             }
@@ -152,6 +153,13 @@ fn closed() -> io::Error {
     io::Error::other("Upload writer stopped")
 }
 
+fn write_frame(output: &mut impl Write, bytes: &[u8]) -> io::Result<()> {
+    for slice in bytes.chunks(WRITE_BYTES) {
+        output.write_all(slice)?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 #[path = "../../../../tools/demo-media/fixtures/protocol_payload.rs"]
 mod media;
@@ -159,6 +167,57 @@ mod media;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[derive(Default)]
+    struct RecordingWriter {
+        bytes: Vec<u8>,
+        writes: Vec<usize>,
+        fail_on: Option<usize>,
+    }
+
+    impl Write for RecordingWriter {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            self.writes.push(bytes.len());
+            if self.fail_on == Some(self.writes.len()) {
+                return Err(io::Error::from_raw_os_error(33));
+            }
+            self.bytes.extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn write_calls_are_bounded_and_preserve_the_partial_tail() {
+        let bytes = media::jpeg_payload(FRAME_BYTES + 211);
+        let mut output = BufWriter::with_capacity(WRITE_BYTES, RecordingWriter::default());
+        write_frame(&mut output, &bytes).unwrap();
+        output.flush().unwrap();
+        let writer = output.into_inner().map_err(|_| ()).unwrap();
+        assert_eq!(writer.bytes, bytes);
+        assert_eq!(writer.writes, [vec![WRITE_BYTES; 16], vec![211]].concat());
+    }
+
+    #[test]
+    fn second_write_failure_preserves_the_written_prefix_and_original_cause() {
+        let bytes = media::jpeg_payload(FRAME_BYTES);
+        let mut output = BufWriter::with_capacity(
+            WRITE_BYTES,
+            RecordingWriter {
+                fail_on: Some(2),
+                ..RecordingWriter::default()
+            },
+        );
+        let error = write_frame(&mut output, &bytes).unwrap_err();
+        assert_eq!(error.raw_os_error(), Some(33));
+        let (writer, unwritten) = output.into_parts();
+        assert_eq!(writer.bytes, bytes[..WRITE_BYTES]);
+        assert_eq!(writer.writes, vec![WRITE_BYTES; 2]);
+        assert!(unwritten.unwrap().is_empty());
+    }
 
     fn path() -> std::path::PathBuf {
         std::env::temp_dir().join(format!(
