@@ -92,7 +92,7 @@ jobs:
         run: |
           cargo build -q --locked --workspace --exclude ciemnia
           cargo test -q --locked --workspace --exclude ciemnia --exclude mock-ciemnia
-          cargo test -q --locked -p ciemnia-core --lib storage::chunk_output --features resource-profile
+          cargo test -q --locked -p ciemnia-core --lib storage::disk_storage::chunk_output --features resource-profile
           cargo fmt --all -- --check
           cargo clippy -q --locked --workspace --exclude ciemnia --all-targets -- -D warnings
           cargo run -q --locked -p repo-guard
@@ -176,7 +176,7 @@ jobs:
         run: |
           cargo test -q --locked --workspace --exclude mock-ciemnia
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test -q --locked -p ciemnia-core --lib storage::chunk_output --features resource-profile
+          cargo test -q --locked -p ciemnia-core --lib storage::disk_storage::chunk_output --features resource-profile
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo fmt --all -- --check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

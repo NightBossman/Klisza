@@ -36,6 +36,137 @@ fn upload_guarded(fixture: &Fixture, request: &DeclareFileRequest, payload: &[u8
 }
 
 #[test]
+#[cfg(windows)]
+fn native_write_sessions_release_handles_after_connection_and_server_teardown() {
+    use std::{fs, os::windows::fs::OpenOptionsExt};
+    for action in [
+        "disconnect",
+        "pause",
+        "shutdown",
+        "interrupt",
+        "last-writer",
+    ] {
+        let mut fixture = Fixture::new(&[]);
+        fixture.pair();
+        let bytes = media::jpeg_payload(2 * 1024 * 1024 + 211);
+        let request = fixture.declare(&bytes);
+        let part = fixture
+            .directory
+            .join(format!("received/.ciemnia/tmp/{}.part", request.file_id));
+        let held = fixture.directory.join("handle-check.part");
+        fs::hard_link(&part, &held).unwrap();
+        let mut client = Some(fixture.client());
+        let mut prefix = 1280 * 1024;
+        let path = format!("/v1/files/{}/content?offset=0", request.file_id);
+        if action == "interrupt" {
+            client
+                .as_mut()
+                .unwrap()
+                .interrupt(&path, &bytes[..prefix], bytes.len() as u64)
+                .unwrap();
+        } else {
+            assert_eq!(
+                client
+                    .as_mut()
+                    .unwrap()
+                    .raw("PUT", &path, FILE_CONTENT_TYPE, &bytes[..prefix])
+                    .unwrap()
+                    .0,
+                200
+            );
+            assert!(
+                fs::OpenOptions::new()
+                    .read(true)
+                    .share_mode(0)
+                    .open(&held)
+                    .is_err()
+            );
+        }
+        match action {
+            "pause" => fixture.server().set_receiving(false).unwrap(),
+            "shutdown" => fixture.server().shutdown_handle().stop(),
+            "last-writer" => {
+                let mut latest = fixture.client();
+                let path = format!("/v1/files/{}/content?offset={prefix}", request.file_id);
+                assert_eq!(
+                    latest
+                        .raw("PUT", &path, FILE_CONTENT_TYPE, &bytes[prefix..prefix + 73])
+                        .unwrap()
+                        .0,
+                    200
+                );
+                prefix += 73;
+                drop(client.take());
+                std::thread::sleep(Duration::from_millis(300));
+                assert!(
+                    fs::OpenOptions::new()
+                        .read(true)
+                        .share_mode(0)
+                        .open(&held)
+                        .is_err()
+                );
+                let _: StatusResponse = latest.json("GET", "/v1/status", &(), 200).unwrap();
+                drop(latest);
+            }
+            "disconnect" | "interrupt" => {
+                drop(client.take());
+            }
+            _ => unreachable!(),
+        }
+        let deadline = Instant::now() + Duration::from_secs(3);
+        loop {
+            if let Ok(file) = fs::OpenOptions::new().read(true).share_mode(0).open(&held)
+                && file.metadata().unwrap().len() == prefix as u64
+            {
+                break;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "{action}: handle or prefix was not released"
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(fs::read(&held).unwrap(), bytes[..prefix], "{action}");
+        drop(client);
+        if action == "shutdown" {
+            fixture.restart(|_| {});
+        } else if action == "pause" {
+            fixture.server().set_receiving(true).unwrap();
+            fixture.refresh_address();
+        }
+        assert_eq!(fixture.offset(&request), prefix as u64);
+        let mut resumed = fixture.client();
+        let path = format!("/v1/files/{}/content?offset={prefix}", request.file_id);
+        assert_eq!(
+            resumed
+                .raw("PUT", &path, FILE_CONTENT_TYPE, &bytes[prefix..])
+                .unwrap()
+                .0,
+            200
+        );
+        let committed: CommitFileResponse = resumed
+            .json(
+                "POST",
+                &format!("/v1/files/{}/commit", request.file_id),
+                &(),
+                200,
+            )
+            .unwrap();
+        assert_eq!(committed.receipt.sha256, request.sha256);
+        assert_eq!(
+            fs::read(
+                fixture
+                    .directory
+                    .join("received")
+                    .join(committed.receipt.relative_path)
+            )
+            .unwrap(),
+            bytes
+        );
+    }
+}
+
+#[test]
 fn all_guarded_types_are_received_over_https() {
     for (extension, mime, payload) in guard_media::signature_cases() {
         let fixture = Fixture::new(&[]);

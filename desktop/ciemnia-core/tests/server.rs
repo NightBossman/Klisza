@@ -21,6 +21,108 @@ use std::{
 };
 
 #[test]
+fn successful_put_keeps_session_and_connection_close_respects_the_latest_writer() {
+    let fixture = Fixture::new();
+    let (address, token) = fixture.pair();
+    let (sender, notices) = mpsc::channel();
+    fixture.storage.0.lock().unwrap().session_notices = Some(sender);
+    let put = |client: &mut Client, offset: u64| {
+        client.send(format!("PUT /v1/files/{FILE}/content?offset={offset} HTTP/1.1\r\nHost: ciemnia.local\r\nCiemnia-Protocol: 1\r\n{}Content-Type: application/octet-stream\r\nContent-Length: 4\r\n\r\ntest", Client::auth(&token)).as_bytes());
+        let (code, reply) = client.response();
+        assert_eq!(code, 200);
+        assert_eq!(reply["offset"], offset + 4);
+        assert_eq!(
+            notices.recv_timeout(Duration::from_secs(3)).unwrap(),
+            format!("barrier:{FILE}")
+        );
+    };
+    let mut first = fixture.client(address);
+    put(&mut first, 0);
+    let mut second = fixture.client(address);
+    put(&mut second, 4);
+    first.0.sock.shutdown(std::net::Shutdown::Both).unwrap();
+    drop(first);
+    assert!(notices.recv_timeout(Duration::from_millis(300)).is_err());
+    put(&mut second, 8);
+    drop(second);
+    assert_eq!(
+        notices.recv_timeout(Duration::from_secs(3)).unwrap(),
+        format!("close:{FILE}")
+    );
+    assert!(notices.try_recv().is_err());
+}
+
+#[test]
+fn interrupted_put_closes_without_a_success_barrier_and_resumes_the_offset() {
+    let fixture = Fixture::new();
+    let (address, token) = fixture.pair();
+    let (sender, notices) = mpsc::channel();
+    let (calls_sender, calls) = mpsc::channel();
+    {
+        let mut probe = fixture.storage.0.lock().unwrap();
+        probe.session_notices = Some(sender);
+        probe.notices = Some(calls_sender);
+    }
+    let mut client = fixture.client(address);
+    client.send(format!("PUT /v1/files/{FILE}/content?offset=0 HTTP/1.1\r\nHost: ciemnia.local\r\nCiemnia-Protocol: 1\r\n{}Content-Type: application/octet-stream\r\nContent-Length: 8\r\n\r\ntest", Client::auth(&token)).as_bytes());
+    assert_eq!(calls.recv_timeout(Duration::from_secs(3)).unwrap(), "begin");
+    assert_eq!(calls.recv_timeout(Duration::from_secs(3)).unwrap(), "write");
+    drop(client);
+    assert_eq!(
+        notices.recv_timeout(Duration::from_secs(3)).unwrap(),
+        format!("close:{FILE}")
+    );
+    assert_eq!(fixture.storage.0.lock().unwrap().offsets[FILE], 4);
+    let mut resumed = fixture.client(address);
+    resumed.send(format!("PUT /v1/files/{FILE}/content?offset=4 HTTP/1.1\r\nHost: ciemnia.local\r\nCiemnia-Protocol: 1\r\n{}Content-Type: application/octet-stream\r\nContent-Length: 4\r\n\r\nmore", Client::auth(&token)).as_bytes());
+    assert_eq!(resumed.response().1["offset"], 8);
+    assert_eq!(
+        notices.recv_timeout(Duration::from_secs(3)).unwrap(),
+        format!("barrier:{FILE}")
+    );
+}
+
+#[test]
+fn pause_update_revocation_and_shutdown_close_sessions_between_puts() {
+    for action in ["pause", "update", "forget", "shutdown"] {
+        let fixture = Fixture::new();
+        let (address, token) = fixture.pair();
+        let (sender, notices) = mpsc::channel();
+        fixture.storage.0.lock().unwrap().session_notices = Some(sender);
+        let mut client = fixture.client(address);
+        client.send(format!("PUT /v1/files/{FILE}/content?offset=0 HTTP/1.1\r\nHost: ciemnia.local\r\nCiemnia-Protocol: 1\r\n{}Content-Type: application/octet-stream\r\nContent-Length: 4\r\n\r\ntest", Client::auth(&token)).as_bytes());
+        assert_eq!(client.response().0, 200);
+        assert_eq!(
+            notices.recv_timeout(Duration::from_secs(3)).unwrap(),
+            format!("barrier:{FILE}")
+        );
+        match action {
+            "pause" => fixture.server.set_receiving(false).unwrap(),
+            "forget" => fixture.server.forget_device().unwrap(),
+            "update" => {
+                let mut pending = fixture.server.request_prepare_update().unwrap();
+                loop {
+                    if let ServerEvent::CommandCompleted =
+                        fixture.events.recv_timeout(Duration::from_secs(3)).unwrap()
+                        && let Some(idle) = pending.try_take().unwrap()
+                    {
+                        assert!(idle);
+                        break;
+                    }
+                }
+            }
+            "shutdown" => fixture.server.shutdown_handle().stop(),
+            _ => unreachable!(),
+        }
+        let first = notices.recv_timeout(Duration::from_secs(3)).unwrap();
+        assert!(
+            first == "close-all" || action == "shutdown" && first == format!("close:{FILE}"),
+            "{action}: {first}"
+        );
+    }
+}
+
+#[test]
 fn file_metadata_is_guarded_before_storage_and_double_extensions_have_separate_events() {
     for (name, mime, expected, rejected) in [
         ("a.jpg.exe", "image/jpeg", 415, true),

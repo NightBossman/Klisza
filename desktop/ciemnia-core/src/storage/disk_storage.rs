@@ -934,6 +934,7 @@ impl Storage for DiskStorage {
             return Err(ErrorCode::X1.into());
         }
         if bytes.len() as u64 > file.metadata.request.size.saturating_sub(file.offset) {
+            self.close_session(file_id)?;
             return Err(ErrorCode::F4.into());
         }
         let mut uncached = if self.chunk_outputs.contains_key(file_id) {
@@ -951,6 +952,7 @@ impl Storage for DiskStorage {
             file.metadata.failure = Some(code);
             file.save(self.disk.as_ref())?;
             self.chunk_outputs.remove(file_id);
+            self.active_chunks.remove(file_id);
             drop(uncached);
             remove_if_exists(&file.part())?;
             return Err(code.into());
@@ -963,6 +965,7 @@ impl Storage for DiskStorage {
             uncached.as_mut().expect("opened output").write_all(bytes)
         };
         if let Err(error) = result {
+            self.active_chunks.remove(file_id);
             let error = if let Some(output) = self.chunk_outputs.remove(file_id) {
                 output.failure(error)
             } else {

@@ -22,7 +22,7 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
 - R10 1/3: diagnose potwierdziło różnicę 348,522 vs 243,246 MB/s (docs/TESTY-ZASOBOW.md); wdrożono sesję zapisu, barierę po SHA-256, zamykanie w magazynie/serwerze i porcje 1 MiB.
-- Release, 4 testy pracownika, 26 magazynu i 42 HTTPS przeszły. Pozostały dodatkowe testy wszystkich zamknięć/przejęcia połączenia, pełna regresja i kontrole końca części.
+- Release, 4 testy pracownika, 28 magazynu, 45 HTTPS i test natywny przez mock-phone przeszły; zwolnienie uchwytów, błędy, przejęcie połączenia oraz restart/wznowienie sprawdzone. Pozostała pełna regresja, narzędzia, dokumentacja wyniku części i push/CI.
 - Pomiar diagnostyczny nie zalicza CI-ZASOBY-4; seria UPLOAD dopiero w części 2/3. Przy błędzie pełnego zapisu Windows rzeczywisty prefiks wynosi 64 KiB (cofnięta D-185).
 
 ## Zadania właściciela (najwyżej 5)

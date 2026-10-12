@@ -374,7 +374,10 @@ async fn close_listener(
 ) -> io::Result<()> {
     let was_open = listener.take().is_some();
     if was_open {
-        state.borrow().connections_closing.notify_waiters();
+        let mut state = state.borrow_mut();
+        let _ = state.storage.close_sessions();
+        state.write_connections.clear();
+        state.connections_closing.notify_waiters();
     }
     let result = tokio::time::timeout(Duration::from_secs(1), discovery.withdraw())
         .await

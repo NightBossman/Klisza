@@ -27,6 +27,7 @@ pub struct Probe {
     pub threads: Vec<std::thread::ThreadId>,
     pub failure: Option<ErrorCode>,
     pub notices: Option<mpsc::Sender<String>>,
+    pub session_notices: Option<mpsc::Sender<String>>,
 }
 
 #[derive(Clone, Default)]
@@ -49,6 +50,24 @@ impl TestStorage {
 }
 
 impl Storage for TestStorage {
+    fn end_chunk(&mut self, file_id: &str) -> StorageResult<()> {
+        if let Some(sender) = &self.0.lock().unwrap().session_notices {
+            let _ = sender.send(format!("barrier:{file_id}"));
+        }
+        Ok(())
+    }
+    fn close_session(&mut self, file_id: &str) -> StorageResult<()> {
+        if let Some(sender) = &self.0.lock().unwrap().session_notices {
+            let _ = sender.send(format!("close:{file_id}"));
+        }
+        Ok(())
+    }
+    fn close_sessions(&mut self) -> StorageResult<()> {
+        if let Some(sender) = &self.0.lock().unwrap().session_notices {
+            let _ = sender.send("close-all".into());
+        }
+        Ok(())
+    }
     fn status(&self) -> StorageResult<StorageStatus> {
         self.call("status")?;
         Ok(StorageStatus {

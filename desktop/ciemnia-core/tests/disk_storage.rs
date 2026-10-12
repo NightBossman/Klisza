@@ -121,6 +121,119 @@ fn consecutive_requests_reuse_the_native_handle_until_session_close() {
 
 #[cfg(windows)]
 #[test]
+fn every_session_close_drains_bytes_and_releases_the_native_handle() {
+    use std::os::windows::fs::OpenOptionsExt;
+    for action in [
+        "close",
+        "all",
+        "destination",
+        "rename",
+        "drop",
+        "commit",
+        "cancel",
+        "signature",
+        "evict",
+        "oversize",
+    ] {
+        let dir = Directory::new();
+        let mut store = storage(&dir, TestDisk::default());
+        let bytes = media::jpeg_payload(2 * 1024 * 1024 + 211);
+        let r = request(1, &bytes);
+        open(&mut store, &r);
+        store.declare_file(r.clone()).unwrap();
+        let part = dir.0.join(format!(".ciemnia/tmp/{}.part", r.file_id));
+        let held = dir.0.join("handle-check.part");
+        fs::hard_link(&part, &held).unwrap();
+        store.begin_chunk(&r.file_id, 0).unwrap();
+        let prefix = match action {
+            "commit" => bytes.len(),
+            "signature" => 0,
+            _ => 1280 * 1024,
+        };
+        store.write_chunk(&r.file_id, &bytes[..prefix]).unwrap();
+        if action == "evict" {
+            store.end_chunk(&r.file_id).unwrap();
+        }
+        match action {
+            "close" => store.close_session(&r.file_id).unwrap(),
+            "all" => store.close_sessions().unwrap(),
+            "destination" => {
+                let other = dir.0.join("other");
+                fs::create_dir(&other).unwrap();
+                store
+                    .set_destination(&other, SubfolderLayout::ByAlbum, DuplicateStrategy::Copy)
+                    .unwrap();
+            }
+            "rename" => {
+                store
+                    .rename_album(
+                        &r.album.album_id,
+                        RenameAlbumRequest {
+                            new_name: "Nowy".into(),
+                        },
+                    )
+                    .unwrap();
+            }
+            "drop" => {
+                drop(store);
+                store = storage(&dir, TestDisk::default());
+            }
+            "commit" => {
+                assert_eq!(
+                    store.commit_file(&r.file_id).unwrap().receipt.sha256,
+                    r.sha256
+                );
+            }
+            "cancel" => store.cancel_file(&r.file_id).unwrap(),
+            "signature" => {
+                assert_eq!(
+                    store.write_chunk(&r.file_id, b"MZ invalid media"),
+                    Err(ErrorCode::F3.into())
+                );
+            }
+            "oversize" => {
+                assert_eq!(
+                    store.write_chunk(&r.file_id, &bytes),
+                    Err(ErrorCode::F4.into())
+                );
+            }
+            "evict" => {
+                for number in 2..=3 {
+                    let next = request(number, &bytes);
+                    store.declare_file(next.clone()).unwrap();
+                    store.begin_chunk(&next.file_id, 0).unwrap();
+                }
+            }
+            _ => unreachable!(),
+        }
+        drop(
+            fs::OpenOptions::new()
+                .read(true)
+                .share_mode(0)
+                .open(&held)
+                .unwrap_or_else(|error| panic!("{action}: {error}")),
+        );
+        assert_eq!(fs::read(&held).unwrap(), bytes[..prefix], "{action}");
+        if !matches!(action, "commit" | "cancel" | "signature") {
+            assert_eq!(
+                store.declare_file(r.clone()).unwrap(),
+                DeclareFileResponse::Upload {
+                    offset: prefix as u64
+                }
+            );
+            store.close_sessions().unwrap();
+            store.begin_chunk(&r.file_id, prefix as u64).unwrap();
+            store.write_chunk(&r.file_id, &bytes[prefix..]).unwrap();
+            assert_eq!(
+                store.commit_file(&r.file_id).unwrap().receipt.sha256,
+                r.sha256
+            );
+        }
+    }
+}
+
+#[cfg(windows)]
+#[test]
 fn failed_buffer_flush_recovers_the_real_prefix_and_hash_after_a_native_lock() {
     locked_write_recovers_prefix(0, 65576, 65536);
 }
@@ -129,6 +242,16 @@ fn failed_buffer_flush_recovers_the_real_prefix_and_hash_after_a_native_lock() {
 #[test]
 fn failed_full_frame_resumes_the_real_prefix_and_hash() {
     locked_write_recovers_prefix(128 * 1024, 64 * 1024 + 1024 * 1024, 64 * 1024);
+}
+
+#[cfg(windows)]
+#[test]
+fn later_full_frame_failure_preserves_all_preceding_frames() {
+    locked_write_recovers_prefix(
+        64 * 1024 + 1024 * 1024,
+        64 * 1024 + 2 * 1024 * 1024,
+        64 * 1024 + 1024 * 1024,
+    );
 }
 
 #[cfg(windows)]
@@ -163,7 +286,7 @@ fn locked_write_recovers_prefix(lock_offset: u32, write_end: usize, prefix: usiz
     }
     let dir = Directory::new();
     let mut store = storage(&dir, TestDisk::default());
-    let bytes = media::jpeg_payload(2 * 1024 * 1024 + 211);
+    let bytes = media::jpeg_payload(3 * 1024 * 1024 + 211);
     let r = request(1, &bytes);
     open(&mut store, &r);
     store.declare_file(r.clone()).unwrap();
