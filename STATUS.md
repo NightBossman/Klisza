@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.2.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
-Bieżący etap: R8 — zasoby i wydajność (nierozpoczęty)
+Bieżący etap: R8 — zasoby i wydajność (w toku)
 
 ## Kategorie
 A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,7 +20,9 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R8: pomiary zasobów procesu release przez measure-ciemnia.ps1, sprawdzenie limitów i ukończenie kategorii R z wersją 0.3.0.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- R8: skrypt pomiarowy, 9 kontroli oraz sondy release gotowe (D-168, docs/TESTY-ZASOBOW.md).
+- Pozostały pełne pomiary 600 s / transfer, ewentualna optymalizacja, regresja, wersja 0.3.0 i wydanie.
+- Surowe dane i token testowy wyłącznie w ignorowanym local/; sondy korzystają z pełnego Runtime bez instalacji.
 
 ## Zadania właściciela (najwyżej 5)
 - Odbierz cykl życia: instalację, autostart, aktualizację, Zakończ/wylogowanie, oba warianty --uninstall, --version i otwieranie logs; lista w docs/TESTY-CYKLU-ZYCIA.md. Nowszy EXE do odbioru aktualizacji przyniesie 0.3.0 po R8.

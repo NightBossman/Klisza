@@ -1,0 +1,125 @@
+use ciemnia_core::protocol::*;
+use mock_phone::{
+    Result,
+    client::{Client, check_status},
+    invalid,
+    state::{State, uuid},
+    transfer::{file_hash, prepare, validate_receipt},
+};
+use std::{
+    fs::{self, File},
+    io::{Read, Write},
+    path::PathBuf,
+    time::Instant,
+};
+
+#[path = "../../demo-media/fixtures/protocol_payload.rs"]
+mod media;
+
+fn main() -> Result<()> {
+    if cfg!(debug_assertions) {
+        return Err(invalid("Resource measurements require a release build"));
+    }
+    let root = PathBuf::from(
+        std::env::args_os()
+            .nth(1)
+            .ok_or_else(|| invalid("Expected probe directory"))?,
+    );
+    let root = fs::canonicalize(root)?;
+    let local = fs::canonicalize("local")?;
+    if !root.starts_with(&local) || root == local {
+        return Err(invalid(
+            "Resource data must stay in an isolated directory under local/",
+        ));
+    }
+    let mode = std::env::args().nth(2).unwrap_or_else(|| "transfer".into());
+    let mut state = State::load(&root.join("phone.json"))?;
+    let mut client = Client::paired(&state)?;
+    let status: StatusResponse = client.json("GET", "/v1/status", &(), 200)?;
+    if !status.receiving || client.hello.pairing_open {
+        return Err(invalid(
+            "Expected paired, receiving, closed-pairing receiver",
+        ));
+    }
+    if mode == "check" {
+        println!("Paired release receiver ready; HTTPS active; pairing closed.");
+        return Ok(());
+    }
+    let size = 1024u64 * 1024 * 1024;
+    let input = root.join(format!("resource-{}.jpg", uuid()?));
+    let mut block = media::jpeg_payload(1024 * 1024);
+    block[3..39].copy_from_slice(uuid()?.as_bytes());
+    let mut source = File::create(&input)?;
+    for _ in 0..1024 {
+        source.write_all(&block)?;
+    }
+    source.sync_all()?;
+    drop(source);
+    let plan = prepare(&mut state, vec![input.clone()], "Resource probe".into())?;
+    let request = &plan.files[0].request;
+    let start = Instant::now();
+    let _: serde_json::Value = client.json("POST", "/v1/batches", &plan.batch, 201)?;
+    let declared: DeclareFileResponse = client.json("POST", "/v1/files", request, 200)?;
+    if !matches!(declared, DeclareFileResponse::Upload { offset: 0 }) {
+        return Err(invalid(
+            "Measurement requires a fresh upload, without deduplication or copy",
+        ));
+    }
+    let chunk = status.chunk_max_bytes.min(8 * 1024 * 1024) as usize;
+    if chunk == 0 {
+        return Err(invalid("Invalid chunk limit"));
+    }
+    let mut source = File::open(&input)?;
+    let mut buffer = vec![0; chunk];
+    let mut offset = 0;
+    while offset < size {
+        let count = buffer.len().min((size - offset) as usize);
+        source.read_exact(&mut buffer[..count])?;
+        let path = format!("/v1/files/{}/content?offset={offset}", request.file_id);
+        let (code, body) = client.raw("PUT", &path, FILE_CONTENT_TYPE, &buffer[..count])?;
+        check_status(code, 200, &body)?;
+        let acknowledged: OffsetResponse = serde_json::from_slice(&body)?;
+        offset += count as u64;
+        if acknowledged.offset != offset {
+            return Err(invalid("Incorrect acknowledged offset"));
+        }
+    }
+    drop(source);
+    let committed: CommitFileResponse = client.json(
+        "POST",
+        &format!("/v1/files/{}/commit", request.file_id),
+        &(),
+        200,
+    )?;
+    validate_receipt(&committed.receipt, request)?;
+    if committed.receipt.via != ReceiptVia::Upload {
+        return Err(invalid("Expected upload receipt"));
+    }
+    let finished: FinishBatchResponse = client.json(
+        "POST",
+        &format!("/v1/batches/{}/finish", plan.batch.batch_id),
+        &(),
+        200,
+    )?;
+    let elapsed = start.elapsed().as_secs_f64();
+    if !finished.failed.is_empty() {
+        return Err(invalid("Batch reported failures"));
+    }
+    let received = root
+        .join("Pictures/Ciemnia")
+        .join(&committed.receipt.relative_path);
+    if file_hash(&received)? != (request.sha256.clone(), size) {
+        return Err(invalid(
+            "Received file failed independent SHA-256 verification",
+        ));
+    }
+    let speed = size as f64 / elapsed / 1_000_000.0;
+    println!(
+        "Upload: {size} bytes, {elapsed:.3} s, {speed:.3} MB/s; durable receipt and independent SHA-256 OK."
+    );
+    fs::remove_file(input)?;
+    if speed < 200.0 {
+        return Err(invalid("CI-ZASOBY-4: disk upload is below 200 MB/s"));
+    }
+    Ok(())
+}

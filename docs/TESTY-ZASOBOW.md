@@ -1,0 +1,37 @@
+# Zasoby Ciemni
+
+Mapa wymagań R8. Pomiary wykonujemy na komputerze właściciela w profilu release, w dziesiętnych MB i MB/s. Dane są demonstracyjne; stan klienta, adresy, ścieżki i surowe wyniki pozostają w ignorowanym `local/`.
+
+| Wymaganie | Dowód |
+|---|---|
+| CI-ZASOBY-1 | `measure-ciemnia.ps1 -Mode Idle -DurationSeconds 600`: maksymalny zaobserwowany zestaw roboczy ≤15 000 000 bajtów; przyrost czasu CPU / rzeczywisty czas pomiaru <0,1% jednego rdzenia. Krótszy pomiar nigdy nie zalicza wymagania. |
+| CI-ZASOBY-2 | Pętla Win32 przez GetMessage, sieć przez zdarzenia Tokio, mDNS z wyłączonym IP polling. Test `composed_process_persists_menu_choices_and_returns_to_idle_without_self_wakeups` i przegląd miejsc timerów: tylko aktywne parowanie, pojedynczy klik oraz terminy aktywnych połączeń (D-123, D-134, D-144, D-151). |
+| CI-ZASOBY-3 | `check-ciemnia-size.ps1`, granice w `test-release.ps1`, obowiązkowe Windows CI oraz artefakt właściwego `ciemnia.exe`. |
+| CI-ZASOBY-4 | `resource_transfer`: świeży UPLOAD 1 GiB przez klienta `mock-phone`, pętlę zwrotną, TLS 1.3 i rzeczywisty WindowsDisk; mierzony od otwarcia paczki do trwałego potwierdzenia i zamknięcia paczki. Odbiornik liczy SHA-256 przy zapisie, a klient po pomiarze niezależnie sprawdza cały odebrany plik. `measure-ciemnia.ps1 -Mode Transfer` kontroluje również szczyt zestawu roboczego od startu procesu, bez przeoczenia krótkich skoków. |
+| CI-ZASOBY-5 | `test-measure-ciemnia.ps1`: 9 kontroli prawdziwych liczników procesu, pełnego czasu, argumentów i przedwczesnego zakończenia; Windows/Linux CI. Skrypt drukuje pojedynczy wiersz gotowy do STATUS.md; `-AsObject` oddaje również dokładne wartości. |
+| CI-TEST-1, CI-TEST-2, CI-SERWER-1 | Pełne `cargo test --workspace`, mapy wcześniejszych etapów R i wszystkie scenariusze PR-TEST-3 w `TESTY-PROTOKOLU.md`. |
+| CI-TEST-3 | Wspólny workflow CI i wydania: release Ciemni bez test-faults, testy Windows/Linux, repo-guard i limit EXE. |
+| CI-TEST-4 | Lista kontrolna R w `plans/LOOP-1.md`; odbiór parowania, powiadomień i cyklu życia w ich mapach testów. |
+
+## Powtórzenie pomiaru
+
+Budowanie sondy i klienta nie zmienia instalacji właściciela:
+
+```powershell
+cargo build -q --locked --release -p ciemnia --example resource_receiver
+cargo build -q --locked --release -p mock-phone --example resource_transfer
+New-Item -ItemType Directory -Force local/r8-probe | Out-Null
+$probeRoot = (Resolve-Path local/r8-probe).Path
+$probe = Start-Process target/release/examples/resource_receiver.exe -ArgumentList ('"' + $probeRoot + '"') -WindowStyle Hidden -PassThru
+# Po utworzeniu local/r8-probe/ready sprawdź gotowość HTTPS.
+target/release/examples/resource_transfer.exe $probeRoot check
+tools/measure-ciemnia.ps1 -ProcessId $probe.Id -DurationSeconds 600
+```
+
+Sonda uruchamia ten sam `Runtime`, zasobnik, HTTPS, mDNS, DPAPI, dzienniki, powiadomienia, zdarzenia systemowe i blokującą pętlę komunikatów co Ciemnia. Ma własny muteks i okno cyklu życia. Pomija jednorazową instalację oraz autostart; używa wyłącznie katalogu pod `local/`, świeżego tokenu testowego i zamkniętego parowania. Nie wyłącza timerów ani mechanizmów procesu dla pomiaru. Osobno sprawdzamy rozmiar i zasoby PE wydawanego EXE. Opcjonalny drugi argument ustala port sondy; preflight klienta potwierdza prawdziwe połączenie (D-168).
+
+W trakcie transferu w jednym terminalu uruchom pomiar pamięci na 60 s z odstępem 100 ms; w drugim wykonaj trzy kolejne uruchomienia `resource_transfer.exe $probeRoot`. Każde tworzy inny demonstracyjny plik 1 GiB, wymusza UPLOAD i sprawdza wynik; deduplikacja/kopia unieważnia pomiar. Po zakończeniu zatrzymaj sondę przez `resource_receiver.exe --stop $probe.Id`. Dane odebrane można usunąć wyłącznie z dokładnie wskazanego katalogu sondy.
+
+## Wyniki
+
+Pomiary i końcowa regresja są w toku; wyniki zostaną wpisane przy zamknięciu R8.

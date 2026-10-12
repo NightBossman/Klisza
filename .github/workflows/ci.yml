@@ -108,7 +108,9 @@ jobs:
         run: ./tools/test-generators.ps1
       - name: Test release rules
         shell: pwsh
-        run: ./tools/test-release.ps1
+        run: |
+          ./tools/test-release.ps1
+          ./tools/test-measure-ciemnia.ps1
 
   rust-windows-release:
     runs-on: windows-latest
@@ -177,6 +179,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./tools/test-generators.ps1
           ./tools/test-release.ps1
+          ./tools/test-measure-ciemnia.ps1
       - name: Protocol conformance and mock server
         shell: pwsh
         run: |

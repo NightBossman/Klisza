@@ -68,7 +68,7 @@ impl Runtime {
     pub(crate) fn attach_lifecycle(&mut self, endpoint: Endpoint) {
         self.lifecycle = Some(endpoint);
     }
-    pub(crate) fn attach_system_lifecycle(&mut self, name: &str) -> io::Result<()> {
+    pub fn attach_system_lifecycle(&mut self, name: &str) -> io::Result<()> {
         let shutdown = self.server().shutdown_handle();
         let log = self.log.clone();
         let tray_window = self.tray.window();

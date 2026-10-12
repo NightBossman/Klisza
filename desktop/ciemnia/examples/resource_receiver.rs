@@ -1,0 +1,109 @@
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
+#[cfg(windows)]
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+    use ciemnia::{
+        app_data::{AppData, AppPaths, mark_welcome_sent},
+        lifecycle::NamedMutex,
+        runtime::Runtime,
+    };
+    use ciemnia_core::server::{PairedDevice, SecretStore, ServerIdentity};
+    use ring::{
+        digest,
+        rand::{SecureRandom, SystemRandom},
+    };
+    use std::{
+        fs,
+        net::{Ipv4Addr, SocketAddrV4},
+    };
+
+    if cfg!(debug_assertions) {
+        return Err("Resource measurements require a release build".into());
+    }
+    if std::env::args().nth(1).as_deref() == Some("--stop") {
+        let id: u32 = std::env::args()
+            .nth(2)
+            .ok_or("Expected probe process ID")?
+            .parse()?;
+        ciemnia::lifecycle::request_stop(&format!("Ciemnia.ResourceProbe.{id}"))?;
+        return Ok(());
+    }
+    let root = std::env::args_os()
+        .nth(1)
+        .ok_or("Expected an isolated directory under local/")?;
+    let local = fs::canonicalize("local")?;
+    let requested = std::path::PathBuf::from(root);
+    let parent = fs::canonicalize(requested.parent().ok_or("Expected a probe subdirectory")?)?;
+    if !parent.starts_with(&local) {
+        return Err("Resource data must stay in an isolated directory under local/".into());
+    }
+    let requested = parent.join(
+        requested
+            .file_name()
+            .ok_or("Expected a probe subdirectory")?,
+    );
+    if !requested.exists() {
+        fs::create_dir(&requested)?;
+    }
+    let root = fs::canonicalize(requested)?;
+    if !root.starts_with(&local) || root == local {
+        return Err("Resource data must stay in an isolated directory under local/".into());
+    }
+    let paths = AppPaths {
+        install_root: root.join("install"),
+        data_root: root.join("data"),
+        pictures_root: root.join("Pictures"),
+        one_drive_roots: vec![],
+    };
+    let mut data = AppData::open(paths.clone())?;
+    let mut token = [0; 32];
+    SystemRandom::new()
+        .fill(&mut token)
+        .map_err(|_| "Random unavailable")?;
+    let token = URL_SAFE_NO_PAD.encode(token);
+    let device_id = "00000000-0000-4000-8000-000000000008";
+    data.secrets.save_device(Some(&PairedDevice {
+        device_id: device_id.into(),
+        device_name: "Resource probe".into(),
+        paired_at: "2026-10-12T00:00:00Z".into(),
+        token_hash: digest::digest(&digest::SHA256, token.as_bytes())
+            .as_ref()
+            .try_into()?,
+    }))?;
+    let identity = ServerIdentity::load_or_create(&mut data.secrets)?;
+    let pin = identity.qr_fingerprint();
+    drop(identity);
+    let mut config = data.loaded_config.config.clone();
+    config.receiving = true;
+    config.preferred_port = std::env::args()
+        .nth(2)
+        .map(|port| port.parse())
+        .transpose()?
+        .unwrap_or(50980);
+    data.config_store.save(&config)?;
+    mark_welcome_sent(&paths.data_root)?;
+    drop(data);
+    let name = format!("Ciemnia.ResourceProbe.{}", std::process::id());
+    let _instance =
+        NamedMutex::acquire(&format!("Local\\{name}"), 0)?.ok_or("Probe already running")?;
+    let mut runtime = Runtime::new(paths)?;
+    runtime.attach_system_lifecycle(&name)?;
+    let state = serde_json::json!({
+        "address": SocketAddrV4::new(Ipv4Addr::LOCALHOST, config.preferred_port),
+        "fingerprint": pin,
+        "device_id": device_id,
+        "device_token": token,
+        "albums": {}
+    });
+    fs::write(root.join("phone.json"), serde_json::to_vec(&state)?)?;
+    fs::write(root.join("ready"), std::process::id().to_string())?;
+    runtime.run()?;
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn main() {
+    eprintln!("Resource measurements require Windows");
+    std::process::exit(2);
+}
