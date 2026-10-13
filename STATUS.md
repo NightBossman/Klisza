@@ -7,6 +7,7 @@ Bieżący etap: B1 · Dane demonstracyjne — oczekuje na następną sesję
 A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
 
 ## Ostatnie etapy (najwyżej 8, najnowsze na górze)
+- R11 poprawka CI (2026-10-13): odtworzono i usunięto Windows 10053 przy ponownym PUT odrzuconego pliku. Regresja F3/C2/C3/C4/C6 i pauzy/parowania, 356 testów Rust, release, fmt/clippy, guard, generatory i 9 kontroli PE przeszły lokalnie. D-194, docs/TESTY-PROTOKOLU.md; istniejące v0.3.1 bez ponownej publikacji.
 - R11 (2026-10-13): menu działa z LPM/PPM, dwuklik otwiera folder; „O programie Ciemnia” ma tytuł, ikony, czytelne licencje i odnośniki. 355 testów Rust, Android i kontrole release przeszły; v0.3.1 wydana, CI i workflow 38410769952 zakończone sukcesem. D-192/D-193, docs/TESTY-ZASOBNIKA.md.
 - R10 część 3/3 (2026-10-13): indeks 800 000 B, Transfer 17,469 MB, pełny Idle 14,246 MB / CPU 0,000000% zaliczone według D-190/D-191. 352 testy Rust + 4 instrumentowane, Android, narzędzia i CI 5f113f3 przeszły. R10/R zamknięte; wydanie v0.3.0 i jego CI przeszły; docs/TESTY-ZASOBOW.md.
 - R10 diagnoza (2026-10-13): przekroczenie spoczynku wynikało z warunków pomiaru; R8 w tych samych warunkach miało tyle samo. D-190 wskazała konto/pulpit właściciela z ikoną, drugie uruchomienie i blokadę obcych bibliotek.
@@ -26,7 +27,7 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - Włącz „Instaluj przez USB” i „Debugowanie USB (ustawienia zabezpieczeń)” w MIUI; zaakceptuj instalację, jeśli pojawi się pytanie.
 
 ## Pomiary (najwyżej 6 linii)
-- R11: EXE 2793984 B, APK 1277569 B; oba artefakty opublikowane. cargo clean usunął 11100677908 B z target; duże podglądy BMP usunięte, zachowano dwa małe PNG i raporty.
+- R11: wydane EXE 2793984 B, APK 1277569 B; poprawka CI: build EXE 2794496 B, target 5351902367 B wyczyszczono. Wcześniejsze target 11100677908 B i duże BMP również usunięte; zostały małe PNG i raporty.
 - R10 D-190: Transfer 90,007 s / 785 próbek / szczyt 17,469 MB; Idle 600,004 s / 594 próbek / WS maks. 14,246 MB / CPU 0,000000%; limity zaliczone. Drugie uruchomienie z ikoną, wyłącznie biblioteki Microsoftu; docs/TESTY-ZASOBOW.md.
 - R10 końcowy UPLOAD: 310,844 MB/s strumienia, 135,911 MB/s trwałego odbioru (7,900 s), 1 GiB i SHA-256 OK. CPU przed próbą 7,7%, RAM 7,551 GB; EXE 2782720 B.
 - R10 2/3: 318,464 / 313,278 / 302,470 MB/s strumienia; trwały odbiór 102,596 / 107,561 / 122,910 MB/s; długości/SHA-256 OK.

@@ -252,7 +252,9 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
   - „O programie Ciemnia”: tytuł okna i nagłówek z ikoną, czytelna typografia, sformatowane licencje bez surowych znaczników Markdown, przewijanie i odnośniki.
   - Gotowe, gdy regresje natywne kliknięć i treści, release Ciemni oraz repo-guard przechodzą; mapa odbioru w docs/TESTY-ZASOBNIKA.md.
   - Zamknięcie poprawki kategorii R: wspólna wersja 0.3.1, changelog i wydanie przez istniejący workflow (D-193); następny etap B1.
+  - Poprawka CI po zgłoszeniu właściciela: dostarczenie F3 przy ponownym PUT odrzuconego pliku, regresja opóźnionej treści oraz zachowanie pauzy i utraty parowania (D-194). Bez zmiany istniejącego wydania.
   Wynik (2026-10-13): Kliknięcia i okno „O programie Ciemnia” poprawiono; cztery regresje treści i okna sprawdzają kompletne licencje, Unicode, pogrubienia, wszystkie zakresy odnośników oraz oba motywy przy 100/125/150/200% (D-192). 355 testów Rust, Android debug/release/test/lint, release Ciemni, fmt/clippy, guard, generatory i PE/67 ramek przeszły; EXE ma 2793984 B. Wspólna 0.3.1 została wydana (D-193), CI i workflow 38410769952 przeszły; target 11,101 GB wyczyszczono, R11 zamknięty, następny B1.
+  Wynik (2026-10-13): Poprawka CI R11 odtworzyła Windows 10053 z przebiegu 38410774028 i rozszerzyła ograniczony odczyt odrzuconego PUT na wszystkie błędy begin_chunk (D-194); test sprawdza F3/C2/C3/C4/C6, oba sposoby przesyłania treści i brak zapisu, a przerwanie zachowuje C1/S2. Wszystkie 356 testów Rust, w tym 22 testy zgodności, release Ciemni, fmt/clippy, guard, generatory i 9 kontroli PE przeszły lokalnie; build EXE 2794496 B, target 5351902367 B wyczyszczono. Istniejący tag i artefakty v0.3.1 pozostają bez zmian; poprawka trafia do main, następny B1.
 
 **Lista kontrolna właściciela (R):**
 - [ ] Uruchomienie `ciemnia.exe` z folderu Pobrane: ikona w zasobniku i powiadomienie powitalne.
