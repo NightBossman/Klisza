@@ -437,3 +437,33 @@ Pozostałe około 9 MB zestawu roboczego to współdzielone strony bibliotek Win
 3. Po zaliczeniu: zamknięcie R, changelog, tag i wydanie 0.3.0. Jeśli spoczynek nadal przekroczy 15 MB, przygotuj raport do decyzji właściciela, bez kolejnych optymalizacji.
 
 **Czego nie robić:** nie szukaj regresji w sesji zapisu R10 i nie zmieniaj jej buforów ani pracownika. Nie rozdzielaj pamięci przygotowania sondy i Runtime. Nie mierz w piaskownicy, na innym pulpicie ani przy pierwszym uruchomieniu świeżej kopii EXE. Nie przycinaj zestawu roboczego (EmptyWorkingSet, SetProcessWorkingSetSize, kompaktowanie sterty pod pomiar). Nie podnoś limitu i nie zmieniaj metryki bez decyzji właściciela. Nie usuwaj ani nie opóźniaj ikony w zasobniku. Nie zamykaj aplikacji właściciela i nie dodawaj polityki blokowania bibliotek do wydawanej Ciemni. Nie powtarzaj zaliczonej serii szybkości ani pomiaru Transfer bez zmiany kodu. Nie zostawiaj danych sond, plików 1 GiB ani tymczasowych buildów na dysku.
+
+## R10 · część 3/3 — końcowe zasoby zaliczone według D-190 (2026-10-13)
+
+Jedyna poprawka D-191 zmniejszyła wpis indeksu z 16 do 8 B; 100 000 odbiorów zajmuje 800 000 B zamiast 1 600 000 B. Pełne SHA-256 nadal rozstrzyga kolizje. Wpis zaczynający się do 4 294 967 295 B włącznie jest indeksowany; późniejszy koniec historii jest czytany strumieniowo, również dla nowych odbiorów i ponowień. Trzy testy indeksu sprawdzają pamięć, kolizje, granicę i odczyt końcowy bez dużych plików testowych (TESTY-ODBIOROW.md).
+
+### Warunki i ważność
+
+- Sonda release bez resource-profile/test-faults: konto i interaktywna sesja właściciela zgodne z Eksploratorem. Dziedziczy jego pulpit; bez osobnego pulpitu i bez piaskownicy. Niezmieniony Runtime tworzy ikonę, potwierdzoną modułem windows.storage.dll.
+- Pierwsze uruchomienie tej samej kopii EXE utworzyło 100 000 odbiorów i zostało normalnie zatrzymane. Transfer i Idle dotyczą drugiego uruchomienia, bez ponownego kopiowania EXE i bez argumentu 100000.
+- Oba uruchomienia przez STARTUPINFOEX z BLOCK_NON_MICROSOFT_BINARIES_ALWAYS_ON. Listy przed i po pomiarze nie zawierają obcej biblioteki; ta polityka nie została dodana do wydawanej Ciemni. Aplikacje właściciela pozostały otwarte; bez przycinania zestawu roboczego i innych optymalizacji.
+- Warunki przed UPLOAD: średnie CPU 7,7%, wolny RAM 7,551 GB, brak buildów/testów. Pierwszy odczyt 15,1% wstrzymał start; transfer rozpoczął się dopiero przy spełnionej bramce, bez powtórzenia próby.
+
+### Jedyny Transfer i pełny spoczynek
+
+| Kontrola | Wynik | Ocena |
+|---|---|---|
+| Transfer | 90,007 s, 785 próbek, szczyt od startu 17,469 MB (17469440 B) | ≤50 MB, zaliczone |
+| UPLOAD | 1 073 741 824 B, 310,844 MB/s treści, 135,911 MB/s z trwałym odbiorem (7,900 s); niezależne SHA-256 i długość zgodne | poprawny odbiór; seria szybkości z części 2/3 pozostaje zaliczona |
+| Idle po transferze | 600,004 s, 594 próbek, maksymalny zaobserwowany zestaw roboczy 14,246 MB (14245888 B) | ≤15 MB, zaliczone |
+| CPU Idle | 0,000000% jednego rdzenia, przyrost 0,000000 s CPU | <0,1%, zaliczone |
+| Wydawany EXE | 2782720 B | ≤10 000 000 B, zaliczone |
+
+Moduły po spoczynku (poza samą sondą wyłącznie Microsoft): probe.exe, ntdll.dll, KERNEL32.DLL, KERNELBASE.dll, ws2_32.dll, RPCRT4.dll, bcryptprimitives.dll, SHELL32.dll, msvcp_win.dll, ucrtbase.dll, USER32.dll, win32u.dll, GDI32.dll, gdi32full.dll, ole32.dll, combase.dll, ADVAPI32.dll, msvcrt.dll, sechost.dll, iphlpapi.dll, bcrypt.dll, CRYPT32.dll, dwmapi.dll, UxTheme.dll, CRYPTBASE.DLL, IMM32.DLL, DPAPI.dll, kernel.appcore.dll, MSCTF.dll, OLEAUT32.dll, IconCodecService.dll, WindowsCodecs.dll, shcore.dll, windows.storage.dll, Wldp.dll, shlwapi.dll, mswsock.dll, NSI.dll, dhcpcsvc6.DLL, dhcpcsvc.DLL, DNSAPI.dll, WINNSI.DLL. Pełne listy z metadanymi i ścieżkami oraz rozbicie QueryWorkingSet na obrazy, sterty, stosy i prywatne alokacje pozostają wyłącznie w ignorowanym local/ws-diag/r10-d190-final/.
+
+### Regresja, sprzątanie i wydanie
+
+352 testy Rust bez pominięć oraz 4 dodatkowe testy instrumentowane przeszły. Build release, buildy Android debug/release, testy JVM, granice modułów, lint, fmt/clippy, repo-guard, 9 kontroli generatorów, 22 reguły wydań, 10 testów pomiaru oraz PE/ikony/rozmiar przeszły. [CI zmiany 5f113f3](https://github.com/NightBossman/Klisza/actions/runs/38396794678) jest zielone na Windows, Linuksie i Androidzie.
+
+Sonda zakończona normalnym --stop. Usunięto utworzone dane, dziennik 100 000 odbiorów, kopię EXE, Pictures i stan klienta; klient usunął rzeczywisty plik 1 GiB po niezależnej kontroli. Zostają małe raporty i skrypty. Wolne miejsce przed: 25042706432 B (25,043 GB); po sprzątaniu: 25045274624 B (25,045 GB); różnica: 2568192 B. Ostateczny stan wydania zostanie zapisany po publikacji 0.3.0.
+Migawka QueryWorkingSet na końcu spoczynku (osobna od maksymalnego wyniku 600 s): obrazy modułów 11 206 656 B, alokacje prywatne 1 273 856 B, sterty 819 200 B, mapowania 602 112 B, stosy 122 880 B; razem 14 024 704 B, trzy wątki. Katalog target zajmuje 2 686 762 640 B (2,687 GB), poniżej progu sprzątania 5 GB; nie tworzono nowych worktree.

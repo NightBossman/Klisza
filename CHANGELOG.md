@@ -4,6 +4,11 @@ Zmiany w Kliszy i Ciemni widoczne dla użytkownika. Format według [Keep a Chang
 
 ## [Nieopublikowane]
 
+## [0.3.0] - 2026-10-13
+
+### Dodano
+- Udostępniono Ciemnię z zasobnikiem, parowaniem kodem QR, bezpiecznym odbieraniem plików, powiadomieniami i automatycznym uruchamianiem razem z Windowsem.
+
 ## [0.2.0] - 2026-10-09
 
 ### Dodano
