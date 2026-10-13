@@ -355,7 +355,7 @@ Szczyt zestawu roboczego od startu, odczytany po kolejnych próbach, wyniósł 1
 
 Build release Ciemni oraz obu sond przeszedł; EXE ma **2780672 bajty**. Pełna regresja Windows `cargo test -q --locked --workspace`: **351 testów, 0 pominiętych**. Fmt, repo-guard, oba generatory, 9 kontroli PE, 67 ramek ikon, limit EXE, 22 kontrole wydań i 10 kontroli skryptu pomiarowego przeszły. [CI stanu wejściowego f9e9a64](https://github.com/NightBossman/Klisza/actions/runs/38249659817) jest zielone; część 2/3 zmienia wyłącznie dokumentację wyników. Końcowa regresja/zasoby/CI, zamknięcie kategorii R i wydanie 0.3.0 należą do części 3/3. Wersja pozostaje 0.2.0.
 
-## R10 · część 3/3 — końcowe zasoby i wydanie (2026-10-13)
+## R10 · część 3/3 — końcowe zasoby, część otwarta (2026-10-13)
 
 Przygotowano wspólną wersję 0.3.0 (versionCode 300) w `ea002c0`; kod sesji zapisu pozostaje z `e5262ff`, bez poprawki zapasowej. Sonda oraz klient są zbudowane w release. Sonda używa pełnego Runtime i WindowsDisk, historii 100 000 odbiorów, zamkniętego parowania i włączonego odbierania. Dane i skrypty są w ignorowanym `local/r10-final-resources/` oraz `local/r10-final-{resources,memory}.ps1`, bez zmiany instalacji właściciela.
 
@@ -365,10 +365,26 @@ Pomiar `measure-ciemnia.ps1 -Mode Transfer -DurationSeconds 90 -SampleIntervalMi
 
 Warunki D-187 tuż przed transferem: średnie CPU **13,0%** z dziesięciu odczytów CIM co 1 s, wolny RAM **7,162 GB**, liczba buildów/testów **0**. Wcześniejsze odczyty nie spełniały limitu CPU i nie rozpoczęto wtedy żadnej próby; nie zatrzymywano aplikacji właściciela. Jeden plik miał **1 073 741 824 bajty**, `via=UPLOAD` i zgodne niezależne SHA-256/długość. Otwarcie/deklaracja i bufor zajęły 0,538 s, strumień 3,640 s (**295,003 MB/s**), commit/finish 5,812 s, całość 9,990 s (**107,479 MB/s**). Klient zakończył się kodem 0 i usunął własny plik wzorcowy oraz odebrany plik po weryfikacji.
 
-To osobny pomiar pamięci, bez ponowienia zaliczonej serii trzech prób z części 2/3. Po pełnym pomiarze Transfer rozpoczęto spoczynek 600 s na tej samej sondzie; jego wynik, zamknięcie kategorii i wydanie pozostają do zapisania.
+To osobny pomiar pamięci, bez ponowienia zaliczonej serii trzech prób z części 2/3. Po pełnym pomiarze Transfer rozpoczęto spoczynek 600 s na tej samej sondzie.
 
 ### Regresja przed pomiarami
 
 Lokalnie przeszły: **351 testów Rust, 0 pominiętych**, dodatkowe **4 testy instrumentowanego ChunkOutput**, release Ciemni i obu sond, fmt/clippy workspace oraz instrumentowanej sondy, repo-guard, oba generatory, **9 kontroli PE**, **67 ramek ikon**, **9 kontroli generatorów**, **22 kontrole wydań** i **10 kontroli skryptu pomiarowego**. EXE ma **2 780 672 bajty**. Android debug/release, testy JVM, granice modułów i lint przeszły; gotowy APK ma wersję 0.3.0/kod 300, poprawny podpis release i `assets/dexopt/baseline.prof`. Pierwszy build Androida zablokowały uprawnienia piaskownicy do SDK i plików tymczasowych; ta sama kontrola poza piaskownicą przeszła, bez zmiany kodu lub narzędzi.
 
 [CI ea002c0](https://github.com/NightBossman/Klisza/actions/runs/38379587637) zakończyło się sukcesem we wszystkich czterech zadaniach: Android, Rust/Linux, testy Windows i release Windows. Obejmuje kod wersji 0.3.0 użyty w pomiarach; dalsze zmiany dotyczą dokumentacji wyników i changeloga.
+
+### Spoczynek — limit pamięci niezaliczony
+
+`measure-ciemnia.ps1 -Mode Idle -DurationSeconds 600` zakończył pełny pomiar **600,017 s** i zebrał **594 próbki**. Przyrost CPU wyniósł **0,000 s (0,0000% jednego rdzenia)**, zaliczając limit CPU. Maksymalny zestaw roboczy wyniósł **16 502 784 bajty (16,503 MB)**, przekraczając limit **15 000 000 bajtów o 1 502 784 bajty**. `Passed=false`; CI-ZASOBY-1 pozostaje niezaliczone. Po około sześciu minutach pamięć nadal wynosiła 16 310 272 bajty, a proces miał trzy wątki. Sonda została normalnie zakończona poleceniem stop, kod zakończenia 0; wynik i migawka są w `local/r10-final-resources/{idle,idle-diagnostic-snapshot}.json`.
+
+Przegląd kodu potwierdza, że commit usuwa sesję z `chunk_outputs`, `finish` kończy pracownika, a Drop zwalnia bufory i odbiornik kanału. Testy zwalniania uchwytów oraz niezależne usunięcie odebranego pliku przez klienta przeszły. Nie wskazują one jednak źródła nadmiarowego zestawu roboczego; nie przypisujemy przekroczenia samym buforom sesji.
+
+### Krótkie porównanie bez transferu — diagnostyka
+
+Po zakończeniu pełnego pomiaru uruchomiono osobną, świeżą sondę tego samego release z historią 100 000 odbiorów i kontrolą HTTPS, bez UPLOAD. Trzy odczyty co 2 s dały **15 867 904 bajty (15,868 MB)**, prywatną pamięć 52 457 472 bajty i osiem wątków. Następnie normalnie zamknięto sondę i uruchomiono ją ponownie na istniejących danych, bez ponownego generowania historii. Trzy odczyty co 2 s dały **15 192 064 bajty (15,192 MB)**, prywatną pamięć 52 350 976 bajtów i osiem wątków. Oba procesy zakończyły się normalnie z kodem 0; surowe wyniki są w `local/r10-idle-baseline/{baseline,restart-baseline}.json`.
+
+To krótkie migawki po starcie, bez zaliczenia spoczynku 600 s. Różnica 675 840 bajtów pokazuje wpływ pierwszego uruchomienia i przygotowania sondy; nie rozdziela generowania historii, tworzenia tożsamości, alokatora, adapterów Windows i innych składników Runtime. Także restart bez transferu chwilowo przekracza 15 MB, więc hipoteza o samych buforach sesji jest niewystarczająca. Dokładna przyczyna pozostaje nierozstrzygnięta.
+
+### Stan zamknięcia
+
+R10 · część 3/3 i kategoria R pozostają otwarte. Wersja 0.3.0/kod 300 jest przygotowana i sprawdzona, ale **nie utworzono changeloga 0.3.0, tagu ani wydania**. Seria szybkości z części 2/3 oraz końcowy limit pamięci Transfer pozostają zaliczone; CPU spoczynku także. Następny krok to rozdzielenie pamięci przygotowania sondy i właściwego Runtime oraz ustalenie źródła przekroczenia przed jedną uzasadnioną poprawką. Nie podnosimy limitu 15 MB ani nie przycinamy zestawu roboczego dla wyniku pomiaru. Po poprawce konieczne są właściwa regresja, ponowne końcowe zasoby i dopiero zamknięcie/wydanie w budżecie D-187. Nie wdrożono kolejnej optymalizacji ani poprawki zapasowej SHA-256 w tej sesji.
