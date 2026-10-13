@@ -20,9 +20,10 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R10 część 3/3: końcowa regresja, spoczynek 600 s z historią 100 000 odbiorów, pamięć transferu, CI, zamknięcie R i wydanie 0.3.0.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- R10 3/3 rozpoczęta: wspólna wersja 0.3.0 i versionCode 300 przygotowane; kod odbiornika pozostaje z e5262ff, D-187/D-188.
+- R10 3/3: wspólna wersja 0.3.0 i versionCode 300 w ea002c0; 351 testów Rust bez pominięć + 4 instrumentowane, Android debug/release/JVM/lint, clippy, guard, generatory, PE i skrypty przeszły. CI ea002c0 zielone.
 - Szybkość z 2/3 zaliczona: 318,464 / 313,278 / 302,470 MB/s; nie powtarzać serii ani wdrażać poprawki zapasowej. Raport i warunki CIM: docs/TESTY-ZASOBOW.md, local/r10-speed-baseline-cim/.
-- Regresja: 351 testów Rust bez pominięć i 4 instrumentowane, Android debug/release/JVM/lint, clippy, guard, generatory, PE i skrypty przeszły. Zostały zasoby/CI, changelog, tag i wydanie; pomiar D-189 w local/r10-final-resources/.
+- Transfer D-189 zaliczony: 90,019 s, szczyt 19,714 MB; jeden UPLOAD 1 GiB, SHA-256/długość OK. Surowe dane w local/r10-final-resources/, raport w docs/TESTY-ZASOBOW.md. Nie ponawiać transferu.
+- Spoczynek 600 s trwa w tej samej sondzie po transferze; po zakończeniu sprawdź idle.json i receiver-exit.txt. Zostały wynik spoczynku, changelog, tag/wydanie oraz zamknięcie R. Bez potwierdzonego idle.json nie zaliczać spoczynku.
 
 ## Zadania właściciela (najwyżej 5)
 - Odbierz cykl życia: instalację, autostart, aktualizację, Zakończ/wylogowanie, oba warianty --uninstall, --version i otwieranie logs; lista w docs/TESTY-CYKLU-ZYCIA.md. Nowszy EXE do odbioru aktualizacji przyniesie 0.3.0 po R10.
@@ -31,10 +32,10 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - Włącz „Instaluj przez USB” i „Debugowanie USB (ustawienia zabezpieczeń)” w MIUI; zaakceptuj instalację, jeśli pojawi się pytanie.
 
 ## Pomiary (najwyżej 6 linii)
+- R10 3/3: Transfer 90,019 s, 787 próbek, WS maks. 19,710 MB, szczyt 19,714 MB; limit 50 MB OK. Jeden strumień 295,003 / trwały odbiór 107,479 MB/s, 1 GiB/SHA-256 OK; CPU przed próbą 13,0%, RAM 7,162 GB, EXE 2780672 bajty. Spoczynek trwa; docs/TESTY-ZASOBOW.md.
 - R10 2/3: strumień 318,464 / 313,278 / 302,470 MB/s; trwały odbiór 102,596 / 107,561 / 122,910 MB/s (10,466 / 9,983 / 8,736 s); długości/SHA-256 OK. CPU przed próbami 13,9 / 11,1 / 14,7%, RAM ≥9,658 GB; szczyt od startu 19,743 MB, EXE 2780672 bajty. Szybkość zaliczona; docs/TESTY-ZASOBOW.md.
 - R10 1/3 diagnose: zapis/SHA-256 na jednym uchwycie 348,522 MB/s, otwarcie co 8 MiB 243,246 MB/s; z sync_all 180,551 / 156,583 MB/s. Długości/SHA-256 OK; CPU 7,5%, RAM 9,852 GB, EXE 2780672 bajty. Nie zalicza CI-ZASOBY-4; local/r10-diagnostics/.
 - R9 D-185: strumień 130,434 / 120,794 / 125,648 MB/s; trwały odbiór 86,551 / 88,869 / 89,773 MB/s; długości/SHA-256 OK. Pamięć transferu 90,002 s, szczyt 20,345 MB; EXE 2775552 bajty. Szybkość niezaliczona, raport docs/TESTY-ZASOBOW.md.
-- R9 D-183: baza 146,763 / trwały 96,514 MB/s; liczniki 146,477 / trwały 105,212 MB/s; 1 GiB i SHA-256 OK. Szczyty 20,107 / 20,673 MB. Dwa zapisy ~0,85 s to 66,3% czasu zapisu; surowe wyniki local/r9-path-{baseline,profile}/, raport docs/TESTY-ZASOBOW.md.
 - R8: Idle po transferach, 600,01 s, WS maks. 14,410 MB, CPU 0,0000% jednego rdzenia, 594 próbki; OK. Historia 100 000 odbiorów.
 - R3/R8: indeks 100 000 odbiorów zajmuje 1 600 000 bajtów; dokładne SHA-256 weryfikuje kandydatów i kolizje; docs/TESTY-ODBIOROW.md.
 

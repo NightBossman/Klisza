@@ -354,3 +354,21 @@ Przed każdą próbą nie działały buildy ani testy, a RAM przekraczał wymaga
 Szczyt zestawu roboczego od startu, odczytany po kolejnych próbach, wyniósł 19,612 / 19,743 / 19,743 MB. Jest poniżej limitu 50 MB, ale te odczyty nie zastępują końcowego pomiaru skryptem w trybie Transfer z części 3/3. Sonda została normalnie zakończona przez polecenie stop; końcowego spoczynku 600 s w tej części nie wykonywano.
 
 Build release Ciemni oraz obu sond przeszedł; EXE ma **2780672 bajty**. Pełna regresja Windows `cargo test -q --locked --workspace`: **351 testów, 0 pominiętych**. Fmt, repo-guard, oba generatory, 9 kontroli PE, 67 ramek ikon, limit EXE, 22 kontrole wydań i 10 kontroli skryptu pomiarowego przeszły. [CI stanu wejściowego f9e9a64](https://github.com/NightBossman/Klisza/actions/runs/38249659817) jest zielone; część 2/3 zmienia wyłącznie dokumentację wyników. Końcowa regresja/zasoby/CI, zamknięcie kategorii R i wydanie 0.3.0 należą do części 3/3. Wersja pozostaje 0.2.0.
+
+## R10 · część 3/3 — końcowe zasoby i wydanie (2026-10-13)
+
+Przygotowano wspólną wersję 0.3.0 (versionCode 300) w `ea002c0`; kod sesji zapisu pozostaje z `e5262ff`, bez poprawki zapasowej. Sonda oraz klient są zbudowane w release. Sonda używa pełnego Runtime i WindowsDisk, historii 100 000 odbiorów, zamkniętego parowania i włączonego odbierania. Dane i skrypty są w ignorowanym `local/r10-final-resources/` oraz `local/r10-final-{resources,memory}.ps1`, bez zmiany instalacji właściciela.
+
+### Pamięć transferu (D-189)
+
+Pomiar `measure-ciemnia.ps1 -Mode Transfer -DurationSeconds 90 -SampleIntervalMilliseconds 100` objął jeden świeży UPLOAD 1 GiB oraz trwały odbiór i niezależny odczyt SHA-256. Trwał **90,019 s**, zebrał **787 próbek**, a maksymalny zestaw roboczy wyniósł **19 709 952 bajty** i szczyt od startu **19 714 048 bajtów (19,714 MB)**. Limit 50 000 000 bajtów jest zaliczony; licznik szczytu obejmuje także skoki pomiędzy próbkami. Przyrost CPU sondy wyniósł 5,625 s; ograniczenie CPU spoczynku nie dotyczy tej fazy.
+
+Warunki D-187 tuż przed transferem: średnie CPU **13,0%** z dziesięciu odczytów CIM co 1 s, wolny RAM **7,162 GB**, liczba buildów/testów **0**. Wcześniejsze odczyty nie spełniały limitu CPU i nie rozpoczęto wtedy żadnej próby; nie zatrzymywano aplikacji właściciela. Jeden plik miał **1 073 741 824 bajty**, `via=UPLOAD` i zgodne niezależne SHA-256/długość. Otwarcie/deklaracja i bufor zajęły 0,538 s, strumień 3,640 s (**295,003 MB/s**), commit/finish 5,812 s, całość 9,990 s (**107,479 MB/s**). Klient zakończył się kodem 0 i usunął własny plik wzorcowy oraz odebrany plik po weryfikacji.
+
+To osobny pomiar pamięci, bez ponowienia zaliczonej serii trzech prób z części 2/3. Po pełnym pomiarze Transfer rozpoczęto spoczynek 600 s na tej samej sondzie; jego wynik, zamknięcie kategorii i wydanie pozostają do zapisania.
+
+### Regresja przed pomiarami
+
+Lokalnie przeszły: **351 testów Rust, 0 pominiętych**, dodatkowe **4 testy instrumentowanego ChunkOutput**, release Ciemni i obu sond, fmt/clippy workspace oraz instrumentowanej sondy, repo-guard, oba generatory, **9 kontroli PE**, **67 ramek ikon**, **9 kontroli generatorów**, **22 kontrole wydań** i **10 kontroli skryptu pomiarowego**. EXE ma **2 780 672 bajty**. Android debug/release, testy JVM, granice modułów i lint przeszły; gotowy APK ma wersję 0.3.0/kod 300, poprawny podpis release i `assets/dexopt/baseline.prof`. Pierwszy build Androida zablokowały uprawnienia piaskownicy do SDK i plików tymczasowych; ta sama kontrola poza piaskownicą przeszła, bez zmiany kodu lub narzędzi.
+
+[CI ea002c0](https://github.com/NightBossman/Klisza/actions/runs/38379587637) zakończyło się sukcesem we wszystkich czterech zadaniach: Android, Rust/Linux, testy Windows i release Windows. Obejmuje kod wersji 0.3.0 użyty w pomiarach; dalsze zmiany dotyczą dokumentacji wyników i changeloga.
