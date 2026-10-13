@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.3.0 (przygotowanie wydania) · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
-Bieżący etap: R10 · część 3/3 — diagnoza spoczynku zakończona (D-190); indeks 8 B i pomiar według warunków ważności czekają
+Bieżący etap: R10 · część 3/3 — indeks 8 B wdrożony (D-191); regresja i końcowy pomiar D-190 czekają
 
 ## Kategorie
 A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -21,7 +21,7 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
 - Diagnoza D-190 gotowa: przekroczenie wynika z warunków pomiaru, nie z kodu R10. Różnica 0,68 MB start/restart to pierwsze uruchomienie świeżej kopii EXE; generowanie historii nie ma wpływu. Wersja 0.3.0 (ea002c0, CI zielone) jest przygotowana i nieopublikowana.
-- Jedyna poprawka: indeks `([u8; 8], u64)` → najwyżej 8 B na wpis (około −0,8 MB przy 100 000). Pełne SHA-256 kandydatów zostaje; dziennik ponad zakres przesunięcia potrzebuje zapisanego i przetestowanego zachowania. Zaktualizuj test 1 600 000 B i TESTY-ODBIOROW.
+- Indeks `([u8; 4], u32)` gotowy: 800 000 B przy 100 000, pełne SHA-256 kandydatów. D-191: wpisy od pozycji ponad u32::MAX czytane strumieniowo, bez utraty historii. Trzy testy indeksu i release przeszły; TESTY-ODBIOROW zaktualizowane. Pozostała pełna regresja i jeden pomiar D-190.
 - Pomiar: poza piaskownicą, na koncie i pulpicie właściciela, z obecną ikoną. Pierwsze uruchomienie (`100000`) tylko tworzy historię i kończy się `--stop`; mierzysz drugie. Sonda z polityką tylko bibliotek Microsoftu, lista modułów w raporcie; wzór w local/ws-diag/tools/.
 - NIE: szukania regresji w sesji zapisu, rozdzielania pamięci przygotowania sondy, przycinania WS, podnoszenia limitu, zmiany metryki, usuwania lub opóźniania ikony, zamykania aplikacji właściciela, polityki bibliotek w wydawanej Ciemni, innych optymalizacji ani ponownej serii szybkości.
 - Sprzątanie według AGENTS.md (reguła 19): po każdym pomiarze usuń dane sondy (dziennik około 70 MB, kopia EXE, Pictures) i zostaw tylko JSON i logi. Gdy `target/` przekracza 5 GB, na koniec części uruchom `cargo clean`. Zapisuj wolne miejsce na dysku przed i po.
@@ -39,7 +39,7 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R10 1/3 diagnose: zapis/SHA-256 na jednym uchwycie 348,522 MB/s, otwarcie co 8 MiB 243,246 MB/s; z sync_all 180,551 / 156,583 MB/s. Długości/SHA-256 OK; CPU 7,5%, RAM 9,852 GB, EXE 2780672 bajty. Nie zalicza CI-ZASOBY-4; local/r10-diagnostics/.
 - D-190 diagnoza, ta sama sonda R10 po UPLOAD 1 GiB i Idle 600 s, CPU 0%: osobny pulpit 14,541 MB; pulpit właściciela z RTSS i świeżą kopią 16,175 MB; bez RTSS 15,925 MB; bez RTSS i bez świeżej kopii 14,987 MB. Sonda R8 w warunkach R10: 16,380 MB po UPLOAD. docs/TESTY-ZASOBOW.md.
 - R8: Idle po transferach 14,410 MB, CPU 0%: zmierzone w piaskownicy Codexa, bez ikony i bez nakładki RTSS, więc niereprezentatywne (D-190).
-- R3/R8: indeks 100 000 odbiorów zajmuje 1 600 000 bajtów; dokładne SHA-256 weryfikuje kandydatów i kolizje; docs/TESTY-ODBIOROW.md.
+- R10 D-191: indeks 100 000 odbiorów zajmuje 800 000 bajtów; dokładne SHA-256 weryfikuje kandydatów i kolizje, historia poza zakresem pozycji pozostaje dostępna; docs/TESTY-ODBIOROW.md.
 
 ## Znane odstępstwa od planu (najwyżej 8)
 - D-190: CI-ZASOBY-1 i pamięć Transfer mierzone natywnie na pulpicie właściciela z ikoną, przy drugim uruchomieniu sondy i z polityką blokującą biblioteki spoza Microsoftu. Nakładki innych aplikacji nie są pamięcią Ciemni; limit 15 MB i metryka bez zmian.

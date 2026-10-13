@@ -1,13 +1,13 @@
 # Testy dziennika odbiorów i albumów
 
-Etap R3, decyzje D-132 i D-133; protokół pozostaje w wersji 1. Dane są syntetyczne, z tools/demo-media. Zestawy używają własnych katalogów tymczasowych, bez instalacji i zdjęć właściciela.
+Etapy R3 i R10, decyzje D-132, D-133, D-190 i D-191; protokół pozostaje w wersji 1. Dane są syntetyczne, z tools/demo-media. Zestawy używają własnych katalogów tymczasowych, bez instalacji i zdjęć właściciela.
 
 ## Pokrycie wymagań
 
 | Wymaganie | Kontrola |
 |---|---|
 | CI-ODBIORY-1 | Testy disk_storage utrwalają i ponownie otwierają JSONL; istniejące testy sprawdzają urwaną ostatnią linię i odmowę otwarcia uszkodzonego pełnego wpisu. |
-| CI-ODBIORY-2 | hundred_thousand_entries_keep_only_four_megabytes_of_index zapisuje 100 000 pełnych odbiorów; indeks ma 4 000 000 bajtów i trafia do wpisów początku, środka oraz końca. Szczegóły, nazwy i ścieżki nie pozostają w indeksie. Cały proces z UI i 100 000 wpisów podlega pomiarowi D-072 w R8. |
+| CI-ODBIORY-2 | hundred_thousand_entries_keep_only_eight_bytes_per_entry zapisuje 100 000 pełnych odbiorów; indeks ma 800 000 bajtów i trafia do wpisów początku, środka oraz końca. Pierwszy append rezerwuje najwyżej 1024 dodatkowe pozycje. compressed_index_filters_colliding_keys_by_the_full_sha256 sprawdza kolizje, ponowienie, restart oraz strumieniowy odczyt końca dziennika bez pasującej pozycji indeksu. compact_offsets_keep_the_last_u32_and_scan_every_later_entry sprawdza granicę 4 294 967 295 B i zachowanie wszystkich późniejszych wpisów (D-191). Szczegóły, nazwy i ścieżki nie pozostają w indeksie. Cały proces z UI i 100 000 wpisów podlega pomiarowi D-072 w R10. |
 | CI-ODBIORY-3, PROTOCOL 7.5 | query_keeps_history_after_deletion_and_does_not_hash_present_files: rozmiar zgodny mimo zmiany bajtów daje present=true, błędny rozmiar lub usunięcie daje false; historia i ścieżka przetrwają restart. indexed_query_returns_unique_paths_and_any_remaining_copy sprawdza deduplikację ścieżek i choć jedną zachowaną kopię. query_enforces_hash_format_and_limit_and_preserves_request_order sprawdza limit 500, format i kolejność. |
 | CI-ALBUMY-2, PROTOCOL 7.6 | rename_updates_history_copies_and_resumable_files_after_restart sprawdza pliki, dziennik, ponowne potwierdzenie, kopię z przemianowanego źródła oraz wznowienie rozpoczętego pliku w nowym folderze. rename_preserves_unrelated_prefixes_and_rejects_existing_or_reserved_folders sprawdza dokładny segment, oczyszczanie, powtórzenie, mapę i konflikty bez nadpisania. rename_unmapped_or_in_another_layout_does_nothing sprawdza NOT_MAPPED. |
 | CI-ALBUMY-2: awarie | interrupted_rename_recovers_every_persistence_boundary symuluje 8 awarii: przed i po przeniesieniu folderu, zastąpieniu JSONL, mapy i metadanych rozpoczętego pliku. Restart zachowuje obecność i wznawia od 73 bajtów w nowym folderze. |
