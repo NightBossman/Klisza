@@ -6,6 +6,8 @@ Wynik (2026-10-10): 264 testy Rust przeszły bez pominięć, w tym 16 nowych kon
 
 Wynik R11 (2026-10-13): Zwykły WM_LBUTTONUP otwiera menu po jednorazowym terminie dwukliku. Dwuklik tłumi oba warianty aktywacji i spóźniony WM_TIMER; klawiatura i prawy klik działają od razu. Nowe okno ma prawdziwy pasek tytułu i ikony, systemową typografię oraz sformatowane, tylko do odczytu licencje. Cztery nowe testy i osiem renderów obu motywów/DPI przeszły, wraz z pełnymi 355 testami Rust, Androidem i kontrolami release 0.3.1 (D-192/D-193). Podglądy rysowane są przez WM_PRINT, który nie obcina okna na granicy monitora; nie zmieniają motywu właściciela.
 
+Wydanie v0.3.1 i workflow 38410769952 zakończyły się sukcesem; opublikowano EXE 2793984 B oraz APK 1277569 B. Po publikacji doprecyzowano wyłącznie pomocnik testowy: rysuje kontrolki w układzie współrzędnych klienta, bez przesunięcia o pasek tytułu. Dwa natywne testy, fmt i clippy przeszły; kod wydanego programu się nie zmienił. cargo clean usunął 11100677908 B z target; podglądy BMP usunięto, pozostawiając dwa małe PNG do odbioru i raporty.
+
 | Wymaganie | Pokrycie automatyczne | Odbiór lub dalsza integracja |
 |---|---|---|
 | CI-ZASOBNIK-1 — pięć stanów | Cztery testy status.rs sprawdzają wszystkie stany i pierwszeństwo warunków. Runtime łączy ServerSnapshot i zdarzenia magazynu ze stanem zasobnika. Testy złożonego procesu sprawdzają pauzę, restart, błąd folderu i odzyskanie; testy serwera sprawdzają błędy portu/mDNS. | Pięć stanów ma odrębne zasoby dla obu motywów. Ocena wyglądu pozostaje na liście R. |

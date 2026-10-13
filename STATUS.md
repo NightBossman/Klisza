@@ -1,12 +1,13 @@
 # STATUS — Klisza / Ciemnia
 
-Wersja: 0.3.1 (gotowa do wydania) · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: R11 · Poprawki zasobnika i okna informacji po odbiorze 0.3.0
+Wersja: 0.3.1 (wydana) · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
+Bieżący etap: B1 · Dane demonstracyjne — oczekuje na następną sesję
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
 
 ## Ostatnie etapy (najwyżej 8, najnowsze na górze)
+- R11 (2026-10-13): menu działa z LPM/PPM, dwuklik otwiera folder; „O programie Ciemnia” ma tytuł, ikony, czytelne licencje i odnośniki. 355 testów Rust, Android i kontrole release przeszły; v0.3.1 wydana, CI i workflow 38410769952 zakończone sukcesem. D-192/D-193, docs/TESTY-ZASOBNIKA.md.
 - R10 część 3/3 (2026-10-13): indeks 800 000 B, Transfer 17,469 MB, pełny Idle 14,246 MB / CPU 0,000000% zaliczone według D-190/D-191. 352 testy Rust + 4 instrumentowane, Android, narzędzia i CI 5f113f3 przeszły. R10/R zamknięte; wydanie v0.3.0 i jego CI przeszły; docs/TESTY-ZASOBOW.md.
 - R10 diagnoza (2026-10-13): przekroczenie spoczynku wynikało z warunków pomiaru; R8 w tych samych warunkach miało tyle samo. D-190 wskazała konto/pulpit właściciela z ikoną, drugie uruchomienie i blokadę obcych bibliotek.
 - R10 część 2/3 (2026-10-13): jedyna seria UPLOAD 1 GiB 318,464 / 313,278 / 302,470 MB/s, długości i niezależne SHA-256 zgodne; szybkość zaliczona, bez poprawki zapasowej.
@@ -17,18 +18,15 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - B1 · Dane demonstracyjne: rozbudowa tools/demo-media i syntetycznego źródła danych dla benchmarków według planu pętli 1.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- R11: kliknięcia (861ba42) i okno informacji (f0d1da9) ukończone; 355 testów Rust, release i clippy przeszły.
-- D-193: 0.3.1 / kod 301, Android debug/release/test/lint, 355 testów Rust, release/clippy/fmt, guard, generatory i PE/67 ramek przeszły.
-- Pozostały publikacja v0.3.1 przez workflow i zamknięcie R11. EXE 2793984 B; target przekroczył 5 GB, cargo clean po wydaniu.
-- Poprawiono współrzędne pomocnika podglądów (rysuje dzieci w układzie klienta); dwa natywne testy przeszły, bez zmian kodu wydawanego EXE.
-- B1 pozostaje następny; bieżąca sesja realizuje bezpośrednią uwagę właściciela do 0.3.0.
+- brak
 
 ## Zadania właściciela (najwyżej 5)
-- Odbierz wydanie v0.3.0 i kategorię R: 11 punktów w docs/plans/LOOP-1.md — start/powitanie i zapora, menu/foldery, motyw i restart Eksploratora, druga instancja, aktualizacja, autostart, wybudzenie/sieć i okno parowania. Szczegóły: docs/TESTY-CYKLU-ZYCIA.md, docs/TESTY-PAROWANIA.md i docs/TESTY-POWIADOMIEN.md; skanowanie Kliszą po T2.
+- Uruchom EXE v0.3.1, aby zaktualizować Ciemnię, i odbierz R: 12 punktów w docs/plans/LOOP-1.md, w tym poprawione kliknięcia, okno „O programie Ciemnia”, odnośniki i motyw/DPI (R11). Pozostałe kontrole: start/zapora, foldery, restart Eksploratora, druga instancja, aktualizacja/autostart, wybudzenie/sieć i parowanie; docs/TESTY-ZASOBNIKA.md, docs/TESTY-CYKLU-ZYCIA.md i docs/TESTY-PAROWANIA.md. Skanowanie Kliszą po T2.
 - Lista A: odbierz prywatne repozytorium, zielone CI i wydanie v0.2.0; skopiuj keystore i hasła z %USERPROFILE%\.klisza\ do menedżera haseł (klucz jest stały).
 - Włącz „Instaluj przez USB” i „Debugowanie USB (ustawienia zabezpieczeń)” w MIUI; zaakceptuj instalację, jeśli pojawi się pytanie.
 
 ## Pomiary (najwyżej 6 linii)
+- R11: EXE 2793984 B, APK 1277569 B; oba artefakty opublikowane. cargo clean usunął 11100677908 B z target; duże podglądy BMP usunięte, zachowano dwa małe PNG i raporty.
 - R10 D-190: Transfer 90,007 s / 785 próbek / szczyt 17,469 MB; Idle 600,004 s / 594 próbek / WS maks. 14,246 MB / CPU 0,000000%; limity zaliczone. Drugie uruchomienie z ikoną, wyłącznie biblioteki Microsoftu; docs/TESTY-ZASOBOW.md.
 - R10 końcowy UPLOAD: 310,844 MB/s strumienia, 135,911 MB/s trwałego odbioru (7,900 s), 1 GiB i SHA-256 OK. CPU przed próbą 7,7%, RAM 7,551 GB; EXE 2782720 B.
 - R10 2/3: 318,464 / 313,278 / 302,470 MB/s strumienia; trwały odbiór 102,596 / 107,561 / 122,910 MB/s; długości/SHA-256 OK.
