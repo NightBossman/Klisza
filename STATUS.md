@@ -20,6 +20,7 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R11: kliknięcia (861ba42) i okno informacji (f0d1da9) ukończone; 355 testów Rust, release i clippy przeszły.
 - D-193: 0.3.1 / kod 301, Android debug/release/test/lint, 355 testów Rust, release/clippy/fmt, guard, generatory i PE/67 ramek przeszły.
 - Pozostały publikacja v0.3.1 przez workflow i zamknięcie R11. EXE 2793984 B; target przekroczył 5 GB, cargo clean po wydaniu.
+- Poprawiono współrzędne pomocnika podglądów (rysuje dzieci w układzie klienta); dwa natywne testy przeszły, bez zmian kodu wydawanego EXE.
 - B1 pozostaje następny; bieżąca sesja realizuje bezpośrednią uwagę właściciela do 0.3.0.
 
 ## Zadania właściciela (najwyżej 5)

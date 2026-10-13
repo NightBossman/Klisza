@@ -5,6 +5,8 @@ use std::{fs, path::PathBuf};
 unsafe extern "system" {
     fn GetWindowTextLengthW(window: Handle) -> i32;
     fn GetWindowTextW(window: Handle, text: *mut u16, size: i32) -> i32;
+    fn GetWindowRect(window: Handle, rect: *mut [i32; 4]) -> i32;
+    fn MapWindowPoints(from: Handle, to: Handle, points: *mut [i32; 4], count: u32) -> i32;
     fn SetThreadDpiAwarenessContext(context: Handle) -> Handle;
 }
 #[link(name = "gdi32")]
@@ -21,6 +23,10 @@ unsafe extern "system" {
         offset: u32,
     ) -> Handle;
     fn GdiFlush() -> i32;
+    fn SaveDC(dc: Handle) -> i32;
+    fn RestoreDC(dc: Handle, saved: i32) -> i32;
+    fn SetViewportOrgEx(dc: Handle, x: i32, y: i32, previous: *mut [i32; 2]) -> i32;
+    fn IntersectClipRect(dc: Handle, left: i32, top: i32, right: i32, bottom: i32) -> i32;
 }
 
 fn text(window: Handle) -> String {
@@ -181,8 +187,30 @@ fn capture(window: &AboutWindow, dpi: u32, dark: bool) {
         unsafe { CreateDIBSection(dc, header.as_ptr(), 0, &mut pixels, ptr::null_mut(), 0) };
     assert!(!bitmap.is_null());
     let previous = unsafe { SelectObject(dc, bitmap) };
+    window.context.paint(dc, &rect);
+    for child in [
+        window.context.heading.get(),
+        window.context.version.get(),
+        window.context.body.get(),
+    ] {
+        let mut child_rect = [0; 4];
+        unsafe {
+            GetWindowRect(child, &mut child_rect);
+            MapWindowPoints(ptr::null_mut(), window.window, &mut child_rect, 2);
+            let saved = SaveDC(dc);
+            SetViewportOrgEx(dc, child_rect[0], child_rect[1], ptr::null_mut());
+            IntersectClipRect(
+                dc,
+                0,
+                0,
+                child_rect[2] - child_rect[0],
+                child_rect[3] - child_rect[1],
+            );
+            SendMessageW(child, 0x317, dc as usize, 0xe);
+            RestoreDC(dc, saved);
+        }
+    }
     unsafe {
-        SendMessageW(window.window, 0x317, dc as usize, 0x1c);
         GdiFlush();
     }
     let pixels = unsafe { std::slice::from_raw_parts(pixels, (width * height) as usize) };
