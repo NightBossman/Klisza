@@ -35,7 +35,7 @@ Pojęcia według `docs/SLOWNIK.md`, decyzje według `docs/DECISIONS.md`, wymagan
 |---|---|---|---|
 | 1 | A · Fundament | 0.1.0 | — |
 | 2 | P · Protokół | 0.2.0 | A |
-| 3 | R · Ciemnia | 0.3.0 | P |
+| 3 | R · Ciemnia | 0.3.0; poprawki R11: 0.3.1 | P |
 | 4 | B · Indeks | 0.4.0 | A |
 | 5 | C · Przeglądanie | 0.5.0 | B |
 | 6 | D · Podgląd | 0.6.0 | C |
@@ -251,6 +251,8 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
   - Zwykły lewy klik otwiera menu; prawy klik, klawiatura i dwuklik zachowują swoje akcje.
   - „O programie Ciemnia”: tytuł okna i nagłówek z ikoną, czytelna typografia, sformatowane licencje bez surowych znaczników Markdown, przewijanie i odnośniki.
   - Gotowe, gdy regresje natywne kliknięć i treści, release Ciemni oraz repo-guard przechodzą; mapa odbioru w docs/TESTY-ZASOBNIKA.md.
+  - Zamknięcie poprawki kategorii R: wspólna wersja 0.3.1, changelog i wydanie przez istniejący workflow (D-193); następny etap B1.
+  Wynik (2026-10-13): Kliknięcia i okno „O programie Ciemnia” poprawiono; cztery regresje treści i okna sprawdzają kompletne licencje, Unicode, pogrubienia, wszystkie zakresy odnośników oraz oba motywy przy 100/125/150/200% (D-192). 355 testów Rust, Android debug/release/test/lint, release Ciemni, fmt/clippy, guard, generatory i PE/67 ramek przeszły; EXE ma 2793984 B. Wspólna 0.3.1 przygotowana do publikacji (D-193).
 
 **Lista kontrolna właściciela (R):**
 - [ ] Uruchomienie `ciemnia.exe` z folderu Pobrane: ikona w zasobniku i powiadomienie powitalne.

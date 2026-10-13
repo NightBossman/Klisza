@@ -1,6 +1,6 @@
 # STATUS — Klisza / Ciemnia
 
-Wersja: 0.3.0 (wydana) · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
+Wersja: 0.3.1 (gotowa do wydania) · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
 Bieżący etap: R11 · Poprawki zasobnika i okna informacji po odbiorze 0.3.0
 
 ## Kategorie
@@ -17,8 +17,9 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - B1 · Dane demonstracyjne: rozbudowa tools/demo-media i syntetycznego źródła danych dla benchmarków według planu pętli 1.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- R11: lewy klik poprawiony (861ba42); okno „O programie Ciemnia” ma ikony, nagłówek, Rich Edit i odnośniki.
-- Treść/okno i pełna regresja Rust przeszły; osiem podglądów obu motywów/DPI sprawdzono. Pozostały wspólna wersja poprawkowa 0.3.1 i zamknięcie R11.
+- R11: kliknięcia (861ba42) i okno informacji (f0d1da9) ukończone; 355 testów Rust, release i clippy przeszły.
+- D-193: 0.3.1 / kod 301, Android debug/release/test/lint, 355 testów Rust, release/clippy/fmt, guard, generatory i PE/67 ramek przeszły.
+- Pozostały publikacja v0.3.1 przez workflow i zamknięcie R11. EXE 2793984 B; target przekroczył 5 GB, cargo clean po wydaniu.
 - B1 pozostaje następny; bieżąca sesja realizuje bezpośrednią uwagę właściciela do 0.3.0.
 
 ## Zadania właściciela (najwyżej 5)

@@ -4,6 +4,11 @@ Zmiany w Kliszy i Ciemni widoczne dla użytkownika. Format według [Keep a Chang
 
 ## [Nieopublikowane]
 
+## [0.3.1] - 2026-10-13
+
+### Poprawiono
+- Poprawiono otwieranie menu Ciemni lewym kliknięciem i dodano czytelne okno „O programie Ciemnia” z ikonami, nagłówkami oraz odnośnikami do licencji.
+
 ## [0.3.0] - 2026-10-13
 
 ### Dodano

@@ -4,6 +4,8 @@ Mapa wymagań R5 · części 2/3 i 3/3 (D-141–D-147). Testy używają syntetyc
 
 Wynik (2026-10-10): 264 testy Rust przeszły bez pominięć, w tym 16 nowych kontroli części 3/3. Release workspace, fmt/clippy, repo-guard, oba generatory oraz kontrole PE i ikon przeszły; wszystkie 67 ramek są zgodne z generatorem, EXE ma 2221056 bajtów. Pamięć i CPU całego procesu podlegają pomiarowi w R8.
 
+Wynik R11 (2026-10-13): Zwykły WM_LBUTTONUP otwiera menu po jednorazowym terminie dwukliku. Dwuklik tłumi oba warianty aktywacji i spóźniony WM_TIMER; klawiatura i prawy klik działają od razu. Nowe okno ma prawdziwy pasek tytułu i ikony, systemową typografię oraz sformatowane, tylko do odczytu licencje. Cztery nowe testy i osiem renderów obu motywów/DPI przeszły, wraz z pełnymi 355 testami Rust, Androidem i kontrolami release 0.3.1 (D-192/D-193). Podglądy rysowane są przez WM_PRINT, który nie obcina okna na granicy monitora; nie zmieniają motywu właściciela.
+
 | Wymaganie | Pokrycie automatyczne | Odbiór lub dalsza integracja |
 |---|---|---|
 | CI-ZASOBNIK-1 — pięć stanów | Cztery testy status.rs sprawdzają wszystkie stany i pierwszeństwo warunków. Runtime łączy ServerSnapshot i zdarzenia magazynu ze stanem zasobnika. Testy złożonego procesu sprawdzają pauzę, restart, błąd folderu i odzyskanie; testy serwera sprawdzają błędy portu/mDNS. | Pięć stanów ma odrębne zasoby dla obu motywów. Ocena wyglądu pozostaje na liście R. |
