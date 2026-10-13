@@ -112,6 +112,12 @@ Gdzie szukać, gdy etap wymaga szerszego kontekstu:
 16. **Nowa zależność** (biblioteka, crate, narzędzie) wymaga wpisu w dzienniku decyzji, aktualizacji `THIRD_PARTY_NOTICES.md` i wersji przypiętej w `libs.versions.toml` albo `Cargo.toml`.
 17. **Backlog** (`docs/backlog/`) czytasz najwyżej dla kontekstu. Niczego z niego nie realizujesz (D-015).
 18. **Teksty interfejsu** tylko w `strings.xml`, z etykietami ze słownika („Stałe etykiety UI”) i z zasadami języka z DESIGN sekcja 11.
+19. **Porządek na dysku.** Dysk właściciela nie jest magazynem wyników ani buildów. Sprzątasz po sobie w tej samej sesji:
+    - Po zapisaniu wyników usuwasz z katalogu, który sam utworzyłeś pod `local/`, duże dane: historię 100 000 odbiorów (około 70 MB), kopie sond i EXE, pliki 1 GiB, `Pictures/`. Zostawiasz tylko małe raporty: JSON, logi, skrypty.
+    - Tymczasowe worktree, ich katalogi `target/` i buildy próbne usuwasz przed końcem sesji.
+    - Na koniec każdego etapu albo części sprawdzasz rozmiar `target/`. Powyżej 5 GB uruchamiasz `cargo clean`, ale nie w trakcie pomiaru.
+    - Przed krokami z plikami 1 GiB zapisujesz wolne miejsce na dysku, a po sprzątaniu sprawdzasz, że wróciło. Różnicę podajesz w raporcie.
+    - Nie zostawiasz danych w profilu konta piaskownicy ani w systemowych katalogach tymczasowych.
 
 ## Środowisko
 

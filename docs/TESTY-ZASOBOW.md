@@ -4,7 +4,7 @@ Mapa wymagań R8–R10 po podziałach zatwierdzonych przez właściciela (D-181,
 
 | Wymaganie | Dowód |
 |---|---|
-| CI-ZASOBY-1 | `measure-ciemnia.ps1 -Mode Idle -DurationSeconds 600`: maksymalny zaobserwowany zestaw roboczy ≤15 000 000 bajtów; przyrost czasu CPU / rzeczywisty czas pomiaru <0,1% jednego rdzenia. Krótszy pomiar nigdy nie zalicza wymagania. |
+| CI-ZASOBY-1 | `measure-ciemnia.ps1 -Mode Idle -DurationSeconds 600`: maksymalny zaobserwowany zestaw roboczy ≤15 000 000 bajtów; przyrost czasu CPU / rzeczywisty czas pomiaru <0,1% jednego rdzenia. Krótszy pomiar nigdy nie zalicza wymagania. Od D-190 tylko natywnie na pulpicie właściciela z obecną ikoną, przy drugim uruchomieniu sondy i bez bibliotek spoza Microsoftu (warunki w „Powtórzeniu pomiaru”). |
 | CI-ZASOBY-2 | Pętla Win32 przez GetMessage, sieć przez zdarzenia Tokio, mDNS z wyłączonym IP polling. Test `composed_process_persists_menu_choices_and_returns_to_idle_without_self_wakeups` i przegląd miejsc timerów: tylko aktywne parowanie, pojedynczy klik oraz terminy aktywnych połączeń (D-123, D-134, D-144, D-151). |
 | CI-ZASOBY-3 | `check-ciemnia-size.ps1`, granice w `test-release.ps1`, obowiązkowe Windows CI oraz artefakt właściwego `ciemnia.exe`. |
 | CI-ZASOBY-4 — pamięć (R8) | `measure-ciemnia.ps1 -Mode Transfer` kontroluje szczyt zestawu roboczego od startu procesu, bez przeoczenia krótkich skoków; limit 50 000 000 bajtów. |
@@ -34,6 +34,13 @@ Sonda uruchamia ten sam `Runtime`, zasobnik, HTTPS, mDNS, DPAPI, dzienniki, powi
 
 W trakcie transferu w jednym terminalu uruchom pomiar pamięci na 90 s z odstępem 100 ms; w drugim wykonaj trzy uruchomienia `resource_transfer.exe $probeRoot`. Każde wymusza świeży UPLOAD 1 GiB i sprawdza wynik; deduplikacja/kopia unieważnia pomiar. Źródło ma demonstracyjny blok 1 MiB powtarzany z ograniczonego bufora pamięci, aby nie obciążać tego samego dysku utworzeniem źródła 1 GiB (D-180). Klient usuwa źródło i rzeczywisty odebrany plik 1 GiB dopiero po trwałym odbiorze i niezależnym SHA-256. Nie uruchamiaj buildów ani testów podczas transferu. Po zakończeniu zatrzymaj sondę przez `resource_receiver.exe --stop $probe.Id`. Dane można usunąć wyłącznie z dokładnie wskazanego katalogu sondy.
 
+**Warunki ważności pomiaru zasobów (D-190).** Dotyczą CI-ZASOBY-1 i pamięci Transfer; pomiar, który ich nie spełnia, nie zalicza wymagania i nie jest porównywalny z innymi:
+
+1. Sonda działa poza piaskownicą Codexa, jako konto właściciela na jego pulpicie, a ikona w zasobniku jest obecna. Proces bez ikony (piaskownica, inny pulpit) nie ładuje bibliotek powłoki, więc zaniża wynik o około 1,16 MB. Obecność ikony potwierdź w raporcie, np. stanem zapisanym przez sondę albo modułem `windows.storage.dll` na liście modułów.
+2. Mierzysz drugie uruchomienie skopiowanej sondy. Pierwsze, z argumentem `100000`, tylko tworzy historię; po pliku `ready` usuń go i zatrzymaj sondę przez `--stop`. Drugie uruchomienie tej samej kopii, na tych samych danych i bez trzeciego argumentu, jest mierzone. Pierwsze uruchomienie świeżo zapisanego EXE trzyma w zestawie roboczym cały obraz (około +0,75 MB).
+3. Mierzoną sondę uruchamiasz z polityką procesu `PROCESS_CREATION_MITIGATION_POLICY_BLOCK_NON_MICROSOFT_BINARIES_ALWAYS_ON` (atrybut `PROC_THREAD_ATTRIBUTE_MITIGATION_POLICY`). Wzór uruchomienia jest w ignorowanym `local/ws-diag/tools/startprobe-msonly.ps1`. Listę modułów zapisujesz w raporcie; moduł spoza Microsoftu inny niż sama sonda unieważnia pomiar. Biblioteki wstrzykiwane przez inne aplikacje nie są pamięcią Ciemni. Aplikacji właściciela nie zamykasz, a wydawana Ciemnia tej polityki nie dostaje.
+4. Po zapisaniu wyników zatrzymujesz sondę przez `--stop` i usuwasz z jej katalogu duże dane: dziennik 100 000 odbiorów (około 70 MB), kopię EXE i `Pictures/`. Zostają tylko małe raporty JSON i logi (AGENTS.md, reguła 19).
+
 Tryb `resource_transfer.exe $probeRoot diagnose` osobno mierzy TLS bez magazynu, SHA-256 bez dysku oraz dwa zapisy z SHA-256 porcjami 1 MiB: na jednym uchwycie i z otwarciem co 8 MiB, także z sync_all i niezależną kontrolą długości/skrótu. Wyniki diagnostyczne nie zaliczają CI-ZASOBY-4. Od R10 zapis ma najwyżej dwie sesje zapisu z ograniczonymi kolejkami, bez timerów. Bariera przed HTTP 200 potwierdza zapis wszystkich bajtów PUT do systemu i ich SHA-256. Zamknięcie sesji opróżnia kolejkę, kończy pracownika i przyjmuje jego kontekst; sync_all nadal należy do commit (D-187/D-188).
 
 ## Wyniki
@@ -44,7 +51,7 @@ Rozszerzono `resource_transfer diagnose` o dwa zapisy 1 GiB z SHA-256 porcjami 1
 
 Różnica 1,333 s potwierdza przesłankę D-187. Same wywołania open zajęły 0,015 s; wynik obejmuje również skutki zamykania uchwytu i kolejnych zapisów, więc nie przypisujemy całej różnicy samemu open. To diagnostyka, bez zaliczenia CI-ZASOBY-4; wdrożenie sesji i regresja pozostają w tej części.
 
-R8 ukończono w podzielonym zakresie zasobów i narzędzi (D-181); próg szybkości 200 MB/s nie został stabilnie zaliczony i pozostaje warunkiem R9. Spoczynek po transferach z historią 100 000 odbiorów: 600,01 s, maksymalnie 14,410 MB, CPU 0,0000% jednego rdzenia, 594 próbki. Pomiar transferu przez 90,01 s: maksymalnie 19,743 MB, szczyt procesu 19,837 MB. EXE ma 2761216 bajtów. Release, 341 testów Rust bez pominięć, fmt/clippy, repo-guard, generatory, PE i skrypty przeszły.
+R8 ukończono w podzielonym zakresie zasobów i narzędzi (D-181); próg szybkości 200 MB/s nie został stabilnie zaliczony i pozostaje warunkiem R9. Spoczynek po transferach z historią 100 000 odbiorów: 600,01 s, maksymalnie 14,410 MB, CPU 0,0000% jednego rdzenia, 594 próbki. Według diagnozy D-190 ten spoczynek zmierzono z sondą działającą w piaskownicy Codexa, bez ikony w zasobniku i bez obcych bibliotek, więc nie jest reprezentatywny dla CI-ZASOBY-1. Pomiar transferu przez 90,01 s: maksymalnie 19,743 MB, szczyt procesu 19,837 MB. EXE ma 2761216 bajtów. Release, 341 testów Rust bez pominięć, fmt/clippy, repo-guard, generatory, PE i skrypty przeszły.
 
 Wcześniejsze trzy próby: 205,350 / 154,759 / 202,840 MB/s; trwała operacja: 124,415 / 126,612 / 118,510 MB/s. Ostatnie trzy próby poza ograniczonym środowiskiem narzędzi: 93,014 / 92,845 / 114,934 MB/s; trwała operacja: 68,957 / 74,244 / 84,253 MB/s. Każdy plik przeszedł niezależny SHA-256. Podczas ostatniej diagnostyki dostępne było około 0,4 GB RAM, a inny proces zajmował około 6,5 GB. Te warunki ograniczają porównywalność prób, ale nie zaliczają wymagania ani nie uzasadniają przekroczenia budżetu sesji. Logi pozostają w ignorowanych local/r8-source-generator/ oraz local/r8-native-host/.
 
@@ -383,8 +390,50 @@ Przegląd kodu potwierdza, że commit usuwa sesję z `chunk_outputs`, `finish` k
 
 Po zakończeniu pełnego pomiaru uruchomiono osobną, świeżą sondę tego samego release z historią 100 000 odbiorów i kontrolą HTTPS, bez UPLOAD. Trzy odczyty co 2 s dały **15 867 904 bajty (15,868 MB)**, prywatną pamięć 52 457 472 bajty i osiem wątków. Następnie normalnie zamknięto sondę i uruchomiono ją ponownie na istniejących danych, bez ponownego generowania historii. Trzy odczyty co 2 s dały **15 192 064 bajty (15,192 MB)**, prywatną pamięć 52 350 976 bajtów i osiem wątków. Oba procesy zakończyły się normalnie z kodem 0; surowe wyniki są w `local/r10-idle-baseline/{baseline,restart-baseline}.json`.
 
-To krótkie migawki po starcie, bez zaliczenia spoczynku 600 s. Różnica 675 840 bajtów pokazuje wpływ pierwszego uruchomienia i przygotowania sondy; nie rozdziela generowania historii, tworzenia tożsamości, alokatora, adapterów Windows i innych składników Runtime. Także restart bez transferu chwilowo przekracza 15 MB, więc hipoteza o samych buforach sesji jest niewystarczająca. Dokładna przyczyna pozostaje nierozstrzygnięta.
+To krótkie migawki po starcie, bez zaliczenia spoczynku 600 s. Różnica 675 840 bajtów pokazuje wpływ pierwszego uruchomienia i przygotowania sondy; nie rozdziela generowania historii, tworzenia tożsamości, alokatora, adapterów Windows i innych składników Runtime. Także restart bez transferu chwilowo przekracza 15 MB, więc hipoteza o samych buforach sesji jest niewystarczająca. Dokładna przyczyna pozostaje nierozstrzygnięta. Diagnoza D-190 poniżej rozstrzyga tę różnicę: jest skutkiem pierwszego uruchomienia świeżo skopiowanego EXE, a nie przygotowania sondy ani Runtime.
 
 ### Stan zamknięcia
 
-R10 · część 3/3 i kategoria R pozostają otwarte. Wersja 0.3.0/kod 300 jest przygotowana i sprawdzona, ale **nie utworzono changeloga 0.3.0, tagu ani wydania**. Seria szybkości z części 2/3 oraz końcowy limit pamięci Transfer pozostają zaliczone; CPU spoczynku także. Następny krok to rozdzielenie pamięci przygotowania sondy i właściwego Runtime oraz ustalenie źródła przekroczenia przed jedną uzasadnioną poprawką. Nie podnosimy limitu 15 MB ani nie przycinamy zestawu roboczego dla wyniku pomiaru. Po poprawce konieczne są właściwa regresja, ponowne końcowe zasoby i dopiero zamknięcie/wydanie w budżecie D-187. Nie wdrożono kolejnej optymalizacji ani poprawki zapasowej SHA-256 w tej sesji.
+R10 · część 3/3 i kategoria R pozostają otwarte. Wersja 0.3.0/kod 300 jest przygotowana i sprawdzona, ale **nie utworzono changeloga 0.3.0, tagu ani wydania**. Seria szybkości z części 2/3 oraz końcowy limit pamięci Transfer pozostają zaliczone; CPU spoczynku także. Następny krok to rozdzielenie pamięci przygotowania sondy i właściwego Runtime oraz ustalenie źródła przekroczenia przed jedną uzasadnioną poprawką. Nie podnosimy limitu 15 MB ani nie przycinamy zestawu roboczego dla wyniku pomiaru. Po poprawce konieczne są właściwa regresja, ponowne końcowe zasoby i dopiero zamknięcie/wydanie w budżecie D-187. Nie wdrożono kolejnej optymalizacji ani poprawki zapasowej SHA-256 w tej sesji. Opisany tu następny krok zastąpiła diagnoza D-190 poniżej.
+
+## R10 · część 3/3 — diagnoza przekroczenia spoczynku (2026-10-13)
+
+Diagnozę wykonano na polecenie właściciela, poza Codexem i bez zmian w kodzie. Użyto tej samej sondy release co w części 3/3 (2 719 232 bajty) z historią 100 000 odbiorów, zamkniętym parowaniem i włączonym odbieraniem. Po `check` każda konfiguracja odebrała jeden świeży UPLOAD 1 GiB ze zgodnym SHA-256 i długością. Następnie przeszła pełny pomiar `measure-ciemnia.ps1 -Mode Idle -DurationSeconds 600`. Zestaw roboczy rozbito na moduły, sterty, stosy i bloki prywatne przez QueryWorkingSet i VirtualQueryEx. Skrypty, migawki i surowe wyniki są w ignorowanym `local/ws-diag/`; dane sond usunięto po normalnym `--stop`.
+
+### Wynik
+
+| Konfiguracja | Odpowiada | Po starcie | Po UPLOAD | Spoczynek 600 s, maks. | CI-ZASOBY-1 |
+|---|---|---|---|---|---|
+| A · osobny pulpit Windows: bez ikony w zasobniku i bez obcych bibliotek; pierwsze uruchomienie świeżej kopii EXE | R8 w piaskownicy: 14,00 / 14,410 MB | 14,057 MB | 14,529 MB | **14,541 MB** | zaliczone |
+| B · pulpit właściciela: ikona i nakładka RTSS; pierwsze uruchomienie świeżej kopii | R10 część 3/3: 15,868 / 16,503 MB | 15,684 MB | 16,175 MB | **16,175 MB** | niezaliczone |
+| C · jak B, bez bibliotek spoza Microsoftu | — | 15,217 MB | 15,864 MB | **15,925 MB** | niezaliczone |
+| D · jak C, EXE uruchamiany już wcześniej | codzienna praca bez nakładki | 14,344 MB | 14,987 MB | **14,987 MB** | zaliczone, zapas 12 736 B |
+
+CPU spoczynku w każdej konfiguracji wynosiło 0,0000% jednego rdzenia. Sonda R8 (stan `e0d1544`) w warunkach B miała 15,831 MB po starcie i 16,380 MB po UPLOAD, wobec 15,684 / 16,175 MB dla R10. **Kod R10, w tym sesja zapisu, nie zwiększył pamięci spoczynku.** Przekroczenie wynika z warunków pomiaru.
+
+### Składniki różnic
+
+| Składnik | Wpływ na zestaw roboczy | Dowód |
+|---|---|---|
+| Ikona w zasobniku | około 1,16 MB | Udane `Shell_NotifyIconW` ładuje windows.storage.dll (578 KB), shcore.dll (135 KB), shlwapi.dll (119 KB) i Wldp.dll (61 KB) oraz dodatkowe strony shell32, kernel32 i NLS. Na osobnym pulpicie dodanie ikony się nie udaje, sonda pracuje dalej bez niej i tych modułów nie ma. Mały program testowy z `NIM_ADD` i bez niego potwierdza zależność. |
+| Nakładka RivaTuner Statistics Server (MSI Afterburner) | około 0,5 MB netto oraz około 48 MB PrivateBytes | Wstrzykuje RTSSHooks64.dll, a z nią setupapi, cfgmgr32 i winmm, do każdego procesu z oknami na pulpicie właściciela. Obraz tej biblioteki ma 48 MB, stąd 52,5 MB prywatnej pamięci w migawce części 3/3; bez niej sonda ma 4,2–4,8 MB. |
+| Pierwsze uruchomienie świeżo skopiowanego EXE | około 0,75 MB | Cały obraz sondy (2,74 MB, łącznie z .pdata i .reloc) pozostaje w zestawie roboczym; przy kolejnym uruchomieniu tylko używane strony (1,97–1,99 MB). To samo powtarza się dla programu 168 KB (168 / 82 KB). Wszystkie pomiary R8–R10 kopiowały sondę bezpośrednio przed startem. |
+| Transfer przed spoczynkiem | +0,45–0,65 MB | Sterta i bloki prywatne po UPLOAD, jednakowo dla kodu R8 i R10. |
+| Indeks odbiorów | 1,6 MB | `Vec<([u8; 8], u64)>`, 100 000 × 16 B. Największy własny blok procesu. |
+| Generowanie historii w procesie sondy | brak | Restart na istniejącej historii bez generowania: 14,40 MB, wobec 14,32 MB z generowaniem (rozrzut). |
+
+Pozostałe około 9 MB zestawu roboczego to współdzielone strony bibliotek Windows; obraz EXE zajmuje 1,97–2,74 MB.
+
+### Wcześniejsze wyniki
+
+- Oba zaliczone spoczynki R8 (14,00 MB w `local/r8-idle-final/` i 14,410 MB w `local/r8-coalesced-worker/`) zmierzono z sondą działającą jako konto piaskownicy Codexa. Wskazuje na to właściciel pliku `ready`, który zapisuje sama sonda. Proces nie działał na pulpicie właściciela, więc nie miał ikony ani nakładki. Te wyniki **nie są reprezentatywne** dla CI-ZASOBY-1. W `local/r8-native-host/` i w całym R10 sonda działała jako konto właściciela.
+- Ta sama różnica środowiska występuje w pomiarze Transfer R8: 18,006 MB w piaskownicy wobec 19,837 MB natywnie.
+- Różnica 675 840 B między świeżym startem a restartem z części 3/3 to pierwsze uruchomienie świeżej kopii EXE. „Rozdzielenie pamięci przygotowania sondy i Runtime” nie jest potrzebne.
+
+### Następne kroki (D-190)
+
+1. Jedyna poprawka kodu: wpis indeksu odbiorów ma najwyżej 8 B zamiast 16 B (na przykład 4-bajtowy prefiks SHA-256 i 32-bitowe przesunięcie). Daje to około 0,8 MB oszczędności przy 100 000 odbiorów. Kandydatów nadal weryfikuje pełne SHA-256 z dziennika. Dziennik większy niż zakres przesunięcia potrzebuje jawnie zapisanego i przetestowanego zachowania, bez cichej utraty wpisów. Zaktualizuj test `1_600_000` i mapę w `TESTY-ODBIOROW.md`.
+2. Pełna regresja, potem Transfer 90 s i Idle 600 s według D-189 oraz warunków ważności z „Powtórzenia pomiaru”. Raport zawiera konto i pulpit, potwierdzenie ikony, numer uruchomienia, listę modułów, wolne miejsce na dysku przed pomiarem i po sprzątaniu oraz rozbicie zestawu roboczego na końcu spoczynku.
+3. Po zaliczeniu: zamknięcie R, changelog, tag i wydanie 0.3.0. Jeśli spoczynek nadal przekroczy 15 MB, przygotuj raport do decyzji właściciela, bez kolejnych optymalizacji.
+
+**Czego nie robić:** nie szukaj regresji w sesji zapisu R10 i nie zmieniaj jej buforów ani pracownika. Nie rozdzielaj pamięci przygotowania sondy i Runtime. Nie mierz w piaskownicy, na innym pulpicie ani przy pierwszym uruchomieniu świeżej kopii EXE. Nie przycinaj zestawu roboczego (EmptyWorkingSet, SetProcessWorkingSetSize, kompaktowanie sterty pod pomiar). Nie podnoś limitu i nie zmieniaj metryki bez decyzji właściciela. Nie usuwaj ani nie opóźniaj ikony w zasobniku. Nie zamykaj aplikacji właściciela i nie dodawaj polityki blokowania bibliotek do wydawanej Ciemni. Nie powtarzaj zaliczonej serii szybkości ani pomiaru Transfer bez zmiany kodu. Nie zostawiaj danych sond, plików 1 GiB ani tymczasowych buildów na dysku.
