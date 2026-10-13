@@ -1,6 +1,6 @@
 # STATUS — Klisza / Ciemnia
 
-Wersja: 0.2.0 · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
+Wersja: 0.3.0 (przygotowanie wydania) · Aktywna pętla: 1 (`docs/plans/LOOP-1.md`)
 Bieżący etap: R10 · część 3/3 — końcowe zasoby, zamknięcie R i wydanie 0.3.0 (D-187)
 
 ## Kategorie
@@ -20,9 +20,9 @@ A ✅ · P ✅ · R ⏳ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R10 część 3/3: końcowa regresja, spoczynek 600 s z historią 100 000 odbiorów, pamięć transferu, CI, zamknięcie R i wydanie 0.3.0.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- R10 2/3 ukończona: trzy próby 318,464 / 313,278 / 302,470 MB/s zaliczają szybkość; nie powtarzać serii i nie wdrażać poprawki zapasowej. Kod pozostaje z e5262ff, D-187/D-188.
-- Surowe dane i warunki CIM: local/r10-speed-baseline-cim/; raport: docs/TESTY-ZASOBOW.md. Sonda zakończona normalnie, pliki demonstracyjne 1 GiB usunięte przez klienta po weryfikacji.
-- Następna część 3/3: końcowe zasoby/regresja/CI i wydanie; szczyt odczytany po serii nie zastępuje pomiaru Transfer, a spoczynku 600 s jeszcze nie ponowiono. Wersja pozostaje 0.2.0.
+- R10 3/3 rozpoczęta: wspólna wersja 0.3.0 i versionCode 300 przygotowane; kod odbiornika pozostaje z e5262ff, D-187/D-188.
+- Szybkość z 2/3 zaliczona: 318,464 / 313,278 / 302,470 MB/s; nie powtarzać serii ani wdrażać poprawki zapasowej. Raport i warunki CIM: docs/TESTY-ZASOBOW.md, local/r10-speed-baseline-cim/.
+- Regresja: 351 testów Rust bez pominięć i 4 instrumentowane, Android debug/release/JVM/lint, clippy, guard, generatory, PE i skrypty przeszły. Zostały zasoby/CI, changelog, tag i wydanie; pomiar D-189 w local/r10-final-resources/.
 
 ## Zadania właściciela (najwyżej 5)
 - Odbierz cykl życia: instalację, autostart, aktualizację, Zakończ/wylogowanie, oba warianty --uninstall, --version i otwieranie logs; lista w docs/TESTY-CYKLU-ZYCIA.md. Nowszy EXE do odbioru aktualizacji przyniesie 0.3.0 po R10.
