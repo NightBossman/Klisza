@@ -34,6 +34,8 @@ Wersje Rust i bezpośrednich zależności są przypięte w Cargo.toml; rust-tool
 
 MSVC i Windows SDK są narzędziami lokalnego środowiska budowania na licencji Microsoft; ich instalatory nie są dołączane. Biblioteka CRT jest linkowana statycznie zgodnie z CI-PLATFORMA-2.
 
+Okno „O programie Ciemnia” korzysta z systemowej kontrolki Rich Edit (Msftedit.dll), dostarczanej z Windows. Ciemnia nie dołącza ani nie pobiera tej biblioteki (R11, D-192).
+
 Zależności przechodnie embed-resource (wyłącznie budowanie, wersje z Cargo.lock):
 
 | Składnik | Wersja | Licencja | Źródło |

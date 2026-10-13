@@ -1,11 +1,11 @@
+mod about_window;
 mod autostart;
 mod folder;
-mod text_window;
 use crate::{network_events::win32::Handle, strings};
+pub use about_window::AboutWindow;
 pub use autostart::Autostart;
 pub use folder::{Apartment, choose_folder};
 use std::{ffi::c_void, io, os::windows::ffi::OsStrExt, path::Path, ptr};
-pub use text_window::TextWindow;
 
 pub(crate) fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(Some(0)).collect()

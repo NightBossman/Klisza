@@ -115,7 +115,7 @@ Ciemnia to komponent Windows, który odbiera pliki z Kliszy i zapisuje je na dys
     Więcej                   ► Limit rozmiaru pliku ► 1 / 2 / ● 4 / 8 / 16 GB
                                Duplikaty z innych folderów ► ● Kopiuj / ○ Twarde dowiązanie
                                Otwórz dziennik zdarzeń
-                               O Ciemni
+                               O programie Ciemnia
   ✓ Uruchamiaj razem z Windowsem
   ─────────────────────────────────────────
     Sparuj nowe urządzenie…
@@ -124,7 +124,7 @@ Ciemnia to komponent Windows, który odbiera pliki z Kliszy i zapisuje je na dys
   ```
   - Ścieżka folderu jest skracana w środku, jeśli przekracza 40 znaków.
   - „Zapomnij urządzenie” jest nieaktywne, gdy nic nie jest sparowane.
-  - „O Ciemni” pokazuje wersję aplikacji i protokołu oraz licencje zależności (D-104).
+  - „O programie Ciemnia” pokazuje wersję aplikacji i protokołu oraz licencje zależności (D-104, uwaga właściciela z 2026-10-13 / D-192). Okno ma tytuł i ikonę Ciemni, nagłówek, czytelną typografię oraz przewijaną treść z nagłówkami, pogrubieniami i klikalnymi odnośnikami; nie pokazuje surowych znaczników Markdown.
 - **CI-ZASOBNIK-5** Po komunikacie `TaskbarCreated`, czyli po restarcie Eksploratora, Ciemnia dodaje ikonę ponownie. Bez tego ikona znika po każdej awarii Eksploratora.
 - **CI-ZASOBNIK-6** README informuje, że Windows 11 domyślnie chowa nowe ikony w obszarze przepełnienia, i podaje, jak przypiąć ikonę Ciemni na pasku.
 

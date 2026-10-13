@@ -31,6 +31,8 @@ mod strings {
 mod phone;
 #[cfg(all(windows, test))]
 pub use phone::{Result, app, cli, client, invalid, state, transfer};
+#[cfg(any(windows, test))]
+mod about_document;
 #[cfg(all(windows, test))]
 #[path = "../../../tools/demo-media/fixtures/protocol_payload.rs"]
 pub(crate) mod test_media;

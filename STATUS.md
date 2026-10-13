@@ -17,8 +17,8 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - B1 · Dane demonstracyjne: rozbudowa tools/demo-media i syntetycznego źródła danych dla benchmarków według planu pętli 1.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- R11: zwykły lewy klik (WM_LBUTTONUP) uruchamia menu; dwuklik i aktywacja klawiaturą zachowane.
-- Zostało: „O programie Ciemnia”, nagłówek/ikony i sformatowane licencje, weryfikacja i zapis wyniku.
+- R11: lewy klik poprawiony (861ba42); okno „O programie Ciemnia” ma ikony, nagłówek, Rich Edit i odnośniki.
+- Treść/okno i pełna regresja Rust przeszły; osiem podglądów obu motywów/DPI sprawdzono. Pozostały wspólna wersja poprawkowa 0.3.1 i zamknięcie R11.
 - B1 pozostaje następny; bieżąca sesja realizuje bezpośrednią uwagę właściciela do 0.3.0.
 
 ## Zadania właściciela (najwyżej 5)

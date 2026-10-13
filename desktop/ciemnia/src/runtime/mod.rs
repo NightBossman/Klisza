@@ -11,7 +11,7 @@ use crate::{
     network_events::NetworkEvents,
     notifications::{CriticalNotifications, Notification, NotificationAction},
     pairing::PairingWindow,
-    platform::{self, Apartment, Autostart, TextWindow},
+    platform::{self, Apartment, Autostart},
     strings,
     tray::{
         TransferProgress, TrayError, TrayIcon, TrayInteraction, TrayStatus,
@@ -51,7 +51,7 @@ pub struct Runtime {
     pairing_pending: Option<PendingResponse<Result<PairingSession, ErrorCode>>>,
     pairing_window: Option<PairingWindow>,
     debug_pairing_uri: bool,
-    about_window: Option<TextWindow>,
+    about_window: Option<platform::AboutWindow>,
     autostart: Autostart,
     executable: PathBuf,
     notices: Vec<StartupNotice>,
@@ -227,9 +227,13 @@ impl Runtime {
         self.process()?;
         while self.running
             && platform::next_message_with(|message| {
-                self.pairing_window
+                self.about_window
                     .as_ref()
                     .is_some_and(|window| window.handle_message(message))
+                    || self
+                        .pairing_window
+                        .as_ref()
+                        .is_some_and(|window| window.handle_message(message))
             })?
         {
             self.process()?;
@@ -372,7 +376,7 @@ impl Runtime {
         if self
             .about_window
             .as_ref()
-            .is_some_and(TextWindow::is_closed)
+            .is_some_and(platform::AboutWindow::is_closed)
         {
             self.about_window.take();
         }
@@ -593,18 +597,11 @@ impl Runtime {
                 return platform::open_path(self.tray.window(), &self.paths.data_root.join("logs"));
             }
             MenuAction::About => {
-                let text = strings::ABOUT_TEXT
-                    .replace("{version}", env!("CARGO_PKG_VERSION"))
-                    .replace("{protocol}", &PROTOCOL_VERSION.to_string())
-                    .replace(
-                        "{licenses}",
-                        include_str!("../../../../THIRD_PARTY_NOTICES.md"),
-                    );
-                self.about_window = Some(TextWindow::new(
-                    self.tray.window(),
-                    strings::MENU_ABOUT,
-                    &text,
-                )?);
+                if let Some(window) = &self.about_window {
+                    window.show();
+                } else {
+                    self.about_window = Some(platform::AboutWindow::new(self.tray.window())?);
+                }
                 return Ok(());
             }
             MenuAction::Autostart => {

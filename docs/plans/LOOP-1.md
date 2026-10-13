@@ -247,6 +247,11 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 
   Wynik (2026-10-13): Część 3/3 oraz R10/R ukończone: indeks 8 B (800 000 B przy 100 000 odbiorów), Transfer 90,007 s / 17,469 MB i Idle 600,004 s / maks. 14,246 MB / CPU 0% zaliczone według D-190/D-191. 352 testy Rust bez pominięć, 4 dodatkowe instrumentowane, Android, narzędzia oraz CI Windows/Linux przeszły; dane sondy usunięto, szczegóły w docs/TESTY-ZASOBOW.md. Wspólna wersja 0.3.0 (versionCode 300), changelog i tag v0.3.0 są opublikowane, a [workflow wydania](https://github.com/NightBossman/Klisza/actions/runs/38399024340) udostępnił zweryfikowane klisza.apk oraz ciemnia.exe jako pre-release; lista odbioru R pozostaje właścicielowi.
 
+- **R11 · Poprawki po odbiorze 0.3.0** (CI-ZASOBNIK-3–4, DS-WINDOWS-1, uwaga właściciela z 2026-10-13).
+  - Zwykły lewy klik otwiera menu; prawy klik, klawiatura i dwuklik zachowują swoje akcje.
+  - „O programie Ciemnia”: tytuł okna i nagłówek z ikoną, czytelna typografia, sformatowane licencje bez surowych znaczników Markdown, przewijanie i odnośniki.
+  - Gotowe, gdy regresje natywne kliknięć i treści, release Ciemni oraz repo-guard przechodzą; mapa odbioru w docs/TESTY-ZASOBNIKA.md.
+
 **Lista kontrolna właściciela (R):**
 - [ ] Uruchomienie `ciemnia.exe` z folderu Pobrane: ikona w zasobniku i powiadomienie powitalne.
 - [ ] Okno zapory Windows: zezwól w sieciach prywatnych.
@@ -259,13 +264,9 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 - [ ] Po restarcie komputera Ciemnia startuje sama.
 - [ ] Po uśpieniu i wybudzeniu PC oraz odłączeniu/podłączeniu sieci odbieranie ponownie działa; wyłączone odbieranie pozostaje wyłączone (CI-ZYCIE-7).
 - [ ] Okno parowania wygląda czytelnie w obu motywach i przy zmianie DPI (Mica na Windows 11 22H2+, kod QR, odliczanie); Anuluj, Escape i Tab działają. Szczegóły: docs/TESTY-PAROWANIA.md.
+- [ ] Po poprawkach R11 lewy i prawy klik otwierają menu, dwuklik otwiera folder; „O programie Ciemnia” ma tytuł, ikony, czytelne licencje i odnośniki, także po zmianie motywu/DPI. Kopiowanie, przewijanie i Escape działają.
 
 ---
-
-- **R11 · Poprawki po odbiorze 0.3.0** (CI-ZASOBNIK-3–4, DS-WINDOWS-1, uwaga właściciela z 2026-10-13).
-  - Zwykły lewy klik otwiera menu; prawy klik, klawiatura i dwuklik zachowują swoje akcje.
-  - „O programie Ciemnia”: tytuł okna i nagłówek z ikoną, czytelna typografia, sformatowane licencje bez surowych znaczników Markdown, przewijanie i odnośniki.
-  - Gotowe, gdy regresje natywne kliknięć i treści, release Ciemni oraz repo-guard przechodzą; mapa odbioru w docs/TESTY-ZASOBNIKA.md.
 
 ## B · Indeks
 

@@ -157,6 +157,7 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Dziennik odbiorów | `receipt_log` | Skróty i ścieżki odebranych plików, do deduplikacji i sprawdzania obecności. |
 | Uruchamiaj razem z Windowsem | `autostart` | Wpis w kluczu autostartu bieżącego użytkownika. |
 | Konfiguracja Ciemni | `Config`, `ConfigStore` | Ustawienia PC zapisane atomowo w `config.toml`. (R5) |
+| O programie Ciemnia | `AboutWindow` | Okno z wersją aplikacji i protokołu oraz czytelnymi licencjami zależności. (R11) |
 | Tryb powiadomień | `NotificationMode` (`All`, `CompletionOnly`, `Off`) | Wszystkie / Tylko zakończenie / Wyłączone. (R5) |
 | Powiadomienie | `Notification`, `NotificationAction` | Komunikat zasobnika Windows z tekstem i akcją kliknięcia: brak, menu albo folder. (R6) |
 | Magazyn sekretów | `SecretFiles`, `SecretProtection` | Trwały certyfikat, chroniony klucz i skrót tokenu urządzenia; ochrona Windows przez DPAPI. (R5) |
@@ -187,3 +188,4 @@ Te napisy mają brzmieć dokładnie tak w każdym miejscu interfejsu.
 | Archiwizuj album | Menu albumu |
 | Pokaż w siatce | Statystyki, Sprzątacz |
 | Kopiuj dziennik | Centrum Ciemni |
+| O programie Ciemnia | Menu zasobnika i tytuł okna informacji Ciemni |

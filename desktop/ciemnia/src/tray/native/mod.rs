@@ -151,6 +151,7 @@ struct Context {
     mailbox: Arc<Mutex<Mailbox>>,
     action: Option<TrayInteraction>,
     suppress_select: Option<Instant>,
+    click_pending: bool,
     notifications: VecDeque<Notification>,
     active_notification: Option<Notification>,
     notification_icon: Option<Icon>,
@@ -331,6 +332,7 @@ impl TrayIcon {
             mailbox: Arc::new(Mutex::new(Mailbox::default())),
             action: None,
             suppress_select: None,
+            click_pending: false,
             notifications: VecDeque::new(),
             active_notification: None,
             notification_icon: None,
@@ -443,6 +445,7 @@ unsafe extern "system" fn window_proc(
                     NIN_BALLOONHIDE | NIN_BALLOONTIMEOUT => context.finish_notification(false),
                     0x0203 => {
                         unsafe { KillTimer(window, 1) };
+                        context.click_pending = false;
                         context.suppress_select = Some(
                             Instant::now()
                                 + Duration::from_millis(u64::from(unsafe { GetDoubleClickTime() })),
@@ -452,15 +455,19 @@ unsafe extern "system" fn window_proc(
                     0x0202 | 0x0400
                         if context
                             .suppress_select
-                            .take()
-                            .is_some_and(|deadline| Instant::now() < deadline) => {}
+                            .as_ref()
+                            .is_some_and(|deadline| Instant::now() < *deadline) => {}
                     0x0202 | 0x0400 => {
+                        context.suppress_select = None;
+                        context.click_pending = true;
                         if unsafe { SetTimer(window, 1, GetDoubleClickTime(), None) } == 0 {
+                            context.click_pending = false;
                             context.action = Some(TrayInteraction::Menu);
                         }
                     }
                     0x007b | 0x0401 => {
                         context.suppress_select = None;
+                        context.click_pending = false;
                         unsafe { KillTimer(window, 1) };
                         context.action = Some(TrayInteraction::Menu);
                     }
@@ -471,7 +478,10 @@ unsafe extern "system" fn window_proc(
         }
         if message == 0x0113 && wparam == 1 {
             unsafe { KillTimer(window, 1) };
-            context.action = Some(TrayInteraction::Menu);
+            if context.click_pending {
+                context.click_pending = false;
+                context.action = Some(TrayInteraction::Menu);
+            }
             return 0;
         }
         context.handle_message(message);

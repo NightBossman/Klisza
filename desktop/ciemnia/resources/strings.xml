@@ -17,7 +17,7 @@
     <string name="menu_file_limit">Limit rozmiaru pliku</string>
     <string name="menu_duplicates">Duplikaty z innych folderów</string>
     <string name="menu_open_log">Otwórz dziennik zdarzeń</string>
-    <string name="menu_about">O Ciemni</string>
+    <string name="menu_about">O programie Ciemnia</string>
     <string name="menu_autostart">Uruchamiaj razem z Windowsem</string>
     <string name="menu_pair">Sparuj nowe urządzenie…</string>
     <string name="menu_forget">Zapomnij urządzenie ({device})</string>
@@ -34,7 +34,7 @@
     <string name="duplicates_copy">Kopiuj</string>
     <string name="duplicates_link">Twarde dowiązanie</string>
     <string name="choose_save_root">Wybierz folder zapisu</string>
-    <string name="about_text">Ciemnia {version} · protokół {protocol}\n\nLicencje zależności:\n{licenses}</string>
+    <string name="about_version">Wersja {version} · protokół {protocol}</string>
     <string name="action_failed">Nie udało się wykonać akcji. Sprawdź dostęp do folderu i spróbuj ponownie. ({code})</string>
     <string name="startup_failed">Nie można uruchomić Ciemni. Sprawdź dostęp do danych i folderu zapisu.</string>
     <string name="confirm_forget">Zapomnieć urządzenie {device}? Klisza będzie wymagała ponownego parowania.</string>

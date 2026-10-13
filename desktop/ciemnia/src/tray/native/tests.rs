@@ -22,8 +22,12 @@ fn version_four_clicks_distinguish_mouse_keyboard_and_double_click() {
     assert_eq!(tray.take_interaction(), None);
     click(0x0203);
     click(0x0202);
+    click(0x0400);
     assert_eq!(tray.take_interaction(), Some(TrayInteraction::OpenFolder));
     assert_eq!(tray.take_interaction(), None);
+    unsafe { SendMessageW(window, 0x0113, 1, 0) };
+    assert_eq!(tray.take_interaction(), None);
+    tray.context.suppress_select = None;
     click(0x0202);
     unsafe { SendMessageW(window, 0x0113, 1, 0) };
     assert_eq!(tray.take_interaction(), Some(TrayInteraction::Menu));
