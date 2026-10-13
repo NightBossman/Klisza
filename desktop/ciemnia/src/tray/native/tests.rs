@@ -18,12 +18,15 @@ fn version_four_clicks_distinguish_mouse_keyboard_and_double_click() {
     assert_eq!(tray.take_interaction(), Some(TrayInteraction::Menu));
     click(0x0401);
     assert_eq!(tray.take_interaction(), Some(TrayInteraction::Menu));
-    click(0x0400);
+    click(0x0202);
     assert_eq!(tray.take_interaction(), None);
     click(0x0203);
-    click(0x0400);
+    click(0x0202);
     assert_eq!(tray.take_interaction(), Some(TrayInteraction::OpenFolder));
     assert_eq!(tray.take_interaction(), None);
+    click(0x0202);
+    unsafe { SendMessageW(window, 0x0113, 1, 0) };
+    assert_eq!(tray.take_interaction(), Some(TrayInteraction::Menu));
     click(0x0400);
     unsafe { SendMessageW(window, 0x0113, 1, 0) };
     assert_eq!(tray.take_interaction(), Some(TrayInteraction::Menu));

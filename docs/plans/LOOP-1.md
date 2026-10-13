@@ -262,6 +262,11 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 
 ---
 
+- **R11 · Poprawki po odbiorze 0.3.0** (CI-ZASOBNIK-3–4, DS-WINDOWS-1, uwaga właściciela z 2026-10-13).
+  - Zwykły lewy klik otwiera menu; prawy klik, klawiatura i dwuklik zachowują swoje akcje.
+  - „O programie Ciemnia”: tytuł okna i nagłówek z ikoną, czytelna typografia, sformatowane licencje bez surowych znaczników Markdown, przewijanie i odnośniki.
+  - Gotowe, gdy regresje natywne kliknięć i treści, release Ciemni oraz repo-guard przechodzą; mapa odbioru w docs/TESTY-ZASOBNIKA.md.
+
 ## B · Indeks
 
 - **B1 · Dane demonstracyjne.**

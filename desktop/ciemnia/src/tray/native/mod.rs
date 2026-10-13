@@ -449,12 +449,12 @@ unsafe extern "system" fn window_proc(
                         );
                         context.action = Some(TrayInteraction::OpenFolder);
                     }
-                    0x0400
+                    0x0202 | 0x0400
                         if context
                             .suppress_select
                             .take()
                             .is_some_and(|deadline| Instant::now() < deadline) => {}
-                    0x0400 => {
+                    0x0202 | 0x0400 => {
                         if unsafe { SetTimer(window, 1, GetDoubleClickTime(), None) } == 0 {
                             context.action = Some(TrayInteraction::Menu);
                         }

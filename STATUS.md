@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.3.0 (wydana) · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: B1 · Dane demonstracyjne — oczekuje na następną sesję
+Bieżący etap: R11 · Poprawki zasobnika i okna informacji po odbiorze 0.3.0
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -17,7 +17,9 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - B1 · Dane demonstracyjne: rozbudowa tools/demo-media i syntetycznego źródła danych dla benchmarków według planu pętli 1.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- R11: zwykły lewy klik (WM_LBUTTONUP) uruchamia menu; dwuklik i aktywacja klawiaturą zachowane.
+- Zostało: „O programie Ciemnia”, nagłówek/ikony i sformatowane licencje, weryfikacja i zapis wyniku.
+- B1 pozostaje następny; bieżąca sesja realizuje bezpośrednią uwagę właściciela do 0.3.0.
 
 ## Zadania właściciela (najwyżej 5)
 - Odbierz wydanie v0.3.0 i kategorię R: 11 punktów w docs/plans/LOOP-1.md — start/powitanie i zapora, menu/foldery, motyw i restart Eksploratora, druga instancja, aktualizacja, autostart, wybudzenie/sieć i okno parowania. Szczegóły: docs/TESTY-CYKLU-ZYCIA.md, docs/TESTY-PAROWANIA.md i docs/TESTY-POWIADOMIEN.md; skanowanie Kliszą po T2.
