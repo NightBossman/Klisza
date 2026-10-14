@@ -122,7 +122,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "ciemnia"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "base64",
  "ciemnia-core",
@@ -139,7 +139,7 @@ dependencies = [
 
 [[package]]
 name = "ciemnia-core"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "base64",
  "http-body-util",
@@ -184,7 +184,7 @@ checksum = "be1e0bca6c3637f992fc1cc7cbc52a78c1ef6db076dbf1059c4323d6a2048376"
 
 [[package]]
 name = "demo-media"
-version = "0.3.1"
+version = "0.3.2"
 
 [[package]]
 name = "der-parser"
@@ -404,7 +404,7 @@ dependencies = [
 
 [[package]]
 name = "icon-gen"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "resvg",
 ]
@@ -482,7 +482,7 @@ checksum = "f9f8bd3e56ce4dfc153cf470fffbfa98c7620958b312ca5c3a4b8d5181fd13c6"
 
 [[package]]
 name = "lucide-gen"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "usvg",
 ]
@@ -547,7 +547,7 @@ dependencies = [
 
 [[package]]
 name = "mock-ciemnia"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "base64",
  "ciemnia-core",
@@ -561,7 +561,7 @@ dependencies = [
 
 [[package]]
 name = "mock-phone"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "base64",
  "ciemnia-core",
@@ -733,7 +733,7 @@ dependencies = [
 
 [[package]]
 name = "repo-guard"
-version = "0.3.1"
+version = "0.3.2"
 
 [[package]]
 name = "resvg"

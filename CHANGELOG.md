@@ -4,6 +4,11 @@ Zmiany w Kliszy i Ciemni widoczne dla użytkownika. Format według [Keep a Chang
 
 ## [Nieopublikowane]
 
+## [0.3.2] - 2026-10-14
+
+### Poprawiono
+- Poprawiono menu Ciemni otwierane prawym przyciskiem myszy, ograniczono zapis mapy albumów do rzeczywistych zmian i zabezpieczono tworzenie folderów, kolizje oraz zastrzeżone nazwy Windows.
+
 ## [0.3.1] - 2026-10-13
 
 ### Poprawiono

@@ -184,12 +184,12 @@ Ciemnia to komponent Windows, który odbiera pliki z Kliszy i zapisuje je na dys
   3. Usunięcie znaków sterujących (U+0000–U+001F) i sterujących kierunkiem tekstu (U+200E, U+200F, U+202A–U+202E, U+2066–U+2069).
   4. Zamiana znaków `<>:"/\|?*` na `_`.
   5. Usunięcie kropek i spacji z końca nazwy bazowej.
-  6. Gdy nazwa bazowa jest zarezerwowana (`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`, bez względu na wielkość liter i rozszerzenie), dopisanie `_` na jej końcu.
+  6. Gdy nazwa bazowa jest zarezerwowana (`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`, również `COM¹`–`COM³` i `LPT¹`–`LPT³`, bez względu na wielkość liter i rozszerzenie), dopisanie `_` na jej końcu.
   7. Skrócenie nazwy bazowej tak, by całość miała najwyżej 200 znaków, z zachowaniem rozszerzenia.
   8. Gdy nazwa bazowa jest pusta, użycie `plik`.
 
   Polskie znaki są zachowywane.
-- **CI-STRAZ-3** Nazwy folderów albumów przechodzą to samo oczyszczanie, z limitem 100 znaków.
+- **CI-STRAZ-3** Nazwy folderów albumów przechodzą to samo oczyszczanie, z limitem 100 znaków. Nowy album o nazwie równoważnej folderowi danych `.ciemnia` otrzymuje dodatkowe `_`; jawna zmiana nazwy istniejącego folderu na folder danych pozostaje odrzucana przez E-C5 (D-197).
 - **CI-STRAZ-4** Nazwa z podwójnym rozszerzeniem kończącym się typem spoza listy (np. `foto.jpg.exe`) jest odrzucana (`E-F3`) i logowana osobno. Nazwa `foto.exe.jpg` z zawartością JPEG jest przyjmowana, bo decyduje ostatnie rozszerzenie i zawartość.
 - **CI-STRAZ-5** Ciemnia nigdy nie otwiera ani nie uruchamia odebranych plików. Jedyna akcja na nich to otwarcie folderu w Eksploratorze.
 - **CI-STRAZ-6** Testy jednostkowe obejmują co najmniej:

@@ -35,3 +35,9 @@ LAY-12: nie dodano znaczników albumów ani odbudowy z obcych folderów. Brak ma
 Kontrole modułów po LAY-11: 6 testów nazw, 12 testów layout, 29 testów magazynu oraz clippy bez ostrzeżeń. Testy używają istniejących Directory/TestDisk, liczą publikacje JSON przez DiskOps::move_file i sprzątają własne katalogi tymczasowe.
 
 Pierwsza pełna regresja ujawniła różnicę między oczyszczaniem nowego albumu a jawnym rename na folder danych: dotychczasowy test wymaga E-C5 dla tej drugiej operacji. Zachowano tę odmowę przed sanitizerem, również dla końcowych kropek/spacji i równoważnych liter Unicode; tworzenie nowego albumu nadal dostaje bezpieczną nazwę z _. Testu ani kontraktu rename nie osłabiono.
+
+## Końcowa weryfikacja lokalna (2026-10-14)
+
+367 testów cargo test --workspace przeszło bez pominięć, w tym 22 testy zgodności protokołu; dodatkowe 4 testy pracownika z resource-profile również. Build release Ciemni, fmt, clippy wszystkich celów workspace, repo-guard i oba generatory --check przeszły. PE: 9 kontroli, wszystkie 67 ramek ikon zgodne; EXE 2801152 B, protokół 1. Android: debug/release, testy JVM, verifyModuleBoundaries i lintDebug przeszły. 22 testy reguł wydania oraz metadane v0.3.2 potwierdzają wspólną wersję, kod 302 i pre-release. Zależności i protokół nie zmieniły się.
+
+Odbiór właściciela po aktualizacji: PPM natychmiast pokazuje menu, LPM po terminie dwukliku, dwuklik otwiera folder. Ręczne testy wysyłania albumów będą dostępne po T2/T3; już teraz automatyczne testy wykonują 1000 deklaracji, błędy publikacji, odtwarzanie folderu, ochronę obcych plików i restart.
