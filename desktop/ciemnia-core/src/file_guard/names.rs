@@ -13,6 +13,10 @@ pub(crate) fn same_windows_name(left: &str, right: &str) -> bool {
     left.chars().map(fold_char).eq(right.chars().map(fold_char))
 }
 
+pub(crate) fn is_internal_album_name(name: &str) -> bool {
+    same_windows_name(&clean_leaf(name), ".ciemnia")
+}
+
 pub(super) fn clean_leaf(name: &str) -> String {
     name.rsplit(['/', '\\']).next().unwrap_or_default().nfc()
         .filter(|c| !matches!(*c, '\u{0}'..='\u{1f}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}'))

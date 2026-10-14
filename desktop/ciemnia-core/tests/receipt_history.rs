@@ -203,7 +203,14 @@ fn rename_preserves_unrelated_prefixes_and_rejects_existing_or_reserved_folders(
     upload(&mut store, &other, &bytes);
     fs::create_dir(dir.0.join("Zajety")).unwrap();
     fs::write(dir.0.join("Zajety/keep"), b"keep").unwrap();
-    for name in ["Zajety", "zajety", "WakacjeDalsze", ".ciemnia"] {
+    for name in [
+        "Zajety",
+        "zajety",
+        "WakacjeDalsze",
+        ".ciemnia",
+        ".CIEMNIA. ",
+        ".cıemnıa",
+    ] {
         assert_eq!(
             rename(&mut store, &req.album.album_id, name),
             Err(ErrorCode::C5.into())

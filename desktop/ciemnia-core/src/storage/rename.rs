@@ -1,6 +1,6 @@
 use super::super::layout::same_folder;
 use super::*;
-use crate::file_guard::sanitize_album_name;
+use crate::file_guard::{is_internal_album_name, sanitize_album_name};
 
 #[derive(Serialize, Deserialize)]
 struct Rename {
@@ -28,6 +28,9 @@ impl DiskStorage {
         let Some(old) = self.albums.mapped_folder(id).map(str::to_owned) else {
             return Ok(RenameAlbumResponse::NotMapped);
         };
+        if is_internal_album_name(&request.new_name) {
+            return Err(ErrorCode::C5.into());
+        }
         let new = sanitize_album_name(&request.new_name);
         if old == new {
             self.albums

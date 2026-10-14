@@ -23,7 +23,8 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - Mapa albumów: zapis tylko po zmianie, cofanie jednego wpisu, folder przed mapą, limit nazw i walidacja duplikatów.
 - Daty są już walidowane jako ASCII; usunięto indeksowanie napisu i zbędną alokację.
 - Nazwy urządzeń z cyframi ¹/²/³ i nazwa folderu danych zabezpieczone; ścieżki kanoniczne już działały poprawnie.
-- Pozostało wykonać pełną regresję, release i kontrole wydania oraz wydać 0.3.2.
+- Pełna regresja wykryła zmianę odmowy rename na folder danych; E-C5 przywrócono i rozszerzono test aliasów.
+- Android debug/release/test/lint zaliczone; 0.3.2 przygotowana. Pozostała końcowa regresja Rust, release i publikacja.
 
 ## Zadania właściciela (najwyżej 5)
 - Uruchom EXE v0.3.1, aby zaktualizować Ciemnię, i odbierz R: 12 punktów w docs/plans/LOOP-1.md, w tym poprawione kliknięcia, okno „O programie Ciemnia”, odnośniki i motyw/DPI (R11). Pozostałe kontrole: start/zapora, foldery, restart Eksploratora, druga instancja, aktualizacja/autostart, wybudzenie/sieć i parowanie; docs/TESTY-ZASOBNIKA.md, docs/TESTY-CYKLU-ZYCIA.md i docs/TESTY-PAROWANIA.md. Skanowanie Kliszą po T2.

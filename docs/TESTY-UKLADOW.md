@@ -33,3 +33,5 @@ LAY-11: T-14 wykazał błąd COM¹, naprawiony także dla plików. Sanitizer usu
 LAY-12: nie dodano znaczników albumów ani odbudowy z obcych folderów. Brak mapy zachowuje bezpieczne sufiksy. LAY-13: zachowano E-C6 i kontrakt protokołu. Sygnatury publiczne i zależności są bez zmian.
 
 Kontrole modułów po LAY-11: 6 testów nazw, 12 testów layout, 29 testów magazynu oraz clippy bez ostrzeżeń. Testy używają istniejących Directory/TestDisk, liczą publikacje JSON przez DiskOps::move_file i sprzątają własne katalogi tymczasowe.
+
+Pierwsza pełna regresja ujawniła różnicę między oczyszczaniem nowego albumu a jawnym rename na folder danych: dotychczasowy test wymaga E-C5 dla tej drugiej operacji. Zachowano tę odmowę przed sanitizerem, również dla końcowych kropek/spacji i równoważnych liter Unicode; tworzenie nowego albumu nadal dostaje bezpieczną nazwę z _. Testu ani kontraktu rename nie osłabiono.
