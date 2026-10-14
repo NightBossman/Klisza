@@ -8,6 +8,8 @@ Poprzedni test version_four_clicks_distinguish_mouse_keyboard_and_double_click u
 
 WM_CONTEXTMENU i NIN_KEYSELECT pozostają obsługiwane. Dokumentacja [Shell_NotifyIconW](https://learn.microsoft.com/en-us/windows/win32/api/shellapi/nf-shellapi-shell_notifyiconw) opisuje zmiany komunikatów aktywacji klawiaturą przy wersji 4; samo zasymulowanie WM_CONTEXTMENU nie dowodzi obsługi rzeczywistego zwolnienia prawego przycisku. To był brak pokrycia poprzedniej poprawki, nie odwrócona konfiguracja myszy.
 
+Korekta R13 (D-199): brak obsługi WM_RBUTTONUP nie był rzeczywistą przyczyną, bo WM_CONTEXTMENU obsługiwano już wcześniej. Eksplorator dostarcza zdarzenia ikony przez SendNotifyMessage, a GetMessageW nie zwraca po ich obsłudze; test z SendMessageW z tego samego wątku omijał pętlę. Diagnoza, pomiary i nowe regresje: docs/TESTY-ZASOBNIKA.md.
+
 CI-ZASOBNIK-3: automatyczna regresja natywnego okna sprawdza oba przyciski, klawiaturę i dwuklik. Odbiór właściciela po instalacji 0.3.2: PPM otwiera menu od razu, LPM po terminie dwukliku, dwuklik otwiera folder.
 
 ## Mapa albumów: zweryfikowane ustalenia

@@ -1,12 +1,13 @@
 # STATUS — Klisza / Ciemnia
 
-Wersja: 0.3.2 (wydana) · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
+Wersja: 0.3.3 (przygotowana, niewydana; ostatnie wydanie 0.3.2) · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
 Bieżący etap: B1 · Dane demonstracyjne — oczekuje na następną sesję
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
 
 ## Ostatnie etapy (najwyżej 8, najnowsze na górze)
+- R13 (2026-10-14): PPM, klawiatura i dwuklik nie działały, bo zdarzenia ikony z Eksploratora (SendNotifyMessage) nie wybudzały pętli GetMessageW; LPM działał tylko przez WM_TIMER. Akcje budzą pętlę, zamknięte menu nie wraca. 371 testów Rust, release, fmt/clippy, guard, generatory i PE przeszły; wersja 0.3.3. D-199, docs/TESTY-ZASOBNIKA.md.
 - R12 poprawka review (2026-10-14): runtime.rs bez fałszywego E-X1 przy anulowaniu po awarii nasłuchu i bez paniki parowania; obsługa poleceń wydzielona, CI uruchamia cały tests/server.rs z test-faults, README opisuje 0.3.2. 369 testów Rust, release, fmt/clippy i guard przeszły. D-198.
 - R12 (2026-10-14): PPM i mapa albumów poprawione; 367 testów Rust + 4 instrumentowane, Android, release, fmt/clippy, guard, generatory i PE/67 ramek przeszły. CI 2e563bd oraz workflow 38501262788 zielone; v0.3.2 wydana. D-195–197, docs/TESTY-UKLADOW.md.
 - R11 poprawka CI (2026-10-13): odtworzono i usunięto Windows 10053 przy ponownym PUT odrzuconego pliku. Regresja F3/C2/C3/C4/C6 i pauzy/parowania, 356 testów Rust, release, fmt/clippy, guard, generatory i 9 kontroli PE przeszły lokalnie. D-194, docs/TESTY-PROTOKOLU.md; istniejące v0.3.1 bez ponownej publikacji.
@@ -14,7 +15,6 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R10 część 3/3 (2026-10-13): indeks 800 000 B, Transfer 17,469 MB, pełny Idle 14,246 MB / CPU 0,000000% zaliczone według D-190/D-191. 352 testy Rust + 4 instrumentowane, Android, narzędzia i CI 5f113f3 przeszły. R10/R zamknięte; wydanie v0.3.0 i jego CI przeszły; docs/TESTY-ZASOBOW.md.
 - R10 diagnoza (2026-10-13): przekroczenie spoczynku wynikało z warunków pomiaru; R8 w tych samych warunkach miało tyle samo. D-190 wskazała konto/pulpit właściciela z ikoną, drugie uruchomienie i blokadę obcych bibliotek.
 - R10 część 2/3 (2026-10-13): jedyna seria UPLOAD 1 GiB 318,464 / 313,278 / 302,470 MB/s, długości i niezależne SHA-256 zgodne; szybkość zaliczona, bez poprawki zapasowej.
-- R10 część 1/3 (2026-10-12): sesja zapisu między PUT, bariera zapisu/SHA-256, wszystkie zamknięcia i limit dwóch sesji; Windows/HTTPS, restart i prefiks zgodne (D-187/D-188).
 
 ## Następne
 - B1 · Dane demonstracyjne: rozbudowa tools/demo-media i syntetycznego źródła danych dla benchmarków według planu pętli 1.
@@ -23,17 +23,17 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - brak
 
 ## Zadania właściciela (najwyżej 5)
-- Uruchom EXE v0.3.2 i sprawdź PPM (menu od razu), LPM (menu po terminie dwukliku) i dwuklik (folder); docs/TESTY-UKLADOW.md. Pozostaje odbiór R: 12 punktów w docs/plans/LOOP-1.md, w tym okno informacji, motyw/DPI, restart Eksploratora, aktualizacja/autostart, wybudzenie/sieć i parowanie. Skanowanie Kliszą po T2.
+- Zdecyduj o publikacji v0.3.3 (tag uruchamia workflow wydania). Potem uruchom EXE i sprawdź: PPM i Shift+F10 od razu otwierają menu, LPM po terminie dwukliku, dwuklik otwiera folder, zamknięte menu nie wraca; docs/TESTY-ZASOBNIKA.md. Pozostaje odbiór R: 12 punktów w docs/plans/LOOP-1.md, w tym okno informacji, motyw/DPI, restart Eksploratora, aktualizacja/autostart, wybudzenie/sieć i parowanie. Skanowanie Kliszą po T2.
 - Lista A: odbierz prywatne repozytorium, zielone CI i wydanie v0.2.0; skopiuj keystore i hasła z %USERPROFILE%\.klisza\ do menedżera haseł (klucz jest stały).
 - Włącz „Instaluj przez USB” i „Debugowanie USB (ustawienia zabezpieczeń)” w MIUI; zaakceptuj instalację, jeśli pojawi się pytanie.
 
 ## Pomiary (najwyżej 6 linii)
+- R13: pętla Runtime z dostarczaniem jak w Eksploratorze — przed poprawką PPM/klawiatura bez menu w 2 s, LPM 530 ms; po poprawce PPM 6–27 ms, klawiatura 7 ms, LPM 502 ms. Lokalny EXE 2801664 B.
 - R12: wydane EXE 2805248 B, APK 1277569 B; lokalny EXE 2801152 B. Target 8137353484 B wyczyszczono; demonstracyjne BMP z testów usunięto, zostały małe raporty/logi.
 - R10 D-190: Transfer 90,007 s / 785 próbek / szczyt 17,469 MB; Idle 600,004 s / 594 próbek / WS maks. 14,246 MB / CPU 0,000000%; limity zaliczone. Drugie uruchomienie z ikoną, wyłącznie biblioteki Microsoftu; docs/TESTY-ZASOBOW.md.
 - R10 końcowy UPLOAD: 310,844 MB/s strumienia, 135,911 MB/s trwałego odbioru (7,900 s), 1 GiB i SHA-256 OK. CPU przed próbą 7,7%, RAM 7,551 GB; EXE 2782720 B.
 - R10 2/3: 318,464 / 313,278 / 302,470 MB/s strumienia; trwały odbiór 102,596 / 107,561 / 122,910 MB/s; długości/SHA-256 OK.
 - R10 D-191: indeks 100 000 odbiorów 800 000 B; pełne SHA-256, kolizje i historia poza u32::MAX sprawdzone; docs/TESTY-ODBIOROW.md.
-- Sprzątanie sondy: wolne przed 25,043 GB, po 25,045 GB; różnica 2568192 B. Duże dane usunięte.
 
 ## Znane odstępstwa od planu (najwyżej 8)
 - D-190/D-191: zasoby mierzone na pulpicie właściciela z ikoną, przy drugim starcie i bez obcych bibliotek; indeks 8 B, końcowa historia poza zakresem czytana strumieniowo. Limit i metryka bez zmian.

@@ -35,7 +35,7 @@ Pojęcia według `docs/SLOWNIK.md`, decyzje według `docs/DECISIONS.md`, wymagan
 |---|---|---|---|
 | 1 | A · Fundament | 0.1.0 | — |
 | 2 | P · Protokół | 0.2.0 | A |
-| 3 | R · Ciemnia | 0.3.0; poprawki R11: 0.3.1, R12: 0.3.2 | P |
+| 3 | R · Ciemnia | 0.3.0; poprawki R11: 0.3.1, R12: 0.3.2, R13: 0.3.3 | P |
 | 4 | B · Indeks | 0.4.0 | A |
 | 5 | C · Przeglądanie | 0.5.0 | B |
 | 6 | D · Podgląd | 0.6.0 | C |
@@ -265,6 +265,12 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
   Wynik (2026-10-14): R12 ukończony: WM_RBUTTONUP od razu otwiera menu, mapa albumów zapisuje się tylko po zmianie i cofa pojedynczy wpis przy błędzie, folder jest rezerwowany przed mapą, a nazwy Windows i duplikaty są sprawdzane (D-195–197, docs/TESTY-UKLADOW.md). 367 testów Rust + 4 instrumentowane, Android, release, fmt/clippy, guard, generatory i PE/67 ramek przeszły; CI 2e563bd oraz [workflow wydania 38501262788](https://github.com/NightBossman/Klisza/actions/runs/38501262788) zielone, wspólna v0.3.2 opublikowana z EXE 2805248 B i APK 1277569 B. Target 8137353484 B oraz BMP z testów usunięto; następny B1, ręczny odbiór R pozostaje właścicielowi.
   Wynik (2026-10-14): Poprawka review R12 (server/runtime.rs, D-198): anulowanie parowania po zgłoszonej awarii nasłuchu nie zwraca już E-X1, a parowanie bez nasłuchu zwraca E-X1 zamiast paniki wątku sieciowego; oba przypadki odtworzyły nowe testy przed poprawką. Obsługa poleceń jest osobną funkcją, CI uruchamia z test-faults cały tests/server.rs, a README opisuje wydanie 0.3.2. 369 testów Rust, release Ciemni, fmt/clippy i repo-guard przeszły lokalnie; wersja i protokół bez zmian, następny B1.
 
+- **R13 · Kliknięcia zasobnika dostarczane przez Eksplorator** (CI-ZASOBNIK-3; uwaga właściciela z 2026-10-14).
+  - Odtworzenie zgłoszenia na rzeczywistej drodze dostarczenia przez Eksplorator i w prawdziwej pętli komunikatów, nie przez SendMessageW z tego samego wątku.
+  - PPM i klawiatura od razu otwierają menu, LPM po terminie dwukliku, dwuklik otwiera folder; zamknięcie menu nie otwiera go ponownie.
+  - Gotowe, gdy regresja z SendNotifyMessageW i pętlą GetMessageW odtwarza błąd przed poprawką i przechodzi po niej, a pełne testy Rust, release Ciemni, fmt/clippy i repo-guard przechodzą. Wspólna wersja 0.3.3 (D-163, D-199).
+  Wynik (2026-10-14): R13 ukończony: Eksplorator dostarcza zdarzenia ikony przez SendNotifyMessage, po którym GetMessageW nie zwraca, więc PPM, klawiatura i dwuklik czekały na niezwiązany komunikat; regresje R11/R12 omijały pętlę. Zapisana akcja budzi teraz pętlę, a zamknięte menu nie otwiera się ponownie (D-199, docs/TESTY-ZASOBNIKA.md). Prawdziwa pętla Runtime z dostarczaniem jak w Eksploratorze: przed poprawką PPM i klawiatura bez menu, po niej 6–27 ms; LPM 502 ms. 371 testów Rust, release Ciemni (2801664 B), fmt/clippy, repo-guard, generatory, 22 reguły wydania i 9 kontroli PE/67 ramek przeszły; wspólna wersja 0.3.3 przygotowana, bez publikacji wydania. Następny B1.
+
 **Lista kontrolna właściciela (R):**
 - [ ] Uruchomienie `ciemnia.exe` z folderu Pobrane: ikona w zasobniku i powiadomienie powitalne.
 - [ ] Okno zapory Windows: zezwól w sieciach prywatnych.
@@ -277,7 +283,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 - [ ] Po restarcie komputera Ciemnia startuje sama.
 - [ ] Po uśpieniu i wybudzeniu PC oraz odłączeniu/podłączeniu sieci odbieranie ponownie działa; wyłączone odbieranie pozostaje wyłączone (CI-ZYCIE-7).
 - [ ] Okno parowania wygląda czytelnie w obu motywach i przy zmianie DPI (Mica na Windows 11 22H2+, kod QR, odliczanie); Anuluj, Escape i Tab działają. Szczegóły: docs/TESTY-PAROWANIA.md.
-- [ ] Po poprawkach R11/R12 lewy i prawy klik otwierają menu, PPM od razu, dwuklik otwiera folder; „O programie Ciemnia” ma tytuł, ikony, czytelne licencje i odnośniki, także po zmianie motywu/DPI. Kopiowanie, przewijanie i Escape działają.
+- [ ] Po poprawce R13 (0.3.3) prawy klik i klawiatura (Enter, Shift+F10) od razu otwierają menu, lewy po terminie dwukliku, dwuklik otwiera folder, a zamknięte menu nie otwiera się ponownie; „O programie Ciemnia” ma tytuł, ikony, czytelne licencje i odnośniki, także po zmianie motywu/DPI. Kopiowanie, przewijanie i Escape działają.
 
 ---
 
