@@ -26,7 +26,9 @@ class SyntheticMediaSourceTest {
         for (item in assets) {
             val file = File(source.root, item.assetName)
             assertTrue(file.length() > 0)
-            assertEquals(file.canonicalPath, source.uri(item).path)
+            val uri = source.uri(item)
+            assertEquals("file", uri.scheme)
+            assertEquals(file.canonicalFile, File(requireNotNull(uri.path)).canonicalFile)
             if (item.durationMs == null) {
                 val bitmap = requireNotNull(BitmapFactory.decodeFile(file.path))
                 assertEquals(item.width, bitmap.width)

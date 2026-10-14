@@ -296,6 +296,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
   - Syntetyczne źródło danych do testów i do wariantu `benchmark`.
   - Gotowe, gdy generator tworzy zestaw z wszystkimi wzorcami nazw z KL-DANE-1 i folderem udającym pamięć podręczną gry.
   Wynik (2026-10-14): Generator tworzy 87 dekodowalnych plików w 7 formatach, manifest metadanych, wszystkie wzorce nazw i 64 obrazy pamięci podręcznej gry. Syntetyczne źródło 10 000 prywatnych plików/URI jest przygotowywane w wariantach benchmark; zwykły release nie zawiera jego kodu ani danych (D-200/D-201). Przeszły 374 testy Rust, 8 JVM (4 nowe), buildy debug/release/obu benchmark, lint, granice modułów, fmt/clippy, guard, generatory i niezależne dekodowanie wszystkich 87 plików; instrumentacja zbudowana, ale instalację zatrzymało MIUI (INSTALL_FAILED_USER_RESTRICTED, D-022).
+  Uzupełnienie wyniku (2026-10-14): Właściciel potwierdził włączone opcje MIUI. Instalacja przez adb --no-streaming działa, a wszystkie 4 testy instrumentacyjne przeszły przez tools/test-android-device.ps1; sprawdzono 10 000 prywatnych plików/URI i dekodowanie 66 wzorców. Poprawiono porównanie kanonicznych ścieżek w teście i dopełnienie AAC w filmie, zachowując dokładną asercję 2000 ms (D-202); brak dalszego zadania właściciela dotyczącego USB.
 - **B2 · Model danych** (KL-INDEKS-1): encje Room, migracje od wersji 1, ustawienia w DataStore.
 - **B3 · Pierwsze uruchomienie** (KL-START-1 kroki 1–6 i 8, KL-START-2 do KL-START-5, D-023, DS-EKRANY-8).
 - **B4 · Synchronizacja** (KL-INDEKS-2 do KL-INDEKS-4).
