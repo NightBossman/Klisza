@@ -7,6 +7,7 @@ Bieżący etap: B1 · Dane demonstracyjne — oczekuje na następną sesję
 A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
 
 ## Ostatnie etapy (najwyżej 8, najnowsze na górze)
+- R12 poprawka review (2026-10-14): runtime.rs bez fałszywego E-X1 przy anulowaniu po awarii nasłuchu i bez paniki parowania; obsługa poleceń wydzielona, CI uruchamia cały tests/server.rs z test-faults, README opisuje 0.3.2. 369 testów Rust, release, fmt/clippy i guard przeszły. D-198.
 - R12 (2026-10-14): PPM i mapa albumów poprawione; 367 testów Rust + 4 instrumentowane, Android, release, fmt/clippy, guard, generatory i PE/67 ramek przeszły. CI 2e563bd oraz workflow 38501262788 zielone; v0.3.2 wydana. D-195–197, docs/TESTY-UKLADOW.md.
 - R11 poprawka CI (2026-10-13): odtworzono i usunięto Windows 10053 przy ponownym PUT odrzuconego pliku. Regresja F3/C2/C3/C4/C6 i pauzy/parowania, 356 testów Rust, release, fmt/clippy, guard, generatory i 9 kontroli PE przeszły lokalnie. D-194, docs/TESTY-PROTOKOLU.md; istniejące v0.3.1 bez ponownej publikacji.
 - R11 (2026-10-13): menu działa z LPM/PPM, dwuklik otwiera folder; „O programie Ciemnia” ma tytuł, ikony, czytelne licencje i odnośniki. 355 testów Rust, Android i kontrole release przeszły; v0.3.1 wydana, CI i workflow 38410769952 zakończone sukcesem. D-192/D-193, docs/TESTY-ZASOBNIKA.md.
@@ -14,7 +15,6 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R10 diagnoza (2026-10-13): przekroczenie spoczynku wynikało z warunków pomiaru; R8 w tych samych warunkach miało tyle samo. D-190 wskazała konto/pulpit właściciela z ikoną, drugie uruchomienie i blokadę obcych bibliotek.
 - R10 część 2/3 (2026-10-13): jedyna seria UPLOAD 1 GiB 318,464 / 313,278 / 302,470 MB/s, długości i niezależne SHA-256 zgodne; szybkość zaliczona, bez poprawki zapasowej.
 - R10 część 1/3 (2026-10-12): sesja zapisu między PUT, bariera zapisu/SHA-256, wszystkie zamknięcia i limit dwóch sesji; Windows/HTTPS, restart i prefiks zgodne (D-187/D-188).
-- R9 (2026-10-12): zamknięty w zakresie diagnostyki; ponowne otwieranie co 8 MiB obniżało zapis/SHA-256 z 288,7–346,9 do 202,1–203,6 MB/s. Szybkość i zamknięcie R przekazano do R10 (D-187).
 
 ## Następne
 - B1 · Dane demonstracyjne: rozbudowa tools/demo-media i syntetycznego źródła danych dla benchmarków według planu pętli 1.
