@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.3.3 (wydana) · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: B1 · Dane demonstracyjne — oczekuje na następną sesję
+Bieżący etap: B1 · Dane demonstracyjne — źródło benchmarkowe w toku
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,12 +20,13 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - B1 · Dane demonstracyjne: rozbudowa tools/demo-media i syntetycznego źródła danych dla benchmarków według planu pętli 1.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- Generator 87 plików i manifest gotowe; 3 testy, build, clippy i niezależne dekodowanie filmów przeszły (D-200).
+- Pozostało syntetyczne źródło 10 000 elementów dla testów i wariantów benchmark, końcowa regresja i zapis wyniku B1.
 
 ## Zadania właściciela (najwyżej 5)
 - Pobierz i uruchom EXE z v0.3.3; sprawdź: PPM i Shift+F10 od razu otwierają menu, LPM po terminie dwukliku, dwuklik otwiera folder, zamknięte menu nie wraca; docs/TESTY-ZASOBNIKA.md. Pozostaje odbiór R: 12 punktów w docs/plans/LOOP-1.md, w tym okno informacji, motyw/DPI, restart Eksploratora, aktualizacja/autostart, wybudzenie/sieć i parowanie. Skanowanie Kliszą po T2.
 - Lista A: odbierz prywatne repozytorium, zielone CI i wydanie v0.2.0; skopiuj keystore i hasła z %USERPROFILE%\.klisza\ do menedżera haseł (klucz jest stały).
-- Włącz „Instaluj przez USB” i „Debugowanie USB (ustawienia zabezpieczeń)” w MIUI; zaakceptuj instalację, jeśli pojawi się pytanie.
+- Zaakceptuj na telefonie zgodę na debugowanie USB (ADB: unauthorized w B1); włącz „Instaluj przez USB” i „Debugowanie USB (ustawienia zabezpieczeń)” w MIUI.
 
 ## Pomiary (najwyżej 6 linii)
 - R13: pętla Runtime z dostarczaniem jak w Eksploratorze — przed poprawką PPM/klawiatura bez menu w 2 s, LPM 530 ms; po poprawce PPM 6–27 ms, klawiatura 7 ms, LPM 502 ms. Wydane EXE 2805760 B, APK 1277569 B; lokalny EXE 2801664 B. Target 25882711 B, bez dużych danych sesji.

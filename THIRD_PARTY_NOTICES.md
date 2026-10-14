@@ -1,5 +1,26 @@
 # Licencje zależności
 
+## Generator danych demonstracyjnych (B1)
+
+Wyłącznie narzędzie `tools/demo-media` używa poniższych kodeków; nie są zależnościami Ciemni ani Kliszy. Bezpośrednie wersje są przypięte w Cargo.toml, przechodnie w Cargo.lock. Istniejące serde, serde_json, ring, png, bytemuck i num-traits zachowują licencje opisane dalej.
+
+| Składnik | Wersja | Licencja i źródło |
+|---|---|---|
+| image | 0.25.10 | MIT OR Apache-2.0, [źródło](https://docs.rs/crate/image/0.25.10) |
+| image-webp | 0.2.4 | MIT OR Apache-2.0, [źródło](https://docs.rs/crate/image-webp/0.2.4) |
+| gif | 0.14.2 | MIT OR Apache-2.0, [źródło](https://docs.rs/crate/gif/0.14.2) |
+| byteorder-lite | 0.1.0 | Unlicense OR MIT, [źródło](https://docs.rs/crate/byteorder-lite/0.1.0) |
+| color_quant | 1.1.0 | MIT, [źródło](https://docs.rs/crate/color_quant/1.1.0) |
+| weezl | 0.1.12 | MIT OR Apache-2.0, [źródło](https://docs.rs/crate/weezl/0.1.12) |
+| zune-core | 0.5.3 | MIT OR Apache-2.0 OR Zlib, [źródło](https://docs.rs/crate/zune-core/0.5.3) |
+| zune-jpeg | 0.5.15 | MIT OR Apache-2.0 OR Zlib, [źródło](https://docs.rs/crate/zune-jpeg/0.5.15) |
+| moxcms | 0.8.1 | BSD-3-Clause OR Apache-2.0, [źródło](https://docs.rs/crate/moxcms/0.8.1) |
+| pxfm | 0.1.30 | BSD-3-Clause OR Apache-2.0, [źródło](https://docs.rs/crate/pxfm/0.1.30) |
+| quick-error | 2.0.1 | MIT OR Apache-2.0, [źródło](https://docs.rs/crate/quick-error/2.0.1) |
+| FFmpeg, tylko odtwarzanie wzorców lavfi | N-111584-ga4e616824b-20230722 | GPL-3.0-or-later dla lokalnego buildu z libx264; [FFmpeg](https://ffmpeg.org/legal.html), [rewizja](https://github.com/FFmpeg/FFmpeg/tree/a4e616824b). Binarka nie jest dystrybuowana. |
+
+MP4/WebM w `tools/demo-media/fixtures/` zawierają wyłącznie wzorzec testsrc2 i syntetyczny ton sine. Licencja narzędzia nie obejmuje wygenerowanych mediów; wzorce są własnymi danymi testowymi projektu.
+
 Wersje bezpośrednich zależności Androida są przypięte w `android/gradle/libs.versions.toml`.
 Biblioteki Compose dziedziczą dokładne wersje z BOM. Kolejne zależności dochodzą wraz z etapami, które ich używają.
 
