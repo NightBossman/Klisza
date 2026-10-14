@@ -1,13 +1,13 @@
 # STATUS — Klisza / Ciemnia
 
-Wersja: 0.3.3 (przygotowana, niewydana; ostatnie wydanie 0.3.2) · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
+Wersja: 0.3.3 (wydana) · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
 Bieżący etap: B1 · Dane demonstracyjne — oczekuje na następną sesję
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
 
 ## Ostatnie etapy (najwyżej 8, najnowsze na górze)
-- R13 (2026-10-14): PPM, klawiatura i dwuklik nie działały, bo zdarzenia ikony z Eksploratora (SendNotifyMessage) nie wybudzały pętli GetMessageW; LPM działał tylko przez WM_TIMER. Akcje budzą pętlę, zamknięte menu nie wraca. 371 testów Rust, release, fmt/clippy, guard, generatory i PE przeszły; wersja 0.3.3. D-199, docs/TESTY-ZASOBNIKA.md.
+- R13 (2026-10-14): zdarzenia ikony z Eksploratora (SendNotifyMessage) budzą pętlę GetMessageW, zamknięte menu nie wraca. 371 testów Rust, release, fmt/clippy, guard, generatory i PE przeszły. v0.3.3 wydana na polecenie właściciela; CI fc279ce i workflow 38556328446 zielone. D-199, docs/TESTY-ZASOBNIKA.md.
 - R12 poprawka review (2026-10-14): runtime.rs bez fałszywego E-X1 przy anulowaniu po awarii nasłuchu i bez paniki parowania; obsługa poleceń wydzielona, CI uruchamia cały tests/server.rs z test-faults, README opisuje 0.3.2. 369 testów Rust, release, fmt/clippy i guard przeszły. D-198.
 - R12 (2026-10-14): PPM i mapa albumów poprawione; 367 testów Rust + 4 instrumentowane, Android, release, fmt/clippy, guard, generatory i PE/67 ramek przeszły. CI 2e563bd oraz workflow 38501262788 zielone; v0.3.2 wydana. D-195–197, docs/TESTY-UKLADOW.md.
 - R11 poprawka CI (2026-10-13): odtworzono i usunięto Windows 10053 przy ponownym PUT odrzuconego pliku. Regresja F3/C2/C3/C4/C6 i pauzy/parowania, 356 testów Rust, release, fmt/clippy, guard, generatory i 9 kontroli PE przeszły lokalnie. D-194, docs/TESTY-PROTOKOLU.md; istniejące v0.3.1 bez ponownej publikacji.
@@ -20,16 +20,15 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - B1 · Dane demonstracyjne: rozbudowa tools/demo-media i syntetycznego źródła danych dla benchmarków według planu pętli 1.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- Właściciel zlecił publikację v0.3.3; tag wskazuje sprawdzony commit fc279ce.
-- Workflow wydania 38556328446 trwa; po sukcesie sprawdź APK/EXE, zaktualizuj README i wynik R13, usuń zadanie decyzji o publikacji oraz wyczyść Przekazanie.
+- brak
 
 ## Zadania właściciela (najwyżej 5)
-- Zdecyduj o publikacji v0.3.3 (tag uruchamia workflow wydania). Potem uruchom EXE i sprawdź: PPM i Shift+F10 od razu otwierają menu, LPM po terminie dwukliku, dwuklik otwiera folder, zamknięte menu nie wraca; docs/TESTY-ZASOBNIKA.md. Pozostaje odbiór R: 12 punktów w docs/plans/LOOP-1.md, w tym okno informacji, motyw/DPI, restart Eksploratora, aktualizacja/autostart, wybudzenie/sieć i parowanie. Skanowanie Kliszą po T2.
+- Pobierz i uruchom EXE z v0.3.3; sprawdź: PPM i Shift+F10 od razu otwierają menu, LPM po terminie dwukliku, dwuklik otwiera folder, zamknięte menu nie wraca; docs/TESTY-ZASOBNIKA.md. Pozostaje odbiór R: 12 punktów w docs/plans/LOOP-1.md, w tym okno informacji, motyw/DPI, restart Eksploratora, aktualizacja/autostart, wybudzenie/sieć i parowanie. Skanowanie Kliszą po T2.
 - Lista A: odbierz prywatne repozytorium, zielone CI i wydanie v0.2.0; skopiuj keystore i hasła z %USERPROFILE%\.klisza\ do menedżera haseł (klucz jest stały).
 - Włącz „Instaluj przez USB” i „Debugowanie USB (ustawienia zabezpieczeń)” w MIUI; zaakceptuj instalację, jeśli pojawi się pytanie.
 
 ## Pomiary (najwyżej 6 linii)
-- R13: pętla Runtime z dostarczaniem jak w Eksploratorze — przed poprawką PPM/klawiatura bez menu w 2 s, LPM 530 ms; po poprawce PPM 6–27 ms, klawiatura 7 ms, LPM 502 ms. Lokalny EXE 2801664 B.
+- R13: pętla Runtime z dostarczaniem jak w Eksploratorze — przed poprawką PPM/klawiatura bez menu w 2 s, LPM 530 ms; po poprawce PPM 6–27 ms, klawiatura 7 ms, LPM 502 ms. Wydane EXE 2805760 B, APK 1277569 B; lokalny EXE 2801664 B. Target 25882711 B, bez dużych danych sesji.
 - R12: wydane EXE 2805248 B, APK 1277569 B; lokalny EXE 2801152 B. Target 8137353484 B wyczyszczono; demonstracyjne BMP z testów usunięto, zostały małe raporty/logi.
 - R10 D-190: Transfer 90,007 s / 785 próbek / szczyt 17,469 MB; Idle 600,004 s / 594 próbek / WS maks. 14,246 MB / CPU 0,000000%; limity zaliczone. Drugie uruchomienie z ikoną, wyłącznie biblioteki Microsoftu; docs/TESTY-ZASOBOW.md.
 - R10 końcowy UPLOAD: 310,844 MB/s strumienia, 135,911 MB/s trwałego odbioru (7,900 s), 1 GiB i SHA-256 OK. CPU przed próbą 7,7%, RAM 7,551 GB; EXE 2782720 B.

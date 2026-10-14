@@ -4,7 +4,7 @@
 
 ## Stan prac
 
-Aktualna wersja: **0.3.2** ([wydanie](https://github.com/NightBossman/Klisza/releases/tag/v0.3.2)). Ukończono Fundament, Protokół i Ciemnię (kategorie A, P i R); następna jest kategoria B, czyli dane Kliszy.
+Aktualna wersja: **0.3.3** ([wydanie](https://github.com/NightBossman/Klisza/releases/tag/v0.3.3)). Ukończono Fundament, Protokół i Ciemnię (kategorie A, P i R); następna jest kategoria B, czyli dane Kliszy.
 
 Ciemnia jest kompletnym odbiornikiem: instaluje się sama, działa w zasobniku, paruje telefon kodem QR, odbiera pliki przez TLS 1.3 z wznowieniem i deduplikacją, prowadzi dziennik odbiorów, ogłasza się w sieci przez mDNS i pokazuje powiadomienia. Klisza ma na razie pusty ekran Compose i podpisany APK. Galeria powstaje w kategoriach B–H, a wysyłanie do Ciemni w kategorii T. Do tego czasu transfer można sprawdzić narzędziem `mock-phone`.
 
@@ -14,7 +14,7 @@ Aktualny etap, zadania właściciela i przekazanie między sesjami są w [STATUS
 
 Ciemnia działa na Windows 10 22H2 i Windows 11 (x86_64) i nie wymaga instalowania Visual C++ Redistributable.
 
-1. Pobierz `ciemnia.exe` z [wydania](https://github.com/NightBossman/Klisza/releases/tag/v0.3.2).
+1. Pobierz `ciemnia.exe` z [wydania](https://github.com/NightBossman/Klisza/releases/tag/v0.3.3).
 2. Uruchom plik z dowolnego miejsca, np. z folderu Pobrane. Ciemnia kopiuje się do `%LOCALAPPDATA%\Ciemnia\`, włącza autostart, uruchamia zainstalowaną kopię i wita się powiadomieniem.
 3. Gdy Windows zapyta o zaporę, zezwól Ciemni na dostęp w sieciach prywatnych.
 4. Pliki trafiają domyślnie do `Obrazy\Ciemnia`. Ustawienia, certyfikat, dziennik odbiorów i logi są w `%APPDATA%\Ciemnia\`.
