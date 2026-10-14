@@ -20,7 +20,8 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - B1 · Dane demonstracyjne: rozbudowa tools/demo-media i syntetycznego źródła danych dla benchmarków według planu pętli 1.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- Właściciel zlecił publikację v0.3.3; tag wskazuje sprawdzony commit fc279ce.
+- Workflow wydania 38556328446 trwa; po sukcesie sprawdź APK/EXE, zaktualizuj README i wynik R13, usuń zadanie decyzji o publikacji oraz wyczyść Przekazanie.
 
 ## Zadania właściciela (najwyżej 5)
 - Zdecyduj o publikacji v0.3.3 (tag uruchamia workflow wydania). Potem uruchom EXE i sprawdź: PPM i Shift+F10 od razu otwierają menu, LPM po terminie dwukliku, dwuklik otwiera folder, zamknięte menu nie wraca; docs/TESTY-ZASOBNIKA.md. Pozostaje odbiór R: 12 punktów w docs/plans/LOOP-1.md, w tym okno informacji, motyw/DPI, restart Eksploratora, aktualizacja/autostart, wybudzenie/sieć i parowanie. Skanowanie Kliszą po T2.
