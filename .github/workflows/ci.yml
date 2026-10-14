@@ -98,7 +98,7 @@ jobs:
           cargo run -q --locked -p repo-guard
       - name: Protocol conformance and mock server
         run: |
-          cargo test -q --locked -p ciemnia-core --features test-faults --test server injected_pairing_error_reads_delayed_json_before_closing_tls
+          cargo test -q --locked -p ciemnia-core --features test-faults --test server
           cargo test -q --locked -p mock-ciemnia
       - name: Verify generated icons
         run: |
@@ -188,7 +188,7 @@ jobs:
       - name: Protocol conformance and mock server
         shell: pwsh
         run: |
-          cargo test -q --locked -p ciemnia-core --features test-faults --test server injected_pairing_error_reads_delayed_json_before_closing_tls
+          cargo test -q --locked -p ciemnia-core --features test-faults --test server
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo test -q --locked -p mock-ciemnia
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

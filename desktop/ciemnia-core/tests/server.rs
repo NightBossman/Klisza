@@ -1296,6 +1296,53 @@ fn asynchronous_daemon_failure_withdraws_and_closes_listener() {
 }
 
 #[test]
+fn cancelling_replacement_pairing_after_listener_failure_keeps_the_reported_failure() {
+    let (fixture, probe) = discovered_fixture(true);
+    fixture.pair();
+    fixture.server.begin_pairing(true).unwrap();
+    fixture.events.try_iter().for_each(drop);
+    probe.raise_error();
+    loop {
+        if fixture.events.recv_timeout(Duration::from_secs(2)).unwrap()
+            == ServerEvent::ListenerFailed(ListenerFailure::DiscoveryUnavailable)
+        {
+            break;
+        }
+    }
+    assert_eq!(fixture.server.cancel_pairing(), Ok(()));
+    let state = fixture.server.snapshot().unwrap();
+    assert!(!state.pairing_open);
+    assert!(state.address.is_none());
+    assert_eq!(state.failure, Some(ListenerFailure::DiscoveryUnavailable));
+}
+
+#[cfg(feature = "test-faults")]
+#[test]
+fn pairing_code_expired_before_listening_is_rejected_without_stopping_the_server() {
+    let fixture = Fixture::with_discovery(
+        ServerConfig {
+            bind_address: Ipv4Addr::LOCALHOST,
+            preferred_port: 0,
+            test_faults: TestFaults {
+                pairing_lifetime: Some(Duration::ZERO),
+                ..Default::default()
+            },
+            ..Default::default()
+        },
+        support::MemorySecrets::default(),
+        Box::new(ciemnia_core::discovery::NoDiscovery),
+    );
+    assert!(matches!(
+        fixture.server.begin_pairing(false),
+        Err(ErrorCode::X1)
+    ));
+    let state = fixture.server.snapshot().unwrap();
+    assert!(!state.pairing_open);
+    assert!(state.address.is_none());
+    assert_eq!(fixture.server.cancel_pairing(), Ok(()));
+}
+
+#[test]
 fn withdrawal_failure_does_not_leave_tcp_port_open() {
     let (fixture, probe) = discovered_fixture(true);
     let session = fixture.server.begin_pairing(false).unwrap();

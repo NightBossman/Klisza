@@ -1,6 +1,6 @@
 use std::{
     cell::RefCell,
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     io,
     net::{Ipv4Addr, SocketAddr},
     rc::Rc,
@@ -12,7 +12,7 @@ use std::{
 use hyper::{server::conn::http1, service::service_fn};
 use hyper_util::rt::{TokioIo, TokioTimer};
 use tokio::{
-    net::TcpListener,
+    net::{TcpListener, TcpStream},
     sync::{Notify, mpsc, oneshot},
     task::{JoinSet, LocalSet},
 };
@@ -75,7 +75,7 @@ pub(crate) struct State {
     pub changed: Arc<Notify>,
     pub interrupted: Arc<Notify>,
     pub uploads: HashSet<String>,
-    pub write_connections: std::collections::HashMap<String, u64>,
+    pub write_connections: HashMap<String, u64>,
     pub generation: u64,
     pub receiving_generation: u64,
     pub failure: Option<ListenerFailure>,
@@ -173,6 +173,7 @@ impl ServerHandle {
         self.try_command(ServerCommand::PrepareUpdate(tx))?;
         Ok(PendingResponse(rx))
     }
+
     pub fn request_configure(
         &self,
         config: crate::config::Config,
@@ -210,6 +211,7 @@ impl ServerHandle {
         self.try_command(ServerCommand::Cancel(tx))?;
         Ok(PendingResponse(rx))
     }
+
     pub fn spawn(
         config: ServerConfig,
         secrets: Box<dyn SecretStore>,
@@ -258,7 +260,7 @@ impl ServerHandle {
                     changed: Arc::new(Notify::new()),
                     interrupted: Arc::new(Notify::new()),
                     uploads: HashSet::new(),
-                    write_connections: std::collections::HashMap::new(),
+                    write_connections: HashMap::new(),
                     generation: 0,
                     receiving_generation: 0,
                     failure: None,
@@ -285,6 +287,13 @@ impl ServerHandle {
 
     pub fn network_refresh(&self) -> NetworkRefresh {
         self.network_refresh.clone()
+    }
+
+    pub fn shutdown_handle(&self) -> ServerShutdown {
+        ServerShutdown {
+            sender: self.sender.clone(),
+            worker: self.worker.clone(),
+        }
     }
 
     fn send(&self, command: ServerCommand) -> Result<(), ErrorCode> {
@@ -335,6 +344,7 @@ pub struct ServerShutdown {
     sender: mpsc::Sender<ServerCommand>,
     worker: Arc<Mutex<Option<thread::JoinHandle<()>>>>,
 }
+
 impl ServerShutdown {
     pub fn stop(&self) {
         let mut worker = self
@@ -347,13 +357,21 @@ impl ServerShutdown {
         }
     }
 }
-impl ServerHandle {
-    pub fn shutdown_handle(&self) -> ServerShutdown {
-        ServerShutdown {
-            sender: self.sender.clone(),
-            worker: self.worker.clone(),
-        }
-    }
+
+fn listening_wanted(state: &State) -> bool {
+    state.config.receiving
+        && (state.pairing.device().is_some() || state.pairing.is_open(Instant::now()))
+}
+
+fn close_write_sessions(state: &mut State) {
+    let _ = state.storage.close_sessions();
+    state.write_connections.clear();
+}
+
+fn interrupt_receiving(state: &mut State) {
+    close_write_sessions(state);
+    state.receiving_generation += 1;
+    state.interrupted.notify_waiters();
 }
 
 fn report_failure(state: &Shared, failure: ListenerFailure) {
@@ -375,8 +393,7 @@ async fn close_listener(
     let was_open = listener.take().is_some();
     if was_open {
         let mut state = state.borrow_mut();
-        let _ = state.storage.close_sessions();
-        state.write_connections.clear();
+        close_write_sessions(&mut state);
         state.connections_closing.notify_waiters();
     }
     let result = tokio::time::timeout(Duration::from_secs(1), discovery.withdraw())
@@ -394,13 +411,11 @@ async fn reconcile(
     listener: &mut Option<TcpListener>,
     discovery: &mut dyn Discovery,
 ) -> io::Result<()> {
-    let wanted = {
-        let state = state.borrow();
-        state.config.receiving
-            && (state.pairing.device().is_some() || state.pairing.is_open(Instant::now()))
-    };
+    let wanted = listening_wanted(&state.borrow());
     if wanted && state.borrow().failure.is_some() {
-        return Err(io::Error::other("listener requires an explicit retry"));
+        // The failure is already reported and waits for an explicit retry; it must not fail
+        // unrelated commands such as cancelling the pairing.
+        return Ok(());
     }
     if wanted && listener.is_none() {
         let (address, port) = {
@@ -452,12 +467,7 @@ async fn refresh_network(
     discovery: &mut dyn Discovery,
 ) -> io::Result<()> {
     state.borrow_mut().failure = None;
-    let wanted = {
-        let state = state.borrow();
-        state.config.receiving
-            && (state.pairing.device().is_some() || state.pairing.is_open(Instant::now()))
-    };
-    if !wanted || listener.is_none() {
+    if !listening_wanted(&state.borrow()) || listener.is_none() {
         return reconcile(state, listener, discovery).await;
     }
     let advertisement = {
@@ -474,12 +484,7 @@ async fn refresh_network(
         .and_then(|result| result);
     let result = match result {
         Ok(()) => {
-            let wanted = {
-                let state = state.borrow();
-                state.config.receiving
-                    && (state.pairing.device().is_some() || state.pairing.is_open(Instant::now()))
-            };
-            if !wanted {
+            if !listening_wanted(&state.borrow()) {
                 return reconcile(state, listener, discovery).await;
             }
             discovery.publish(&advertisement)
@@ -494,12 +499,7 @@ async fn refresh_network(
     Ok(())
 }
 
-async fn serve_connection(
-    state: Shared,
-    stream: tokio::net::TcpStream,
-    generation: (u64, u64),
-    id: u64,
-) {
+async fn serve_connection(state: Shared, stream: TcpStream, generation: (u64, u64), id: u64) {
     // Separate TLS records for HTTP headers and content must not wait for delayed ACKs.
     if super::socket::configure_socket(socket2::SockRef::from(&stream)).is_err() {
         return;
@@ -507,9 +507,8 @@ async fn serve_connection(
     {
         let state = state.borrow();
         if generation != (state.generation, state.receiving_generation)
-            || !state.config.receiving
             || state.failure.is_some()
-            || (state.pairing.device().is_none() && !state.pairing.is_open(Instant::now()))
+            || !listening_wanted(&state)
         {
             return;
         }
@@ -566,6 +565,157 @@ async fn serve_connection(
     }
 }
 
+async fn handle_command(
+    state: &Shared,
+    listener: &mut Option<TcpListener>,
+    discovery: &mut dyn Discovery,
+    command: ServerCommand,
+) -> bool {
+    match command {
+        ServerCommand::Configure(config, reply) => {
+            let result = state.borrow_mut().storage.configure(&config);
+            match result {
+                Ok(()) => {
+                    {
+                        let mut state = state.borrow_mut();
+                        if state.config.receiving && !config.receiving {
+                            interrupt_receiving(&mut state);
+                        }
+                        state.config.receiving = config.receiving;
+                        state.config.max_file_bytes = config.max_file_bytes;
+                        state.failure = None;
+                    }
+                    let _ = reconcile(state, listener, discovery).await;
+                    let _ = reply.send(Ok(()));
+                }
+                Err(super::StorageError::Protocol(code)) => {
+                    let _ = reply.send(Err(code));
+                }
+                Err(_) => {
+                    let _ = reply.send(Err(ErrorCode::X1));
+                }
+            }
+        }
+        ServerCommand::Pair(confirmed, reply) => {
+            state.borrow_mut().failure = None;
+            let result = if state.borrow().config.receiving {
+                let result = state.borrow_mut().pairing.begin(Instant::now(), confirmed);
+                #[cfg(feature = "test-faults")]
+                let result = result.map(|mut code| {
+                    let lifetime = state.borrow().config.test_faults.pairing_lifetime;
+                    if let Some(lifetime) = lifetime {
+                        state.borrow_mut().pairing.set_lifetime(&mut code, lifetime);
+                    }
+                    code
+                });
+                result
+            } else {
+                Err(ErrorCode::C1)
+            };
+            let result = match result {
+                Ok(code) => {
+                    let address = match reconcile(state, listener, discovery).await {
+                        Ok(()) => listener
+                            .as_ref()
+                            .and_then(|socket| socket.local_addr().ok()),
+                        Err(_) => None,
+                    };
+                    match address {
+                        Some(address) => Ok(PairingSession { code, address }),
+                        None => {
+                            state.borrow_mut().pairing.cancel();
+                            Err(ErrorCode::X1)
+                        }
+                    }
+                }
+                Err(error) => Err(error),
+            };
+            let _ = reply.send(result);
+        }
+        ServerCommand::Cancel(reply) => {
+            state.borrow_mut().pairing.cancel();
+            state.borrow().events.emit(ServerEvent::PairingClosed);
+            let result = reconcile(state, listener, discovery)
+                .await
+                .map_err(|_| ErrorCode::X1);
+            let _ = reply.send(result);
+        }
+        ServerCommand::Forget(reply) => {
+            let result = state.borrow_mut().pairing.forget();
+            if result.is_ok() {
+                {
+                    let mut state = state.borrow_mut();
+                    close_write_sessions(&mut state);
+                    state.generation += 1;
+                    state.interrupted.notify_waiters();
+                    state.events.emit(ServerEvent::DeviceForgotten);
+                }
+                let _ = reconcile(state, listener, discovery).await;
+            }
+            let _ = reply.send(result);
+        }
+        ServerCommand::Receiving(receiving, reply) => {
+            {
+                let mut state = state.borrow_mut();
+                state.failure = None;
+                if !receiving {
+                    interrupt_receiving(&mut state);
+                }
+                state.config.receiving = receiving;
+            }
+            let result = reconcile(state, listener, discovery)
+                .await
+                .map_err(|_| ErrorCode::X1);
+            let _ = reply.send(result);
+        }
+        ServerCommand::Snapshot(reply) => {
+            let _ = reconcile(state, listener, discovery).await;
+            let state = state.borrow();
+            let _ = reply.send(ServerSnapshot {
+                address: listener
+                    .as_ref()
+                    .and_then(|socket| socket.local_addr().ok()),
+                pairing_open: state.pairing.is_open(Instant::now()),
+                device_name: state
+                    .pairing
+                    .device()
+                    .map(|device| device.device_name.clone()),
+                receiving: state.config.receiving,
+                failure: state.failure.clone(),
+            });
+        }
+        ServerCommand::PrepareUpdate(reply) => {
+            let idle = state.borrow().uploads.is_empty();
+            if idle {
+                // Check and pause share the network thread, so a new upload cannot race them.
+                {
+                    let mut state = state.borrow_mut();
+                    close_write_sessions(&mut state);
+                    state.config.receiving = false;
+                }
+                let _ = close_listener(state, listener, discovery).await;
+            }
+            let _ = reply.send(idle);
+        }
+        ServerCommand::Stop => return false,
+    }
+    true
+}
+
+async fn accept(listener: Option<&TcpListener>) -> io::Result<(TcpStream, SocketAddr)> {
+    match listener {
+        Some(listener) => listener.accept().await,
+        None => std::future::pending().await,
+    }
+}
+
+async fn wait_until(deadline: Option<Instant>) {
+    match deadline {
+        Some(deadline) => tokio::time::sleep_until(deadline.into()).await,
+        None => std::future::pending().await,
+    }
+}
+
 async fn run(
     state: Shared,
     mut commands: mpsc::Receiver<ServerCommand>,
@@ -582,129 +732,43 @@ async fn run(
     loop {
         let deadline = state.borrow().pairing.deadline();
         tokio::select! {
-            command = commands.recv() => { match command {
-                Some(ServerCommand::Configure(config, reply)) => {
-                    let result = state.borrow_mut().storage.configure(&config);
-                    match result {
-                        Ok(()) => {
-                            {
-                                let mut state = state.borrow_mut();
-                                if state.config.receiving && !config.receiving {
-                                    let _ = state.storage.close_sessions();
-                                    state.write_connections.clear();
-                                    state.receiving_generation += 1;
-                                    state.interrupted.notify_waiters();
-                                }
-                                state.config.receiving = config.receiving;
-                                state.config.max_file_bytes = config.max_file_bytes;
-                                state.failure = None;
-                            }
-                            let _ = reconcile(&state, &mut listener, discovery.as_mut()).await;
-                            let _ = reply.send(Ok(()));
-                        }
-                        Err(super::StorageError::Protocol(code)) => { let _ = reply.send(Err(code)); }
-                        Err(_) => { let _ = reply.send(Err(ErrorCode::X1)); }
-                    }
+            command = commands.recv() => {
+                let Some(command) = command else { break };
+                if !handle_command(&state, &mut listener, discovery.as_mut(), command).await {
+                    break;
                 }
-                Some(ServerCommand::Pair(confirmed, reply)) => {
-                    state.borrow_mut().failure = None;
-                    let result = if state.borrow().config.receiving {
-                        let result = state.borrow_mut().pairing.begin(Instant::now(), confirmed);
-                        #[cfg(feature = "test-faults")]
-                        let result = result.map(|mut code| {
-                            let lifetime = state.borrow().config.test_faults.pairing_lifetime;
-                            if let Some(lifetime) = lifetime {
-                                state.borrow_mut().pairing.set_lifetime(&mut code, lifetime);
-                            }
-                            code
-                        });
-                        result
-                    } else { Err(ErrorCode::C1) };
-                    let result = match result {
-                        Ok(code) => match reconcile(&state, &mut listener, discovery.as_mut()).await {
-                            Ok(()) => Ok(PairingSession { code, address: listener.as_ref().expect("pairing listener").local_addr().expect("bound address") }),
-                            Err(_) => { state.borrow_mut().pairing.cancel(); Err(ErrorCode::X1) }
-                        },
-                        Err(error) => Err(error),
+                state.borrow().events.emit(ServerEvent::CommandCompleted);
+            },
+            accepted = accept(listener.as_ref()) => match accepted {
+                Ok((stream, peer))
+                    if allowed_peer(peer.ip()) && connections.len() < MAX_CONNECTIONS =>
+                {
+                    let generation = {
+                        let state = state.borrow();
+                        (state.generation, state.receiving_generation)
                     };
-                    let _ = reply.send(result);
+                    connection_id += 1;
+                    connections.spawn_local(serve_connection(
+                        state.clone(),
+                        stream,
+                        generation,
+                        connection_id,
+                    ));
                 }
-                Some(ServerCommand::Cancel(reply)) => {
-                    state.borrow_mut().pairing.cancel();
-                    state.borrow().events.emit(ServerEvent::PairingClosed);
-                    let result = reconcile(&state, &mut listener, discovery.as_mut()).await.map_err(|_| ErrorCode::X1);
-                    let _ = reply.send(result);
-                }
-                Some(ServerCommand::Forget(reply)) => {
-                    let result = state.borrow_mut().pairing.forget();
-                    if result.is_ok() {
-                        {
-                            let mut state = state.borrow_mut();
-                            let _ = state.storage.close_sessions();
-                            state.write_connections.clear();
-                            state.generation += 1;
-                        }
-                        state.borrow().interrupted.notify_waiters();
-                        state.borrow().events.emit(ServerEvent::DeviceForgotten);
-                        let _ = reconcile(&state, &mut listener, discovery.as_mut()).await;
-                    }
-                    let _ = reply.send(result);
-                }
-                Some(ServerCommand::Receiving(receiving, reply)) => {
-                    state.borrow_mut().failure = None;
-                    if !receiving {
-                        let mut state = state.borrow_mut();
-                        let _ = state.storage.close_sessions();
-                        state.write_connections.clear();
-                        state.receiving_generation += 1;
-                        state.interrupted.notify_waiters();
-                    }
-                    state.borrow_mut().config.receiving = receiving;
-                    let result = reconcile(&state, &mut listener, discovery.as_mut()).await.map_err(|_| ErrorCode::X1);
-                    let _ = reply.send(result);
-                }
-                Some(ServerCommand::Snapshot(reply)) => {
-                    let _ = reconcile(&state, &mut listener, discovery.as_mut()).await;
-                    let state = state.borrow();
-                    let _ = reply.send(ServerSnapshot { address: listener.as_ref().and_then(|socket| socket.local_addr().ok()),
-                        pairing_open: state.pairing.is_open(Instant::now()), device_name: state.pairing.device().map(|device| device.device_name.clone()), receiving: state.config.receiving, failure: state.failure.clone() });
-                }
-                Some(ServerCommand::PrepareUpdate(reply)) => {
-                    let idle = state.borrow().uploads.is_empty();
-                    if idle {
-                        // Check and pause share the network thread, so a new upload cannot race them.
-                        {
-                            let mut state = state.borrow_mut();
-                            let _ = state.storage.close_sessions();
-                            state.write_connections.clear();
-                            state.config.receiving = false;
-                        }
-                        let _ = close_listener(&state, &mut listener, discovery.as_mut()).await;
-                    }
-                    let _ = reply.send(idle);
-                }
-                Some(ServerCommand::Stop) | None => break,
-            } state.borrow().events.emit(ServerEvent::CommandCompleted); },
-            accepted = async { match &listener { Some(listener) => listener.accept().await, None => std::future::pending().await } } => {
-                match accepted {
-                    Ok((stream, peer)) if allowed_peer(peer.ip()) && connections.len() < MAX_CONNECTIONS => {
-                        let generation = { let state = state.borrow(); (state.generation, state.receiving_generation) };
-                        connection_id += 1;
-                        connections.spawn_local(serve_connection(state.clone(), stream, generation, connection_id));
-                    }
-                    Ok(_) => {},
-                    Err(_) => { report_failure(&state, ListenerFailure::PortUnavailable); let _ = close_listener(&state, &mut listener, discovery.as_mut()).await; }
+                Ok(_) => {}
+                Err(_) => {
+                    report_failure(&state, ListenerFailure::PortUnavailable);
+                    let _ = close_listener(&state, &mut listener, discovery.as_mut()).await;
                 }
             },
-            _ = async { match deadline {
-                Some(deadline) => tokio::time::sleep_until(deadline.into()).await,
-                None => std::future::pending().await,
-            } } => {
+            _ = wait_until(deadline) => {
                 state.borrow_mut().pairing.cancel();
                 state.borrow().events.emit(ServerEvent::PairingClosed);
                 let _ = reconcile(&state, &mut listener, discovery.as_mut()).await;
             },
-            _ = changed.notified() => { let _ = reconcile(&state, &mut listener, discovery.as_mut()).await; },
+            _ = changed.notified() => {
+                let _ = reconcile(&state, &mut listener, discovery.as_mut()).await;
+            },
             _ = refresh.0.notified() => {
                 let _ = refresh_network(&state, &mut listener, discovery.as_mut()).await;
                 state.borrow().events.emit(ServerEvent::NetworkRefreshed);
