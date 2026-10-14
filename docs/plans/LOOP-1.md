@@ -262,6 +262,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
   - Kontrola nazw Windows, dat, ścieżek kanonicznych i emisji zdarzeń; tylko poprawki potwierdzone kodem oraz testami.
   - Gotowe, gdy testy modułów, pełna regresja Rust, release, fmt/clippy, guard i kontrole wydania przechodzą; raport w docs/TESTY-UKLADOW.md.
   - Wspólna wersja 0.3.2 udostępnia poprawkę instalacji zgodnie z D-163; potem B1.
+  Wynik (2026-10-14): R12 ukończony: WM_RBUTTONUP od razu otwiera menu, mapa albumów zapisuje się tylko po zmianie i cofa pojedynczy wpis przy błędzie, folder jest rezerwowany przed mapą, a nazwy Windows i duplikaty są sprawdzane (D-195–197, docs/TESTY-UKLADOW.md). 367 testów Rust + 4 instrumentowane, Android, release, fmt/clippy, guard, generatory i PE/67 ramek przeszły; CI 2e563bd oraz [workflow wydania 38501262788](https://github.com/NightBossman/Klisza/actions/runs/38501262788) zielone, wspólna v0.3.2 opublikowana z EXE 2805248 B i APK 1277569 B. Target 8137353484 B oraz BMP z testów usunięto; następny B1, ręczny odbiór R pozostaje właścicielowi.
 
 **Lista kontrolna właściciela (R):**
 - [ ] Uruchomienie `ciemnia.exe` z folderu Pobrane: ikona w zasobniku i powiadomienie powitalne.
@@ -275,7 +276,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 - [ ] Po restarcie komputera Ciemnia startuje sama.
 - [ ] Po uśpieniu i wybudzeniu PC oraz odłączeniu/podłączeniu sieci odbieranie ponownie działa; wyłączone odbieranie pozostaje wyłączone (CI-ZYCIE-7).
 - [ ] Okno parowania wygląda czytelnie w obu motywach i przy zmianie DPI (Mica na Windows 11 22H2+, kod QR, odliczanie); Anuluj, Escape i Tab działają. Szczegóły: docs/TESTY-PAROWANIA.md.
-- [ ] Po poprawkach R11 lewy i prawy klik otwierają menu, dwuklik otwiera folder; „O programie Ciemnia” ma tytuł, ikony, czytelne licencje i odnośniki, także po zmianie motywu/DPI. Kopiowanie, przewijanie i Escape działają.
+- [ ] Po poprawkach R11/R12 lewy i prawy klik otwierają menu, PPM od razu, dwuklik otwiera folder; „O programie Ciemnia” ma tytuł, ikony, czytelne licencje i odnośniki, także po zmianie motywu/DPI. Kopiowanie, przewijanie i Escape działają.
 
 ---
 

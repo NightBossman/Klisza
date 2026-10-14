@@ -8,6 +8,8 @@ Wynik R11 (2026-10-13): Zwykły WM_LBUTTONUP otwiera menu po jednorazowym termin
 
 Wydanie v0.3.1 i workflow 38410769952 zakończyły się sukcesem; opublikowano EXE 2793984 B oraz APK 1277569 B. Po publikacji doprecyzowano wyłącznie pomocnik testowy: rysuje kontrolki w układzie współrzędnych klienta, bez przesunięcia o pasek tytułu. Dwa natywne testy, fmt i clippy przeszły; kod wydanego programu się nie zmienił. cargo clean usunął 11100677908 B z target; podglądy BMP usunięto, pozostawiając dwa małe PNG do odbioru i raporty.
 
+Wynik R12 (2026-10-14): poprzednia regresja pomijała WM_RBUTTONUP i sprawdzała tylko WM_CONTEXTMENU. Rozszerzony test odtworzył brak akcji PPM przed poprawką; teraz zwolnienie prawego przycisku otwiera menu od razu, anuluje oczekujący LPM i nie reaguje ponownie na spóźniony timer. Klawiatura i dwuklik zachowane; 15 natywnych testów zasobnika i pełne 367 testów Rust przeszły. v0.3.2 wydana, CI i workflow zielone; szczegóły przyczyny oraz odbiór w docs/TESTY-UKLADOW.md.
+
 | Wymaganie | Pokrycie automatyczne | Odbiór lub dalsza integracja |
 |---|---|---|
 | CI-ZASOBNIK-1 — pięć stanów | Cztery testy status.rs sprawdzają wszystkie stany i pierwszeństwo warunków. Runtime łączy ServerSnapshot i zdarzenia magazynu ze stanem zasobnika. Testy złożonego procesu sprawdzają pauzę, restart, błąd folderu i odzyskanie; testy serwera sprawdzają błędy portu/mDNS. | Pięć stanów ma odrębne zasoby dla obu motywów. Ocena wyglądu pozostaje na liście R. |
