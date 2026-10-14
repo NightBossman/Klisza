@@ -201,6 +201,9 @@ fn open_rejects_duplicate_folders_and_data_directory_but_preserves_distinct_name
         ("οδος", "οδοσ", false),
         ("Straße", "Strasse", true),
         (".CIEMNIA", "Other", false),
+        (".CIEMNIA. ", "Other", false),
+        ("Wakacje.", "Other", false),
+        ("COM¹", "Other", false),
     ] {
         let entries = serde_json::json!({"a": {"relative_folder": first, "last_name": first}, "b": {"relative_folder": second, "last_name": second}});
         fs::write(

@@ -31,6 +31,57 @@ fn open(store: &mut DiskStorage, request: &DeclareFileRequest) {
 }
 
 #[test]
+fn date_layouts_publish_and_find_receipts_after_restart_with_canonical_roots() {
+    for (layout, relative) in [
+        (SubfolderLayout::YearMonth, "2026/10/photo.jpg"),
+        (SubfolderLayout::YearMonthDay, "2026/10/09/photo.jpg"),
+    ] {
+        let dir = Directory::new();
+        let root = fs::canonicalize(&dir.0).unwrap();
+        let state = dir.0.join("state");
+        let new_store = || {
+            DiskStorage::open(
+                &root,
+                &state,
+                Box::new(TestDisk::default()),
+                Arc::new(Events::default()),
+                layout,
+                DuplicateStrategy::Copy,
+                1 << 32,
+            )
+            .unwrap()
+        };
+        let mut store = new_store();
+        let bytes = media::jpeg_payload(128);
+        let r = request(1, &bytes);
+        let receipt = upload(&mut store, &r, &bytes);
+        assert_eq!(receipt.relative_path, relative);
+        let target = root.join(relative);
+        #[cfg(windows)]
+        {
+            assert!(root.as_os_str().to_string_lossy().starts_with(r"\\?\"));
+            assert!(!target.as_os_str().to_string_lossy().contains('/'));
+        }
+        assert_eq!(fs::read(&target).unwrap(), bytes);
+        drop(store);
+        let mut store = new_store();
+        assert_eq!(store.commit_file(&r.file_id).unwrap().receipt, receipt);
+        let query = store
+            .query_receipts(QueryReceiptsRequest {
+                sha256: vec![r.sha256.clone()],
+                check_presence: true,
+            })
+            .unwrap();
+        assert!(query.items[0].present);
+        let next = request(2, &bytes);
+        assert!(matches!(
+            store.declare_file(next).unwrap(),
+            DeclareFileResponse::AlreadyReceived { .. }
+        ));
+    }
+}
+
+#[test]
 fn sessions_evict_idle_files_without_exceeding_two_active_writers() {
     let dir = Directory::new();
     let mut store = storage(&dir, TestDisk::default());

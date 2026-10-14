@@ -6,7 +6,7 @@ use super::{
     },
 };
 use crate::{
-    file_guard::sanitize_album_name,
+    file_guard::{fold_char, sanitize_album_name},
     protocol::*,
     server::{EventSink, ServerEvent, StorageResult},
 };
@@ -20,23 +20,14 @@ use std::{
 const DATA_DIR: &str = ".ciemnia";
 const MAX_SUFFIX: u32 = 10_000;
 
-fn fold_char(character: char) -> char {
-    let mut upper = character.to_uppercase();
-    match (upper.next(), upper.next()) {
-        (Some(single), None) => single,
-        _ => character,
-    }
-}
-
-pub(super) fn same_folder(left: &str, right: &str) -> bool {
-    left.chars().map(fold_char).eq(right.chars().map(fold_char))
-}
+pub(super) use crate::file_guard::same_windows_name as same_folder;
 
 fn validate(albums: &BTreeMap<String, AlbumFolder>) -> StorageResult<()> {
     let mut seen = HashSet::with_capacity(albums.len());
     for entry in albums.values() {
         let folder = &entry.relative_folder;
         if !safe_segment(folder)
+            || sanitize_album_name(folder) != *folder
             || same_folder(folder, DATA_DIR)
             || !seen.insert(folder.chars().map(fold_char).collect::<String>())
         {
@@ -85,7 +76,10 @@ impl AlbumFolders {
         if !self.albums.contains_key(id) {
             return Err(ErrorCode::C6.into());
         }
-        if !safe_segment(folder) || self.conflicts(id, folder) {
+        if !safe_segment(folder)
+            || sanitize_album_name(folder) != folder
+            || self.conflicts(id, folder)
+        {
             return Err(ErrorCode::C5.into());
         }
         self.update_entry(disk, id, |entry| {

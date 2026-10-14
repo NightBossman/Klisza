@@ -1,6 +1,18 @@
 use crate::protocol::ErrorCode;
 use unicode_normalization::UnicodeNormalization;
 
+pub(crate) fn fold_char(character: char) -> char {
+    let mut upper = character.to_uppercase();
+    match (upper.next(), upper.next()) {
+        (Some(single), None) => single,
+        _ => character,
+    }
+}
+
+pub(crate) fn same_windows_name(left: &str, right: &str) -> bool {
+    left.chars().map(fold_char).eq(right.chars().map(fold_char))
+}
+
 pub(super) fn clean_leaf(name: &str) -> String {
     name.rsplit(['/', '\\']).next().unwrap_or_default().nfc()
         .filter(|c| !matches!(*c, '\u{0}'..='\u{1f}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}'))
@@ -16,9 +28,11 @@ fn reserved(stem: &str) -> bool {
         .trim_end_matches(' ')
         .to_ascii_uppercase();
     matches!(name.as_str(), "CON" | "PRN" | "AUX" | "NUL")
-        || (name.len() == 4
-            && (name.starts_with("COM") || name.starts_with("LPT"))
-            && matches!(name.as_bytes()[3], b'1'..=b'9'))
+        || matches!(
+            name.strip_prefix("COM")
+                .or_else(|| name.strip_prefix("LPT")),
+            Some("1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³")
+        )
 }
 
 fn safe_stem(stem: &str, budget: usize) -> String {
@@ -66,5 +80,9 @@ pub fn sanitize_file_name(name: &str) -> Result<String, ErrorCode> {
 }
 
 pub fn sanitize_album_name(name: &str) -> String {
-    safe_stem(&clean_leaf(name), 100)
+    let mut result = safe_stem(&clean_leaf(name), 100);
+    if same_windows_name(&result, ".ciemnia") {
+        result.push('_');
+    }
+    result
 }

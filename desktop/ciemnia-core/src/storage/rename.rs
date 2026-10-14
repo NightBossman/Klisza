@@ -1,3 +1,4 @@
+use super::super::layout::same_folder;
 use super::*;
 use crate::file_guard::sanitize_album_name;
 
@@ -39,7 +40,7 @@ impl DiskStorage {
             || fs::read_dir(&self.root).map_err(io_error)?.any(|entry| {
                 entry.map_or(true, |entry| {
                     let name = entry.file_name().to_string_lossy().into_owned();
-                    name != old && name.to_lowercase() == new.to_lowercase()
+                    name != old && same_folder(&name, &new)
                 })
             })
         {
@@ -75,7 +76,8 @@ impl DiskStorage {
         if !self.roots.contains(&rename.root)
             || !safe_segment(&rename.old)
             || !safe_segment(&rename.new)
-            || rename.new.eq_ignore_ascii_case(".ciemnia")
+            || sanitize_album_name(&rename.new) != rename.new
+            || self.albums.conflicts(&rename.album_id, &rename.new)
             || !validation::uuid_v4(&rename.album_id)
         {
             return Err(ErrorCode::C6.into());
@@ -88,7 +90,7 @@ impl DiskStorage {
             .map_err(io_error)?
             .any(|entry| entry.is_ok_and(|entry| entry.file_name() == rename.old.as_str()));
         if old_exists {
-            if new.exists() && rename.old.to_lowercase() != rename.new.to_lowercase() {
+            if new.try_exists().map_err(io_error)? && !same_folder(&rename.old, &rename.new) {
                 remove_if_exists(&path)?;
                 return Err(ErrorCode::C5.into());
             }

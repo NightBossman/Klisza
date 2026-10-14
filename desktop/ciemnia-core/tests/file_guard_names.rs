@@ -1,6 +1,60 @@
 use ciemnia_core::{file_guard::*, protocol::ErrorCode};
 
 #[test]
+fn windows_superscript_devices_and_internal_album_folder_are_sanitized() {
+    for (input, expected) in [
+        ("COM¹", "COM¹_"),
+        ("com².jpg", "com²_.jpg"),
+        ("LPT³", "LPT³_"),
+        ("NUL.txt", "NUL_.txt"),
+        (".ciemnia ", ".ciemnia_"),
+        (".CIEMNIA.", ".CIEMNIA_"),
+        (".cıemnıa", ".cıemnıa_"),
+        ("COM0", "COM0"),
+        ("LPT0", "LPT0"),
+    ] {
+        assert_eq!(sanitize_album_name(input), expected, "{input}");
+    }
+    for input in [
+        "COM¹.jpg",
+        "COM².jpg",
+        "COM³.jpg",
+        "lpt¹.jpg",
+        "LPT².png",
+        "LPT³.gif",
+    ] {
+        assert!(sanitize_file_name(input).unwrap().contains('_'), "{input}");
+    }
+    for input in [
+        "",
+        "   ",
+        "...",
+        "CON",
+        "con",
+        "NUL.txt",
+        "COM1",
+        "Wakacje.",
+        "Wakacje ",
+        "a/b",
+        "a:b",
+        "<>:\"/\\|?*",
+        "a\u{1f}b",
+    ] {
+        let result = sanitize_album_name(input);
+        assert!(!result.is_empty());
+        assert!(!result.ends_with(['.', ' ']));
+        assert!(
+            !result
+                .chars()
+                .any(|c| c <= '\u{1f}' || "<>:\"/\\|?*".contains(c))
+        );
+    }
+    for input in ["x".repeat(300), "💡".repeat(300)] {
+        assert!(sanitize_album_name(&input).encode_utf16().count() <= 100);
+    }
+}
+
+#[test]
 fn paths_reserved_empty_and_trailing_names_are_safe() {
     for (input, expected) in [
         ("..\\..\\Windows\\x.jpg", "x.jpg"),

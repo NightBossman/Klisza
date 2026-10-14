@@ -3,6 +3,7 @@ mod signature;
 
 use crate::protocol::ErrorCode;
 
+pub(crate) use names::{fold_char, same_windows_name};
 pub use names::{sanitize_album_name, sanitize_file_name};
 pub use signature::SignatureGuard;
 
