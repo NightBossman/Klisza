@@ -295,7 +295,7 @@ impl Runtime {
                 TrayInteraction::Notification(NotificationAction::None) => None,
                 TrayInteraction::Menu | TrayInteraction::Notification(NotificationAction::Menu) => {
                     let autostart = self.autostart.enabled(&self.executable).unwrap_or(false);
-                    TrayIcon::show_menu(
+                    let chosen = TrayIcon::show_menu(
                         self.tray.window(),
                         &menu::menu(
                             &self.config,
@@ -304,7 +304,9 @@ impl Runtime {
                             autostart,
                             self.busy(),
                         ),
-                    )?
+                    );
+                    self.tray.discard_menu_requests();
+                    chosen?
                 }
             };
             self.refresh()?;

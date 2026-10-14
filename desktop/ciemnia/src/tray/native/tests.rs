@@ -57,6 +57,76 @@ fn version_four_clicks_distinguish_mouse_keyboard_and_double_click() {
     assert_eq!(tray.take_interaction(), None);
 }
 
+#[test]
+fn explorer_notifications_return_from_the_message_loop() {
+    let mut tray = TrayIcon::new(TrayStatus::Unpaired).unwrap();
+    let window = tray.context.window as usize;
+    let limit = Duration::from_millis(u64::from(unsafe { GetDoubleClickTime() }) + 2000);
+    let cases: [(&[u32], u32, TrayInteraction); 5] = [
+        (&[0x0204, 0x0205, 0x007b], 0x8003, TrayInteraction::Menu),
+        (&[0x0204, 0x007b], 0x8003, TrayInteraction::Menu),
+        (&[0x0401], 0x8003, TrayInteraction::Menu),
+        (&[0x0201, 0x0202, 0x0400], 0x0113, TrayInteraction::Menu),
+        (
+            &[0x0201, 0x0202, 0x0400, 0x0203, 0x0202, 0x0400],
+            0x8003,
+            TrayInteraction::OpenFolder,
+        ),
+    ];
+    for (events, returned, expected) in cases {
+        let mut message = Message::default();
+        while unsafe { PeekMessageW(&mut message, ptr::null_mut(), 0, 0, 1) } != 0 {}
+        // Explorer calls SendNotifyMessageW from its own thread for every icon event.
+        std::thread::spawn(move || {
+            for event in events {
+                let lparam = ((TRAY_ID << 16) | event) as isize;
+                unsafe { SendNotifyMessageW(window as Handle, WM_TRAY_CALLBACK, 0, lparam) };
+            }
+        })
+        .join()
+        .unwrap();
+        let (finished, wait) = std::sync::mpsc::channel::<()>();
+        let watchdog = std::thread::spawn(move || {
+            if wait.recv_timeout(limit).is_err() {
+                unsafe { PostMessageW(window as Handle, 0x80ff, 0, 0) };
+            }
+        });
+        let mut first = None;
+        crate::platform::next_message_with(|message| {
+            first = Some(message.message);
+            false
+        })
+        .unwrap();
+        let _ = finished.send(());
+        watchdog.join().unwrap();
+        assert_eq!(first, Some(returned), "events {events:04x?}");
+        assert_eq!(tray.take_interaction(), Some(expected));
+    }
+}
+
+#[test]
+fn closing_the_menu_discards_requests_made_while_it_was_open() {
+    let mut tray = TrayIcon::new(TrayStatus::Unpaired).unwrap();
+    let window = tray.context.window;
+    let event = |message: u32| unsafe {
+        SendMessageW(
+            window,
+            WM_TRAY_CALLBACK,
+            0,
+            ((TRAY_ID << 16) | message) as isize,
+        )
+    };
+    event(0x007b);
+    event(0x0202);
+    tray.discard_menu_requests();
+    assert_eq!(tray.take_interaction(), None);
+    unsafe { SendMessageW(window, 0x0113, 1, 0) };
+    assert_eq!(tray.take_interaction(), None);
+    event(0x0203);
+    tray.discard_menu_requests();
+    assert_eq!(tray.take_interaction(), Some(TrayInteraction::OpenFolder));
+}
+
 #[repr(C)]
 #[derive(Default)]
 struct Message {
@@ -102,6 +172,7 @@ struct IconIdentifier {
 #[link(name = "user32")]
 unsafe extern "system" {
     fn SendMessageW(window: Handle, message: u32, wparam: usize, lparam: isize) -> isize;
+    fn SendNotifyMessageW(window: Handle, message: u32, wparam: usize, lparam: isize) -> i32;
     fn PeekMessageW(
         message: *mut Message,
         window: Handle,

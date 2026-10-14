@@ -186,6 +186,12 @@ impl Context {
         self.active_notification = self.notifications.pop_front();
         Ok(())
     }
+    // Explorer delivers icon callbacks with SendNotifyMessage, which GetMessageW handles
+    // internally without returning; a posted wake-up lets the loop act on the request.
+    fn request(&mut self, interaction: TrayInteraction) {
+        self.action = Some(interaction);
+        crate::platform::wake(self.window as usize);
+    }
     fn finish_notification(&mut self, clicked: bool) {
         if let Some(notification) = self.active_notification.take() {
             if clicked && notification.action != NotificationAction::None {
@@ -390,6 +396,15 @@ impl TrayIcon {
     pub fn take_interaction(&mut self) -> Option<TrayInteraction> {
         self.context.action.take()
     }
+    /// Drops menu requests made while the modal menu was open, such as WM_CONTEXTMENU
+    /// following WM_RBUTTONUP, so closing the menu does not open it again.
+    pub fn discard_menu_requests(&mut self) {
+        unsafe { KillTimer(self.context.window, 1) };
+        self.context.click_pending = false;
+        if self.context.action == Some(TrayInteraction::Menu) {
+            self.context.action = None;
+        }
+    }
     pub fn notify(&mut self, notification: Notification) -> io::Result<()> {
         push_bounded(&mut self.context.notifications, notification);
         self.context.show_next()
@@ -450,7 +465,7 @@ unsafe extern "system" fn window_proc(
                             Instant::now()
                                 + Duration::from_millis(u64::from(unsafe { GetDoubleClickTime() })),
                         );
-                        context.action = Some(TrayInteraction::OpenFolder);
+                        context.request(TrayInteraction::OpenFolder);
                     }
                     0x0202 | 0x0400
                         if context
@@ -462,14 +477,14 @@ unsafe extern "system" fn window_proc(
                         context.click_pending = true;
                         if unsafe { SetTimer(window, 1, GetDoubleClickTime(), None) } == 0 {
                             context.click_pending = false;
-                            context.action = Some(TrayInteraction::Menu);
+                            context.request(TrayInteraction::Menu);
                         }
                     }
                     0x0205 | 0x007b | 0x0401 => {
                         context.suppress_select = None;
                         context.click_pending = false;
                         unsafe { KillTimer(window, 1) };
-                        context.action = Some(TrayInteraction::Menu);
+                        context.request(TrayInteraction::Menu);
                     }
                     _ => {}
                 }
