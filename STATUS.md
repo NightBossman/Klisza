@@ -19,9 +19,10 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R12: obsługa rzeczywistego PPM, poprawki mapy albumów i ścieżek potwierdzone w review; potem B1.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- PPM naprawiony: WM_RBUTTONUP pomijany przed poprawką; rozszerzona regresja odtworzyła błąd i przechodzi.
-- Prawy klik od razu otwiera menu i anuluje oczekiwanie LPM; klawiatura i dwuklik zachowane.
-- Pozostało poprawić mapę albumów, nazwy Windows i ścieżki dat, wykonać regresję i wydać 0.3.2.
+- PPM naprawiony i zapisany; 15 natywnych testów zasobnika przeszło poza piaskownicą.
+- Mapa albumów: zapis tylko po zmianie, cofanie jednego wpisu, folder przed mapą, limit nazw i walidacja duplikatów.
+- Daty są już walidowane jako ASCII; usunięto indeksowanie napisu i zbędną alokację.
+- Pozostało sprawdzić nazwy Windows i ścieżki kanoniczne, wykonać pełną regresję i wydać 0.3.2.
 
 ## Zadania właściciela (najwyżej 5)
 - Uruchom EXE v0.3.1, aby zaktualizować Ciemnię, i odbierz R: 12 punktów w docs/plans/LOOP-1.md, w tym poprawione kliknięcia, okno „O programie Ciemnia”, odnośniki i motyw/DPI (R11). Pozostałe kontrole: start/zapora, foldery, restart Eksploratora, druga instancja, aktualizacja/autostart, wybudzenie/sieć i parowanie; docs/TESTY-ZASOBNIKA.md, docs/TESTY-CYKLU-ZYCIA.md i docs/TESTY-PAROWANIA.md. Skanowanie Kliszą po T2.

@@ -90,6 +90,17 @@ pub(crate) fn ensure_folder(root: &Path, relative: &str) -> StorageResult<()> {
     Ok(())
 }
 
+pub(crate) fn create_album_dir(root: &Path, relative: &str) -> StorageResult<bool> {
+    if !safe_segment(relative) {
+        return Err(ErrorCode::C4.into());
+    }
+    match fs::create_dir(root.join(relative)) {
+        Ok(()) => Ok(true),
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(false),
+        Err(error) => Err(io_error(error)),
+    }
+}
+
 pub(crate) fn safe_segment(segment: &str) -> bool {
     !segment.is_empty()
         && segment != "."

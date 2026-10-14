@@ -1,7 +1,243 @@
 mod storage_support;
 use ciemnia_core::{protocol::*, server::*, storage::*};
-use std::fs;
+use std::{cell::Cell, fs, io, path::Path};
 use storage_support::*;
+
+#[derive(Default)]
+struct CountingDisk {
+    disk: TestDisk,
+    writes: Cell<usize>,
+    fail: Cell<bool>,
+}
+
+impl DiskOps for CountingDisk {
+    fn free_bytes(&self, root: &Path) -> io::Result<u64> {
+        self.disk.free_bytes(root)
+    }
+    fn hide_directory(&self, path: &Path) -> io::Result<()> {
+        self.disk.hide_directory(path)
+    }
+    fn move_file(&self, source: &Path, target: &Path, replace: bool) -> io::Result<()> {
+        if target.file_name().is_some_and(|name| name == "albums.json") {
+            self.writes.set(self.writes.get() + 1);
+            if self.fail.get() {
+                return Err(io::ErrorKind::PermissionDenied.into());
+            }
+        }
+        self.disk.move_file(source, target, replace)
+    }
+    fn copy_file(&self, source: &Path, target: &Path) -> io::Result<()> {
+        self.disk.copy_file(source, target)
+    }
+    fn hard_link(&self, source: &Path, target: &Path) -> io::Result<()> {
+        self.disk.hard_link(source, target)
+    }
+    fn set_times(&self, path: &Path, time: i64) -> io::Result<()> {
+        self.disk.set_times(path, time)
+    }
+}
+
+#[test]
+fn known_album_many_files_writes_json_once_and_name_change_is_transactional() {
+    let dir = Directory::new();
+    let mut albums = AlbumFolders::open(&dir.0).unwrap();
+    let disk = CountingDisk::default();
+    let events = Events::default();
+    let mut request = request(1, &[]);
+    for _ in 0..1000 {
+        assert_eq!(
+            albums
+                .folder(&disk, &events, &dir.0, SubfolderLayout::ByAlbum, &request)
+                .unwrap(),
+            "Wakacje"
+        );
+    }
+    assert_eq!(disk.writes.get(), 1);
+    let saved = fs::read(dir.0.join("albums.json")).unwrap();
+    request.album.name = "Nowa nazwa".into();
+    disk.fail.set(true);
+    assert_eq!(
+        albums.folder(&disk, &events, &dir.0, SubfolderLayout::ByAlbum, &request),
+        Err(ErrorCode::C4.into())
+    );
+    assert_eq!(fs::read(dir.0.join("albums.json")).unwrap(), saved);
+    disk.fail.set(false);
+    assert_eq!(
+        albums
+            .folder(&disk, &events, &dir.0, SubfolderLayout::ByAlbum, &request)
+            .unwrap(),
+        "Wakacje"
+    );
+    assert_eq!(disk.writes.get(), 3);
+    albums
+        .folder(&disk, &events, &dir.0, SubfolderLayout::ByAlbum, &request)
+        .unwrap();
+    assert_eq!(disk.writes.get(), 3);
+    assert!(
+        fs::read_to_string(dir.0.join("albums.json"))
+            .unwrap()
+            .contains("Nowa nazwa")
+    );
+    assert!(events.0.lock().unwrap().is_empty());
+}
+
+#[test]
+fn new_album_json_failure_rolls_back_folder_and_mapping() {
+    let dir = Directory::new();
+    let mut albums = AlbumFolders::open(&dir.0).unwrap();
+    let disk = CountingDisk::default();
+    let events = Events::default();
+    let request = request(1, &[]);
+    disk.fail.set(true);
+    assert_eq!(
+        albums.folder(&disk, &events, &dir.0, SubfolderLayout::ByAlbum, &request),
+        Err(ErrorCode::C4.into())
+    );
+    assert!(!dir.0.join("Wakacje").exists());
+    assert!(!dir.0.join("albums.json").exists());
+    disk.fail.set(false);
+    assert_eq!(
+        albums
+            .folder(&disk, &events, &dir.0, SubfolderLayout::ByAlbum, &request)
+            .unwrap(),
+        "Wakacje"
+    );
+    assert!(events.0.lock().unwrap().is_empty());
+    let reopened = AlbumFolders::open(&dir.0).unwrap();
+    drop(reopened);
+    fs::remove_dir(dir.0.join("Wakacje")).unwrap();
+    for _ in 0..2 {
+        albums
+            .folder(&disk, &events, &dir.0, SubfolderLayout::ByAlbum, &request)
+            .unwrap();
+    }
+    assert_eq!(
+        events.0.lock().unwrap().as_slice(),
+        &[ServerEvent::AlbumFolderRecreated {
+            album_id: request.album.album_id
+        }]
+    );
+    assert_eq!(disk.writes.get(), 2);
+}
+
+#[test]
+fn folder_creation_failure_writes_nothing_and_retry_is_a_new_album() {
+    let dir = Directory::new();
+    let mut albums = AlbumFolders::open(&dir.0).unwrap();
+    let disk = CountingDisk::default();
+    let events = Events::default();
+    let request = request(1, &[]);
+    let root = dir.0.join("missing");
+    assert_eq!(
+        albums.folder(&disk, &events, &root, SubfolderLayout::ByAlbum, &request),
+        Err(ErrorCode::C3.into())
+    );
+    assert_eq!(disk.writes.get(), 0);
+    fs::create_dir(&root).unwrap();
+    assert_eq!(
+        albums
+            .folder(&disk, &events, &root, SubfolderLayout::ByAlbum, &request)
+            .unwrap(),
+        "Wakacje"
+    );
+    assert_eq!(disk.writes.get(), 1);
+    assert!(events.0.lock().unwrap().is_empty());
+}
+
+#[test]
+fn foreign_folder_and_file_get_suffixes_without_modifying_their_contents() {
+    let dir = Directory::new();
+    fs::create_dir(dir.0.join("Wakacje")).unwrap();
+    fs::write(dir.0.join("Wakacje/marker"), b"untouched").unwrap();
+    fs::write(dir.0.join("Wakacje (2)"), b"untouched").unwrap();
+    let mut albums = AlbumFolders::open(&dir.0).unwrap();
+    assert_eq!(
+        albums
+            .folder(
+                &CountingDisk::default(),
+                &Events::default(),
+                &dir.0,
+                SubfolderLayout::ByAlbum,
+                &request(1, &[])
+            )
+            .unwrap(),
+        "Wakacje (3)"
+    );
+    assert_eq!(
+        fs::read(dir.0.join("Wakacje/marker")).unwrap(),
+        b"untouched"
+    );
+    assert_eq!(fs::read(dir.0.join("Wakacje (2)")).unwrap(), b"untouched");
+}
+
+#[test]
+fn known_folder_replaced_by_file_is_rejected_without_writing_the_map() {
+    let dir = Directory::new();
+    let mut albums = AlbumFolders::open(&dir.0).unwrap();
+    let disk = CountingDisk::default();
+    let events = Events::default();
+    let mut request = request(1, &[]);
+    albums
+        .folder(&disk, &events, &dir.0, SubfolderLayout::ByAlbum, &request)
+        .unwrap();
+    fs::remove_dir(dir.0.join("Wakacje")).unwrap();
+    fs::write(dir.0.join("Wakacje"), b"untouched").unwrap();
+    request.album.name = "Changed".into();
+    assert_eq!(
+        albums.folder(&disk, &events, &dir.0, SubfolderLayout::ByAlbum, &request),
+        Err(ErrorCode::C3.into())
+    );
+    assert_eq!(disk.writes.get(), 1);
+    assert_eq!(fs::read(dir.0.join("Wakacje")).unwrap(), b"untouched");
+    assert!(events.0.lock().unwrap().is_empty());
+}
+
+#[test]
+fn open_rejects_duplicate_folders_and_data_directory_but_preserves_distinct_names() {
+    let dir = Directory::new();
+    for (first, second, accepted) in [
+        ("Wakacje", "WAKACJE", false),
+        ("Łódź", "ŁÓDŹ", false),
+        ("οδος", "οδοσ", false),
+        ("Straße", "Strasse", true),
+        (".CIEMNIA", "Other", false),
+    ] {
+        let entries = serde_json::json!({"a": {"relative_folder": first, "last_name": first}, "b": {"relative_folder": second, "last_name": second}});
+        fs::write(
+            dir.0.join("albums.json"),
+            serde_json::to_vec(&entries).unwrap(),
+        )
+        .unwrap();
+        let result = AlbumFolders::open(&dir.0);
+        if accepted {
+            assert!(result.is_ok());
+        } else {
+            assert!(matches!(result, Err(StorageError::Protocol(ErrorCode::C6))));
+        }
+    }
+}
+
+#[test]
+fn date_layouts_reject_unicode_digits_without_panicking() {
+    let dir = Directory::new();
+    let mut albums = AlbumFolders::open(&dir.0).unwrap();
+    let mut request = request(1, &[]);
+    for layout in [SubfolderLayout::YearMonth, SubfolderLayout::YearMonthDay] {
+        for date in ["２０２６-10-13", "2026-١٠-13", "2026-10-💡", "2026-02-30"] {
+            request.taken_local_date = date.into();
+            assert_eq!(
+                albums.folder(
+                    &CountingDisk::default(),
+                    &Events::default(),
+                    &dir.0,
+                    layout,
+                    &request
+                ),
+                Err(ErrorCode::X1.into())
+            );
+        }
+    }
+}
 
 #[test]
 fn layouts_use_local_date_and_persist_album_identity() {
