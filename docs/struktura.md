@@ -84,7 +84,9 @@ benchmark ──► app (tylko testowo)
 - **Warianty buildu:**
   - `debug` z sufiksem `.debug` (KL-PLATFORMA-5) i przyspieszonym zegarem do testów kosza (sekcja F w LOOP-1);
   - `release`;
-  - `benchmarkRelease` (wariant benchmark: release podpisany kluczem debug) i `nonMinifiedRelease` (zbieranie Baseline Profile); oba z sufiksem `.benchmark`. Syntetyczne źródło mediów dochodzi wraz z siatką (KL-WYDAJNOSC-2).
+  - `benchmarkRelease` (wariant benchmark: release podpisany kluczem debug) i `nonMinifiedRelease` (zbieranie Baseline Profile); oba z sufiksem `.benchmark`. Od B1 przygotowują 10 000 prywatnych elementów przez BenchmarkMediaSetup; podłączenie do indeksu/siatki należy do B4/C3 (KL-WYDAJNOSC-2).
+
+`core/media/src/syntheticCatalog/` zawiera czysty katalog danych testowych, kompilowany także w testach JVM core:model. `core/media/src/synthetic/` zawiera generator prywatnych plików, dostępny tylko w debug i obu wariantach benchmark. Variant API podpina źródła Kotlin i zadanie pakujące wyłącznie dwa filmy z tools/demo-media; zwykły release ich nie zawiera. D-201 i tools/demo-media/README.md opisują izolację, liczbę plików i testy.
 
 ## Rust: crate'y
 

@@ -21,6 +21,7 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Etap | — | Jednostka pracy w kategorii, np. `C3`. Kończy się commitem. |
 | Odstępstwo | — | Świadome odejście od planu, wpisane do `STATUS.md` i do dziennika w `DECISIONS.md`. |
 | Strażnik repozytorium | `repo-guard` (`tools/repo-guard`) | Narzędzie CI pilnujące limitów komentarzy, długości `STATUS.md` i braku sekretów w repo. |
+| Generator danych demonstracyjnych | `demo-media` (`tools/demo-media`) | Tworzy syntetyczne pliki i manifest oczekiwanych metadanych do testów. (B1) |
 | Kod błędu | `ErrorCode` | W dokumentach i kodzie zapisywany jako `E-N4`, w UI jako „N4”. Nie mylić z etapem (`C3`). |
 | Klasa błędu | `ErrorClass` (`TRANSIENT`, `WAIT`, `PERMANENT`) | Przejściowy (ponawiany automatycznie) / Oczekujący (wznawiany, gdy ustąpi warunek) / Trwały (wymaga właściciela). |
 | Identyfikator wymagania | — | `KL-<OBSZAR>-<n>` (Klisza), `CI-<OBSZAR>-<n>` (Ciemnia), `PR-<OBSZAR>-<n>` (protokół). |
@@ -45,6 +46,8 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | ThumbHash | `thumbHash` | Około 25-bajtowy rozmyty podgląd, wyświetlany przed załadowaniem miniatury. |
 | Skrót | `contentHash` | SHA-256 zawartości pliku. Służy do duplikatów i weryfikacji transferu. |
 | Hash percepcyjny | `perceptualHash` | Odcisk wyglądu obrazu, używany do wykrywania podobnych zdjęć. |
+| Syntetyczne źródło danych | `SyntheticMediaSource` | Prywatne pliki i katalog 10 000 elementów dla testów oraz wariantu benchmark. (B1) |
+| Katalog syntetyczny | `SyntheticMediaCatalog`, `SyntheticMediaRecord` | Leniwa lista stabilnych rekordów testowych, niezależna od Room i MediaStore. (B1) |
 
 ## Nawigacja i ekrany
 

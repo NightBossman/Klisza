@@ -53,6 +53,7 @@ android {
                 signingConfig = signingConfigs.getByName("debug")
                 applicationIdSuffix = ".benchmark"
                 matchingFallbacks += "release"
+                proguardFiles("src/synthetic/proguard-rules.pro")
             }
         }
     }
@@ -67,6 +68,13 @@ android {
     lint {
         abortOnError = true
         checkDependencies = true
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val directory = if (variant.name in listOf("benchmarkRelease", "nonMinifiedRelease")) "src/synthetic/kotlin" else "src/regular/kotlin"
+        variant.sources.kotlin?.addStaticSourceDirectory(directory)
     }
 }
 

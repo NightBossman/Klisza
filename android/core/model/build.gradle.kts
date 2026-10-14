@@ -4,6 +4,9 @@ plugins {
 
 kotlin {
     jvmToolchain(21)
+    sourceSets.test {
+        kotlin.srcDir(rootProject.file("core/media/src/syntheticCatalog/kotlin"))
+    }
 }
 
 dependencies {

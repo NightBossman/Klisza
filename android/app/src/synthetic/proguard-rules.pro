@@ -1,0 +1,5 @@
+-keep class pl.nightbosman.klisza.BenchmarkMediaSetup { *; }
+-keep class pl.nightbosman.klisza.core.media.SyntheticMediaSource { *; }
+-keep class pl.nightbosman.klisza.core.media.SyntheticMediaSource$Companion { *; }
+-keep class pl.nightbosman.klisza.core.media.SyntheticMediaCatalog { *; }
+-keep class pl.nightbosman.klisza.core.media.SyntheticMediaRecord { *; }

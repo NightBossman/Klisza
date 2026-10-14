@@ -19,6 +19,14 @@ Zestaw zawiera autorskie, rysowane algorytmicznie krajobrazy: JPEG, PNG, WebP, B
 
 Nie importuj całego zestawu do galerii telefonu właściciela. Testy używają prywatnej pamięci osobnej aplikacji testowej albo emulatora. Duże wyniki generatora po weryfikacji są usuwane z `local/`; w repozytorium pozostają kod i dwa małe wzorce filmów.
 
+## Źródło benchmarkowe Androida
+
+`SyntheticMediaSource.create(context)` jest funkcją zawieszaną w core:media. Przygotowuje na Dispatchers.IO prywatny `filesDir/synthetic-media-v1/` i zwraca leniwy katalog 10 000 elementów. Każdy ma stałe ID, osobną ścieżkę i URI z `source.uri(item)`. 9000 obrazów PNG ma wymiary 480×320, 320×480 albo 512×512; 1000 filmów używa obu wzorców. 64 wzorce PNG ograniczają koszt rysowania, ale pliki i URI elementów pozostają osobne. Nie ma zapisu do MediaStore ani publicznych folderów. D-201 opisuje ten wybór.
+
+Warianty benchmarkRelease i nonMinifiedRelease (pakiet `.benchmark`) przygotowują źródło przy starcie w BenchmarkMediaSetup i udostępniają `source` jako StateFlow. Pierwsze przygotowanie jest asynchroniczne; późniejsze starty używają istniejących plików. Pomiary galerii w C/D przygotują dane przed właściwymi iteracjami. Zwykły release nie zawiera kodu źródła ani filmów; debug udostępnia źródło testom instrumentacyjnym i nie uruchamia go sam. Fabryka odrzuca pakiet aplikacji właściciela. B4/C3 podłączą źródło do indeksu i siatki.
+
+Cztery testy JVM sprawdzają pełne 10 000 rekordów, unikalne klucze/ścieżki, stabilne daty, proporcje mediów, wymiary i granice listy. `SyntheticMediaSourceTest` w app sprawdza prywatny katalog, 10 000 plików/URI, dekodowanie 66 reprezentatywnych mediów i ponowne użycie plików. Uruchomienie: `./gradlew -q --console=plain :core:model:test connectedAndroidTest`. W B1 test instrumentacyjny jest zbudowany, ale MIUI zablokowało instalację pakietu debug (`INSTALL_FAILED_USER_RESTRICTED`); test nie wystartował. ADB jest już autoryzowane.
+
 ## Wzorce filmów
 
 `generate-video.ps1` odtwarza pliki w `fixtures/` wyłącznie przypiętym FFmpeg `N-111584-ga4e616824b-20230722` (rewizja a4e616824b), zapisanym w metadata Cargo.toml. Wzorce są wygenerowanymi plikami: zmieniaj je przez ten skrypt. Parametry jednego wątku, bitexact i usunięcie metadanych środowiska zapewniają powtarzalność przy tej samej wersji kodeków. FFmpeg jest narzędziem autorowania; nie trafia do aplikacji ani binarki generatora. Testy protokołu nadal używają osobnych, celowo niepełnych buforów z `fixtures/*.rs`.
