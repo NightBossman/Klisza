@@ -14,6 +14,12 @@ fn version_four_clicks_distinguish_mouse_keyboard_and_double_click() {
             ((TRAY_ID << 16) | message) as isize,
         )
     };
+    click(0x0204);
+    assert_eq!(tray.take_interaction(), None);
+    click(0x0205);
+    assert_eq!(tray.take_interaction(), Some(TrayInteraction::Menu));
+    unsafe { SendMessageW(window, 0x0113, 1, 0) };
+    assert_eq!(tray.take_interaction(), None);
     click(0x007b);
     assert_eq!(tray.take_interaction(), Some(TrayInteraction::Menu));
     click(0x0401);
@@ -34,8 +40,15 @@ fn version_four_clicks_distinguish_mouse_keyboard_and_double_click() {
     click(0x0400);
     unsafe { SendMessageW(window, 0x0113, 1, 0) };
     assert_eq!(tray.take_interaction(), Some(TrayInteraction::Menu));
+    click(0x0202);
+    click(0x0205);
+    assert_eq!(tray.take_interaction(), Some(TrayInteraction::Menu));
+    unsafe { SendMessageW(window, 0x0113, 1, 0) };
+    assert_eq!(tray.take_interaction(), None);
     click(0x0203);
     tray.take_interaction();
+    click(0x0205);
+    assert_eq!(tray.take_interaction(), Some(TrayInteraction::Menu));
     tray.context.suppress_select = Some(Instant::now() - Duration::from_secs(1));
     click(0x0400);
     unsafe { SendMessageW(window, 0x0113, 1, 0) };

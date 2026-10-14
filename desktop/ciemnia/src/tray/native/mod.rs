@@ -465,7 +465,7 @@ unsafe extern "system" fn window_proc(
                             context.action = Some(TrayInteraction::Menu);
                         }
                     }
-                    0x007b | 0x0401 => {
+                    0x0205 | 0x007b | 0x0401 => {
                         context.suppress_select = None;
                         context.click_pending = false;
                         unsafe { KillTimer(window, 1) };

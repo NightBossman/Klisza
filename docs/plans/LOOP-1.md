@@ -35,7 +35,7 @@ Pojęcia według `docs/SLOWNIK.md`, decyzje według `docs/DECISIONS.md`, wymagan
 |---|---|---|---|
 | 1 | A · Fundament | 0.1.0 | — |
 | 2 | P · Protokół | 0.2.0 | A |
-| 3 | R · Ciemnia | 0.3.0; poprawki R11: 0.3.1 | P |
+| 3 | R · Ciemnia | 0.3.0; poprawki R11: 0.3.1, R12: 0.3.2 | P |
 | 4 | B · Indeks | 0.4.0 | A |
 | 5 | C · Przeglądanie | 0.5.0 | B |
 | 6 | D · Podgląd | 0.6.0 | C |
@@ -255,6 +255,13 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
   - Poprawka CI po zgłoszeniu właściciela: dostarczenie F3 przy ponownym PUT odrzuconego pliku, regresja opóźnionej treści oraz zachowanie pauzy i utraty parowania (D-194). Bez zmiany istniejącego wydania.
   Wynik (2026-10-13): Kliknięcia i okno „O programie Ciemnia” poprawiono; cztery regresje treści i okna sprawdzają kompletne licencje, Unicode, pogrubienia, wszystkie zakresy odnośników oraz oba motywy przy 100/125/150/200% (D-192). 355 testów Rust, Android debug/release/test/lint, release Ciemni, fmt/clippy, guard, generatory i PE/67 ramek przeszły; EXE ma 2793984 B. Wspólna 0.3.1 została wydana (D-193), CI i workflow 38410769952 przeszły; target 11,101 GB wyczyszczono, R11 zamknięty, następny B1.
   Wynik (2026-10-13): Poprawka CI R11 odtworzyła Windows 10053 z przebiegu 38410774028 i rozszerzyła ograniczony odczyt odrzuconego PUT na wszystkie błędy begin_chunk (D-194); test sprawdza F3/C2/C3/C4/C6, oba sposoby przesyłania treści i brak zapisu, a przerwanie zachowuje C1/S2. Wszystkie 356 testów Rust, w tym 22 testy zgodności, release Ciemni, fmt/clippy, guard, generatory i 9 kontroli PE przeszły lokalnie; build EXE 2794496 B, target 5351902367 B wyczyszczono. Istniejący tag i artefakty v0.3.1 pozostają bez zmian; poprawka trafia do main, następny B1.
+
+- **R12 · Review mapy albumów i prawy klik zasobnika** (CI-ZASOBNIK-3, CI-DANE-2, CI-ALBUMY-1–3, CI-STRAZ-3, PR-OGOLNE-8; uwaga właściciela z 2026-10-14).
+  - Odtworzenie i naprawa rzeczywistego WM_RBUTTONUP, z zachowaniem klawiatury, LPM i dwukliku.
+  - Weryfikacja ustaleń dostarczonego review: zapis mapy tylko po zmianie, cofanie jednego wpisu, rezerwacja folderu przed zapisem, kolizje i walidacja mapy.
+  - Kontrola nazw Windows, dat, ścieżek kanonicznych i emisji zdarzeń; tylko poprawki potwierdzone kodem oraz testami.
+  - Gotowe, gdy testy modułów, pełna regresja Rust, release, fmt/clippy, guard i kontrole wydania przechodzą; raport w docs/TESTY-UKLADOW.md.
+  - Wspólna wersja 0.3.2 udostępnia poprawkę instalacji zgodnie z D-163; potem B1.
 
 **Lista kontrolna właściciela (R):**
 - [ ] Uruchomienie `ciemnia.exe` z folderu Pobrane: ikona w zasobniku i powiadomienie powitalne.

@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.3.1 (wydana) · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: B1 · Dane demonstracyjne — oczekuje na następną sesję
+Bieżący etap: R12 · Review mapy albumów i prawy klik zasobnika
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -16,10 +16,12 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R9 (2026-10-12): zamknięty w zakresie diagnostyki; ponowne otwieranie co 8 MiB obniżało zapis/SHA-256 z 288,7–346,9 do 202,1–203,6 MB/s. Szybkość i zamknięcie R przekazano do R10 (D-187).
 
 ## Następne
-- B1 · Dane demonstracyjne: rozbudowa tools/demo-media i syntetycznego źródła danych dla benchmarków według planu pętli 1.
+- R12: obsługa rzeczywistego PPM, poprawki mapy albumów i ścieżek potwierdzone w review; potem B1.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- PPM naprawiony: WM_RBUTTONUP pomijany przed poprawką; rozszerzona regresja odtworzyła błąd i przechodzi.
+- Prawy klik od razu otwiera menu i anuluje oczekiwanie LPM; klawiatura i dwuklik zachowane.
+- Pozostało poprawić mapę albumów, nazwy Windows i ścieżki dat, wykonać regresję i wydać 0.3.2.
 
 ## Zadania właściciela (najwyżej 5)
 - Uruchom EXE v0.3.1, aby zaktualizować Ciemnię, i odbierz R: 12 punktów w docs/plans/LOOP-1.md, w tym poprawione kliknięcia, okno „O programie Ciemnia”, odnośniki i motyw/DPI (R11). Pozostałe kontrole: start/zapora, foldery, restart Eksploratora, druga instancja, aktualizacja/autostart, wybudzenie/sieć i parowanie; docs/TESTY-ZASOBNIKA.md, docs/TESTY-CYKLU-ZYCIA.md i docs/TESTY-PAROWANIA.md. Skanowanie Kliszą po T2.
