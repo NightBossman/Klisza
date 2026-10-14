@@ -4,6 +4,11 @@ Zmiany w Kliszy i Ciemni widoczne dla użytkownika. Format według [Keep a Chang
 
 ## [Nieopublikowane]
 
+## [0.3.3] - 2026-10-14
+
+### Poprawiono
+- Naprawiono menu Ciemni, które nie otwierało się prawym przyciskiem myszy ani klawiaturą, oraz otwieranie folderu zapisu dwuklikiem ikony w zasobniku.
+
 ## [0.3.2] - 2026-10-14
 
 ### Poprawiono
