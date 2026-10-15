@@ -1,0 +1,54 @@
+package pl.nightbosman.klisza.core.data
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Transaction
+import androidx.room.Update
+import androidx.room.Query
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+abstract class MetadataDao {
+    @Upsert abstract suspend fun putFavorite(favorite: FavoriteEntity)
+    @Insert protected abstract suspend fun insertHideRule(rule: HideRuleEntity)
+    @Update protected abstract suspend fun updateHideRule(rule: HideRuleEntity): Int
+    @Transaction open suspend fun putHideRule(rule: HideRuleEntity) {
+        if (updateHideRule(rule) == 0) insertHideRule(rule)
+    }
+    @Upsert abstract suspend fun putTrash(trash: TrashEntity)
+    @Upsert abstract suspend fun putBatch(batch: BatchEntity)
+    @Insert protected abstract suspend fun insertTransfer(transfer: TransferQueueEntity)
+    @Update protected abstract suspend fun updateTransfer(transfer: TransferQueueEntity): Int
+    @Transaction open suspend fun putTransfer(transfer: TransferQueueEntity) {
+        if (updateTransfer(transfer) == 0) insertTransfer(transfer)
+    }
+    @Insert protected abstract suspend fun insertReceipt(receipt: ReceiptEntity)
+    @Update protected abstract suspend fun updateReceipt(receipt: ReceiptEntity): Int
+    @Transaction open suspend fun putReceipt(receipt: ReceiptEntity) {
+        if (updateReceipt(receipt) == 0) insertReceipt(receipt)
+    }
+    @Upsert abstract suspend fun putOpen(open: MediaOpenEntity)
+    @Upsert abstract suspend fun putIgnore(ignore: CleanerIgnoreEntity)
+    @Upsert abstract suspend fun putPreset(preset: WatermarkPresetEntity)
+    @Upsert abstract suspend fun putSourceApp(sourceApp: SourceAppEntity)
+    @Upsert abstract suspend fun putEvent(event: EventLogEntity)
+
+    @Query("SELECT * FROM favorites WHERE mediaId = :mediaId") abstract suspend fun favorite(mediaId: String): FavoriteEntity?
+    @Query("SELECT * FROM hide_rules ORDER BY ruleId") abstract suspend fun hideRules(): List<HideRuleEntity>
+    @Query("SELECT * FROM trash WHERE mediaId = :mediaId") abstract suspend fun trash(mediaId: String): TrashEntity?
+    @Query("SELECT * FROM batches WHERE batchId = :batchId") abstract suspend fun batch(batchId: String): BatchEntity?
+    @Query("SELECT * FROM transfer_queue WHERE batchId = :batchId ORDER BY position")
+    abstract suspend fun transfers(batchId: String): List<TransferQueueEntity>
+    @Query("SELECT * FROM receipts WHERE mediaId = :mediaId ORDER BY receiptId")
+    abstract suspend fun receipts(mediaId: String): List<ReceiptEntity>
+    @Query("SELECT * FROM media_opens WHERE mediaId = :mediaId") abstract suspend fun opens(mediaId: String): MediaOpenEntity?
+    @Query("SELECT * FROM cleaner_ignores WHERE mediaId = :mediaId ORDER BY category")
+    abstract suspend fun ignores(mediaId: String): List<CleanerIgnoreEntity>
+    @Query("SELECT * FROM watermark_presets ORDER BY presetId") abstract suspend fun presets(): List<WatermarkPresetEntity>
+    @Query("SELECT * FROM source_apps WHERE sourceApp = :sourceApp") abstract suspend fun sourceApp(sourceApp: String): SourceAppEntity?
+    @Query("SELECT * FROM event_log ORDER BY occurredAtMs DESC, eventId DESC LIMIT 500")
+    abstract suspend fun events(): List<EventLogEntity>
+    @Query("SELECT * FROM transfer_queue WHERE batchId = :batchId ORDER BY position")
+    abstract fun observeTransfers(batchId: String): Flow<List<TransferQueueEntity>>
+}

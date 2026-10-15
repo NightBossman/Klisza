@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.3.3 (wydana) · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: B2 · Model danych — oczekuje na następną sesję
+Bieżący etap: B2 · Model danych — w toku
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,7 +20,9 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - B2 · Model danych: encje Room, migracje od wersji 1 i ustawienia w DataStore (KL-INDEKS-1).
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- B2: Room 1, 14 tabel i DAO gotowe; build debug i 10 testów telefonu przeszły (6 nowych); testy Rust zaliczone.
+- Pozostało: ustawienia DataStore, pełna weryfikacja Androida, sprzątanie i zamknięcie B2.
+- D-203/D-204: stałe ID, ścisłe konflikty, eksport 1 i odmowa braku migracji; serializacja 1.8.1 wyrównana z testami.
 
 ## Zadania właściciela (najwyżej 5)
 - Pobierz i uruchom EXE z v0.3.3; sprawdź: PPM i Shift+F10 od razu otwierają menu, LPM po terminie dwukliku, dwuklik otwiera folder, zamknięte menu nie wraca; docs/TESTY-ZASOBNIKA.md. Pozostaje odbiór R: 12 punktów w docs/plans/LOOP-1.md, w tym okno informacji, motyw/DPI, restart Eksploratora, aktualizacja/autostart, wybudzenie/sieć i parowanie. Skanowanie Kliszą po T2.

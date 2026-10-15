@@ -86,6 +86,9 @@ baselineProfile {
 }
 
 dependencies {
+    constraints {
+        implementation(libs.serialization.core)
+    }
     implementation(project(":core:model"))
     implementation(project(":core:data"))
     implementation(project(":core:media"))
@@ -106,5 +109,8 @@ dependencies {
     androidTestImplementation(libs.compose.test)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.test.runner)
+    androidTestImplementation(libs.room.testing)
     debugImplementation(libs.compose.test.manifest)
 }
+
+android.sourceSets.getByName("androidTest").assets.srcDir("../core/data/schemas")

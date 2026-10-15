@@ -34,6 +34,9 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Zdjęcie | `MediaType.IMAGE` | Element-obraz, w tym GIF i animowany WebP. |
 | Film | `MediaType.VIDEO` | Element-wideo. |
 | Indeks | `MediaIndex` | Lokalna baza Room: kopia robocza danych MediaStore plus własne metadane Kliszy. |
+| Stan synchronizacji | `IndexSyncEntity` | Wersja MediaStore i zapamiętana generacja, osobno dla każdego wolumenu. (B2) |
+| Klucz sortowania | `SortField` (`DATE`, `NAME`, `SIZE`, `PIXEL_AREA`, `DURATION`) | Dane porządkujące siatkę. (B2) |
+| Kierunek sortowania | `SortDirection` (`ASCENDING`, `DESCENDING`) | Kolejność rosnąca albo malejąca. (B2) |
 | Synchronizacja | `IndexSync` | Przyrostowe uzgadnianie indeksu z MediaStore (generacje + obserwator zmian). |
 | Data wykonania | `takenAt` | Data elementu ustalona przez politykę dat. |
 | Polityka dat | `DatePolicy` | Kolejność źródeł daty: EXIF → MediaStore → nazwa pliku → data modyfikacji. |
@@ -134,6 +137,7 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Tryb kolejki | `QueueMode` (`IMMEDIATE`, `MANUAL`) | „Wysyłaj od razu” / „Zbieraj i wyślij ręcznie”. |
 | Stan transferu | `TransferState` | `QUEUED` W kolejce, `SENDING` Wysyłanie, `VERIFYING` Weryfikacja, `RECEIVED` Odebrano, `FAILED` Błąd, `CANCELLED` Anulowano. |
 | Potwierdzenie odbioru | `Receipt` | Komunikat Ciemni: plik jest pod ostateczną nazwą i ma zgodny skrót. |
+| Sposób odbioru | `ReceiptVia` (`UPLOAD`, `COPY`, `DEDUP`) | Wysyłka, kopia na PC albo już istniejący plik; odwzorowanie kontraktu w indeksie. (B2) |
 | Na PC | `isOnPc` | Element ma potwierdzenie odbioru. |
 | Wyślij brakujące | `sendMissing()` | Wysyłka tylko elementów bez potwierdzenia odbioru. |
 | Usuń po potwierdzeniu odbioru | `DeleteAfterReceipt` | Usunięcie do kosza od razu, trwałe dopiero po odbiorze. Ten sam mechanizm obsługuje „Wyślij i zwolnij miejsce”. |

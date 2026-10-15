@@ -1,0 +1,205 @@
+package pl.nightbosman.klisza
+
+import android.database.sqlite.SQLiteDatabase
+import androidx.room.testing.MigrationTestHelper
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import pl.nightbosman.klisza.core.data.*
+import pl.nightbosman.klisza.core.model.*
+
+class MediaIndexTest {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val databaseName = "media-index-b2-test.db"
+    private var database: MediaIndex? = null
+
+    @get:Rule
+    val migrations = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), MediaIndex::class.java)
+
+    @After
+    fun close() {
+        database?.close()
+        context.deleteDatabase(databaseName)
+    }
+
+    private fun open(): MediaIndex = MediaIndex.open(context, databaseName).also { database = it }
+
+    private fun album() = AlbumEntity("album-a", "external_primary", "Pictures/Demo/", "Demo",
+        folderClass = FolderClass.OWN, coverMediaId = "media-a", sortField = SortField.SIZE,
+        sortDirection = SortDirection.ASCENDING, hideScope = HideScope.APP, archiveToCiemnia = true,
+        newItemsPolicy = NewItemsPolicy.AUTO, missingSinceMs = 1234)
+
+    private fun item() = MediaItemEntity("media-a", "external_primary", 42, "Pictures/Demo/demo.png", "demo.png",
+        MediaType.IMAGE, "image/png", "album-a", 512, width = 70000, height = 70000,
+        rotationDegrees = 90, durationMs = 2000, exifTakenAtMs = 1000, mediaStoreTakenAtMs = 2000,
+        fileNameTakenAtMs = 3000, modifiedAtMs = 4000, addedAtMs = 5000, takenAt = 1000,
+        isSuspiciousDate = true, detectedFormat = "PNG", sourceApp = "demo.source",
+        thumbHash = byteArrayOf(0, 127, -1), contentHash = "a".repeat(64), perceptualHash = Long.MIN_VALUE,
+        generationModified = 17, isPrivate = true, enrichmentVersion = 1)
+
+    @Test
+    fun versionOneSchemaAndEveryMetadataTableSurviveReopen() = runBlocking {
+        migrations.createDatabase(databaseName, 1).close()
+        val db = open()
+        db.media().putAlbum(album())
+        val item = item()
+        db.media().putItems(listOf(item))
+        val sync = IndexSyncEntity("external_primary", "demo-version", 17)
+        db.media().putSync(sync)
+        val favorite = FavoriteEntity(item.mediaId, 100)
+        val rule = HideRuleEntity("rule-a", HideRuleType.BY_FOLDER, albumId = "album-a")
+        val trash = TrashEntity(item.mediaId, "album-a", item.path, item.displayName, ".Klisza/Kosz/demo.png", 100, 200, true)
+        val batch = BatchEntity("batch-a", 100, TransferState.SENDING)
+        val transfer = TransferQueueEntity("file-a", batch.batchId, item.mediaId, 0, TransferState.VERIFYING,
+            offsetBytes = 300, attemptCount = 2, errorCode = "E-N5", retryAtMs = 123, deleteAfterReceipt = true)
+        val receipt = ReceiptEntity("receipt-a", item.mediaId, "file-a", "demo-ciemnia", "a".repeat(64),
+            "Demo/demo.png", ReceiptVia.UPLOAD, 111)
+        val opened = MediaOpenEntity(item.mediaId, 4, 123)
+        val ignored = CleanerIgnoreEntity(item.mediaId, CleanerCategory.DARK, 123)
+        val preset = WatermarkPresetEntity("preset-a", "Demo", "Klisza", color = WatermarkColor.DARK, mode = WatermarkMode.TILED)
+        val source = SourceAppEntity("demo.source", "Demo", byteArrayOf(1, 2, 3), 123)
+        db.metadata().apply {
+            putFavorite(favorite); putHideRule(rule); putTrash(trash); putBatch(batch); putTransfer(transfer)
+            putReceipt(receipt); putOpen(opened); putIgnore(ignored); putPreset(preset); putSourceApp(source)
+            putEvent(EventLogEntity(occurredAtMs = 123, type = "TRANSFER_FAILED", errorCode = "E-N5"))
+        }
+        db.close()
+        val reopened = open()
+        assertEquals(album(), reopened.media().album("album-a"))
+        val restored = reopened.media().item(item.mediaId)!!
+        assertArrayEquals(item.thumbHash, restored.thumbHash)
+        assertEquals(item.copy(thumbHash = null), restored.copy(thumbHash = null))
+        assertEquals(4_900_000_000L, restored.pixelArea)
+        assertEquals(sync, reopened.media().sync("external_primary"))
+        reopened.metadata().apply {
+            assertEquals(favorite, favorite(item.mediaId)); assertEquals(listOf(rule), hideRules())
+            assertEquals(trash, trash(item.mediaId)); assertEquals(batch, batch(batch.batchId))
+            assertEquals(listOf(transfer), transfers(batch.batchId)); assertEquals(listOf(receipt), receipts(item.mediaId))
+            assertEquals(opened, opens(item.mediaId)); assertEquals(listOf(ignored), ignores(item.mediaId))
+            assertEquals(listOf(preset), presets())
+            val restoredSource = sourceApp(source.sourceApp)!!
+            assertEquals(source.copy(icon = null), restoredSource.copy(icon = null))
+            assertArrayEquals(source.icon, restoredSource.icon)
+            assertEquals("E-N5", events().single().errorCode)
+        }
+        reopened.close()
+        migrations.runMigrationsAndValidate(databaseName, 1, true).close()
+    }
+
+    @Test
+    fun changingMediaStoreIdentityAndPathPreservesOwnMetadata() = runBlocking {
+        val db = open()
+        db.media().putAlbum(album())
+        db.media().putItems(listOf(item()))
+        val favorite = FavoriteEntity("media-a", 100)
+        val transfer = TransferQueueEntity("file-a", "batch-a", "media-a", 0)
+        db.metadata().putFavorite(favorite)
+        db.metadata().putBatch(BatchEntity("batch-a", 100))
+        db.metadata().putTransfer(transfer)
+        val moved = item().copy(mediaStoreId = 99, path = "Pictures/Demo/renamed.png", displayName = "renamed.png", isMissing = true)
+        db.media().putItems(listOf(moved))
+        db.media().putAlbum(album().copy(path = "Pictures/Renamed/", name = "Renamed"))
+        assertEquals(99L, db.media().item("media-a")!!.mediaStoreId)
+        assertEquals(favorite, db.metadata().favorite("media-a"))
+        assertEquals(listOf(transfer), db.metadata().transfers("batch-a"))
+        assertEquals("media-a", db.media().album("album-a")!!.coverMediaId)
+    }
+
+    @Test
+    fun mediaStoreIdsAreScopedToVolumeAndUnknownIdsRemainDistinct() = runBlocking {
+        val db = open()
+        db.media().putAlbum(album())
+        db.media().putItems(listOf(item(), item().copy(mediaId = "sd", volumeName = "demo-sd", albumId = null),
+            item().copy(mediaId = "private-a", mediaStoreId = null), item().copy(mediaId = "private-b", mediaStoreId = null)))
+        assertNotNull(db.media().item("sd"))
+        assertNotNull(db.media().item("private-a"))
+        assertNotNull(db.media().item("private-b"))
+        try {
+            db.media().putItems(listOf(item().copy(mediaId = "new", mediaStoreId = 43), item().copy(mediaId = "duplicate")))
+            fail("Duplicate MediaStore identity was accepted")
+        } catch (_: android.database.sqlite.SQLiteConstraintException) { }
+        assertEquals("media-a", db.media().item("media-a")!!.mediaId)
+        assertNull(db.media().item("new"))
+    }
+
+    @Test
+    fun secondaryUniqueKeysRejectConflictsWithoutReplacingParents() = runBlocking {
+        val db = open()
+        db.media().putAlbum(album())
+        db.media().putItems(listOf(item(), item().copy(mediaId = "media-b", mediaStoreId = 43)))
+        suspend fun rejects(action: suspend () -> Unit) {
+            try { action(); fail("Conflicting identity was accepted") }
+            catch (_: android.database.sqlite.SQLiteConstraintException) { }
+        }
+        rejects { db.media().putAlbum(album().copy(albumId = "duplicate")) }
+        val rule = HideRuleEntity("rule-a", HideRuleType.BY_FOLDER, albumId = "album-a")
+        db.metadata().putHideRule(rule)
+        rejects { db.metadata().putHideRule(rule.copy(ruleId = "duplicate")) }
+        db.metadata().putBatch(BatchEntity("batch-a", 1))
+        val transfer = TransferQueueEntity("file-a", "batch-a", "media-a", 0)
+        db.metadata().putTransfer(transfer)
+        rejects { db.metadata().putTransfer(transfer.copy(fileId = "duplicate", mediaId = "media-b")) }
+        val receipt = ReceiptEntity("receipt-a", "media-a", "file-a", "demo-ciemnia", "a".repeat(64), "Demo/demo.png", ReceiptVia.DEDUP, 1)
+        db.metadata().putReceipt(receipt)
+        rejects { db.metadata().putReceipt(receipt.copy(receiptId = "duplicate")) }
+        assertEquals(album(), db.media().album("album-a"))
+        assertNull(db.media().album("duplicate"))
+        assertEquals(listOf(rule), db.metadata().hideRules())
+        assertEquals(listOf(transfer), db.metadata().transfers("batch-a"))
+        assertEquals(listOf(receipt), db.metadata().receipts("media-a"))
+    }
+
+    @Test
+    fun foreignKeysRejectOrphansAndFlowObservesUpdates() = runBlocking {
+        val db = open()
+        try {
+            db.metadata().putFavorite(FavoriteEntity("missing", 1))
+            fail("Orphan metadata was accepted")
+        } catch (_: android.database.sqlite.SQLiteConstraintException) { }
+        val ready = CompletableDeferred<Unit>()
+        val changed = async {
+            withTimeout(5000) { db.media().observeAlbums().first { albums ->
+                if (albums.isEmpty()) ready.complete(Unit)
+                albums.any { it.albumId == "album-a" }
+            } }
+        }
+        withTimeout(5000) { ready.await() }
+        db.media().putAlbum(album())
+        assertEquals(album(), changed.await().single())
+    }
+
+    @Test
+    fun unsupportedVersionFailsWithoutDiscardingMetadata() = runBlocking {
+        val db = open()
+        db.media().putAlbum(album())
+        db.media().putItems(listOf(item()))
+        db.metadata().putFavorite(FavoriteEntity("media-a", 100))
+        db.close()
+        SQLiteDatabase.openDatabase(context.getDatabasePath(databaseName).path, null, SQLiteDatabase.OPEN_READWRITE).use {
+            it.version = 2
+        }
+        val incompatible = open()
+        try {
+            incompatible.media().album("album-a")
+            fail("Missing migration was accepted")
+        } catch (error: IllegalStateException) {
+            assertTrue(error.message.orEmpty(), error.message.orEmpty().contains("migration", ignoreCase = true))
+        }
+        incompatible.close()
+        SQLiteDatabase.openDatabase(context.getDatabasePath(databaseName).path, null, SQLiteDatabase.OPEN_READONLY).use {
+            assertEquals(2, it.version)
+            it.rawQuery("SELECT mediaId FROM favorites", null).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("media-a", cursor.getString(0))
+                assertFalse(cursor.moveToNext())
+            }
+        }
+    }
+}

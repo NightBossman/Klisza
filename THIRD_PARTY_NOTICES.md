@@ -34,6 +34,10 @@ Biblioteki Compose dziedziczą dokładne wersje z BOM. Kolejne zależności doch
 | AndroidX Activity | 1.12.3 | Apache-2.0, [AndroidX](https://developer.android.com/jetpack/androidx/releases/activity) |
 | AndroidX Lifecycle | 2.10.0 | Apache-2.0, [AndroidX](https://developer.android.com/jetpack/androidx/releases/lifecycle) |
 | kotlinx.coroutines | 1.10.2 | Apache-2.0, [JetBrains](https://github.com/Kotlin/kotlinx.coroutines/blob/1.10.2/LICENSE.txt) |
+| AndroidX Room: runtime, kompilator, wtyczka Gradle i testy | 2.8.5 | Apache-2.0, [AndroidX](https://developer.android.com/jetpack/androidx/releases/room) |
+| AndroidX DataStore Preferences | 1.2.1 | Apache-2.0, [AndroidX](https://developer.android.com/jetpack/androidx/releases/datastore) |
+| Kotlin Symbol Processing (KSP), tylko budowanie | 2.3.10 | Apache-2.0, [Google](https://github.com/google/ksp/blob/2.3.10/LICENSE) |
+| kotlinx.serialization: core (wyrównanie wersji), JSON tylko w testach migracji Room | 1.8.1 | Apache-2.0, [JetBrains](https://github.com/Kotlin/kotlinx.serialization/blob/v1.8.1/LICENSE.txt) |
 | AndroidX Baseline Profile Gradle Plugin, Macrobenchmark | 1.5.0 | Apache-2.0, [AndroidX](https://developer.android.com/jetpack/androidx/releases/benchmark) |
 | AndroidX ProfileInstaller | 1.4.1 | Apache-2.0, [AndroidX](https://developer.android.com/jetpack/androidx/releases/profileinstaller) |
 | AndroidX Test Runner / Ext JUnit / UI Automator | 1.7.0 / 1.3.0 / 2.3.0 | Apache-2.0, [AndroidX Test](https://github.com/android/android-test) |
