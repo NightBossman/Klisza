@@ -1,0 +1,65 @@
+package pl.nightbosman.klisza
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import pl.nightbosman.klisza.core.model.OnboardingStep
+import pl.nightbosman.klisza.onboarding.*
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SettingsLoading() { LoadingIndicator() }
+
+@Composable
+fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    var settingsVisible by rememberSaveable { mutableStateOf(false) }
+    Surface(Modifier.fillMaxSize()) {
+        when {
+            state.settings == null -> Column(Modifier.fillMaxSize().systemBarsPadding().padding(16.dp),
+                verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                if (state.problem != null) {
+                    Text(stringResource(problemText(state.problem!!)), textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.error)
+                    Spacer(Modifier.height(24.dp))
+                    OnboardingButton(viewModel::readSettings) { Text(stringResource(R.string.onboarding_retry)) }
+                } else SettingsLoading()
+            }
+            state.visible -> {
+                BackHandler(enabled = state.step != OnboardingStep.WELCOME || state.reviewing) { viewModel.back() }
+                OnboardingScreen(state, viewModel::next, viewModel::back, onGrant, viewModel::open,
+                    viewModel::confirmMiui, viewModel::finish)
+            }
+            settingsVisible -> {
+                BackHandler { settingsVisible = false }
+                Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                    TextButton(onClick = { settingsVisible = false }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.onboarding_back))
+                    }
+                    Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium)
+                    Text(stringResource(R.string.settings_system), style = MaterialTheme.typography.titleSmall)
+                    OnboardingButton(viewModel::review) { Text(stringResource(R.string.settings_check_access)) }
+                }
+            }
+            else -> Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(stringResource(R.string.photos_title), style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.padding(vertical = 24.dp))
+                Text(stringResource(R.string.photos_empty), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(vertical = 24.dp))
+                OnboardingButton({ settingsVisible = true }) { Text(stringResource(R.string.settings_title)) }
+            }
+        }
+    }
+}

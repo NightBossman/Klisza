@@ -1,6 +1,7 @@
 param(
     [string]$AdbPath = (Join-Path $env:LOCALAPPDATA 'Android/Sdk/platform-tools/adb.exe'),
-    [ValidateRange(1, 600)][int]$TimeoutSeconds = 120
+    [ValidateRange(1, 600)][int]$TimeoutSeconds = 120,
+    [string]$TestClass = ''
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -14,13 +15,20 @@ foreach ($apk in @('android/app/build/outputs/apk/debug/app-debug.apk', 'android
     if ($LASTEXITCODE -ne 0) { throw "Installation failed: $apk" }
 }
 $runner = 'pl.nightbosman.klisza.debug.test/androidx.test.runner.AndroidJUnitRunner'
-$process = Start-Process -FilePath $AdbPath -ArgumentList @('shell', 'am', 'instrument', '-w', '-r', $runner) -WindowStyle Hidden -PassThru -RedirectStandardOutput $output -RedirectStandardError $errors
+$runnerArguments = @('shell', 'am', 'instrument', '-w', '-r')
+if ($TestClass) {
+    if ($TestClass -notmatch '^pl\.nightbosman\.klisza\.[A-Za-z0-9_.,]+$') { throw 'Invalid test class filter.' }
+    $runnerArguments += @('-e', 'class', $TestClass)
+}
+$runnerArguments += $runner
+$process = Start-Process -FilePath $AdbPath -ArgumentList $runnerArguments -WindowStyle Hidden -PassThru -RedirectStandardOutput $output -RedirectStandardError $errors
 $clock = [Diagnostics.Stopwatch]::StartNew()
 $activatedTest = ''
 try {
     while (-not $process.HasExited -and $clock.Elapsed.TotalSeconds -lt $TimeoutSeconds) {
         $tail = (Get-Content -LiteralPath $output -Tail 12) -join "`n"
-        if ($tail.TrimEnd().EndsWith('INSTRUMENTATION_STATUS_CODE: 1') -and $tail.Contains('class=pl.nightbosman.klisza.PlatformSmokeTest')) {
+        if ($tail.TrimEnd().EndsWith('INSTRUMENTATION_STATUS_CODE: 1') -and
+            ($tail.Contains('class=pl.nightbosman.klisza.PlatformSmokeTest') -or $tail.Contains('class=pl.nightbosman.klisza.OnboardingScreenTest'))) {
             $current = [regex]::Match($tail, 'INSTRUMENTATION_STATUS: current=(\d+)').Groups[1].Value
             if ($current -ne $activatedTest) {
                 # MIUI can leave startActivitySync waiting; the shell launches the same

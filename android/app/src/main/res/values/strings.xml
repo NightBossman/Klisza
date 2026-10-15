@@ -1,4 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Klisza</string>
+    <string name="onboarding_welcome">Witaj w Kliszy</string>
+    <string name="onboarding_welcome_description">Klisza porządkuje twoje zdjęcia i filmy oraz pomaga zachować ich kopię w Ciemni.</string>
+    <string name="onboarding_media">Zdjęcia i filmy</string>
+    <string name="onboarding_media_description">Nadaj dostęp do wszystkich zdjęć i filmów, aby przeglądać je w Kliszy.</string>
+    <string name="onboarding_all_files">Dostęp do wszystkich plików</string>
+    <string name="onboarding_all_files_description">Ten dostęp pozwala korzystać z Kosza i Prywatnych oraz ukrywać foldery i zmieniać ich nazwy.</string>
+    <string name="onboarding_manage_media">Zarządzanie multimediami</string>
+    <string name="onboarding_manage_media_description">Ten dostęp pozwala porządkować zdjęcia i filmy bez systemowych okienek potwierdzeń.</string>
+    <string name="onboarding_location">Lokalizacja w zdjęciach</string>
+    <string name="onboarding_location_description">Ten dostęp pozwala pokazać miejsce wykonania zdjęcia zapisane w jego danych.</string>
+    <string name="onboarding_miui">Ustawienia MIUI</string>
+    <string name="onboarding_miui_description">Te ustawienia pozwalają Kliszy dokończyć pracę w tle i pokazać jej wynik.</string>
+    <string name="onboarding_miui_confirm">Sprawdź każde ustawienie, a potem zaznacz pole obok niego.</string>
+    <string name="onboarding_autostart">Autostart</string>
+    <string name="onboarding_battery">Bateria: Bez ograniczeń</string>
+    <string name="onboarding_popups">Powiadomienia wyskakujące</string>
+    <string name="onboarding_confirm_setting">Potwierdź ustawienie: %1$s</string>
+    <string name="onboarding_ready">Gotowe</string>
+    <string name="onboarding_ready_description">Uprawnienia zostały sprawdzone, a pominięte dostępy możesz nadać później w Ustawieniach.</string>
+    <string name="onboarding_satisfied">Spełnione</string>
+    <string name="onboarding_next">Dalej</string>
+    <string name="onboarding_back">Wstecz</string>
+    <string name="onboarding_skip">Pomiń</string>
+    <string name="onboarding_grant">Nadaj dostęp</string>
+    <string name="onboarding_app_settings">Otwórz ustawienia aplikacji</string>
+    <string name="onboarding_photos">Przejdź do Zdjęć</string>
+    <string name="onboarding_progress">Krok %1$d z %2$d</string>
+    <string name="onboarding_index_progress">Przygotowano elementów: %1$s</string>
+    <string name="onboarding_index_ready">Elementy w Kliszy: %1$s</string>
+    <string name="onboarding_index_failed">Nie udało się przygotować zdjęć i filmów. Sprawdź dostęp w ustawieniach aplikacji.</string>
+    <string name="onboarding_access_denied">Nie nadano pełnego dostępu. Możesz spróbować ponownie lub zmienić go w ustawieniach aplikacji.</string>
+    <string name="onboarding_open_failed">Nie udało się otworzyć ustawień. Otwórz ustawienia systemu i wybierz Kliszę na liście aplikacji.</string>
+    <string name="onboarding_read_failed">Nie udało się odczytać ustawień Kliszy. Spróbuj ponownie.</string>
+    <string name="onboarding_write_failed">Nie udało się zapisać ustawień Kliszy. Spróbuj ponownie.</string>
+    <string name="onboarding_retry">Spróbuj ponownie</string>
+    <string name="settings_title">Ustawienia</string>
+    <string name="settings_system">System</string>
+    <string name="settings_check_access">Sprawdź uprawnienia i ustawienia MIUI</string>
+    <string name="photos_title">Zdjęcia</string>
+    <string name="photos_empty">Tu pojawią się twoje zdjęcia i filmy</string>
 </resources>

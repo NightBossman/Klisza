@@ -20,8 +20,8 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - B3 · Pierwsze uruchomienie: uprawnienia, ustawienia MIUI i prowadzony start (KL-START-1 kroki 1–6 i 8, KL-START-2 do KL-START-5, D-023, DS-EKRANY-8).
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- B3: gotowa polityka kroków, odczyt uprawnień i intencje z przejściem zapasowym; trzy jawne potwierdzenia MIUI w DataStore (D-206).
-- Pozostały ekran Compose, stan ViewModel, ponowne otwarcie, testy telefonu i końcowa regresja. Indeksowanie należy do B4, wybór folderów do B5.
+- B3: przepływ Compose, ViewModel/SavedStateHandle, ponowne otwarcie i ochrona po odebraniu uprawnień gotowe; 12 testów telefonu B3/DataStore przeszło.
+- Pozostały pełne buildy/regresja, kontrola rzeczywistych paneli MIUI, dokumentacja i push. D-206/D-207: potwierdzenia MIUI ręczne; postęp indeksu podłącza B4, foldery B5.
 
 ## Zadania właściciela (najwyżej 5)
 - Pobierz i uruchom EXE z v0.3.3; sprawdź: PPM i Shift+F10 od razu otwierają menu, LPM po terminie dwukliku, dwuklik otwiera folder, zamknięte menu nie wraca; docs/TESTY-ZASOBNIKA.md. Pozostaje odbiór R: 12 punktów w docs/plans/LOOP-1.md, w tym okno informacji, motyw/DPI, restart Eksploratora, aktualizacja/autostart, wybudzenie/sieć i parowanie. Skanowanie Kliszą po T2.
@@ -36,6 +36,7 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R10 końcowy UPLOAD: 310,844 MB/s strumienia, 135,911 MB/s trwałego odbioru (7,900 s), 1 GiB i SHA-256 OK. CPU przed próbą 7,7%, RAM 7,551 GB; EXE 2782720 B.
 
 ## Znane odstępstwa od planu (najwyżej 8)
+- D-207: B3 prezentuje stany pierwszego indeksowania; rzeczywisty postęp/liczbę podłączy B4. Do tego czasu Gotowe zamyka sprawdzanie uprawnień, a Zdjęcia mają stan pusty; siatka w C3, wybór folderów w B5.
 - D-190/D-191: zasoby mierzone na pulpicie właściciela z ikoną, przy drugim starcie i bez obcych bibliotek; indeks 8 B, końcowa historia poza zakresem czytana strumieniowo. Limit i metryka bez zmian.
 - D-187: R9 zamknięty w zakresie diagnostyki; R10 przejął szybkość i zamknięcie R. Sesja zapisu między PUT zastąpiła D-169/D-178, D-185 cofnięta; bramka CPU <15% i RAM ≥2 GB, bez powtórek.
 - D-181: R8 zamknięty w zakresie zasobów i narzędzi; szybkość przekazano do R9, potem R10.

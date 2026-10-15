@@ -1,7 +1,7 @@
 package pl.nightbosman.klisza.onboarding
 
 import android.Manifest
-import android.app.Activity
+import android.content.Context
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
@@ -20,10 +20,11 @@ interface PermissionAccess {
     fun open(target: AccessTarget): Boolean
 }
 
-class AndroidPermissionAccess(private val activity: Activity) : PermissionAccess {
+class AndroidPermissionAccess(context: Context) : PermissionAccess {
+    private val context = context.applicationContext
     private val miui: Boolean by lazy {
         try {
-            activity.packageManager.getApplicationInfo("com.miui.securitycenter", 0)
+            context.packageManager.getApplicationInfo("com.miui.securitycenter", 0)
             true
         } catch (_: PackageManager.NameNotFoundException) { false }
     }
@@ -32,7 +33,7 @@ class AndroidPermissionAccess(private val activity: Activity) : PermissionAccess
         images = granted(Manifest.permission.READ_MEDIA_IMAGES),
         videos = granted(Manifest.permission.READ_MEDIA_VIDEO),
         allFiles = Environment.isExternalStorageManager(),
-        manageMedia = MediaStore.canManageMedia(activity),
+        manageMedia = MediaStore.canManageMedia(context),
         location = granted(Manifest.permission.ACCESS_MEDIA_LOCATION),
         miui = miui,
     )
@@ -43,14 +44,14 @@ class AndroidPermissionAccess(private val activity: Activity) : PermissionAccess
         else -> emptyArray()
     }.filterNot(::granted).toTypedArray()
 
-    private fun granted(permission: String) = activity.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+    private fun granted(permission: String) = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
     override fun open(target: AccessTarget): Boolean = openWithFallback(
         intents(target),
-    ) { intent -> activity.startActivity(intent) }
+    ) { intent -> context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 
     internal fun intents(target: AccessTarget): List<Intent> {
-        val packageUri = Uri.parse("package:${activity.packageName}")
+        val packageUri = Uri.parse("package:${context.packageName}")
         val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
         val direct = when (target) {
             AccessTarget.APP_DETAILS -> details
@@ -61,10 +62,10 @@ class AndroidPermissionAccess(private val activity: Activity) : PermissionAccess
             ))
             AccessTarget.MIUI_BATTERY -> Intent("miui.intent.action.POWER_HIDE_MODE_APP_LIST")
                 .setPackage("com.miui.powerkeeper")
-                .putExtra("package_name", activity.packageName)
-                .putExtra("package_label", activity.getString(pl.nightbosman.klisza.R.string.app_name))
+                .putExtra("package_name", context.packageName)
+                .putExtra("package_label", context.getString(pl.nightbosman.klisza.R.string.app_name))
             AccessTarget.MIUI_POPUPS -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                .putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
         }
         return if (target == AccessTarget.APP_DETAILS) listOf(details) else listOf(direct, details)
     }
