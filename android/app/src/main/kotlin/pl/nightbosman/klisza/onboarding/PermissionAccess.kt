@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Environment
+import android.os.Build
 import android.provider.MediaStore
 import android.provider.Settings
 import pl.nightbosman.klisza.core.model.MediaAccess
@@ -38,11 +39,10 @@ class AndroidPermissionAccess(context: Context) : PermissionAccess {
         miui = miui,
     )
 
-    fun missingRuntimePermissions(step: OnboardingStep): Array<String> = when (step) {
-        OnboardingStep.MEDIA -> arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
-        OnboardingStep.LOCATION -> arrayOf(Manifest.permission.ACCESS_MEDIA_LOCATION)
-        else -> emptyArray()
-    }.filterNot(::granted).toTypedArray()
+    fun runtimeRequest(step: OnboardingStep): Array<String> {
+        val requested = runtimePermissionsFor(step, Build.VERSION.SDK_INT)
+        return if (requested.all(::granted)) emptyArray() else requested.toTypedArray()
+    }
 
     private fun granted(permission: String) = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
@@ -69,6 +69,17 @@ class AndroidPermissionAccess(context: Context) : PermissionAccess {
         }
         return if (target == AccessTarget.APP_DETAILS) listOf(details) else listOf(direct, details)
     }
+}
+
+internal fun runtimePermissionsFor(step: OnboardingStep, sdkInt: Int): List<String> = when (step) {
+    OnboardingStep.MEDIA -> buildList {
+        add(Manifest.permission.READ_MEDIA_IMAGES)
+        add(Manifest.permission.READ_MEDIA_VIDEO)
+        // Explicit selected access prevents the compatibility mode's temporary full grant.
+        if (sdkInt >= 34) add(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+    }
+    OnboardingStep.LOCATION -> listOf(Manifest.permission.ACCESS_MEDIA_LOCATION)
+    else -> emptyList()
 }
 
 internal fun openWithFallback(intents: List<Intent>, launch: (Intent) -> Unit): Boolean {

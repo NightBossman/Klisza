@@ -90,6 +90,8 @@ benchmark ──► app (tylko testowo)
 
 Od B2 `core:data` zawiera Room MediaIndex (schemat 1, 14 tabel, eksport w `schemas/`) i SettingsRepository z DataStore Preferences. Typy i niezmienne AppSettings leżą w czystym `core:model`. KliszaApplication tworzy wspólne instancje leniwie, zgodnie z ręcznym wstrzykiwaniem D-113. KSP i wtyczka Room generują kod oraz schematy; JSON nie edytuje się ręcznie. `docs/TESTY-INDEKSU.md` opisuje migracje od 1, granice modelu i testy urządzeniowe. B2 nie uruchamia skanowania MediaStore.
 
+Od B3 `app/onboarding` zawiera ekran, ViewModel ze StateFlow/SavedStateHandle i adapter uprawnień/paneli, który przechowuje wyłącznie kontekst aplikacji. Polityka kroków, MediaAccess i InitialIndexState leżą w core:model; DataStore zachowuje trzy jawne potwierdzenia MIUI. Pierwszy start oraz ponowne sprawdzenie z Ustawień używają tego samego ekranu. Wariant debug ma testy izolowanego stanu i Compose; filtr TestClass w tools/test-android-device.ps1 pozwala najpierw uruchomić zmieniany obszar. B4 dostarczy rzeczywisty stan indeksowania, a C2/C3 zastąpią przejściowy stan pusty Zdjęć; mapa wymagań jest w docs/TESTY-PIERWSZEGO-URUCHOMIENIA.md.
+
 ## Rust: crate'y
 
 | Crate | Rodzaj | Zależy od |

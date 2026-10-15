@@ -104,10 +104,19 @@ class OnboardingStateTest {
             }
         }
         assertFalse(openWithFallback(permissions.intents(AccessTarget.APP_DETAILS)) { throw ActivityNotFoundException() })
-        val requests = OnboardingStep.entries.flatMap { permissions.missingRuntimePermissions(it).toList() }.toSet()
+        val requests = OnboardingStep.entries.flatMap { permissions.runtimeRequest(it).toList() }.toSet()
         assertFalse(requests.contains(Manifest.permission.POST_NOTIFICATIONS))
         assertFalse(requests.contains(Manifest.permission.CAMERA))
         assertTrue(requests.all { it in setOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO,
-            Manifest.permission.ACCESS_MEDIA_LOCATION) })
+            Manifest.permission.ACCESS_MEDIA_LOCATION, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) })
+        assertEquals(listOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO),
+            runtimePermissionsFor(OnboardingStep.MEDIA, 33))
+        assertEquals(listOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO,
+            Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED), runtimePermissionsFor(OnboardingStep.MEDIA, 34))
+        listOf(33, 34, 37).forEach { sdk ->
+            val all = OnboardingStep.entries.flatMap { runtimePermissionsFor(it, sdk) }
+            assertFalse(all.contains(Manifest.permission.POST_NOTIFICATIONS))
+            assertFalse(all.contains(Manifest.permission.CAMERA))
+        }
     }
 }

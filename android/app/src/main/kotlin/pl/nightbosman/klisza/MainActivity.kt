@@ -52,8 +52,8 @@ class MainActivity : ComponentActivity() {
     private fun grantAccess(step: OnboardingStep) {
         when (step) {
             OnboardingStep.MEDIA, OnboardingStep.LOCATION -> {
-                val missing = access.missingRuntimePermissions(step)
-                if (missing.isEmpty()) onboarding.refreshAccess() else runtimePermissions.launch(missing)
+                val requested = access.runtimeRequest(step)
+                if (requested.isEmpty()) onboarding.refreshAccess() else runtimePermissions.launch(requested)
             }
             OnboardingStep.ALL_FILES -> onboarding.open(AccessTarget.ALL_FILES)
             OnboardingStep.MANAGE_MEDIA -> onboarding.open(AccessTarget.MANAGE_MEDIA)
