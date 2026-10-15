@@ -14,6 +14,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pl.nightbosman.klisza.core.model.OnboardingStep
+import pl.nightbosman.klisza.core.model.PolishFormats
 import pl.nightbosman.klisza.onboarding.*
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -38,7 +39,7 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit)
             state.visible -> {
                 BackHandler(enabled = state.step != OnboardingStep.WELCOME || state.reviewing) { viewModel.back() }
                 OnboardingScreen(state, viewModel::next, viewModel::back, onGrant, viewModel::open,
-                    viewModel::confirmMiui, viewModel::finish)
+                    viewModel::confirmMiui, viewModel::finish, viewModel::retryIndex)
             }
             settingsVisible -> {
                 BackHandler { settingsVisible = false }
@@ -56,7 +57,9 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit)
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(R.string.photos_title), style = MaterialTheme.typography.headlineMedium,
                     modifier = Modifier.padding(vertical = 24.dp))
-                Text(stringResource(R.string.photos_empty), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
+                Text(if (state.visibleCount == 0) stringResource(R.string.photos_empty)
+                    else stringResource(R.string.onboarding_index_ready, PolishFormats.number().format(state.visibleCount)),
+                    style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
                     modifier = Modifier.padding(vertical = 24.dp))
                 OnboardingButton({ settingsVisible = true }) { Text(stringResource(R.string.settings_title)) }
             }

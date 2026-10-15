@@ -10,18 +10,27 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+import pl.nightbosman.klisza.core.media.mediaStoreChanges
 import pl.nightbosman.klisza.core.designsystem.KliszaTheme
 import pl.nightbosman.klisza.core.model.OnboardingStep
 import pl.nightbosman.klisza.onboarding.*
 
 class MainActivity : ComponentActivity() {
+    private val dependencies get() = application as KliszaApplication
     private val access by lazy { AndroidPermissionAccess(this) }
     private val onboarding by lazy {
         ViewModelProvider(this, object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
                 @Suppress("UNCHECKED_CAST")
-                return OnboardingViewModel((application as KliszaApplication).settings, access,
-                    extras.createSavedStateHandle()) as T
+                return OnboardingViewModel(dependencies.settings, access,
+                    extras.createSavedStateHandle(), dependencies.indexSync.state,
+                    retryIndex = dependencies.indexSync::synchronize,
+                    visibleCount = dependencies.mediaIndex.media().observeVisibleCount()) as T
             }
         })[OnboardingViewModel::class.java]
     }
@@ -37,6 +46,17 @@ class MainActivity : ComponentActivity() {
         )
         window.attributes = window.attributes.apply { preferredRefreshRate = 120f }
         BenchmarkMediaSetup.prepare(this)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                onboarding.state.map { it.access.canReadMedia || BenchmarkMediaSetup.isolated }
+                    .distinctUntilChanged().collectLatest { allowed ->
+                        if (allowed) {
+                            if (BenchmarkMediaSetup.isolated) dependencies.indexSync.synchronize()
+                            else dependencies.indexSync.observe(mediaStoreChanges(contentResolver))
+                        }
+                    }
+            }
+        }
         setContent {
             KliszaTheme {
                 KliszaApp(onboarding, ::grantAccess)

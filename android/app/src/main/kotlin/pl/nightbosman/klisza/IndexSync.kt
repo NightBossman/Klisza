@@ -18,6 +18,8 @@ class IndexSync(private val database: MediaIndex, private val source: MediaStore
     private val mutableState = MutableStateFlow<InitialIndexState>(InitialIndexState.Idle)
     val state = mutableState.asStateFlow()
 
+    fun reportFailure() { mutableState.value = InitialIndexState.Failed }
+
     suspend fun synchronize() = mutex.withLock {
         withContext(Dispatchers.IO) {
             mutableState.value = InitialIndexState.Scanning(0)

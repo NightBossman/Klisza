@@ -73,6 +73,27 @@ class IndexSyncTest {
         assertEquals(listOf(null, 1L), source.queries)
     }
 
+    @Test fun burstOfNotificationsWaitsThreeHundredMillisecondsAndRunsOnce() = runBlocking {
+        val changes = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.UNLIMITED)
+        val observer = launch { sync.observe(kotlinx.coroutines.flow.flow { for (change in changes) emit(change) }) }
+        try {
+            repeat(5) { changes.send(Unit); delay(40) }
+            assertTrue(source.queries.isEmpty())
+            withTimeout(5000) { sync.state.first { it is InitialIndexState.Ready } }
+            assertEquals(1, source.queries.size)
+        } finally { observer.cancelAndJoin(); changes.close() }
+    }
+
+    @Test fun syntheticBenchmarkUsesTheSameIndexWithoutRealMedia() = runBlocking {
+        val isolated = IndexSync(db, pl.nightbosman.klisza.core.media.SyntheticIndexSource(context))
+        isolated.synchronize()
+        assertEquals(InitialIndexState.Ready(10_000), isolated.state.value)
+        assertEquals(listOf("synthetic"), db.media().syncedVolumes())
+        assertEquals(1000, db.media().observeVisibleItems().first().count { it.mediaType == MediaType.VIDEO })
+        isolated.synchronize()
+        assertEquals(InitialIndexState.Ready(10_000), isolated.state.value)
+    }
+
     @Test fun versionResetDoesNotAttachOldFavoritesToReusedIds() = runBlocking {
         source.rows = listOf(record(1))
         sync.synchronize()

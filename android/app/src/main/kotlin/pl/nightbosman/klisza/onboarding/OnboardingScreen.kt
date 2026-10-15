@@ -33,6 +33,7 @@ fun OnboardingScreen(
     onOpen: (AccessTarget) -> Unit,
     onConfirm: (AccessTarget, Boolean) -> Unit,
     onFinish: () -> Unit,
+    onRetryIndex: () -> Unit = {},
 ) {
     val settings = state.settings ?: return
     val steps = Onboarding.steps(state.access.miui)
@@ -83,6 +84,11 @@ fun OnboardingScreen(
                     state.saving, onOpen, onConfirm)
             }
             if (state.step == OnboardingStep.READY) InitialIndexProgress(state.index)
+            if (state.step == OnboardingStep.READY && state.index is InitialIndexState.Failed) {
+                TextButton(onClick = onRetryIndex, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.onboarding_retry))
+                }
+            }
             if (state.problem != null) {
                 Spacer(Modifier.height(16.dp))
                 Text(stringResource(problemText(state.problem)), color = MaterialTheme.colorScheme.error,
@@ -108,7 +114,7 @@ fun OnboardingScreen(
         OnboardingButton(
             onClick = { if (ready) onFinish() else if (advance) onNext(false) else onGrant(state.step) },
             enabled = !state.saving && (state.step != OnboardingStep.MIUI || completed) &&
-                (!ready || state.access.canReadMedia && state.index !is InitialIndexState.Scanning && state.index !is InitialIndexState.Failed),
+                (!ready || state.access.canReadMedia && state.index is InitialIndexState.Ready),
         ) { Text(stringResource(if (ready) R.string.onboarding_photos else if (advance) R.string.onboarding_next else R.string.onboarding_grant)) }
         if (!completed && state.step in listOf(OnboardingStep.MEDIA, OnboardingStep.LOCATION)) {
             TextButton(onClick = { onOpen(AccessTarget.APP_DETAILS) }, enabled = !state.saving,

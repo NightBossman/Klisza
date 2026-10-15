@@ -21,6 +21,7 @@ data class OnboardingUiState(
     val saving: Boolean = false,
     val problem: OnboardingProblem? = null,
     val index: InitialIndexState = InitialIndexState.Idle,
+    val visibleCount: Int = 0,
 )
 
 class OnboardingViewModel(
@@ -28,6 +29,8 @@ class OnboardingViewModel(
     private val permissions: PermissionAccess,
     private val saved: SavedStateHandle,
     initialIndex: Flow<InitialIndexState> = flowOf(InitialIndexState.Idle),
+    private val retryIndex: suspend () -> Unit = {},
+    visibleCount: Flow<Int> = flowOf(0),
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(OnboardingUiState(
         access = permissions.snapshot(),
@@ -41,6 +44,12 @@ class OnboardingViewModel(
     init {
         readSettings()
         viewModelScope.launch { initialIndex.collect { index -> mutableState.update { it.copy(index = index) } } }
+        viewModelScope.launch { visibleCount.collect { count -> mutableState.update { it.copy(visibleCount = count) } } }
+    }
+
+    fun retryIndex() {
+        refreshAccess()
+        if (state.value.access.canReadMedia) viewModelScope.launch { retryIndex.invoke() }
     }
 
     fun readSettings() {
@@ -110,7 +119,7 @@ class OnboardingViewModel(
         refreshAccess()
         val current = state.value
         if (current.step != OnboardingStep.READY || !current.access.canReadMedia || current.saving ||
-            current.index is InitialIndexState.Scanning || current.index is InitialIndexState.Failed) return
+            current.index !is InitialIndexState.Ready) return
         writeSettings({ it.copy(onboardingCompleted = true) }) {
             saved["reviewing"] = false
             mutableState.update { it.copy(reviewing = false, visible = false) }

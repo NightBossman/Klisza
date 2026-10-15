@@ -57,6 +57,18 @@ class OnboardingScreenTest {
         compose.runOnIdle { assertTrue(finished) }
     }
 
+    @Test fun readyWaitsForIndexAndOffersRetryAfterFailure() {
+        var state by mutableStateOf(OnboardingUiState(settings = AppSettings(), step = OnboardingStep.READY,
+            access = MediaAccess(true, true)))
+        var retries = 0
+        render { OnboardingScreen(state, {}, {}, {}, {}, { _, _ -> }, {}, { retries++ }) }
+        compose.onNodeWithText(text(R.string.onboarding_photos)).assertIsNotEnabled()
+        compose.runOnIdle { state = state.copy(index = InitialIndexState.Failed) }
+        compose.onNodeWithText(text(R.string.onboarding_photos)).assertIsNotEnabled()
+        compose.onNodeWithText(text(R.string.onboarding_retry)).performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(1, retries) }
+    }
+
     @Test fun miuiOpeningDoesNotConfirmAndEachConfirmationCanBeRevoked() {
         var state by mutableStateOf(OnboardingUiState(settings = AppSettings(), step = OnboardingStep.MIUI,
             access = MediaAccess(true, true, miui = true)))
@@ -111,7 +123,8 @@ class OnboardingScreenTest {
         }
         lateinit var model: OnboardingViewModel
         try {
-            compose.runOnUiThread { model = OnboardingViewModel(repository, permissions, SavedStateHandle()); models.put("test", model) }
+            compose.runOnUiThread { model = OnboardingViewModel(repository, permissions, SavedStateHandle(),
+                kotlinx.coroutines.flow.flowOf(InitialIndexState.Ready(0))); models.put("test", model) }
             render { KliszaApp(model, {}) }
             compose.waitUntil(10_000) { model.state.value.settings != null }
             repeat(2) { compose.onNodeWithText(text(R.string.onboarding_next)).performClick() }

@@ -20,9 +20,9 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - B4 · Synchronizacja (KL-INDEKS-2 do KL-INDEKS-4): przyrostowe zmiany MediaStore; podłącz rzeczywisty InitialIndexState do Gotowe (D-207). Test telefonu: dodanie, usunięcie i przeniesienie bez pełnego skanu.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- B4: rdzeń synchronizacji, porcje Room, zachowanie metadanych i reaktywne zapytania; testy w IndexSyncTest.
-- Krok 1 sprawdzony: debug/instrumentacja, testy core:data, guard i 6 testów telefonu OK. Dalej adapter MediaStore, obserwator 300 ms, Gotowe/benchmark i rzeczywiste zmiany.
-- Generacja -1 oznacza niedokończony pierwszy odczyt; wersja jest zachowana także po przerwaniu. D-209 opisuje usunięcia i reset ID.
+- B4: rdzeń, adapter MediaStore, obserwator 300 ms, Gotowe/licznik i izolowany indeks benchmark są podłączone; D-209/D-210.
+- Debug/instrumentacja i 10 testów B4 OK, w tym rzeczywiste dodanie/przeniesienie/usunięcie, kosz/pending oraz 10 000 rekordów. Poprawiono podwójne sprzątanie testu.
+- Pozostała pełna regresja Android/Rust, lint, generatory, końcowe sprzątanie i zamknięcie etapu; docs/TESTY-SYNCHRONIZACJI.md.
 
 ## Zadania właściciela (najwyżej 5)
 - Odbierz B3 w Kliszy debug: wygląd i tekst 200%, trzy panele/potwierdzenia MIUI, ponowne otwarcie z Ustawień, czytnik i animacje; docs/TESTY-PIERWSZEGO-URUCHOMIENIA.md. Dialog wyboru części zdjęć na Androidzie 14+ wymaga późniejszej kontroli poza referencją Android 13. Indeksowanie i wynik po B4, foldery po B5, banery przy wdrożeniu odpowiednich funkcji.

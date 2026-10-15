@@ -33,7 +33,8 @@ class OnboardingStateTest {
     private fun ui(action: () -> Unit) = instrumentation.runOnMainSync(action)
     private fun model(saved: SavedStateHandle = SavedStateHandle()): OnboardingViewModel {
         lateinit var result: OnboardingViewModel
-        ui { result = OnboardingViewModel(repository, access, saved); models.put(UUID.randomUUID().toString(), result) }
+        ui { result = OnboardingViewModel(repository, access, saved,
+            kotlinx.coroutines.flow.flowOf(InitialIndexState.Ready(0))); models.put(UUID.randomUUID().toString(), result) }
         return result
     }
     private suspend fun OnboardingViewModel.await(predicate: (OnboardingUiState) -> Boolean) =
