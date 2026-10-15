@@ -24,7 +24,7 @@ Pierwszy odczyt publikuje porcje po 256 elementów. Kolejny pobiera wyłącznie 
 
 ## Uruchamianie
 
-Z katalogu android: `./gradlew -q --console=plain :app:assembleDebug :app:assembleDebugAndroidTest`. Następnie z katalogu głównego `./tools/test-android-device.ps1 -TestClass pl.nightbosman.klisza.MediaStoreSyncTest,pl.nightbosman.klisza.IndexSyncTest`. Pełna regresja telefonu: ten sam skrypt bez filtra. D-202 opisuje instalację bez strumieniowania na MIUI.
+Z katalogu android: `./gradlew -q --console=plain :app:assembleDebug :app:assembleDebugAndroidTest`. Następnie z katalogu głównego `./tools/test-android-device.ps1 -TestClass 'pl.nightbosman.klisza.MediaStoreSyncTest,pl.nightbosman.klisza.IndexSyncTest'`. Pełna regresja telefonu: ten sam skrypt bez filtra. D-202 opisuje instalację bez strumieniowania na MIUI.
 
 Testy mają własną bazę w pamięci i własny folder demonstracyjny z losowym sufiksem. Adapter czyta MediaStore telefonu, ale testowy filtr przekazuje do testowej bazy wyłącznie własne rekordy; nie eksportuje danych galerii. Dostępy dotyczą tylko pakietu debug. Testy nie mierzą płynności ani szybkości release. Syntetyczne pliki prywatne benchmark należy usunąć z pakietu debug po pełnej regresji.
 
@@ -33,3 +33,11 @@ Testy mają własną bazę w pamięci i własny folder demonstracyjny z losowym 
 - W Ustawieniach otwórz ponowne sprawdzenie dostępów i przejdź do Gotowe: porównaj liczbę elementów z Galerią MIUI. Różnice mogą obejmować kosz systemowy i niedokończone pliki.
 - Sprawdź czytelność licznika i przycisku ponowienia przy tekście 200% oraz czytniku ekranu, gdy wystąpi błąd dostępu.
 - Widoczna siatka podczas napływu danych i aktualizacja otwartych arkuszy wymagają późniejszego odbioru C3/E; B4 udostępnia i testuje strumienie danych.
+
+## Wyniki weryfikacji (2026-10-15)
+
+- Telefon referencyjny: 33 testy przeszły (11 nowych), w tym oba scenariusze rzeczywistego MediaStore i 10 000 rekordów w izolowanym indeksie. Pierwsza próba wykryła wyłącznie podwójne usuwanie już usuniętego URI podczas sprzątania; poprawiono ewidencję własnych plików, zachowując wszystkie asercje.
+- Android: debug, podpisany release, oba warianty benchmark, 11 testów JVM, lintDebug i verifyModuleBoundaries przeszły. APK release: 2 134 748 B. Nie wykonywano ani nie oceniano pomiarów płynności.
+- Rust: pełna regresja workspace przeszła — 374 testy, bez błędów; release Ciemni, rustfmt, repo-guard oraz sprawdzenie obu generatorów również przeszły. Własny katalog tymczasowy poza repozytorium został usunięty.
+- Sprzątanie telefonu: usunięto prywatne pliki syntetyczne debug (99 578 KiB), wszystkie demonstracyjne wpisy MediaStore oraz puste foldery testów. Nie zapisano zdjęć ani zrzutów galerii właściciela.
+- Dysk: target ma 4 364 900 966 B, poniżej progu 5 GB. Pod local zostały wyłącznie małe raporty i logi B4; bez kopii mediów, EXE i worktree. Wersja pozostaje 0.3.3 do zamknięcia kategorii B; kolejnym etapem jest B5.

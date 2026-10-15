@@ -1,6 +1,6 @@
 # Pierwsze uruchomienie — mapa kontroli B3
 
-B3 obejmuje kroki 1–6 i 8 z KL-START-1. Synchronizacja B4 dostarczy rzeczywisty postęp i liczbę elementów, a B5 doda wybór własnych folderów. Do tego czasu Gotowe kończy sprawdzanie uprawnień, nie deklarując przygotowania indeksu (D-207).
+B3 obejmuje kroki 1–6 i 8 z KL-START-1. Od B4 synchronizacja dostarcza rzeczywisty postęp i liczbę elementów, a Gotowe wymaga zakończenia indeksowania oraz umożliwia ponowienie błędu. B5 doda wybór własnych folderów. Przejściowe zachowanie B3 opisane w D-207 zastąpiła integracja D-209/D-210; testy indeksowania są w [TESTY-SYNCHRONIZACJI.md](TESTY-SYNCHRONIZACJI.md).
 
 ## Pokrycie wymagań
 
@@ -9,7 +9,7 @@ B3 obejmuje kroki 1–6 i 8 z KL-START-1. Synchronizacja B4 dostarczy rzeczywist
 | KL-START-1, kroki 1–2 | OnboardingTest: oba uprawnienia są wymagane, częściowy dostęp nie wystarcza, brak pomijania. OnboardingScreenTest: wyjaśnienie i akcja po odmowie. OnboardingStateTest: odmowa, częściowy i pełny dostęp, wznowienie kroku. Rzeczywisty dialog odmowy na telefonie. |
 | KL-START-1, kroki 3–5 | Polityka pomijania w JVM; systemowe intencje i ich zapasowe przejścia w OnboardingStateTest. Kontrola rzeczywistych paneli na telefonie. |
 | KL-START-1, krok 6 | Krok tylko przy obecnym panelu MIUI. OnboardingScreenTest sprawdza trzy odrębne potwierdzenia, brak potwierdzenia po samym otwarciu i możliwość cofnięcia. SettingsRepositoryTest sprawdza zapis oraz ponowne otwarcie wszystkich potwierdzeń. |
-| KL-START-1, krok 8 | OnboardingScreenTest sprawdza postęp 100/200, wynik 10 000 i blokadę przejścia podczas pracy. Rzeczywiste indeksowanie do podłączenia w B4; do tego czasu stan nieuruchomiony nie pokazuje fikcyjnej liczby ani wskaźnika. |
+| KL-START-1, krok 8 | OnboardingScreenTest sprawdza postęp 100/200, wynik 10 000 i blokadę przejścia podczas pracy. Od B4 stan nieuruchomiony również blokuje przejście, błąd ma ponowienie, a aplikacja otrzymuje rzeczywisty postęp i licznik z Room. |
 | KL-START-2 | Kroki 3–6 można pominąć; brak uprawnienia pozostaje w MediaAccess, nie jest zastępowany flagą zakończenia. Baner „Nadaj dostęp” w miejscu użycia odbierają etapy implementujące Kosz, Prywatne, ukrywanie, nazwy folderów, lokalizację i pracę w tle; tych funkcji B3 jeszcze nie udostępnia. Odbiór poniżej. |
 | KL-START-3 | Dla każdego panelu: ActivityNotFoundException i SecurityException prowadzą do szczegółów aplikacji. Jeśli także one nie działają, UI pokazuje dalszy krok. OnboardingStateTest wykonuje wszystkie warianty; bez zmieniania ustawień systemu. |
 | KL-START-4, D-023 | AndroidPermissionAccess zwraca w pierwszym starcie brakujące uprawnienia do mediów albo ACCESS_MEDIA_LOCATION, z READ_MEDIA_VISUAL_USER_SELECTED od API 34 (D-208). Test wyklucza POST_NOTIFICATIONS/CAMERA dla 33/34/37; rzeczywisty przepływ pozostawia oba bez dostępu. Wywołania w kontekście należą do F/T. |
@@ -39,7 +39,7 @@ Testy używają odrębnych preferencji w prywatnej pamięci aplikacji debug i cz
 - [ ] Czytnik ekranu rozróżnia trzy potwierdzenia MIUI i odczytuje bieżący krok; kontrast jest czytelny.
 - [ ] Przy systemowej skali animacji 0 przycisk reaguje natychmiast, a przyszły postęp indeksowania nie pozostawia ozdobnego ruchu.
 - [ ] Na Androidzie 14 lub nowszym wybór tylko części zdjęć nie przepuszcza obowiązkowego kroku; przy pełnym dostępie do zdjęć i filmów można przejść dalej (referencja ma Androida 13).
-- [ ] Po B4/B5 Gotowe pokazuje rzeczywisty wynik indeksowania, a wybór folderów pokazuje właściwe albumy.
+- [ ] Gotowe pokazuje liczbę elementów zbliżoną do Galerii MIUI; po B5 wybór folderów pokazuje właściwe albumy.
 - [ ] Po dodaniu funkcji F/E/B6/T pominięty dostęp pokazuje przy jej użyciu baner „Nadaj dostęp”; powiadomienia/kamera są żądane dopiero w kontekście pierwszej potrzeby.
 
 ## API platformy
