@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.3.3 (wydana) · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: B3 · Pierwsze uruchomienie — oczekuje na następną sesję
+Bieżący etap: B3 · Pierwsze uruchomienie — w toku
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,7 +20,8 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - B3 · Pierwsze uruchomienie: uprawnienia, ustawienia MIUI i prowadzony start (KL-START-1 kroki 1–6 i 8, KL-START-2 do KL-START-5, D-023, DS-EKRANY-8).
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- B3: gotowa polityka kroków, odczyt uprawnień i intencje z przejściem zapasowym; trzy jawne potwierdzenia MIUI w DataStore (D-206).
+- Pozostały ekran Compose, stan ViewModel, ponowne otwarcie, testy telefonu i końcowa regresja. Indeksowanie należy do B4, wybór folderów do B5.
 
 ## Zadania właściciela (najwyżej 5)
 - Pobierz i uruchom EXE z v0.3.3; sprawdź: PPM i Shift+F10 od razu otwierają menu, LPM po terminie dwukliku, dwuklik otwiera folder, zamknięte menu nie wraca; docs/TESTY-ZASOBNIKA.md. Pozostaje odbiór R: 12 punktów w docs/plans/LOOP-1.md, w tym okno informacji, motyw/DPI, restart Eksploratora, aktualizacja/autostart, wybudzenie/sieć i parowanie. Skanowanie Kliszą po T2.

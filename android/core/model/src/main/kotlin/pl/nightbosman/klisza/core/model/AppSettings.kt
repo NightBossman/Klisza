@@ -29,6 +29,9 @@ data class AppSettings(
     val queueMode: QueueMode = QueueMode.IMMEDIATE,
     val manualAddress: String = "",
     val onboardingCompleted: Boolean = false,
+    val miuiAutostartConfirmed: Boolean = false,
+    val miuiBatteryConfirmed: Boolean = false,
+    val miuiPopupsConfirmed: Boolean = false,
 ) {
     init {
         require(albumColumns in 2..3)

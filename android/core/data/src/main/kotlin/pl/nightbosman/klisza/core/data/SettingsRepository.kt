@@ -46,6 +46,9 @@ private object Keys {
     val queue = stringPreferencesKey("queue_mode")
     val manualAddress = stringPreferencesKey("manual_address")
     val onboarding = booleanPreferencesKey("onboarding_completed")
+    val miuiAutostart = booleanPreferencesKey("miui_autostart_confirmed")
+    val miuiBattery = booleanPreferencesKey("miui_battery_confirmed")
+    val miuiPopups = booleanPreferencesKey("miui_popups_confirmed")
 }
 
 private inline fun <reified T> Preferences.read(key: Preferences.Key<T>): T? =
@@ -81,6 +84,9 @@ private fun decode(preferences: Preferences): AppSettings = with(preferences) {
         queueMode = enum(Keys.queue, default.queueMode),
         manualAddress = read(Keys.manualAddress) ?: default.manualAddress,
         onboardingCompleted = read(Keys.onboarding) ?: default.onboardingCompleted,
+        miuiAutostartConfirmed = read(Keys.miuiAutostart) ?: default.miuiAutostartConfirmed,
+        miuiBatteryConfirmed = read(Keys.miuiBattery) ?: default.miuiBatteryConfirmed,
+        miuiPopupsConfirmed = read(Keys.miuiPopups) ?: default.miuiPopupsConfirmed,
     )
 }
 
@@ -108,4 +114,7 @@ private fun encode(settings: AppSettings, preferences: MutablePreferences) = wit
     this[Keys.queue] = settings.queueMode.name
     this[Keys.manualAddress] = settings.manualAddress
     this[Keys.onboarding] = settings.onboardingCompleted
+    this[Keys.miuiAutostart] = settings.miuiAutostartConfirmed
+    this[Keys.miuiBattery] = settings.miuiBatteryConfirmed
+    this[Keys.miuiPopups] = settings.miuiPopupsConfirmed
 }

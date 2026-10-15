@@ -78,6 +78,9 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Ustawienia Kliszy | `AppSettings`, `SettingsRepository` | Niezmienny stan preferencji i jego trwały zapis w DataStore. (B2) |
 | Okno ciemni | `DarkroomStatusCard` | Ciemna karta stanu w Centrum Ciemni, taka sama w obu motywach. |
 | Ekran pierwszego uruchomienia | `OnboardingScreen` | Uprawnienia i ustawienia MIUI przy pierwszym starcie. |
+| Krok pierwszego uruchomienia | `OnboardingStep` | Powitanie, dostępy, MIUI i Gotowe; wybór folderów dodawany w B5. (B3) |
+| Dostęp do mediów | `MediaAccess` | Bieżący odczyt uprawnień do zdjęć, filmów, plików i lokalizacji. (B3) |
+| Stan pierwszego indeksowania | `InitialIndexState` | Oczekiwanie, postęp, wynik lub błąd przygotowania indeksu. (B3) |
 | Które foldery są twoje? | `ClaimFoldersStep` | Krok pierwszego uruchomienia do hurtowego oznaczenia folderów jako własnych. |
 
 ## Albumy i foldery
