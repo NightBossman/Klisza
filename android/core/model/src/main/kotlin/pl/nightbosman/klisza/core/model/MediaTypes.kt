@@ -7,7 +7,7 @@ enum class HideScope { APP, SYSTEM }
 enum class HideRuleType { BY_FOLDER, BY_APP }
 enum class SortField { DATE, NAME, SIZE, PIXEL_AREA, DURATION }
 enum class SortDirection { ASCENDING, DESCENDING }
-enum class AlbumSort { LAST_ITEM, NAME, COUNT, SIZE }
+enum class AlbumSort { LAST_ITEM, NAME, COUNT }
 enum class TransferState { QUEUED, SENDING, VERIFYING, RECEIVED, FAILED, CANCELLED }
 enum class QueueMode { IMMEDIATE, MANUAL }
 enum class DeleteWarningLevel { OFF, ARCHIVED_ONLY, ALL }

@@ -110,6 +110,7 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.test.runner)
     androidTestImplementation(libs.room.testing)
+    androidTestImplementation(libs.datastore.preferences)
     debugImplementation(libs.compose.test.manifest)
 }
 

@@ -22,8 +22,9 @@ room { schemaDirectory("$projectDir/schemas") }
 
 dependencies {
     api(project(":core:model"))
-    implementation(libs.room.runtime)
-    implementation(libs.coroutines)
+    api(libs.room.runtime)
+    api(libs.coroutines)
+    implementation(libs.datastore.preferences)
     ksp(libs.room.compiler)
     testImplementation(libs.junit)
 }

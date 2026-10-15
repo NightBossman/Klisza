@@ -88,6 +88,8 @@ benchmark ──► app (tylko testowo)
 
 `core/media/src/syntheticCatalog/` zawiera czysty katalog danych testowych, kompilowany także w testach JVM core:model. `core/media/src/synthetic/` zawiera generator prywatnych plików, dostępny tylko w debug i obu wariantach benchmark. Variant API podpina źródła Kotlin i zadanie pakujące wyłącznie dwa filmy z tools/demo-media; zwykły release ich nie zawiera. D-201 i tools/demo-media/README.md opisują izolację, liczbę plików i testy.
 
+Od B2 `core:data` zawiera Room MediaIndex (schemat 1, 14 tabel, eksport w `schemas/`) i SettingsRepository z DataStore Preferences. Typy i niezmienne AppSettings leżą w czystym `core:model`. KliszaApplication tworzy wspólne instancje leniwie, zgodnie z ręcznym wstrzykiwaniem D-113. KSP i wtyczka Room generują kod oraz schematy; JSON nie edytuje się ręcznie. `docs/TESTY-INDEKSU.md` opisuje migracje od 1, granice modelu i testy urządzeniowe. B2 nie uruchamia skanowania MediaStore.
+
 ## Rust: crate'y
 
 | Crate | Rodzaj | Zależy od |

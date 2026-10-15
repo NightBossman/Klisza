@@ -75,6 +75,7 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Szczegóły | `DetailsPanel` | Pełne informacje o elemencie. |
 | Znak wodny | `Watermark`, `WatermarkPreset` | Napis nakładany na kopię zdjęcia. |
 | Motyw | `ThemeMode` (`LIGHT`, `DARK`, `SYSTEM`) | Jasny (domyślny), Ciemny, Systemowy. |
+| Ustawienia Kliszy | `AppSettings`, `SettingsRepository` | Niezmienny stan preferencji i jego trwały zapis w DataStore. (B2) |
 | Okno ciemni | `DarkroomStatusCard` | Ciemna karta stanu w Centrum Ciemni, taka sama w obu motywach. |
 | Ekran pierwszego uruchomienia | `OnboardingScreen` | Uprawnienia i ustawienia MIUI przy pierwszym starcie. |
 | Które foldery są twoje? | `ClaimFoldersStep` | Krok pierwszego uruchomienia do hurtowego oznaczenia folderów jako własnych. |
@@ -98,6 +99,8 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Sugestia ukrycia | `CacheFolderSuggestion` | Karta proponująca ukrycie folderów wyglądających na pamięć podręczną aplikacji. |
 | Dodaj do albumu | `AddToAlbumSheet` | Arkusz wyboru albumu docelowego. |
 | Ostatnio używane | `RecentTargets` | Albumy ostatnio wybierane jako cel dodawania. |
+| Domyślna akcja dodawania | `AddToAlbumAction` (`ASK`, `MOVE`, `COPY`) | Pytaj, Przenieś albo Kopiuj w ustawieniach „Dodaj do albumu”. (B2) |
+| Sortowanie albumów | `AlbumSort` (`LAST_ITEM`, `NAME`, `COUNT`) | Ostatni element, nazwa albo liczba elementów. (B2) |
 | Prywatne | `PrivateAlbum` | Album ukryty przed resztą Kliszy, otwierany odciskiem palca. |
 | Album archiwizowany | `Album.archiveToCiemnia` | Album objęty kopią zapasową w Ciemni. |
 | Zachowanie przy nowych plikach | `NewItemsPolicy` (`NONE`, `REMIND`, `AUTO`) | Brak / Przypominaj / Wysyłaj automatycznie. |

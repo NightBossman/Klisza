@@ -30,7 +30,19 @@ Plik `android/core/data/schemas/pl.nightbosman.klisza.core.data.MediaIndex/1.jso
 | KL-INDEKS-1: tożsamość i relacje | `mediaStoreIdsAreScopedToVolumeAndUnknownIdsRemainDistinct` i `foreignKeysRejectOrphansAndFlowObservesUpdates`: wolumeny, puste identyfikatory, duplikaty, brakujące rodzice i odświeżenie Flow po zapisie. |
 | Migracje od 1 bez utraty danych | `unsupportedVersionFailsWithoutDiscardingMetadata`: nieobsługiwana wersja przerywa otwarcie; bezpośredni odczyt SQLite potwierdza zachowanie wersji i ulubionych. |
 | Konflikty dodatkowych kluczy | `secondaryUniqueKeysRejectConflictsWithoutReplacingParents`: konflikt ścieżki albumu, reguły, pozycji kolejki lub odbioru zgłasza błąd; istniejące wpisy pozostają. Test MediaStore potwierdza również wycofanie całej listy zapisów. D-204. |
+| KL-INDEKS-1: ustawienia w DataStore, domyślne wartości KL-USTAWIENIA-1 | `SettingsRepositoryTest.defaultsMatchSpecificationAndStoreIsSharedByApplication`: 23 pola, wartości z tabeli specyfikacji i wspólne instancje danych aplikacji. |
+| Trwałość ustawień | `everySettingSurvivesReopenIncludingNeverExpire`: wszystkie pola zmienione, ponowne utworzenie DataStore, retencja „Nigdy” i własna liczba dni. |
+| Atomowe ustawienia i rozszerzanie | `concurrentUpdatesAreAtomicAndPreserveUnknownKeys`: 40 równoczesnych zmian licznika i osobna zmiana widoczności; brak utraconych zapisów i zachowany nieznany klucz. |
+| Odporność preferencji | `invalidValuesFallBackIndividuallyWhileFileCorruptionIsReported`: nieznane wyliczenie, zły typ i wartości poza zakresem przy zachowaniu poprawnej preferencji; uszkodzony plik zgłasza błąd zamiast resetu. |
 
 Testy uruchamia się przez `tools/test-android-device.ps1` po zbudowaniu debug i instrumentacji. Korzystają wyłącznie z oddzielnej bazy aplikacji `.debug` i syntetycznych rekordów, bez dostępu do galerii właściciela.
 
 Wynik kroku Room (2026-10-15): build modułu danych, debug aplikacji i instrumentacji przeszedł; 10 testów telefonu zaliczonych, w tym 6 nowych testów modelu. Pierwsza próba wykryła pomijanie konfliktu przez Upsert i konflikt serializacji; D-204 opisuje poprawki, a wszystkie pierwotne asercje pozostają.
+
+## Ustawienia i granice wdrożenia
+
+DataStore Preferences przechowuje nazwy wartości wyliczeń oraz proste typy, bez dodatkowego serializatora. Retencja 0 oznacza „Nigdy”, a dodatnia liczba oznacza dni. Odczyt nieprawidłowego pojedynczego pola przywraca jego domyślną wartość; uszkodzenie pliku i błędy I/O nie są zamieniane na pusty stan. Zmiana ustawień odbywa się wewnątrz `edit`, a Flow zwraca niezmienny AppSettings. Zależności żyją w KliszaApplication i powstają dopiero przy pierwszym użyciu. D-205 opisuje te wybory.
+
+B2 tworzy zapis danych i wartości domyślne. Ekran ustawień i jego grupy należą do C1, a zachowania poszczególnych pozycji do etapów wdrażających funkcje. Nie powstały przyciski ani ekrany zastępcze.
+
+Wynik kroku DataStore (2026-10-15): build debug i instrumentacji przeszedł; 14 testów telefonu zaliczonych (6 Room, 4 DataStore, 4 wcześniejsze). Próba złego typu preferencji wykryła rzutowanie poza przechwytywaniem błędu; odczyt surowej mapy z bezpiecznym rzutowaniem naprawił przypadek, zachowując test oraz zgłaszanie uszkodzenia pliku.
