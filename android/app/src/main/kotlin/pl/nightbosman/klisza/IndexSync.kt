@@ -1,0 +1,57 @@
+package pl.nightbosman.klisza
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import pl.nightbosman.klisza.core.data.*
+import pl.nightbosman.klisza.core.model.*
+
+class IndexSync(private val database: MediaIndex, private val source: MediaStoreSource) {
+    private val store = IndexSyncStore(database)
+    private val mutex = Mutex()
+    private val mutableState = MutableStateFlow<InitialIndexState>(InitialIndexState.Idle)
+    val state = mutableState.asStateFlow()
+
+    suspend fun synchronize() = mutex.withLock {
+        withContext(Dispatchers.IO) {
+            mutableState.value = InitialIndexState.Scanning(0)
+            var processed = 0
+            try {
+                val volumes = source.volumes()
+                for (volume in database.media().syncedVolumes().filter { it !in volumes }) {
+                    database.media().storeIds(volume).chunked(256).forEach { database.media().markMissing(volume, it) }
+                }
+                for (volume in volumes.sorted()) {
+                    val start = source.version(volume)
+                    val saved = database.media().sync(volume)
+                    val reset = saved != null && saved.mediaStoreVersion != start.version
+                    if (reset) store.resetVersion(volume)
+                    val after = if (reset) null else saved?.generation?.takeIf { it >= 0 }
+                    if (after == null) database.media().putSync(IndexSyncEntity(volume, start.version, -1))
+                    check(after == null || start.generation >= after) { "MediaStore generation regressed" }
+                    source.readChanges(volume, after, start.generation) { records ->
+                        currentCoroutineContext().ensureActive()
+                        check(source.version(volume).version == start.version) { "MediaStore version changed" }
+                        store.apply(volume, records)
+                        processed += records.size
+                        mutableState.value = InitialIndexState.Scanning(processed)
+                    }
+                    val present = source.presentIds(volume)
+                    check(source.version(volume).version == start.version) { "MediaStore version changed" }
+                    store.complete(IndexSyncEntity(volume, start.version, start.generation), present)
+                }
+                mutableState.value = InitialIndexState.Ready(database.media().visibleCount())
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                mutableState.value = InitialIndexState.Failed
+            }
+        }
+    }
+}

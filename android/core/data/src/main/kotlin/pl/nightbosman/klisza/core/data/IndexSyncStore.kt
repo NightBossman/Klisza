@@ -1,0 +1,53 @@
+package pl.nightbosman.klisza.core.data
+
+import androidx.room.withTransaction
+import java.util.UUID
+import pl.nightbosman.klisza.core.model.MediaStoreRecord
+
+class IndexSyncStore(private val database: MediaIndex) {
+    private val dao = database.media()
+
+    suspend fun resetVersion(volume: String) = database.withTransaction {
+        dao.clearSync(volume)
+        dao.detachVolume(volume)
+    }
+
+    suspend fun apply(volume: String, records: List<MediaStoreRecord>) = database.withTransaction {
+        val items = records.map { record ->
+            val old = dao.storeItem(volume, record.id)
+            if (old?.isPrivate == true || old?.let { database.metadata().trash(it.mediaId) } != null) {
+                return@map old!!
+            }
+            val path = record.path.substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }
+            val album = dao.folder(volume, path) ?: AlbumEntity(UUID.randomUUID().toString(), volume,
+                path, path.trimEnd('/').substringAfterLast('/')).also { dao.putAlbum(it) }
+            val base = old ?: MediaItemEntity(UUID.randomUUID().toString(), volume, record.id,
+                record.path, record.displayName, record.mediaType, record.mimeType, album.albumId,
+                record.sizeBytes, modifiedAtMs = record.modifiedAtMs)
+            val changed = old != null && old.generationModified != record.generation
+            base.copy(path = record.path, displayName = record.displayName, mediaType = record.mediaType,
+                mimeType = record.mimeType, albumId = album.albumId, sizeBytes = record.sizeBytes,
+                width = record.width, height = record.height, rotationDegrees = record.rotationDegrees,
+                durationMs = record.durationMs, mediaStoreTakenAtMs = record.takenAtMs,
+                modifiedAtMs = record.modifiedAtMs, addedAtMs = record.addedAtMs,
+                takenAt = if (changed || old == null) record.takenAtMs ?: record.modifiedAtMs else base.takenAt,
+                generationModified = record.generation, isMissing = false,
+                exifTakenAtMs = if (changed) null else base.exifTakenAtMs,
+                fileNameTakenAtMs = if (changed) null else base.fileNameTakenAtMs,
+                detectedFormat = if (changed) null else base.detectedFormat,
+                thumbHash = if (changed) null else base.thumbHash,
+                contentHash = if (changed) null else base.contentHash,
+                perceptualHash = if (changed) null else base.perceptualHash,
+                enrichmentVersion = if (changed) 0 else base.enrichmentVersion)
+        }
+        dao.putItems(items)
+    }
+
+    suspend fun complete(sync: IndexSyncEntity, present: Set<Long>) = database.withTransaction {
+        present.toList().chunked(256).forEach { dao.markPresent(sync.volumeName, it) }
+        dao.storeIds(sync.volumeName).filter { it !in present }.chunked(256).forEach {
+            dao.markMissing(sync.volumeName, it)
+        }
+        dao.putSync(sync)
+    }
+}

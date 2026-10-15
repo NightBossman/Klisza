@@ -37,4 +37,31 @@ abstract class MediaDao {
     abstract fun observeAlbums(): Flow<List<AlbumEntity>>
     @Query("SELECT * FROM media_items WHERE albumId = :albumId ORDER BY mediaId")
     abstract fun observeAlbumItems(albumId: String): Flow<List<MediaItemEntity>>
+
+    @Query("SELECT * FROM media_items WHERE volumeName = :volume AND mediaStoreId = :id")
+    abstract suspend fun storeItem(volume: String, id: Long): MediaItemEntity?
+    @Query("SELECT * FROM albums WHERE volumeName = :volume AND path = :path")
+    abstract suspend fun folder(volume: String, path: String): AlbumEntity?
+    @Query("SELECT mediaStoreId FROM media_items WHERE volumeName = :volume AND mediaStoreId IS NOT NULL AND isPrivate = 0")
+    abstract suspend fun storeIds(volume: String): List<Long>
+    @Query("SELECT volumeName FROM index_sync")
+    abstract suspend fun syncedVolumes(): List<String>
+    @Query("UPDATE media_items SET isMissing = 0 WHERE volumeName = :volume AND mediaStoreId IN (:ids) AND isPrivate = 0 AND mediaId NOT IN (SELECT mediaId FROM trash)")
+    abstract suspend fun markPresent(volume: String, ids: List<Long>)
+    @Query("UPDATE media_items SET isMissing = 1 WHERE volumeName = :volume AND mediaStoreId IN (:ids) AND isPrivate = 0")
+    abstract suspend fun markMissing(volume: String, ids: List<Long>)
+    @Query("UPDATE media_items SET mediaStoreId = NULL, isMissing = 1 WHERE volumeName = :volume AND mediaStoreId IS NOT NULL AND isPrivate = 0")
+    abstract suspend fun detachVolume(volume: String)
+    @Query("DELETE FROM index_sync WHERE volumeName = :volume")
+    abstract suspend fun clearSync(volume: String)
+    @Query("SELECT COUNT(*) FROM media_items WHERE isMissing = 0 AND isPrivate = 0 AND mediaId NOT IN (SELECT mediaId FROM trash)")
+    abstract suspend fun visibleCount(): Int
+    @Query("SELECT * FROM media_items WHERE isMissing = 0 AND isPrivate = 0 AND mediaId NOT IN (SELECT mediaId FROM trash) ORDER BY takenAt DESC, mediaId")
+    abstract fun observeVisibleItems(): Flow<List<MediaItemEntity>>
+    @Query("SELECT COUNT(*) FROM media_items WHERE isMissing = 0 AND isPrivate = 0 AND mediaId NOT IN (SELECT mediaId FROM trash)")
+    abstract fun observeVisibleCount(): Flow<Int>
+    @Query("SELECT a.albumId, COUNT(m.mediaId) AS itemCount, COALESCE(MAX(CASE WHEN m.mediaId = a.coverMediaId THEN m.mediaId END), (SELECT c.mediaId FROM media_items c WHERE c.albumId = a.albumId AND c.isMissing = 0 AND c.isPrivate = 0 AND c.mediaId NOT IN (SELECT mediaId FROM trash) ORDER BY c.takenAt DESC, c.mediaId LIMIT 1)) AS coverMediaId FROM albums a LEFT JOIN media_items m ON m.albumId = a.albumId AND m.isMissing = 0 AND m.isPrivate = 0 AND m.mediaId NOT IN (SELECT mediaId FROM trash) GROUP BY a.albumId")
+    abstract fun observeAlbumSummaries(): Flow<List<AlbumSummary>>
 }
+
+data class AlbumSummary(val albumId: String, val itemCount: Int, val coverMediaId: String?)
