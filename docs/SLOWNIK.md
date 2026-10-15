@@ -97,6 +97,7 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Reguła ukrywania | `HideRule` (`BY_FOLDER`, `BY_APP`) | Ukrycie pojedynczego folderu albo wszystkiego od danej aplikacji. |
 | Ukryte foldery | `HiddenFoldersScreen` | Ekran w ustawieniach z listą ukryć i ich przywracaniem. |
 | Sugestia ukrycia | `CacheFolderSuggestion` | Karta proponująca ukrycie folderów wyglądających na pamięć podręczną aplikacji. |
+| Filtr małych obrazków | `smallImageFilter`, `smallImageThresholdPx` | Opcjonalne ukrycie małych obrazów z progiem w pikselach, domyślnie wyłączone. (B2) |
 | Dodaj do albumu | `AddToAlbumSheet` | Arkusz wyboru albumu docelowego. |
 | Ostatnio używane | `RecentTargets` | Albumy ostatnio wybierane jako cel dodawania. |
 | Domyślna akcja dodawania | `AddToAlbumAction` (`ASK`, `MOVE`, `COPY`) | Pytaj, Przenieś albo Kopiuj w ustawieniach „Dodaj do albumu”. (B2) |

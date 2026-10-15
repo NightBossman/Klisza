@@ -1,12 +1,13 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.3.3 (wydana) · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: B2 · Model danych — w toku
+Bieżący etap: B3 · Pierwsze uruchomienie — oczekuje na następną sesję
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
 
 ## Ostatnie etapy (najwyżej 8, najnowsze na górze)
+- B2 (2026-10-15): Room 1 z 14 tabelami, stałe ID i ścisłe konflikty, eksport schematu bez migracji destrukcyjnej; DataStore z 23 polami i wspólne zależności aplikacji. 14 testów telefonu (10 nowych), 8 JVM, 374 Rust, buildy debug/release/obu benchmark, lint, granice modułów, fmt, guard i generatory przeszły. D-203–205, docs/TESTY-INDEKSU.md.
 - B1 (2026-10-14): generator 87 plików/7 formatów, EXIF, wszystkie wzorce nazw i pamięć podręczna gry; źródło 10 000 prywatnych plików/URI dla benchmark. 374 testy Rust, 8 JVM, buildy Androida, lint, fmt/clippy, guard i generatory przeszły. 4 testy instrumentacyjne przeszły po instalacji adb --no-streaming; opcje MIUI były włączone. D-200–202, tools/demo-media/README.md.
 - R13 (2026-10-14): zdarzenia ikony z Eksploratora (SendNotifyMessage) budzą pętlę GetMessageW, zamknięte menu nie wraca. 371 testów Rust, release, fmt/clippy, guard, generatory i PE przeszły. v0.3.3 wydana na polecenie właściciela; CI fc279ce i workflow 38556328446 zielone. D-199, docs/TESTY-ZASOBNIKA.md.
 - R12 poprawka review (2026-10-14): runtime.rs bez fałszywego E-X1 przy anulowaniu po awarii nasłuchu i bez paniki parowania; obsługa poleceń wydzielona, CI uruchamia cały tests/server.rs z test-faults, README opisuje 0.3.2. 369 testów Rust, release, fmt/clippy i guard przeszły. D-198.
@@ -14,27 +15,24 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - R11 poprawka CI (2026-10-13): odtworzono i usunięto Windows 10053 przy ponownym PUT odrzuconego pliku. Regresja F3/C2/C3/C4/C6 i pauzy/parowania, 356 testów Rust, release, fmt/clippy, guard, generatory i 9 kontroli PE przeszły lokalnie. D-194, docs/TESTY-PROTOKOLU.md; istniejące v0.3.1 bez ponownej publikacji.
 - R11 (2026-10-13): menu działa z LPM/PPM, dwuklik otwiera folder; „O programie Ciemnia” ma tytuł, ikony, czytelne licencje i odnośniki. 355 testów Rust, Android i kontrole release przeszły; v0.3.1 wydana, CI i workflow 38410769952 zakończone sukcesem. D-192/D-193, docs/TESTY-ZASOBNIKA.md.
 - R10 część 3/3 (2026-10-13): indeks 800 000 B, Transfer 17,469 MB, pełny Idle 14,246 MB / CPU 0,000000% zaliczone według D-190/D-191. 352 testy Rust + 4 instrumentowane, Android, narzędzia i CI 5f113f3 przeszły. R10/R zamknięte; wydanie v0.3.0 i jego CI przeszły; docs/TESTY-ZASOBOW.md.
-- R10 diagnoza (2026-10-13): przekroczenie spoczynku wynikało z warunków pomiaru; R8 w tych samych warunkach miało tyle samo. D-190 wskazała konto/pulpit właściciela z ikoną, drugie uruchomienie i blokadę obcych bibliotek.
 
 ## Następne
-- B2 · Model danych: encje Room, migracje od wersji 1 i ustawienia w DataStore (KL-INDEKS-1).
+- B3 · Pierwsze uruchomienie: uprawnienia, ustawienia MIUI i prowadzony start (KL-START-1 kroki 1–6 i 8, KL-START-2 do KL-START-5, D-023, DS-EKRANY-8).
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- B2: Room 1 (14 tabel), DataStore (23 pola) i wspólne zależności aplikacji gotowe. Build debug i 14 testów telefonu przeszły (10 nowych); Rust zaliczony.
-- Pozostało: końcowe buildy Androida, testy JVM, lint i granice modułów; sprzątanie, wynik w planie i push.
-- D-203–205: stałe ID, ścisłe konflikty, eksport 1 bez migracji destrukcyjnej; atomowe preferencje, zgłaszane uszkodzenia.
+- brak
 
 ## Zadania właściciela (najwyżej 5)
 - Pobierz i uruchom EXE z v0.3.3; sprawdź: PPM i Shift+F10 od razu otwierają menu, LPM po terminie dwukliku, dwuklik otwiera folder, zamknięte menu nie wraca; docs/TESTY-ZASOBNIKA.md. Pozostaje odbiór R: 12 punktów w docs/plans/LOOP-1.md, w tym okno informacji, motyw/DPI, restart Eksploratora, aktualizacja/autostart, wybudzenie/sieć i parowanie. Skanowanie Kliszą po T2.
 - Lista A: odbierz prywatne repozytorium, zielone CI i wydanie v0.2.0; skopiuj keystore i hasła z %USERPROFILE%\.klisza\ do menedżera haseł (klucz jest stały).
 
 ## Pomiary (najwyżej 6 linii)
+- B2: APK release 1572812 B; target 3994285183 B (<5 GB). Usunięto 10 000 syntetycznych plików telefonu (99578 KiB według du) i oba puste katalogi tymczasowe testów; zostały małe logi, bez kopii mediów/EXE ani worktree.
 - B1: 87 plików, 515518 B; wszystkie zdekodowane przez FFmpeg, wzorce filmów powtarzalne. APK release bez danych, biblioteka release bez klas syntetycznych. Target 5060730412 B wyczyszczono (>5 GB), po guardzie 25882706 B; wygenerowane zestawy i prywatne dane testowe telefonu usunięto, zostały małe raporty.
 - R13: pętla Runtime z dostarczaniem jak w Eksploratorze — przed poprawką PPM/klawiatura bez menu w 2 s, LPM 530 ms; po poprawce PPM 6–27 ms, klawiatura 7 ms, LPM 502 ms. Wydane EXE 2805760 B, APK 1277569 B; lokalny EXE 2801664 B. Target 25882711 B, bez dużych danych sesji.
 - R12: wydane EXE 2805248 B, APK 1277569 B; lokalny EXE 2801152 B. Target 8137353484 B wyczyszczono; demonstracyjne BMP z testów usunięto, zostały małe raporty/logi.
 - R10 D-190: Transfer 90,007 s / 785 próbek / szczyt 17,469 MB; Idle 600,004 s / 594 próbek / WS maks. 14,246 MB / CPU 0,000000%; limity zaliczone. Drugie uruchomienie z ikoną, wyłącznie biblioteki Microsoftu; docs/TESTY-ZASOBOW.md.
 - R10 końcowy UPLOAD: 310,844 MB/s strumienia, 135,911 MB/s trwałego odbioru (7,900 s), 1 GiB i SHA-256 OK. CPU przed próbą 7,7%, RAM 7,551 GB; EXE 2782720 B.
-- R10 2/3: 318,464 / 313,278 / 302,470 MB/s strumienia; trwały odbiór 102,596 / 107,561 / 122,910 MB/s; długości/SHA-256 OK.
 
 ## Znane odstępstwa od planu (najwyżej 8)
 - D-190/D-191: zasoby mierzone na pulpicie właściciela z ikoną, przy drugim starcie i bez obcych bibliotek; indeks 8 B, końcowa historia poza zakresem czytana strumieniowo. Limit i metryka bez zmian.

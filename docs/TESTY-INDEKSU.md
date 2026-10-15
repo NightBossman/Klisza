@@ -46,3 +46,11 @@ DataStore Preferences przechowuje nazwy wartości wyliczeń oraz proste typy, be
 B2 tworzy zapis danych i wartości domyślne. Ekran ustawień i jego grupy należą do C1, a zachowania poszczególnych pozycji do etapów wdrażających funkcje. Nie powstały przyciski ani ekrany zastępcze.
 
 Wynik kroku DataStore (2026-10-15): build debug i instrumentacji przeszedł; 14 testów telefonu zaliczonych (6 Room, 4 DataStore, 4 wcześniejsze). Próba złego typu preferencji wykryła rzutowanie poza przechwytywaniem błędu; odczyt surowej mapy z bezpiecznym rzutowaniem naprawił przypadek, zachowując test oraz zgłaszanie uszkodzenia pliku.
+
+## Wynik końcowy B2 (2026-10-15)
+
+- Buildy Androida: debug, podpisany release i oba warianty benchmark; 8 testów JVM, lintDebug i verifyModuleBoundaries przeszły. APK release ma 1 572 812 B.
+- Telefon: 14 testów przeszło, w tym 10 nowych. Żaden test nie czytał MediaStore ani prywatnej galerii. Zestaw 10 000 plików w prywatnym pakiecie debug usunięto po testach (99 578 KiB według du); pozostał wyłącznie mały znacznik instalacji profilu.
+- Rust: 374 testy zaliczone. Testy Windows wymagały wykonania poza piaskownicą; strażnik ponowiono z katalogiem tymczasowym poza repozytorium, aby wykrywanie projektu Git i Cargo nie odziedziczyło projektu nadrzędnego. Oba katalogi tymczasowe są usunięte.
+- repo-guard, rustfmt i sprawdzenie obu generatorów przeszły. Podpis APK i testy dokumentacji Rust są poprawne. Target ma 3 994 285 183 B, poniżej progu 5 GB. Nie tworzono worktree ani kopii mediów lub EXE; pod local pozostały małe logi.
+- B2 nie dodał zadań właściciela. Kolejny etap to B3; wersja pozostaje 0.3.3 do zamknięcia kategorii B.
