@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.3.3 (wydana) · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: B6 · część 3/3 · Kolejka wzbogacania i WorkManager — oczekuje na następną sesję
+Bieżący etap: B6 · część 3/3 · Kolejka wzbogacania i WorkManager — w toku
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,9 +20,9 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - B6 · część 3/3: kolejka widoczne → najnowsze → pozostałe, odczyt dat EXIF, WorkManager i nadrabianie przy otwarciu.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- B6 2/3 ukończona i sprawdzona; następna część 3/3. D-217–219 oraz docs/TESTY-METADANYCH.md opisują mechanizmy, testy i granice.
-- MediaEnrichment łączy odczyt URI z zapisem dla tej samej wersji pliku; MediaContentReader odczytuje format, wymiary/orientację i ThumbHash. SourceAppRepository utrwala nazwę i ikonę; schemat nadal 3.
-- enrichmentVersion = 0 czeka na pełny przebieg: dołączyć fizyczny odczyt dat EXIF do gotowej DatePolicy, priorytety/kolejkę i WorkManager. Podglądy w siatce/Szczegóły należą do C3/D3.
+- B6 3/3: odczyt oryginalnej daty EXIF, atomowa DatePolicy i enrichmentVersion = 1 po pełnym odczycie; D-220. Schemat nadal 3.
+- Pozostają kolejka widoczne → najnowsze → pozostałe, WorkManager, nadrabianie przy otwarciu oraz pełna regresja i zamknięcie kategorii B z wersją 0.4.0.
+- Prezentacja podglądów/Szczegóły pozostają w C3/D3; obliczenia Sprzątacza w H1. Używaj aktualnych APK dopiero po zakończeniu buildu.
 
 ## Zadania właściciela (najwyżej 5)
 - B6: przy okazji podaj samą prawdziwą nazwę pliku Screenrecorder do potwierdzenia wzorca (opcjonalne). Odbierz B5 w Kliszy debug: wybór folderów po MIUI i Ustawienia → Widoczność, porównanie z Galerią MIUI, oznaczanie/cofnięcie, okładki, tekst 200% i czytnik; docs/TESTY-DAT.md i docs/TESTY-ALBUMOW.md.

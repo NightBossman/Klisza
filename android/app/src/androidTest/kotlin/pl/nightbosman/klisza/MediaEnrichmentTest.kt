@@ -133,6 +133,35 @@ class MediaEnrichmentTest {
         }
     }
 
+    @Test fun completeEnrichmentPersistsExifPolicyAndResumesOnlyChangedFiles() = runBlocking {
+        sync.apply("demo", listOf(record()))
+        val original = db.media().storeItem("demo", 1)!!
+        val exif = java.time.Instant.parse("2026-10-03T01:50:09.785Z").toEpochMilli()
+        assertTrue(store.apply(original, DetectedFormat.JPEG, null, null, exif, complete = true))
+        val enriched = db.media().item(original.mediaId)!!
+        assertEquals(exif, enriched.exifTakenAtMs)
+        assertEquals(exif, enriched.takenAt)
+        assertTrue(enriched.takenAtHasTime)
+        assertEquals(MediaEnrichmentStore.VERSION, enriched.enrichmentVersion)
+        sync.apply("demo", listOf(record()))
+        assertEquals(exif, db.media().item(original.mediaId)!!.takenAt)
+        sync.apply("demo", listOf(record(generation = 2)))
+        val changed = db.media().item(original.mediaId)!!
+        assertNull(changed.exifTakenAtMs)
+        assertEquals(0, changed.enrichmentVersion)
+    }
+
+    @Test fun suspiciousExifFallsBackToTheDateOnlyName() = runBlocking {
+        sync.apply("demo", listOf(record(name = "IMG-20261003-WA0001.jpg").copy(modifiedAtMs = 0)))
+        val original = db.media().storeItem("demo", 1)!!
+        assertTrue(store.apply(original, DetectedFormat.JPEG, null, null, 0, complete = true))
+        val enriched = db.media().item(original.mediaId)!!
+        assertEquals(0L, enriched.exifTakenAtMs)
+        assertEquals(enriched.fileNameTakenAtMs, enriched.takenAt)
+        assertFalse(enriched.takenAtHasTime)
+        assertFalse(enriched.isSuspiciousDate)
+    }
+
     @Test fun completeReaderToRoomPathSurvivesAnUnchangedSyncAndInvalidatesChangedContent() = runBlocking {
         val source = SyntheticMediaSource.create(context)
         val asset = source.items[0]

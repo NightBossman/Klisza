@@ -58,6 +58,30 @@ class MediaContentReaderTest {
         }
     }
 
+    @Test fun readsOriginalExifDateWithOffsetAndSubsecondsFromTheFile() = runBlocking {
+        val file = image("original-date.jpg", Bitmap.CompressFormat.JPEG)
+        ExifInterface(file).apply {
+            setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, "2026:10:03 03:50:09")
+            setAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL, "+02:00")
+            setAttribute(ExifInterface.TAG_SUBSEC_TIME_ORIGINAL, "785")
+            saveAttributes()
+        }
+        assertEquals(java.time.Instant.parse("2026-10-03T01:50:09.785Z").toEpochMilli(),
+            reader.read(Uri.fromFile(file), MediaType.IMAGE).exifTakenAtMs)
+    }
+
+    @Test fun missingAndInvalidExifDatesRemainAbsentWithoutLosingOtherMetadata() = runBlocking {
+        val file = image("no-original-date.jpg", Bitmap.CompressFormat.JPEG)
+        assertNull(reader.read(Uri.fromFile(file), MediaType.IMAGE).exifTakenAtMs)
+        ExifInterface(file).apply {
+            setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, "2026:02:30 03:50:09")
+            saveAttributes()
+        }
+        val result = reader.read(Uri.fromFile(file), MediaType.IMAGE)
+        assertNull(result.exifTakenAtMs)
+        assertNotNull(result.thumbHash)
+    }
+
     @Test fun readsBothVideoContainersAndHonorsTheTrackRotation() = runBlocking {
         for ((asset, format) in mapOf("landscape.mp4" to DetectedFormat.MP4, "portrait.webm" to DetectedFormat.WEBM)) {
             val file = File(directory, asset)

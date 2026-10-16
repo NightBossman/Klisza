@@ -8,6 +8,8 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
 import java.io.IOException
+import java.time.ZoneId
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -18,23 +20,33 @@ data class MediaContentMetadata(
     val detectedFormat: DetectedFormat?,
     val dimensions: MediaDimensions?,
     val thumbHash: ByteArray?,
+    val exifTakenAtMs: Long? = null,
 )
 
-class MediaContentReader(private val resolver: ContentResolver) {
-    suspend fun read(uri: Uri, mediaType: MediaType): MediaContentMetadata = withContext(Dispatchers.IO) {
+class MediaContentReader(private val resolver: ContentResolver,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val zone: () -> ZoneId = { ZoneId.systemDefault() }) {
+    suspend fun read(uri: Uri, mediaType: MediaType): MediaContentMetadata = withContext(dispatcher) {
         val format = resolver.openInputStream(uri)?.use { FormatDetector.detect(it) }
         currentCoroutineContext().ensureActive()
-        val (dimensions, preview) = if (mediaType == MediaType.VIDEO) readVideo(uri) else readImage(uri)
+        var exifTakenAtMs: Long? = null
+        val (dimensions, preview) = if (mediaType == MediaType.VIDEO) readVideo(uri) else readImage(uri) { exif ->
+            exifTakenAtMs = ExifDateParser.parse(exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL),
+                exif.getAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL),
+                exif.getAttribute(ExifInterface.TAG_SUBSEC_TIME_ORIGINAL), zone())
+        }
         val hash = preview?.let { bitmap ->
             try { currentCoroutineContext().ensureActive(); encode(bitmap) } finally { bitmap.recycle() }
         }
-        MediaContentMetadata(format, dimensions, hash)
+        currentCoroutineContext().ensureActive()
+        MediaContentMetadata(format, dimensions, hash, exifTakenAtMs)
     }
 
-    private fun readImage(uri: Uri): Pair<MediaDimensions?, Bitmap?> {
+    private fun readImage(uri: Uri, readExif: (ExifInterface) -> Unit): Pair<MediaDimensions?, Bitmap?> {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
         val exif = try { resolver.openInputStream(uri)?.use { ExifInterface(it) } } catch (_: IOException) { null }
+        exif?.let(readExif)
         val rotation = exif?.rotationDegrees ?: 0
         val dimensions = if (bounds.outWidth > 0 && bounds.outHeight > 0) {
             MediaDimensions(bounds.outWidth, bounds.outHeight, rotation)
