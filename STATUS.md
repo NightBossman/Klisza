@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.3.3 (wydana) · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: B6 · część 1/3 · Polityka dat i parsery nazw — oczekuje na następną sesję
+Bieżący etap: B6 · część 1/3 · Polityka dat i parsery nazw — w toku
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,7 +20,9 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - B6 · część 1/3: polityka dat, parsery nazw i podejrzane daty; testy KL-TEST-1.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- B6 1/3: gotowe czyste parsery nazw/EXIF i DatePolicy z testami granic, precyzji oraz obu wystąpień godziny 25.10.2026.
+- Pozostało: podłączyć politykę do synchronizacji, utrwalić nieznaną godzinę, migracja i testy telefonu; końcowa regresja oraz raport.
+- Odczyt EXIF z plików i kolejka pozostają w części 3/3; reguły interpretacji surowych pól są już wspólne.
 
 ## Zadania właściciela (najwyżej 5)
 - Odbierz B5 w Kliszy debug: Które foldery są twoje? po MIUI oraz Ustawienia → Widoczność; porównaj albumy z Galerią MIUI, oznacz kilka i cofnij w menu albumu, sprawdź okładki, tekst 200% i czytnik; docs/TESTY-ALBUMOW.md.
