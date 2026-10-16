@@ -312,6 +312,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
     2. rzeczywisty format, wymiary z nagłówka, źródło z nazwą i ikoną w pamięci podręcznej, ThumbHash.
     3. kolejka wzbogacania z priorytetami, praca w tle przez WorkManager, nadrabianie przy otwarciu.
   - Gotowe, gdy testy jednostkowe z KL-TEST-1 dla polityki dat i parserów przechodzą, w tym przypadek z prawdziwą nazwą pliku.
+  Wynik (2026-10-16): Ukończono część 1/3: DatePolicy, ścisłe parsery nazw i surowych pól EXIF, podejrzane daty, lokalne południe bez znanej godziny, milisekundy zrzutów i oba wystąpienia godziny 25.10.2026; synchronizacja i migracja 1→2→3 przeliczają daty bez ponownego skanu, zachowując własne metadane (D-214/D-215, docs/TESTY-DAT.md). Przeszły 35 testów JVM (19 nowych), 51 telefonu (4 nowe), 374 Rust, debug/release/oba benchmark, lint, granice, release Ciemni, fmt/clippy, guard i generatory; regresja ujawniła i naprawiła mały błąd timera starego testu anulowania folderu Windows (D-216). Dane syntetyczne i katalogi tymczasowe posprzątano, target >5 GB wyczyszczono do 25882711 B po guardzie; odczyt EXIF z plików/kolejka pozostają w części 3/3, a wzorzec Screenrecorder czeka na opcjonalną prawdziwą nazwę.
 
 **Lista kontrolna właściciela (B):**
 - [ ] Pierwsze uruchomienie przeprowadza przez wszystkie uprawnienia, a przyciski MIUI otwierają właściwe ekrany.

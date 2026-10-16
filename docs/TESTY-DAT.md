@@ -35,3 +35,5 @@ Regresja ujawniła małą usterkę starego testu Windows: timer próby anulowani
 
 - [ ] Przy okazji używania nagrania ekranu podaj samą rzeczywistą nazwę pliku Screenrecorder, aby potwierdzić wzorzec. Nie jest to warunek zamknięcia części 1/3.
 - [ ] Po wdrożeniu C4/D5 porównaj daty zrzutów w nocy zmiany czasu oraz samą datę plików WhatsAppa; ta część przygotowuje ich dane, bez nowego ekranu.
+
+Wynik (2026-10-16): 35 testów JVM, w tym 19 nowych testów parserów i polityki dat; 51 testów telefonu, w tym 4 nowe integracji dat i migracji; 374 testy Rust. Przeszły wszystkie buildy Androida (debug, release i oba benchmark), lint, granice modułów, release Ciemni, fmt/clippy, repo-guard i generatory. Przed pełną regresją testy zmienianych obszarów przeszły osobno; końcowy Rust wykonano pojedynczo, z dostępem do rejestru i poza obciążeniem buildu Androida. Z telefonu usunięto 99582 KiB syntetycznych plików debug oraz testowe wpisy MediaStore i puste foldery; wszystkie własne katalogi tymczasowe Rust zostały usunięte. Target 5825120539 B wyczyszczono; po ponownym guardzie 25882711 B. APK release ma 2382356 B; nie oceniano płynności na debug.

@@ -1,12 +1,13 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.3.3 (wydana) · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: B6 · część 1/3 · Polityka dat i parsery nazw — w toku
+Bieżący etap: B6 · część 2/3 · Format, wymiary, źródło i ThumbHash — oczekuje na następną sesję
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
 
 ## Ostatnie etapy (najwyżej 8, najnowsze na górze)
+- B6 · część 1/3 (2026-10-16): DatePolicy, ścisłe parsery nazw/surowego EXIF, podejrzane daty, precyzja i zmiana czasu; synchronizacja i migracja 1→2→3 bez ponownego skanu. 35 JVM (19 nowych), 51 telefonu (4 nowe), 374 Rust; buildy/lint/granice, release Ciemni, fmt/clippy, guard i generatory OK. D-214–216, docs/TESTY-DAT.md; naprawiony stary test anulowania folderu Windows.
 - B5 (2026-10-16): klasy folderów, migracja 1→2, stałe ID/retencja 90 dni i atomowe oznaczanie; opcjonalna siatka wyboru w pierwszym starcie/Ustawieniach, okładki i cofnięcie. 47 testów telefonu (14 nowych), dodatkowo 9 po poprawce błędu, 16 JVM i 374 Rust; wszystkie buildy, lint, granice, fmt, guard i generatory OK. D-211–213, docs/TESTY-ALBUMOW.md.
 - B4 (2026-10-15): pierwszy odczyt porcjami, przyrostowe generacje, obserwator 300 ms, wykrywanie braków, reaktywne liczniki/okładki, rzeczywiste Gotowe i izolowany indeks benchmark. 33 testy telefonu (11 nowych), 11 JVM, 374 Rust; debug/release/oba benchmark, lint, granice, release Ciemni, fmt, guard i generatory przeszły. D-209/D-210, docs/TESTY-SYNCHRONIZACJI.md.
 - B3 (2026-10-15): prowadzony start i ponowne sprawdzenie, obowiązkowe oba dostępy do mediów, opcjonalne dostępy/MIUI, zapasowe panele, trwałe potwierdzenia i ochrona po odebraniu uprawnień. 22 testy telefonu (8 nowych), 11 JVM, 374 Rust; debug/release/oba benchmark, lint, granice, release Ciemni, fmt, guard i generatory przeszły. Rzeczywiste panele i odmowa na POCO OK; D-206–208, docs/TESTY-PIERWSZEGO-URUCHOMIENIA.md.
@@ -14,31 +15,29 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - B1 (2026-10-14): generator 87 plików/7 formatów, EXIF, wszystkie wzorce nazw i pamięć podręczna gry; źródło 10 000 prywatnych plików/URI dla benchmark. 374 testy Rust, 8 JVM, buildy Androida, lint, fmt/clippy, guard i generatory przeszły. 4 testy instrumentacyjne przeszły po instalacji adb --no-streaming; opcje MIUI były włączone. D-200–202, tools/demo-media/README.md.
 - R13 (2026-10-14): zdarzenia ikony z Eksploratora (SendNotifyMessage) budzą pętlę GetMessageW, zamknięte menu nie wraca. 371 testów Rust, release, fmt/clippy, guard, generatory i PE przeszły. v0.3.3 wydana na polecenie właściciela; CI fc279ce i workflow 38556328446 zielone. D-199, docs/TESTY-ZASOBNIKA.md.
 - R12 poprawka review (2026-10-14): runtime.rs bez fałszywego E-X1 przy anulowaniu po awarii nasłuchu i bez paniki parowania; obsługa poleceń wydzielona, CI uruchamia cały tests/server.rs z test-faults, README opisuje 0.3.2. 369 testów Rust, release, fmt/clippy i guard przeszły. D-198.
-- R12 (2026-10-14): PPM i mapa albumów poprawione; 367 testów Rust + 4 instrumentowane, Android, release, fmt/clippy, guard, generatory i PE/67 ramek przeszły. CI 2e563bd oraz workflow 38501262788 zielone; v0.3.2 wydana. D-195–197, docs/TESTY-UKLADOW.md.
 
 ## Następne
-- B6 · część 1/3: polityka dat, parsery nazw i podejrzane daty; testy KL-TEST-1.
+- B6 · część 2/3: rzeczywisty format, wymiary z nagłówka, źródło z nazwą i ikoną w pamięci podręcznej, ThumbHash.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- B6 1/3: parsery nazw/EXIF, DatePolicy, synchronizacja i schemat 3 gotowe; 32 testy modelu i 11 telefonu przeszły. D-214/D-215.
-- Pozostało: końcowa regresja, wynik części w planie, aktualizacja stanu i sprzątanie; mapa w docs/TESTY-DAT.md.
-- Android: 35 JVM, 51 telefonu, wszystkie buildy/lint/granice OK. Naprawiony stary test anulowania folderu Windows (D-216); pozostał pełny Rust.
-- Odczyt EXIF z plików i kolejka pozostają w części 3/3; reguły interpretacji surowych pól są już wspólne.
+- B6 1/3 ukończona i sprawdzona; część 2/3 jest następna. D-214–216 i docs/TESTY-DAT.md opisują reguły oraz wyniki.
+- Schemat 3 zachowuje ID/metadane/generacje; takenAtHasTime rozróżnia lokalne południe WhatsAppa od znanej godziny, NULL oznacza Bez daty.
+- Parser surowego EXIF jest gotowy; fizyczny odczyt plików, kolejka i WorkManager pozostają w części 3/3. Źródło/etykietę/ikonę dodaje część 2/3.
 
 ## Zadania właściciela (najwyżej 5)
-- Odbierz B5 w Kliszy debug: Które foldery są twoje? po MIUI oraz Ustawienia → Widoczność; porównaj albumy z Galerią MIUI, oznacz kilka i cofnij w menu albumu, sprawdź okładki, tekst 200% i czytnik; docs/TESTY-ALBUMOW.md.
+- B6: przy okazji podaj samą prawdziwą nazwę pliku Screenrecorder do potwierdzenia wzorca (opcjonalne). Odbierz B5 w Kliszy debug: wybór folderów po MIUI i Ustawienia → Widoczność, porównanie z Galerią MIUI, oznaczanie/cofnięcie, okładki, tekst 200% i czytnik; docs/TESTY-DAT.md i docs/TESTY-ALBUMOW.md.
 - Odbierz B4 w Kliszy debug: Ustawienia → ponowne sprawdzenie dostępów → Gotowe; porównaj liczbę elementów z Galerią MIUI, sprawdź tekst 200% i czytnik; docs/TESTY-SYNCHRONIZACJI.md. Siatka i napływ kafelków w C3, otwarte arkusze w C/E.
 - Pozostaje odbiór B3: wygląd, trzy panele/potwierdzenia MIUI, ponowne otwarcie z Ustawień i animacje; docs/TESTY-PIERWSZEGO-URUCHOMIENIA.md. Dialog wyboru części zdjęć na Androidzie 14+ poza referencją Android 13; banery przy wdrożeniu funkcji.
 - Pobierz i uruchom EXE z v0.3.3; sprawdź: PPM i Shift+F10 od razu otwierają menu, LPM po terminie dwukliku, dwuklik otwiera folder, zamknięte menu nie wraca; docs/TESTY-ZASOBNIKA.md. Pozostaje odbiór R: 12 punktów w docs/plans/LOOP-1.md, w tym okno informacji, motyw/DPI, restart Eksploratora, aktualizacja/autostart, wybudzenie/sieć i parowanie. Skanowanie Kliszą po T2.
 - Lista A: odbierz prywatne repozytorium, zielone CI i wydanie v0.2.0; skopiuj keystore i hasła z %USERPROFILE%\.klisza\ do menedżera haseł (klucz jest stały).
 
 ## Pomiary (najwyżej 6 linii)
+- B6 1/3: APK release 2382356 B; target 5825120539 B (>5 GB) wyczyszczono, po guardzie 25882711 B. Usunięto 99582 KiB syntetycznych plików debug, testowe wpisy MediaStore/puste foldery i wszystkie własne katalogi tymczasowe Rust; zostały małe logi, bez kopii mediów/EXE ani worktree.
 - B5: APK release 2365972 B; target 4370319268 B (<5 GB). Usunięto syntetyczne pliki debug (99578 KiB), testowe wpisy MediaStore/puste foldery, podglądy i oba własne katalogi tymczasowe Rust; zostały małe logi, bez kopii mediów/EXE i worktree.
 - B4: APK release 2134748 B; target 4364900966 B (<5 GB). Usunięto syntetyczne pliki debug (99578 KiB), wszystkie demonstracyjne wpisy MediaStore i puste foldery oraz własny katalog tymczasowy Rust; zostały małe logi, bez kopii mediów/EXE i worktree.
 - B3: APK release 2052664 B; target 5086494765 B (>5 GB) wyczyszczono, po guardzie 25882719 B. Usunięto dane syntetyczne telefonu (99578 KiB), własny katalog tymczasowy Rust i zrzut powitania; zostały małe logi/skrypt, bez kopii mediów/EXE i worktree.
 - B2: APK release 1572812 B; target 3994285183 B (<5 GB). Usunięto 10 000 syntetycznych plików telefonu (99578 KiB według du) i oba puste katalogi tymczasowe testów; zostały małe logi, bez kopii mediów/EXE ani worktree.
 - B1: 87 plików, 515518 B; wszystkie zdekodowane przez FFmpeg, wzorce filmów powtarzalne. APK release bez danych, biblioteka release bez klas syntetycznych. Target 5060730412 B wyczyszczono (>5 GB), po guardzie 25882706 B; wygenerowane zestawy i prywatne dane testowe telefonu usunięto, zostały małe raporty.
-- R13: pętla Runtime z dostarczaniem jak w Eksploratorze — przed poprawką PPM/klawiatura bez menu w 2 s, LPM 530 ms; po poprawce PPM 6–27 ms, klawiatura 7 ms, LPM 502 ms. Wydane EXE 2805760 B, APK 1277569 B; lokalny EXE 2801664 B. Target 25882711 B, bez dużych danych sesji.
 
 ## Znane odstępstwa od planu (najwyżej 8)
 - D-211/D-212: migracja jednorazowo uzupełnia właściciela pliku pełnym odczytem. Bez dostępu do wszystkich plików brak mediów nie potwierdza braku folderu; retencja może zacząć się później. Po 90 dniach wygasają ustawienia, a minimalna tożsamość chroni relacje metadanych.
