@@ -13,7 +13,8 @@ import pl.nightbosman.klisza.core.data.*
 import pl.nightbosman.klisza.core.model.*
 
 class IndexSync(private val database: MediaIndex, private val source: MediaStoreSource,
-    private val folderPresence: FolderPresence = FolderPresence { _, _ -> null }) {
+    private val folderPresence: FolderPresence = FolderPresence { _, _ -> null },
+    private val sourceApps: SourceAppRepository? = null) {
     private val store = IndexSyncStore(database)
     private val mutex = Mutex()
     private val mutableState = MutableStateFlow<InitialIndexState>(InitialIndexState.Idle)
@@ -42,6 +43,8 @@ class IndexSync(private val database: MediaIndex, private val source: MediaStore
                     source.readChanges(volume, after, start.generation) { records ->
                         currentCoroutineContext().ensureActive()
                         check(source.version(volume).version == start.version) { "MediaStore version changed" }
+                        records.mapNotNull { SourceAppPolicy.sourceApp(it.displayName, it.ownerPackageName) }
+                            .distinct().forEach { sourceApps?.resolve(it) }
                         store.apply(volume, records)
                         processed += records.size
                         mutableState.value = InitialIndexState.Scanning(processed)

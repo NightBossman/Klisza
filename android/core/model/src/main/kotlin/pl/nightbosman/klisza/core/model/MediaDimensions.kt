@@ -10,9 +10,12 @@ data class MediaDimensions(val width: Int, val height: Int, val rotationDegrees:
 
 object SourceAppPolicy {
     private val packageName = Regex("[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z][A-Za-z0-9_]*)+")
+    fun isPackageName(value: String) = packageName.matches(value)
     fun sourceApp(displayName: String, ownerPackageName: String?): String? {
         val parsed = FileNameParser.parse(displayName)
         return if (parsed.kind == FileNameKind.SCREENSHOT) parsed.sourceApp
         else ownerPackageName?.takeIf { packageName.matches(it) }
     }
 }
+
+data class SourceAppInfo(val label: String, val icon: ByteArray?)

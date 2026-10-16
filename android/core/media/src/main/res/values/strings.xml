@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_instagram">Instagram</string>
+    <string name="source_tiktok">TikTok</string>
+    <string name="source_facebook">Facebook</string>
+    <string name="source_messenger">Messenger</string>
+    <string name="source_whatsapp">WhatsApp</string>
+    <string name="source_telegram">Telegram</string>
+    <string name="source_home_screen">Ekran główny</string>
+    <string name="source_system_panel">Panel systemowy</string>
+    <string name="source_klisza">Klisza</string>
+</resources>
