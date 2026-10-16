@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.4.0 (ukończona; publikacja przez v0.4.0) · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: C1 · System projektowy — oczekuje na następną sesję
+Bieżący etap: C1 · System projektowy — tokeny gotowe, trwa podłączanie ustawień
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,7 +20,9 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - C1: motywy, kolory, typografia, kształty, haptyka, polskie formatowanie i test kontrastu zgodnie z DESIGN.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- C1: pełne palety, Instrument Sans z osiami/tnum, kształty, odstępy, ikony i pomocnik haptyki gotowe; D-223.
+- Testy core:model i core:designsystem (9), assembleDebug oraz repo-guard przeszły; logi local/c1-design/.
+- Zostały: trwały przełącznik motywu/kolorów tapety, paski systemowe, wspólne komponenty i użycie formatowania, testy telefonu, pełna regresja i zamknięcie C1.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista B (0.4.0): pierwszy start prowadzi przez uprawnienia i przyciski MIUI otwierają właściwe ekrany; „Które foldery są twoje?” pokazuje albumy z Galerii MIUI; „Gotowe” podaje zbliżoną liczbę elementów. Pełna lista: docs/plans/LOOP-1.md.
