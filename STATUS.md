@@ -1,12 +1,13 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.3.3 (wydana) · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: B6 · część 2/3 · Format, wymiary, źródło i ThumbHash — w toku
+Bieżący etap: B6 · część 3/3 · Kolejka wzbogacania i WorkManager — oczekuje na następną sesję
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
 
 ## Ostatnie etapy (najwyżej 8, najnowsze na górze)
+- B6 · część 2/3 (2026-10-16): formaty z sygnatur, wymiary/orientacja, ThumbHash, trwałe etykiety i ikony źródeł oraz zapis dla tej samej wersji pliku bez migracji. 44 JVM (9 nowych), 62 telefonu (11 nowych), 374 Rust; wszystkie buildy/lint/granice, release Ciemni, fmt/clippy, guard, generatory i PE OK. D-217–219, docs/TESTY-METADANYCH.md; testy strażnika powtórzono po poprawieniu izolacji katalogu tymczasowego.
 - B6 · część 1/3 (2026-10-16): DatePolicy, ścisłe parsery nazw/surowego EXIF, podejrzane daty, precyzja i zmiana czasu; synchronizacja i migracja 1→2→3 bez ponownego skanu. 35 JVM (19 nowych), 51 telefonu (4 nowe), 374 Rust; buildy/lint/granice, release Ciemni, fmt/clippy, guard i generatory OK. D-214–216, docs/TESTY-DAT.md; naprawiony stary test anulowania folderu Windows.
 - B5 (2026-10-16): klasy folderów, migracja 1→2, stałe ID/retencja 90 dni i atomowe oznaczanie; opcjonalna siatka wyboru w pierwszym starcie/Ustawieniach, okładki i cofnięcie. 47 testów telefonu (14 nowych), dodatkowo 9 po poprawce błędu, 16 JVM i 374 Rust; wszystkie buildy, lint, granice, fmt, guard i generatory OK. D-211–213, docs/TESTY-ALBUMOW.md.
 - B4 (2026-10-15): pierwszy odczyt porcjami, przyrostowe generacje, obserwator 300 ms, wykrywanie braków, reaktywne liczniki/okładki, rzeczywiste Gotowe i izolowany indeks benchmark. 33 testy telefonu (11 nowych), 11 JVM, 374 Rust; debug/release/oba benchmark, lint, granice, release Ciemni, fmt, guard i generatory przeszły. D-209/D-210, docs/TESTY-SYNCHRONIZACJI.md.
@@ -14,15 +15,14 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - B2 (2026-10-15): Room 1 z 14 tabelami, stałe ID i ścisłe konflikty, eksport schematu bez migracji destrukcyjnej; DataStore z 23 polami i wspólne zależności aplikacji. 14 testów telefonu (10 nowych), 8 JVM, 374 Rust, buildy debug/release/obu benchmark, lint, granice modułów, fmt, guard i generatory przeszły. D-203–205, docs/TESTY-INDEKSU.md.
 - B1 (2026-10-14): generator 87 plików/7 formatów, EXIF, wszystkie wzorce nazw i pamięć podręczna gry; źródło 10 000 prywatnych plików/URI dla benchmark. 374 testy Rust, 8 JVM, buildy Androida, lint, fmt/clippy, guard i generatory przeszły. 4 testy instrumentacyjne przeszły po instalacji adb --no-streaming; opcje MIUI były włączone. D-200–202, tools/demo-media/README.md.
 - R13 (2026-10-14): zdarzenia ikony z Eksploratora (SendNotifyMessage) budzą pętlę GetMessageW, zamknięte menu nie wraca. 371 testów Rust, release, fmt/clippy, guard, generatory i PE przeszły. v0.3.3 wydana na polecenie właściciela; CI fc279ce i workflow 38556328446 zielone. D-199, docs/TESTY-ZASOBNIKA.md.
-- R12 poprawka review (2026-10-14): runtime.rs bez fałszywego E-X1 przy anulowaniu po awarii nasłuchu i bez paniki parowania; obsługa poleceń wydzielona, CI uruchamia cały tests/server.rs z test-faults, README opisuje 0.3.2. 369 testów Rust, release, fmt/clippy i guard przeszły. D-198.
 
 ## Następne
-- B6 · część 2/3: rzeczywisty format, wymiary z nagłówka, źródło z nazwą i ikoną w pamięci podręcznej, ThumbHash.
+- B6 · część 3/3: kolejka widoczne → najnowsze → pozostałe, odczyt dat EXIF, WorkManager i nadrabianie przy otwarciu.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- B6 2/3: gotowe parsery PROTOCOL 8, MediaDimensions, wybór źródła i odczyt nagłówków/orientacji oraz ThumbHash (D-217/D-218); 9 nowych testów JVM.
-- Cache i zapis wyników sprawdzone: 44 JVM i 62 telefonu, wszystkie buildy Androida, lint i granice OK; został Rust i zapis wyniku części. D-023 ma uzasadniony wyjątek lint przy QUERY_ALL_PACKAGES.
-- Schemat 3 i polityka dat z części 1/3 pozostają; kolejka, odczyt dat EXIF i WorkManager należą do części 3/3.
+- B6 2/3 ukończona i sprawdzona; następna część 3/3. D-217–219 oraz docs/TESTY-METADANYCH.md opisują mechanizmy, testy i granice.
+- MediaEnrichment łączy odczyt URI z zapisem dla tej samej wersji pliku; MediaContentReader odczytuje format, wymiary/orientację i ThumbHash. SourceAppRepository utrwala nazwę i ikonę; schemat nadal 3.
+- enrichmentVersion = 0 czeka na pełny przebieg: dołączyć fizyczny odczyt dat EXIF do gotowej DatePolicy, priorytety/kolejkę i WorkManager. Podglądy w siatce/Szczegóły należą do C3/D3.
 
 ## Zadania właściciela (najwyżej 5)
 - B6: przy okazji podaj samą prawdziwą nazwę pliku Screenrecorder do potwierdzenia wzorca (opcjonalne). Odbierz B5 w Kliszy debug: wybór folderów po MIUI i Ustawienia → Widoczność, porównanie z Galerią MIUI, oznaczanie/cofnięcie, okładki, tekst 200% i czytnik; docs/TESTY-DAT.md i docs/TESTY-ALBUMOW.md.
@@ -32,12 +32,12 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - Lista A: odbierz prywatne repozytorium, zielone CI i wydanie v0.2.0; skopiuj keystore i hasła z %USERPROFILE%\.klisza\ do menedżera haseł (klucz jest stały).
 
 ## Pomiary (najwyżej 6 linii)
+- B6 2/3: APK release 2383914 B (podpis i licencja ThumbHash OK); EXE 2805760 B; target 4639149858 B (<5 GB). Usunięto 99578 KiB syntetycznych mediów debug, testowe wpisy MediaStore/puste foldery i własne katalogi tymczasowe Rust poza repo i pod local/; zostały małe logi/JSON, bez kopii mediów/EXE ani worktree.
 - B6 1/3: APK release 2382356 B; target 5825120539 B (>5 GB) wyczyszczono, po guardzie 25882711 B. Usunięto 99582 KiB syntetycznych plików debug, testowe wpisy MediaStore/puste foldery i wszystkie własne katalogi tymczasowe Rust; zostały małe logi, bez kopii mediów/EXE ani worktree.
 - B5: APK release 2365972 B; target 4370319268 B (<5 GB). Usunięto syntetyczne pliki debug (99578 KiB), testowe wpisy MediaStore/puste foldery, podglądy i oba własne katalogi tymczasowe Rust; zostały małe logi, bez kopii mediów/EXE i worktree.
 - B4: APK release 2134748 B; target 4364900966 B (<5 GB). Usunięto syntetyczne pliki debug (99578 KiB), wszystkie demonstracyjne wpisy MediaStore i puste foldery oraz własny katalog tymczasowy Rust; zostały małe logi, bez kopii mediów/EXE i worktree.
 - B3: APK release 2052664 B; target 5086494765 B (>5 GB) wyczyszczono, po guardzie 25882719 B. Usunięto dane syntetyczne telefonu (99578 KiB), własny katalog tymczasowy Rust i zrzut powitania; zostały małe logi/skrypt, bez kopii mediów/EXE i worktree.
 - B2: APK release 1572812 B; target 3994285183 B (<5 GB). Usunięto 10 000 syntetycznych plików telefonu (99578 KiB według du) i oba puste katalogi tymczasowe testów; zostały małe logi, bez kopii mediów/EXE ani worktree.
-- B1: 87 plików, 515518 B; wszystkie zdekodowane przez FFmpeg, wzorce filmów powtarzalne. APK release bez danych, biblioteka release bez klas syntetycznych. Target 5060730412 B wyczyszczono (>5 GB), po guardzie 25882706 B; wygenerowane zestawy i prywatne dane testowe telefonu usunięto, zostały małe raporty.
 
 ## Znane odstępstwa od planu (najwyżej 8)
 - D-211/D-212: migracja jednorazowo uzupełnia właściciela pliku pełnym odczytem. Bez dostępu do wszystkich plików brak mediów nie potwierdza braku folderu; retencja może zacząć się później. Po 90 dniach wygasają ustawienia, a minimalna tożsamość chroni relacje metadanych.
