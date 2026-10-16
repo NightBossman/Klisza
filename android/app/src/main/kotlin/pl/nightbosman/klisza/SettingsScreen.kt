@@ -1,0 +1,74 @@
+package pl.nightbosman.klisza
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.dp
+import pl.nightbosman.klisza.core.designsystem.*
+import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
+import pl.nightbosman.klisza.core.model.*
+
+@Composable
+fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed: Boolean,
+    onBack: () -> Unit, onTheme: (ThemeMode) -> Unit, onDynamicColors: (Boolean) -> Unit,
+    onClaimFolders: () -> Unit, onReviewAccess: () -> Unit, dynamicColorsAvailable: Boolean = wallpaperColorsAvailable()) {
+    var themePicker by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(KliszaSpacing.screen),
+        verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
+        KliszaTextButton(onBack) { Text(stringResource(R.string.onboarding_back)) }
+        Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.settings_appearance), style = MaterialTheme.typography.titleSmall)
+        KliszaTextButton({ themePicker = true }, enabled = !saving) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
+                Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(themeLabel(settings.themeMode)), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (dynamicColorsAvailable) Row(Modifier.fillMaxWidth().heightIn(min = KliszaSpacing.touchTarget)
+            .toggleable(settings.dynamicColors, enabled = !saving, role = Role.Switch, onValueChange = onDynamicColors),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.settings_dynamic_colors), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            Spacer(Modifier.width(16.dp))
+            Switch(checked = settings.dynamicColors, onCheckedChange = null, enabled = !saving)
+        }
+        if (writeFailed) Text(stringResource(R.string.onboarding_write_failed), color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        Text(stringResource(R.string.settings_visibility), style = MaterialTheme.typography.titleSmall)
+        KliszaTextButton(onClaimFolders) { Text(stringResource(R.string.claim_folders_title)) }
+        Text(stringResource(R.string.settings_system), style = MaterialTheme.typography.titleSmall)
+        KliszaTextButton(onReviewAccess) { Text(stringResource(R.string.settings_check_access)) }
+    }
+    if (themePicker) AlertDialog(onDismissRequest = { themePicker = false }, shape = KliszaShapes.dialog,
+        title = { Text(stringResource(R.string.settings_theme)) }, text = {
+            Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
+                ThemeMode.entries.forEach { mode ->
+                    Row(Modifier.fillMaxWidth().heightIn(min = KliszaSpacing.touchTarget)
+                        .selectable(selected = mode == settings.themeMode, enabled = !saving, role = Role.RadioButton,
+                            onClick = { onTheme(mode); themePicker = false }).padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = mode == settings.themeMode, onClick = null, enabled = !saving)
+                        Spacer(Modifier.width(16.dp))
+                        Text(stringResource(themeLabel(mode)), style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        }, confirmButton = {
+            KliszaTextButton({ themePicker = false }) { Text(stringResource(R.string.claim_folders_cancel)) }
+        })
+}
+
+private fun themeLabel(mode: ThemeMode): Int = when (mode) {
+    ThemeMode.LIGHT -> R.string.settings_theme_light
+    ThemeMode.DARK -> R.string.settings_theme_dark
+    ThemeMode.SYSTEM -> R.string.settings_theme_system
+}

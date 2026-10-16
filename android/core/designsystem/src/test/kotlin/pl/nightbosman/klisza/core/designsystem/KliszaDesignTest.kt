@@ -2,6 +2,7 @@ package pl.nightbosman.klisza.core.designsystem
 
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
 import org.junit.Assert.*
 import org.junit.Test
@@ -40,5 +41,22 @@ class KliszaDesignTest {
         assertEquals(listOf(HapticFeedbackType.LongPress, HapticFeedbackType.SegmentFrequentTick,
             HapticFeedbackType.GestureThresholdActivate, HapticFeedbackType.ToggleOn, HapticFeedbackType.ToggleOff,
             HapticFeedbackType.SegmentFrequentTick, HapticFeedbackType.Confirm, HapticFeedbackType.Reject), recorded)
+    }
+
+    @Test fun androidThirteenUsesSupportedFeedbackInsteadOfNewPlatformConstants() {
+        val recorded = mutableListOf<HapticFeedbackType>()
+        val haptics = KliszaHaptics(richFeedback = false) { recorded.add(it) }
+        listOf(KliszaHaptic.SELECTION_TICK, KliszaHaptic.GRID_DENSITY,
+            KliszaHaptic.FAVORITE_ON, KliszaHaptic.FAVORITE_OFF).forEach(haptics::play)
+        assertEquals(listOf(HapticFeedbackType.TextHandleMove, HapticFeedbackType.LongPress,
+            HapticFeedbackType.ContextClick, HapticFeedbackType.TextHandleMove), recorded)
+    }
+
+    @Test fun expressiveEmphasizedStylesKeepThePackagedFontAndTabularNumbers() {
+        val styles = KliszaTypography.javaClass.methods.filter {
+            it.name.startsWith("get") && it.name.endsWith("Emphasized") && it.parameterCount == 0
+        }.map { it.invoke(KliszaTypography) as TextStyle }
+        assertEquals(15, styles.size)
+        styles.forEach { assertNotNull(it.fontFamily); assertEquals("tnum", it.fontFeatureSettings) }
     }
 }

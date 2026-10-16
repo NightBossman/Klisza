@@ -20,10 +20,9 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - C1: motywy, kolory, typografia, kształty, haptyka, polskie formatowanie i test kontrastu zgodnie z DESIGN.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- C1: pełne palety, Instrument Sans z osiami/tnum, kształty, odstępy, ikony i pomocnik haptyki gotowe; D-223.
-- Testy core:model i core:designsystem (9), assembleDebug oraz repo-guard przeszły; logi local/c1-design/.
-- Zostały: trwały przełącznik motywu/kolorów tapety, paski systemowe, wspólne komponenty i użycie formatowania, testy telefonu, pełna regresja i zamknięcie C1.
-
+- C1: tokeny, motywy, trwałe ustawienia wyglądu, paski systemowe, polskie zasoby, kształty i haptyka gotowe; D-223/D-224.
+- Testy modułów i assembleDebug OK. Na POCO 12 testów ustawień/stanu przeszło; późniejszą instalację podglądów MIUI odrzuciło dwa razy (opcje USB wcześniej potwierdzone).
+- Zostały: pełna regresja/buildy/lint, ponowienie końcowych testów telefonu po odblokowaniu MIUI, kontrola podglądów, mapa wymagań, sprzątanie i zamknięcie C1.
 ## Zadania właściciela (najwyżej 5)
 - Lista B (0.4.0): pierwszy start prowadzi przez uprawnienia i przyciski MIUI otwierają właściwe ekrany; „Które foldery są twoje?” pokazuje albumy z Galerii MIUI; „Gotowe” podaje zbliżoną liczbę elementów. Pełna lista: docs/plans/LOOP-1.md.
 - Odbierz B3–B5 także z Ustawień: trzy potwierdzenia MIUI, oznaczanie/cofnięcie folderów, okładki, tekst 200%, czytnik i animacje; docs/TESTY-PIERWSZEGO-URUCHOMIENIA.md, TESTY-ALBUMOW.md i TESTY-SYNCHRONIZACJI.md. Dialog części zdjęć wymaga Androida 14+.

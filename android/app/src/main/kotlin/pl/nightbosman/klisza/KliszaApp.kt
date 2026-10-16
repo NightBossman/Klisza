@@ -9,7 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -18,15 +18,17 @@ import pl.nightbosman.klisza.core.model.PolishFormats
 import pl.nightbosman.klisza.onboarding.*
 import pl.nightbosman.klisza.albums.*
 import pl.nightbosman.klisza.core.model.Onboarding
+import pl.nightbosman.klisza.core.designsystem.*
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SettingsLoading() { LoadingIndicator() }
+private fun SettingsLoading() { KliszaLoadingIndicator(Modifier.size(48.dp)) }
 
 @Composable
 fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
     foldersViewModel: ClaimFoldersViewModel? = null, onVisibleItems: (List<String>) -> Unit = {}) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val haptics = rememberKliszaHaptics()
     var settingsVisible by rememberSaveable { mutableStateOf(false) }
     var foldersVisible by rememberSaveable { mutableStateOf(false) }
     val foldersState = foldersViewModel?.state?.collectAsStateWithLifecycle()?.value ?: ClaimFoldersState()
@@ -49,7 +51,7 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                 if (state.step == OnboardingStep.CLAIM_FOLDERS) {
                     val steps = Onboarding.steps(state.access.miui)
                     ClaimFoldersScreen(foldersState, state.index, { foldersViewModel?.toggle(it) },
-                        { foldersViewModel?.claim { viewModel.next() } }, { foldersViewModel?.unclaim(it) },
+                        { foldersViewModel?.claim { haptics.play(KliszaHaptic.CONFIRM); viewModel.next() } }, { foldersViewModel?.unclaim(it) },
                         { viewModel.next() }, { foldersViewModel?.clearSelection(); viewModel.next(true) },
                         viewModel::back, { foldersViewModel?.reload(); viewModel.retryIndex() }, onboarding = true,
                         steps = steps.size, onVisibleItems = onVisibleItems)
@@ -59,25 +61,15 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
             foldersVisible -> {
                 BackHandler { if (!foldersState.saving) closeFolders() }
                 ClaimFoldersScreen(foldersState, state.index, { foldersViewModel?.toggle(it) },
-                    { foldersViewModel?.claim { closeFolders() } }, { foldersViewModel?.unclaim(it) },
+                    { foldersViewModel?.claim { haptics.play(KliszaHaptic.CONFIRM); closeFolders() } }, { foldersViewModel?.unclaim(it) },
                     { closeFolders() }, { closeFolders() }, { closeFolders() },
                     { foldersViewModel?.reload(); viewModel.retryIndex() }, onVisibleItems = onVisibleItems)
             }
             settingsVisible -> {
                 BackHandler { settingsVisible = false }
-                Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(24.dp)) {
-                    TextButton(onClick = { settingsVisible = false }, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(stringResource(R.string.onboarding_back))
-                    }
-                    Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium)
-                    Text(stringResource(R.string.settings_visibility), style = MaterialTheme.typography.titleSmall)
-                    OnboardingButton({ foldersViewModel?.clearSelection(); foldersVisible = true }) {
-                        Text(stringResource(R.string.claim_folders_title))
-                    }
-                    Text(stringResource(R.string.settings_system), style = MaterialTheme.typography.titleSmall)
-                    OnboardingButton(viewModel::review) { Text(stringResource(R.string.settings_check_access)) }
-                }
+                SettingsScreen(state.settings!!, state.saving, state.problem == OnboardingProblem.WRITE_SETTINGS,
+                    { settingsVisible = false }, viewModel::setThemeMode, viewModel::setDynamicColors,
+                    { foldersViewModel?.clearSelection(); foldersVisible = true }, viewModel::review)
             }
             else -> Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {

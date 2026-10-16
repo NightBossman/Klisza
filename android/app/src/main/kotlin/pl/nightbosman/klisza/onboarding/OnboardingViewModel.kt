@@ -136,6 +136,10 @@ class OnboardingViewModel(
         }
     })
 
+    fun setThemeMode(mode: ThemeMode) = writeSettings({ it.copy(themeMode = mode) })
+
+    fun setDynamicColors(enabled: Boolean) = writeSettings({ it.copy(dynamicColors = enabled) })
+
     fun open(target: AccessTarget) {
         val opened = permissions.open(target)
         mutableState.update { it.copy(problem = if (opened) null else OnboardingProblem.OPEN_SETTINGS) }

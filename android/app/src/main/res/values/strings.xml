@@ -37,6 +37,12 @@
     <string name="onboarding_write_failed">Nie udało się zapisać ustawień Kliszy. Spróbuj ponownie.</string>
     <string name="onboarding_retry">Spróbuj ponownie</string>
     <string name="settings_title">Ustawienia</string>
+    <string name="settings_appearance">Wygląd</string>
+    <string name="settings_theme">Motyw</string>
+    <string name="settings_theme_light">Jasny</string>
+    <string name="settings_theme_dark">Ciemny</string>
+    <string name="settings_theme_system">Systemowy</string>
+    <string name="settings_dynamic_colors">Kolory z tapety</string>
     <string name="settings_system">System</string>
     <string name="settings_check_access">Sprawdź uprawnienia i ustawienia MIUI</string>
     <string name="photos_title">Zdjęcia</string>

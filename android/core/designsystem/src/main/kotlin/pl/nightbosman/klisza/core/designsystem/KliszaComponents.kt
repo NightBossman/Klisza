@@ -1,0 +1,43 @@
+package pl.nightbosman.klisza.core.designsystem
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.progressSemantics
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import pl.nightbosman.klisza.core.model.PolishFormats
+
+@Composable
+fun polishStringResource(@StringRes id: Int, vararg formatArgs: Any): String =
+    PolishFormats.text(stringResource(id, *formatArgs))
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun KliszaButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit) {
+    Button(onClick = onClick, modifier = modifier.heightIn(min = KliszaSpacing.touchTarget), enabled = enabled,
+        shapes = KliszaShapes.buttonShapes, content = content)
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun KliszaTextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit) {
+    Button(onClick = onClick, modifier = modifier.heightIn(min = KliszaSpacing.touchTarget), enabled = enabled,
+        shapes = KliszaShapes.buttonShapes, colors = ButtonDefaults.textButtonColors(), elevation = null, content = content)
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun KliszaLoadingIndicator(modifier: Modifier = Modifier) {
+    Box(modifier, contentAlignment = Alignment.Center) {
+        if (LocalKliszaAnimationsEnabled.current) LoadingIndicator(Modifier.size(48.dp))
+        else Box(Modifier.width(48.dp).height(4.dp).progressSemantics()
+            .background(MaterialTheme.colorScheme.primary, KliszaShapes.button))
+    }
+}

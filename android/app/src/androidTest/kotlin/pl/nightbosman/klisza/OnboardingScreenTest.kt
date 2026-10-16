@@ -147,7 +147,7 @@ class OnboardingScreenTest {
             compose.onNodeWithText(text(R.string.photos_title)).assertExists()
             compose.onNodeWithText(text(R.string.settings_title)).performClick()
             compose.onNodeWithText(text(R.string.settings_system)).assertExists()
-            compose.onNodeWithText(text(R.string.claim_folders_title)).performClick()
+            compose.onNodeWithText(text(R.string.claim_folders_title)).performScrollTo().performClick()
             compose.onNodeWithText("Demo").performScrollTo().performClick()
             compose.onNodeWithText(compose.activity.getString(R.string.claim_folders_apply, "1")).performClick()
             compose.onNodeWithText(text(R.string.claim_folders_confirm)).performClick()
@@ -158,7 +158,7 @@ class OnboardingScreenTest {
             compose.onNodeWithText(text(R.string.claim_folder_undo)).performClick()
             compose.waitUntil(5000) { foldersModel.state.value.folders.single().album.folderClass == FolderClass.UNKNOWN }
             compose.onNodeWithText(text(R.string.claim_folders_done)).performClick()
-            compose.onNodeWithText(text(R.string.settings_check_access)).performClick()
+            compose.onNodeWithText(text(R.string.settings_check_access)).performScrollTo().performClick()
             compose.onNodeWithText(text(R.string.onboarding_welcome)).assertExists()
             compose.onNodeWithText(text(R.string.onboarding_next)).performClick()
             compose.onNodeWithText(text(R.string.onboarding_satisfied)).assertExists()

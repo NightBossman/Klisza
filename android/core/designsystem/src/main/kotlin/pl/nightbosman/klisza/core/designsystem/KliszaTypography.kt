@@ -1,6 +1,7 @@
 package pl.nightbosman.klisza.core.designsystem
 
 import androidx.compose.material3.Typography
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -17,7 +18,7 @@ private fun instrumentStyle(size: Int, height: Int, weight: Int, width: Int) = T
     fontFeatureSettings = "tnum", letterSpacing = 0.sp,
 )
 
-val KliszaTypography = Typography(
+private val regularTypography = Typography(
     displayLarge = instrumentStyle(44, 52, 650, 80),
     displayMedium = instrumentStyle(44, 52, 650, 80),
     displaySmall = instrumentStyle(28, 36, 600, 88),
@@ -33,4 +34,23 @@ val KliszaTypography = Typography(
     labelLarge = instrumentStyle(14, 20, 550, 96),
     labelMedium = instrumentStyle(12, 16, 500, 96),
     labelSmall = instrumentStyle(11, 16, 550, 96),
+)
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+val KliszaTypography = regularTypography.copy(
+    displayLargeEmphasized = regularTypography.displayLarge,
+    displayMediumEmphasized = regularTypography.displayMedium,
+    displaySmallEmphasized = regularTypography.displaySmall,
+    headlineLargeEmphasized = regularTypography.headlineLarge,
+    headlineMediumEmphasized = regularTypography.headlineMedium,
+    headlineSmallEmphasized = regularTypography.headlineSmall,
+    titleLargeEmphasized = regularTypography.titleLarge,
+    titleMediumEmphasized = regularTypography.titleMedium,
+    titleSmallEmphasized = regularTypography.titleSmall,
+    bodyLargeEmphasized = regularTypography.bodyLarge,
+    bodyMediumEmphasized = regularTypography.bodyMedium,
+    bodySmallEmphasized = regularTypography.bodySmall,
+    labelLargeEmphasized = regularTypography.labelLarge,
+    labelMediumEmphasized = regularTypography.labelMedium,
+    labelSmallEmphasized = regularTypography.labelSmall,
 )

@@ -15,13 +15,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
+import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.designsystem.icons.*
+import pl.nightbosman.klisza.core.designsystem.*
+import pl.nightbosman.klisza.core.designsystem.KliszaTextButton as TextButton
 import pl.nightbosman.klisza.core.model.*
 
 @Composable
@@ -132,7 +133,7 @@ internal fun OnboardingProgress(current: Int, total: Int) {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun OnboardingButton(onClick: () -> Unit, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
-    Button(onClick = onClick, enabled = enabled, shapes = ButtonDefaults.shapes(),
+    KliszaButton(onClick = onClick, enabled = enabled,
         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), content = content)
 }
 
@@ -155,13 +156,13 @@ private fun MiuiSetting(label: Int, confirmed: Boolean, target: AccessTarget, sa
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun InitialIndexProgress(state: InitialIndexState) {
-    val numbers = MaterialTheme.typography.bodyLarge.merge(TextStyle(fontFeatureSettings = "tnum"))
+    val numbers = MaterialTheme.typography.bodyLarge
     Spacer(Modifier.height(16.dp))
     when (state) {
         InitialIndexState.Idle -> Unit
         is InitialIndexState.Scanning -> {
             val total = state.total
-            if (total == null) LoadingIndicator(Modifier.size(48.dp))
+            if (total == null) KliszaLoadingIndicator(Modifier.size(48.dp))
             else LinearProgressIndicator(progress = { if (total == 0) 1f else state.processed.toFloat() / total },
                 modifier = Modifier.fillMaxWidth().height(8.dp))
             Spacer(Modifier.height(8.dp))

@@ -90,6 +90,44 @@ class OnboardingStateTest {
         assertFalse(model.state.value.settings!!.miuiAutostartConfirmed)
     }
 
+    @Test fun appearanceWritesPreserveOtherPreferencesAndReopenInTheSameMode() = runBlocking {
+        repository.update { it.copy(showHidden = true, miuiBatteryConfirmed = true) }
+        val model = model()
+        model.await { it.settings != null }
+        ui { model.setThemeMode(ThemeMode.DARK) }
+        model.await { !it.saving && it.settings?.themeMode == ThemeMode.DARK }
+        ui { model.setDynamicColors(true) }
+        model.await { !it.saving && it.settings?.dynamicColors == true }
+        val reopened = model()
+        val result = reopened.await { it.settings?.dynamicColors == true }.settings!!
+        assertEquals(ThemeMode.DARK, result.themeMode)
+        assertTrue(result.showHidden)
+        assertTrue(result.miuiBatteryConfirmed)
+    }
+
+    @Test fun appearanceWriteFailureKeepsThePreviousThemeAndCanBeRetried() = runBlocking {
+        var fail = true
+        val values = kotlinx.coroutines.flow.MutableStateFlow(androidx.datastore.preferences.core.emptyPreferences())
+        val store = object : androidx.datastore.core.DataStore<androidx.datastore.preferences.core.Preferences> {
+            override val data = values
+            override suspend fun updateData(transform: suspend (androidx.datastore.preferences.core.Preferences) ->
+                androidx.datastore.preferences.core.Preferences): androidx.datastore.preferences.core.Preferences {
+                if (fail) throw java.io.IOException("Synthetic settings failure")
+                return transform(values.value).also { values.value = it }
+            }
+        }
+        lateinit var model: OnboardingViewModel
+        ui { model = OnboardingViewModel(SettingsRepository(store), access, SavedStateHandle()); models.put("write-failure", model) }
+        model.await { it.settings != null }
+        ui { model.setThemeMode(ThemeMode.DARK) }
+        model.await { !it.saving && it.problem == OnboardingProblem.WRITE_SETTINGS }
+        assertEquals(ThemeMode.LIGHT, model.state.value.settings!!.themeMode)
+        fail = false
+        ui { model.setThemeMode(ThemeMode.DARK) }
+        model.await { !it.saving && it.settings?.themeMode == ThemeMode.DARK }
+        assertNull(model.state.value.problem)
+    }
+
     @Test fun settingsIntentsAlwaysFallBackOnMissingOrForbiddenOemScreen() {
         val permissions = AndroidPermissionAccess(context)
         AccessTarget.entries.filter { it != AccessTarget.APP_DETAILS }.forEach { target ->

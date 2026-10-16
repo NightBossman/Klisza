@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -17,9 +16,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
+import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -27,6 +25,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.data.ClaimFolder
 import pl.nightbosman.klisza.core.designsystem.icons.*
+import pl.nightbosman.klisza.core.designsystem.*
+import pl.nightbosman.klisza.core.designsystem.KliszaTextButton as TextButton
+import pl.nightbosman.klisza.core.designsystem.KliszaButton as Button
 import pl.nightbosman.klisza.core.model.*
 import pl.nightbosman.klisza.onboarding.InitialIndexProgress
 import pl.nightbosman.klisza.onboarding.OnboardingButton
@@ -118,7 +119,7 @@ private fun ClaimFolderTile(folder: ClaimFolder, selected: Boolean, enabled: Boo
     val name = folder.album.name.ifEmpty { folder.album.path.ifEmpty { stringResource(R.string.claim_folders_root) } }
     Column(if (own) Modifier else Modifier.toggleable(selected, enabled = enabled, role = Role.Checkbox,
         onValueChange = { onToggle() })) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp))
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(KliszaShapes.albumCover)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
             FolderCover(folder, Modifier.fillMaxSize())
             if (!own) {
@@ -133,7 +134,7 @@ private fun ClaimFolderTile(folder: ClaimFolder, selected: Boolean, enabled: Boo
             modifier = Modifier.padding(top = 8.dp))
         Text(folder.album.path, style = MaterialTheme.typography.bodySmall, maxLines = 2,
             overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(count, style = MaterialTheme.typography.labelMedium.merge(TextStyle(fontFeatureSettings = "tnum")),
+        Text(count, style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (own) {
             Row(verticalAlignment = Alignment.CenterVertically) {

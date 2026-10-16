@@ -8,6 +8,7 @@ import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
 import pl.nightbosman.klisza.core.model.ThemeMode
 
@@ -28,8 +29,11 @@ fun KliszaTheme(themeMode: ThemeMode = ThemeMode.LIGHT, dynamicColors: Boolean =
     val wallpaper = if (dynamicColors && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else null
-    MaterialExpressiveTheme(
-        colorScheme = kliszaColorScheme(darkTheme, wallpaper), motionScheme = MotionScheme.expressive(),
-        shapes = KliszaShapes.material, typography = KliszaTypography, content = content,
-    )
+    val animationsEnabled = systemAnimationsEnabled()
+    CompositionLocalProvider(LocalKliszaAnimationsEnabled provides animationsEnabled) {
+        MaterialExpressiveTheme(
+            colorScheme = kliszaColorScheme(darkTheme, wallpaper), motionScheme = MotionScheme.expressive(),
+            shapes = KliszaShapes.material, typography = KliszaTypography, content = content,
+        )
+    }
 }

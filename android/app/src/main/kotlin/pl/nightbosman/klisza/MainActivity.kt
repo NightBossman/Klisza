@@ -6,6 +6,10 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.createSavedStateHandle
@@ -18,6 +22,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.coroutineScope
 import pl.nightbosman.klisza.core.media.mediaStoreChanges
 import pl.nightbosman.klisza.core.designsystem.KliszaTheme
+import pl.nightbosman.klisza.core.designsystem.isDark
+import pl.nightbosman.klisza.core.model.AppSettings
 import pl.nightbosman.klisza.core.model.OnboardingStep
 import pl.nightbosman.klisza.onboarding.*
 import pl.nightbosman.klisza.albums.ClaimFoldersViewModel
@@ -74,10 +80,20 @@ class MainActivity : ComponentActivity() {
             }
         }
         setContent {
-            KliszaTheme {
+            val state by onboarding.state.collectAsStateWithLifecycle()
+            val settings = state.settings ?: AppSettings()
+            val darkTheme = settings.themeMode.isDark(isSystemInDarkTheme())
+            SideEffect { applySystemBars(darkTheme) }
+            KliszaTheme(settings.themeMode, settings.dynamicColors) {
                 KliszaApp(onboarding, ::grantAccess, claimFolders, dependencies.enrichmentQueue::setVisible)
             }
         }
+    }
+
+    internal fun applySystemBars(darkTheme: Boolean) {
+        val style = if (darkTheme) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+            else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
     }
 
     override fun onResume() {
