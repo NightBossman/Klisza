@@ -67,6 +67,7 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 |---|---|---|
 | Zdjęcia | `PhotosTab` | Zakładka startowa: siatka wszystkich elementów. |
 | Albumy | `AlbumsTab` | Zakładka z kolekcjami i siatką okładek albumów. |
+| Stan nawigacji | `NavigationState`, `NavigationViewModel` | Zakładka `GalleryTab`, ekran `GalleryScreen`, otwarty album i zaznaczenie oraz kolejność powrotu. (C2) |
 | Siatka | `MediaGrid` | Układ kafelków z elementami. |
 | Kafelek | `Tile` | Pojedyncza miniatura w siatce. |
 | Wstęga | `PhotosTimeline` | Ciągła oś czasu zakładki Zdjęcia. |

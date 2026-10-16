@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.4.0 · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: C2 · Nawigacja — oczekuje na następną sesję
+Bieżący etap: C2 · Nawigacja — w toku
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,7 +20,9 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - C2: nawigacja, górny pasek i zakładki; wskaźnik Ciemni w stanie niesparowanej do kategorii T.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- C2: stan nawigacji w ViewModel/StateFlow i SavedStateHandle; Ustawienia oraz wybór folderów mają wspólną drogę powrotu.
+- Zostały: pasek z zakładkami/pagerem i przewijaniem, wskaźnik niesparowanej Ciemni, testy UI oraz końcowa regresja i odbiór release.
+- Kontrakt wstecz obejmuje zaznaczenie → album → Albumy → Zdjęcia → system; wejścia zaznaczania/albumu podłączą C5/E1.
 
 ## Zadania właściciela (najwyżej 5)
 - C1: odbierz Ustawienia → Wygląd: Jasny/Ciemny/Systemowy, kolory z tapety, nacisk przycisków, wyłączone animacje, tekst 200%, czytnik i haptykę oznaczenia folderów. Lista: docs/TESTY-SYSTEMU-PROJEKTOWEGO.md. Release jest zainstalowany; odmowa MIUI została rozwiązana.
