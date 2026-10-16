@@ -332,6 +332,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
   - Ikony z `lucide-gen`, pomocnik haptyki (DS sekcja 9).
   - Formatowanie polskiego tekstu (DS-TYPO-4).
   - Test kontrastu (DS-DOSTEP-1).
+  Wynik (2026-10-16): Pełne palety Papier/Ciemnia, Instrument Sans z osiami i tnum, kształty/morfowanie, odstępy, haptyka i polskie formatowanie są wspólne; Ustawienia → Wygląd zapisują motyw i kolory z tapety, z natychmiastową zmianą palety oraz pasków systemowych. Przeszło 55 testów JVM (11 nowych), 89 telefonu (9 nowych), 374 Rust oraz wszystkie buildy Androida, lint/granice, release Ciemni, fmt/clippy, guard, generatory, podpis/font/profil APK, PE i kontrole wydań; podglądy obu motywów i tekstu 200% obejrzano, release zainstalowano, a dane testowe posprzątano. D-223/D-224 i docs/TESTY-SYSTEMU-PROJEKTOWEGO.md opisują pokrycie i odbiór; wersja pozostaje 0.4.0, kolejny C2.
 - **C2 · Nawigacja** (KL-NAWIGACJA-1, KL-NAWIGACJA-2, DS-EKRANY-1). Wskaźnik Ciemni w stanie „niesparowana” do czasu kategorii T.
 - **C3 · Siatka i miniatury** (KL-SIATKA-1, KL-SIATKA-2, KL-SIATKA-4, D-033, D-037).
   - **Części** (jedna sesja na część):

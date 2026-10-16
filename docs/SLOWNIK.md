@@ -84,6 +84,10 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Szczegóły | `DetailsPanel` | Pełne informacje o elemencie. |
 | Znak wodny | `Watermark`, `WatermarkPreset` | Napis nakładany na kopię zdjęcia. |
 | Motyw | `ThemeMode` (`LIGHT`, `DARK`, `SYSTEM`) | Jasny (domyślny), Ciemny, Systemowy. |
+| Kolory z tapety | `AppSettings.dynamicColors` | Opcjonalne systemowe kolory akcentów; neutralne powierzchnie i marka pozostają własne. (C1) |
+| System projektowy | `KliszaTheme`, `KliszaTypography`, `KliszaShapes`, `KliszaSpacing` | Wspólne motywy, typografia, kształty i odstępy wszystkich ekranów. (C1) |
+| Haptyka | `KliszaHaptics`, `KliszaHaptic` | Semantyczne sygnały dotykowe z odpowiednikami dla Androida 13. (C1) |
+| Polskie formatowanie | `PolishFormats`, `polishStringResource` | Polskie daty, liczby, jednostki i tekst z niełamliwymi spacjami. (C1) |
 | Ustawienia Kliszy | `AppSettings`, `SettingsRepository` | Niezmienny stan preferencji i jego trwały zapis w DataStore. (B2) |
 | Okno ciemni | `DarkroomStatusCard` | Ciemna karta stanu w Centrum Ciemni, taka sama w obu motywach. |
 | Ekran pierwszego uruchomienia | `OnboardingScreen` | Uprawnienia i ustawienia MIUI przy pierwszym starcie. |

@@ -100,6 +100,8 @@ Od B6 2/3 `core:model` udostępnia FormatDetector, MediaDimensions, SourceAppPol
 
 Od B6 3/3 czytnik pobiera też oryginalną datę EXIF, a transakcja ustawia enrichmentVersion = 1 po pełnym przebiegu. `app/MediaEnrichmentQueue` wybiera widoczne ID i porcje po 64 najnowsze/pozostałe, bez tabeli pomocniczej; wspólny Mutex szereguje pierwszy plan i WorkManager. Dwa unikalne łańcuchy workera realizują ładowanie OR baterię, która nie jest niska. KliszaApplication dostarcza fabrykę przez Configuration.Provider, z inicjalizacją na żądanie; R8 zachowuje nazwę workera do odtworzenia po aktualizacji. STARTED i rzeczywista widoczność okładek budzą nadrabianie. Benchmark korzysta wyłącznie z syntetycznych URI i nie planuje pracy systemowej. Schemat nadal ma wersję 3; D-220–222 i docs/TESTY-WZBOGACANIA.md opisują testy, ponowienia i granicę przyszłych obliczeń H1/T3.
 
+Od C1 `core:designsystem` zawiera pełne palety Papier/Ciemnia i niezmienne tokeny marki, Instrument Sans z osiami i tnum dla wszystkich ról zwykłych/emphasized, kształty, odstępy, ikony i semantyczną haptykę z odpowiednikami Androida 13. KliszaTheme wybiera MotionScheme.expressive i reaguje na systemową skalę animacji; wspólne przyciski morfują do 12 dp, a ładowanie bez animacji ma postać nieruchomego paska. `app/SettingsScreen` udostępnia trwałe ustawienia motywu i kolorów z tapety przez istniejący ViewModel/DataStore; MainActivity synchronizuje z nimi paski okna. `PolishFormats` w core:model i polishStringResource w designsystem formatują polskie teksty. D-223/D-224 i docs/TESTY-SYSTEMU-PROJEKTOWEGO.md opisują testy, odbiór i granice następnych ekranów.
+
 ## Rust: crate'y
 
 | Crate | Rodzaj | Zależy od |
