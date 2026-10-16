@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.3.3 (wydana) · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: B6 · część 2/3 · Format, wymiary, źródło i ThumbHash — oczekuje na następną sesję
+Bieżący etap: B6 · część 2/3 · Format, wymiary, źródło i ThumbHash — w toku
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,9 +20,9 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - B6 · część 2/3: rzeczywisty format, wymiary z nagłówka, źródło z nazwą i ikoną w pamięci podręcznej, ThumbHash.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- B6 1/3 ukończona i sprawdzona; część 2/3 jest następna. D-214–216 i docs/TESTY-DAT.md opisują reguły oraz wyniki.
-- Schemat 3 zachowuje ID/metadane/generacje; takenAtHasTime rozróżnia lokalne południe WhatsAppa od znanej godziny, NULL oznacza Bez daty.
-- Parser surowego EXIF jest gotowy; fizyczny odczyt plików, kolejka i WorkManager pozostają w części 3/3. Źródło/etykietę/ikonę dodaje część 2/3.
+- B6 2/3: gotowe czyste parsery sygnatur PROTOCOL 8, MediaDimensions i wybór pakietu źródła (D-217); 5 nowych testów JVM.
+- Zostało: odczyt nagłówków/orientacji, ThumbHash, cache etykiet i ikon, bezpieczny zapis wyników i instrumentacja telefonu.
+- Schemat 3 i polityka dat z części 1/3 pozostają; kolejka, odczyt dat EXIF i WorkManager należą do części 3/3.
 
 ## Zadania właściciela (najwyżej 5)
 - B6: przy okazji podaj samą prawdziwą nazwę pliku Screenrecorder do potwierdzenia wzorca (opcjonalne). Odbierz B5 w Kliszy debug: wybór folderów po MIUI i Ustawienia → Widoczność, porównanie z Galerią MIUI, oznaczanie/cofnięcie, okładki, tekst 200% i czytnik; docs/TESTY-DAT.md i docs/TESTY-ALBUMOW.md.
