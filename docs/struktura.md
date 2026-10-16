@@ -98,6 +98,8 @@ Od B6 1/3 `core:model` zawiera DatePolicy, FileNameParser i ExifDateParser dla s
 
 Od B6 2/3 `core:model` udostępnia FormatDetector, MediaDimensions, SourceAppPolicy i wrapper ThumbHashCodec nad przypiętą referencją Java. `core:media` odczytuje sygnatury, nagłówki, orientację i małe podglądy przez MediaContentReader oraz nazwy/ikony pakietów przez AndroidSourceApps. `core:data` utrwala cache przez SourceAppRepository i wyniki dla tej samej wersji pliku przez MediaEnrichmentStore; `app/MediaEnrichment` łączy je bez naruszania granic modułów. Synchronizacja zachowuje częściowe wyniki tej samej generacji i zapisuje źródło z cache; nie uruchamia jeszcze masowego I/O. Schemat pozostaje 3. D-217–219 i docs/TESTY-METADANYCH.md opisują testy i granice części 3/3, C3 oraz D3.
 
+Od B6 3/3 czytnik pobiera też oryginalną datę EXIF, a transakcja ustawia enrichmentVersion = 1 po pełnym przebiegu. `app/MediaEnrichmentQueue` wybiera widoczne ID i porcje po 64 najnowsze/pozostałe, bez tabeli pomocniczej; wspólny Mutex szereguje pierwszy plan i WorkManager. Dwa unikalne łańcuchy workera realizują ładowanie OR baterię, która nie jest niska. KliszaApplication dostarcza fabrykę przez Configuration.Provider, z inicjalizacją na żądanie; R8 zachowuje nazwę workera do odtworzenia po aktualizacji. STARTED i rzeczywista widoczność okładek budzą nadrabianie. Benchmark korzysta wyłącznie z syntetycznych URI i nie planuje pracy systemowej. Schemat nadal ma wersję 3; D-220–222 i docs/TESTY-WZBOGACANIA.md opisują testy, ponowienia i granicę przyszłych obliczeń H1/T3.
+
 ## Rust: crate'y
 
 | Crate | Rodzaj | Zależy od |

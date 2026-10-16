@@ -4,6 +4,11 @@ Zmiany w Kliszy i Ciemni widoczne dla użytkownika. Format według [Keep a Chang
 
 ## [Nieopublikowane]
 
+## [0.4.0] - 2026-10-16
+
+### Dodano
+- Dodano prowadzony pierwszy start, trwały indeks zdjęć i filmów, wybór własnych folderów oraz wznawialne uzupełnianie dat, wymiarów, formatów, źródeł i rozmytych podglądów w tle.
+
 ## [0.3.3] - 2026-10-14
 
 ### Poprawiono

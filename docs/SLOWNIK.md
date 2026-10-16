@@ -54,6 +54,8 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Wymiary po obrocie | `MediaDimensions.displayWidth`, `MediaDimensions.displayHeight` | Wymiary do wyświetlenia; surowe width/height i pixelArea zachowują wartości przed obrotem. (B6) |
 | Pamięć źródeł | `SourceAppRepository`, `SourceAppInfo` | Trwale zapisane etykiety i ikony aplikacji źródłowych. (B6) |
 | Wzbogacanie elementu | `MediaEnrichment`, `MediaEnrichmentStore` | Odczyt i zapis metadanych po sprawdzeniu, że element nadal wskazuje tę samą wersję pliku. (B6) |
+| Kolejka wzbogacania | `MediaEnrichmentQueue` | Niewzbogacone rekordy indeksu, czytane w kolejności: widoczne, najnowsze, pozostałe; wspólne dla pierwszego planu i WorkManagera. (B6) |
+| Przebieg wzbogacania | `EnrichmentPass` | Jedna próba przejścia kolejki z liczbą ukończonych, błędnych i oczekujących elementów. (B6) |
 | Skrót | `contentHash` | SHA-256 zawartości pliku. Służy do duplikatów i weryfikacji transferu. |
 | Hash percepcyjny | `perceptualHash` | Odcisk wyglądu obrazu, używany do wykrywania podobnych zdjęć. |
 | Syntetyczne źródło danych | `SyntheticMediaSource` | Prywatne pliki i katalog 10 000 elementów dla testów oraz wariantu benchmark. (B1) |

@@ -22,8 +22,8 @@ android {
         applicationId = "pl.nightbosman.klisza"
         minSdk = 33
         targetSdk = 37
-        versionCode = 303
-        versionName = "0.3.3"
+        versionCode = 400
+        versionName = "0.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         resourceConfigurations += "pl"
     }

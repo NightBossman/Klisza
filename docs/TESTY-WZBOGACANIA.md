@@ -30,4 +30,6 @@ Najpierw build debug/debugAndroidTest, potem filtr testów telefonu MediaContent
 
 ## Wynik (2026-10-16)
 
-Weryfikacja końcowa w toku; aktualny stan i pozostałe kroki są w STATUS.md.
+Przeszły 44 testy JVM, 80 instrumentacyjnych na POCO (18 nowych w tej części) i 374 Rust, wszystkie z zerem błędów. Zaliczone są debug/release/benchmarkRelease/nonMinifiedRelease, lint i granice modułów, Rust release/fmt/clippy, repo-guard, oba generatory, 9 kontroli PE, 67 osadzonych ramek ikon i 22 testy wydań. APK ma prawidłowy podpis, Baseline Profile i licencję ThumbHash; mapping R8 zachowuje pełną nazwę workera do odtworzenia zapisanych zadań. Nowe testy były sprawdzane najpierw grupami 15/6/13, następnie 38 integracyjnych, przed pełnym zestawem 80.
+
+Wspólna wersja po zamknięciu B to 0.4.0, versionCode 400. APK release ma 2614649 B, EXE 2805760 B. Target urósł do 7361548881 B, więc wykonano cargo clean; po ponownej kontroli strażnika ma 25886785 B. Usunięto 99578 KiB syntetycznych plików debug, dwa podglądy ekranów, puste foldery demonstracyjne i własny katalog tymczasowy Rust poza repozytorium; MediaStore zwrócił 0 testowych wpisów. Pod local/b6-enrichment/ zostały małe raporty/logi, bez kopii mediów, EXE ani worktree. Brak plików 1 GiB i pomiaru płynności w tej części. Pierwszy build w piaskownicy nie mógł połączyć się z daemonem Kotlin; końcowe buildy i testy przeszły z lokalnym SDK/cache oraz kompilacją w procesie Gradle. Wyniki dotyczą aktualnych APK z zakończonych buildów.
