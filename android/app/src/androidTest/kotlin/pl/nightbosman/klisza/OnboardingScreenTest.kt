@@ -145,6 +145,7 @@ class OnboardingScreenTest {
             compose.onNodeWithText(text(R.string.onboarding_photos)).performClick()
             compose.waitUntil(10_000) { !model.state.value.visible }
             compose.onNodeWithText(text(R.string.photos_title)).assertExists()
+            compose.onNodeWithContentDescription(text(R.string.gallery_menu)).performClick()
             compose.onNodeWithText(text(R.string.settings_title)).performClick()
             compose.onNodeWithText(text(R.string.settings_system)).assertExists()
             compose.onNodeWithText(text(R.string.claim_folders_title)).performScrollTo().performClick()

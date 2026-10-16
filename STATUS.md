@@ -20,9 +20,9 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - C2: nawigacja, górny pasek i zakładki; wskaźnik Ciemni w stanie niesparowanej do kategorii T.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- C2: stan nawigacji w ViewModel/StateFlow i SavedStateHandle; Ustawienia oraz wybór folderów mają wspólną drogę powrotu.
-- Zostały: pasek z zakładkami/pagerem i przewijaniem, wskaźnik niesparowanej Ciemni, testy UI oraz końcowa regresja i odbiór release.
-- Kontrakt wstecz obejmuje zaznaczenie → album → Albumy → Zdjęcia → system; wejścia zaznaczania/albumu podłączą C5/E1.
+- C2: gotowy stan nawigacji, pager/segmenty, chowanie paska, menu/Ustawienia i niesparowana Ciemnia; 4 testy stanu i 6 UI telefonu przeszły.
+- Obejrzano oba motywy przy 100%/200%; D-225/D-226 i docs/TESTY-NAWIGACJI.md opisują pokrycie oraz granice C3/C5/E1/G1/H2/T.
+- Zostały: pełna regresja Android/Rust, guard/generatory, instalacja release, sprzątanie danych testowych i target, zamknięcie etapu oraz push.
 
 ## Zadania właściciela (najwyżej 5)
 - C1: odbierz Ustawienia → Wygląd: Jasny/Ciemny/Systemowy, kolory z tapety, nacisk przycisków, wyłączone animacje, tekst 200%, czytnik i haptykę oznaczenia folderów. Lista: docs/TESTY-SYSTEMU-PROJEKTOWEGO.md. Release jest zainstalowany; odmowa MIUI została rozwiązana.
@@ -47,7 +47,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - D-181/D-187: R8 zamknięty w zakresie zasobów i narzędzi, R9 diagnostyki; R10 przejął szybkość i zamknięcie R. Sesja zapisu między PUT zastąpiła D-169/D-178, D-185 cofnięta; bramka CPU <15% i RAM ≥2 GB, bez powtórek.
 - D-171/D-179: osobne wyniki strumienia i trwałej operacji; sync_all pozostaje wymagane, próg strumienia 200 MB/s.
 - D-151: timer tylko w otwartym parowaniu; Mica od Windows 11 22H2, na starszych systemach tło jednolite.
-- D-120: Lucide 1.50.0 używa fingerprint-pattern i trash; API Kotlin zachowuje nazwy z DESIGN.
+- D-225/D-226: menu dodaje Sprzątacz/Statystyki w H2/G1, bez pustych akcji; treść siatki/Albumów w C3/E1. Przy tekście >130% pasek ma dwa wiersze zamiast 64 dp, aby zachować podpisy i cele dotyku.
 
 ## Dług techniczny (najwyżej 5)
 - brak

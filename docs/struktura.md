@@ -102,6 +102,8 @@ Od B6 3/3 czytnik pobiera też oryginalną datę EXIF, a transakcja ustawia enri
 
 Od C1 `core:designsystem` zawiera pełne palety Papier/Ciemnia i niezmienne tokeny marki, Instrument Sans z osiami i tnum dla wszystkich ról zwykłych/emphasized, kształty, odstępy, ikony i semantyczną haptykę z odpowiednikami Androida 13. KliszaTheme wybiera MotionScheme.expressive i reaguje na systemową skalę animacji; wspólne przyciski morfują do 12 dp, a ładowanie bez animacji ma postać nieruchomego paska. `app/SettingsScreen` udostępnia trwałe ustawienia motywu i kolorów z tapety przez istniejący ViewModel/DataStore; MainActivity synchronizuje z nimi paski okna. `PolishFormats` w core:model i polishStringResource w designsystem formatują polskie teksty. D-223/D-224 i docs/TESTY-SYSTEMU-PROJEKTOWEGO.md opisują testy, odbiór i granice następnych ekranów.
 
+Od C2 `app/navigation` zawiera NavigationViewModel ze StateFlow/SavedStateHandle i wspólną kolejnością wstecz, GalleryShell z pagerem Foundation, przewijanym paskiem, segmentami i menu oraz informacją o niesparowanej Ciemni. KliszaApp zachowuje stany stron przez SaveableStateHolder podczas otwierania Ustawień i wyboru folderów. Zawartość siatki oraz Albumów jest nadal zakresem C3/E1; Sprzątacz, Statystyki i parowanie dołączą w H2/G1/T2. D-225/D-226 i docs/TESTY-NAWIGACJI.md opisują granice, testy i odbiór.
+
 ## Rust: crate'y
 
 | Crate | Rodzaj | Zależy od |

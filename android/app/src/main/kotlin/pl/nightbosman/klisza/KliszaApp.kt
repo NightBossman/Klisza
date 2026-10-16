@@ -2,10 +2,9 @@ package pl.nightbosman.klisza
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
@@ -15,7 +14,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel as composeViewModel
 import pl.nightbosman.klisza.core.model.OnboardingStep
-import pl.nightbosman.klisza.core.model.PolishFormats
 import pl.nightbosman.klisza.onboarding.*
 import pl.nightbosman.klisza.albums.*
 import pl.nightbosman.klisza.core.model.Onboarding
@@ -32,6 +30,7 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
     navigation: NavigationViewModel = composeViewModel { NavigationViewModel(createSavedStateHandle()) }) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val haptics = rememberKliszaHaptics()
+    val screens = rememberSaveableStateHolder()
     val destination by navigation.state.collectAsStateWithLifecycle()
     val foldersState = foldersViewModel?.state?.collectAsStateWithLifecycle()?.value ?: ClaimFoldersState()
     fun closeFolders() { foldersViewModel?.clearSelection(); navigation.back() }
@@ -73,15 +72,18 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                     { navigation.back() }, viewModel::setThemeMode, viewModel::setDynamicColors,
                     { foldersViewModel?.clearSelection(); navigation.open(GalleryScreen.CLAIM_FOLDERS) }, viewModel::review)
             }
-            else -> Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(stringResource(R.string.photos_title), style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.padding(vertical = 24.dp))
-                Text(if (state.visibleCount == 0) stringResource(R.string.photos_empty)
-                    else stringResource(R.string.onboarding_index_ready, PolishFormats.number().format(state.visibleCount)),
-                    style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(vertical = 24.dp))
-                OnboardingButton({ navigation.open(GalleryScreen.SETTINGS) }) { Text(stringResource(R.string.settings_title)) }
+            destination.screen == GalleryScreen.CIEMNIA -> {
+                BackHandler { navigation.back() }
+                UnpairedCiemniaScreen { navigation.back() }
+            }
+            else -> {
+                BackHandler(enabled = destination.handlesBack) { navigation.back() }
+                screens.SaveableStateProvider("gallery") {
+                    GalleryShell(destination.tab, navigation::selectTab,
+                        { navigation.open(GalleryScreen.SETTINGS) }, { navigation.open(GalleryScreen.CIEMNIA) },
+                        photos = { PhotosTab(state.visibleCount) },
+                        albums = { AlbumsTab { navigation.open(GalleryScreen.SETTINGS) } })
+                }
             }
         }
     }

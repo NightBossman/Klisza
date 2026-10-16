@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Klisza</string>
+    <string name="albums_title">Albumy</string>
+    <string name="albums_folder_settings">Oznacz swoje foldery w Ustawieniach.</string>
+    <string name="gallery_menu">Menu</string>
+    <string name="ciemnia_unpaired_status">Ciemnia: niesparowana</string>
+    <string name="ciemnia_hub_title">Centrum Ciemni</string>
+    <string name="ciemnia_unpaired_description">Ten telefon nie jest sparowany z Ciemnią.</string>
     <string name="onboarding_welcome">Witaj w Kliszy</string>
     <string name="onboarding_welcome_description">Klisza porządkuje twoje zdjęcia i filmy oraz pomaga zachować ich kopię w Ciemni.</string>
     <string name="onboarding_media">Zdjęcia i filmy</string>
