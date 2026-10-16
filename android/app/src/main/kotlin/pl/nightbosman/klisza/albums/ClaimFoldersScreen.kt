@@ -38,7 +38,7 @@ fun ClaimFoldersScreen(state: ClaimFoldersState, index: InitialIndexState, onTog
     var confirming by rememberSaveable { mutableStateOf(false) }
     val available = state.folders.filter { it.album.folderClass == FolderClass.UNKNOWN ||
         (!onboarding && it.album.folderClass == FolderClass.OWN) }
-    val ready = !state.loading && index is InitialIndexState.Ready
+    val ready = !state.loading && !state.failed && index is InitialIndexState.Ready
     Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 16.dp)) {
         TextButton(onClick = onBack, enabled = !state.saving, modifier = Modifier.heightIn(min = 48.dp)) {
             Text(stringResource(R.string.onboarding_back))

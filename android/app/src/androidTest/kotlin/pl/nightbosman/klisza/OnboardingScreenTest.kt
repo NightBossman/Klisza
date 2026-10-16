@@ -222,8 +222,10 @@ class OnboardingScreenTest {
 
     @Test fun folderIndexFailureHasRetryAndSkipAndNoPrematureEmptyState() {
         var retried = false
+        var state by mutableStateOf(ClaimFoldersState())
+        var index by mutableStateOf<InitialIndexState>(InitialIndexState.Failed)
         render {
-            ClaimFoldersScreen(ClaimFoldersState(), InitialIndexState.Failed, {}, {}, {}, {}, {}, {},
+            ClaimFoldersScreen(state, index, {}, {}, {}, {}, {}, {},
                 { retried = true }, onboarding = true)
         }
         compose.onNodeWithText(text(R.string.claim_folders_empty)).assertDoesNotExist()
@@ -231,6 +233,10 @@ class OnboardingScreenTest {
         compose.onNodeWithText(text(R.string.onboarding_skip)).assertIsEnabled()
         compose.onNodeWithText(text(R.string.onboarding_retry)).performScrollTo().performClick()
         compose.runOnIdle { assertTrue(retried) }
+        compose.runOnIdle { state = ClaimFoldersState(loading = false, failed = true); index = InitialIndexState.Ready(0) }
+        compose.onNodeWithText(text(R.string.claim_folders_empty)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.onboarding_next)).assertIsNotEnabled()
+        compose.onNodeWithText(text(R.string.onboarding_skip)).assertIsEnabled()
     }
 
     private fun saveFolderPreview(name: String) {
