@@ -44,6 +44,19 @@ class MediaIndexTest {
         thumbHash = byteArrayOf(0, 127, -1), contentHash = "a".repeat(64), perceptualHash = Long.MIN_VALUE,
         generationModified = 17, isPrivate = true, enrichmentVersion = 1)
 
+    @Test fun migrationFromOnePreservesSettingsAndRequestsOwnerBackfill() = runBlocking {
+        migrations.createDatabase(databaseName, 1).apply {
+            execSQL("INSERT INTO albums (albumId, volumeName, path, name, folderClass, archiveToCiemnia, newItemsPolicy) VALUES ('old', 'demo', 'Pictures/Demo/', 'Demo', 'OWN', 1, 'AUTO')")
+            execSQL("INSERT INTO index_sync VALUES ('demo', 'v1', 42)")
+            close()
+        }
+        migrations.runMigrationsAndValidate(databaseName, 2, true, MediaIndex.MIGRATION_1_2).close()
+        val db = open()
+        assertEquals(FolderClass.OWN, db.media().album("old")!!.folderClass)
+        assertTrue(db.media().album("old")!!.archiveToCiemnia)
+        assertEquals(-1L, db.media().sync("demo")!!.generation)
+    }
+
     @Test
     fun versionOneSchemaAndEveryMetadataTableSurviveReopen() = runBlocking {
         migrations.createDatabase(databaseName, 1).close()
@@ -90,7 +103,7 @@ class MediaIndexTest {
             assertEquals("E-N5", events().single().errorCode)
         }
         reopened.close()
-        migrations.runMigrationsAndValidate(databaseName, 1, true).close()
+        migrations.runMigrationsAndValidate(databaseName, 2, true, MediaIndex.MIGRATION_1_2).close()
     }
 
     @Test
@@ -183,7 +196,7 @@ class MediaIndexTest {
         db.metadata().putFavorite(FavoriteEntity("media-a", 100))
         db.close()
         SQLiteDatabase.openDatabase(context.getDatabasePath(databaseName).path, null, SQLiteDatabase.OPEN_READWRITE).use {
-            it.version = 2
+            it.version = 3
         }
         val incompatible = open()
         try {
@@ -194,7 +207,7 @@ class MediaIndexTest {
         }
         incompatible.close()
         SQLiteDatabase.openDatabase(context.getDatabasePath(databaseName).path, null, SQLiteDatabase.OPEN_READONLY).use {
-            assertEquals(2, it.version)
+            assertEquals(3, it.version)
             it.rawQuery("SELECT mediaId FROM favorites", null).use { cursor ->
                 assertTrue(cursor.moveToFirst())
                 assertEquals("media-a", cursor.getString(0))

@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.3.3 (wydana) · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: B5 · Albumy i klasy folderów — oczekuje na następną sesję
+Bieżący etap: B5 · Albumy i klasy folderów — w toku
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,7 +20,8 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - B5 · Albumy i klasy folderów (KL-ALBUM-1 do KL-ALBUM-4, D-032) oraz krok „Które foldery są twoje?” (D-107).
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- Warstwa danych B5: FolderPolicy, schemat 2 i migracja właściciela, oznaczanie/cofanie, retencja oraz transakcja zmiany ścieżki (D-211/D-212).
+- Build debug/instrumentacji, 16 testów JVM i 14 testów danych telefonu oraz guard przeszły; zostały siatka wyboru, pierwszy start/Ustawienia i końcowa regresja.
 
 ## Zadania właściciela (najwyżej 5)
 - Odbierz B4 w Kliszy debug: Ustawienia → ponowne sprawdzenie dostępów → Gotowe; porównaj liczbę elementów z Galerią MIUI, sprawdź tekst 200% i czytnik; docs/TESTY-SYNCHRONIZACJI.md. Siatka i napływ kafelków w C3, otwarte arkusze w C/E.

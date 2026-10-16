@@ -12,7 +12,8 @@ import kotlinx.coroutines.withContext
 import pl.nightbosman.klisza.core.data.*
 import pl.nightbosman.klisza.core.model.*
 
-class IndexSync(private val database: MediaIndex, private val source: MediaStoreSource) {
+class IndexSync(private val database: MediaIndex, private val source: MediaStoreSource,
+    private val folderPresence: FolderPresence = FolderPresence { _, _ -> null }) {
     private val store = IndexSyncStore(database)
     private val mutex = Mutex()
     private val mutableState = MutableStateFlow<InitialIndexState>(InitialIndexState.Idle)
@@ -28,6 +29,7 @@ class IndexSync(private val database: MediaIndex, private val source: MediaStore
                 val volumes = source.volumes()
                 for (volume in database.media().syncedVolumes().filter { it !in volumes }) {
                     database.media().storeIds(volume).chunked(256).forEach { database.media().markMissing(volume, it) }
+                    AlbumRepository(database).reconcile(volume, FolderPresence { _, _ -> false })
                 }
                 for (volume in volumes.sorted()) {
                     val start = source.version(volume)
@@ -47,6 +49,7 @@ class IndexSync(private val database: MediaIndex, private val source: MediaStore
                     val present = source.presentIds(volume)
                     check(source.version(volume).version == start.version) { "MediaStore version changed" }
                     store.complete(IndexSyncEntity(volume, start.version, start.generation), present)
+                    AlbumRepository(database).reconcile(volume, folderPresence)
                 }
                 mutableState.value = InitialIndexState.Ready(database.media().visibleCount())
             } catch (cancelled: CancellationException) {

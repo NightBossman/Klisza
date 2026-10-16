@@ -62,6 +62,20 @@ abstract class MediaDao {
     abstract fun observeVisibleCount(): Flow<Int>
     @Query("SELECT a.albumId, COUNT(m.mediaId) AS itemCount, COALESCE(MAX(CASE WHEN m.mediaId = a.coverMediaId THEN m.mediaId END), (SELECT c.mediaId FROM media_items c WHERE c.albumId = a.albumId AND c.isMissing = 0 AND c.isPrivate = 0 AND c.mediaId NOT IN (SELECT mediaId FROM trash) ORDER BY c.takenAt DESC, c.mediaId LIMIT 1)) AS coverMediaId FROM albums a LEFT JOIN media_items m ON m.albumId = a.albumId AND m.isMissing = 0 AND m.isPrivate = 0 AND m.mediaId NOT IN (SELECT mediaId FROM trash) GROUP BY a.albumId")
     abstract fun observeAlbumSummaries(): Flow<List<AlbumSummary>>
+
+    @Query("SELECT * FROM albums WHERE volumeName = :volume")
+    abstract suspend fun albumsOnVolume(volume: String): List<AlbumEntity>
+    @Query("SELECT ownerPackageName, COUNT(*) AS itemCount FROM media_items WHERE albumId = :albumId AND isMissing = 0 AND isPrivate = 0 AND mediaId NOT IN (SELECT mediaId FROM trash) GROUP BY ownerPackageName")
+    abstract suspend fun folderOwners(albumId: String): List<FolderOwnerCount>
+    @Query("UPDATE albums SET folderClass = :folderClass WHERE albumId = :albumId")
+    abstract suspend fun setFolderClass(albumId: String, folderClass: pl.nightbosman.klisza.core.model.FolderClass)
+    @Query("DELETE FROM hide_rules WHERE albumId = :albumId")
+    abstract suspend fun clearFolderHideRules(albumId: String)
+    @Query("SELECT a.*, (SELECT COUNT(*) FROM media_items m WHERE m.albumId = a.albumId AND m.isMissing = 0 AND m.isPrivate = 0 AND m.mediaId NOT IN (SELECT mediaId FROM trash)) AS itemCount, COALESCE((SELECT c.mediaId FROM media_items c WHERE c.albumId = a.albumId AND c.mediaId = a.coverMediaId AND c.isMissing = 0 AND c.isPrivate = 0 AND c.mediaId NOT IN (SELECT mediaId FROM trash) LIMIT 1), (SELECT c.mediaId FROM media_items c WHERE c.albumId = a.albumId AND c.isMissing = 0 AND c.isPrivate = 0 AND c.mediaId NOT IN (SELECT mediaId FROM trash) ORDER BY c.takenAt DESC, c.mediaId LIMIT 1)) AS visibleCoverId FROM albums a WHERE a.missingSinceMs IS NULL AND a.hideScope IS NULL AND a.albumId NOT IN (SELECT albumId FROM hide_rules WHERE albumId IS NOT NULL) ORDER BY a.name COLLATE NOCASE, a.albumId")
+    abstract fun observeClaimFolders(): Flow<List<ClaimFolder>>
 }
 
 data class AlbumSummary(val albumId: String, val itemCount: Int, val coverMediaId: String?)
+data class FolderOwnerCount(val ownerPackageName: String?, val itemCount: Int)
+data class ClaimFolder(@androidx.room.Embedded val album: AlbumEntity, val itemCount: Int,
+    val visibleCoverId: String?)

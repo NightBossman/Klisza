@@ -60,6 +60,7 @@ data class MediaItemEntity(
     val isPrivate: Boolean = false,
     val isMissing: Boolean = false,
     val enrichmentVersion: Int = 0,
+    val ownerPackageName: String? = null,
 ) {
     @get:Ignore val pixelArea: Long get() = width.toLong() * height
 }

@@ -15,6 +15,7 @@ data class MediaStoreRecord(
     val modifiedAtMs: Long,
     val addedAtMs: Long? = null,
     val generation: Long,
+    val ownerPackageName: String? = null,
 )
 
 data class MediaStoreVersion(val version: String, val generation: Long)

@@ -3,9 +3,12 @@ package pl.nightbosman.klisza.core.data
 import androidx.room.withTransaction
 import java.util.UUID
 import pl.nightbosman.klisza.core.model.MediaStoreRecord
+import pl.nightbosman.klisza.core.model.FolderPolicy
+import pl.nightbosman.klisza.core.model.FolderPresence
 
 class IndexSyncStore(private val database: MediaIndex) {
     private val dao = database.media()
+    private val albums = AlbumRepository(database)
 
     suspend fun resetVersion(volume: String) = database.withTransaction {
         dao.clearSync(volume)
@@ -19,8 +22,8 @@ class IndexSyncStore(private val database: MediaIndex) {
                 return@map old!!
             }
             val path = record.path.substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }
-            val album = dao.folder(volume, path) ?: AlbumEntity(UUID.randomUUID().toString(), volume,
-                path, path.trimEnd('/').substringAfterLast('/')).also { dao.putAlbum(it) }
+            val album = dao.folder(volume, path)?.let { albums.restore(it) } ?: AlbumEntity(UUID.randomUUID().toString(), volume,
+                path, path.trimEnd('/').substringAfterLast('/'), FolderPolicy.classify(path)).also { dao.putAlbum(it) }
             val base = old ?: MediaItemEntity(UUID.randomUUID().toString(), volume, record.id,
                 record.path, record.displayName, record.mediaType, record.mimeType, album.albumId,
                 record.sizeBytes, modifiedAtMs = record.modifiedAtMs)
@@ -42,9 +45,11 @@ class IndexSyncStore(private val database: MediaIndex) {
                 thumbHash = if (changed) null else base.thumbHash,
                 contentHash = if (changed) null else base.contentHash,
                 perceptualHash = if (changed) null else base.perceptualHash,
-                enrichmentVersion = if (changed) 0 else base.enrichmentVersion)
+                enrichmentVersion = if (changed) 0 else base.enrichmentVersion,
+                ownerPackageName = record.ownerPackageName)
         }
         dao.putItems(items)
+        albums.reconcile(volume, FolderPresence { _, _ -> null })
     }
 
     suspend fun complete(sync: IndexSyncEntity, present: Set<Long>) = database.withTransaction {
