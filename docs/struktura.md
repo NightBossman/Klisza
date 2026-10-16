@@ -94,6 +94,8 @@ Od B3 `app/onboarding` zawiera ekran, ViewModel ze StateFlow/SavedStateHandle i 
 
 Od B4 `core:model` definiuje MediaStoreSource, rekordy i wersję/generację, `core:media` dostarcza adapter Androida i strumień ContentObserver, a `core:data` transakcyjny IndexSyncStore i reaktywne zapytania listy/liczników/okładek. `app/IndexSync` łączy je bez zmiany dozwolonych zależności. Porcje 256 elementów są widoczne przed zakończeniem pierwszego odczytu; późniejsze metadane używają granic generacji, a porównanie samych ID wykrywa usunięcia. Obserwator działa w STARTED, scala zdarzenia przez 300 ms i jest anulowany razem z utratą dostępu. D-209/D-210 i docs/TESTY-SYNCHRONIZACJI.md opisują trwałość, reset wersji oraz testy rzeczywistego MediaStore.
 
+Od B6 1/3 `core:model` zawiera DatePolicy, FileNameParser i ExifDateParser dla surowych pól EXIF. Synchronizacja używa tej polityki bez I/O plików, zapisuje datę z nazwy oraz znacznik takenAtHasTime. Schemat 3 z migracją 2→3 przelicza zapisane daty i nie zmienia punktu synchronizacji; łańcuch 1→2→3 pozostaje obsługiwany. D-214/D-215 i docs/TESTY-DAT.md opisują precyzję, strefy, zmianę czasu i testy. Rzeczywisty odczyt plików oraz kolejka wzbogacania należą do B6 3/3.
+
 ## Rust: crate'y
 
 | Crate | Rodzaj | Zależy od |

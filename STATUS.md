@@ -20,8 +20,8 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - B6 · część 1/3: polityka dat, parsery nazw i podejrzane daty; testy KL-TEST-1.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- B6 1/3: gotowe czyste parsery nazw/EXIF i DatePolicy z testami granic, precyzji oraz obu wystąpień godziny 25.10.2026.
-- Pozostało: podłączyć politykę do synchronizacji, utrwalić nieznaną godzinę, migracja i testy telefonu; końcowa regresja oraz raport.
+- B6 1/3: parsery nazw/EXIF, DatePolicy, synchronizacja i schemat 3 gotowe; 32 testy modelu i 11 telefonu przeszły. D-214/D-215.
+- Pozostało: końcowa regresja, wynik części w planie, aktualizacja stanu i sprzątanie; mapa w docs/TESTY-DAT.md.
 - Odczyt EXIF z plików i kolejka pozostają w części 3/3; reguły interpretacji surowych pól są już wspólne.
 
 ## Zadania właściciela (najwyżej 5)

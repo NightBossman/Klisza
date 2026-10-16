@@ -1,6 +1,7 @@
 package pl.nightbosman.klisza.core.data
 
 import androidx.room.Entity
+import androidx.room.ColumnInfo
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.Ignore
@@ -61,8 +62,10 @@ data class MediaItemEntity(
     val isMissing: Boolean = false,
     val enrichmentVersion: Int = 0,
     val ownerPackageName: String? = null,
+    @ColumnInfo(defaultValue = "1") val takenAtHasTime: Boolean = true,
 ) {
     @get:Ignore val pixelArea: Long get() = width.toLong() * height
+    @get:Ignore val undated: Boolean get() = takenAt == null
 }
 
 @Entity(tableName = "index_sync")

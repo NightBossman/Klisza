@@ -2,11 +2,16 @@ package pl.nightbosman.klisza.core.data
 
 import androidx.room.withTransaction
 import java.util.UUID
+import java.time.Instant
+import java.time.ZoneId
+import pl.nightbosman.klisza.core.model.DatePolicy
+import pl.nightbosman.klisza.core.model.FileNameParser
 import pl.nightbosman.klisza.core.model.MediaStoreRecord
 import pl.nightbosman.klisza.core.model.FolderPolicy
 import pl.nightbosman.klisza.core.model.FolderPresence
 
-class IndexSyncStore(private val database: MediaIndex) {
+class IndexSyncStore(private val database: MediaIndex,
+    private val datePolicy: () -> DatePolicy = { DatePolicy(Instant.now(), ZoneId.systemDefault()) }) {
     private val dao = database.media()
     private val albums = AlbumRepository(database)
 
@@ -16,6 +21,7 @@ class IndexSyncStore(private val database: MediaIndex) {
     }
 
     suspend fun apply(volume: String, records: List<MediaStoreRecord>) = database.withTransaction {
+        val policy = datePolicy()
         val items = records.map { record ->
             val old = dao.storeItem(volume, record.id)
             if (old?.isPrivate == true || old?.let { database.metadata().trash(it.mediaId) } != null) {
@@ -28,6 +34,9 @@ class IndexSyncStore(private val database: MediaIndex) {
                 record.path, record.displayName, record.mediaType, record.mimeType, album.albumId,
                 record.sizeBytes, modifiedAtMs = record.modifiedAtMs)
             val changed = old != null && old.generationModified != record.generation
+            val name = FileNameParser.parse(record.displayName)
+            val exif = if (changed) null else base.exifTakenAtMs
+            val date = policy.resolve(exif, record.takenAtMs, name, record.modifiedAtMs)
             base.copy(path = record.path, displayName = record.displayName, mediaType = record.mediaType,
                 mimeType = record.mimeType, albumId = album.albumId, sizeBytes = record.sizeBytes,
                 width = if (!changed && base.enrichmentVersion > 0) base.width else record.width,
@@ -35,13 +44,13 @@ class IndexSyncStore(private val database: MediaIndex) {
                 rotationDegrees = record.rotationDegrees,
                 durationMs = record.durationMs, mediaStoreTakenAtMs = record.takenAtMs,
                 modifiedAtMs = record.modifiedAtMs, addedAtMs = record.addedAtMs,
-                takenAt = if (changed || old == null) record.takenAtMs ?: record.modifiedAtMs else base.takenAt,
+                takenAt = date.takenAt, takenAtHasTime = date.hasTime,
                 generationModified = record.generation, isMissing = false,
-                exifTakenAtMs = if (changed) null else base.exifTakenAtMs,
-                fileNameTakenAtMs = if (changed) null else base.fileNameTakenAtMs,
+                exifTakenAtMs = exif,
+                fileNameTakenAtMs = policy.fileNameTakenAtMs(name),
                 detectedFormat = if (changed) null else base.detectedFormat,
                 sourceApp = if (changed) null else base.sourceApp,
-                isSuspiciousDate = if (changed) false else base.isSuspiciousDate,
+                isSuspiciousDate = date.isSuspiciousDate,
                 thumbHash = if (changed) null else base.thumbHash,
                 contentHash = if (changed) null else base.contentHash,
                 perceptualHash = if (changed) null else base.perceptualHash,

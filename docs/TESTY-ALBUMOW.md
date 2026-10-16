@@ -16,7 +16,7 @@ Stan: 2026-10-16. Wymagania KL-ALBUM-1–4, krok 7 KL-START-1, D-031, D-032 i D-
 
 ## Zasady danych
 
-- Schemat 2 dodaje wyłącznie ownerPackageName do media_items. Migracja zachowuje własne metadane i generacje zmienia na -1 dla jednorazowego uzupełnienia nowego pola. Nie ma migracji destrukcyjnej; test odrzuca nieobsługiwaną wersję 3 i zachowuje dane.
+- Schemat 2 dodaje wyłącznie ownerPackageName do media_items. Migracja zachowuje własne metadane i generacje zmienia na -1 dla jednorazowego uzupełnienia nowego pola. Nie ma migracji destrukcyjnej; od B6 test waliduje 1→2→3, odrzuca nieobsługiwaną wersję 4 i zachowuje dane. Przeliczenie dat w schemacie 3 opisuje TESTY-DAT.md.
 - SYSTEM i APP ze znanej ścieżki mają pierwszeństwo przed znacznikiem. W pozostałych folderach OWN jest jawnym wyborem i nie znika po zmianie autorstwa plików; cofnięcie ponownie uruchamia klasyfikację.
 - Reguły dozwolonych operacji D-032 są w FolderPolicy.operations i mają test wszystkich czterech wierszy tabeli. Interfejsy operacji E/F będą z nich korzystały; B5 nie implementuje usuwania ani nie omija DeleteCoordinator.
 - Albumy z ukryciem, brakujące oraz elementy Prywatnych i Kosza nie dostarczają okładek. Lista wyboru wymaga bieżących elementów; pustymi albumami zajmie się ekran Albumów w C/E. Wybrana okładka jest używana, jeśli nadal jest widoczna, w przeciwnym razie najnowszy element.

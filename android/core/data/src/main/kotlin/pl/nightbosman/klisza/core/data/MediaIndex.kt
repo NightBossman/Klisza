@@ -6,13 +6,17 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import java.time.Instant
+import java.time.ZoneId
+import pl.nightbosman.klisza.core.model.DatePolicy
+import pl.nightbosman.klisza.core.model.FileNameParser
 
 @Database(
     entities = [AlbumEntity::class, MediaItemEntity::class, IndexSyncEntity::class, FavoriteEntity::class,
         HideRuleEntity::class, TrashEntity::class, BatchEntity::class, TransferQueueEntity::class,
         ReceiptEntity::class, MediaOpenEntity::class, CleanerIgnoreEntity::class, WatermarkPresetEntity::class,
         SourceAppEntity::class, EventLogEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class MediaIndex : RoomDatabase() {
@@ -27,8 +31,24 @@ abstract class MediaIndex : RoomDatabase() {
                 db.execSQL("UPDATE index_sync SET generation = -1")
             }
         }
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE media_items ADD COLUMN takenAtHasTime INTEGER NOT NULL DEFAULT 1")
+                val policy = DatePolicy(Instant.now(), ZoneId.systemDefault())
+                db.query("SELECT mediaId, displayName, exifTakenAtMs, mediaStoreTakenAtMs, modifiedAtMs FROM media_items").use { rows ->
+                    while (rows.moveToNext()) {
+                        val name = FileNameParser.parse(rows.getString(1))
+                        val date = policy.resolve(if (rows.isNull(2)) null else rows.getLong(2),
+                            if (rows.isNull(3)) null else rows.getLong(3), name, rows.getLong(4))
+                        db.execSQL("UPDATE media_items SET fileNameTakenAtMs = ?, takenAt = ?, takenAtHasTime = ?, isSuspiciousDate = ? WHERE mediaId = ?",
+                            arrayOf(policy.fileNameTakenAtMs(name), date.takenAt, if (date.hasTime) 1 else 0,
+                                if (date.isSuspiciousDate) 1 else 0, rows.getString(0)))
+                    }
+                }
+            }
+        }
         fun open(context: Context, name: String = "media-index.db"): MediaIndex =
             Room.databaseBuilder(context.applicationContext, MediaIndex::class.java, name)
-                .addMigrations(MIGRATION_1_2).build()
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
     }
 }

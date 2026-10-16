@@ -39,9 +39,12 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Kierunek sortowania | `SortDirection` (`ASCENDING`, `DESCENDING`) | Kolejność rosnąca albo malejąca. (B2) |
 | Synchronizacja | `IndexSync` | Przyrostowe uzgadnianie indeksu z MediaStore (generacje + obserwator zmian). |
 | Data wykonania | `takenAt` | Data elementu ustalona przez politykę dat. |
+| Znana godzina wykonania | `takenAtHasTime` | Czy wybrane źródło zawiera godzinę; fałsz dla daty z nazwy WhatsAppa i elementu Bez daty. (B6) |
 | Polityka dat | `DatePolicy` | Kolejność źródeł daty: EXIF → MediaStore → nazwa pliku → data modyfikacji. |
-| Podejrzana data | `isSuspiciousDate` | Wartość 0 (1970-01-01), 1980-01-01 albo data z przyszłości. |
+| Podejrzana data | `isSuspiciousDate` | Wartość przed 1990-01-02 albo po teraz +1 dzień; znacznik elementu oznacza brak wiarygodnego źródła po odrzuceniu takich dat. (B6) |
 | Bez daty | `undated` | Element, którego wszystkie źródła daty są podejrzane. Trafia na koniec osi czasu. |
+| Źródło daty | `DateSource` (`EXIF`, `MEDIA_STORE`, `FILE_NAME`, `MODIFIED`) | Źródło wybrane przez politykę dat; niezależne od aplikacji źródłowej. (B6) |
+| Dane z nazwy pliku | `FileNameMetadata`, `FileNameParser`, `FileNameKind` | Rozpoznana lokalna data, znana godzina, rodzaj wzorca i pakiet zrzutu; wzorce: `CAMERA`, `WHATSAPP`, `SCREENSHOT`, `SCREEN_RECORDING`, `OTHER`. (B6) |
 | Wymiary | `pixelArea` | Szerokość × wysokość w pikselach. Podstawa sortowania „Wymiary”. |
 | Rzeczywisty format | `detectedFormat` | Format rozpoznany z zawartości pliku, a nie z rozszerzenia. |
 | Źródło | `sourceApp` | Aplikacja, która utworzyła plik, albo była na ekranie podczas zrzutu. |
