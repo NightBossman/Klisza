@@ -22,6 +22,7 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
 - B6 1/3: parsery nazw/EXIF, DatePolicy, synchronizacja i schemat 3 gotowe; 32 testy modelu i 11 telefonu przeszły. D-214/D-215.
 - Pozostało: końcowa regresja, wynik części w planie, aktualizacja stanu i sprzątanie; mapa w docs/TESTY-DAT.md.
+- Android: 35 JVM, 51 telefonu, wszystkie buildy/lint/granice OK. Naprawiony stary test anulowania folderu Windows (D-216); pozostał pełny Rust.
 - Odczyt EXIF z plików i kolejka pozostają w części 3/3; reguły interpretacji surowych pól są już wspólne.
 
 ## Zadania właściciela (najwyżej 5)

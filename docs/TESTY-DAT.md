@@ -29,6 +29,8 @@ Parsery i polityka są w core:model, bez Androida i dodatkowej biblioteki. Schem
 
 Testy używają wyłącznie sztucznych rekordów i osobnych baz debug. Prawdziwa nazwa pliku jest dozwolonym przypadkiem parsera; żadne zdjęcie właściciela nie trafia do testów ani repozytorium.
 
+Regresja ujawniła małą usterkę starego testu Windows: timer próby anulowania folderu znikał także wtedy, gdy Close nie mógł jeszcze zamknąć inicjalizowanego dialogu. D-216 zachowuje timer do skutecznego anulowania, obsługuje brak dialogu i wymusza wczesną próbę w istniejącym teście. Produkcyjne zachowanie Ciemni pozostaje bez zmiany. Natywne testy wymagają dostępu do rejestru i odrębnego katalogu tymczasowego poza repozytorium; po zakończeniu jest on usuwany.
+
 ## Odbiór właściciela
 
 - [ ] Przy okazji używania nagrania ekranu podaj samą rzeczywistą nazwę pliku Screenrecorder, aby potwierdzić wzorzec. Nie jest to warunek zamknięcia części 1/3.

@@ -177,12 +177,18 @@ mod tests {
         fn KillTimer(window: Handle, id: usize) -> i32;
     }
     unsafe extern "system" fn cancel(_: Handle, _: u32, timer: usize, _: u32) {
-        unsafe { KillTimer(ptr::null_mut(), timer) };
         CANCEL_DIALOG.with(|pointer| {
+            if pointer.get().is_null() {
+                unsafe { KillTimer(ptr::null_mut(), timer) };
+                return;
+            }
             let dialog = Com(pointer.get());
             let close: unsafe extern "system" fn(*mut c_void, i32) -> i32 =
                 unsafe { std::mem::transmute(dialog.method(23)) };
-            unsafe { close(dialog.0, 0x800704c7u32 as i32) };
+            // Shell initialization can pump the timer before the dialog accepts Close.
+            if unsafe { close(dialog.0, 0x800704c7u32 as i32) } >= 0 {
+                unsafe { KillTimer(ptr::null_mut(), timer) };
+            }
             std::mem::forget(dialog);
         });
     }
@@ -194,6 +200,7 @@ mod tests {
         CANCEL_DIALOG.with(|pointer| pointer.set(dialog.0));
         let timer = unsafe { SetTimer(ptr::null_mut(), 0, 300, Some(cancel)) };
         assert_ne!(timer, 0);
+        unsafe { cancel(ptr::null_mut(), 0, timer, 0) };
         let result = show_dialog(0, &dialog);
         unsafe { KillTimer(ptr::null_mut(), timer) };
         CANCEL_DIALOG.with(|pointer| pointer.set(ptr::null_mut()));
