@@ -1,12 +1,13 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.4.0 · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: C2 · Nawigacja — w toku
+Bieżący etap: C3 · część 1/3 — oczekuje na następną sesję
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
 
 ## Ostatnie etapy (najwyżej 8, najnowsze na górze)
+- C2 (2026-10-16): wspólny stan nawigacji i wstecz, pager Zdjęcia/Albumy, przewijany pasek, menu/Ustawienia i niesparowana Ciemnia; pełne etykiety przy 200%. 55 JVM, 99 telefonu (10 nowych), 374 Rust; wszystkie buildy/lint/granice, fmt/clippy, guard, generatory, podpis/profil APK, PE i 22 kontrole wydań OK. D-225/D-226, docs/TESTY-NAWIGACJI.md; release na telefonie, wersja 0.4.0.
 - C1 (2026-10-16): pełne motywy/tokeny, Instrument Sans/tnum, kształty/morfowanie, haptyka i polskie formatowanie; trwały wybór motywu/tapety i paski systemowe. 55 JVM (11 nowych), 89 telefonu (9 nowych), 374 Rust; wszystkie buildy/lint/granice, fmt/clippy, guard, generatory, podpis/font/profil APK, PE i wydania OK. D-223/D-224, docs/TESTY-SYSTEMU-PROJEKTOWEGO.md; release na telefonie.
 - B6 · część 3/3 (2026-10-16): EXIF z pliku, atomowe ukończenie, kolejka widoczne → najnowsze → pozostałe, dwie drogi WorkManagera OR i nadrabianie przy otwarciu. 44 JVM, 80 telefonu (18 nowych), 374 Rust; wszystkie warianty/buildy, lint, granice, fmt/clippy, guard, generatory, podpis/R8/profil APK, PE i 22 testy wydań OK. D-220–222, docs/TESTY-WZBOGACANIA.md; B ukończona, wspólna wersja 0.4.0.
 - B6 · część 2/3 (2026-10-16): formaty z sygnatur, wymiary/orientacja, ThumbHash, trwałe etykiety i ikony źródeł oraz zapis dla tej samej wersji pliku bez migracji. 44 JVM (9 nowych), 62 telefonu (11 nowych), 374 Rust; wszystkie buildy/lint/granice, release Ciemni, fmt/clippy, guard, generatory i PE OK. D-217–219, docs/TESTY-METADANYCH.md; testy strażnika powtórzono po poprawieniu izolacji katalogu tymczasowego.
@@ -14,30 +15,27 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - B5 (2026-10-16): klasy folderów, migracja 1→2, stałe ID/retencja 90 dni i atomowe oznaczanie; opcjonalna siatka wyboru w pierwszym starcie/Ustawieniach, okładki i cofnięcie. 47 testów telefonu (14 nowych), dodatkowo 9 po poprawce błędu, 16 JVM i 374 Rust; wszystkie buildy, lint, granice, fmt, guard i generatory OK. D-211–213, docs/TESTY-ALBUMOW.md.
 - B4 (2026-10-15): pierwszy odczyt porcjami, przyrostowe generacje, obserwator 300 ms, wykrywanie braków, reaktywne liczniki/okładki, rzeczywiste Gotowe i izolowany indeks benchmark. 33 testy telefonu (11 nowych), 11 JVM, 374 Rust; debug/release/oba benchmark, lint, granice, release Ciemni, fmt, guard i generatory przeszły. D-209/D-210, docs/TESTY-SYNCHRONIZACJI.md.
 - B3 (2026-10-15): prowadzony start i ponowne sprawdzenie, obowiązkowe oba dostępy do mediów, opcjonalne dostępy/MIUI, zapasowe panele, trwałe potwierdzenia i ochrona po odebraniu uprawnień. 22 testy telefonu (8 nowych), 11 JVM, 374 Rust; debug/release/oba benchmark, lint, granice, release Ciemni, fmt, guard i generatory przeszły. Rzeczywiste panele i odmowa na POCO OK; D-206–208, docs/TESTY-PIERWSZEGO-URUCHOMIENIA.md.
-- B2 (2026-10-15): Room 1 z 14 tabelami, stałe ID i ścisłe konflikty, eksport schematu bez migracji destrukcyjnej; DataStore z 23 polami i wspólne zależności aplikacji. 14 testów telefonu (10 nowych), 8 JVM, 374 Rust, buildy debug/release/obu benchmark, lint, granice modułów, fmt, guard i generatory przeszły. D-203–205, docs/TESTY-INDEKSU.md.
 
 ## Następne
-- C2: nawigacja, górny pasek i zakładki; wskaźnik Ciemni w stanie niesparowanej do kategorii T.
+- C3 · część 1/3: siatka 4 kolumn z indeksu, ładowanie miniatur z dwiema pamięciami podręcznymi i anulowaniem poza ekranem.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- C2: gotowy stan nawigacji, pager/segmenty, chowanie paska, menu/Ustawienia i niesparowana Ciemnia; 4 testy stanu i 6 UI telefonu przeszły.
-- Obejrzano oba motywy przy 100%/200%; D-225/D-226 i docs/TESTY-NAWIGACJI.md opisują pokrycie oraz granice C3/C5/E1/G1/H2/T.
-- Zostały: pełna regresja Android/Rust, guard/generatory, instalacja release, sprzątanie danych testowych i target, zamknięcie etapu oraz push.
+- brak
 
 ## Zadania właściciela (najwyżej 5)
-- C1: odbierz Ustawienia → Wygląd: Jasny/Ciemny/Systemowy, kolory z tapety, nacisk przycisków, wyłączone animacje, tekst 200%, czytnik i haptykę oznaczenia folderów. Lista: docs/TESTY-SYSTEMU-PROJEKTOWEGO.md. Release jest zainstalowany; odmowa MIUI została rozwiązana.
+- C2/C1: odbierz zakładki dotknięciem/przesunięciem, wstecz, menu/Ustawienia i niesparowaną Ciemnię (docs/TESTY-NAWIGACJI.md) oraz Wygląd: trzy motywy, tapeta, nacisk, animacje 0, tekst 200%, czytnik i haptyka folderów (docs/TESTY-SYSTEMU-PROJEKTOWEGO.md). Release jest zainstalowany. Pasek na siatce i powrót do jej przewinięcia ponownie przy C3/E1.
 - Lista B (0.4.0): pierwszy start prowadzi przez uprawnienia i przyciski MIUI otwierają właściwe ekrany; „Które foldery są twoje?” pokazuje albumy z Galerii MIUI; „Gotowe” podaje zbliżoną liczbę elementów. Pełna lista: docs/plans/LOOP-1.md. B6: opcjonalnie podaj samą prawdziwą nazwę pliku Screenrecorder; docs/TESTY-DAT.md. Przy odbiorze C3/D3 obejrzyj metadane po zamknięciu/powrocie aplikacji i przerwie MIUI lub zmianie zasilania; docs/TESTY-WZBOGACANIA.md.
 - Odbierz B3–B5 także z Ustawień: trzy potwierdzenia MIUI, oznaczanie/cofnięcie folderów, okładki, tekst 200%, czytnik i animacje; docs/TESTY-PIERWSZEGO-URUCHOMIENIA.md, TESTY-ALBUMOW.md i TESTY-SYNCHRONIZACJI.md. Dialog części zdjęć wymaga Androida 14+.
 - Pobierz i uruchom EXE z v0.3.3; sprawdź: PPM i Shift+F10 od razu otwierają menu, LPM po terminie dwukliku, dwuklik otwiera folder, zamknięte menu nie wraca; docs/TESTY-ZASOBNIKA.md. Pozostaje odbiór R: 12 punktów w docs/plans/LOOP-1.md, w tym okno informacji, motyw/DPI, restart Eksploratora, aktualizacja/autostart, wybudzenie/sieć i parowanie. Skanowanie Kliszą po T2.
 - Lista A: odbierz prywatne repozytorium, zielone CI i wydanie v0.2.0; skopiuj keystore i hasła z %USERPROFILE%\.klisza\ do menedżera haseł (klucz jest stały).
 
 ## Pomiary (najwyżej 6 linii)
+- C2: APK release 2730241 B, EXE 2805760 B; target 6368348050 B (>5 GB) wyczyszczono, po guardzie 25886787 B. Usunięto 99578 KiB syntetycznych mediów debug, dziewięć podglądów i cztery puste foldery telefonu, cztery lokalne PNG oraz własny Temp Rust; MediaStore ma 0 testowych wpisów. Pod local/c2-navigation/ tylko małe logi/JSON, bez mediów/EXE/worktree.
 - C1: APK release 2664213 B, EXE 2805760 B; target 2341221884 B (<5 GB). Usunięto 99578 KiB syntetycznych plików debug, pięć podglądów telefonu, trzy puste foldery, lokalne podglądy/JAR i własny Temp Rust; MediaStore ma 0 testowych wpisów. Pod local/c1-design/ tylko małe logi/JSON, bez mediów/EXE/worktree.
 - B6 3/3: APK release 2614649 B, EXE 2805760 B. Target 7361548881 B (>5 GB) wyczyszczono; po guardzie 25886785 B. Usunięto 99578 KiB syntetycznych mediów debug, dwa podglądy, puste foldery i własny katalog tymczasowy Rust; MediaStore ma 0 testowych wpisów. Pod local/b6-enrichment/ tylko małe logi/JSON, bez mediów/EXE/worktree.
 - B6 2/3: APK release 2383914 B (podpis i licencja ThumbHash OK); EXE 2805760 B; target 4639149858 B (<5 GB). Usunięto 99578 KiB syntetycznych mediów debug, testowe wpisy MediaStore/puste foldery i własne katalogi tymczasowe Rust poza repo i pod local/; zostały małe logi/JSON, bez kopii mediów/EXE ani worktree.
 - B6 1/3: APK release 2382356 B; target 5825120539 B (>5 GB) wyczyszczono, po guardzie 25882711 B. Usunięto 99582 KiB syntetycznych plików debug, testowe wpisy MediaStore/puste foldery i wszystkie własne katalogi tymczasowe Rust; zostały małe logi, bez kopii mediów/EXE ani worktree.
 - B5: APK release 2365972 B; target 4370319268 B (<5 GB). Usunięto syntetyczne pliki debug (99578 KiB), testowe wpisy MediaStore/puste foldery, podglądy i oba własne katalogi tymczasowe Rust; zostały małe logi, bez kopii mediów/EXE i worktree.
-- B4: APK release 2134748 B; target 4364900966 B (<5 GB). Usunięto syntetyczne pliki debug (99578 KiB), wszystkie demonstracyjne wpisy MediaStore i puste foldery oraz własny katalog tymczasowy Rust; zostały małe logi, bez kopii mediów/EXE i worktree.
 
 ## Znane odstępstwa od planu (najwyżej 8)
 - D-220: enrichmentVersion = 1 obejmuje podstawowe metadane B6; hash percepcyjny, jasność i laplasjan z KL-INDEKS-5 powstają w wyodrębnionym H1, SHA-256 w H1/T3. Prezentacja podglądów/Szczegółów w C3/D3.

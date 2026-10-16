@@ -21,8 +21,10 @@ Nawigacja używa jednego ViewModel/StateFlow i SavedStateHandle, bez dodatkowej 
 - Interfejs: 6 testów NavigationScreenTest na POCO X3 Pro / Androidzie 13; oba motywy, tekst 200%, wyłączone animacje, gesty, menu, wstecz, niesparowana Ciemnia i przewijanie.
 - KliszaApp zachowuje strony przez SaveableStateHolder, a istniejący test pełnego pierwszego uruchomienia przechodzi przez nowe menu do Ustawień i wyboru folderów.
 - Podglądy są tworzone z samych zasobów i syntetycznego licznika 12 345. Nie zawierają zdjęć właściciela i po obejrzeniu są usuwane z telefonu oraz local/.
+- Pełna regresja 2026-10-16: 55 testów JVM, 99 telefonu (10 nowych), 374 Rust; buildy debug/release i obu wariantów benchmark, lint, granice modułów, release Ciemni, fmt/clippy, repo-guard i oba generatory przeszły. APK ma poprawny podpis v2, osadzony profil i brak syntetycznych zasobów; kontrole PE/67 ramek ikon oraz 22 kontrole wydań także przeszły.
+- Release 0.4.0 zainstalowano i uruchomiono na referencji. APK: 2 730 241 B, EXE: 2 805 760 B. Usunięto 99 578 KiB prywatnych mediów debug, dziewięć podglądów telefonu, cztery puste foldery i cztery lokalne PNG; MediaStore nie ma wpisów testowych. Własny Temp Rust został usunięty. Target 6 368 348 050 B wyczyszczono, po końcowym strażniku miał 25 886 787 B. Pod local/c2-navigation/ zostały wyłącznie małe logi i JSON.
 
-Polecenia: z android/ `./gradlew -q --console=plain :app:assembleDebug :app:assembleDebugAndroidTest`, następnie `tools/test-android-device.ps1 -TestClass pl.nightbosman.klisza.NavigationScreenTest` w PowerShell 7. Przed końcowym odbiorem obowiązuje pełna regresja etapu; wyniki są w STATUS.md i planie pętli.
+Polecenia: z android/ `./gradlew -q --console=plain :app:assembleDebug :app:assembleDebugAndroidTest`, następnie `tools/test-android-device.ps1 -TestClass pl.nightbosman.klisza.NavigationScreenTest` w PowerShell 7. Pełny zestaw telefonu uruchamia to samo narzędzie bez filtra; pozostałe polecenia są w AGENTS.md.
 
 ## Odbiór właściciela
 
