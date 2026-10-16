@@ -24,6 +24,7 @@ android {
 dependencies {
     implementation(project(":core:model"))
     implementation(libs.coroutines)
+    implementation(libs.exifinterface)
 }
 
 abstract class SyntheticAssetsTask : DefaultTask() {

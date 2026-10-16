@@ -111,6 +111,7 @@ dependencies {
     androidTestImplementation(libs.test.runner)
     androidTestImplementation(libs.room.testing)
     androidTestImplementation(libs.datastore.preferences)
+    androidTestImplementation(libs.exifinterface)
     debugImplementation(libs.compose.test.manifest)
 }
 

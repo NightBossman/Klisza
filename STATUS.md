@@ -20,8 +20,8 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - B6 · część 2/3: rzeczywisty format, wymiary z nagłówka, źródło z nazwą i ikoną w pamięci podręcznej, ThumbHash.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- B6 2/3: gotowe czyste parsery sygnatur PROTOCOL 8, MediaDimensions i wybór pakietu źródła (D-217); 5 nowych testów JVM.
-- Zostało: odczyt nagłówków/orientacji, ThumbHash, cache etykiet i ikon, bezpieczny zapis wyników i instrumentacja telefonu.
+- B6 2/3: gotowe parsery PROTOCOL 8, MediaDimensions, wybór źródła i odczyt nagłówków/orientacji oraz ThumbHash (D-217/D-218); 9 nowych testów JVM.
+- Zostało: cache etykiet i ikon, bezpieczny zapis wyników oraz końcowa regresja; testy MediaContentReader obejmują dane demo i obrót filmu/EXIF.
 - Schemat 3 i polityka dat z części 1/3 pozostają; kolejka, odczyt dat EXIF i WorkManager należą do części 3/3.
 
 ## Zadania właściciela (najwyżej 5)

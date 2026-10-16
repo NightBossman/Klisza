@@ -1,0 +1,105 @@
+package pl.nightbosman.klisza.core.media
+
+import android.content.ContentResolver
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import androidx.exifinterface.media.ExifInterface
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import pl.nightbosman.klisza.core.model.*
+
+data class MediaContentMetadata(
+    val detectedFormat: DetectedFormat?,
+    val dimensions: MediaDimensions?,
+    val thumbHash: ByteArray?,
+)
+
+class MediaContentReader(private val resolver: ContentResolver) {
+    suspend fun read(uri: Uri, mediaType: MediaType): MediaContentMetadata = withContext(Dispatchers.IO) {
+        val format = resolver.openInputStream(uri)?.use { FormatDetector.detect(it) }
+        currentCoroutineContext().ensureActive()
+        val (dimensions, preview) = if (mediaType == MediaType.VIDEO) readVideo(uri) else readImage(uri)
+        val hash = preview?.let { bitmap ->
+            try { currentCoroutineContext().ensureActive(); encode(bitmap) } finally { bitmap.recycle() }
+        }
+        MediaContentMetadata(format, dimensions, hash)
+    }
+
+    private fun readImage(uri: Uri): Pair<MediaDimensions?, Bitmap?> {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        val exif = try { resolver.openInputStream(uri)?.use { ExifInterface(it) } } catch (_: IOException) { null }
+        val rotation = exif?.rotationDegrees ?: 0
+        val dimensions = if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+            MediaDimensions(bounds.outWidth, bounds.outHeight, rotation)
+        } else null
+        if (dimensions == null) return null to null
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize(dimensions.width, dimensions.height)
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        val bitmap = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+            ?: return dimensions to null
+        val transform = Matrix().apply {
+            if (exif?.isFlipped == true) postScale(-1f, 1f)
+            postRotate(rotation.toFloat())
+        }
+        val oriented = try { Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, transform, true) }
+            catch (error: Throwable) { bitmap.recycle(); throw error }
+        if (oriented !== bitmap) bitmap.recycle()
+        return dimensions to fitPreview(oriented)
+    }
+
+    private fun readVideo(uri: Uri): Pair<MediaDimensions?, Bitmap?> {
+        return try {
+            MediaMetadataRetriever().use { retriever ->
+                resolver.openAssetFileDescriptor(uri, "r")?.use { descriptor ->
+                    if (descriptor.declaredLength >= 0) retriever.setDataSource(descriptor.fileDescriptor, descriptor.startOffset, descriptor.declaredLength)
+                    else retriever.setDataSource(descriptor.fileDescriptor)
+                    val width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+                    val height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+                    val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+                    val dimensions = if (width > 0 && height > 0 && rotation in listOf(0, 90, 180, 270)) MediaDimensions(width, height, rotation) else null
+                    // The platform returns a frame with the video's rotation already applied.
+                    val frame = try { retriever.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 100, 100) }
+                        catch (_: IllegalStateException) { null }
+                        catch (_: IllegalArgumentException) { null }
+                    dimensions to frame?.let(::fitPreview)
+                } ?: (null to null)
+            }
+        } catch (_: IllegalArgumentException) { null to null }
+    }
+
+    private fun sampleSize(width: Int, height: Int): Int {
+        var sample = 1
+        while (maxOf(width, height) / sample > 200) sample *= 2
+        return sample
+    }
+
+    private fun fitPreview(bitmap: Bitmap): Bitmap {
+        if (maxOf(bitmap.width, bitmap.height) <= 100) return bitmap
+        val scale = 100.0 / maxOf(bitmap.width, bitmap.height)
+        return try {
+            Bitmap.createScaledBitmap(bitmap, maxOf(1, (bitmap.width * scale).toInt()), maxOf(1, (bitmap.height * scale).toInt()), true)
+        } finally { bitmap.recycle() }
+    }
+
+    private fun encode(bitmap: Bitmap): ByteArray {
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        val rgba = ByteArray(pixels.size * 4)
+        pixels.forEachIndexed { index, argb ->
+            rgba[index * 4] = (argb ushr 16).toByte()
+            rgba[index * 4 + 1] = (argb ushr 8).toByte()
+            rgba[index * 4 + 2] = argb.toByte()
+            rgba[index * 4 + 3] = (argb ushr 24).toByte()
+        }
+        return ThumbHashCodec.encode(bitmap.width, bitmap.height, rgba)
+    }
+}
