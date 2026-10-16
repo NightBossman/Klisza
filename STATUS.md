@@ -21,7 +21,7 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
 - B6 2/3: gotowe parsery PROTOCOL 8, MediaDimensions, wybór źródła i odczyt nagłówków/orientacji oraz ThumbHash (D-217/D-218); 9 nowych testów JVM.
-- Gotowe cache etykiet/ikon i bezpieczny zapis wyników dla tej samej wersji pliku (D-219); 7 testów integracji i 4 czytnika na POCO przeszło, została końcowa regresja i dokumentacja.
+- Cache i zapis wyników sprawdzone: 44 JVM i 62 telefonu, wszystkie buildy Androida, lint i granice OK; został Rust i zapis wyniku części. D-023 ma uzasadniony wyjątek lint przy QUERY_ALL_PACKAGES.
 - Schemat 3 i polityka dat z części 1/3 pozostają; kolejka, odczyt dat EXIF i WorkManager należą do części 3/3.
 
 ## Zadania właściciela (najwyżej 5)
