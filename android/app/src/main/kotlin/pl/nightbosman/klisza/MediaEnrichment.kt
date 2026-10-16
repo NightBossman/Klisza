@@ -6,6 +6,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import pl.nightbosman.klisza.core.data.MediaEnrichmentStore
 import pl.nightbosman.klisza.core.data.MediaIndex
+import pl.nightbosman.klisza.core.data.MediaItemEntity
 import pl.nightbosman.klisza.core.data.SourceAppRepository
 import pl.nightbosman.klisza.core.media.MediaContentReader
 import pl.nightbosman.klisza.core.model.SourceAppPolicy
@@ -17,6 +18,12 @@ class MediaEnrichment(private val database: MediaIndex, resolver: ContentResolve
 
     suspend fun enrich(mediaId: String, uri: Uri): Boolean {
         val snapshot = database.media().item(mediaId) ?: return false
+        return enrich(snapshot, uri)
+    }
+
+    suspend fun enrich(snapshot: MediaItemEntity, uri: Uri): Boolean {
+        val mediaId = snapshot.mediaId
+        if (snapshot.enrichmentVersion >= MediaEnrichmentStore.VERSION) return false
         if (snapshot.isMissing || snapshot.isPrivate || database.metadata().trash(mediaId) != null) return false
         val result = reader.read(uri, snapshot.mediaType)
         SourceAppPolicy.sourceApp(snapshot.displayName, snapshot.ownerPackageName)?.let { sourceApps.resolve(it) }

@@ -21,7 +21,7 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
 - B6 3/3: odczyt oryginalnej daty EXIF, atomowa DatePolicy i enrichmentVersion = 1 po pełnym odczycie; D-220. Schemat nadal 3.
-- Pozostają kolejka widoczne → najnowsze → pozostałe, WorkManager, nadrabianie przy otwarciu oraz pełna regresja i zamknięcie kategorii B z wersją 0.4.0.
+- Kolejka z kursorem po 64, dynamicznym priorytetem widocznych ID, jednym czytnikiem i izolacją błędów jest gotowa; D-221. Pozostają WorkManager, podłączenie cyklu życia/widoczności oraz regresja i zamknięcie B z wersją 0.4.0.
 - Prezentacja podglądów/Szczegóły pozostają w C3/D3; obliczenia Sprzątacza w H1. Używaj aktualnych APK dopiero po zakończeniu buildu.
 
 ## Zadania właściciela (najwyżej 5)

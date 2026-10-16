@@ -8,6 +8,8 @@ import androidx.room.Update
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
+private const val PENDING_ENRICHMENT = "FROM media_items WHERE enrichmentVersion < :version AND mediaStoreId IS NOT NULL AND isMissing = 0 AND isPrivate = 0 AND mediaId NOT IN (SELECT mediaId FROM trash)"
+
 @Dao
 abstract class MediaDao {
     @Insert protected abstract suspend fun insertAlbum(album: AlbumEntity)
@@ -31,6 +33,12 @@ abstract class MediaDao {
     abstract suspend fun album(albumId: String): AlbumEntity?
     @Query("SELECT * FROM media_items WHERE mediaId = :mediaId")
     abstract suspend fun item(mediaId: String): MediaItemEntity?
+    @Query("SELECT mediaId, COALESCE(takenAt, modifiedAtMs) AS sortTime " + PENDING_ENRICHMENT + " AND (:afterTime IS NULL OR COALESCE(takenAt, modifiedAtMs) < :afterTime OR (COALESCE(takenAt, modifiedAtMs) = :afterTime AND mediaId > :afterId)) ORDER BY COALESCE(takenAt, modifiedAtMs) DESC, mediaId LIMIT 64")
+    abstract suspend fun pendingEnrichmentPage(version: Int, afterTime: Long?, afterId: String): List<PendingEnrichment>
+    @Query("SELECT mediaId " + PENDING_ENRICHMENT + " AND mediaId IN (:ids)")
+    abstract suspend fun pendingVisibleEnrichment(version: Int, ids: List<String>): List<String>
+    @Query("SELECT COUNT(*) " + PENDING_ENRICHMENT)
+    abstract suspend fun pendingEnrichmentCount(version: Int): Int
     @Query("SELECT * FROM index_sync WHERE volumeName = :volumeName")
     abstract suspend fun sync(volumeName: String): IndexSyncEntity?
     @Query("SELECT * FROM albums ORDER BY albumId")
@@ -76,6 +84,8 @@ abstract class MediaDao {
 }
 
 data class AlbumSummary(val albumId: String, val itemCount: Int, val coverMediaId: String?)
+
+data class PendingEnrichment(val mediaId: String, val sortTime: Long)
 data class FolderOwnerCount(val ownerPackageName: String?, val itemCount: Int)
 data class ClaimFolder(@androidx.room.Embedded val album: AlbumEntity, val itemCount: Int,
     val visibleCoverId: String?,
