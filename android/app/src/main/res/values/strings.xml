@@ -41,4 +41,20 @@
     <string name="settings_check_access">Sprawdź uprawnienia i ustawienia MIUI</string>
     <string name="photos_title">Zdjęcia</string>
     <string name="photos_empty">Tu pojawią się twoje zdjęcia i filmy</string>
+    <string name="settings_visibility">Widoczność</string>
+    <string name="claim_folders_title">Które foldery są twoje?</string>
+    <string name="claim_folders_description">Zaznacz foldery utworzone przez ciebie, aby móc zmieniać ich nazwy i porządkować je w Kliszy.</string>
+    <string name="claim_folders_empty">Nie ma folderów do oznaczenia. Możesz wrócić tutaj z Ustawień.</string>
+    <string name="claim_folders_apply">Oznacz foldery: %1$s</string>
+    <string name="claim_folder_action">Oznacz jako mój folder</string>
+    <string name="claim_folders_warning">Oznaczaj tylko foldery utworzone przez ciebie. Klisza pozwoli zmieniać ich nazwy i usuwać je, gdy będą puste. Oznaczenie możesz cofnąć w menu albumu.</string>
+    <string name="claim_folders_confirm">Oznacz</string>
+    <string name="claim_folders_cancel">Anuluj</string>
+    <string name="claim_folders_done">Gotowe</string>
+    <string name="claim_folders_own">Własny</string>
+    <string name="claim_folder_undo">Cofnij oznaczenie</string>
+    <string name="claim_folder_menu">Menu albumu: %1$s</string>
+    <string name="claim_folders_count">Elementy: %1$s</string>
+    <string name="claim_folders_root">Folder główny</string>
+    <string name="claim_folders_failed">Nie udało się odczytać lub zapisać oznaczeń folderów. Spróbuj ponownie.</string>
 </resources>

@@ -33,20 +33,24 @@ class AlbumRepository(private val database: MediaIndex, private val now: () -> L
     }
 
     internal suspend fun restore(album: AlbumEntity): AlbumEntity {
-        val missing = album.missingSinceMs ?: return album
-        val restored = if (now() - missing >= FolderPolicy.RETENTION_MS)
-            AlbumEntity(album.albumId, album.volumeName, album.path, album.name)
-        else album.copy(missingSinceMs = null)
-        if (now() - missing >= FolderPolicy.RETENTION_MS) dao.clearFolderHideRules(album.albumId)
+        if (album.missingSinceMs == null) return album
+        val restored = expire(album).copy(missingSinceMs = null)
         dao.putAlbum(restored)
         return restored
+    }
+
+    private suspend fun expire(album: AlbumEntity): AlbumEntity {
+        val missing = album.missingSinceMs ?: return album
+        if (now() - missing < FolderPolicy.RETENTION_MS) return album
+        dao.clearFolderHideRules(album.albumId)
+        return AlbumEntity(album.albumId, album.volumeName, album.path, album.name, missingSinceMs = missing)
     }
 
     suspend fun reconcile(volume: String, presence: FolderPresence) = database.withTransaction {
         for (album in dao.albumsOnVolume(volume)) {
             val owners = owners(album.albumId)
             val exists = if (owners.values.sum() > 0) true else presence.exists(volume, album.path)
-            val current = if (exists == true) restore(album) else album
+            val current = if (exists == true) restore(album) else expire(album)
             val folderClass = FolderPolicy.classify(current.path, current.folderClass, owners)
             val missing = when (exists) {
                 true -> null
@@ -54,7 +58,7 @@ class AlbumRepository(private val database: MediaIndex, private val now: () -> L
                 null -> current.missingSinceMs
             }
             val changed = current.copy(folderClass = folderClass, missingSinceMs = missing)
-            if (changed != current) dao.putAlbum(changed)
+            if (changed != album) dao.putAlbum(changed)
         }
     }
 

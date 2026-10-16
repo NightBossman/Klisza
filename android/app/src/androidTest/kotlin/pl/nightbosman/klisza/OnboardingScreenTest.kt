@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.graphics.asAndroidBitmap
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -21,6 +22,8 @@ import pl.nightbosman.klisza.core.data.SettingsRepository
 import pl.nightbosman.klisza.core.designsystem.KliszaTheme
 import pl.nightbosman.klisza.core.model.*
 import pl.nightbosman.klisza.onboarding.*
+import pl.nightbosman.klisza.albums.*
+import pl.nightbosman.klisza.core.data.*
 
 class OnboardingScreenTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
@@ -116,32 +119,124 @@ class OnboardingScreenTest {
         val file = File(compose.activity.cacheDir, "onboarding-ui-${UUID.randomUUID()}.preferences_pb")
         val job = SupervisorJob()
         val models = ViewModelStore()
+        val database = androidx.room.Room.inMemoryDatabaseBuilder(compose.activity, MediaIndex::class.java).build()
         val repository = SettingsRepository(PreferenceDataStoreFactory.create(scope = CoroutineScope(job + Dispatchers.IO)) { file })
         val permissions = object : PermissionAccess {
             override fun snapshot() = MediaAccess(true, true)
             override fun open(target: AccessTarget) = false
         }
         lateinit var model: OnboardingViewModel
+        lateinit var foldersModel: ClaimFoldersViewModel
         try {
+            runBlocking {
+                database.media().putAlbum(AlbumEntity("demo", "demo", "Pictures/Demo/", "Demo"))
+                database.media().putItems(listOf(MediaItemEntity("cover", "demo", null, "Pictures/Demo/demo.png",
+                    "demo.png", MediaType.IMAGE, "image/png", "demo", 123, modifiedAtMs = 1)))
+            }
             compose.runOnUiThread { model = OnboardingViewModel(repository, permissions, SavedStateHandle(),
-                kotlinx.coroutines.flow.flowOf(InitialIndexState.Ready(0))); models.put("test", model) }
-            render { KliszaApp(model, {}) }
+                kotlinx.coroutines.flow.flowOf(InitialIndexState.Ready(1))); models.put("test", model)
+                foldersModel = ClaimFoldersViewModel(AlbumRepository(database), SavedStateHandle())
+                models.put("folders", foldersModel)
+            }
+            render { KliszaApp(model, {}, foldersModel) }
             compose.waitUntil(10_000) { model.state.value.settings != null }
             repeat(2) { compose.onNodeWithText(text(R.string.onboarding_next)).performClick() }
-            repeat(3) { compose.onNodeWithText(text(R.string.onboarding_skip)).performClick() }
+            repeat(4) { compose.onNodeWithText(text(R.string.onboarding_skip)).performClick() }
             compose.onNodeWithText(text(R.string.onboarding_photos)).performClick()
             compose.waitUntil(10_000) { !model.state.value.visible }
             compose.onNodeWithText(text(R.string.photos_title)).assertExists()
             compose.onNodeWithText(text(R.string.settings_title)).performClick()
             compose.onNodeWithText(text(R.string.settings_system)).assertExists()
+            compose.onNodeWithText(text(R.string.claim_folders_title)).performClick()
+            compose.onNodeWithText("Demo").performScrollTo().performClick()
+            compose.onNodeWithText(compose.activity.getString(R.string.claim_folders_apply, "1")).performClick()
+            compose.onNodeWithText(text(R.string.claim_folders_confirm)).performClick()
+            compose.waitUntil(5000) { foldersModel.state.value.folders.single().album.folderClass == FolderClass.OWN }
+            compose.onNodeWithText(text(R.string.claim_folders_title)).performClick()
+            compose.onNodeWithContentDescription(compose.activity.getString(R.string.claim_folder_menu, "Demo"))
+                .performScrollTo().performClick()
+            compose.onNodeWithText(text(R.string.claim_folder_undo)).performClick()
+            compose.waitUntil(5000) { foldersModel.state.value.folders.single().album.folderClass == FolderClass.UNKNOWN }
+            compose.onNodeWithText(text(R.string.claim_folders_done)).performClick()
             compose.onNodeWithText(text(R.string.settings_check_access)).performClick()
             compose.onNodeWithText(text(R.string.onboarding_welcome)).assertExists()
             compose.onNodeWithText(text(R.string.onboarding_next)).performClick()
             compose.onNodeWithText(text(R.string.onboarding_satisfied)).assertExists()
         } finally {
             compose.runOnUiThread { models.clear() }
+            database.close()
             runBlocking { job.cancelAndJoin() }
             check(!file.exists() || file.delete())
+        }
+    }
+
+    private fun claimFolder(id: String, name: String = id, folderClass: FolderClass = FolderClass.UNKNOWN) =
+        ClaimFolder(AlbumEntity(id, "demo", "Pictures/$id/", name, folderClass), 1234, null)
+
+    @Test fun folderSelectionRequiresWarningAndCanBeSkippedWithoutSaving() {
+        var state by mutableStateOf(ClaimFoldersState(folders = listOf(claimFolder("Demo")), loading = false))
+        var claimed = false
+        var skipped = false
+        render {
+            ClaimFoldersScreen(state, InitialIndexState.Ready(1234),
+                { state = state.copy(selected = if (it in state.selected) emptySet() else setOf(it)) },
+                { claimed = true }, {}, {}, { skipped = true }, {}, {}, onboarding = true)
+        }
+        compose.onNodeWithText("Demo").performScrollTo().performClick()
+        saveFolderPreview("b5-folders.png")
+        val action = compose.activity.getString(R.string.claim_folders_apply, "1")
+        compose.onNodeWithText(action).performClick()
+        compose.onNodeWithText(text(R.string.claim_folders_warning)).assertExists()
+        compose.onNodeWithText(text(R.string.claim_folders_cancel)).performClick()
+        compose.runOnIdle { assertFalse(claimed) }
+        compose.onNodeWithText(text(R.string.onboarding_skip)).performClick()
+        compose.runOnIdle { assertTrue(skipped); assertFalse(claimed) }
+        compose.onNodeWithText(action).performClick()
+        compose.onNodeWithText(text(R.string.claim_folders_confirm)).performClick()
+        compose.runOnIdle { assertTrue(claimed) }
+    }
+
+    @Test fun folderGridLargeTextAndOwnMenuRemainReachable() {
+        var unclaimed: String? = null
+        val folders = listOf(claimFolder("Demo", "Długi album demonstracyjny z wakacji"),
+            claimFolder("Own", folderClass = FolderClass.OWN),
+            claimFolder("Protected", folderClass = FolderClass.APP))
+        render {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
+                ClaimFoldersScreen(ClaimFoldersState(folders = folders, loading = false), InitialIndexState.Ready(2468),
+                    {}, {}, { unclaimed = it }, {}, {}, {}, {})
+            }
+        }
+        compose.onNodeWithText(text(R.string.claim_folders_done)).assertIsDisplayed()
+        compose.onNodeWithText("Protected").assertDoesNotExist()
+        compose.onNodeWithText("Długi album demonstracyjny z wakacji").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.claim_folder_menu, "Own"))
+            .performScrollTo().performClick()
+        compose.onNodeWithText(text(R.string.claim_folder_undo)).performClick()
+        compose.runOnIdle { assertEquals("Own", unclaimed) }
+        val bounds = compose.onNodeWithText(text(R.string.claim_folders_done)).getUnclippedBoundsInRoot()
+        assertTrue((bounds.bottom - bounds.top).value >= 48f)
+        saveFolderPreview("b5-folders-200.png")
+    }
+
+    @Test fun folderIndexFailureHasRetryAndSkipAndNoPrematureEmptyState() {
+        var retried = false
+        render {
+            ClaimFoldersScreen(ClaimFoldersState(), InitialIndexState.Failed, {}, {}, {}, {}, {}, {},
+                { retried = true }, onboarding = true)
+        }
+        compose.onNodeWithText(text(R.string.claim_folders_empty)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.onboarding_next)).assertIsNotEnabled()
+        compose.onNodeWithText(text(R.string.onboarding_skip)).assertIsEnabled()
+        compose.onNodeWithText(text(R.string.onboarding_retry)).performScrollTo().performClick()
+        compose.runOnIdle { assertTrue(retried) }
+    }
+
+    private fun saveFolderPreview(name: String) {
+        val image = compose.onRoot().captureToImage().asAndroidBitmap()
+        File(compose.activity.getExternalFilesDir(null), name).outputStream().use {
+            check(image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
         }
     }
 }

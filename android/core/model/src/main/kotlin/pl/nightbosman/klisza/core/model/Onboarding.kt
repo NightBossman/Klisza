@@ -1,6 +1,6 @@
 package pl.nightbosman.klisza.core.model
 
-enum class OnboardingStep { WELCOME, MEDIA, ALL_FILES, MANAGE_MEDIA, LOCATION, MIUI, READY }
+enum class OnboardingStep { WELCOME, MEDIA, ALL_FILES, MANAGE_MEDIA, LOCATION, MIUI, CLAIM_FOLDERS, READY }
 
 data class MediaAccess(
     val images: Boolean = false,
@@ -19,7 +19,7 @@ data class MediaAccess(
         OnboardingStep.LOCATION -> location
         OnboardingStep.MIUI -> !miui || (settings.miuiAutostartConfirmed &&
             settings.miuiBatteryConfirmed && settings.miuiPopupsConfirmed)
-        OnboardingStep.WELCOME, OnboardingStep.READY -> false
+        OnboardingStep.WELCOME, OnboardingStep.CLAIM_FOLDERS, OnboardingStep.READY -> false
     }
 }
 
@@ -30,6 +30,7 @@ object Onboarding {
 
     fun canSkip(step: OnboardingStep): Boolean = step in listOf(
         OnboardingStep.ALL_FILES, OnboardingStep.MANAGE_MEDIA, OnboardingStep.LOCATION, OnboardingStep.MIUI,
+        OnboardingStep.CLAIM_FOLDERS,
     )
 
     fun next(step: OnboardingStep, access: MediaAccess, skip: Boolean = false): OnboardingStep {

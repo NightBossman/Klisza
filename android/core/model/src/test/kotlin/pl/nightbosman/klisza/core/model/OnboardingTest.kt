@@ -18,14 +18,15 @@ class OnboardingTest {
             Onboarding.next(it, access, skip = Onboarding.canSkip(it)).takeUnless { next -> next == it }
         }.toList()
         assertEquals(OnboardingStep.entries, visited)
-        assertEquals(OnboardingStep.READY, Onboarding.next(OnboardingStep.LOCATION, access.copy(miui = false)))
+        assertEquals(OnboardingStep.CLAIM_FOLDERS, Onboarding.next(OnboardingStep.LOCATION, access.copy(miui = false)))
+        assertEquals(OnboardingStep.READY, Onboarding.next(OnboardingStep.CLAIM_FOLDERS, access, skip = true))
         assertFalse(Onboarding.steps(false).contains(OnboardingStep.MIUI))
     }
 
     @Test fun completionUsesCurrentAccessAndExplicitMiuiConfirmation() {
         val granted = MediaAccess(true, true, true, true, true, true)
         val settings = AppSettings(miuiAutostartConfirmed = true, miuiBatteryConfirmed = true, miuiPopupsConfirmed = true)
-        Onboarding.steps(true).filter { it != OnboardingStep.WELCOME && it != OnboardingStep.READY }.forEach {
+        Onboarding.steps(true).filter { it !in setOf(OnboardingStep.WELCOME, OnboardingStep.READY, OnboardingStep.CLAIM_FOLDERS) }.forEach {
             assertTrue(granted.satisfied(it, settings))
         }
         assertFalse(granted.copy(videos = false).satisfied(OnboardingStep.MEDIA, settings))

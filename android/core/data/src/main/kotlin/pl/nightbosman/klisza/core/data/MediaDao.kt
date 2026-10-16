@@ -72,10 +72,12 @@ abstract class MediaDao {
     @Query("DELETE FROM hide_rules WHERE albumId = :albumId")
     abstract suspend fun clearFolderHideRules(albumId: String)
     @Query("SELECT a.*, (SELECT COUNT(*) FROM media_items m WHERE m.albumId = a.albumId AND m.isMissing = 0 AND m.isPrivate = 0 AND m.mediaId NOT IN (SELECT mediaId FROM trash)) AS itemCount, COALESCE((SELECT c.mediaId FROM media_items c WHERE c.albumId = a.albumId AND c.mediaId = a.coverMediaId AND c.isMissing = 0 AND c.isPrivate = 0 AND c.mediaId NOT IN (SELECT mediaId FROM trash) LIMIT 1), (SELECT c.mediaId FROM media_items c WHERE c.albumId = a.albumId AND c.isMissing = 0 AND c.isPrivate = 0 AND c.mediaId NOT IN (SELECT mediaId FROM trash) ORDER BY c.takenAt DESC, c.mediaId LIMIT 1)) AS visibleCoverId FROM albums a WHERE a.missingSinceMs IS NULL AND a.hideScope IS NULL AND a.albumId NOT IN (SELECT albumId FROM hide_rules WHERE albumId IS NOT NULL) ORDER BY a.name COLLATE NOCASE, a.albumId")
-    abstract fun observeClaimFolders(): Flow<List<ClaimFolder>>
+    @Transaction abstract fun observeClaimFolders(): Flow<List<ClaimFolder>>
 }
 
 data class AlbumSummary(val albumId: String, val itemCount: Int, val coverMediaId: String?)
 data class FolderOwnerCount(val ownerPackageName: String?, val itemCount: Int)
 data class ClaimFolder(@androidx.room.Embedded val album: AlbumEntity, val itemCount: Int,
-    val visibleCoverId: String?)
+    val visibleCoverId: String?,
+    @androidx.room.Relation(parentColumn = "visibleCoverId", entityColumn = "mediaId")
+    val cover: MediaItemEntity? = null)

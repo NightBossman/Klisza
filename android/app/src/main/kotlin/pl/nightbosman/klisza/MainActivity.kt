@@ -19,6 +19,7 @@ import pl.nightbosman.klisza.core.media.mediaStoreChanges
 import pl.nightbosman.klisza.core.designsystem.KliszaTheme
 import pl.nightbosman.klisza.core.model.OnboardingStep
 import pl.nightbosman.klisza.onboarding.*
+import pl.nightbosman.klisza.albums.ClaimFoldersViewModel
 
 class MainActivity : ComponentActivity() {
     private val dependencies get() = application as KliszaApplication
@@ -36,6 +37,14 @@ class MainActivity : ComponentActivity() {
     }
     private val runtimePermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         onboarding.runtimeResult()
+    }
+    private val claimFolders by lazy {
+        ViewModelProvider(this, object : ViewModelProvider.Factory {
+            override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
+                @Suppress("UNCHECKED_CAST")
+                return ClaimFoldersViewModel(dependencies.albums, extras.createSavedStateHandle()) as T
+            }
+        })[ClaimFoldersViewModel::class.java]
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -59,7 +68,7 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             KliszaTheme {
-                KliszaApp(onboarding, ::grantAccess)
+                KliszaApp(onboarding, ::grantAccess, claimFolders)
             }
         }
     }

@@ -16,15 +16,21 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pl.nightbosman.klisza.core.model.OnboardingStep
 import pl.nightbosman.klisza.core.model.PolishFormats
 import pl.nightbosman.klisza.onboarding.*
+import pl.nightbosman.klisza.albums.*
+import pl.nightbosman.klisza.core.model.Onboarding
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SettingsLoading() { LoadingIndicator() }
 
 @Composable
-fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit) {
+fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
+    foldersViewModel: ClaimFoldersViewModel? = null) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var settingsVisible by rememberSaveable { mutableStateOf(false) }
+    var foldersVisible by rememberSaveable { mutableStateOf(false) }
+    val foldersState = foldersViewModel?.state?.collectAsStateWithLifecycle()?.value ?: ClaimFoldersState()
+    fun closeFolders() { foldersViewModel?.clearSelection(); foldersVisible = false }
     Surface(Modifier.fillMaxSize()) {
         when {
             state.settings == null -> Column(Modifier.fillMaxSize().systemBarsPadding().padding(16.dp),
@@ -37,9 +43,25 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit)
                 } else SettingsLoading()
             }
             state.visible -> {
-                BackHandler(enabled = state.step != OnboardingStep.WELCOME || state.reviewing) { viewModel.back() }
-                OnboardingScreen(state, viewModel::next, viewModel::back, onGrant, viewModel::open,
+                BackHandler(enabled = state.step != OnboardingStep.WELCOME || state.reviewing) {
+                    if (!foldersState.saving) viewModel.back()
+                }
+                if (state.step == OnboardingStep.CLAIM_FOLDERS) {
+                    val steps = Onboarding.steps(state.access.miui)
+                    ClaimFoldersScreen(foldersState, state.index, { foldersViewModel?.toggle(it) },
+                        { foldersViewModel?.claim { viewModel.next() } }, { foldersViewModel?.unclaim(it) },
+                        { viewModel.next() }, { foldersViewModel?.clearSelection(); viewModel.next(true) },
+                        viewModel::back, { foldersViewModel?.reload(); viewModel.retryIndex() }, onboarding = true,
+                        steps = steps.size)
+                } else OnboardingScreen(state, viewModel::next, viewModel::back, onGrant, viewModel::open,
                     viewModel::confirmMiui, viewModel::finish, viewModel::retryIndex)
+            }
+            foldersVisible -> {
+                BackHandler { if (!foldersState.saving) closeFolders() }
+                ClaimFoldersScreen(foldersState, state.index, { foldersViewModel?.toggle(it) },
+                    { foldersViewModel?.claim { closeFolders() } }, { foldersViewModel?.unclaim(it) },
+                    { closeFolders() }, { closeFolders() }, { closeFolders() },
+                    { foldersViewModel?.reload(); viewModel.retryIndex() })
             }
             settingsVisible -> {
                 BackHandler { settingsVisible = false }
@@ -49,6 +71,10 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit)
                         Text(stringResource(R.string.onboarding_back))
                     }
                     Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium)
+                    Text(stringResource(R.string.settings_visibility), style = MaterialTheme.typography.titleSmall)
+                    OnboardingButton({ foldersViewModel?.clearSelection(); foldersVisible = true }) {
+                        Text(stringResource(R.string.claim_folders_title))
+                    }
                     Text(stringResource(R.string.settings_system), style = MaterialTheme.typography.titleSmall)
                     OnboardingButton(viewModel::review) { Text(stringResource(R.string.settings_check_access)) }
                 }

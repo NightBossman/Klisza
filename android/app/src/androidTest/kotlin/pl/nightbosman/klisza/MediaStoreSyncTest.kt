@@ -78,6 +78,17 @@ class MediaStoreSyncTest {
         assertEquals(1, resolver.update(uri, ContentValues().apply { put(key, value) }, null, null))
     }
 
+    @Test fun realOwnerAndFolderCoverUseOnlyTheDemoFixture() = runBlocking {
+        insert()
+        sync.synchronize()
+        val item = db.media().observeVisibleItems().first().single()
+        assertEquals(context.packageName, item.ownerPackageName)
+        assertEquals(FolderClass.UNKNOWN, db.media().album(item.albumId!!)!!.folderClass)
+        val cover = pl.nightbosman.klisza.albums.loadFolderCover(context, item)
+        assertNotNull(cover)
+        assertTrue(cover!!.width > 0 && cover.height > 0)
+    }
+
     @Test fun observerAddsMovesAndRemovesRealMediaWithoutAnotherFullRead() = runBlocking {
         val first = insert()
         val monitor = launch { sync.observe(mediaStoreChanges(resolver)) }

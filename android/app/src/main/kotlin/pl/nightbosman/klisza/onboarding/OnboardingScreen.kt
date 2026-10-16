@@ -95,15 +95,7 @@ fun OnboardingScreen(
                     style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
             }
         }
-        val position = stringResource(R.string.onboarding_progress, steps.indexOf(state.step) + 1, steps.size)
-        Row(Modifier.padding(vertical = 12.dp).semantics { contentDescription = position },
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            steps.forEach { step ->
-                Box(Modifier.size(width = if (step == state.step) 24.dp else 8.dp, height = 8.dp)
-                    .clip(CircleShape).background(if (step == state.step) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.outlineVariant))
-            }
-        }
+        OnboardingProgress(steps.indexOf(state.step), steps.size)
         if (Onboarding.canSkip(state.step) && !completed) {
             TextButton(onClick = { onNext(true) }, enabled = !state.saving, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.onboarding_skip))
@@ -121,6 +113,19 @@ fun OnboardingScreen(
                 modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.onboarding_app_settings)) }
         }
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+internal fun OnboardingProgress(current: Int, total: Int) {
+    val position = stringResource(R.string.onboarding_progress, current + 1, total)
+    Row(Modifier.padding(vertical = 12.dp).semantics { contentDescription = position },
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        repeat(total) { step ->
+            Box(Modifier.size(width = if (step == current) 24.dp else 8.dp, height = 8.dp)
+                .clip(CircleShape).background(if (step == current) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.outlineVariant))
+        }
     }
 }
 
@@ -176,6 +181,7 @@ private fun stepIcon(step: OnboardingStep): ImageVector = when (step) {
     OnboardingStep.MANAGE_MEDIA -> KliszaIcons.Shield
     OnboardingStep.LOCATION -> KliszaIcons.Info
     OnboardingStep.MIUI -> KliszaIcons.Settings
+    OnboardingStep.CLAIM_FOLDERS -> KliszaIcons.FolderInput
     OnboardingStep.WELCOME, OnboardingStep.READY -> KliszaIcons.CircleCheck
 }
 
@@ -186,6 +192,7 @@ private fun stepTitle(step: OnboardingStep): Int = when (step) {
     OnboardingStep.MANAGE_MEDIA -> R.string.onboarding_manage_media
     OnboardingStep.LOCATION -> R.string.onboarding_location
     OnboardingStep.MIUI -> R.string.onboarding_miui
+    OnboardingStep.CLAIM_FOLDERS -> R.string.claim_folders_title
     OnboardingStep.READY -> R.string.onboarding_ready
 }
 
@@ -196,6 +203,7 @@ private fun stepDescription(step: OnboardingStep): Int = when (step) {
     OnboardingStep.MANAGE_MEDIA -> R.string.onboarding_manage_media_description
     OnboardingStep.LOCATION -> R.string.onboarding_location_description
     OnboardingStep.MIUI -> R.string.onboarding_miui_description
+    OnboardingStep.CLAIM_FOLDERS -> R.string.claim_folders_description
     OnboardingStep.READY -> R.string.onboarding_ready_description
 }
 

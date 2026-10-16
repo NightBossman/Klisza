@@ -78,7 +78,7 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Ustawienia Kliszy | `AppSettings`, `SettingsRepository` | Niezmienny stan preferencji i jego trwały zapis w DataStore. (B2) |
 | Okno ciemni | `DarkroomStatusCard` | Ciemna karta stanu w Centrum Ciemni, taka sama w obu motywach. |
 | Ekran pierwszego uruchomienia | `OnboardingScreen` | Uprawnienia i ustawienia MIUI przy pierwszym starcie. |
-| Krok pierwszego uruchomienia | `OnboardingStep` | Powitanie, dostępy, MIUI i Gotowe; wybór folderów dodawany w B5. (B3) |
+| Krok pierwszego uruchomienia | `OnboardingStep` | Powitanie, dostępy, MIUI, wybór własnych folderów i Gotowe. (B3/B5) |
 | Dostęp do mediów | `MediaAccess` | Bieżący odczyt uprawnień do zdjęć, filmów, plików i lokalizacji. (B3) |
 | Stan pierwszego indeksowania | `InitialIndexState` | Oczekiwanie, postęp, wynik lub błąd przygotowania indeksu. (B3) |
 | Które foldery są twoje? | `ClaimFoldersStep` | Krok pierwszego uruchomienia do hurtowego oznaczenia folderów jako własnych. |
@@ -92,6 +92,7 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Kolekcja | `Collection` | Zbiór, który nie jest pojedynczym folderem: Ulubione, Filmy, Zrzuty ekranu, Kosz, Prywatne. |
 | Kolekcja wirtualna | `VirtualCollection` | Kolekcja bez własnego folderu docelowego (Filmy, Zrzuty ekranu). Nie może być celem przeniesienia. |
 | Ulubione | `isFavorite` | Znacznik elementu, nie folder. |
+| Właściciel pliku w MediaStore | `ownerPackageName` | Pakiet, który dodał plik; niezależny od źródła rozpoznawanego podczas wzbogacania. (B5) |
 | Klasa folderu | `FolderClass` | `SYSTEM` (Systemowy), `APP` (Aplikacji), `OWN` (Własny), `UNKNOWN` (Nieznany). |
 | Oznacz jako mój folder | `claimFolder()` | Przeniesienie folderu z klasy `UNKNOWN` do `OWN`. |
 | Okładka | `Cover` | Element wybrany jako obraz albumu. |

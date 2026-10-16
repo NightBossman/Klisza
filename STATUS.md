@@ -21,7 +21,8 @@ A ✅ · P ✅ · R ✅ · B ⏳ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
 - Warstwa danych B5: FolderPolicy, schemat 2 i migracja właściciela, oznaczanie/cofanie, retencja oraz transakcja zmiany ścieżki (D-211/D-212).
-- Build debug/instrumentacji, 16 testów JVM i 14 testów danych telefonu oraz guard przeszły; zostały siatka wyboru, pierwszy start/Ustawienia i końcowa regresja.
+- Ekran wyboru podłączony do pierwszego startu i Ustawień; okładki, ostrzeżenie, przywracanie zaznaczeń i cofnięcie (D-213).
+- Debug/instrumentacja, 47 testów telefonu i podglądy 100/200% przeszły; zostały końcowe buildy/testy, sprzątanie i zamknięcie dokumentacji.
 
 ## Zadania właściciela (najwyżej 5)
 - Odbierz B4 w Kliszy debug: Ustawienia → ponowne sprawdzenie dostępów → Gotowe; porównaj liczbę elementów z Galerią MIUI, sprawdź tekst 200% i czytnik; docs/TESTY-SYNCHRONIZACJI.md. Siatka i napływ kafelków w C3, otwarte arkusze w C/E.

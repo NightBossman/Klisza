@@ -61,6 +61,8 @@ class OnboardingStateTest {
         assertEquals(OnboardingStep.MEDIA, restored.state.value.step)
         access.value = MediaAccess(true, true)
         ui { restored.refreshAccess(); restored.next(); restored.next(true); restored.next(true); restored.next(true) }
+        assertEquals(OnboardingStep.CLAIM_FOLDERS, restored.state.value.step)
+        ui { restored.next(true) }
         assertEquals(OnboardingStep.READY, restored.state.value.step)
         ui { restored.finish() }
         restored.await { !it.visible && !it.saving }

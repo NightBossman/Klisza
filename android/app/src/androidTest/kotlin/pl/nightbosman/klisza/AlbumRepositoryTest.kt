@@ -76,6 +76,10 @@ class AlbumRepositoryTest {
         db.metadata().putHideRule(HideRuleEntity("hide", HideRuleType.BY_FOLDER, original.albumId))
         dao.markMissing("demo", listOf(1))
         time += FolderPolicy.RETENTION_MS
+        repository.reconcile("demo", FolderPresence { _, _ -> false })
+        assertEquals(time - FolderPolicy.RETENTION_MS, dao.album(original.albumId)!!.missingSinceMs)
+        assertEquals(FolderClass.UNKNOWN, dao.album(original.albumId)!!.folderClass)
+        assertNull(dao.album(original.albumId)!!.sortField)
         repository.reconcile("demo", FolderPresence { _, _ -> true })
         assertEquals(original, dao.album(original.albumId))
         assertNotNull(dao.item(item.mediaId))
