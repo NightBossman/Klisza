@@ -27,7 +27,7 @@ class MediaContentReader(private val resolver: ContentResolver,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val zone: () -> ZoneId = { ZoneId.systemDefault() }) {
     suspend fun read(uri: Uri, mediaType: MediaType): MediaContentMetadata = withContext(dispatcher) {
-        val format = resolver.openInputStream(uri)?.use { FormatDetector.detect(it) }
+        val format = open(uri).use { FormatDetector.detect(it) }
         currentCoroutineContext().ensureActive()
         var exifTakenAtMs: Long? = null
         val (dimensions, preview) = if (mediaType == MediaType.VIDEO) readVideo(uri) else readImage(uri) { exif ->
@@ -44,8 +44,8 @@ class MediaContentReader(private val resolver: ContentResolver,
 
     private fun readImage(uri: Uri, readExif: (ExifInterface) -> Unit): Pair<MediaDimensions?, Bitmap?> {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-        val exif = try { resolver.openInputStream(uri)?.use { ExifInterface(it) } } catch (_: IOException) { null }
+        open(uri).use { BitmapFactory.decodeStream(it, null, bounds) }
+        val exif = open(uri).use { try { ExifInterface(it) } catch (_: IOException) { null } }
         exif?.let(readExif)
         val rotation = exif?.rotationDegrees ?: 0
         val dimensions = if (bounds.outWidth > 0 && bounds.outHeight > 0) {
@@ -56,7 +56,7 @@ class MediaContentReader(private val resolver: ContentResolver,
             inSampleSize = sampleSize(dimensions.width, dimensions.height)
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
-        val bitmap = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+        val bitmap = open(uri).use { BitmapFactory.decodeStream(it, null, options) }
             ?: return dimensions to null
         val transform = Matrix().apply {
             if (exif?.isFlipped == true) postScale(-1f, 1f)
@@ -83,10 +83,12 @@ class MediaContentReader(private val resolver: ContentResolver,
                         catch (_: IllegalStateException) { null }
                         catch (_: IllegalArgumentException) { null }
                     dimensions to frame?.let(::fitPreview)
-                } ?: (null to null)
+                } ?: throw IOException("Media provider unavailable")
             }
         } catch (_: IllegalArgumentException) { null to null }
     }
+
+    private fun open(uri: Uri) = resolver.openInputStream(uri) ?: throw IOException("Media provider unavailable")
 
     private fun sampleSize(width: Int, height: Int): Int {
         var sample = 1

@@ -9,6 +9,12 @@ import pl.nightbosman.klisza.core.media.SyntheticMediaSource
 object BenchmarkMediaSetup {
     const val isolated = true
     fun indexSource(context: android.content.Context) = pl.nightbosman.klisza.core.media.SyntheticIndexSource(context)
+    suspend fun enrichmentUri(context: android.content.Context,
+        item: pl.nightbosman.klisza.core.data.MediaItemEntity): android.net.Uri {
+        require(item.volumeName == "synthetic")
+        val source = source.value ?: SyntheticMediaSource.create(context).also { mutableSource.value = it }
+        return source.uri(source.items[(requireNotNull(item.mediaStoreId) - 1).toInt()])
+    }
     private val mutableSource = MutableStateFlow<SyntheticMediaSource?>(null)
     val source = mutableSource.asStateFlow()
 

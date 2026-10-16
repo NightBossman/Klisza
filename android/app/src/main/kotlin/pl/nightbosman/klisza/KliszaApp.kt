@@ -25,7 +25,7 @@ private fun SettingsLoading() { LoadingIndicator() }
 
 @Composable
 fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
-    foldersViewModel: ClaimFoldersViewModel? = null) {
+    foldersViewModel: ClaimFoldersViewModel? = null, onVisibleItems: (List<String>) -> Unit = {}) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var settingsVisible by rememberSaveable { mutableStateOf(false) }
     var foldersVisible by rememberSaveable { mutableStateOf(false) }
@@ -52,7 +52,7 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                         { foldersViewModel?.claim { viewModel.next() } }, { foldersViewModel?.unclaim(it) },
                         { viewModel.next() }, { foldersViewModel?.clearSelection(); viewModel.next(true) },
                         viewModel::back, { foldersViewModel?.reload(); viewModel.retryIndex() }, onboarding = true,
-                        steps = steps.size)
+                        steps = steps.size, onVisibleItems = onVisibleItems)
                 } else OnboardingScreen(state, viewModel::next, viewModel::back, onGrant, viewModel::open,
                     viewModel::confirmMiui, viewModel::finish, viewModel::retryIndex)
             }
@@ -61,7 +61,7 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                 ClaimFoldersScreen(foldersState, state.index, { foldersViewModel?.toggle(it) },
                     { foldersViewModel?.claim { closeFolders() } }, { foldersViewModel?.unclaim(it) },
                     { closeFolders() }, { closeFolders() }, { closeFolders() },
-                    { foldersViewModel?.reload(); viewModel.retryIndex() })
+                    { foldersViewModel?.reload(); viewModel.retryIndex() }, onVisibleItems = onVisibleItems)
             }
             settingsVisible -> {
                 BackHandler { settingsVisible = false }

@@ -104,6 +104,7 @@ dependencies {
     implementation(libs.lifecycle.viewmodel)
     implementation(libs.coroutines)
     implementation(libs.profileinstaller)
+    implementation(libs.work.runtime)
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.test)
@@ -112,6 +113,7 @@ dependencies {
     androidTestImplementation(libs.room.testing)
     androidTestImplementation(libs.datastore.preferences)
     androidTestImplementation(libs.exifinterface)
+    androidTestImplementation(libs.work.testing)
     debugImplementation(libs.compose.test.manifest)
 }
 

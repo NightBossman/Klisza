@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.IOException
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
@@ -109,5 +110,30 @@ class MediaEnrichmentQueueTest {
             { if (!allowed) throw SecurityException("Synthetic permission revoked") }, pause = {})
         try { protected.drain(); fail("Expected revoked access") } catch (_: SecurityException) { }
         assertEquals(1, calls.count { it == 11L })
+    }
+
+    @Test fun openingAndASyncDuringAnActivePassBothWakeForegroundCatchUp() = runBlocking {
+        seed(1)
+        val index = MutableStateFlow<InitialIndexState>(InitialIndexState.Ready(1))
+        val firstRead = CompletableDeferred<Unit>()
+        val resume = CompletableDeferred<Unit>()
+        val secondRead = CompletableDeferred<Unit>()
+        val queue = queue { item ->
+            val applied = complete(item)
+            if (item.mediaStoreId == 1L) { firstRead.complete(Unit); resume.await() }
+            else secondRead.complete(Unit)
+            applied
+        }
+        val job = launch { queue.observe(index) }
+        withTimeout(5000) { firstRead.await() }
+        seed(2)
+        index.value = InitialIndexState.Scanning(0)
+        yield()
+        index.value = InitialIndexState.Ready(2)
+        resume.complete(Unit)
+        withTimeout(5000) { secondRead.await() }
+        job.cancelAndJoin()
+        assertEquals(listOf(1L, 2L), calls)
+        assertEquals(0, db.media().pendingEnrichmentCount(1))
     }
 }

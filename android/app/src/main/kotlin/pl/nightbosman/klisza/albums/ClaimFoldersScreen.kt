@@ -23,6 +23,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.distinctUntilChanged
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.data.ClaimFolder
 import pl.nightbosman.klisza.core.designsystem.icons.*
@@ -34,16 +35,27 @@ import pl.nightbosman.klisza.onboarding.OnboardingProgress
 @Composable
 fun ClaimFoldersScreen(state: ClaimFoldersState, index: InitialIndexState, onToggle: (String) -> Unit,
     onClaim: () -> Unit, onUnclaim: (String) -> Unit, onNext: () -> Unit, onSkip: () -> Unit,
-    onBack: () -> Unit, onRetry: () -> Unit, onboarding: Boolean = false, steps: Int = 8) {
+    onBack: () -> Unit, onRetry: () -> Unit, onboarding: Boolean = false, steps: Int = 8,
+    onVisibleItems: (List<String>) -> Unit = {}) {
     var confirming by rememberSaveable { mutableStateOf(false) }
     val available = state.folders.filter { it.album.folderClass == FolderClass.UNKNOWN ||
         (!onboarding && it.album.folderClass == FolderClass.OWN) }
     val ready = !state.loading && !state.failed && index is InitialIndexState.Ready
+    val grid = rememberLazyGridState()
+    val visibleCallback by rememberUpdatedState(onVisibleItems)
+    DisposableEffect(Unit) { onDispose { visibleCallback(emptyList()) } }
+    LaunchedEffect(grid, available) {
+        snapshotFlow {
+            grid.layoutInfo.visibleItemsInfo.mapNotNull { tile ->
+                available.firstOrNull { it.album.albumId == tile.key }?.visibleCoverId
+            }.distinct()
+        }.distinctUntilChanged().collect { visibleCallback(it) }
+    }
     Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 16.dp)) {
         TextButton(onClick = onBack, enabled = !state.saving, modifier = Modifier.heightIn(min = 48.dp)) {
             Text(stringResource(R.string.onboarding_back))
         }
-        LazyVerticalGrid(columns = GridCells.Adaptive(if (LocalDensity.current.fontScale >= 1.5f) 152.dp else 108.dp),
+        LazyVerticalGrid(columns = GridCells.Adaptive(if (LocalDensity.current.fontScale >= 1.5f) 152.dp else 108.dp), state = grid,
             modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 24.dp)) {
             item(span = { GridItemSpan(maxLineSpan) }) {

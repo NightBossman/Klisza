@@ -42,6 +42,7 @@ Biblioteki Compose dziedziczą dokładne wersje z BOM. Kolejne zależności doch
 | kotlinx.serialization: core (wyrównanie wersji), JSON tylko w testach migracji Room | 1.8.1 | Apache-2.0, [JetBrains](https://github.com/Kotlin/kotlinx.serialization/blob/v1.8.1/LICENSE.txt) |
 | AndroidX Baseline Profile Gradle Plugin, Macrobenchmark | 1.5.0 | Apache-2.0, [AndroidX](https://developer.android.com/jetpack/androidx/releases/benchmark) |
 | AndroidX ProfileInstaller | 1.4.1 | Apache-2.0, [AndroidX](https://developer.android.com/jetpack/androidx/releases/profileinstaller) |
+| AndroidX WorkManager: runtime, testing tylko w testach | 2.12.0 | Apache-2.0, [AndroidX](https://developer.android.com/jetpack/androidx/releases/work) |
 | AndroidX Test Runner / Ext JUnit / UI Automator | 1.7.0 / 1.3.0 / 2.3.0 | Apache-2.0, [AndroidX Test](https://github.com/android/android-test) |
 | JUnit | 4.13.2 | EPL-1.0, [JUnit](https://github.com/junit-team/junit4/blob/r4.13.2/LICENSE-junit.txt) |
 | Instrument Sans, zmienny font normalny | 1.000 | SIL OFL-1.1, [Google Fonts](https://github.com/google/fonts/tree/0b58fb370093f9a9f4ff785d94405710b79de67c/ofl/instrumentsans); pełna licencja w `android/core/designsystem/src/main/assets/licenses/InstrumentSans-OFL.txt` |

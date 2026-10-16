@@ -15,6 +15,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.coroutineScope
 import pl.nightbosman.klisza.core.media.mediaStoreChanges
 import pl.nightbosman.klisza.core.designsystem.KliszaTheme
 import pl.nightbosman.klisza.core.model.OnboardingStep
@@ -60,15 +61,21 @@ class MainActivity : ComponentActivity() {
                 onboarding.state.map { it.access.canReadMedia || BenchmarkMediaSetup.isolated }
                     .distinctUntilChanged().collectLatest { allowed ->
                         if (allowed) {
-                            if (BenchmarkMediaSetup.isolated) dependencies.indexSync.synchronize()
-                            else dependencies.indexSync.observe(mediaStoreChanges(contentResolver))
+                            EnrichmentWork.schedule(this@MainActivity)
+                            try {
+                                coroutineScope {
+                                    launch { dependencies.enrichmentQueue.observe(dependencies.indexSync.state) }
+                                    if (BenchmarkMediaSetup.isolated) dependencies.indexSync.synchronize()
+                                    else dependencies.indexSync.observe(mediaStoreChanges(contentResolver))
+                                }
+                            } finally { EnrichmentWork.schedule(this@MainActivity, append = true) }
                         }
                     }
             }
         }
         setContent {
             KliszaTheme {
-                KliszaApp(onboarding, ::grantAccess, claimFolders)
+                KliszaApp(onboarding, ::grantAccess, claimFolders, dependencies.enrichmentQueue::setVisible)
             }
         }
     }

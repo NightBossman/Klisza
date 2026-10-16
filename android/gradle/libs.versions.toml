@@ -20,9 +20,12 @@ datastore = "1.2.1"
 ksp = "2.3.10"
 serialization = "1.8.1"
 exifinterface = "1.4.2"
+work = "2.12.0"
 thumbhash-revision = "a652ce6ed691242f459f468f0a8756cda3b90a82"
 
 [libraries]
+work-runtime = { module = "androidx.work:work-runtime", version.ref = "work" }
+work-testing = { module = "androidx.work:work-testing", version.ref = "work" }
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose-bom" }
 compose-ui = { module = "androidx.compose.ui:ui" }
 compose-foundation = { module = "androidx.compose.foundation:foundation" }

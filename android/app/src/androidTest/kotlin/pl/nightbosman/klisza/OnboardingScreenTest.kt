@@ -173,6 +173,23 @@ class OnboardingScreenTest {
     private fun claimFolder(id: String, name: String = id, folderClass: FolderClass = FolderClass.UNKNOWN) =
         ClaimFolder(AlbumEntity(id, "demo", "Pictures/$id/", name, folderClass), 1234, null)
 
+    @Test fun enrichmentTracksOnlyLaidOutCoversAndClearsThemOnExit() {
+        val visible = java.util.concurrent.atomic.AtomicReference<List<String>>(emptyList())
+        val folders = (1..40).map { claimFolder("Demo$it").copy(visibleCoverId = "cover-$it") }
+        render {
+            ClaimFoldersScreen(ClaimFoldersState(folders = folders, loading = false), InitialIndexState.Ready(40),
+                {}, {}, {}, {}, {}, {}, {}, onVisibleItems = { visible.set(it) })
+        }
+        compose.waitUntil(5000) { visible.get().contains("cover-1") }
+        assertFalse(visible.get().contains("cover-40"))
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Demo40"))
+        compose.waitUntil(5000) { visible.get().contains("cover-40") }
+        assertFalse(visible.get().contains("cover-1"))
+        render { }
+        compose.waitUntil(5000) { visible.get().isEmpty() }
+    }
+
+
     @Test fun folderSelectionRequiresWarningAndCanBeSkippedWithoutSaving() {
         var state by mutableStateOf(ClaimFoldersState(folders = listOf(claimFolder("Demo")), loading = false))
         var claimed = false

@@ -31,8 +31,11 @@ class MediaEnrichmentStore(private val database: MediaIndex,
             detectedFormat = format?.name ?: current.detectedFormat,
             sourceApp = SourceAppPolicy.sourceApp(current.displayName, current.ownerPackageName),
             thumbHash = thumbHash ?: current.thumbHash,
-            exifTakenAtMs = exif, fileNameTakenAtMs = policy.fileNameTakenAtMs(name),
-            takenAt = date.takenAt, takenAtHasTime = date.hasTime, isSuspiciousDate = date.isSuspiciousDate,
+            exifTakenAtMs = exif,
+            fileNameTakenAtMs = if (complete) policy.fileNameTakenAtMs(name) else current.fileNameTakenAtMs,
+            takenAt = if (complete) date.takenAt else current.takenAt,
+            takenAtHasTime = if (complete) date.hasTime else current.takenAtHasTime,
+            isSuspiciousDate = if (complete) date.isSuspiciousDate else current.isSuspiciousDate,
             enrichmentVersion = if (complete) VERSION else current.enrichmentVersion,
         )))
         true

@@ -12,7 +12,7 @@ import pl.nightbosman.klisza.core.media.MediaContentReader
 import pl.nightbosman.klisza.core.model.SourceAppPolicy
 
 class MediaEnrichment(private val database: MediaIndex, resolver: ContentResolver,
-    private val sourceApps: SourceAppRepository) {
+    private val sourceApps: SourceAppRepository, private val requireAccess: () -> Unit = {}) {
     private val reader = MediaContentReader(resolver, EnrichmentDispatcher.io)
     private val store = MediaEnrichmentStore(database)
 
@@ -25,9 +25,11 @@ class MediaEnrichment(private val database: MediaIndex, resolver: ContentResolve
         val mediaId = snapshot.mediaId
         if (snapshot.enrichmentVersion >= MediaEnrichmentStore.VERSION) return false
         if (snapshot.isMissing || snapshot.isPrivate || database.metadata().trash(mediaId) != null) return false
+        requireAccess()
         val result = reader.read(uri, snapshot.mediaType)
         SourceAppPolicy.sourceApp(snapshot.displayName, snapshot.ownerPackageName)?.let { sourceApps.resolve(it) }
         currentCoroutineContext().ensureActive()
+        requireAccess()
         return store.apply(snapshot, result.detectedFormat, result.dimensions, result.thumbHash,
             result.exifTakenAtMs, complete = true)
     }
