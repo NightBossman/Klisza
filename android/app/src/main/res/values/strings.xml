@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="photos_read_failed">Nie można odczytać indeksu. Spróbuj ponownie.</string>
+    <string name="media_type_image">Zdjęcie</string>
+    <string name="media_type_video">Film</string>
+    <string name="media_tile_description">%1$s, %2$s</string>
     <string name="app_name">Klisza</string>
     <string name="albums_title">Albumy</string>
     <string name="albums_folder_settings">Oznacz swoje foldery w Ustawieniach.</string>

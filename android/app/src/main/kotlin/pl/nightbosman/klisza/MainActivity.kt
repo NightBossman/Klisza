@@ -27,6 +27,7 @@ import pl.nightbosman.klisza.core.model.AppSettings
 import pl.nightbosman.klisza.core.model.OnboardingStep
 import pl.nightbosman.klisza.onboarding.*
 import pl.nightbosman.klisza.albums.ClaimFoldersViewModel
+import pl.nightbosman.klisza.photos.PhotosViewModel
 
 class MainActivity : ComponentActivity() {
     private val dependencies get() = application as KliszaApplication
@@ -52,6 +53,14 @@ class MainActivity : ComponentActivity() {
                 return ClaimFoldersViewModel(dependencies.albums, extras.createSavedStateHandle()) as T
             }
         })[ClaimFoldersViewModel::class.java]
+    }
+    private val photos by lazy {
+        ViewModelProvider(this, object : ViewModelProvider.Factory {
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                @Suppress("UNCHECKED_CAST")
+                return PhotosViewModel(dependencies.mediaIndex.media()) as T
+            }
+        })[PhotosViewModel::class.java]
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -85,7 +94,8 @@ class MainActivity : ComponentActivity() {
             val darkTheme = settings.themeMode.isDark(isSystemInDarkTheme())
             SideEffect { applySystemBars(darkTheme) }
             KliszaTheme(settings.themeMode, settings.dynamicColors) {
-                KliszaApp(onboarding, ::grantAccess, claimFolders, dependencies.enrichmentQueue::setVisible)
+                KliszaApp(onboarding, ::grantAccess, claimFolders, dependencies.enrichmentQueue::setVisible,
+                    photosViewModel = photos, thumbnails = dependencies.thumbnails)
             }
         }
     }

@@ -8,6 +8,10 @@ import pl.nightbosman.klisza.core.media.SyntheticMediaSource
 
 object BenchmarkMediaSetup {
     const val isolated = true
+    fun thumbnailUri(context: android.content.Context, item: pl.nightbosman.klisza.core.model.GridMediaItem): android.net.Uri {
+        require(item.volumeName == "synthetic")
+        return android.net.Uri.fromFile(java.io.File(context.filesDir, "synthetic-media-v1/${item.path}"))
+    }
     fun indexSource(context: android.content.Context) = pl.nightbosman.klisza.core.media.SyntheticIndexSource(context)
     suspend fun enrichmentUri(context: android.content.Context,
         item: pl.nightbosman.klisza.core.data.MediaItemEntity): android.net.Uri {

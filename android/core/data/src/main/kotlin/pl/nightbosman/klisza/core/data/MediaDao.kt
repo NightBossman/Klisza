@@ -66,6 +66,8 @@ abstract class MediaDao {
     abstract suspend fun visibleCount(): Int
     @Query("SELECT * FROM media_items WHERE isMissing = 0 AND isPrivate = 0 AND mediaId NOT IN (SELECT mediaId FROM trash) ORDER BY takenAt DESC, mediaId")
     abstract fun observeVisibleItems(): Flow<List<MediaItemEntity>>
+    @Query("SELECT m.mediaId, m.volumeName, m.mediaStoreId, m.path, m.displayName, m.mediaType, m.sizeBytes, m.generationModified, m.modifiedAtMs, m.takenAt, m.durationMs FROM media_items m WHERE m.isMissing = 0 AND m.isPrivate = 0 AND m.mediaStoreId IS NOT NULL AND m.mediaId NOT IN (SELECT mediaId FROM trash) AND NOT EXISTS (SELECT 1 FROM albums a WHERE a.albumId = m.albumId AND a.hideScope IS NOT NULL) AND NOT EXISTS (SELECT 1 FROM hide_rules h WHERE h.albumId = m.albumId OR h.sourceApp = m.sourceApp) ORDER BY m.takenAt DESC, m.mediaId")
+    abstract fun observePhotos(): Flow<List<pl.nightbosman.klisza.core.model.GridMediaItem>>
     @Query("SELECT COUNT(*) FROM media_items WHERE isMissing = 0 AND isPrivate = 0 AND mediaId NOT IN (SELECT mediaId FROM trash)")
     abstract fun observeVisibleCount(): Flow<Int>
     @Query("SELECT a.albumId, COUNT(m.mediaId) AS itemCount, COALESCE(MAX(CASE WHEN m.mediaId = a.coverMediaId THEN m.mediaId END), (SELECT c.mediaId FROM media_items c WHERE c.albumId = a.albumId AND c.isMissing = 0 AND c.isPrivate = 0 AND c.mediaId NOT IN (SELECT mediaId FROM trash) ORDER BY c.takenAt DESC, c.mediaId LIMIT 1)) AS coverMediaId FROM albums a LEFT JOIN media_items m ON m.albumId = a.albumId AND m.isMissing = 0 AND m.isPrivate = 0 AND m.mediaId NOT IN (SELECT mediaId FROM trash) GROUP BY a.albumId")

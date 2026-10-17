@@ -104,6 +104,8 @@ Od C1 `core:designsystem` zawiera pełne palety Papier/Ciemnia i niezmienne toke
 
 Od C2 `app/navigation` zawiera NavigationViewModel ze StateFlow/SavedStateHandle i wspólną kolejnością wstecz, GalleryShell z pagerem Foundation, przewijanym paskiem, segmentami i menu oraz informacją o niesparowanej Ciemni. KliszaApp zachowuje stany stron przez SaveableStateHolder podczas otwierania Ustawień i wyboru folderów. Zawartość siatki oraz Albumów jest nadal zakresem C3/E1; Sprzątacz, Statystyki i parowanie dołączą w H2/G1/T2. D-225/D-226 i docs/TESTY-NAWIGACJI.md opisują granice, testy i odbiór.
 
+Od C3 1/3 `app/photos` zawiera PhotosViewModel i siatkę czterech kolumn z lekkiej projekcji Room GridMediaItem. `core:media/ThumbnailLoader` dostarcza sprzętowe miniatury z RAM oraz dyskowym LRU, z anulowaniem dostawcy i wersjonowanym kluczem. Kafelek rozpoczyna I/O tylko w rzeczywistym viewportcie i RESUMED; widoczne ID trafiają też do kolejki B6. Wariant benchmark mapuje projekcję wyłącznie na prywatne URI syntetyczne. Schemat Room pozostaje 3, bez nowej zależności i modułu; D-227/D-228 oraz docs/TESTY-SIATKI.md opisują podział części i testy.
+
 ## Rust: crate'y
 
 | Crate | Rodzaj | Zależy od |

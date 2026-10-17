@@ -14,18 +14,6 @@ import androidx.compose.ui.unit.dp
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
-import pl.nightbosman.klisza.core.model.PolishFormats
-
-@Composable
-fun PhotosTab(visibleCount: Int) {
-    Column(Modifier.fillMaxSize().testTag("photos_content").verticalScroll(rememberScrollState())
-        .padding(KliszaSpacing.screen), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(if (visibleCount == 0) stringResource(R.string.photos_empty)
-            else stringResource(R.string.onboarding_index_ready, PolishFormats.number().format(visibleCount)),
-            style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
-            modifier = Modifier.padding(vertical = KliszaSpacing.section))
-    }
-}
 
 @Composable
 fun AlbumsTab(onSettings: () -> Unit) {

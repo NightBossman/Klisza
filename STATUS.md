@@ -21,7 +21,8 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
 - C3 1/3: gotowy pipeline miniatur z RAM/dyskiem LRU, sprzętowymi bitmapami, wersjonowaniem i anulowaniem (D-227); build debug, 3 nowe JVM, 7 nowych telefonu i guard OK.
-- Pozostało: podłączenie siatki 4 kolumn do Room, testy widoczności/nawigacji i pełna regresja oraz sprzątanie.
+- Siatka 4 kolumn z lekkiej projekcji Room gotowa; 8 nowych testów telefonu potwierdza filtry, geometrię, anulowanie i powroty (D-228).
+- Pozostało: pełna regresja w toku, podglądy obu motywów, instalacja release, sprzątanie i zamknięcie części.
 - Gęstości/gest dopiero w 2/3; ThumbHash/prefetch/próg szybkości w 3/3. Kompilacja lokalna: -Pkotlin.compiler.execution.strategy=in-process.
 
 ## Zadania właściciela (najwyżej 5)

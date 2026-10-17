@@ -1,0 +1,64 @@
+package pl.nightbosman.klisza
+
+import androidx.lifecycle.ViewModelStore
+import androidx.room.Room
+import androidx.test.platform.app.InstrumentationRegistry
+import java.util.UUID
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Test
+import pl.nightbosman.klisza.core.data.*
+import pl.nightbosman.klisza.core.model.*
+import pl.nightbosman.klisza.photos.PhotosViewModel
+
+class PhotosIndexTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
+    private val name = "photos-index-${UUID.randomUUID()}.db"
+    private var db = MediaIndex.open(context, name)
+    @After fun close() { db.close(); context.deleteDatabase(name) }
+    private fun item(id: String, date: Long? = 10, album: String? = null) = MediaItemEntity(id,
+        "external_primary", id.first().code.toLong(), "Pictures/Demo/$id.png", "$id.png", MediaType.IMAGE,
+        "image/png", album, 10, modifiedAtMs = 20, takenAt = date)
+
+    @Test fun savedIndexDrawsWithoutSyncAndKeepsStableDateOrderIncludingUndated() = runBlocking {
+        db.media().putItems(listOf(item("c", null), item("b"), item("a"), item("d", 50)))
+        db.close()
+        db = MediaIndex.open(context, name)
+        assertEquals(listOf("d", "a", "b", "c"), db.media().observePhotos().first().map { it.mediaId })
+        assertNull(db.media().sync("external_primary"))
+        val saved = db.media().observePhotos().first().first()
+        assertEquals("d.png", saved.displayName)
+        assertEquals(50L, saved.takenAt)
+    }
+
+    @Test fun privateTrashMissingDetachedAndHiddenItemsNeverEnterPhotos() = runBlocking {
+        db.media().putAlbum(AlbumEntity("hidden", "external_primary", "Pictures/Hidden/", "Demo", hideScope = HideScope.APP))
+        db.media().putAlbum(AlbumEntity("rule", "external_primary", "Pictures/Rule/", "Demo"))
+        db.media().putItems(listOf(item("a"), item("b").copy(isPrivate = true), item("c").copy(isMissing = true),
+            item("d").copy(mediaStoreId = null), item("e"), item("f", album = "hidden"), item("g", album = "rule"),
+            item("h").copy(sourceApp = "demo.hidden")))
+        db.metadata().putTrash(TrashEntity("e", null, "Pictures/Demo/e.png", "e.png", ".Klisza/Kosz/e.png", 1, null))
+        db.metadata().putHideRule(HideRuleEntity("folder", HideRuleType.BY_FOLDER, albumId = "rule"))
+        db.metadata().putHideRule(HideRuleEntity("source", HideRuleType.BY_APP, sourceApp = "demo.hidden"))
+        assertEquals(listOf("a"), db.media().observePhotos().first().map { it.mediaId })
+    }
+
+    @Test fun viewModelFollowsInsertMissingAndDateChangesWithoutRestartingSync() = runBlocking {
+        lateinit var model: PhotosViewModel
+        val store = ViewModelStore()
+        instrumentation.runOnMainSync { model = PhotosViewModel(db.media()); store.put("photos", model) }
+        val job = launch { model.state.collect() }
+        try {
+            withTimeout(5000) { model.state.first { !it.loading } }
+            db.media().putItems(listOf(item("a"), item("b", 50)))
+            withTimeout(5000) { model.state.first { it.items.map { row -> row.mediaId } == listOf("b", "a") } }
+            db.media().putItems(listOf(item("a", 100), item("b").copy(isMissing = true)))
+            val state = withTimeout(5000) { model.state.first { it.items.map { row -> row.mediaId } == listOf("a") } }
+            assertEquals(100L, state.items.single().takenAt)
+            assertFalse(state.failed)
+        } finally { job.cancelAndJoin(); instrumentation.runOnMainSync { store.clear() } }
+    }
+}

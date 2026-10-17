@@ -29,6 +29,7 @@ import pl.nightbosman.klisza.core.data.SettingsRepository
 import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.model.*
 import pl.nightbosman.klisza.navigation.*
+import pl.nightbosman.klisza.photos.PhotosTab
 import pl.nightbosman.klisza.onboarding.*
 
 class NavigationScreenTest {
@@ -81,7 +82,7 @@ class NavigationScreenTest {
                                 if (longContent) LazyColumn(Modifier.fillMaxSize().testTag("scroll_photos")) {
                                     items(100) { Text(compose.activity.getString(R.string.onboarding_index_ready, "$it"),
                                         Modifier.fillMaxWidth().padding(KliszaSpacing.section)) }
-                                } else PhotosTab(12_345)
+                                } else PhotosTab()
                             }, albums = { AlbumsTab {} }) }
                         }
                     }

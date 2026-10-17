@@ -7,9 +7,11 @@ Etap C3 · część 1/3. Dane testowe pochodzą wyłącznie z `tools/demo-media`
 | Wymaganie | Automatyczny dowód / dalszy zakres |
 |---|---|
 | KL-SIATKA-1, D-037 | Część 1/3 dostarcza 4 kolumny. Gest, zachowanie kotwicy i trwałe 4/8/12 należą do części 2/3. |
+| KL-SIATKA-1–2 (4 kolumny) | `MediaGridTest`: rzeczywiste położenia czterech kwadratów w wierszu i odstępy 2 dp, stałe klucze po usunięciu elementu, zachowanie miejsca po Ustawieniach i Albumach. |
 | KL-SIATKA-2, D-033 | `ThumbnailTest`: 270/135/90 px, odrębne klucze dla gęstości. `ThumbnailLoaderTest`: rzeczywiste obrazy i filmy przez prywatny plik oraz MediaStore, kwadrat i sprzętowy format dla każdej gęstości. |
 | KL-SIATKA-4, D-033 | `ThumbnailLoaderTest`: RAM → dysk → źródło, zmieniona generacja, restart, LRU według dostępu i twardy limit, uszkodzony cache, niedostępny dysk, anulowanie blokującego dostawcy, brak publikacji po anulowaniu, najwyżej 4 odczyty, ponowienie błędu i bitmapa nadal używana po wyrzuceniu z RAM. `ThumbnailTest`: budżet RAM i wszystkie pola wersji. |
 | KL-SIATKA-4 (pozostała część) | ThumbHash, wstępne ładowanie i zmierzony próg szybkiego przewijania należą do części 3/3. |
+| D-033 (indeks i widoczność) | `PhotosIndexTest`: zapisany indeks bez synchronizacji, deterministyczna kolejność i Bez daty, wykluczenia ukrytych/Prywatnych/Kosza/brakujących/odłączonych, reaktywne zmiany dat i obecności w ViewModelu. `MediaGridTest`: anulowanie po scrollu i zmianie zakładki, brak odczytu kafelków samego prefetch Compose. |
 | DS-KIERUNEK-1–5, DS-KOLOR-1, DS-TYPO-1–4, DS-KSZTALT-1, DS-ODSTEP-1–3, DS-IKONY-1–3, DS-RUCH-1–3, DS-JEZYK-1–6, DS-DOSTEP-1–4 | Wspólne tokeny i komponenty C1/C2; opis każdego kafelka, neutralny zastępnik, kwadratowe rogi i odstęp 2 dp. Poniższy odbiór obejmuje oba motywy i tekst 200%; znaczki/zaznaczanie dochodzą w C5. |
 
 ## Odbiór właściciela po części 1/3

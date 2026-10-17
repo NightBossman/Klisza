@@ -19,6 +19,8 @@ import pl.nightbosman.klisza.albums.*
 import pl.nightbosman.klisza.core.model.Onboarding
 import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.navigation.*
+import pl.nightbosman.klisza.photos.*
+import pl.nightbosman.klisza.core.media.ThumbnailLoader
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -27,11 +29,13 @@ private fun SettingsLoading() { KliszaLoadingIndicator(Modifier.size(48.dp)) }
 @Composable
 fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
     foldersViewModel: ClaimFoldersViewModel? = null, onVisibleItems: (List<String>) -> Unit = {},
-    navigation: NavigationViewModel = composeViewModel { NavigationViewModel(createSavedStateHandle()) }) {
+    navigation: NavigationViewModel = composeViewModel { NavigationViewModel(createSavedStateHandle()) },
+    photosViewModel: PhotosViewModel? = null, thumbnails: ThumbnailLoader? = null) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val haptics = rememberKliszaHaptics()
     val screens = rememberSaveableStateHolder()
     val destination by navigation.state.collectAsStateWithLifecycle()
+    val photosState = photosViewModel?.state?.collectAsStateWithLifecycle()?.value ?: PhotosState(loading = false)
     val foldersState = foldersViewModel?.state?.collectAsStateWithLifecycle()?.value ?: ClaimFoldersState()
     fun closeFolders() { foldersViewModel?.clearSelection(); navigation.back() }
     Surface(Modifier.fillMaxSize()) {
@@ -81,7 +85,9 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                 screens.SaveableStateProvider("gallery") {
                     GalleryShell(destination.tab, navigation::selectTab,
                         { navigation.open(GalleryScreen.SETTINGS) }, { navigation.open(GalleryScreen.CIEMNIA) },
-                        photos = { PhotosTab(state.visibleCount) },
+                        photos = { PhotosTab(photosState, active = destination.tab == GalleryTab.PHOTOS,
+                            loadThumbnail = { thumbnails?.load(it) }, onVisibleItems = onVisibleItems,
+                            onRetry = { photosViewModel?.retry() }) },
                         albums = { AlbumsTab { navigation.open(GalleryScreen.SETTINGS) } })
                 }
             }

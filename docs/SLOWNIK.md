@@ -49,6 +49,7 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Rzeczywisty format | `detectedFormat` | Format rozpoznany z zawartości pliku, a nie z rozszerzenia. |
 | Źródło | `sourceApp` | Aplikacja, która utworzyła plik, albo była na ekranie podczas zrzutu. |
 | Miniatura | `Thumbnail` | Pomniejszony obraz elementu w siatce. |
+| Żądanie miniatury | `ThumbnailRequest`, `ThumbnailLoader` | Wersjonowany odczyt obrazu kafelka, z pamięcią RAM i dyskową `ThumbnailDiskCache`. (C3) |
 | ThumbHash | `thumbHash` | Około 25-bajtowy rozmyty podgląd, wyświetlany przed załadowaniem miniatury. |
 | Odczyt zawartości elementu | `MediaContentReader`, `FormatDetector` | Sygnatura, wymiary, orientacja i ThumbHash przygotowywane dla jednego elementu. (B6) |
 | Wymiary po obrocie | `MediaDimensions.displayWidth`, `MediaDimensions.displayHeight` | Wymiary do wyświetlenia; surowe width/height i pixelArea zachowują wartości przed obrotem. (B6) |
@@ -69,6 +70,7 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Albumy | `AlbumsTab` | Zakładka z kolekcjami i siatką okładek albumów. |
 | Stan nawigacji | `NavigationState`, `NavigationViewModel` | Zakładka `GalleryTab`, ekran `GalleryScreen`, otwarty album i zaznaczenie oraz kolejność powrotu. (C2) |
 | Siatka | `MediaGrid` | Układ kafelków z elementami. |
+| Dane kafelka | `GridMediaItem`, `PhotosState`, `PhotosViewModel` | Lekka projekcja indeksu oraz stan zakładki Zdjęcia, niezależne od przebiegu synchronizacji. (C3) |
 | Kafelek | `Tile` | Pojedyncza miniatura w siatce. |
 | Wstęga | `PhotosTimeline` | Ciągła oś czasu zakładki Zdjęcia. |
 | Nagłówek dnia / miesiąca | `DateHeader.DAY` / `DateHeader.MONTH` | Lekki podpis grupy na wstędze: dni przy 4 kolumnach, miesiące przy 8 i 12. |
