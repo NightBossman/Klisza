@@ -2,6 +2,12 @@
 
 Etap C3 · część 1/3. Dane testowe pochodzą wyłącznie z `tools/demo-media` i `SyntheticMediaSource`; testowe URI MediaStore są usuwane po sprawdzeniu. Nie oceniamy płynności buildu debug. Wersja pozostaje 0.4.0 do zamknięcia kategorii C.
 
+## Wynik 2026-10-17
+
+Przeszły wszystkie 58 testów JVM i 114 telefonu, w tym 3 nowe JVM oraz 15 nowych telefonu. Buildy debug/release/benchmarkRelease/nonMinifiedRelease, lint, granice modułów i repo-guard są poprawne. Rzeczywiste obrazy i klatki filmów w obu motywach przy tekście 200% obejrzano; podpisany APK 2 746 937 B ma profil startowy i nie zawiera zasobów syntetycznych, jest zainstalowany na referencji. Testy nie stanowią pomiaru płynności; ten należy do C7.
+
+Usunięto 99 578 KiB prywatnych plików syntetycznych debug, 328 KiB cache, 11 podglądów telefonu, puste katalogi, dwa lokalne PNG i własny katalog tymczasowy Rust. Testowe wpisy MediaStore: 0. Target 4 605 671 380 B, poniżej 5 GB. Małe raporty i logi są wyłącznie w ignorowanym `local/c3-grid/`. Nadmiarową regresję Ciemni i korektę przyszłego zakresu zapisano w D-229.
+
 ## Pokrycie
 
 | Wymaganie | Automatyczny dowód / dalszy zakres |
