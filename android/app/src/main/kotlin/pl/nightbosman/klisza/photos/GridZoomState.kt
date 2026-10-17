@@ -1,0 +1,135 @@
+package pl.nightbosman.klisza.photos
+
+import android.graphics.Bitmap
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.MutatePriority
+import androidx.compose.foundation.gestures.stopScroll
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import pl.nightbosman.klisza.core.designsystem.*
+import pl.nightbosman.klisza.core.model.*
+
+internal class GridZoomState(initial: GridDensity, slots: Int = 0) {
+    var density by mutableStateOf(initial)
+    var leadingSlots by mutableIntStateOf(slots)
+    var pinching by mutableStateOf(false)
+    var pending by mutableStateOf<GridZoomChange?>(null)
+    var transition by mutableStateOf<GridZoomChange?>(null)
+    val spatial = Animatable(1f)
+    val effects = Animatable(1f)
+    val bitmaps = mutableMapOf<String, Bitmap>()
+    var request: (Float, Offset) -> Boolean = { _, _ -> false }
+    var setPinching: (Boolean) -> Unit = {}
+
+    companion object {
+        val Saver = listSaver<GridZoomState, Any>(save = { listOf(it.density.name, it.leadingSlots) },
+            restore = { GridZoomState(GridDensity.valueOf(it[0] as String), it[1] as Int) })
+    }
+}
+
+internal data class GridZoomChange(val target: GridDensity, val anchor: String, val point: Offset,
+    val fractionY: Float, val oldEdge: Int, val tiles: List<GridZoomTile>, val newEdge: Int = oldEdge)
+internal data class GridZoomTile(val offset: IntOffset, val size: IntSize, val bitmap: Bitmap?)
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun rememberGridZoom(grid: LazyGridState, items: List<GridMediaItem>, density: GridDensity,
+    running: Boolean, enabled: Boolean, onDensityChange: (GridDensity) -> Unit): GridZoomState {
+    val zoom = rememberSaveable(saver = GridZoomState.Saver) { GridZoomState(density) }
+    val scope = rememberCoroutineScope()
+    val gap = with(LocalDensity.current) { 2.dp.roundToPx() }
+    val animations = LocalKliszaAnimationsEnabled.current
+    val motion = MaterialTheme.motionScheme
+    val haptics = rememberKliszaHaptics()
+    SideEffect {
+        zoom.setPinching = { pinching ->
+            zoom.pinching = pinching
+            if (pinching) scope.launch { grid.stopScroll(MutatePriority.PreventUserInput) }
+        }
+        zoom.request = request@{ scale, point ->
+            if (!running || !enabled || zoom.pending != null || zoom.transition != null) return@request false
+            val target = GridZoom.target(zoom.density, scale) ?: return@request false
+            val tiles = grid.layoutInfo.visibleItemsInfo.filter { it.key is String }
+            val anchor = tiles.minByOrNull { tile ->
+                val dx = maxOf(tile.offset.x - point.x, 0f, point.x - tile.offset.x - tile.size.width)
+                val dy = maxOf(tile.offset.y - point.y, 0f, point.y - tile.offset.y - tile.size.height)
+                dx * dx + dy * dy
+            } ?: return@request false
+            zoom.pending = GridZoomChange(target, anchor.key as String, point,
+                ((point.y - anchor.offset.y) / anchor.size.height).coerceIn(0f, 1f), anchor.size.width,
+                tiles.map { GridZoomTile(it.offset, it.size, zoom.bitmaps[it.key]) })
+            onDensityChange(target)
+            true
+        }
+    }
+    LaunchedEffect(density) {
+        if (density == zoom.density) return@LaunchedEffect
+        val change = zoom.pending?.takeIf { it.target == density }
+        val index = change?.let { value -> items.indexOfFirst { it.mediaId == value.anchor } } ?: -1
+        if (change != null && index >= 0 && grid.layoutInfo.viewportSize.width > gap * (density.columns - 1)) {
+            val layout = GridZoom.reflow(index, density.columns, grid.layoutInfo.viewportSize.width, gap,
+                change.point.x, change.point.y, change.fractionY)
+            zoom.spatial.snapTo(0f)
+            zoom.effects.snapTo(0f)
+            zoom.leadingSlots = layout.leadingSlots
+            zoom.density = density
+            zoom.transition = change.copy(newEdge = layout.edge)
+            // The old measure policy must not consume the new row's scroll offset.
+            snapshotFlow { grid.layoutInfo.maxSpan }.first { it == density.columns }
+            grid.scrollToItem(layout.scrollIndex, layout.scrollOffset)
+            zoom.pending = null
+            haptics.play(KliszaHaptic.GRID_DENSITY)
+            if (animations) coroutineScope {
+                launch { zoom.spatial.animateTo(1f, motion.defaultSpatialSpec()) }
+                launch { zoom.effects.animateTo(1f, motion.defaultEffectsSpec()) }
+            }
+            zoom.transition = null
+        } else {
+            zoom.leadingSlots = 0
+            zoom.density = density
+            zoom.pending = null
+        }
+    }
+    LaunchedEffect(enabled, running) {
+        if (enabled && density == zoom.density) zoom.pending = null
+        if (!running) { zoom.pending = null; zoom.transition = null; zoom.pinching = false }
+    }
+    return zoom
+}
+
+@Composable
+internal fun GridZoomOverlay(zoom: GridZoomState) {
+    val change = zoom.transition ?: return
+    val background = MaterialTheme.colorScheme.surfaceContainer
+    Canvas(Modifier.fillMaxSize().testTag("grid_zoom_transition")) {
+        val progress = zoom.spatial.value
+        val scale = 1f + (change.newEdge.toFloat() / change.oldEdge - 1f) * progress
+        val alpha = (1f - zoom.effects.value).coerceIn(0f, 1f)
+        scale(scale, pivot = change.point) {
+            change.tiles.forEach { tile ->
+                val offset = Offset(tile.offset.x.toFloat(), tile.offset.y.toFloat())
+                drawRect(background, offset, Size(tile.size.width.toFloat(), tile.size.height.toFloat()), alpha)
+                tile.bitmap?.let { drawImage(it.asImageBitmap(), dstOffset = tile.offset, dstSize = tile.size, alpha = alpha) }
+            }
+        }
+    }
+}

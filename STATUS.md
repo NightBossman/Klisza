@@ -20,7 +20,8 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - C3 · część 2/3: wspólne gęstości 4/8/12, szczypanie z punktem zaczepienia, animacja przeskoku i trwałe ustawienie.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- C3 2/3: wspólne GridDensity podłączone do układu, ThumbnailRequest i Ustawień → Wygląd, przez istniejący DataStore. Został gest z kotwicą, animacją i testy końcowe.
+- C3 2/3: ustawienie 4/8/12 jest w commicie 9b16d9e. Bieżący krok dodaje GridZoom/GridPinch, animację i testy; D-230/D-231, docs/TESTY-SIATKI.md.
+- Gesty i zapis przeszły 13 testów telefonu (8 GridPinchTest, 5 OnboardingStateTest), geometria 3 nowe JVM; build debug/test i guard OK. Poprawka czeka na nowy maxSpan przed scrollToItem. Została pełna regresja Androida, instalacja release i sprzątanie.
 - ThumbHash/prefetch/próg szybkości dopiero w 3/3. Lokalne buildy: cytowany argument '-Pkotlin.compiler.execution.strategy=in-process'. Logi bieżącej części: local/c3-density/.
 - D-229: pełna regresja dotyczy zmienianej platformy; nie uruchamiaj ponownie Rust przy samej siatce Androida.
 - Trzy commity C3 są lokalnie; automatyczny przegląd dwukrotnie zablokował push do prywatnego NightBossman/Klisza. Potrzebna jawna zgoda właściciela na ten adres.

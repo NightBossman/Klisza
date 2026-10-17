@@ -10,12 +10,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -31,7 +36,8 @@ import pl.nightbosman.klisza.core.model.*
 @Composable
 fun PhotosTab(state: PhotosState = PhotosState(loading = false), active: Boolean = true,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap? = { null },
-    onVisibleItems: (List<String>) -> Unit = {}, onRetry: () -> Unit = {}, density: GridDensity = GridDensity.COLS_4) {
+    onVisibleItems: (List<String>) -> Unit = {}, onRetry: () -> Unit = {}, density: GridDensity = GridDensity.COLS_4,
+    densityEnabled: Boolean = true, onDensityChange: ((GridDensity) -> Unit)? = null, densityWriteFailed: Boolean = false) {
     when {
         state.failed -> Column(Modifier.fillMaxSize().testTag("photos_content").padding(KliszaSpacing.screen),
             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -45,45 +51,79 @@ fun PhotosTab(state: PhotosState = PhotosState(loading = false), active: Boolean
             contentAlignment = Alignment.Center) {
             Text(stringResource(R.string.photos_empty), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
         }
-        else -> MediaGrid(state.items, active, loadThumbnail, onVisibleItems, density = density)
+        else -> Column {
+            if (densityWriteFailed) Text(stringResource(R.string.grid_density_write_failed),
+                Modifier.padding(KliszaSpacing.screen), color = MaterialTheme.colorScheme.error)
+            MediaGrid(state.items, active, loadThumbnail, onVisibleItems, density = density,
+                densityEnabled = densityEnabled, onDensityChange = onDensityChange)
+        }
     }
 }
 
 @Composable
 fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onVisibleItems: (List<String>) -> Unit,
-    grid: LazyGridState = rememberLazyGridState(), density: GridDensity = GridDensity.COLS_4) {
+    grid: LazyGridState = rememberLazyGridState(), density: GridDensity = GridDensity.COLS_4,
+    densityEnabled: Boolean = true, onDensityChange: ((GridDensity) -> Unit)? = null) {
     val context = LocalContext.current
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val running = active && lifecycle.isAtLeast(Lifecycle.State.RESUMED)
+    val zoom = rememberGridZoom(grid, items, density, running, densityEnabled && onDensityChange != null) { onDensityChange?.invoke(it) }
+    val densityDescription = stringResource(when (zoom.density) {
+        GridDensity.COLS_4 -> R.string.grid_density_4
+        GridDensity.COLS_8 -> R.string.grid_density_8
+        GridDensity.COLS_12 -> R.string.grid_density_12
+    })
     var visible by remember { mutableStateOf(emptySet<String>()) }
     val reportVisible by rememberUpdatedState(onVisibleItems)
     LaunchedEffect(grid, running) {
         try {
-            if (running) snapshotFlow { grid.layoutInfo.visibleItemsInfo.map { it.key as String } }
+            if (running) snapshotFlow { grid.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String } }
                 .distinctUntilChanged().collect { ids -> visible = ids.toSet(); reportVisible(ids) }
         } finally { visible = emptySet(); reportVisible(emptyList()) }
     }
-    LazyVerticalGrid(GridCells.Fixed(density.columns), Modifier.fillMaxSize().testTag("photos_content"), state = grid,
-        horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        items(items, key = { it.mediaId }, contentType = { "media" }) { item ->
-            val request = remember(item.mediaId, item.volumeName, item.mediaStoreId, item.path,
-                item.generationModified, item.modifiedAtMs, item.sizeBytes, item.mediaType, density) {
-                ThumbnailRequest(BenchmarkMediaSetup.thumbnailUri(context, item).toString(), item.mediaId,
-                    item.generationModified, item.modifiedAtMs, item.sizeBytes, density, item.mediaType)
+    Box(Modifier.fillMaxSize().clipToBounds().pointerInput(zoom, running) {
+        if (running) detectGridPinch({ zoom.setPinching(it) }, { scale, point -> zoom.request(scale, point) })
+    }) {
+        LazyVerticalGrid(GridCells.Fixed(zoom.density.columns), Modifier.fillMaxSize().testTag("photos_content")
+            .semantics { stateDescription = densityDescription }
+            .graphicsLayer {
+                zoom.transition?.let { change ->
+                    val initial = change.oldEdge.toFloat() / change.newEdge
+                    val scale = initial + (1f - initial) * zoom.spatial.value
+                    scaleX = scale; scaleY = scale
+                    alpha = zoom.effects.value.coerceIn(0f, 1f)
+                    transformOrigin = TransformOrigin(change.point.x / size.width, change.point.y / size.height)
+                } ?: run { scaleX = 1f; scaleY = 1f; alpha = 1f }
+            }, state = grid, userScrollEnabled = !zoom.pinching && zoom.transition == null && zoom.pending == null,
+            horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            items(zoom.leadingSlots, key = { it }, contentType = { "spacing" }) {
+                Spacer(Modifier.fillMaxWidth().aspectRatio(1f))
             }
-            Tile(item, request, running && item.mediaId in visible, loadThumbnail)
+            items(items, key = { it.mediaId }, contentType = { "media" }) { item ->
+                val request = remember(item.mediaId, item.volumeName, item.mediaStoreId, item.path,
+                    item.generationModified, item.modifiedAtMs, item.sizeBytes, item.mediaType, zoom.density) {
+                    ThumbnailRequest(BenchmarkMediaSetup.thumbnailUri(context, item).toString(), item.mediaId,
+                        item.generationModified, item.modifiedAtMs, item.sizeBytes, zoom.density, item.mediaType)
+                }
+                Tile(item, request, running && item.mediaId in visible, loadThumbnail, zoom.bitmaps)
+            }
         }
+        GridZoomOverlay(zoom)
     }
 }
 
 @Composable
 private fun Tile(item: GridMediaItem, request: ThumbnailRequest, visible: Boolean,
-    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?) {
-    var bitmap by remember(request) { mutableStateOf<Bitmap?>(null) }
+    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, displayed: MutableMap<String, Bitmap>) {
+    var bitmap by remember(request.copy(density = GridDensity.COLS_4)) { mutableStateOf<Bitmap?>(null) }
     val load by rememberUpdatedState(loadThumbnail)
     LaunchedEffect(request, visible) {
         if (visible) bitmap = load(request)
+    }
+    DisposableEffect(item.mediaId, bitmap) {
+        bitmap?.let { displayed[item.mediaId] = it }
+        onDispose { if (displayed[item.mediaId] === bitmap) displayed.remove(item.mediaId) }
     }
     val type = stringResource(if (item.mediaType == MediaType.VIDEO) R.string.media_type_video else R.string.media_type_image)
     val description = stringResource(R.string.media_tile_description, type, item.displayName)

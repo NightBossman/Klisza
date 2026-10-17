@@ -88,7 +88,9 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                         { navigation.open(GalleryScreen.SETTINGS) }, { navigation.open(GalleryScreen.CIEMNIA) },
                         photos = { PhotosTab(photosState, active = destination.tab == GalleryTab.PHOTOS,
                             loadThumbnail = { thumbnails?.load(it) }, onVisibleItems = onVisibleItems,
-                            onRetry = { photosViewModel?.retry() }, density = state.settings!!.gridDensity) },
+                            onRetry = { photosViewModel?.retry() }, density = state.settings!!.gridDensity,
+                            densityEnabled = !state.saving, onDensityChange = viewModel::setGridDensity,
+                            densityWriteFailed = state.problem == OnboardingProblem.WRITE_SETTINGS) },
                         albums = { AlbumsTab { navigation.open(GalleryScreen.SETTINGS) } })
                 }
             }

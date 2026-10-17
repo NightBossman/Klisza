@@ -4,6 +4,7 @@
     <string name="grid_density_4">4 kolumny</string>
     <string name="grid_density_8">8 kolumn</string>
     <string name="grid_density_12">12 kolumn</string>
+    <string name="grid_density_write_failed">Nie zapisano gęstości siatki. Spróbuj ponownie.</string>
     <string name="photos_read_failed">Nie można odczytać indeksu. Spróbuj ponownie.</string>
     <string name="media_type_image">Zdjęcie</string>
     <string name="media_type_video">Film</string>

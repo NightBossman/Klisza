@@ -75,6 +75,7 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Wstęga | `PhotosTimeline` | Ciągła oś czasu zakładki Zdjęcia. |
 | Nagłówek dnia / miesiąca | `DateHeader.DAY` / `DateHeader.MONTH` | Lekki podpis grupy na wstędze: dni przy 4 kolumnach, miesiące przy 8 i 12. |
 | Gęstość siatki | `GridDensity` (`COLS_4`, `COLS_8`, `COLS_12`) | Liczba kolumn siatki elementów. |
+| Punkt zaczepienia siatki | `GridZoomChange.anchor`, `GridZoom`, `GridReflow` | Stabilny element pod środkiem palców oraz przeliczenie kolumny i przewinięcia podczas zmiany gęstości. (C3) |
 | Znaczek | `TileBadge` | Mała ikona w rogu kafelka (typ, ulubione, na PC). |
 | Tryb zaznaczania | `SelectionMode` | Stan siatki, w którym kafelki się zaznacza zamiast otwierać. |
 | Przeglądarka | `Viewer` | Pełnoekranowy podgląd elementu. |

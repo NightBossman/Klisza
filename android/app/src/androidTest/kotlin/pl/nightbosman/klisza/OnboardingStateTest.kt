@@ -98,9 +98,12 @@ class OnboardingStateTest {
         model.await { !it.saving && it.settings?.themeMode == ThemeMode.DARK }
         ui { model.setDynamicColors(true) }
         model.await { !it.saving && it.settings?.dynamicColors == true }
+        ui { model.setGridDensity(GridDensity.COLS_12) }
+        model.await { !it.saving && it.settings?.gridDensity == GridDensity.COLS_12 }
         val reopened = model()
         val result = reopened.await { it.settings?.dynamicColors == true }.settings!!
         assertEquals(ThemeMode.DARK, result.themeMode)
+        assertEquals(GridDensity.COLS_12, result.gridDensity)
         assertTrue(result.showHidden)
         assertTrue(result.miuiBatteryConfirmed)
     }
@@ -122,9 +125,15 @@ class OnboardingStateTest {
         ui { model.setThemeMode(ThemeMode.DARK) }
         model.await { !it.saving && it.problem == OnboardingProblem.WRITE_SETTINGS }
         assertEquals(ThemeMode.LIGHT, model.state.value.settings!!.themeMode)
+        ui { model.setGridDensity(GridDensity.COLS_8) }
+        model.await { !it.saving && it.problem == OnboardingProblem.WRITE_SETTINGS }
+        assertEquals(GridDensity.COLS_4, model.state.value.settings!!.gridDensity)
         fail = false
         ui { model.setThemeMode(ThemeMode.DARK) }
         model.await { !it.saving && it.settings?.themeMode == ThemeMode.DARK }
+        assertNull(model.state.value.problem)
+        ui { model.setGridDensity(GridDensity.COLS_8) }
+        model.await { !it.saving && it.settings?.gridDensity == GridDensity.COLS_8 }
         assertNull(model.state.value.problem)
     }
 

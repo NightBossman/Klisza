@@ -30,6 +30,7 @@ class MediaGridTest {
     }
     private val visible = mutableStateOf<List<String>>(emptyList())
     private val tab = mutableStateOf(GalleryTab.PHOTOS)
+    private val gridDensity = mutableStateOf(GridDensity.COLS_4)
 
     private fun render(load: suspend (ThumbnailRequest) -> android.graphics.Bitmap? = { null }, scale: Float = 1f,
         theme: ThemeMode = ThemeMode.LIGHT) {
@@ -44,7 +45,8 @@ class MediaGridTest {
                         else screens.SaveableStateProvider("gallery") {
                             GalleryShell(tab.value, { tab.value = it }, { settings = true }, {}, photos = {
                                 PhotosTab(PhotosState(rows, loading = false), tab.value == GalleryTab.PHOTOS,
-                                    load, { visible.value = it })
+                                    load, { visible.value = it }, density = gridDensity.value,
+                                    onDensityChange = { gridDensity.value = it })
                             }, albums = { AlbumsTab {} })
                         }
                     } }
@@ -134,14 +136,19 @@ class MediaGridTest {
         for (theme in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
             render(load = { request ->
                 val id = request.mediaId.removePrefix("demo-").toInt() - 1
-                loader.load(request.copy(uri = source.uri(source.items[id]).toString())).also { if (it != null) decoded += request.mediaId }
+                loader.load(request.copy(uri = source.uri(source.items[id]).toString())).also {
+                    if (it != null) decoded += "${request.density}:${request.mediaId}"
+                }
             }, scale = 2f, theme = theme)
-            compose.waitUntil(10_000) { decoded.containsAll(visible.value) }
+            for (level in GridDensity.entries) {
+            compose.runOnIdle { gridDensity.value = level }
+            compose.waitUntil(10_000) { decoded.containsAll(visible.value.map { "$level:$it" }) }
             compose.onNodeWithTag("tab_PHOTOS").assertIsSelected()
             compose.onNodeWithText(compose.activity.getString(R.string.albums_title)).assertIsDisplayed()
             val image = compose.onRoot().captureToImage().asAndroidBitmap()
-            File(compose.activity.getExternalFilesDir(null), "grid-c3-${theme.name}.png").outputStream().use {
+            File(compose.activity.getExternalFilesDir(null), "grid-c3-${theme.name}-${level.columns}.png").outputStream().use {
                 check(image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+            }
             }
         }
     }
