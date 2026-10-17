@@ -31,7 +31,7 @@ import pl.nightbosman.klisza.core.model.*
 @Composable
 fun PhotosTab(state: PhotosState = PhotosState(loading = false), active: Boolean = true,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap? = { null },
-    onVisibleItems: (List<String>) -> Unit = {}, onRetry: () -> Unit = {}) {
+    onVisibleItems: (List<String>) -> Unit = {}, onRetry: () -> Unit = {}, density: GridDensity = GridDensity.COLS_4) {
     when {
         state.failed -> Column(Modifier.fillMaxSize().testTag("photos_content").padding(KliszaSpacing.screen),
             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -45,14 +45,14 @@ fun PhotosTab(state: PhotosState = PhotosState(loading = false), active: Boolean
             contentAlignment = Alignment.Center) {
             Text(stringResource(R.string.photos_empty), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
         }
-        else -> MediaGrid(state.items, active, loadThumbnail, onVisibleItems)
+        else -> MediaGrid(state.items, active, loadThumbnail, onVisibleItems, density = density)
     }
 }
 
 @Composable
 fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onVisibleItems: (List<String>) -> Unit,
-    grid: LazyGridState = rememberLazyGridState()) {
+    grid: LazyGridState = rememberLazyGridState(), density: GridDensity = GridDensity.COLS_4) {
     val context = LocalContext.current
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val running = active && lifecycle.isAtLeast(Lifecycle.State.RESUMED)
@@ -64,13 +64,13 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
                 .distinctUntilChanged().collect { ids -> visible = ids.toSet(); reportVisible(ids) }
         } finally { visible = emptySet(); reportVisible(emptyList()) }
     }
-    LazyVerticalGrid(GridCells.Fixed(4), Modifier.fillMaxSize().testTag("photos_content"), state = grid,
+    LazyVerticalGrid(GridCells.Fixed(density.columns), Modifier.fillMaxSize().testTag("photos_content"), state = grid,
         horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         items(items, key = { it.mediaId }, contentType = { "media" }) { item ->
             val request = remember(item.mediaId, item.volumeName, item.mediaStoreId, item.path,
-                item.generationModified, item.modifiedAtMs, item.sizeBytes, item.mediaType) {
+                item.generationModified, item.modifiedAtMs, item.sizeBytes, item.mediaType, density) {
                 ThumbnailRequest(BenchmarkMediaSetup.thumbnailUri(context, item).toString(), item.mediaId,
-                    item.generationModified, item.modifiedAtMs, item.sizeBytes, mediaType = item.mediaType)
+                    item.generationModified, item.modifiedAtMs, item.sizeBytes, density, item.mediaType)
             }
             Tile(item, request, running && item.mediaId in visible, loadThumbnail)
         }

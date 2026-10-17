@@ -17,6 +17,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.lifecycle.SavedStateHandle
@@ -81,7 +82,7 @@ class SettingsScreenTest {
                         SideEffect { rendered = scheme; compose.activity.applySystemBars(settings.themeMode.isDark(systemDark)) }
                         Surface {
                             SettingsScreen(settings, state.saving, failed, {}, model::setThemeMode, model::setDynamicColors,
-                                {}, {}, dynamicColorsAvailable = dynamicAvailable)
+                                {}, {}, dynamicColorsAvailable = dynamicAvailable, onGridDensity = model::setGridDensity)
                         }
                     }
                 }
@@ -93,6 +94,18 @@ class SettingsScreenTest {
         compose.onNodeWithText(text(R.string.settings_theme)).performScrollTo().performClick()
         compose.onNode(hasText(text(id)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)).performClick()
         compose.waitUntil(10_000) { !model.state.value.saving }
+    }
+
+    @Test fun densityPickerWritesAllLevelsAndKeepsLargeTextChoicesReachable() {
+        setup(); render(scale = 2f)
+        for ((density, label) in listOf(GridDensity.COLS_12 to R.string.grid_density_12,
+            GridDensity.COLS_8 to R.string.grid_density_8, GridDensity.COLS_4 to R.string.grid_density_4)) {
+            compose.onNodeWithText(text(R.string.settings_grid_density)).performScrollTo().performClick()
+            val choice = compose.onNode(hasText(text(label)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
+            choice.performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+            compose.waitUntil(10_000) { !model.state.value.saving && model.state.value.settings!!.gridDensity == density }
+            runBlocking { assertEquals(density, repository.settings.first().gridDensity) }
+        }
     }
 
     @Test fun themeChangesImmediatelyAndWritesTheSameSettingsUsedAfterReopening() {

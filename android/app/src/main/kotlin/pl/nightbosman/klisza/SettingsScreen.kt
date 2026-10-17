@@ -20,8 +20,10 @@ import pl.nightbosman.klisza.core.model.*
 @Composable
 fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed: Boolean,
     onBack: () -> Unit, onTheme: (ThemeMode) -> Unit, onDynamicColors: (Boolean) -> Unit,
-    onClaimFolders: () -> Unit, onReviewAccess: () -> Unit, dynamicColorsAvailable: Boolean = wallpaperColorsAvailable()) {
+    onClaimFolders: () -> Unit, onReviewAccess: () -> Unit, dynamicColorsAvailable: Boolean = wallpaperColorsAvailable(),
+    onGridDensity: (GridDensity) -> Unit = {}) {
     var themePicker by rememberSaveable { mutableStateOf(false) }
+    var densityPicker by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(KliszaSpacing.screen),
         verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
         KliszaTextButton(onBack) { Text(stringResource(R.string.onboarding_back)) }
@@ -31,6 +33,13 @@ fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed: Boolean,
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
                 Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.bodyLarge)
                 Text(stringResource(themeLabel(settings.themeMode)), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        KliszaTextButton({ densityPicker = true }, enabled = !saving) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
+                Text(stringResource(R.string.settings_grid_density), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(densityLabel(settings.gridDensity)), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -65,6 +74,29 @@ fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed: Boolean,
         }, confirmButton = {
             KliszaTextButton({ themePicker = false }) { Text(stringResource(R.string.claim_folders_cancel)) }
         })
+    if (densityPicker) AlertDialog(onDismissRequest = { densityPicker = false }, shape = KliszaShapes.dialog,
+        title = { Text(stringResource(R.string.settings_grid_density)) }, text = {
+            Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
+                GridDensity.entries.forEach { density ->
+                    Row(Modifier.fillMaxWidth().heightIn(min = KliszaSpacing.touchTarget)
+                        .selectable(selected = density == settings.gridDensity, enabled = !saving, role = Role.RadioButton,
+                            onClick = { onGridDensity(density); densityPicker = false }).padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = density == settings.gridDensity, onClick = null, enabled = !saving)
+                        Spacer(Modifier.width(16.dp))
+                        Text(stringResource(densityLabel(density)), style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        }, confirmButton = {
+            KliszaTextButton({ densityPicker = false }) { Text(stringResource(R.string.claim_folders_cancel)) }
+        })
+}
+
+private fun densityLabel(density: GridDensity): Int = when (density) {
+    GridDensity.COLS_4 -> R.string.grid_density_4
+    GridDensity.COLS_8 -> R.string.grid_density_8
+    GridDensity.COLS_12 -> R.string.grid_density_12
 }
 
 private fun themeLabel(mode: ThemeMode): Int = when (mode) {

@@ -64,6 +64,23 @@ class MediaGridTest {
         compose.onNodeWithTag("tile_demo-10").assertContentDescriptionEquals("Film, demo-00009.mp4")
     }
 
+    @Test fun densityChangesLayoutAndThumbnailRequestsTogether() {
+        val density = mutableStateOf(GridDensity.COLS_4)
+        val requests = ConcurrentHashMap.newKeySet<ThumbnailRequest>()
+        compose.runOnUiThread { compose.activity.setContent { KliszaTheme { Surface {
+            MediaGrid(rows, true, { request -> requests += request; null }, {}, density = density.value)
+        } } } }
+        for (level in GridDensity.entries) {
+            compose.runOnIdle { density.value = level }
+            compose.waitUntil(5000) { requests.any { it.density == level } }
+            val bounds = (1..level.columns + 1).map { compose.onNodeWithTag("tile_demo-$it").getUnclippedBoundsInRoot() }
+            bounds.take(level.columns).forEach { assertEquals(bounds[0].top, it.top) }
+            assertEquals(2f, (bounds[1].left - bounds[0].right).value, .5f)
+            assertEquals(2f, (bounds.last().top - bounds[0].bottom).value, .5f)
+            assertEquals(1080 / level.columns, requests.first { it.density == level }.edgePx)
+        }
+    }
+
     @Test fun scrollingCancelsRequestsOutsideViewportAndDoesNotFetchComposedPrefetchTiles() {
         val started = ConcurrentHashMap.newKeySet<String>()
         val cancelled = ConcurrentHashMap.newKeySet<String>()

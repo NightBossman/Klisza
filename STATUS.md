@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.4.0 · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: C3 · część 2/3 — oczekuje na następną sesję
+Bieżący etap: C3 · część 2/3 — w toku
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,8 +20,8 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - C3 · część 2/3: wspólne gęstości 4/8/12, szczypanie z punktem zaczepienia, animacja przeskoku i trwałe ustawienie.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- C3 1/3 ukończona: siatka, cache i anulowanie są gotowe; D-227/D-228, docs/TESTY-SIATKI.md. Dalsza część używa tych samych requestów i zapytania Room.
-- W 2/3 podłącz GridDensity do układu i ThumbnailRequest; ThumbHash/prefetch/próg szybkości dopiero w 3/3. Lokalne buildy: cytowany argument '-Pkotlin.compiler.execution.strategy=in-process'.
+- C3 2/3: wspólne GridDensity podłączone do układu, ThumbnailRequest i Ustawień → Wygląd, przez istniejący DataStore. Został gest z kotwicą, animacją i testy końcowe.
+- ThumbHash/prefetch/próg szybkości dopiero w 3/3. Lokalne buildy: cytowany argument '-Pkotlin.compiler.execution.strategy=in-process'. Logi bieżącej części: local/c3-density/.
 - D-229: pełna regresja dotyczy zmienianej platformy; nie uruchamiaj ponownie Rust przy samej siatce Androida.
 - Trzy commity C3 są lokalnie; automatyczny przegląd dwukrotnie zablokował push do prywatnego NightBossman/Klisza. Potrzebna jawna zgoda właściciela na ten adres.
 

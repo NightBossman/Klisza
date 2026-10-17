@@ -140,6 +140,8 @@ class OnboardingViewModel(
 
     fun setDynamicColors(enabled: Boolean) = writeSettings({ it.copy(dynamicColors = enabled) })
 
+    fun setGridDensity(density: GridDensity) = writeSettings({ it.copy(gridDensity = density) })
+
     fun open(target: AccessTarget) {
         val opened = permissions.open(target)
         mutableState.update { it.copy(problem = if (opened) null else OnboardingProblem.OPEN_SETTINGS) }

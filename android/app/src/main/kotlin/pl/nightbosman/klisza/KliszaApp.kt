@@ -74,7 +74,8 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                 BackHandler { navigation.back() }
                 SettingsScreen(state.settings!!, state.saving, state.problem == OnboardingProblem.WRITE_SETTINGS,
                     { navigation.back() }, viewModel::setThemeMode, viewModel::setDynamicColors,
-                    { foldersViewModel?.clearSelection(); navigation.open(GalleryScreen.CLAIM_FOLDERS) }, viewModel::review)
+                    { foldersViewModel?.clearSelection(); navigation.open(GalleryScreen.CLAIM_FOLDERS) }, viewModel::review,
+                    onGridDensity = viewModel::setGridDensity)
             }
             destination.screen == GalleryScreen.CIEMNIA -> {
                 BackHandler { navigation.back() }
@@ -87,7 +88,7 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                         { navigation.open(GalleryScreen.SETTINGS) }, { navigation.open(GalleryScreen.CIEMNIA) },
                         photos = { PhotosTab(photosState, active = destination.tab == GalleryTab.PHOTOS,
                             loadThumbnail = { thumbnails?.load(it) }, onVisibleItems = onVisibleItems,
-                            onRetry = { photosViewModel?.retry() }) },
+                            onRetry = { photosViewModel?.retry() }, density = state.settings!!.gridDensity) },
                         albums = { AlbumsTab { navigation.open(GalleryScreen.SETTINGS) } })
                 }
             }
