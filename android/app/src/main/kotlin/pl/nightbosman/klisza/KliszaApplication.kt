@@ -10,6 +10,8 @@ import pl.nightbosman.klisza.core.media.AndroidSourceApps
 import pl.nightbosman.klisza.core.data.SourceAppRepository
 
 class KliszaApplication : Application(), Configuration.Provider {
+    private val thumbnailLoader = lazy { pl.nightbosman.klisza.core.media.ThumbnailLoader(this) }
+    val thumbnails by thumbnailLoader
     val mediaIndex: MediaIndex by lazy { MediaIndex.open(this) }
     val settings: SettingsRepository by lazy { SettingsRepository.open(this) }
     val albums: AlbumRepository by lazy { AlbumRepository(mediaIndex) }
@@ -27,4 +29,9 @@ class KliszaApplication : Application(), Configuration.Provider {
     val indexSync: IndexSync by lazy { IndexSync(mediaIndex, BenchmarkMediaSetup.indexSource(this), AndroidFolderPresence(this), sourceApps) }
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(EnrichmentWorkerFactory { enrichInBackground() }).build()
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (thumbnailLoader.isInitialized()) thumbnails.clearMemory()
+    }
 }

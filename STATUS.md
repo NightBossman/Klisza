@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.4.0 · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: C3 · część 1/3 — oczekuje na następną sesję
+Bieżący etap: C3 · część 1/3 — w toku
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,7 +20,9 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - C3 · część 1/3: siatka 4 kolumn z indeksu, ładowanie miniatur z dwiema pamięciami podręcznymi i anulowaniem poza ekranem.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- C3 1/3: gotowy pipeline miniatur z RAM/dyskiem LRU, sprzętowymi bitmapami, wersjonowaniem i anulowaniem (D-227); build debug, 3 nowe JVM, 7 nowych telefonu i guard OK.
+- Pozostało: podłączenie siatki 4 kolumn do Room, testy widoczności/nawigacji i pełna regresja oraz sprzątanie.
+- Gęstości/gest dopiero w 2/3; ThumbHash/prefetch/próg szybkości w 3/3. Kompilacja lokalna: -Pkotlin.compiler.execution.strategy=in-process.
 
 ## Zadania właściciela (najwyżej 5)
 - C2/C1: odbierz zakładki dotknięciem/przesunięciem, wstecz, menu/Ustawienia i niesparowaną Ciemnię (docs/TESTY-NAWIGACJI.md) oraz Wygląd: trzy motywy, tapeta, nacisk, animacje 0, tekst 200%, czytnik i haptyka folderów (docs/TESTY-SYSTEMU-PROJEKTOWEGO.md). Release jest zainstalowany. Pasek na siatce i powrót do jej przewinięcia ponownie przy C3/E1.

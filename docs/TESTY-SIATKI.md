@@ -1,0 +1,25 @@
+# Testy siatki i miniatur
+
+Etap C3 · część 1/3. Dane testowe pochodzą wyłącznie z `tools/demo-media` i `SyntheticMediaSource`; testowe URI MediaStore są usuwane po sprawdzeniu. Nie oceniamy płynności buildu debug. Wersja pozostaje 0.4.0 do zamknięcia kategorii C.
+
+## Pokrycie
+
+| Wymaganie | Automatyczny dowód / dalszy zakres |
+|---|---|
+| KL-SIATKA-1, D-037 | Część 1/3 dostarcza 4 kolumny. Gest, zachowanie kotwicy i trwałe 4/8/12 należą do części 2/3. |
+| KL-SIATKA-2, D-033 | `ThumbnailTest`: 270/135/90 px, odrębne klucze dla gęstości. `ThumbnailLoaderTest`: rzeczywiste obrazy i filmy przez prywatny plik oraz MediaStore, kwadrat i sprzętowy format dla każdej gęstości. |
+| KL-SIATKA-4, D-033 | `ThumbnailLoaderTest`: RAM → dysk → źródło, zmieniona generacja, restart, LRU według dostępu i twardy limit, uszkodzony cache, niedostępny dysk, anulowanie blokującego dostawcy, brak publikacji po anulowaniu, najwyżej 4 odczyty, ponowienie błędu i bitmapa nadal używana po wyrzuceniu z RAM. `ThumbnailTest`: budżet RAM i wszystkie pola wersji. |
+| KL-SIATKA-4 (pozostała część) | ThumbHash, wstępne ładowanie i zmierzony próg szybkiego przewijania należą do części 3/3. |
+| DS-KIERUNEK-1–5, DS-KOLOR-1, DS-TYPO-1–4, DS-KSZTALT-1, DS-ODSTEP-1–3, DS-IKONY-1–3, DS-RUCH-1–3, DS-JEZYK-1–6, DS-DOSTEP-1–4 | Wspólne tokeny i komponenty C1/C2; opis każdego kafelka, neutralny zastępnik, kwadratowe rogi i odstęp 2 dp. Poniższy odbiór obejmuje oba motywy i tekst 200%; znaczki/zaznaczanie dochodzą w C5. |
+
+## Odbiór właściciela po części 1/3
+
+- [ ] Zdjęcia pokazują siatkę czterech kolumn, zdjęcia i klatki filmów są przycięte do środka, z wąskimi odstępami.
+- [ ] Po otwarciu Ustawień i powrocie siatka zachowuje miejsce. Przewijanie chowa i odsłania pasek; przejście do Albumów i powrót zachowuje miejsce.
+- [ ] Jasny i ciemny motyw oraz tekst 200% zachowują czytelne etykiety paska; kafelki mają opisy dla czytnika.
+- [ ] Po zamknięciu i ponownym otwarciu Kliszy miniatury pojawiają się także z zapisanej pamięci; brakujący plik nie zamyka ekranu.
+- [ ] Przy odbiorze B6 obejrzyj kolejność po ukończeniu wzbogacania oraz po przerwie MIUI lub zmianie zasilania; szczegóły w `TESTY-WZBOGACANIA.md`.
+
+## Granice
+
+Podgląd po dotknięciu kafelka powstaje w D1, nagłówki i szybkie przewijanie w C4, a znaczki i zaznaczanie w C5. Do części 3/3 oczekiwanie na miniaturę pokazuje neutralną powierzchnię z własnej palety; nie ma wskaźników animowanych dla każdego kafelka. Schemat Room i protokół pozostają bez zmian. Cache prywatnych i Kosza nie jest używany przez siatkę Zdjęć; przyszłe ekrany tych zbiorów dodadzą własne reguły dostępu.
