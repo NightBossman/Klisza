@@ -136,12 +136,16 @@ class MediaGridTest {
     @Test fun thumbHashAppearsBeforeThumbnailAndMalformedHashKeepsNeutralSurface() {
         val hash = ThumbHashCodec.encode(1, 1, byteArrayOf(30, 60, 90, -1))
         val ready = kotlinx.coroutines.CompletableDeferred<android.graphics.Bitmap?>()
-        val items = listOf(rows[0].copy(thumbHash = hash), rows[1].copy(thumbHash = byteArrayOf(1)))
+        val items = mutableStateOf(listOf(rows[0].copy(thumbHash = hash), rows[1].copy(thumbHash = byteArrayOf(1))))
         compose.runOnUiThread { compose.activity.setContent { KliszaTheme { Surface {
-            MediaGrid(items, true, { ready.await() }, {})
+            MediaGrid(items.value, true, { ready.await() }, {})
         } } } }
         compose.waitUntil(5000) { compose.onAllNodesWithTag("thumbhash_demo-1", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("thumbhash_demo-2", useUnmergedTree = true).assertDoesNotExist()
+        compose.runOnIdle { items.value = listOf(rows[0], items.value[1]) }
+        compose.onNodeWithTag("thumbhash_demo-1", useUnmergedTree = true).assertDoesNotExist()
+        compose.runOnIdle { items.value = listOf(rows[0].copy(thumbHash = hash), items.value[1]) }
+        compose.waitUntil(5000) { compose.onAllNodesWithTag("thumbhash_demo-1", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         ready.complete(android.graphics.Bitmap.createBitmap(4, 4, android.graphics.Bitmap.Config.ARGB_8888))
         compose.waitUntil(5000) { compose.onAllNodesWithTag("thumbnail_demo-1", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("thumbhash_demo-1", useUnmergedTree = true).assertDoesNotExist()

@@ -135,8 +135,10 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
 private fun Tile(item: GridMediaItem, request: ThumbnailRequest, visible: Boolean,
     loaded: Bitmap?, paused: Boolean, displayed: MutableMap<String, Bitmap>) {
     var bitmap by remember(request.copy(density = GridDensity.COLS_4)) { mutableStateOf<Bitmap?>(null) }
-    val preview by produceState<Bitmap?>(null, item.thumbHash?.toList(), visible) {
-        value = if (visible) ThumbHashPreview.load(item.thumbHash) else null
+    val preview by key(item.thumbHash?.toList()) {
+        produceState<Bitmap?>(null, visible) {
+            value = if (visible) ThumbHashPreview.load(item.thumbHash) else null
+        }
     }
     LaunchedEffect(request, loaded) { if (loaded != null) bitmap = loaded }
     DisposableEffect(item.mediaId, bitmap) {

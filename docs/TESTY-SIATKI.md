@@ -16,6 +16,12 @@ Przeszły wszystkie 61 testów JVM i 124 telefonu, w tym 3 nowe JVM i 10 nowych 
 
 Podpisany APK release 2 763 713 B zawiera profil startowy, nie zawiera zestawu syntetycznego i został zainstalowany oraz uruchomiony na referencji. Usunięto 99 578 KiB syntetycznych mediów debug, 2 000 KiB pamięci miniatur, 17 podglądów telefonu, siedem lokalnych PNG i puste katalogi testowe. MediaStore nie zawiera wpisów aplikacji testowej. Target 4 605 671 380 B, poniżej 5 GB. Pod `local/c3-density/` pozostają wyłącznie małe logi i raport JSON.
 
+## Wynik 2026-10-18 · część 3/3
+
+C3 został ukończony. Przeszło 66 testów JVM (5 nowych) oraz wszystkie 130 testów telefonu (6 nowych względem części 2/3). Testy sprawdzają też wycofanie podglądu po usunięciu hasha, powrót po aktualizacji i przejście do miniatury. Wszystkie buildy Androida (debug/release/benchmarkRelease/nonMinifiedRelease), lint (0 błędów, 23 ostrzeżenia), granice modułów i repo-guard są poprawne. Dwa podglądy syntetycznej siatki przy tekście 200% obejrzano: jasny 4 kolumny i ciemny 12. Pełny pomiar płynności należy do C7.
+
+Podpisany release 2 780 097 B zawiera profil startowy i licencję ThumbHash, nie zawiera syntetycznego źródła ani sondy; został zainstalowany i uruchomiony na referencji. Po pomiarze usunięto pakiet benchmark wraz z danymi; po regresji debug/test wraz z 99 578 KiB syntetycznych plików, 3 576 KiB miniatur i 15 podglądami. Usunięto puste foldery testowe telefonu i dwa lokalne PNG; MediaStore nie ma rekordów testowej aplikacji. Target ma 4 605 671 380 B, poniżej 5 GB; local/c3-loading/ zachowuje tylko małe raporty i logi. Wersja pozostaje 0.4.0.
+
 ## Pokrycie
 
 | Wymaganie | Automatyczny dowód / dalszy zakres |
