@@ -27,6 +27,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import kotlinx.coroutines.flow.distinctUntilChanged
+import java.time.LocalDate
+import java.time.ZoneId
 import pl.nightbosman.klisza.BenchmarkMediaSetup
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.designsystem.*
@@ -38,7 +40,9 @@ import pl.nightbosman.klisza.core.media.ThumbHashPreview
 fun PhotosTab(state: PhotosState = PhotosState(loading = false), active: Boolean = true,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap? = { null },
     onVisibleItems: (List<String>) -> Unit = {}, onRetry: () -> Unit = {}, density: GridDensity = GridDensity.COLS_4,
-    densityEnabled: Boolean = true, onDensityChange: ((GridDensity) -> Unit)? = null, densityWriteFailed: Boolean = false) {
+    densityEnabled: Boolean = true, onDensityChange: ((GridDensity) -> Unit)? = null, densityWriteFailed: Boolean = false,
+    dateHeaders: Boolean = true) {
+    val calendar = rememberPhotosCalendar(active)
     when {
         state.failed -> Column(Modifier.fillMaxSize().testTag("photos_content").padding(KliszaSpacing.screen),
             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -56,7 +60,8 @@ fun PhotosTab(state: PhotosState = PhotosState(loading = false), active: Boolean
             if (densityWriteFailed) Text(stringResource(R.string.grid_density_write_failed),
                 Modifier.padding(KliszaSpacing.screen), color = MaterialTheme.colorScheme.error)
             MediaGrid(state.items, active, loadThumbnail, onVisibleItems, density = density,
-                densityEnabled = densityEnabled, onDensityChange = onDensityChange)
+                densityEnabled = densityEnabled, onDensityChange = onDensityChange, dateHeaders = dateHeaders,
+                today = calendar.first, zone = calendar.second)
         }
     }
 }
@@ -65,11 +70,17 @@ fun PhotosTab(state: PhotosState = PhotosState(loading = false), active: Boolean
 fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onVisibleItems: (List<String>) -> Unit,
     grid: LazyGridState = rememberLazyGridState(), density: GridDensity = GridDensity.COLS_4,
-    densityEnabled: Boolean = true, onDensityChange: ((GridDensity) -> Unit)? = null) {
+    densityEnabled: Boolean = true, onDensityChange: ((GridDensity) -> Unit)? = null, dateHeaders: Boolean = false,
+    today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()) {
     val context = LocalContext.current
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val running = active && lifecycle.isAtLeast(Lifecycle.State.RESUMED)
-    val zoom = rememberGridZoom(grid, items, density, running, densityEnabled && onDensityChange != null) { onDensityChange?.invoke(it) }
+    val zoom = rememberGridZoom(grid, items, density, running, densityEnabled && onDensityChange != null,
+        dateHeaders, zone) { onDensityChange?.invoke(it) }
+    val timeline = remember(items, zoom.density, dateHeaders, zone) {
+        if (dateHeaders) PhotosTimeline.create(items, zoom.density, zone) else null
+    }
+    val positions = remember(items) { items.mapIndexed { index, item -> item.mediaId to index }.toMap() }
     val densityDescription = stringResource(when (zoom.density) {
         GridDensity.COLS_4 -> R.string.grid_density_4
         GridDensity.COLS_8 -> R.string.grid_density_8
@@ -79,15 +90,18 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
     val motion = rememberGridMotion(grid, zoom.density, running && !zoom.pinching && zoom.pending == null && zoom.transition == null)
     val scope = rememberCoroutineScope()
     val load by rememberUpdatedState(loadThumbnail)
-    val thumbnails = remember { GridThumbnails(scope) { load(it) } }
+    val thumbnails = remember(grid, running, zoom.density, zoom.leadingSlots) { GridThumbnails(scope) { load(it) } }
     val currentItems by rememberUpdatedState(items)
+    val currentPositions by rememberUpdatedState(positions)
+    val currentTimeline by rememberUpdatedState(timeline)
     val currentMotion by rememberUpdatedState(motion)
     LaunchedEffect(grid, running, zoom.density, zoom.leadingSlots) {
         try {
             if (running) snapshotFlow {
-                val indices = grid.layoutInfo.visibleItemsInfo.map { it.index - zoom.leadingSlots }
-                    .filter { it in currentItems.indices }
-                val ahead = gridPrefetch(indices, currentItems.size, zoom.density.columns, currentMotion.direction)
+                val indices = grid.layoutInfo.visibleItemsInfo.mapNotNull { currentPositions[it.key] }
+                val grouped = currentTimeline
+                val ahead = grouped?.prefetch(indices.map { grouped.gridIndex(it) }, currentMotion.direction)
+                    ?: gridPrefetch(indices, currentItems.size, zoom.density.columns, currentMotion.direction)
                 if (currentMotion.paused) emptyList<ThumbnailRequest>() to emptyList() else
                     indices.map { currentItems[it].request(context, zoom.density) } to
                     ahead.map { currentItems[it].request(context, zoom.density) }
@@ -97,7 +111,7 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
     val reportVisible by rememberUpdatedState(onVisibleItems)
     LaunchedEffect(grid, running) {
         try {
-            if (running) snapshotFlow { grid.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String } }
+            if (running) snapshotFlow { grid.layoutInfo.visibleItemsInfo.mapNotNull { (it.key as? String)?.takeIf(currentPositions::containsKey) } }
                 .distinctUntilChanged().collect { ids -> visible = ids.toSet(); reportVisible(ids) }
         } finally { visible = emptySet(); reportVisible(emptyList()) }
     }
@@ -116,19 +130,38 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
                 } ?: run { scaleX = 1f; scaleY = 1f; alpha = 1f }
             }, state = grid, userScrollEnabled = !zoom.pinching && zoom.transition == null && zoom.pending == null,
             horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            items(zoom.leadingSlots, key = { it }, contentType = { "spacing" }) {
-                Spacer(Modifier.fillMaxWidth().aspectRatio(1f))
-            }
-            items(items, key = { it.mediaId }, contentType = { "media" }) { item ->
-                val request = remember(item.mediaId, item.volumeName, item.mediaStoreId, item.path,
-                    item.generationModified, item.modifiedAtMs, item.sizeBytes, item.mediaType, zoom.density) {
-                    item.request(context, zoom.density)
+            if (timeline == null) {
+                items(zoom.leadingSlots, key = { it }, contentType = { "spacing" }) {
+                    Spacer(Modifier.fillMaxWidth().aspectRatio(1f))
                 }
-                Tile(item, request, running && item.mediaId in visible, thumbnails.bitmaps[request], motion.paused, zoom.bitmaps)
+                items(items, key = { it.mediaId }, contentType = { "media" }) { item ->
+                    GridTile(item, zoom, running && item.mediaId in visible, thumbnails, motion.paused)
+                }
+            } else {
+                items(timeline.entries.size, key = { index ->
+                    val entry = timeline.entries[index]
+                    entry.mediaIndex?.let { items[it].mediaId } ?: timeline.groups[entry.groupIndex].key
+                }, span = { index -> GridItemSpan(if (timeline.mediaIndex(index) == null) maxLineSpan else 1) },
+                    contentType = { index -> if (timeline.mediaIndex(index) == null) "date" else "media" }) { index ->
+                    val entry = timeline.entries[index]
+                    val item = entry.mediaIndex?.let { items[it] }
+                    if (item == null) DateHeaderText(timeline.groups[entry.groupIndex], timeline.header, today)
+                    else GridTile(item, zoom, running && item.mediaId in visible, thumbnails, motion.paused)
+                }
             }
         }
         GridZoomOverlay(zoom)
     }
+}
+
+@Composable
+private fun GridTile(item: GridMediaItem, zoom: GridZoomState, visible: Boolean, thumbnails: GridThumbnails, paused: Boolean) {
+    val context = LocalContext.current
+    val request = remember(item.mediaId, item.volumeName, item.mediaStoreId, item.path,
+        item.generationModified, item.modifiedAtMs, item.sizeBytes, item.mediaType, zoom.density) {
+        item.request(context, zoom.density)
+    }
+    Tile(item, request, visible, thumbnails.bitmaps[request], paused, zoom.bitmaps)
 }
 
 @Composable

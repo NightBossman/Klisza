@@ -50,7 +50,7 @@ class MediaGridTest {
                             GalleryShell(tab.value, { tab.value = it }, { settings = true }, {}, photos = {
                                 PhotosTab(PhotosState(rows, loading = false), tab.value == GalleryTab.PHOTOS,
                                     load, { visible.value = it }, density = gridDensity.value,
-                                    onDensityChange = { gridDensity.value = it })
+                                    onDensityChange = { gridDensity.value = it }, dateHeaders = false)
                             }, albums = { AlbumsTab {} })
                         }
                     } }

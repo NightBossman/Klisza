@@ -47,7 +47,7 @@ Podpisany release 2 780 097 B zawiera profil startowy i licencję ThumbHash, nie
 
 ## Granice
 
-Podgląd po dotknięciu kafelka powstaje w D1, nagłówki i szybkie przewijanie w C4, a znaczki i zaznaczanie w C5. Oczekiwanie na miniaturę i szybkie przewijanie pokazują ThumbHash; bez prawidłowego hasha pozostaje neutralna powierzchnia z własnej palety. Nie ma wskaźników animowanych dla każdego kafelka. Schemat Room i protokół pozostają bez zmian. Cache prywatnych i Kosza nie jest używany przez siatkę Zdjęć; przyszłe ekrany tych zbiorów dodadzą własne reguły dostępu.
+Podgląd po dotknięciu kafelka powstaje w D1, szybkie przewijanie w C4 2/2, a znaczki i zaznaczanie w C5. Nagłówki C4 1/2 i ich dodatkowe testy opisuje TESTY-WSTEGI.md. Testy geometrii MediaGridTest i GridPinchTest nadal badają płaską siatkę; PhotosTimelineScreenTest sprawdza grupowaną wstęgę i domyślne wejście PhotosTab. Oczekiwanie na miniaturę i szybkie przewijanie pokazują ThumbHash; bez prawidłowego hasha pozostaje neutralna powierzchnia z własnej palety. Nie ma wskaźników animowanych dla każdego kafelka. Schemat Room i protokół pozostają bez zmian. Cache prywatnych i Kosza nie jest używany przez siatkę Zdjęć; przyszłe ekrany tych zbiorów dodadzą własne reguły dostępu.
 
 ## Odbiór właściciela po części 2/3
 
@@ -58,6 +58,8 @@ Podgląd po dotknięciu kafelka powstaje w D1, nagłówki i szybkie przewijanie 
 - [ ] Przy wyłączonych animacjach zmiana jest natychmiastowa. W obu motywach i przy tekście 200% wybór w Ustawieniach jest czytelny; czytnik ma dostęp do trzech opcji i aktualnego opisu gęstości siatki.
 
 W części 2/3 wspólny komponent obsługuje jedyną gotową siatkę elementów (Zdjęcia). Siatki albumów, kolekcji, Kosza i Prywatnych dołączą w swoich etapach do tego samego ustawienia; okładki albumów mają osobną liczbę kolumn z KL-USTAWIENIA-1. D-230/D-231 opisują geometrię i animację bez dodatkowego I/O.
+
+Od C4 1/2 grupowana wstęga Zdjęć zachowuje punkt szczypania w pionie, a kolumna wynika z kolejności w grupie. Początek każdej grupy pozostaje od lewej, bez pustych początkowych pól (D-235). Ten odbiór zastępuje dla wstęgi poziomą część powyższej listy C3; płaska siatka nadal zachowuje obie osie.
 
 ## Pomiar progu · część 3/3 · 2026-10-18
 

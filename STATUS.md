@@ -20,8 +20,9 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - C4 · część 1/2: nagłówki dni i miesięcy według gęstości, polskie formy miesięcy i grupa „Bez daty”.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- Model grup dni/miesięcy, mapowanie indeksów siatki i trzy rzędy wyprzedzenia gotowe; test wszystkich 12 form miesięcy.
-- Pozostaje podłączenie nagłówków, szczypania i widoczności, testy telefonu, pełna regresja Androida oraz odbiór wizualny.
+- Gotowe: grupy dni 4 / miesięcy 8/12, polskie etykiety, Bez daty, widoczność/prefetch i kotwica pionowa; model ma 7 testów JVM.
+- C4 ma 10 nowych testów telefonu; poprawiona izolacja kolejki miniatur przy zmianie gęstości. Pozostaje pełna regresja Androida, podglądy i zamknięcie części 1/2.
+- D-234/D-235 i docs/TESTY-WSTEGI.md: grupy zawsze od lewej; szczypanie zachowuje ID/pion, kolumna może się zmienić. Nie zaczynać części 2/2 przed zamknięciem 1/2.
 
 ## Zadania właściciela (najwyżej 5)
 - C3: odbierz rozmyte podglądy i powrót miniatur po szybkim przewijaniu, wyprzedzenie w obu kierunkach, szczypanie 4/8/12 i zapis gęstości, powrót z Albumów/Ustawień oraz po zgaszeniu ekranu; oba motywy/tekst 200%/czytnik. Trzy listy: docs/TESTY-SIATKI.md. Release jest zainstalowany; bez ThumbHash pozostaje neutralne tło do wzbogacenia B6, a po szczypaniu pierwszy rząd może być niepełny (D-230). Nadal odbiór C1/C2; podgląd po dotknięciu w D1.
@@ -46,7 +47,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - D-181/D-187: R8 zamknięty w zakresie zasobów i narzędzi, R9 diagnostyki; R10 przejął szybkość i zamknięcie R. Sesja zapisu między PUT zastąpiła D-169/D-178, D-185 cofnięta; bramka CPU <15% i RAM ≥2 GB, bez powtórek.
 - D-171/D-179: osobne wyniki strumienia i trwałej operacji; sync_all pozostaje wymagane, próg strumienia 200 MB/s.
 - D-151: timer tylko w otwartym parowaniu; Mica od Windows 11 22H2, na starszych systemach tło jednolite.
-- D-225–228/D-230: menu dodaje Sprzątacz/Statystyki w H2/G1, Albumy w E1; powyżej 130% tekstu pasek ma dwa wiersze. Miniatury używają adaptera systemowego zamiast Coil 3 (D-020/D-227). Szczypanie może zostawić niepełny pierwszy wiersz; skraje listy ograniczają utrzymanie punktu zaczepienia.
+- D-225–228/D-230/D-235: menu dodaje Sprzątacz/Statystyki w H2/G1, Albumy w E1; powyżej 130% tekstu pasek ma dwa wiersze. Miniatury: adapter systemowy zamiast Coil 3. Wstęga C4 zaczyna grupy od lewej; szczypanie zachowuje ID/pion, kolumna może się zmienić. Płaska siatka zachowuje obie osie przez niepełny pierwszy wiersz; skraje ograniczają kotwicę.
 
 ## Dług techniczny (najwyżej 5)
 - brak

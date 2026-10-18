@@ -67,6 +67,18 @@ class PhotosTimelineTest {
         assertEquals(3, timeline.entries.size)
     }
 
+    @Test fun groupedReflowKeepsChronologicalColumnsWithoutLeadingSpaces() {
+        for (columns in listOf(4, 8, 12)) for (index in 0 until 100) {
+            val layout = GridZoom.reflow(index, columns, 1080, 6, 700f, 800f, .5f, alignColumn = false)
+            assertEquals(0, layout.leadingSlots)
+            assertEquals(index, layout.scrollIndex)
+            val available = 1080 - 6 * (columns - 1)
+            val edge = available / columns + if (index % columns < available % columns) 1 else 0
+            assertEquals(edge, layout.edge)
+            assertEquals((edge * .5f - 800f).toInt(), layout.scrollOffset)
+        }
+    }
+
     @Test fun polishMonthTitlesUseAllTwelveNominativesAndDaysUseGenitives() {
         val nominatives = listOf("Styczeń", "Luty", "Marzec", "Kwiecień", "Maj", "Czerwiec", "Lipiec", "Sierpień",
             "Wrzesień", "Październik", "Listopad", "Grudzień")

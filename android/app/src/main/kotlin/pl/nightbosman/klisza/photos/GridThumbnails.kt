@@ -51,12 +51,23 @@ internal fun rememberGridMotion(grid: LazyGridState, density: GridDensity, runni
     LaunchedEffect(grid, density, running) {
         if (!running) { motion = GridMotion(); return@LaunchedEffect }
         val tracker = GridScroll(GridScroll.pauseRowsPerSecond(density))
+        var previous = emptyList<androidx.compose.foundation.lazy.grid.LazyGridItemInfo>()
+        var rows = 0.0
+        var edge = 1
         snapshotFlow { grid.isScrollInProgress }.collectLatest { scrolling ->
             fun position(): Double {
                 val layout = grid.layoutInfo
-                val edge = layout.visibleItemsInfo.firstOrNull()?.size?.height ?: 1
-                return (grid.firstVisibleItemIndex / density.columns).toDouble() +
-                    grid.firstVisibleItemScrollOffset.toDouble() / (edge + layout.mainAxisItemSpacing).coerceAtLeast(1)
+                val visible = layout.visibleItemsInfo
+                visible.firstOrNull { it.key is String }?.let { edge = it.size.height }
+                val step = (edge + layout.mainAxisItemSpacing).coerceAtLeast(1)
+                val common = visible.firstNotNullOfOrNull { tile -> previous.find { it.key == tile.key }?.let { it to tile } }
+                // Spanning headers have a different height; shared tiles give actual displacement.
+                rows += if (common != null) (common.first.offset.y - common.second.offset.y).toDouble() / step
+                    else if (previous.isNotEmpty() && visible.isNotEmpty())
+                        visible.first().row - previous.first().row + (previous.first().offset.y - visible.first().offset.y).toDouble() / step
+                    else 0.0
+                previous = visible
+                return rows
             }
             motion = tracker.sample(position(), System.nanoTime(), false)
             if (scrolling) while (currentCoroutineContext().isActive) {

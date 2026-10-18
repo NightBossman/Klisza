@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.time.ZoneId
 import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.model.*
 
@@ -53,7 +54,8 @@ internal data class GridZoomTile(val offset: IntOffset, val size: IntSize, val b
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun rememberGridZoom(grid: LazyGridState, items: List<GridMediaItem>, density: GridDensity,
-    running: Boolean, enabled: Boolean, onDensityChange: (GridDensity) -> Unit): GridZoomState {
+    running: Boolean, enabled: Boolean, dateHeaders: Boolean, zone: ZoneId,
+    onDensityChange: (GridDensity) -> Unit): GridZoomState {
     val zoom = rememberSaveable(saver = GridZoomState.Saver) { GridZoomState(density) }
     val scope = rememberCoroutineScope()
     val gap = with(LocalDensity.current) { 2.dp.roundToPx() }
@@ -83,11 +85,18 @@ internal fun rememberGridZoom(grid: LazyGridState, items: List<GridMediaItem>, d
     }
     LaunchedEffect(density) {
         if (density == zoom.density) return@LaunchedEffect
-        val change = zoom.pending?.takeIf { it.target == density }
+        val gesture = zoom.pending?.takeIf { it.target == density }
+        val tiles = grid.layoutInfo.visibleItemsInfo.filter { it.key is String }
+        val change = gesture ?: tiles.firstOrNull()?.let { anchor ->
+            GridZoomChange(density, anchor.key as String, Offset(anchor.offset.x.toFloat(), anchor.offset.y.toFloat()),
+                0f, anchor.size.width, tiles.map { GridZoomTile(it.offset, it.size, zoom.bitmaps[it.key]) })
+        }
         val index = change?.let { value -> items.indexOfFirst { it.mediaId == value.anchor } } ?: -1
         if (change != null && index >= 0 && grid.layoutInfo.viewportSize.width > gap * (density.columns - 1)) {
-            val layout = GridZoom.reflow(index, density.columns, grid.layoutInfo.viewportSize.width, gap,
-                change.point.x, change.point.y, change.fractionY)
+            val timeline = if (dateHeaders) PhotosTimeline.create(items, density, zone) else null
+            val layout = GridZoom.reflow(index - (timeline?.groupStart(index) ?: 0), density.columns,
+                grid.layoutInfo.viewportSize.width, gap, change.point.x, change.point.y, change.fractionY,
+                alignColumn = timeline == null)
             zoom.spatial.snapTo(0f)
             zoom.effects.snapTo(0f)
             zoom.leadingSlots = layout.leadingSlots
@@ -95,9 +104,9 @@ internal fun rememberGridZoom(grid: LazyGridState, items: List<GridMediaItem>, d
             zoom.transition = change.copy(newEdge = layout.edge)
             // The old measure policy must not consume the new row's scroll offset.
             snapshotFlow { grid.layoutInfo.maxSpan }.first { it == density.columns }
-            grid.scrollToItem(layout.scrollIndex, layout.scrollOffset)
+            grid.scrollToItem(timeline?.gridIndex(index) ?: layout.scrollIndex, layout.scrollOffset)
             zoom.pending = null
-            haptics.play(KliszaHaptic.GRID_DENSITY)
+            if (gesture != null) haptics.play(KliszaHaptic.GRID_DENSITY)
             if (animations) coroutineScope {
                 launch { zoom.spatial.animateTo(1f, motion.defaultSpatialSpec()) }
                 launch { zoom.effects.animateTo(1f, motion.defaultEffectsSpec()) }

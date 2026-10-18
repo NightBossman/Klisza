@@ -61,6 +61,12 @@
     <string name="settings_system">System</string>
     <string name="settings_check_access">Sprawdź uprawnienia i ustawienia MIUI</string>
     <string name="photos_title">Zdjęcia</string>
+    <string name="date_header_today">Dziś</string>
+    <string name="date_header_yesterday">Wczoraj</string>
+    <string name="date_header_undated">Bez daty</string>
+    <string name="date_header_day_pattern" translatable="false">EEEE, d MMMM</string>
+    <string name="date_header_day_year_pattern" translatable="false">EEEE, d MMMM uuuu</string>
+    <string name="date_header_month_pattern" translatable="false">LLLL uuuu</string>
     <string name="photos_empty">Tu pojawią się twoje zdjęcia i filmy</string>
     <string name="settings_visibility">Widoczność</string>
     <string name="claim_folders_title">Które foldery są twoje?</string>

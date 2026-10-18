@@ -30,7 +30,8 @@ try {
         if ($tail.TrimEnd().EndsWith('INSTRUMENTATION_STATUS_CODE: 1') -and
             ($tail.Contains('class=pl.nightbosman.klisza.PlatformSmokeTest') -or $tail.Contains('class=pl.nightbosman.klisza.OnboardingScreenTest') -or
                 $tail.Contains('class=pl.nightbosman.klisza.SettingsScreenTest') -or $tail.Contains('class=pl.nightbosman.klisza.NavigationScreenTest') -or
-                $tail.Contains('class=pl.nightbosman.klisza.MediaGridTest') -or $tail.Contains('class=pl.nightbosman.klisza.GridPinchTest'))) {
+                $tail.Contains('class=pl.nightbosman.klisza.MediaGridTest') -or $tail.Contains('class=pl.nightbosman.klisza.GridPinchTest') -or
+                $tail.Contains('class=pl.nightbosman.klisza.PhotosTimelineScreenTest'))) {
             $current = [regex]::Match($tail, 'INSTRUMENTATION_STATUS: current=(\d+)').Groups[1].Value
             if ($current -ne $activatedTest) {
                 # MIUI can leave startActivitySync waiting; the shell launches the same
