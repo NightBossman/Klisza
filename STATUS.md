@@ -1,12 +1,13 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.4.0 · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: C4 · część 1/2 — w toku
+Bieżący etap: C4 · część 1/2 — ukończona
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
 
 ## Ostatnie etapy (najwyżej 8, najnowsze na górze)
+- C4 · część 1/2 (2026-10-18): nagłówki dni 4 / miesięcy 8/12, polskie etykiety i Bez daty; grupy od lewej, kotwica pionowa, mapowanie widoczności/prefetch i osobne kolejki gęstości. 73 JVM, 140 telefonu i 10 powtórzonych C4; debug/release/oba benchmark, lint/granice i guard OK. Sześć podglądów 200% obejrzano, release zainstalowano. D-234/D-235 i docs/TESTY-WSTEGI.md; wersja 0.4.0.
 - C3 · część 3/3 (2026-10-18): ThumbHash z indeksu, trzy rzędy wyprzedzenia, pierwszeństwo widocznych i pauza 6/6/4 rzędów/s z pomiaru release. 66 JVM, 130 telefonu, debug/release/oba benchmark, lint/granice i guard OK; dwa podglądy przy 200% obejrzano, release zainstalowano. D-232/D-233 i docs/TESTY-SIATKI.md; C3 ukończony, wersja 0.4.0.
 - C3 · część 2/3 (2026-10-17): wspólne 4/8/12 w Wyglądzie i gestach, punkt zaczepienia w obu osiach, animacja na istniejących bitmapach i trwały zapis. 61 JVM, 124 telefonu (10 nowych), debug/release/oba benchmark, lint/granice i guard OK; sześć podglądów przy 200% obejrzano, release zainstalowano. D-230/D-231 i docs/TESTY-SIATKI.md; wersja 0.4.0.
 - C3 · część 1/3 (2026-10-17): siatka 4 kolumn z lekkiej projekcji Room; sprzętowe miniatury 270/135/90 px, RAM/dysk LRU, anulowanie poza viewportem i RESUMED oraz widoczność dla B6. 58 JVM, 114 telefonu (15 nowych), wszystkie buildy Androida, lint/granice i guard OK; oba motywy przy 200% obejrzano, release zainstalowano. D-227–229 i docs/TESTY-SIATKI.md; wersja 0.4.0.
@@ -14,30 +15,28 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - C1 (2026-10-16): pełne motywy/tokeny, Instrument Sans/tnum, kształty/morfowanie, haptyka i polskie formatowanie; trwały wybór motywu/tapety i paski systemowe. 55 JVM (11 nowych), 89 telefonu (9 nowych), 374 Rust; wszystkie buildy/lint/granice, fmt/clippy, guard, generatory, podpis/font/profil APK, PE i wydania OK. D-223/D-224, docs/TESTY-SYSTEMU-PROJEKTOWEGO.md; release na telefonie.
 - B6 · część 3/3 (2026-10-16): EXIF z pliku, atomowe ukończenie, kolejka widoczne → najnowsze → pozostałe, dwie drogi WorkManagera OR i nadrabianie przy otwarciu. 44 JVM, 80 telefonu (18 nowych), 374 Rust; wszystkie warianty/buildy, lint, granice, fmt/clippy, guard, generatory, podpis/R8/profil APK, PE i 22 testy wydań OK. D-220–222, docs/TESTY-WZBOGACANIA.md; B ukończona, wspólna wersja 0.4.0.
 - B6 · część 2/3 (2026-10-16): formaty z sygnatur, wymiary/orientacja, ThumbHash, trwałe etykiety i ikony źródeł oraz zapis dla tej samej wersji pliku bez migracji. 44 JVM (9 nowych), 62 telefonu (11 nowych), 374 Rust; wszystkie buildy/lint/granice, release Ciemni, fmt/clippy, guard, generatory i PE OK. D-217–219, docs/TESTY-METADANYCH.md; testy strażnika powtórzono po poprawieniu izolacji katalogu tymczasowego.
-- B6 · część 1/3 (2026-10-16): DatePolicy, ścisłe parsery nazw/surowego EXIF, podejrzane daty, precyzja i zmiana czasu; synchronizacja i migracja 1→2→3 bez ponownego skanu. 35 JVM (19 nowych), 51 telefonu (4 nowe), 374 Rust; buildy/lint/granice, release Ciemni, fmt/clippy, guard i generatory OK. D-214–216, docs/TESTY-DAT.md; naprawiony stary test anulowania folderu Windows.
 
 ## Następne
-- C4 · część 1/2: nagłówki dni i miesięcy według gęstości, polskie formy miesięcy i grupa „Bez daty”.
+- C4 · część 2/2: szybkie przewijanie z dymkiem i znacznikami lat oraz stany puste.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- Gotowe: grupy dni 4 / miesięcy 8/12, polskie etykiety, Bez daty, widoczność/prefetch i kotwica pionowa; 73 JVM, pełne 140 telefonu i dodatkowe 10 C4 po zaostrzeniu testu powrotu z Ustawień.
-- Sześć podglądów 200% obejrzano, lokalne PNG i pięć pustych folderów telefonu usunięto; MediaStore ma 0 wpisów testowych. Trwa pełny build Androida poza piaskownicą (w niej brak konfiguracji podpisu); potem instalacja release, odinstalowanie debug/test i zamknięcie 1/2.
-- D-234/D-235 i docs/TESTY-WSTEGI.md: grupy zawsze od lewej; szczypanie zachowuje ID/pion, kolumna może się zmienić. Część 2/2 jeszcze nierozpoczęta.
+- C4 1/2 ukończona i zweryfikowana; część 2/2 pozostaje do wykonania: KL-ZDJECIA-5/7 i DS-EKRANY-2/11. Wyniki i odbiór w docs/TESTY-WSTEGI.md.
+- D-234/D-235: grupy zawsze od lewej; szczypanie zachowuje ID/pion, kolumna może się zmienić. Sortowanie inne niż data w C6, zaznaczanie nagłówkiem w C5; bez zmian Room/protokołu i wersji.
 
 ## Zadania właściciela (najwyżej 5)
-- C3: odbierz rozmyte podglądy i powrót miniatur po szybkim przewijaniu, wyprzedzenie w obu kierunkach, szczypanie 4/8/12 i zapis gęstości, powrót z Albumów/Ustawień oraz po zgaszeniu ekranu; oba motywy/tekst 200%/czytnik. Trzy listy: docs/TESTY-SIATKI.md. Release jest zainstalowany; bez ThumbHash pozostaje neutralne tło do wzbogacenia B6, a po szczypaniu pierwszy rząd może być niepełny (D-230). Nadal odbiór C1/C2; podgląd po dotknięciu w D1.
+- C4/C3: odbierz nagłówki dni 4 / miesięcy 8/12, polskie formy, Bez daty i początek grup od lewej; szczypanie zachowuje zdjęcie w pionie, kolumna może się zmienić (D-235). Sprawdź zmianę gęstości w Ustawieniach, powroty/wybudzenie i lokalną datę/strefę; oba motywy/tekst 200%/czytnik. Listy: docs/TESTY-WSTEGI.md i TESTY-SIATKI.md, nadal odbiór C1/C2. Release zainstalowany; szybki uchwyt w C4 2/2, podgląd po dotknięciu w D1.
 - Lista B (0.4.0): pierwszy start prowadzi przez uprawnienia i przyciski MIUI otwierają właściwe ekrany; „Które foldery są twoje?” pokazuje albumy z Galerii MIUI; „Gotowe” podaje zbliżoną liczbę elementów. Pełna lista: docs/plans/LOOP-1.md. B6: opcjonalnie podaj samą prawdziwą nazwę pliku Screenrecorder; docs/TESTY-DAT.md. Przy odbiorze C3/D3 obejrzyj metadane po zamknięciu/powrocie aplikacji i przerwie MIUI lub zmianie zasilania; docs/TESTY-WZBOGACANIA.md.
 - Odbierz B3–B5 także z Ustawień: trzy potwierdzenia MIUI, oznaczanie/cofnięcie folderów, okładki, tekst 200%, czytnik i animacje; docs/TESTY-PIERWSZEGO-URUCHOMIENIA.md, TESTY-ALBUMOW.md i TESTY-SYNCHRONIZACJI.md. Dialog części zdjęć wymaga Androida 14+.
 - Pobierz i uruchom EXE z v0.3.3; sprawdź: PPM i Shift+F10 od razu otwierają menu, LPM po terminie dwukliku, dwuklik otwiera folder, zamknięte menu nie wraca; docs/TESTY-ZASOBNIKA.md. Pozostaje odbiór R: 12 punktów w docs/plans/LOOP-1.md, w tym okno informacji, motyw/DPI, restart Eksploratora, aktualizacja/autostart, wybudzenie/sieć i parowanie. Skanowanie Kliszą po T2.
 - Lista A: odbierz prywatne repozytorium, zielone CI i wydanie v0.2.0; skopiuj keystore i hasła z %USERPROFILE%\.klisza\ do menedżera haseł (klucz jest stały).
 
 ## Pomiary (najwyżej 6 linii)
+- C4 1/2: APK release 2796925 B, podpis/profil startowy i brak zasobów testowych potwierdzone; target 4605671380 B (<5 GB). Usunięto debug/test z 99578 KiB mediów, 3084 KiB miniatur i 21 podglądami, pięć pustych folderów telefonu oraz sześć lokalnych PNG. MediaStore: 0 testowych wpisów. local/c4-timeline/ ma tylko małe raporty/logi; bez worktree, danych 1 GiB i kopii EXE.
 - C3 3/3: release P95 rzędu 79,213/74,556/101,190 ms (4/8/12), progi 6/6/4 rzędów/s; pełna płynność w C7. APK 2780097 B; target 4605671380 B (<5 GB). Usunięto pakiety benchmark/debug/test, 99578 KiB danych debug, 3576 KiB miniatur, 15 podglądów telefonu, dwa PNG i puste foldery. MediaStore: 0 testowych wpisów. local/c3-loading/ zawiera tylko małe raporty/logi.
 - C3 2/3: APK release 2763713 B; target 4605671380 B (<5 GB). Usunięto 99578 KiB syntetycznych mediów debug, 2000 KiB miniatur, 17 podglądów telefonu, siedem lokalnych PNG i puste foldery; MediaStore ma 0 wpisów testowych. Pod local/c3-density/ tylko mały JSON i logi, bez mediów/EXE/worktree.
 - C3 1/3: APK release 2746937 B; target 4605671380 B (<5 GB). Usunięto 99578 KiB syntetycznych mediów debug, 328 KiB cache, 11 podglądów i puste foldery telefonu, dwa lokalne PNG i własny Temp Rust; MediaStore ma 0 wpisów testowych. Pod local/c3-grid/ tylko mały JSON i logi, bez mediów/EXE/worktree.
 - C2: APK release 2730241 B, EXE 2805760 B; target 6368348050 B (>5 GB) wyczyszczono, po guardzie 25886787 B. Usunięto 99578 KiB syntetycznych mediów debug, dziewięć podglądów i cztery puste foldery telefonu, cztery lokalne PNG oraz własny Temp Rust; MediaStore ma 0 testowych wpisów. Pod local/c2-navigation/ tylko małe logi/JSON, bez mediów/EXE/worktree.
 - C1: APK release 2664213 B, EXE 2805760 B; target 2341221884 B (<5 GB). Usunięto 99578 KiB syntetycznych plików debug, pięć podglądów telefonu, trzy puste foldery, lokalne podglądy/JAR i własny Temp Rust; MediaStore ma 0 testowych wpisów. Pod local/c1-design/ tylko małe logi/JSON, bez mediów/EXE/worktree.
-- B6 3/3: APK release 2614649 B, EXE 2805760 B. Target 7361548881 B (>5 GB) wyczyszczono; po guardzie 25886785 B. Usunięto 99578 KiB syntetycznych mediów debug, dwa podglądy, puste foldery i własny katalog tymczasowy Rust; MediaStore ma 0 testowych wpisów. Pod local/b6-enrichment/ tylko małe logi/JSON, bez mediów/EXE/worktree.
 
 ## Znane odstępstwa od planu (najwyżej 8)
 - D-220: enrichmentVersion = 1 obejmuje podstawowe metadane B6; hash percepcyjny, jasność i laplasjan z KL-INDEKS-5 powstają w wyodrębnionym H1, SHA-256 w H1/T3. Prezentacja podglądów/Szczegółów w C3/D3.

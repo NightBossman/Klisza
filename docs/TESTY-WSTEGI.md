@@ -10,7 +10,15 @@ Przy szczypaniu grupowanej wstęgi pozostaje ten sam element i pionowe miejsce d
 
 Szybkie przewijanie z dymkiem i znacznikami lat oraz stany puste należą do części 2/2. Wybór sortowania i płaska siatka dla kluczy innych niż data dołączą w C6. Kliknięcie nagłówka do zaznaczania grupy powstaje w C5. Wersja pozostaje 0.4.0, schemat Room 3 i protokół bez zmian.
 
-## Pokrycie
+## Wynik części 1/2 · 2026-10-18
+
+Przeszły 73 testy JVM (7 nowych) i pełne 140 testów telefonu (10 nowych). Po pełnym zestawie dodatkowo przeszło 10 testów C4 z zaostrzonym przypadkiem zmiany gęstości podczas nieobecności siatki. Buildy debug, podpisany release i oba warianty benchmark, lintDebug, verifyModuleBoundaries oraz repo-guard są poprawne. Kolejki miniatur są osobne dla gęstości i aktywności, więc sprzątanie poprzedniego odczytu nie czyści nowego; sześć podglądów testuje również powrót miniatur po przegrupowaniu. Sprawdzono wolne i szybkie przewijanie przez nagłówki o innej wysokości oraz powrót ładowania po zatrzymaniu. To testy zachowania; pełna ocena płynności pozostaje w C7.
+
+Obejrzano sześć podglądów obu motywów przy 4/8/12 i tekście 200%: pełne etykiety, nagłówki bez tła/linii, grupy od lewej i czytelne miniatury. APK release 2 796 925 B ma poprawny podpis i profil startowy, nie pakuje zasobów syntetycznych; został zainstalowany i uruchomiony na POCO. W piaskownicy konfiguracja podpisu nie była dostępna dla Gradle; pełny końcowy build wykonano z istniejącą konfiguracją właściciela poza piaskownicą.
+
+Usunięto debug/test z 99 578 KiB mediów syntetycznych, 3 084 KiB miniatur i 21 podglądami; także pięć pustych folderów testowych telefonu oraz sześć lokalnych PNG. MediaStore ma zero wpisów testowej aplikacji, na telefonie pozostaje release. Target 4 605 671 380 B jest poniżej 5 GB. local/c4-timeline/ zawiera tylko małe raporty i logi; bez worktree, kopii EXE i danych 1 GiB.
+
+## Pokrycie wymagań
 
 | Wymaganie | Automatyczny dowód / odbiór |
 |---|---|

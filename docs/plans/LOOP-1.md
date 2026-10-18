@@ -348,6 +348,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
     1. nagłówki dni i miesięcy według gęstości, polskie formy miesięcy z testem, grupa „Bez daty”.
     2. szybkie przewijanie z dymkiem i znacznikami lat, stany puste.
   - Gotowe, gdy test form miesięcy (KL-ZDJECIA-3) przechodzi.
+  Wynik (2026-10-18): Ukończono część 1/2: lokalne nagłówki dni 4 / miesięcy 8/12, polskie formy wszystkich 12 miesięcy i Bez daty, grupy od lewej oraz mapowanie widoczności/prefetch; szczypanie utrzymuje ID i pion, z jawnym odstępstwem poziomym D-235 wobec początku grupy z D-105. Przeszły 73 testy JVM, pełne 140 telefonu i dodatkowe 10 C4 po zaostrzeniu testu zmiany gęstości poza siatką, debug/release/oba benchmark, lint/granice oraz repo-guard; sześć podglądów obu motywów przy 200% obejrzano, podpisany release zainstalowano i dane testowe usunięto. D-234/D-235 i docs/TESTY-WSTEGI.md opisują pokrycie oraz odbiór; wersja pozostaje 0.4.0, cały C4 pozostaje otwarty do części 2/2.
 - **C5 · Znaczki i zaznaczanie** (KL-SIATKA-3, KL-SIATKA-5, KL-SIATKA-6, DS-EKRANY-3, DS-EKRANY-4).
 - **C6 · Sortowanie** (D-039, KL-ZDJECIA-6), z sortowaniem naturalnym i polską kolacją.
 - **C7 · Wydajność siatki** (KL-WYDAJNOSC-1 do KL-WYDAJNOSC-5): Baseline Profiles, moduł benchmarków, pomiary na urządzeniu referencyjnym.
