@@ -191,12 +191,12 @@ class PhotosTimelineScreenTest {
         render()
         compose.onNodeWithTag("photos_content").performScrollToIndex(timeline().gridIndex(800))
         val anchor = grid.layoutInfo.visibleItemsInfo.first { it.key is String }
-        compose.runOnIdle { density = GridDensity.COLS_12 }
-        compose.runOnIdle {
-            assertEquals(anchor.offset.y, grid.layoutInfo.visibleItemsInfo.single { it.key == anchor.key }.offset.y)
-            settings = true
-        }
+        compose.runOnIdle { settings = true }
         compose.onNodeWithText("Demo").assertIsDisplayed()
+        compose.runOnIdle { density = GridDensity.COLS_12 }
+        compose.runOnIdle { settings = false }
+        compose.runOnIdle { assertEquals(anchor.offset.y, grid.layoutInfo.visibleItemsInfo.single { it.key == anchor.key }.offset.y) }
+        compose.runOnIdle { settings = true }
         compose.runOnIdle { settings = false }
         compose.runOnIdle { assertEquals(anchor.offset.y, grid.layoutInfo.visibleItemsInfo.single { it.key == anchor.key }.offset.y) }
     }

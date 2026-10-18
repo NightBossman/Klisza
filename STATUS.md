@@ -20,9 +20,9 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - C4 · część 1/2: nagłówki dni i miesięcy według gęstości, polskie formy miesięcy i grupa „Bez daty”.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- Gotowe: grupy dni 4 / miesięcy 8/12, polskie etykiety, Bez daty, widoczność/prefetch i kotwica pionowa; model ma 7 testów JVM.
-- C4 ma 10 nowych testów telefonu; poprawiona izolacja kolejki miniatur przy zmianie gęstości. Pozostaje pełna regresja Androida, podglądy i zamknięcie części 1/2.
-- D-234/D-235 i docs/TESTY-WSTEGI.md: grupy zawsze od lewej; szczypanie zachowuje ID/pion, kolumna może się zmienić. Nie zaczynać części 2/2 przed zamknięciem 1/2.
+- Gotowe: grupy dni 4 / miesięcy 8/12, polskie etykiety, Bez daty, widoczność/prefetch i kotwica pionowa; 73 JVM, pełne 140 telefonu i dodatkowe 10 C4 po zaostrzeniu testu powrotu z Ustawień.
+- Sześć podglądów 200% obejrzano, lokalne PNG i pięć pustych folderów telefonu usunięto; MediaStore ma 0 wpisów testowych. Trwa pełny build Androida poza piaskownicą (w niej brak konfiguracji podpisu); potem instalacja release, odinstalowanie debug/test i zamknięcie 1/2.
+- D-234/D-235 i docs/TESTY-WSTEGI.md: grupy zawsze od lewej; szczypanie zachowuje ID/pion, kolumna może się zmienić. Część 2/2 jeszcze nierozpoczęta.
 
 ## Zadania właściciela (najwyżej 5)
 - C3: odbierz rozmyte podglądy i powrót miniatur po szybkim przewijaniu, wyprzedzenie w obu kierunkach, szczypanie 4/8/12 i zapis gęstości, powrót z Albumów/Ustawień oraz po zgaszeniu ekranu; oba motywy/tekst 200%/czytnik. Trzy listy: docs/TESTY-SIATKI.md. Release jest zainstalowany; bez ThumbHash pozostaje neutralne tło do wzbogacenia B6, a po szczypaniu pierwszy rząd może być niepełny (D-230). Nadal odbiór C1/C2; podgląd po dotknięciu w D1.
