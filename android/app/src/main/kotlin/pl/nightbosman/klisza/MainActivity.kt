@@ -70,7 +70,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
         )
         window.attributes = window.attributes.apply { preferredRefreshRate = 120f }
-        BenchmarkMediaSetup.prepare(this)
+        if (BenchmarkMediaSetup.prepare(this)) return
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 onboarding.state.map { it.access.canReadMedia || BenchmarkMediaSetup.isolated }

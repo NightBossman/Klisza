@@ -21,7 +21,8 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
 - C3 1/3 i 2/3 ukończone. Część 3/3: projekcja Room zawiera ThumbHash z porównaniem zawartości; zastępnik jest dekodowany poza UI i podmieniany na miniaturę.
-- Pozostało: wstępne ładowanie trzech rzędów, pomiar release na referencji i próg szybkiego przewijania, regresja Androida, odbiór i sprzątanie. Wersja 0.4.0.
+- fb501c8 zapisuje ThumbHash. Kolejka ma trzy rzędy i pierwszeństwo widocznych; release zmierzony: P95 79,213/74,556/101,190 ms → progi 6/6/4 rzędów/s (D-233). 19 testów telefonu, dodatkowe 11 z testem ruchu i 5 modelu OK. Build debug i testowego APK zakończony.
+- Pozostało: pełna regresja Androida, instalacja release, podglądy i sprzątanie. Raport pomiaru: local/c3-loading/calibration.json. Wersja 0.4.0.
 - Buildy lokalne wymagają cytowanego argumentu '-Pkotlin.compiler.execution.strategy=in-process'. Regresja według D-229 obejmuje Androida oraz repo-guard.
 ## Zadania właściciela (najwyżej 5)
 - C3: odbierz szczypanie 4/8/12, kafelek pod palcami, animację/haptykę, zapis gęstości w Wyglądzie po restarcie, powrót z Albumów/Ustawień i oba motywy/tekst 200%/czytnik (docs/TESTY-SIATKI.md, obie listy). Release jest zainstalowany; pierwszy wiersz po szczypaniu może być niepełny (D-230). Nadal odbiór nawigacji i Wyglądu według docs/TESTY-NAWIGACJI.md i docs/TESTY-SYSTEMU-PROJEKTOWEGO.md. Podgląd po dotknięciu dochodzi w D1.

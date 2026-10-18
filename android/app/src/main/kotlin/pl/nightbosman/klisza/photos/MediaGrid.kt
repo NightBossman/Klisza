@@ -76,6 +76,24 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
         GridDensity.COLS_12 -> R.string.grid_density_12
     })
     var visible by remember { mutableStateOf(emptySet<String>()) }
+    val motion = rememberGridMotion(grid, zoom.density, running && !zoom.pinching && zoom.pending == null && zoom.transition == null)
+    val scope = rememberCoroutineScope()
+    val load by rememberUpdatedState(loadThumbnail)
+    val thumbnails = remember { GridThumbnails(scope) { load(it) } }
+    val currentItems by rememberUpdatedState(items)
+    val currentMotion by rememberUpdatedState(motion)
+    LaunchedEffect(grid, running, zoom.density, zoom.leadingSlots) {
+        try {
+            if (running) snapshotFlow {
+                val indices = grid.layoutInfo.visibleItemsInfo.map { it.index - zoom.leadingSlots }
+                    .filter { it in currentItems.indices }
+                val ahead = gridPrefetch(indices, currentItems.size, zoom.density.columns, currentMotion.direction)
+                if (currentMotion.paused) emptyList<ThumbnailRequest>() to emptyList() else
+                    indices.map { currentItems[it].request(context, zoom.density) } to
+                    ahead.map { currentItems[it].request(context, zoom.density) }
+            }.distinctUntilChanged().collect { (foreground, ahead) -> thumbnails.update(foreground, ahead) }
+        } finally { thumbnails.close() }
+    }
     val reportVisible by rememberUpdatedState(onVisibleItems)
     LaunchedEffect(grid, running) {
         try {
@@ -104,10 +122,9 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
             items(items, key = { it.mediaId }, contentType = { "media" }) { item ->
                 val request = remember(item.mediaId, item.volumeName, item.mediaStoreId, item.path,
                     item.generationModified, item.modifiedAtMs, item.sizeBytes, item.mediaType, zoom.density) {
-                    ThumbnailRequest(BenchmarkMediaSetup.thumbnailUri(context, item).toString(), item.mediaId,
-                        item.generationModified, item.modifiedAtMs, item.sizeBytes, zoom.density, item.mediaType)
+                    item.request(context, zoom.density)
                 }
-                Tile(item, request, running && item.mediaId in visible, loadThumbnail, zoom.bitmaps)
+                Tile(item, request, running && item.mediaId in visible, thumbnails.bitmaps[request], motion.paused, zoom.bitmaps)
             }
         }
         GridZoomOverlay(zoom)
@@ -116,15 +133,12 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
 
 @Composable
 private fun Tile(item: GridMediaItem, request: ThumbnailRequest, visible: Boolean,
-    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, displayed: MutableMap<String, Bitmap>) {
+    loaded: Bitmap?, paused: Boolean, displayed: MutableMap<String, Bitmap>) {
     var bitmap by remember(request.copy(density = GridDensity.COLS_4)) { mutableStateOf<Bitmap?>(null) }
     val preview by produceState<Bitmap?>(null, item.thumbHash?.toList(), visible) {
         value = if (visible) ThumbHashPreview.load(item.thumbHash) else null
     }
-    val load by rememberUpdatedState(loadThumbnail)
-    LaunchedEffect(request, visible) {
-        if (visible) bitmap = load(request)
-    }
+    LaunchedEffect(request, loaded) { if (loaded != null) bitmap = loaded }
     DisposableEffect(item.mediaId, bitmap) {
         bitmap?.let { displayed[item.mediaId] = it }
         onDispose { if (displayed[item.mediaId] === bitmap) displayed.remove(item.mediaId) }
@@ -134,8 +148,13 @@ private fun Tile(item: GridMediaItem, request: ThumbnailRequest, visible: Boolea
     Box(Modifier.fillMaxWidth().aspectRatio(1f).testTag("tile_${item.mediaId}")
         .background(MaterialTheme.colorScheme.surfaceContainer)
         .semantics { contentDescription = description }) {
-        (bitmap ?: preview)?.let { Image(it.asImageBitmap(), null,
-            Modifier.fillMaxSize().testTag(if (bitmap == null) "thumbhash_${item.mediaId}" else "thumbnail_${item.mediaId}"),
+        val image = if (paused) preview else bitmap ?: preview
+        image?.let { Image(it.asImageBitmap(), null,
+            Modifier.fillMaxSize().testTag(if (image === preview) "thumbhash_${item.mediaId}" else "thumbnail_${item.mediaId}"),
             contentScale = ContentScale.Crop) }
     }
 }
+
+private fun GridMediaItem.request(context: android.content.Context, density: GridDensity) =
+    ThumbnailRequest(BenchmarkMediaSetup.thumbnailUri(context, this).toString(), mediaId,
+        generationModified, modifiedAtMs, sizeBytes, density, mediaType)

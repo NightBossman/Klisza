@@ -1,6 +1,9 @@
 package pl.nightbosman.klisza
 
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -12,6 +15,7 @@ import androidx.compose.ui.unit.Density
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -141,6 +145,24 @@ class MediaGridTest {
         ready.complete(android.graphics.Bitmap.createBitmap(4, 4, android.graphics.Bitmap.Config.ARGB_8888))
         compose.waitUntil(5000) { compose.onAllNodesWithTag("thumbnail_demo-1", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("thumbhash_demo-1", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test fun realGridMotionPausesDuringFastScrollAndResumesAfterStopping() {
+        val observed = java.util.concurrent.CopyOnWriteArrayList<GridMotion>()
+        var scroll: (() -> Unit)? = null
+        compose.runOnUiThread { compose.activity.setContent { KliszaTheme { Surface {
+            val grid = rememberLazyGridState()
+            val scope = rememberCoroutineScope()
+            val motion = rememberGridMotion(grid, GridDensity.COLS_4, true)
+            SideEffect { observed += motion; scroll = { scope.launch { grid.animateScrollBy(4000f, tween(800)) }; Unit } }
+            MediaGrid(rows, true, { null }, {}, grid = grid)
+        } } } }
+        compose.waitForIdle()
+        compose.runOnIdle { requireNotNull(scroll).invoke() }
+        compose.waitUntil(5000) { observed.any { it.paused && it.direction == 1 } }
+        compose.waitForIdle()
+        assertFalse(observed.last().paused)
+        assertEquals(1, observed.last().direction)
     }
 
     @Test fun bothThemesAndDoubleTextRenderRealSyntheticThumbnails() {

@@ -1,0 +1,68 @@
+package pl.nightbosman.klisza.photos
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.runtime.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.collectLatest
+import pl.nightbosman.klisza.core.model.*
+
+internal class GridThumbnails(private val scope: CoroutineScope,
+    private val load: suspend (ThumbnailRequest) -> Bitmap?) {
+    val bitmaps = mutableStateMapOf<ThumbnailRequest, Bitmap?>()
+    private val jobs = mutableMapOf<ThumbnailRequest, Job>()
+    private var prefetch: Job? = null
+
+    fun update(visible: List<ThumbnailRequest>, ahead: List<ThumbnailRequest>) {
+        prefetch?.cancel()
+        val retained = (visible + ahead).toSet()
+        jobs.keys.toList().forEach { request ->
+            if (request !in retained || request !in visible && jobs.getValue(request).isActive) {
+                jobs.remove(request)?.cancel()
+            }
+        }
+        bitmaps.keys.retainAll(retained)
+        val foreground = visible.map { start(it) }
+        prefetch = scope.launch {
+            foreground.joinAll()
+            ahead.forEach { request -> ensureActive(); start(request).join() }
+        }
+    }
+
+    fun close() {
+        prefetch?.cancel(); prefetch = null
+        jobs.values.forEach { it.cancel() }; jobs.clear(); bitmaps.clear()
+    }
+
+    private fun start(request: ThumbnailRequest): Job = jobs.getOrPut(request) {
+        scope.launch(start = CoroutineStart.LAZY) {
+            if (!bitmaps.containsKey(request)) {
+                val bitmap = load(request)
+                ensureActive()
+                bitmaps[request] = bitmap
+            }
+        }
+    }.also { it.start() }
+}
+
+@Composable
+internal fun rememberGridMotion(grid: LazyGridState, density: GridDensity, running: Boolean): GridMotion {
+    var motion by remember(density) { mutableStateOf(GridMotion()) }
+    LaunchedEffect(grid, density, running) {
+        if (!running) { motion = GridMotion(); return@LaunchedEffect }
+        val tracker = GridScroll(GridScroll.pauseRowsPerSecond(density))
+        snapshotFlow { grid.isScrollInProgress }.collectLatest { scrolling ->
+            fun position(): Double {
+                val layout = grid.layoutInfo
+                val edge = layout.visibleItemsInfo.firstOrNull()?.size?.height ?: 1
+                return (grid.firstVisibleItemIndex / density.columns).toDouble() +
+                    grid.firstVisibleItemScrollOffset.toDouble() / (edge + layout.mainAxisItemSpacing).coerceAtLeast(1)
+            }
+            motion = tracker.sample(position(), System.nanoTime(), false)
+            if (scrolling) while (currentCoroutineContext().isActive) {
+                withFrameNanos { motion = tracker.sample(position(), it, true) }
+            }
+        }
+    }
+    return motion
+}

@@ -22,10 +22,13 @@ object BenchmarkMediaSetup {
     private val mutableSource = MutableStateFlow<SyntheticMediaSource?>(null)
     val source = mutableSource.asStateFlow()
 
-    fun prepare(activity: MainActivity) {
+    fun prepare(activity: MainActivity): Boolean {
+        val calibration = activity.intent.getBooleanExtra("thumbnailCalibration", false)
         activity.lifecycleScope.launch {
             mutableSource.value = SyntheticMediaSource.create(activity.applicationContext)
+            if (calibration) ThumbnailCalibration.run(activity, requireNotNull(source.value))
             activity.reportFullyDrawn()
         }
+        return calibration
     }
 }

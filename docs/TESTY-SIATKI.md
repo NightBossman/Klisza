@@ -1,6 +1,6 @@
 # Testy siatki i miniatur
 
-Etap C3 · części 1/3 i 2/3. Dane testowe pochodzą wyłącznie z `tools/demo-media` i `SyntheticMediaSource`; testowe URI MediaStore są usuwane po sprawdzeniu. Nie oceniamy płynności buildu debug. Wersja pozostaje 0.4.0 do zamknięcia kategorii C.
+Etap C3 · części 1/3, 2/3 i 3/3. Dane testowe pochodzą wyłącznie z `tools/demo-media` i `SyntheticMediaSource`; testowe URI MediaStore są usuwane po sprawdzeniu. Nie oceniamy płynności buildu debug. Wersja pozostaje 0.4.0 do zamknięcia kategorii C.
 
 ## Wynik 2026-10-17 · część 1/3
 
@@ -27,7 +27,7 @@ Podpisany APK release 2 763 713 B zawiera profil startowy, nie zawiera zestawu s
 | KL-SIATKA-2, D-033 | `ThumbnailTest`: 270/135/90 px, odrębne klucze dla gęstości. `ThumbnailLoaderTest`: rzeczywiste obrazy i filmy przez prywatny plik oraz MediaStore, kwadrat i sprzętowy format dla każdej gęstości. |
 | KL-SIATKA-1–2 (4/8/12) | `MediaGridTest`: zmiana liczby kolumn i rozmiaru żądania razem, kwadraty i odstępy przy każdej gęstości; prawdziwe miniatury 4/8/12 w jasnym/ciemnym motywie przy tekście 200%, sześć podglądów syntetycznych. |
 | KL-SIATKA-4, D-033 | `ThumbnailLoaderTest`: RAM → dysk → źródło, zmieniona generacja, restart, LRU według dostępu i twardy limit, uszkodzony cache, niedostępny dysk, anulowanie blokującego dostawcy, brak publikacji po anulowaniu, najwyżej 4 odczyty, ponowienie błędu i bitmapa nadal używana po wyrzuceniu z RAM. `ThumbnailTest`: budżet RAM i wszystkie pola wersji. |
-| KL-SIATKA-4 (pozostała część) | ThumbHash, wstępne ładowanie i zmierzony próg szybkiego przewijania należą do części 3/3. |
+| KL-SIATKA-4 (część 3/3), D-033 | PhotosIndexTest: hash w projekcji i porównanie bajtów; MediaGridTest: ThumbHash → miniatura, uszkodzony hash i rzeczywisty pomiar ruchu Compose. GridThumbnailsTest: pierwszeństwo widocznych, pojedynczy prefetch, promocja bez dublowania, anulowanie przy zmianie kierunku/wersji/gęstości i wstrzymaniu. GridScrollTest: kierunki, progi i histereza, trzy rzędy i końce listy. Sonda release i tabela poniżej uzasadniają próg. |
 | D-033 (indeks i widoczność) | `PhotosIndexTest`: zapisany indeks bez synchronizacji, deterministyczna kolejność i Bez daty, wykluczenia ukrytych/Prywatnych/Kosza/brakujących/odłączonych, reaktywne zmiany dat i obecności w ViewModelu. `MediaGridTest`: anulowanie po scrollu i zmianie zakładki, brak odczytu kafelków samego prefetch Compose. |
 | DS-KIERUNEK-1–5, DS-KOLOR-1, DS-TYPO-1–4, DS-KSZTALT-1, DS-ODSTEP-1–3, DS-IKONY-1–3, DS-RUCH-1–3, DS-JEZYK-1–6, DS-DOSTEP-1–4 | Wspólne tokeny i komponenty C1/C2; opis każdego kafelka, neutralny zastępnik, kwadratowe rogi i odstęp 2 dp. Poniższy odbiór obejmuje oba motywy i tekst 200%; znaczki/zaznaczanie dochodzą w C5. |
 
@@ -41,7 +41,7 @@ Podpisany APK release 2 763 713 B zawiera profil startowy, nie zawiera zestawu s
 
 ## Granice
 
-Podgląd po dotknięciu kafelka powstaje w D1, nagłówki i szybkie przewijanie w C4, a znaczki i zaznaczanie w C5. Do części 3/3 oczekiwanie na miniaturę pokazuje neutralną powierzchnię z własnej palety; nie ma wskaźników animowanych dla każdego kafelka. Schemat Room i protokół pozostają bez zmian. Cache prywatnych i Kosza nie jest używany przez siatkę Zdjęć; przyszłe ekrany tych zbiorów dodadzą własne reguły dostępu.
+Podgląd po dotknięciu kafelka powstaje w D1, nagłówki i szybkie przewijanie w C4, a znaczki i zaznaczanie w C5. Oczekiwanie na miniaturę i szybkie przewijanie pokazują ThumbHash; bez prawidłowego hasha pozostaje neutralna powierzchnia z własnej palety. Nie ma wskaźników animowanych dla każdego kafelka. Schemat Room i protokół pozostają bez zmian. Cache prywatnych i Kosza nie jest używany przez siatkę Zdjęć; przyszłe ekrany tych zbiorów dodadzą własne reguły dostępu.
 
 ## Odbiór właściciela po części 2/3
 
@@ -52,3 +52,24 @@ Podgląd po dotknięciu kafelka powstaje w D1, nagłówki i szybkie przewijanie 
 - [ ] Przy wyłączonych animacjach zmiana jest natychmiastowa. W obu motywach i przy tekście 200% wybór w Ustawieniach jest czytelny; czytnik ma dostęp do trzech opcji i aktualnego opisu gęstości siatki.
 
 W części 2/3 wspólny komponent obsługuje jedyną gotową siatkę elementów (Zdjęcia). Siatki albumów, kolekcji, Kosza i Prywatnych dołączą w swoich etapach do tego samego ustawienia; okładki albumów mają osobną liczbę kolumn z KL-USTAWIENIA-1. D-230/D-231 opisują geometrię i animację bez dodatkowego I/O.
+
+## Pomiar progu · część 3/3 · 2026-10-18
+
+Telefon referencyjny POCO X3 Pro, Android 13 / MIUI 14, wariant benchmarkRelease z R8 i osobnym pakietem. Sonda `ThumbnailCalibration` jest kompilowana wyłącznie w źródłach synthetic i uruchamiana argumentem intencji `thumbnailCalibration=true`. Zwykły APK nie zawiera sondy ani wejścia do niej. Pomiar jest powtarzalny przez zbudowanie/instalację tego wariantu i start MainActivity z tym argumentem; raport trafia do własnego katalogu zewnętrznego aplikacji jako thumbnail-calibration.json.
+
+Najpierw powstaje źródło 10 000 elementów. Sonda mierzy po 24 kolejne rzędy dla każdej gęstości, od rekordu 1000, na osobnych plikach syntetycznych z około 10% filmów. Każdy wariant ma pusty RAM i osobny pusty cache dyskowy. Cztery odczyty używają produkcyjnego ThumbnailLoader; mierzony jest cały czas rzędu: źródło, kompresja WebP, zapis cache i sprzętowe dekodowanie. W czasie pomiaru nie uruchamiano buildów ani testów. Sonda usuwa swój cache po zakończeniu. P95 to 23. wartość z 24 posortowanych czasów (nearest rank).
+
+| Kolumny | P95 rzędu | Średnia przepustowość | Próg pauzy |
+|---|---|---|---|
+| 4 | 79,213 ms | 24,161 rzędu/s | 6 rzędów/s |
+| 8 | 74,556 ms | 17,214 rzędu/s | 6 rzędów/s |
+| 12 | 101,190 ms | 14,732 rzędu/s | 4 rzędy/s |
+
+Dobór `floor(500 / P95_ms)` pozostawia co najmniej połowę przepustowości obliczonej z P95 jako zapas. Jest to pomiar ścieżki miniatur na kontrolowanych plikach, bez twierdzenia o szybkości wszystkich rzeczywistych plików/dostawców MediaStore. Nie jest to zaliczenie celu klatek 120 Hz; pełne Macrobenchmark/JankStats należą do C7. D-232/D-233 opisują cache, kolejkę i histerezę.
+
+## Odbiór właściciela po części 3/3
+
+- [ ] Przy wolnym przewijaniu w obu kierunkach miniatury pojawiają się z wyprzedzeniem; po odwróceniu ruchu ładowanie podąża za nim.
+- [ ] Przy szybkim szarpnięciu widać rozmyte podglądy, a po zatrzymaniu wracają miniatury. Element bez ThumbHash może mieć neutralne tło do ukończenia wzbogacania B6.
+- [ ] Po szczypaniu 4/8/12, przejściu do Albumów/Ustawień, zgaszeniu ekranu i powrocie miniatury ponownie się wczytują.
+- [ ] W obu motywach i przy tekście 200% podgląd nie zmienia kwadratowego kształtu, odstępów ani opisu kafelka dla czytnika.

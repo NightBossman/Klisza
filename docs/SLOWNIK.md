@@ -50,6 +50,8 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Źródło | `sourceApp` | Aplikacja, która utworzyła plik, albo była na ekranie podczas zrzutu. |
 | Miniatura | `Thumbnail` | Pomniejszony obraz elementu w siatce. |
 | Żądanie miniatury | `ThumbnailRequest`, `ThumbnailLoader` | Wersjonowany odczyt obrazu kafelka, z pamięcią RAM i dyskową `ThumbnailDiskCache`. (C3) |
+| Ruch siatki | `GridMotion`, `GridScroll` | Kierunek i wstrzymanie ładowania według zmierzonej szybkości przewijania. (C3) |
+| Kolejka miniatur | `GridThumbnails` | Widoczne miniatury przed trzema rzędami w kierunku ruchu; anulowanie po wyjściu i zmianie kierunku. (C3) |
 | ThumbHash | `thumbHash` | Około 25-bajtowy rozmyty podgląd, wyświetlany przed załadowaniem miniatury. |
 | Odczyt zawartości elementu | `MediaContentReader`, `FormatDetector` | Sygnatura, wymiary, orientacja i ThumbHash przygotowywane dla jednego elementu. (B6) |
 | Wymiary po obrocie | `MediaDimensions.displayWidth`, `MediaDimensions.displayHeight` | Wymiary do wyświetlenia; surowe width/height i pixelArea zachowują wartości przed obrotem. (B6) |
