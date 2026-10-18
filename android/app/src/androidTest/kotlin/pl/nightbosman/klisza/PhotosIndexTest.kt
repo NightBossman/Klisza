@@ -46,6 +46,17 @@ class PhotosIndexTest {
         assertEquals(listOf("a"), db.media().observePhotos().first().map { it.mediaId })
     }
 
+    @Test fun projectionKeepsThumbHashByContentAndUpdatesAfterEnrichment() = runBlocking {
+        val hash = ThumbHashCodec.encode(1, 1, byteArrayOf(30, 60, 90, -1))
+        db.media().putItems(listOf(item("a").copy(thumbHash = hash)))
+        val first = db.media().observePhotos().first().single()
+        assertArrayEquals(hash, first.thumbHash)
+        assertEquals(first, db.media().observePhotos().first().single())
+        assertEquals(first.hashCode(), first.copy(thumbHash = hash.copyOf()).hashCode())
+        db.media().putItems(listOf(item("a").copy(thumbHash = null)))
+        assertNotEquals(first, db.media().observePhotos().first().single())
+    }
+
     @Test fun viewModelFollowsInsertMissingAndDateChangesWithoutRestartingSync() = runBlocking {
         lateinit var model: PhotosViewModel
         val store = ViewModelStore()

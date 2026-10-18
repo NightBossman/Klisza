@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.4.0 · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: C3 · część 2/3 — ukończona
+Bieżący etap: C3 · część 3/3 — w toku
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,11 +20,9 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - C3 · część 3/3: ThumbHash jako zastępnik, wstępne ładowanie w kierunku przewijania i wstrzymanie przy szybkim przewijaniu z progiem z pomiaru.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- C3 1/3 i 2/3 ukończone; 9b16d9e dodaje wspólne ustawienie, 49d318d gest/animację. Kolejna sesja realizuje wyłącznie 3/3; wersja 0.4.0 do zamknięcia C.
-- GridZoomState zachowuje ID/udział pionowy kafelka i leadingSlots; czeka na nowy maxSpan przed scrollToItem. D-230/D-231 i docs/TESTY-SIATKI.md opisują granice oraz pokrycie.
-- ThumbHash/prefetch/próg szybkości pozostają do wykonania; projekcja GridMediaItem nie zawiera jeszcze ThumbHash. Lokalne buildy: '-Pkotlin.compiler.execution.strategy=in-process'. Wyniki i małe logi: local/c3-density/.
-- D-229: pełna regresja dotyczy zmienianej platformy; nie uruchamiaj ponownie Rust przy samej siatce Androida.
-
+- C3 1/3 i 2/3 ukończone. Część 3/3: projekcja Room zawiera ThumbHash z porównaniem zawartości; zastępnik jest dekodowany poza UI i podmieniany na miniaturę.
+- Pozostało: wstępne ładowanie trzech rzędów, pomiar release na referencji i próg szybkiego przewijania, regresja Androida, odbiór i sprzątanie. Wersja 0.4.0.
+- Buildy lokalne wymagają cytowanego argumentu '-Pkotlin.compiler.execution.strategy=in-process'. Regresja według D-229 obejmuje Androida oraz repo-guard.
 ## Zadania właściciela (najwyżej 5)
 - C3: odbierz szczypanie 4/8/12, kafelek pod palcami, animację/haptykę, zapis gęstości w Wyglądzie po restarcie, powrót z Albumów/Ustawień i oba motywy/tekst 200%/czytnik (docs/TESTY-SIATKI.md, obie listy). Release jest zainstalowany; pierwszy wiersz po szczypaniu może być niepełny (D-230). Nadal odbiór nawigacji i Wyglądu według docs/TESTY-NAWIGACJI.md i docs/TESTY-SYSTEMU-PROJEKTOWEGO.md. Podgląd po dotknięciu dochodzi w D1.
 - Lista B (0.4.0): pierwszy start prowadzi przez uprawnienia i przyciski MIUI otwierają właściwe ekrany; „Które foldery są twoje?” pokazuje albumy z Galerii MIUI; „Gotowe” podaje zbliżoną liczbę elementów. Pełna lista: docs/plans/LOOP-1.md. B6: opcjonalnie podaj samą prawdziwą nazwę pliku Screenrecorder; docs/TESTY-DAT.md. Przy odbiorze C3/D3 obejrzyj metadane po zamknięciu/powrocie aplikacji i przerwie MIUI lub zmianie zasilania; docs/TESTY-WZBOGACANIA.md.

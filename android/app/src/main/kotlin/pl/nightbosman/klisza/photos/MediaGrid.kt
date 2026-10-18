@@ -32,6 +32,7 @@ import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.model.*
+import pl.nightbosman.klisza.core.media.ThumbHashPreview
 
 @Composable
 fun PhotosTab(state: PhotosState = PhotosState(loading = false), active: Boolean = true,
@@ -117,6 +118,9 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
 private fun Tile(item: GridMediaItem, request: ThumbnailRequest, visible: Boolean,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, displayed: MutableMap<String, Bitmap>) {
     var bitmap by remember(request.copy(density = GridDensity.COLS_4)) { mutableStateOf<Bitmap?>(null) }
+    val preview by produceState<Bitmap?>(null, item.thumbHash?.toList(), visible) {
+        value = if (visible) ThumbHashPreview.load(item.thumbHash) else null
+    }
     val load by rememberUpdatedState(loadThumbnail)
     LaunchedEffect(request, visible) {
         if (visible) bitmap = load(request)
@@ -130,6 +134,8 @@ private fun Tile(item: GridMediaItem, request: ThumbnailRequest, visible: Boolea
     Box(Modifier.fillMaxWidth().aspectRatio(1f).testTag("tile_${item.mediaId}")
         .background(MaterialTheme.colorScheme.surfaceContainer)
         .semantics { contentDescription = description }) {
-        bitmap?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        (bitmap ?: preview)?.let { Image(it.asImageBitmap(), null,
+            Modifier.fillMaxSize().testTag(if (bitmap == null) "thumbhash_${item.mediaId}" else "thumbnail_${item.mediaId}"),
+            contentScale = ContentScale.Crop) }
     }
 }

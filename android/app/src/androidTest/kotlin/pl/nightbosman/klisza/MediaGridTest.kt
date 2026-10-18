@@ -129,6 +129,20 @@ class MediaGridTest {
         compose.onNodeWithTag("tile_demo-2").assertIsDisplayed()
     }
 
+    @Test fun thumbHashAppearsBeforeThumbnailAndMalformedHashKeepsNeutralSurface() {
+        val hash = ThumbHashCodec.encode(1, 1, byteArrayOf(30, 60, 90, -1))
+        val ready = kotlinx.coroutines.CompletableDeferred<android.graphics.Bitmap?>()
+        val items = listOf(rows[0].copy(thumbHash = hash), rows[1].copy(thumbHash = byteArrayOf(1)))
+        compose.runOnUiThread { compose.activity.setContent { KliszaTheme { Surface {
+            MediaGrid(items, true, { ready.await() }, {})
+        } } } }
+        compose.waitUntil(5000) { compose.onAllNodesWithTag("thumbhash_demo-1", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("thumbhash_demo-2", useUnmergedTree = true).assertDoesNotExist()
+        ready.complete(android.graphics.Bitmap.createBitmap(4, 4, android.graphics.Bitmap.Config.ARGB_8888))
+        compose.waitUntil(5000) { compose.onAllNodesWithTag("thumbnail_demo-1", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("thumbhash_demo-1", useUnmergedTree = true).assertDoesNotExist()
+    }
+
     @Test fun bothThemesAndDoubleTextRenderRealSyntheticThumbnails() {
         val source = kotlinx.coroutines.runBlocking { SyntheticMediaSource.create(compose.activity) }
         val loader = ThumbnailLoader(compose.activity)
