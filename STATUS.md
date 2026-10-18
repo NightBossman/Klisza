@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.4.0 · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: C3 · część 3/3 — ukończona
+Bieżący etap: C4 · część 1/2 — w toku
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,7 +20,8 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - C4 · część 1/2: nagłówki dni i miesięcy według gęstości, polskie formy miesięcy i grupa „Bez daty”.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- Model grup dni/miesięcy, mapowanie indeksów siatki i trzy rzędy wyprzedzenia gotowe; test wszystkich 12 form miesięcy.
+- Pozostaje podłączenie nagłówków, szczypania i widoczności, testy telefonu, pełna regresja Androida oraz odbiór wizualny.
 
 ## Zadania właściciela (najwyżej 5)
 - C3: odbierz rozmyte podglądy i powrót miniatur po szybkim przewijaniu, wyprzedzenie w obu kierunkach, szczypanie 4/8/12 i zapis gęstości, powrót z Albumów/Ustawień oraz po zgaszeniu ekranu; oba motywy/tekst 200%/czytnik. Trzy listy: docs/TESTY-SIATKI.md. Release jest zainstalowany; bez ThumbHash pozostaje neutralne tło do wzbogacenia B6, a po szczypaniu pierwszy rząd może być niepełny (D-230). Nadal odbiór C1/C2; podgląd po dotknięciu w D1.

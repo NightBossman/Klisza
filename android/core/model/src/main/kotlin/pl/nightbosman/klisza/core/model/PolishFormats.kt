@@ -29,4 +29,7 @@ object PolishFormats {
         .replace(units, "\u00a0")
 
     fun date(pattern: String): DateTimeFormatter = DateTimeFormatter.ofPattern(pattern, locale)
+
+    fun dateTitle(pattern: String, value: java.time.LocalDate): String =
+        date(pattern).format(value).replaceFirstChar { it.titlecase(locale) }
 }
