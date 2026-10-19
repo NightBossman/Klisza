@@ -7,9 +7,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import pl.nightbosman.klisza.INDEX_UPDATE_PERIOD_MS
 import pl.nightbosman.klisza.core.data.AlbumRepository
 import pl.nightbosman.klisza.core.data.ClaimFolder
 import pl.nightbosman.klisza.core.model.FolderClass
+import pl.nightbosman.klisza.throttleLatest
 
 data class ClaimFoldersState(
     val folders: List<ClaimFolder> = emptyList(),
@@ -32,7 +34,7 @@ class ClaimFoldersViewModel(private val repository: AlbumRepository,
         observation?.cancel()
         mutableState.update { it.copy(loading = true, failed = false) }
         observation = viewModelScope.launch {
-            repository.folders.catch { error ->
+            repository.folders.throttleLatest(INDEX_UPDATE_PERIOD_MS).catch { error ->
                 if (error is CancellationException) throw error
                 mutableState.update { it.copy(loading = false, failed = true) }
             }.collect { folders ->

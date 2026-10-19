@@ -20,9 +20,9 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - C4: zlokalizować pozostały koszt klatek na obecnym D-242 i dopracować płynność uchwytu; C5 po zamknięciu poprawki.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- D-240–242 wdrożone i zweryfikowane: 78 JVM, 153 telefonu, wszystkie buildy/lint/granice i guard; osiem podglądów 200% obejrzano, poprawiony podpisany release 0.4.0 zainstalowano. Długi dotyk, aktualizacje indeksu/ThumbHash, odwrócenie kierunku i literalne nazwy plików przechodzą.
-- D-241: pełne serie Macrobenchmark bazy a5c33f1, D-240 i D-242 po 3 przebiegi/scenariusz zapisane w local/c4-fast-scroll/refinement-*.json; agregacja summarize-refinement.ps1, tabela docs/TESTY-WSTEGI.md. Baza → D-242 P95 CPU ruch 22,532 → 14,880 ms, uchwyt 41,294 → 35,850 ms; CPU >8,3 ms nadal 43,407%/82,659%. Nie zaliczać D-034 ani C4.
-- Następny krok: profil bieżącego D-242 i sprawdzenie kosztu kompozycji nowych kafelków oraz wymiany projekcji Room, bez powtarzania bazy. Wszystkie pakiety/dane testowe, PNG i surowe trace usunięte; tylko małe raporty/logi/skrypty. USB samo zmieniało enumerację, przyczyna nieustalona; ostatnia pełna regresja i końcowy pomiar przeszły bez przerw.
+- D-243/D-244 w kodzie: kafelek jako jeden węzeł ze stanem obrazu per kafelek, pule ponownego użycia, opis bez String.format; obserwacje Room najwyżej 2/s, PhotosState porównuje listę tożsamością. 42 testy siatki na telefonie i 2 nowe JVM OK.
+- Macrobenchmark HEAD → nowa: zwykłe P95 CPU 13,38 → 7,27 ms, spóźnione 3,45% → 0,23%; uchwyt P95 31,55 → 16,85 ms, spóźnione 80,04% → 9,36%. Raporty w local/c4-close/macro-*.json.
+- Zostało: pełne testy/buildy/lint/guard, dokumenty (D-243–245, TESTY-WSTEGI, plan, STATUS), release na telefon, sprzątanie, push. D-034 przechodzi do C7.
 
 ## Zadania właściciela (najwyżej 5)
 - C4/C3: odbierz nowy wygląd uchwytu, dostępność, dymki/lata/Bez daty, dostęp, indeksowanie, nagłówki/szczypanie (D-235), powroty i lokalną datę; docs/TESTY-WSTEGI.md i TESTY-SIATKI.md, także C1/C2. Dopracowanie płynności pozostaje zadaniem agenta; C4 otwarty. Podgląd po dotknięciu w D1.
