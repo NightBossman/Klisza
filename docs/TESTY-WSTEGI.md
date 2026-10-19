@@ -56,18 +56,22 @@ Rozszerzona regresja uchwytu sprawdza przytrzymanie przez ponad 2 s, odwrócenie
 
 Macrobenchmark resetuje kompilację, a na referencyjnym Androidzie 13 również stan aplikacji. Setup przechodzi pierwszy start wyłącznie pakietu .benchmark, przed pomiarem, po przyznaniu mu dostępu do zdjęć/filmów. Pola MIUI dotyczą tylko testowego DataStore; nie zmieniają systemowych ustawień. Wersje przed/po używają CompilationMode.Full i po trzy powtórzenia dwóch scenariuszy: dwa ciągłe gesty uchwytu po 3,5 s z asercjami obu końców oraz trzy zwykłe przesunięcia po 1,6 s. CPU i frameOverrun są odrębnymi wynikami. Udział próbek CPU >8,3 ms nie dowodzi dotrzymania budżetu GPU; pełna bramka C7 pozostaje odrębna.
 
-| Metryka Macrobenchmark | Baza D-239 | Po D-240 |
-|---|---:|---:|
-| Zwykłe przewijanie: P95 CPU | 22,532 ms | 24,677 ms |
-| Zwykłe przewijanie: CPU >8,3 ms | 31,272% | 34,379% |
-| Zwykłe przewijanie: przekroczony termin | 18,320% | 18,319% |
-| Uchwyt: P95 CPU | 41,294 ms | 44,975 ms |
-| Uchwyt: CPU >8,3 ms | 93,067% | 82,071% |
-| Uchwyt: przekroczony termin | 90,599% | 81,849% |
+| Metryka Macrobenchmark | Baza D-239 | Po D-240 | Po D-242 |
+|---|---:|---:|---:|
+| Zwykłe przewijanie: P95 CPU | 22,532 ms | 24,677 ms | 14,880 ms |
+| Zwykłe przewijanie: CPU >8,3 ms | 31,272% | 34,379% | 43,407% |
+| Zwykłe przewijanie: przekroczony termin | 18,320% | 18,319% | 6,884% |
+| Uchwyt: P95 CPU | 41,294 ms | 44,975 ms | 35,850 ms |
+| Uchwyt: CPU >8,3 ms | 93,067% | 82,071% | 82,659% |
+| Uchwyt: przekroczony termin | 90,599% | 81,849% | 86,609% |
 
-Baza a5c33f1 ma 857/851 klatek (zwykłe/uchwyt), D-240 ma 797/898; po trzy pełne powtórzenia, thermalThrottleSleepSeconds = 0. Nie są to te same metryki co poprzedni gfxinfo i nie przeliczamy ich na FPS. USB przerwało pierwszą serię uchwytu po dwóch śladach; do tabeli trafiły wyłącznie trzy ukończone przebiegi osobno uruchomionego heldFastScroll. Raporty JSON oraz skrypt agregujący są w local/c4-fast-scroll/refinement-*.json i summarize-refinement.ps1. Wynik nie zalicza D-034.
+Baza a5c33f1 ma 857/851 klatek (zwykłe/uchwyt), D-240 ma 797/898, D-242 ma 857/1038; po trzy pełne powtórzenia, thermalThrottleSleepSeconds = 0. Nie są to te same metryki co poprzedni gfxinfo i nie przeliczamy ich na FPS. USB przerwało pierwszą serię uchwytu po dwóch śladach; do tabeli trafiły wyłącznie trzy ukończone przebiegi osobno uruchomionego heldFastScroll. Raporty JSON oraz skrypt agregujący są w local/c4-fast-scroll/refinement-*.json i summarize-refinement.ps1. Wynik nie zalicza D-034: mniejsze P95 nie wystarcza, a udział CPU >8,3 ms przy zwykłym ruchu wzrósł. C4 pozostaje otwarty.
 
 Po D-240 próbka głównego wątku wykazała około 0,847 s w korekcie tekstu i 0,435 s w grupowaniu dat, przy 6,449 s pracy. D-242 używa polskich zasobów kafelka bez zmiany nazw plików, pamięta geometrię według dat oraz pozycje według ID, a porównanie projekcji Room wykonuje poza głównym wątkiem. Regresja sprawdza dosłowne spacje i interpunkcję nazw. Profil z próbkowaniem jest wyłącznie diagnozą kosztu, bez zaliczenia wydajności.
+
+Po D-242 przeszły pełne 153 testy telefonu (jeden nowy) i 78 JVM, buildy debug/podpisany release/benchmarkRelease/nonMinifiedRelease, lintDebug i verifyModuleBoundaries. Oba scenariusze Macrobenchmark przeszły po trzy powtórzenia, wraz z asercjami końców uchwytu. Podpisany release 0.4.0 (2 830 113 B), z profilem startowym i bez danych syntetycznych, został zainstalowany i uruchomiony na POCO. Osiem podglądów D-240 obu motywów przy 200% obejrzano; D-242 nie zmienia ich warstwy wizualnej.
+
+Usunięto debug/test/benchmark/benchmark.tests wraz z prywatnymi mediami; debug zawierał 99 578 KiB mediów, 8 693 KiB cache i 35 PNG. Usunięto 106 870 KiB katalogu pomiarowego telefonu, osiem lokalnych PNG, surowy profil i cztery puste foldery testowe. MediaStore ma zero wpisów aplikacji testowej, a na telefonie pozostaje tylko zwykły release. Target 4 605 671 380 B jest poniżej 5 GB; pod local/c4-fast-scroll/ pozostały tylko małe raporty, logi i skrypty. Bez worktree, danych 1 GiB i kopii EXE. Ponowną enumerację USB odnotował Windows, ale przyczyna nie została ustalona; połączenie wróciło bez obsługi telefonu przez właściciela.
 
 ## Pokrycie wymagań
 
@@ -87,6 +91,8 @@ Po D-240 próbka głównego wątku wykazała około 0,847 s w korekcie tekstu i 
 ## Polecenia
 
 Z katalogu android: `./gradlew -q --console=plain :core:model:test :app:assembleDebug :app:assembleDebugAndroidTest`. Testy modułu na telefonie z katalogu głównego: `./tools/test-android-device.ps1 -TestClass pl.nightbosman.klisza.PhotosTimelineScreenTest,pl.nightbosman.klisza.PhotosFastScrollTest,pl.nightbosman.klisza.PhotosEmptyStateTest,pl.nightbosman.klisza.MediaGridTest,pl.nightbosman.klisza.GridPinchTest -TimeoutSeconds 300`. Pełny zestaw części obejmuje Androida i repo-guard według D-229.
+
+Pomiar D-241 z katalogu android: `./gradlew -q --console=plain :benchmark:connectedBenchmarkReleaseAndroidTest '-Pandroid.testInstrumentationRunnerArguments.class=pl.nightbosman.klisza.benchmark.PhotosScrollBenchmark'`. Porównanie dwóch gotowych APK używa tej samej instrumentacji przez `am instrument`, z class równym PhotosScrollBenchmark i targetAppId równym pl.nightbosman.klisza.benchmark; plik JSON każdej serii zachowujemy przed instalacją następnego APK. Po przerwaniu USB nie zaliczamy niepełnej serii; ukończony raport jest odzyskiwany z katalogu additionalTestOutputDir.
 
 Przy niedostępnym katalogu demona Kotlin lokalny build przyjmuje `-Pkotlin.compiler.execution.strategy=in-process`. Nie zmienia to plików projektu ani wydawanego wariantu. Raporty/logi lokalne są w ignorowanym local/c4-timeline/. Logi części 2/2 są w local/c4-fast-scroll/. Podglądy syntetyczne po obejrzeniu i pakiety testowe po regresji są usuwane w tej samej sesji.
 
