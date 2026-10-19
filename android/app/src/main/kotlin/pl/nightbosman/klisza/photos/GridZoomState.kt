@@ -37,7 +37,6 @@ internal class GridZoomState(initial: GridDensity, slots: Int = 0) {
     var transition by mutableStateOf<GridZoomChange?>(null)
     val spatial = Animatable(1f)
     val effects = Animatable(1f)
-    val bitmaps = mutableMapOf<String, Bitmap>()
     var request: (Float, Offset) -> Boolean = { _, _ -> false }
     var setPinching: (Boolean) -> Unit = {}
 
@@ -54,7 +53,7 @@ internal data class GridZoomTile(val offset: IntOffset, val size: IntSize, val b
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun rememberGridZoom(grid: LazyGridState, items: List<GridMediaItem>, density: GridDensity,
-    running: Boolean, enabled: Boolean, dateHeaders: Boolean, zone: ZoneId,
+    running: Boolean, enabled: Boolean, dateHeaders: Boolean, zone: ZoneId, thumbnail: (String) -> Bitmap?,
     onDensityChange: (GridDensity) -> Unit): GridZoomState {
     val zoom = rememberSaveable(saver = GridZoomState.Saver) { GridZoomState(density) }
     val scope = rememberCoroutineScope()
@@ -78,7 +77,7 @@ internal fun rememberGridZoom(grid: LazyGridState, items: List<GridMediaItem>, d
             } ?: return@request false
             zoom.pending = GridZoomChange(target, anchor.key as String, point,
                 ((point.y - anchor.offset.y) / anchor.size.height).coerceIn(0f, 1f), anchor.size.width,
-                tiles.map { GridZoomTile(it.offset, it.size, zoom.bitmaps[it.key]) })
+                tiles.map { GridZoomTile(it.offset, it.size, thumbnail(it.key as String)) })
             onDensityChange(target)
             true
         }
@@ -89,7 +88,7 @@ internal fun rememberGridZoom(grid: LazyGridState, items: List<GridMediaItem>, d
         val tiles = grid.layoutInfo.visibleItemsInfo.filter { it.key is String }
         val change = gesture ?: tiles.firstOrNull()?.let { anchor ->
             GridZoomChange(density, anchor.key as String, Offset(anchor.offset.x.toFloat(), anchor.offset.y.toFloat()),
-                0f, anchor.size.width, tiles.map { GridZoomTile(it.offset, it.size, zoom.bitmaps[it.key]) })
+                0f, anchor.size.width, tiles.map { GridZoomTile(it.offset, it.size, thumbnail(it.key as String)) })
         }
         val index = change?.let { value -> items.indexOfFirst { it.mediaId == value.anchor } } ?: -1
         if (change != null && index >= 0 && grid.layoutInfo.viewportSize.width > gap * (density.columns - 1)) {

@@ -1,8 +1,6 @@
 package pl.nightbosman.klisza.photos
 
 import android.graphics.Bitmap
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.material3.MaterialTheme
@@ -12,14 +10,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource as rawStringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
@@ -28,6 +23,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import java.time.LocalDate
 import java.time.ZoneId
 import pl.nightbosman.klisza.BenchmarkMediaSetup
@@ -36,7 +32,6 @@ import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.designsystem.icons.*
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.model.*
-import pl.nightbosman.klisza.core.media.ThumbHashPreview
 
 @Composable
 fun PhotosTab(state: PhotosState = PhotosState(loading = false), active: Boolean = true,
@@ -79,11 +74,15 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
     densityEnabled: Boolean = true, onDensityChange: ((GridDensity) -> Unit)? = null, dateHeaders: Boolean = false,
     today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()) {
     val context = LocalContext.current
+    val resources = LocalResources.current
+    val labels = remember(resources) { TileLabels(resources) }
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val running = active && lifecycle.isAtLeast(Lifecycle.State.RESUMED)
     var fastScrolling by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val images = remember(scope) { TileImages(scope) }
     val zoom = rememberGridZoom(grid, items, density, running, densityEnabled && onDensityChange != null && !fastScrolling,
-        dateHeaders, zone) { onDensityChange?.invoke(it) }
+        dateHeaders, zone, images::thumbnail) { onDensityChange?.invoke(it) }
     val dates = remember(items) { items.map { it.takenAt } }
     val ids = remember(items) { items.map { it.mediaId } }
     val timeline = remember(dates, zoom.density, dateHeaders, zone) {
@@ -98,11 +97,14 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
         GridDensity.COLS_8 -> R.string.grid_density_8
         GridDensity.COLS_12 -> R.string.grid_density_12
     })
-    var visible by remember { mutableStateOf(emptySet<String>()) }
+    val tileBackground = MaterialTheme.colorScheme.surfaceContainer
+    // LazyLayout keeps seven deactivated items per content type, while a handle jump replaces the viewport.
+    val reusePools = zoom.density.columns * zoom.density.columns * 3 / 7 + 1
     val motion = rememberGridMotion(grid, zoom.density, running && !zoom.pinching && zoom.pending == null && zoom.transition == null)
-    val scope = rememberCoroutineScope()
     val load by rememberUpdatedState(loadThumbnail)
-    val thumbnails = remember(grid, running, zoom.density, zoom.leadingSlots) { GridThumbnails(scope) { load(it) } }
+    val thumbnails = remember(grid, running, zoom.density, zoom.leadingSlots) {
+        GridThumbnails(scope, images::publish) { load(it) }.also { images.thumbnails = it }
+    }
     val currentItems by rememberUpdatedState(items)
     val currentPositions by rememberUpdatedState(positions)
     val currentTimeline by rememberUpdatedState(timeline)
@@ -123,9 +125,19 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
     val reportVisible by rememberUpdatedState(onVisibleItems)
     LaunchedEffect(grid, running) {
         try {
-            if (running) snapshotFlow { grid.layoutInfo.visibleItemsInfo.mapNotNull { (it.key as? String)?.takeIf(currentPositions::containsKey) } }
-                .distinctUntilChanged().collect { ids -> visible = ids.toSet(); reportVisible(ids) }
-        } finally { visible = emptySet(); reportVisible(emptyList()) }
+            if (running) snapshotFlow {
+                grid.layoutInfo.visibleItemsInfo.mapNotNull { info -> currentPositions[info.key]?.let { currentItems[it] } }
+            }.distinctUntilChanged().collect(images::requestPreviews)
+        } finally { images.close() }
+    }
+    LaunchedEffect(grid, running) {
+        try {
+            // Tiles passing under the handle are not worth prioritising for enrichment.
+            if (running) snapshotFlow {
+                if (fastScrolling) null
+                else grid.layoutInfo.visibleItemsInfo.mapNotNull { (it.key as? String)?.takeIf(currentPositions::containsKey) }
+            }.filterNotNull().distinctUntilChanged().collect { ids -> reportVisible(ids) }
+        } finally { reportVisible(emptyList()) }
     }
     Box(Modifier.fillMaxSize().clipToBounds().pointerInput(zoom, running) {
         if (running) detectGridPinch({ zoom.setPinching(it) }, { scale, point -> zoom.request(scale, point) })
@@ -146,21 +158,21 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
                 items(zoom.leadingSlots, key = { it }, contentType = { "spacing" }) {
                     Spacer(Modifier.fillMaxWidth().aspectRatio(1f))
                 }
-                items(items, key = { it.mediaId }, contentType = { "media" }) { item ->
-                    GridTile(item, zoom, running && item.mediaId in visible, thumbnails, motion.paused || fastScrolling)
+                itemsIndexed(items, key = { _, item -> item.mediaId }, contentType = { index, _ -> index % reusePools }) { _, item ->
+                    GridTile(item, images, motion.paused || fastScrolling, tileBackground, labels)
                 }
             } else {
                 items(timeline.entries.size, key = { index ->
                     val entry = timeline.entries[index]
                     entry.mediaIndex?.let { items[it].mediaId } ?: timeline.groups[entry.groupIndex].key
                 }, span = { index -> GridItemSpan(if (timeline.mediaIndex(index) == null) maxLineSpan else 1) },
-                    contentType = { index -> if (timeline.mediaIndex(index) == null) "date" else "media" }) { index ->
+                    contentType = { index -> timeline.mediaIndex(index)?.let { it % reusePools } ?: "date" }) { index ->
                     val entry = timeline.entries[index]
                     val item = entry.mediaIndex?.let { items[it] }
                     if (item == null) DateHeaderText(timeline.groups[entry.groupIndex], timeline.header, today) { key, height ->
                         if (height != defaultHeaderHeight && headerHeights[key] != height) headerHeights = headerHeights + (key to height)
                         else if (height == defaultHeaderHeight && key in headerHeights) headerHeights = headerHeights - key
-                    } else GridTile(item, zoom, running && item.mediaId in visible, thumbnails, motion.paused || fastScrolling)
+                    } else GridTile(item, images, motion.paused || fastScrolling, tileBackground, labels)
                 }
             }
         }
@@ -168,42 +180,6 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
         if (timeline != null) PhotosFastScroll(grid, timeline, zoom.density,
             running && !zoom.pinching && zoom.pending == null && zoom.transition == null,
             fastScrolling, { fastScrolling = it }, headerHeights)
-    }
-}
-
-@Composable
-private fun GridTile(item: GridMediaItem, zoom: GridZoomState, visible: Boolean, thumbnails: GridThumbnails, paused: Boolean) {
-    val context = LocalContext.current
-    val request = remember(item.mediaId, item.volumeName, item.mediaStoreId, item.path,
-        item.generationModified, item.modifiedAtMs, item.sizeBytes, item.mediaType, zoom.density) {
-        item.request(context, zoom.density)
-    }
-    Tile(item, request, visible, thumbnails.bitmaps[request], paused, zoom.bitmaps)
-}
-
-@Composable
-private fun Tile(item: GridMediaItem, request: ThumbnailRequest, visible: Boolean,
-    loaded: Bitmap?, paused: Boolean, displayed: MutableMap<String, Bitmap>) {
-    var bitmap by remember(request.copy(density = GridDensity.COLS_4)) { mutableStateOf<Bitmap?>(null) }
-    val preview by key(item.thumbHash?.toList()) {
-        produceState<Bitmap?>(null, visible) {
-            value = if (visible) ThumbHashPreview.load(item.thumbHash) else null
-        }
-    }
-    LaunchedEffect(request, loaded) { if (loaded != null) bitmap = loaded }
-    DisposableEffect(item.mediaId, bitmap) {
-        bitmap?.let { displayed[item.mediaId] = it }
-        onDispose { if (displayed[item.mediaId] === bitmap) displayed.remove(item.mediaId) }
-    }
-    val type = rawStringResource(if (item.mediaType == MediaType.VIDEO) R.string.media_type_video else R.string.media_type_image)
-    val description = rawStringResource(R.string.media_tile_description, type, item.displayName)
-    Box(Modifier.fillMaxWidth().aspectRatio(1f).testTag("tile_${item.mediaId}")
-        .background(MaterialTheme.colorScheme.surfaceContainer)
-        .semantics { contentDescription = description }) {
-        val image = if (paused) preview else bitmap ?: preview
-        image?.let { Image(it.asImageBitmap(), null,
-            Modifier.fillMaxSize().testTag(if (image === preview) "thumbhash_${item.mediaId}" else "thumbnail_${item.mediaId}"),
-            contentScale = ContentScale.Crop) }
     }
 }
 

@@ -8,9 +8,14 @@ import kotlinx.coroutines.flow.collectLatest
 import pl.nightbosman.klisza.core.model.*
 
 internal class GridThumbnails(private val scope: CoroutineScope,
+    private val onLoaded: (ThumbnailRequest, Bitmap?) -> Unit = { _, _ -> },
     private val load: suspend (ThumbnailRequest) -> Bitmap?) {
-    val bitmaps = mutableStateMapOf<ThumbnailRequest, Bitmap?>()
+    val bitmaps = mutableMapOf<ThumbnailRequest, Bitmap?>()
     private val jobs = mutableMapOf<ThumbnailRequest, Job>()
+
+    fun loaded(item: GridMediaItem): Bitmap? = bitmaps.entries.firstOrNull { (request, _) ->
+        request.mediaId == item.mediaId && request.matches(item)
+    }?.value
     private var prefetch: Job? = null
 
     fun update(visible: List<ThumbnailRequest>, ahead: List<ThumbnailRequest>) {
@@ -40,10 +45,14 @@ internal class GridThumbnails(private val scope: CoroutineScope,
                 val bitmap = load(request)
                 ensureActive()
                 bitmaps[request] = bitmap
+                onLoaded(request, bitmap)
             }
         }
     }.also { it.start() }
 }
+
+internal fun ThumbnailRequest.matches(item: GridMediaItem) = generation == item.generationModified &&
+    modifiedAtMs == item.modifiedAtMs && sizeBytes == item.sizeBytes && mediaType == item.mediaType
 
 @Composable
 internal fun rememberGridMotion(grid: LazyGridState, density: GridDensity, running: Boolean): GridMotion {

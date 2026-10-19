@@ -148,15 +148,15 @@ class MediaGridTest {
         compose.runOnUiThread { compose.activity.setContent { KliszaTheme { Surface {
             MediaGrid(items.value, true, { ready.await() }, {})
         } } } }
-        compose.waitUntil(5000) { compose.onAllNodesWithTag("thumbhash_demo-1", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("thumbhash_demo-2", useUnmergedTree = true).assertDoesNotExist()
+        compose.waitUntil(5000) { compose.onAllNodes(tileImage("thumbhash", "demo-1")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodes(tileImage("thumbhash", "demo-2")).assertCountEquals(0)
         compose.runOnIdle { items.value = listOf(rows[0], items.value[1]) }
-        compose.onNodeWithTag("thumbhash_demo-1", useUnmergedTree = true).assertDoesNotExist()
+        compose.onAllNodes(tileImage("thumbhash", "demo-1")).assertCountEquals(0)
         compose.runOnIdle { items.value = listOf(rows[0].copy(thumbHash = hash), items.value[1]) }
-        compose.waitUntil(5000) { compose.onAllNodesWithTag("thumbhash_demo-1", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5000) { compose.onAllNodes(tileImage("thumbhash", "demo-1")).fetchSemanticsNodes().isNotEmpty() }
         ready.complete(android.graphics.Bitmap.createBitmap(4, 4, android.graphics.Bitmap.Config.ARGB_8888))
-        compose.waitUntil(5000) { compose.onAllNodesWithTag("thumbnail_demo-1", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("thumbhash_demo-1", useUnmergedTree = true).assertDoesNotExist()
+        compose.waitUntil(5000) { compose.onAllNodes(tileImage("thumbnail", "demo-1")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodes(tileImage("thumbhash", "demo-1")).assertCountEquals(0)
     }
 
     @Test fun realGridMotionPausesDuringFastScrollAndResumesAfterStopping() {
@@ -200,4 +200,9 @@ class MediaGridTest {
             }
         }
     }
+}
+
+internal fun tileImage(kind: String, id: String? = null) = SemanticsMatcher("tile $id showing $kind") {
+    it.config.getOrElseNullable(TileImage) { null } == kind &&
+        (id == null || it.config.getOrElse(androidx.compose.ui.semantics.SemanticsProperties.TestTag) { "" } == "tile_$id")
 }

@@ -165,9 +165,7 @@ class PhotosFastScrollTest {
             compose.runOnIdle { theme = mode; density = level }
             reveal()
             seek(.5f)
-            compose.waitUntil(10_000) { compose.onAllNodes(SemanticsMatcher("loaded synthetic thumbnail") {
-                it.config.getOrElse(SemanticsProperties.TestTag) { "" }.startsWith("thumbnail_demo-")
-            }).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(10_000) { compose.onAllNodes(tileImage("thumbnail")).fetchSemanticsNodes().isNotEmpty() }
             val bounds = compose.onNodeWithTag("photos_fast_scroll_bubble").getUnclippedBoundsInRoot()
             val screen = compose.onRoot().getUnclippedBoundsInRoot()
             assertTrue(bounds.left >= screen.left && bounds.right <= screen.right && bounds.bottom <= screen.bottom)

@@ -8,9 +8,12 @@ import pl.nightbosman.klisza.core.media.SyntheticMediaSource
 
 object BenchmarkMediaSetup {
     const val isolated = true
+    // Context.getFilesDir checks the directory on disk at every call; the grid builds URIs on the main thread.
+    @Volatile private var mediaRoot: java.io.File? = null
     fun thumbnailUri(context: android.content.Context, item: pl.nightbosman.klisza.core.model.GridMediaItem): android.net.Uri {
         require(item.volumeName == "synthetic")
-        return android.net.Uri.fromFile(java.io.File(context.filesDir, "synthetic-media-v1/${item.path}"))
+        val root = mediaRoot ?: java.io.File(context.filesDir, "synthetic-media-v1").also { mediaRoot = it }
+        return android.net.Uri.fromFile(java.io.File(root, item.path))
     }
     fun indexSource(context: android.content.Context) = pl.nightbosman.klisza.core.media.SyntheticIndexSource(context)
     suspend fun enrichmentUri(context: android.content.Context,
