@@ -1,6 +1,7 @@
 package pl.nightbosman.klisza.photos
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
@@ -22,7 +23,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.designsystem.KliszaShapes
@@ -36,16 +37,18 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline, den
     val units = LocalDensity.current
     val hideDelay = LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(1500,
         containsText = true, containsControls = true) ?: 1500L
-    val layout = grid.layoutInfo
+    val viewportSize by remember(grid) { derivedStateOf { grid.layoutInfo.viewportSize } }
     val spacing = with(units) { 2.dp.roundToPx() }
-    val width = layout.viewportSize.width
+    val width = viewportSize.width
     val tile = ((width - spacing * (density.columns - 1) + density.columns - 1) / density.columns).coerceAtLeast(1)
     val style = if (timeline.header == DateHeader.DAY) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium
     val header = with(units) { (style.lineHeight.toDp() + 24.dp).roundToPx() }
     val metrics = remember(timeline, tile, header, spacing, headerHeights) { PhotosScroll(timeline, tile, header, spacing, headerHeights) }
-    val viewport = layout.viewportSize.height
+    val viewport = viewportSize.height
     val years = remember(metrics, viewport) { metrics.years(viewport) }
-    val fraction = metrics.fraction(grid.firstVisibleItemIndex, grid.firstVisibleItemScrollOffset, viewport)
+    val fraction = remember(grid, metrics, viewport) { derivedStateOf {
+        metrics.fraction(grid.firstVisibleItemIndex, grid.firstVisibleItemScrollOffset, viewport)
+    } }
     val requests = remember(grid) { Channel<Float>(Channel.CONFLATED) }
     val currentMetrics by rememberUpdatedState(metrics)
     val currentTimeline by rememberUpdatedState(timeline)
@@ -54,39 +57,40 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline, den
     var focused by remember { mutableStateOf(false) }
     var bubble by remember { mutableStateOf(false) }
     var seek by remember { mutableIntStateOf(0) }
-    val scrollable = metrics.extent(viewport) > 0 && (grid.canScrollBackward || grid.canScrollForward)
-    val busy = grid.isScrollInProgress || dragging || focused
+    val scrollable by remember(grid, metrics, viewport) { derivedStateOf {
+        metrics.extent(viewport) > 0 && (grid.canScrollBackward || grid.canScrollForward)
+    } }
+    val currentDragging by rememberUpdatedState(dragging)
     LaunchedEffect(grid, running) {
-        if (running) snapshotFlow { grid.firstVisibleItemIndex to grid.firstVisibleItemScrollOffset }.drop(1).collect {
-            shown = true; seek++
+        if (!running) { shown = false; bubble = false; onDragging(false) }
+        else snapshotFlow { Triple(grid.firstVisibleItemIndex to grid.firstVisibleItemScrollOffset,
+            grid.isScrollInProgress || currentDragging || focused, seek) }.drop(1).collectLatest { event ->
+            shown = true
+            if (!event.second) { delay(hideDelay); shown = false; bubble = false }
         }
     }
-    LaunchedEffect(running, busy, seek) {
-        if (!running) { shown = false; bubble = false; onDragging(false) }
-        else if (busy) shown = true
-        else { delay(hideDelay); shown = false; bubble = false }
-    }
     LaunchedEffect(requests, running) {
-        if (running) requests.receiveAsFlow().collect { fraction ->
-            val target = if (fraction >= 1f) PhotosScrollTarget(currentTimeline.entries.lastIndex, 0)
-                else currentMetrics.target(fraction, currentViewport)
+        if (running) for (request in requests) {
+            withFrameNanos { }
+            val latest = requests.tryReceive().getOrNull() ?: request
+            val target = if (latest >= 1f) PhotosScrollTarget(currentTimeline.entries.lastIndex, 0)
+                else currentMetrics.target(latest, currentViewport)
             if (target.index >= 0) grid.requestScrollToItem(target.index, target.offset)
         } else requests.tryReceive()
     }
     DisposableEffect(requests) { onDispose { requests.close(); onDragging(false) } }
-    val entry = timeline.entries.getOrNull(grid.firstVisibleItemIndex)
-    val date = entry?.let { timeline.groups[it.groupIndex].date }
+    val date by remember(grid, timeline) { derivedStateOf {
+        timeline.entries.getOrNull(grid.firstVisibleItemIndex)?.let { timeline.groups[it.groupIndex].date?.withDayOfMonth(1) }
+    } }
+    val pattern = stringResource(R.string.date_header_month_pattern)
     val label = if (date == null) stringResource(R.string.date_header_undated)
-        else PolishFormats.dateTitle(stringResource(R.string.date_header_month_pattern), date)
+        else remember(pattern, date) { PolishFormats.dateTitle(pattern, requireNotNull(date)) }
     val description = stringResource(R.string.photos_fast_scroll)
     if (!running || !scrollable || (!shown && !focused)) return
     BoxWithConstraints(Modifier.fillMaxSize().testTag("photos_fast_scroll_track")) {
         val handleHeight = with(units) { 48.dp.toPx() }
         val travel = (constraints.maxHeight - handleHeight).coerceAtLeast(1f)
-        val y = fraction * travel
         val markerHeight = with(units) { (MaterialTheme.typography.labelSmall.lineHeight.toDp() + 8.dp).toPx() }
-        Box(Modifier.align(Alignment.TopEnd).padding(end = 23.dp, top = 24.dp, bottom = 24.dp)
-            .width(2.dp).fillMaxHeight().background(MaterialTheme.colorScheme.onSurfaceVariant, KliszaShapes.button))
         if (density == GridDensity.COLS_12 && !dragging && !bubble) {
             var previous = -Float.MAX_VALUE
             years.forEach { marker ->
@@ -103,7 +107,7 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline, den
         if (dragging || bubble) {
             var bubbleHeight by remember { mutableIntStateOf(0) }
             Surface(Modifier.align(Alignment.TopEnd).offset {
-                IntOffset(0, y.roundToInt().coerceAtMost((constraints.maxHeight - bubbleHeight).coerceAtLeast(0)))
+                IntOffset(0, (fraction.value * travel).roundToInt().coerceAtMost((constraints.maxHeight - bubbleHeight).coerceAtLeast(0)))
             }.padding(end = 56.dp).widthIn(max = maxWidth - 72.dp).onSizeChanged { bubbleHeight = it.height }
                 .testTag("photos_fast_scroll_bubble"), shape = KliszaShapes.button,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh) {
@@ -112,11 +116,11 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline, den
         }
         val currentFraction by rememberUpdatedState(fraction)
         val currentTravel by rememberUpdatedState(travel)
-        Box(Modifier.align(Alignment.TopEnd).offset { IntOffset(0, y.roundToInt()) }.size(48.dp)
+        Box(Modifier.align(Alignment.TopEnd).offset { IntOffset(0, (fraction.value * travel).roundToInt()) }.size(48.dp)
             .testTag("photos_fast_scroll_handle").semantics {
                 contentDescription = description
                 stateDescription = label
-                progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
+                progressBarRangeInfo = ProgressBarRangeInfo(fraction.value, 0f..1f)
                 setProgress { value ->
                     if (!value.isFinite()) false else {
                         requests.trySend(value); bubble = true; shown = true; seek++; true
@@ -126,16 +130,23 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline, den
             .pointerInput(grid) {
                 var position = 0f
                 detectVerticalDragGestures(onDragStart = {
-                    position = currentFraction; onDragging(true); bubble = true
+                    position = currentFraction.value; onDragging(true); bubble = true
                 }, onDragEnd = { onDragging(false) }, onDragCancel = { onDragging(false) }) { change, delta ->
                     change.consume()
                     position = (position + delta / currentTravel).coerceIn(0f, 1f)
                     requests.trySend(position)
                 }
             }, contentAlignment = Alignment.Center) {
-            Box(Modifier.size(40.dp, 48.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, KliszaShapes.button),
-                contentAlignment = Alignment.Center) {
-                Box(Modifier.size(4.dp, 24.dp).background(MaterialTheme.colorScheme.onSurfaceVariant, KliszaShapes.button))
+            val pressed = dragging || focused
+            Surface(Modifier.size(40.dp, 48.dp).testTag("photos_fast_scroll_thumb"), shape = KliszaShapes.button,
+                color = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                border = if (pressed) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                shadowElevation = 2.dp) {
+                Box(contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(4.dp, 20.dp).background(
+                        if (pressed) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        KliszaShapes.button))
+                }
             }
         }
     }

@@ -76,6 +76,9 @@ class PhotosFastScrollTest {
         reveal()
         val bounds = compose.onNodeWithTag("photos_fast_scroll_handle").getUnclippedBoundsInRoot()
         assertTrue((bounds.right - bounds.left).value >= 48 && (bounds.bottom - bounds.top).value >= 48)
+        val thumb = compose.onNodeWithTag("photos_fast_scroll_thumb").getUnclippedBoundsInRoot()
+        assertEquals(40f, (thumb.right - thumb.left).value, .5f)
+        assertEquals(48f, (thumb.bottom - thumb.top).value, .5f)
         seek(1f)
         compose.onNodeWithTag("tile_demo-1199").assertIsDisplayed()
         compose.onNodeWithTag("photos_fast_scroll_bubble").onChild().assertTextEquals("Bez daty")
@@ -103,6 +106,8 @@ class PhotosFastScrollTest {
         compose.waitUntil(5000) { cancelled.containsAll(started) }
         compose.onNodeWithTag("photos_fast_scroll_bubble").assertIsDisplayed()
         assertTrue(grid.firstVisibleItemIndex > before)
+        compose.mainClock.advanceTimeBy(2000)
+        compose.onNodeWithTag("photos_fast_scroll_handle").assertIsDisplayed()
         val firstMove = grid.firstVisibleItemIndex
         compose.runOnIdle { rows = rows.map { it.copy(generationModified = it.generationModified + 1) } }
         compose.onNodeWithTag("photos_fast_scroll_handle").performTouchInput { moveBy(Offset(0f, 180f)) }
@@ -111,6 +116,9 @@ class PhotosFastScrollTest {
         compose.runOnIdle { rows = rows.map { it.copy(thumbHash = byteArrayOf(1)) } }
         compose.onNodeWithTag("photos_fast_scroll_handle").performTouchInput { moveBy(Offset(0f, 180f)) }
         compose.runOnIdle { assertTrue("The held drag stopped after enrichment", grid.firstVisibleItemIndex > secondMove) }
+        val thirdMove = grid.firstVisibleItemIndex
+        compose.onNodeWithTag("photos_fast_scroll_handle").performTouchInput { moveBy(Offset(0f, -200f)) }
+        compose.runOnIdle { assertTrue("The held drag did not reverse", grid.firstVisibleItemIndex < thirdMove) }
         compose.onNodeWithTag("photos_fast_scroll_handle").performTouchInput { up() }
         compose.runOnIdle { active = false }
         compose.onNodeWithTag("photos_fast_scroll_handle").assertDoesNotExist()

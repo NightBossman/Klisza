@@ -20,8 +20,8 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - C4: dopracować płynność i wygląd uchwytu zgłoszone przez właściciela; C5 po zamknięciu poprawki.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- D-238/D-239 wdrożone w podpisanym release 0.4.0. Ciągły dotyk z aktualizacją generacji/ThumbHash odtwarzał błąd przed zmianą i przechodzi po niej; dwa gesty Androida po 3,5 s dochodzą do obu końców toru. Poprzedni test jednego ruchu nie był wystarczający.
-- Ten sam scenariusz release: uchwyt 82,46% → 4,34% jank, P95 81 → 32 ms; zwykłe przesunięcia 6,01% → 0,34%, P95 31 → 10 ms. To gfxinfo, nie zaliczenie D-034 (<1% ponad 8,3 ms); wygląd bez poprawy. Kod/testy/buildy/lint/granice/guard gotowe, dane testowe usunięte; raport docs/TESTY-WSTEGI.md, logi local/c4-fast-scroll/.
+- D-240: odroczone odczyty pozycji, miesiąc z derivedStateOf, scalenie raz na klatkę i ukrycie bez licznika kompozycji. Pigułka bez pionowej linii, z obrysem/cieniem i kolorem dotyku; debug oraz APK instrumentacji budują się. Regresja rozszerzona o przytrzymanie >2 s, zmianę kierunku i rozmiar 40×48 dp.
+- Pozostały testy telefonu, build release i pomiar przed/po na POCO, odbiór podglądów oraz pełna regresja. USB niestabilne, ADB zgłasza brak urządzeń; właściciel powiadomiony. Nie zaliczono płynności ani wyglądu. Baza D-239: uchwyt 4,34% jank/P95 32 ms, zwykły ruch 0,34%/10 ms; docs/TESTY-WSTEGI.md, local/c4-fast-scroll/. Testowy benchmark zainstalowany, wymaga sprzątnięcia.
 
 ## Zadania właściciela (najwyżej 5)
 - C4/C3: zgłoszenie urywania gestu obsłużono i poprawkę zainstalowano; dopracowanie wydajności/wyglądu należy do agenta. Nadal odbiór dostępności, dymków/lat/Bez daty, dostępu, indeksowania, nagłówków/szczypania (D-235), powrotów i lokalnej daty; listy docs/TESTY-WSTEGI.md i TESTY-SIATKI.md, także C1/C2. Podgląd po dotknięciu w D1.
