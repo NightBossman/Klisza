@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="photos_fast_scroll">Szybkie przewijanie</string>
     <string name="settings_grid_density">Gęstość siatki</string>
     <string name="grid_density_4">4 kolumny</string>
     <string name="grid_density_8">8 kolumn</string>

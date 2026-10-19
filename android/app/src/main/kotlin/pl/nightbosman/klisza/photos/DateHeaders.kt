@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -50,7 +51,8 @@ internal fun rememberPhotosCalendar(active: Boolean): Pair<LocalDate, ZoneId> {
 }
 
 @Composable
-internal fun DateHeaderText(group: PhotosTimelineGroup, header: DateHeader, today: LocalDate) {
+internal fun DateHeaderText(group: PhotosTimelineGroup, header: DateHeader, today: LocalDate,
+    onHeight: (Long, Int) -> Unit = { _, _ -> }) {
     val date = group.date
     val label = when {
         date == null -> stringResource(R.string.date_header_undated)
@@ -62,7 +64,8 @@ internal fun DateHeaderText(group: PhotosTimelineGroup, header: DateHeader, toda
             else -> R.string.date_header_day_year_pattern
         }), date)
     }
-    Text(label, Modifier.fillMaxWidth().testTag("date_header_${group.key}").semantics { heading() }
+    Text(label, Modifier.fillMaxWidth().onSizeChanged { onHeight(group.key, it.height) }
+        .testTag("date_header_${group.key}").semantics { heading() }
         .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
         color = MaterialTheme.colorScheme.onSurface,
         style = if (header == DateHeader.DAY) MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)

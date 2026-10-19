@@ -3,7 +3,8 @@ package pl.nightbosman.klisza.core.model
 data class PhotosScrollTarget(val index: Int, val offset: Int)
 data class PhotosYearMarker(val year: Int, val position: Float)
 
-class PhotosScroll(private val timeline: PhotosTimeline, tileHeight: Int, headerHeight: Int, spacing: Int) {
+class PhotosScroll(private val timeline: PhotosTimeline, tileHeight: Int, headerHeight: Int, spacing: Int,
+    headerHeights: Map<Long, Int> = emptyMap()) {
     private val rows = timeline.entries.distinctBy { it.row }
     private val starts = FloatArray(rows.size + 1)
     private val indices = IntArray(rows.size)
@@ -12,7 +13,8 @@ class PhotosScroll(private val timeline: PhotosTimeline, tileHeight: Int, header
         var index = 0
         rows.forEachIndexed { row, entry ->
             indices[row] = index
-            starts[row + 1] = starts[row] + (if (entry.mediaIndex == null) headerHeight else tileHeight) + spacing
+            val header = headerHeights[timeline.groups[entry.groupIndex].key] ?: headerHeight
+            starts[row + 1] = starts[row] + (if (entry.mediaIndex == null) header else tileHeight) + spacing
             while (index < timeline.entries.size && timeline.entries[index].row == entry.row) index++
         }
     }

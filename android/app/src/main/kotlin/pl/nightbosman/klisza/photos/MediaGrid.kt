@@ -75,12 +75,16 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
     val context = LocalContext.current
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val running = active && lifecycle.isAtLeast(Lifecycle.State.RESUMED)
-    val zoom = rememberGridZoom(grid, items, density, running, densityEnabled && onDensityChange != null,
+    var fastScrolling by remember { mutableStateOf(false) }
+    val zoom = rememberGridZoom(grid, items, density, running, densityEnabled && onDensityChange != null && !fastScrolling,
         dateHeaders, zone) { onDensityChange?.invoke(it) }
     val timeline = remember(items, zoom.density, dateHeaders, zone) {
         if (dateHeaders) PhotosTimeline.create(items, zoom.density, zone) else null
     }
     val positions = remember(items) { items.mapIndexed { index, item -> item.mediaId to index }.toMap() }
+    var headerHeights by remember(timeline, androidx.compose.ui.platform.LocalDensity.current) { mutableStateOf(emptyMap<Long, Int>()) }
+    val headerStyle = if (zoom.density == GridDensity.COLS_4) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium
+    val defaultHeaderHeight = with(androidx.compose.ui.platform.LocalDensity.current) { (headerStyle.lineHeight.toDp() + 24.dp).roundToPx() }
     val densityDescription = stringResource(when (zoom.density) {
         GridDensity.COLS_4 -> R.string.grid_density_4
         GridDensity.COLS_8 -> R.string.grid_density_8
@@ -102,7 +106,7 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
                 val grouped = currentTimeline
                 val ahead = grouped?.prefetch(indices.map { grouped.gridIndex(it) }, currentMotion.direction)
                     ?: gridPrefetch(indices, currentItems.size, zoom.density.columns, currentMotion.direction)
-                if (currentMotion.paused) emptyList<ThumbnailRequest>() to emptyList() else
+                if (currentMotion.paused || fastScrolling) emptyList<ThumbnailRequest>() to emptyList() else
                     indices.map { currentItems[it].request(context, zoom.density) } to
                     ahead.map { currentItems[it].request(context, zoom.density) }
             }.distinctUntilChanged().collect { (foreground, ahead) -> thumbnails.update(foreground, ahead) }
@@ -135,7 +139,7 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
                     Spacer(Modifier.fillMaxWidth().aspectRatio(1f))
                 }
                 items(items, key = { it.mediaId }, contentType = { "media" }) { item ->
-                    GridTile(item, zoom, running && item.mediaId in visible, thumbnails, motion.paused)
+                    GridTile(item, zoom, running && item.mediaId in visible, thumbnails, motion.paused || fastScrolling)
                 }
             } else {
                 items(timeline.entries.size, key = { index ->
@@ -145,12 +149,17 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
                     contentType = { index -> if (timeline.mediaIndex(index) == null) "date" else "media" }) { index ->
                     val entry = timeline.entries[index]
                     val item = entry.mediaIndex?.let { items[it] }
-                    if (item == null) DateHeaderText(timeline.groups[entry.groupIndex], timeline.header, today)
-                    else GridTile(item, zoom, running && item.mediaId in visible, thumbnails, motion.paused)
+                    if (item == null) DateHeaderText(timeline.groups[entry.groupIndex], timeline.header, today) { key, height ->
+                        if (height != defaultHeaderHeight && headerHeights[key] != height) headerHeights = headerHeights + (key to height)
+                        else if (height == defaultHeaderHeight && key in headerHeights) headerHeights = headerHeights - key
+                    } else GridTile(item, zoom, running && item.mediaId in visible, thumbnails, motion.paused || fastScrolling)
                 }
             }
         }
         GridZoomOverlay(zoom)
+        if (timeline != null) PhotosFastScroll(grid, timeline, zoom.density,
+            running && !zoom.pinching && zoom.pending == null && zoom.transition == null,
+            fastScrolling, { fastScrolling = it }, headerHeights)
     }
 }
 
