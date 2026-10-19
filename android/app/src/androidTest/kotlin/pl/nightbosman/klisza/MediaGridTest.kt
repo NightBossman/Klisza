@@ -70,6 +70,14 @@ class MediaGridTest {
         compose.onNodeWithTag("tile_demo-10").assertContentDescriptionEquals("Film, demo-00009.mp4")
     }
 
+    @Test fun accessibleFileNamesKeepTheirLiteralPunctuationAndSpaces() {
+        val name = "w albumie \"demo\" 1 000...png"
+        compose.runOnUiThread { compose.activity.setContent { KliszaTheme { Surface {
+            MediaGrid(listOf(rows[0].copy(displayName = name)), true, { null }, {})
+        } } } }
+        compose.onNodeWithTag("tile_demo-1").assertContentDescriptionEquals("Zdjęcie, $name")
+    }
+
     @Test fun densityChangesLayoutAndThumbnailRequestsTogether() {
         val density = mutableStateOf(GridDensity.COLS_4)
         val requests = ConcurrentHashMap.newKeySet<ThumbnailRequest>()

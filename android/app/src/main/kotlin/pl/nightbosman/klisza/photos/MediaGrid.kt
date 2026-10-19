@@ -18,6 +18,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource as rawStringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -83,10 +84,12 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
     var fastScrolling by remember { mutableStateOf(false) }
     val zoom = rememberGridZoom(grid, items, density, running, densityEnabled && onDensityChange != null && !fastScrolling,
         dateHeaders, zone) { onDensityChange?.invoke(it) }
-    val timeline = remember(items, zoom.density, dateHeaders, zone) {
+    val dates = remember(items) { items.map { it.takenAt } }
+    val ids = remember(items) { items.map { it.mediaId } }
+    val timeline = remember(dates, zoom.density, dateHeaders, zone) {
         if (dateHeaders) PhotosTimeline.create(items, zoom.density, zone) else null
     }
-    val positions = remember(items) { items.mapIndexed { index, item -> item.mediaId to index }.toMap() }
+    val positions = remember(ids) { ids.mapIndexed { index, id -> id to index }.toMap() }
     var headerHeights by remember(timeline, androidx.compose.ui.platform.LocalDensity.current) { mutableStateOf(emptyMap<Long, Int>()) }
     val headerStyle = if (zoom.density == GridDensity.COLS_4) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium
     val defaultHeaderHeight = with(androidx.compose.ui.platform.LocalDensity.current) { (headerStyle.lineHeight.toDp() + 24.dp).roundToPx() }
@@ -192,8 +195,8 @@ private fun Tile(item: GridMediaItem, request: ThumbnailRequest, visible: Boolea
         bitmap?.let { displayed[item.mediaId] = it }
         onDispose { if (displayed[item.mediaId] === bitmap) displayed.remove(item.mediaId) }
     }
-    val type = stringResource(if (item.mediaType == MediaType.VIDEO) R.string.media_type_video else R.string.media_type_image)
-    val description = stringResource(R.string.media_tile_description, type, item.displayName)
+    val type = rawStringResource(if (item.mediaType == MediaType.VIDEO) R.string.media_type_video else R.string.media_type_image)
+    val description = rawStringResource(R.string.media_tile_description, type, item.displayName)
     Box(Modifier.fillMaxWidth().aspectRatio(1f).testTag("tile_${item.mediaId}")
         .background(MaterialTheme.colorScheme.surfaceContainer)
         .semantics { contentDescription = description }) {

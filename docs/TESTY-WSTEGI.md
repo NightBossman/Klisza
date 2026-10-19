@@ -56,6 +56,19 @@ Rozszerzona regresja uchwytu sprawdza przytrzymanie przez ponad 2 s, odwrócenie
 
 Macrobenchmark resetuje kompilację, a na referencyjnym Androidzie 13 również stan aplikacji. Setup przechodzi pierwszy start wyłącznie pakietu .benchmark, przed pomiarem, po przyznaniu mu dostępu do zdjęć/filmów. Pola MIUI dotyczą tylko testowego DataStore; nie zmieniają systemowych ustawień. Wersje przed/po używają CompilationMode.Full i po trzy powtórzenia dwóch scenariuszy: dwa ciągłe gesty uchwytu po 3,5 s z asercjami obu końców oraz trzy zwykłe przesunięcia po 1,6 s. CPU i frameOverrun są odrębnymi wynikami. Udział próbek CPU >8,3 ms nie dowodzi dotrzymania budżetu GPU; pełna bramka C7 pozostaje odrębna.
 
+| Metryka Macrobenchmark | Baza D-239 | Po D-240 |
+|---|---:|---:|
+| Zwykłe przewijanie: P95 CPU | 22,532 ms | 24,677 ms |
+| Zwykłe przewijanie: CPU >8,3 ms | 31,272% | 34,379% |
+| Zwykłe przewijanie: przekroczony termin | 18,320% | 18,319% |
+| Uchwyt: P95 CPU | 41,294 ms | 44,975 ms |
+| Uchwyt: CPU >8,3 ms | 93,067% | 82,071% |
+| Uchwyt: przekroczony termin | 90,599% | 81,849% |
+
+Baza a5c33f1 ma 857/851 klatek (zwykłe/uchwyt), D-240 ma 797/898; po trzy pełne powtórzenia, thermalThrottleSleepSeconds = 0. Nie są to te same metryki co poprzedni gfxinfo i nie przeliczamy ich na FPS. USB przerwało pierwszą serię uchwytu po dwóch śladach; do tabeli trafiły wyłącznie trzy ukończone przebiegi osobno uruchomionego heldFastScroll. Raporty JSON oraz skrypt agregujący są w local/c4-fast-scroll/refinement-*.json i summarize-refinement.ps1. Wynik nie zalicza D-034.
+
+Po D-240 próbka głównego wątku wykazała około 0,847 s w korekcie tekstu i 0,435 s w grupowaniu dat, przy 6,449 s pracy. D-242 używa polskich zasobów kafelka bez zmiany nazw plików, pamięta geometrię według dat oraz pozycje według ID, a porównanie projekcji Room wykonuje poza głównym wątkiem. Regresja sprawdza dosłowne spacje i interpunkcję nazw. Profil z próbkowaniem jest wyłącznie diagnozą kosztu, bez zaliczenia wydajności.
+
 ## Pokrycie wymagań
 
 | Wymaganie | Automatyczny dowód / odbiór |
