@@ -48,6 +48,14 @@ Po D-239 ten sam scenariusz dwóch gestów release po 3,5 s ponownie dociera do 
 
 Poprawiony podpisany release 0.4.0 (2 830 113 B) został zainstalowany i uruchomiony w zwykłej Kliszy. Podpis, profil startowy i brak danych syntetycznych w APK potwierdzono. Usunięto pakiety debug/test/benchmark; debug zawierał 99 578 KiB mediów, 6 812 KiB miniatur i 14 podglądów. Usunięto też własne zrzuty/XML/trace telefonu, surowy profil i lokalny podgląd; zostały małe raporty/logi/skrypty w local/c4-fast-scroll/. MediaStore ma zero wpisów testowych, target 4 605 671 380 B jest poniżej 5 GB; bez worktree, danych 1 GiB i kopii EXE.
 
+## Dopracowanie po odbiorze · 2026-10-19
+
+D-240 odracza odczyt pozycji uchwytu/dymka do układania i ogranicza aktualizację etykiety do zmiany miesiąca. Najnowszy cel trafia do siatki najwyżej raz na klatkę; obserwacja bezczynności nie aktualizuje już licznika kompozycji przy każdym przesunięciu. Pigułka 40×48 dp zachowuje cel dotyku 48×48 dp, ma delikatny obrys/cień i kolor dotyku/fokusu primary/onPrimary. Znika pełnowysokościowa linia, pozostają lata przy 12 kolumnach.
+
+Rozszerzona regresja uchwytu sprawdza przytrzymanie przez ponad 2 s, odwrócenie kierunku bez puszczania, aktualizacje indeksu/ThumbHash i wymiary pigułki. Przeszły wszystkie 5 testów uchwytu, 78 JVM, buildy debug/podpisany release/oba benchmark, lintDebug i verifyModuleBoundaries. Porównanie wydajności korzysta z nowego PhotosScrollBenchmark według D-241; wcześniejsza próba gfxinfo tej sesji jest odrzucona z powodu możliwego nałożenia testów.
+
+Macrobenchmark resetuje kompilację, a na referencyjnym Androidzie 13 również stan aplikacji. Setup przechodzi pierwszy start wyłącznie pakietu .benchmark, przed pomiarem, po przyznaniu mu dostępu do zdjęć/filmów. Pola MIUI dotyczą tylko testowego DataStore; nie zmieniają systemowych ustawień. Wersje przed/po używają CompilationMode.Full i po trzy powtórzenia dwóch scenariuszy: dwa ciągłe gesty uchwytu po 3,5 s z asercjami obu końców oraz trzy zwykłe przesunięcia po 1,6 s. CPU i frameOverrun są odrębnymi wynikami. Udział próbek CPU >8,3 ms nie dowodzi dotrzymania budżetu GPU; pełna bramka C7 pozostaje odrębna.
+
 ## Pokrycie wymagań
 
 | Wymaganie | Automatyczny dowód / odbiór |

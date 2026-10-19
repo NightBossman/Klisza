@@ -11,6 +11,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.regex.Pattern
 
 @RunWith(AndroidJUnit4::class)
 class PhotosScrollBenchmark {
@@ -37,9 +38,23 @@ class PhotosScrollBenchmark {
     ) { repeat(3) { swipeGrid(1600) } }
 
     private fun MacrobenchmarkScope.prepareGrid() {
+        listOf("READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO").forEach { permission ->
+            device.executeShellCommand("pm grant ${targetAppId()} android.permission.$permission")
+        }
         killProcess()
         startActivityAndWait()
-        check(device.wait(Until.hasObject(By.descContains("Zdjęcie")), 15_000))
+        // Resetting compilation on Android 13 also clears this isolated app's onboarding.
+        for (attempt in 0 until 40) {
+            if (device.wait(Until.hasObject(By.descStartsWith("Zdjęcie")), 500)) return
+            val confirmations = device.findObjects(By.descStartsWith("Potwierdź ustawienie"))
+            if (confirmations.any { !it.isChecked }) {
+                confirmations.filter { !it.isChecked }.forEach { it.click() }
+            } else {
+                val next = device.findObject(By.text(Pattern.compile("Dalej|Pomiń|Przejdź do Zdjęć")))
+                if (next?.isEnabled == true) next.click()
+            }
+        }
+        error("The isolated synthetic grid did not become ready")
     }
 
     private fun MacrobenchmarkScope.swipeGrid(duration: Int) {
