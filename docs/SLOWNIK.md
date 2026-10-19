@@ -76,6 +76,7 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Kafelek | `Tile` | Pojedyncza miniatura w siatce. |
 | Wstęga | `PhotosTimeline` | Ciągła oś czasu zakładki Zdjęcia. |
 | Grupa wstęgi | `PhotosTimelineGroup`, `PhotosTimelineEntry` | Zakres dnia/miesiąca/Bez daty i mapowanie nagłówków oraz mediów na pozycje i rzędy siatki. (C4) |
+| Szybkie przewijanie | `PhotosFastScroll`, `PhotosScroll`, `PhotosScrollTarget`, `PhotosYearMarker` | Uchwyt i dymek daty, geometria przewijania oraz znaczniki lat wstęgi. (C4) |
 | Nagłówek dnia / miesiąca | `DateHeader.DAY` / `DateHeader.MONTH` | Lekki podpis grupy na wstędze: dni przy 4 kolumnach, miesiące przy 8 i 12. |
 | Gęstość siatki | `GridDensity` (`COLS_4`, `COLS_8`, `COLS_12`) | Liczba kolumn siatki elementów. |
 | Punkt zaczepienia siatki | `GridZoomChange.anchor`, `GridZoom`, `GridReflow` | Stabilny element pod środkiem palców oraz przeliczenie kolumny i przewinięcia podczas zmiany gęstości. (C3) |
