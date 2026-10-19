@@ -36,7 +36,8 @@ import kotlin.math.roundToInt
 
 @Composable
 fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettings: () -> Unit,
-    onCiemnia: () -> Unit, photos: @Composable () -> Unit, albums: @Composable () -> Unit) {
+    onCiemnia: () -> Unit, photos: @Composable () -> Unit, albums: @Composable () -> Unit,
+    indexProgress: @Composable () -> Unit = {}) {
     val pager = rememberPagerState(initialPage = tab.ordinal, pageCount = { GalleryTab.entries.size })
     val animations = LocalKliszaAnimationsEnabled.current
     var barOffset by rememberSaveable { mutableFloatStateOf(0f) }
@@ -66,6 +67,7 @@ fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettings: () ->
                 val offset = barOffset.coerceIn(-placeable.height.toFloat(), 0f).roundToInt()
                 layout(placeable.width, placeable.height + offset) { placeable.placeRelative(0, offset) }
             }.onSizeChanged { barHeight = it.height })
+        indexProgress()
         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth().testTag("gallery_pages").nestedScroll(scroll),
             key = { GalleryTab.entries[it].name }) { page ->
             if (page == GalleryTab.PHOTOS.ordinal) photos() else albums()

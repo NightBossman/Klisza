@@ -8,7 +8,17 @@ Daty są lokalne według aktualnej strefy telefonu. Dziś/Wczoraj aktualizują s
 
 Przy szczypaniu grupowanej wstęgi pozostaje ten sam element i pionowe miejsce dotknięcia w kafelku. Kolumna może się zmienić: początek grupy od lewej i chronologiczna kolejność wyznaczają ją jednoznacznie. To jawne odstępstwo poziome D-235 od D-037/KL-SIATKA-1, z pierwszeństwem późniejszego D-105 i KL-ZDJECIA-4. Płaska siatka zachowuje punkt w obu osiach według C3.
 
-Szybkie przewijanie z dymkiem i znacznikami lat oraz stany puste należą do części 2/2. Wybór sortowania i płaska siatka dla kluczy innych niż data dołączą w C6. Kliknięcie nagłówka do zaznaczania grupy powstaje w C5. Wersja pozostaje 0.4.0, schemat Room 3 i protokół bez zmian.
+Szybkie przewijanie i stany puste opisuje część 2/2 poniżej. Wybór sortowania i płaska siatka dla kluczy innych niż data dołączą w C6. Kliknięcie nagłówka do zaznaczania grupy powstaje w C5. Wersja pozostaje 0.4.0, schemat Room 3 i protokół bez zmian.
+
+## Zakres części 2/2
+
+Po rozpoczęciu przewijania prawa krawędź pokazuje pigułkę 40×48 dp z celem dotyku 48×48 dp. Przeciąganie odsłania dymek miesiąca i roku albo „Bez daty”; te same skoki są dostępne przez regulację postępu czytnikiem. Uchwyt znika po 1,5 s bezczynności, z uwzględnieniem systemowego czasu dostępności. W spoczynku nie ma odpytywania. Podczas przeciągania odczyty miniatur są anulowane; po puszczeniu wraca bieżąca kolejka widocznych i wyprzedzających miniatur.
+
+PhotosScroll uwzględnia rzędy mediów, nagłówki, niepełne rzędy i odstępy. Wysokość zawiniętego nagłówka jest poprawiana po pomiarze; nieodwiedzone nagłówki korzystają z wysokości pojedynczej linii. Skok do krańca zawsze odsłania pierwszy lub ostatni element. Przy 12 kolumnach tor zawiera lata w pozycji początku roku, z pominięciem kolidujących etykiet przy małym odstępie. Bez daty nie otrzymuje wymyślonego roku. D-236 opisuje wybory geometrii i terminu ukrycia.
+
+Pusta galeria, brak dostępu i błąd indeksu mają ikonę Lucide 48 dp w okręgu 96 dp, zdanie bodyLarge i działającą akcję, gdy jest potrzebna. Brak dostępu ma pierwszeństwo przed zapisanymi elementami i błędem. Po ukończeniu pierwszego uruchomienia „Nadaj dostęp” przywraca dostęp bez powtarzania jego kroków; po odmowie kolejna próba otwiera szczegóły aplikacji. Jawne sprawdzanie uprawnień i pierwszy start zachowują istniejący przebieg (D-237).
+
+Synchronizacja pokazuje cienki pasek pod górnym paskiem, również podczas późniejszego uzgadniania zmian. Bez znanej liczby wskaźnik jest nieoznaczony, a przy wyłączonych animacjach nieruchomy. Room napełnia siatkę porcjami przed Ready; puste oczekiwanie na pierwszy rekord pokazuje indeksowanie zamiast komunikatu pustej galerii. Nie dochodzi drugi skaner ani migracja.
 
 ## Wynik części 1/2 · 2026-10-18
 
@@ -29,14 +39,15 @@ Usunięto debug/test z 99 578 KiB mediów syntetycznych, 3 084 KiB miniatur i 21
 | KL-SIATKA-1, D-235 | PhotosTimelineScreenTest: cztery rzeczywiste przejścia szczypaniem z tym samym ID i pionową pozycją; zmiana ustawienia gęstości podczas nieobecności siatki i odtworzenie po powrocie, także powtórnym. PhotosTimelineTest: geometria bez pustych początkowych pól. Istniejący GridPinchTest nadal sprawdza płaską siatkę w obu osiach i animację. |
 | KL-SIATKA-4, D-033 | PhotosTimelineScreenTest: żądania odpowiadają widocznym ID, nagłówki nie trafiają do miniatur ani wzbogacania, anulowanie po przewinięciu i dezaktywacji. PhotosTimelineTest: trzy rzędy z nagłówkami, końce i oba kierunki. Pomiar ruchu używa przesunięcia wspólnych widocznych elementów, by zmienna wysokość nagłówka nie udawała skoku szybkości. Progi i pomiar C3 pozostają; pełna płynność w C7. |
 | DS-EKRANY-2, DS-JEZYK-1, DS-TYPO-4, DS-DOSTEP-1/3 | Nagłówek dnia labelLarge 600, miesiąca titleMedium, onSurface, bez tła, ramek i linii; semantyka heading. Testy C1 pilnują kontrastu. PhotosTimelineScreenTest tworzy sześć podglądów z rzeczywistych miniatur demo-media w obu motywach przy tekście 200%. Odbiór wyglądu i czytnika poniżej. |
-| KL-ZDJECIA-5/7, DS-EKRANY-11 | Część 2/2. Dotychczasowe ThumbHash, stan błędu i dostęp do ponowienia pozostają z C3. |
+| KL-ZDJECIA-5, DS-EKRANY-2, DS-DOSTEP-2/3/4 | PhotosScrollTest: skraje, odstępy, niepełne rzędy, wysokości nagłówków i lata bez Bez daty. PhotosFastScrollTest: przeciąganie, anulowanie odczytów, regulacja przez semantykę, skraje, dymki, niekolidujące lata tylko przy 12 kolumnach, brak uchwytu dla krótkiej listy, bezczynność i oba motywy przy 200%. Klucze sortowania inne niż data dołączą w C6. |
+| KL-ZDJECIA-7, DS-EKRANY-11, DS-JEZYK-4, DS-RUCH-3 | PhotosEmptyStateTest: ikona/okrąg, komunikat pustej galerii, działające akcje dostępu i ponowienia, pierwszeństwo braku dostępu przed zapisanymi danymi, znany i nieznany postęp pod paskiem, napływ z Room przed Ready, cofnięcie/przywrócenie dostępu w pełnej aplikacji, zachowanie pierwszego startu i oba motywy przy 200%. Odbiór rzeczywistego dialogu/ustawień oraz czytnika poniżej. |
 | KL-ZDJECIA-6 | C6; do tego czasu Zdjęcia zachowują malejącą kolejność daty z zapytania C3. |
 
 ## Polecenia
 
-Z katalogu android: `./gradlew -q --console=plain :core:model:test :app:assembleDebug :app:assembleDebugAndroidTest`. Testy modułu na telefonie z katalogu głównego: `./tools/test-android-device.ps1 -TestClass pl.nightbosman.klisza.PhotosTimelineScreenTest,pl.nightbosman.klisza.MediaGridTest,pl.nightbosman.klisza.GridPinchTest -TimeoutSeconds 300`. Pełny zestaw części obejmuje Androida i repo-guard według D-229.
+Z katalogu android: `./gradlew -q --console=plain :core:model:test :app:assembleDebug :app:assembleDebugAndroidTest`. Testy modułu na telefonie z katalogu głównego: `./tools/test-android-device.ps1 -TestClass pl.nightbosman.klisza.PhotosTimelineScreenTest,pl.nightbosman.klisza.PhotosFastScrollTest,pl.nightbosman.klisza.PhotosEmptyStateTest,pl.nightbosman.klisza.MediaGridTest,pl.nightbosman.klisza.GridPinchTest -TimeoutSeconds 300`. Pełny zestaw części obejmuje Androida i repo-guard według D-229.
 
-Przy niedostępnym katalogu demona Kotlin lokalny build przyjmuje `-Pkotlin.compiler.execution.strategy=in-process`. Nie zmienia to plików projektu ani wydawanego wariantu. Raporty/logi lokalne są w ignorowanym local/c4-timeline/. Podglądy syntetyczne po obejrzeniu i pakiety testowe po regresji są usuwane w tej samej sesji.
+Przy niedostępnym katalogu demona Kotlin lokalny build przyjmuje `-Pkotlin.compiler.execution.strategy=in-process`. Nie zmienia to plików projektu ani wydawanego wariantu. Raporty/logi lokalne są w ignorowanym local/c4-timeline/. Logi części 2/2 są w local/c4-fast-scroll/. Podglądy syntetyczne po obejrzeniu i pakiety testowe po regresji są usuwane w tej samej sesji.
 
 ## Odbiór właściciela po części 1/2
 
@@ -46,3 +57,12 @@ Przy niedostępnym katalogu demona Kotlin lokalny build przyjmuje `-Pkotlin.comp
 - [ ] Szczypanie zachowuje to samo zdjęcie w pionie, a kolumna może się zmienić (D-235). Zmiana gęstości w Ustawieniach oraz powrót z Albumów/Ustawień zachowują miejsce.
 - [ ] Oba motywy, tekst 200% i czytnik: pełne etykiety, nagłówki odczytywane jako nagłówki, bez ramek i tła; miniatury nadal wracają po szybkim przewijaniu.
 - [ ] Po zmianie dnia, czasu lub strefy oraz po zgaszeniu ekranu/powrocie nagłówki odpowiadają aktualnej lokalnej dacie. Odbiór można połączyć ze zwykłą zmianą dnia; test nie wymaga przestawiania zegara telefonu.
+
+## Odbiór właściciela po części 2/2
+
+- [ ] Po rozpoczęciu przewijania złap uchwyt przy prawej krawędzi: dymek podaje miesiąc i rok, a dla końcowych elementów Bez daty; skraje odsłaniają pierwsze i ostatnie zdjęcia.
+- [ ] Przy 12 kolumnach tor pokazuje lata, bez nachodzących etykiet; przy 4/8 kolumnach lat nie ma. Uchwyt znika po bezczynności i wraca przy przewijaniu.
+- [ ] Oba motywy i tekst 200%: dymek mieści się na ekranie, etykiety są pełne, stany puste mają ikonę i czytelne zdanie. Przy wyłączonych animacjach indeksowanie nadal ma nieruchomy pasek.
+- [ ] Czytnik ekranu odczytuje „Szybkie przewijanie” i bieżącą datę; regulacja wartości przewija wstęgę, a czas na obsługę respektuje ustawienia dostępności.
+- [ ] Po cofnięciu dostępu do zdjęć lub filmów i powrocie do Kliszy nie widać zapisanych miniatur; „Nadaj dostęp” pozwala go przywrócić, także przez ustawienia po odmowie. Wystarczy rzeczywista zmiana uprawnień; test nie wymaga usuwania danych aplikacji.
+- [ ] Podczas indeksowania pasek jest pod górnym paskiem, a nowe elementy pojawiają się bez czekania na koniec. Pusta galeria po zakończeniu pokazuje „Tu pojawią się twoje zdjęcia i filmy”.

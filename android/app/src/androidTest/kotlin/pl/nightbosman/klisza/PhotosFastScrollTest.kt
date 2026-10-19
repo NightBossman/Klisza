@@ -63,6 +63,12 @@ class PhotosFastScrollTest {
         compose.onNodeWithTag("photos_fast_scroll_handle").performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(value)) }
         compose.waitForIdle()
     }
+    private fun capture(name: String) {
+        val image = compose.onRoot().captureToImage().asAndroidBitmap()
+        File(compose.activity.getExternalFilesDir(null), name).outputStream().use {
+            check(image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+        }
+    }
 
     @Test fun handleAppearsAfterScrollingSeeksBothEndsAndUsesUndatedBubble() {
         render()
@@ -77,6 +83,10 @@ class PhotosFastScrollTest {
         seek(0f)
         compose.onNodeWithTag("tile_demo-0").assertIsDisplayed()
         compose.onNodeWithTag("photos_fast_scroll_bubble").onChild().assertTextEquals("Październik 2026")
+        assertFalse(grid.canScrollBackward)
+        reveal()
+        seek(0f)
+        compose.onNodeWithTag("tile_demo-0").assertIsDisplayed()
         assertFalse(grid.canScrollBackward)
         compose.onNodeWithTag("photos_fast_scroll_handle").performSemanticsAction(SemanticsActions.SetProgress) { assertFalse(it(Float.NaN)) }
     }
@@ -108,6 +118,11 @@ class PhotosFastScrollTest {
         assertTrue(markers.size >= 2)
         assertTrue(markers.zipWithNext().all { (a, b) -> a.boundsInRoot.bottom <= b.boundsInRoot.top })
         compose.onNodeWithTag("photos_year_2026").assertIsDisplayed()
+        capture("years-c4-LIGHT.png")
+        compose.runOnIdle { theme = ThemeMode.DARK }
+        reveal()
+        compose.onNodeWithTag("photos_year_2026").assertIsDisplayed()
+        capture("years-c4-DARK.png")
         compose.runOnIdle { density = GridDensity.COLS_8 }
         reveal()
         compose.onNodeWithTag("photos_year_2026").assertDoesNotExist()
@@ -140,10 +155,7 @@ class PhotosFastScrollTest {
             val bounds = compose.onNodeWithTag("photos_fast_scroll_bubble").getUnclippedBoundsInRoot()
             val screen = compose.onRoot().getUnclippedBoundsInRoot()
             assertTrue(bounds.left >= screen.left && bounds.right <= screen.right && bounds.bottom <= screen.bottom)
-            val image = compose.onRoot().captureToImage().asAndroidBitmap()
-            File(compose.activity.getExternalFilesDir(null), "fast-scroll-c4-${mode.name}-${level.columns}.png").outputStream().use {
-                check(image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
-            }
+            capture("fast-scroll-c4-${mode.name}-${level.columns}.png")
         }
     }
 }

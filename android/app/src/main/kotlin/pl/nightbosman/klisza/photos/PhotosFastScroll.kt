@@ -22,7 +22,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.drop
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.designsystem.KliszaShapes
@@ -44,8 +45,9 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline, den
     val header = with(units) { (style.lineHeight.toDp() + 24.dp).roundToPx() }
     val metrics = remember(timeline, tile, header, spacing, headerHeights) { PhotosScroll(timeline, tile, header, spacing, headerHeights) }
     val viewport = layout.viewportSize.height
+    val years = remember(metrics, viewport) { metrics.years(viewport) }
     val fraction = metrics.fraction(grid.firstVisibleItemIndex, grid.firstVisibleItemScrollOffset, viewport)
-    val requests = remember(grid, timeline) { MutableStateFlow<PhotosScrollTarget?>(null) }
+    val requests = remember(grid, timeline, running) { Channel<PhotosScrollTarget>(Channel.CONFLATED) }
     val currentMetrics by rememberUpdatedState(metrics)
     fun target(value: Float) = if (value >= 1f) PhotosScrollTarget(timeline.entries.lastIndex, 0)
         else currentMetrics.target(value, viewport)
@@ -66,9 +68,9 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline, den
         else { delay(hideDelay); shown = false; bubble = false }
     }
     LaunchedEffect(requests, running) {
-        if (running) requests.collectLatest { target -> target?.let { grid.scrollToItem(it.index, it.offset) } }
+        if (running) requests.receiveAsFlow().collectLatest { target -> grid.scrollToItem(target.index, target.offset) }
     }
-    DisposableEffect(Unit) { onDispose { onDragging(false) } }
+    DisposableEffect(requests) { onDispose { requests.close(); onDragging(false) } }
     val entry = timeline.entries.getOrNull(grid.firstVisibleItemIndex)
     val date = entry?.let { timeline.groups[it.groupIndex].date }
     val label = if (date == null) stringResource(R.string.date_header_undated)
@@ -84,7 +86,7 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline, den
             .width(2.dp).fillMaxHeight().background(MaterialTheme.colorScheme.onSurfaceVariant, KliszaShapes.button))
         if (density == GridDensity.COLS_12 && !dragging && !bubble) {
             var previous = -Float.MAX_VALUE
-            metrics.years(viewport).forEach { marker ->
+            years.forEach { marker ->
                 val top = (marker.position * travel).coerceAtMost((constraints.maxHeight - markerHeight).coerceAtLeast(0f))
                 if (top - previous >= markerHeight + with(units) { 4.dp.toPx() }) {
                     previous = top
@@ -113,7 +115,7 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline, den
                 progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
                 setProgress { value ->
                     if (!value.isFinite()) false else {
-                        requests.value = target(value); bubble = true; shown = true; seek++; true
+                        requests.trySend(target(value)); bubble = true; shown = true; seek++; true
                     }
                 }
             }.onFocusChanged { focused = it.isFocused }.focusable()
@@ -124,7 +126,7 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline, den
                 }, onDragEnd = { onDragging(false) }, onDragCancel = { onDragging(false) }) { change, delta ->
                     change.consume()
                     position = (position + delta / travel).coerceIn(0f, 1f)
-                    requests.value = target(position)
+                    requests.trySend(target(position))
                 }
             }, contentAlignment = Alignment.Center) {
             Box(Modifier.size(40.dp, 48.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, KliszaShapes.button),

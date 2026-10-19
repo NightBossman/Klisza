@@ -32,6 +32,7 @@ import java.time.ZoneId
 import pl.nightbosman.klisza.BenchmarkMediaSetup
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.designsystem.*
+import pl.nightbosman.klisza.core.designsystem.icons.*
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.model.*
 import pl.nightbosman.klisza.core.media.ThumbHashPreview
@@ -41,21 +42,25 @@ fun PhotosTab(state: PhotosState = PhotosState(loading = false), active: Boolean
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap? = { null },
     onVisibleItems: (List<String>) -> Unit = {}, onRetry: () -> Unit = {}, density: GridDensity = GridDensity.COLS_4,
     densityEnabled: Boolean = true, onDensityChange: ((GridDensity) -> Unit)? = null, densityWriteFailed: Boolean = false,
-    dateHeaders: Boolean = true) {
+    dateHeaders: Boolean = true, canReadMedia: Boolean = true, onGrantAccess: () -> Unit = {},
+    indexing: Boolean = false, accessActionFailed: Boolean = false) {
     val calendar = rememberPhotosCalendar(active)
     when {
-        state.failed -> Column(Modifier.fillMaxSize().testTag("photos_content").padding(KliszaSpacing.screen),
-            verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(stringResource(R.string.photos_read_failed), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.error)
-            KliszaButton(onRetry) { Text(stringResource(R.string.onboarding_retry)) }
-        }
+        !canReadMedia -> PhotosEmptyState(KliszaIcons.Lock, stringResource(
+            if (accessActionFailed) R.string.photos_access_failed else R.string.onboarding_media_description),
+            stringResource(R.string.onboarding_grant), onGrantAccess, error = accessActionFailed)
+        state.failed -> PhotosEmptyState(KliszaIcons.TriangleAlert, stringResource(R.string.photos_read_failed),
+            stringResource(R.string.onboarding_retry), onRetry, error = true)
         state.loading -> Box(Modifier.fillMaxSize().testTag("photos_content"), contentAlignment = Alignment.Center) {
             KliszaLoadingIndicator(Modifier.size(48.dp))
         }
-        state.items.isEmpty() -> Box(Modifier.fillMaxSize().testTag("photos_content").padding(KliszaSpacing.screen),
-            contentAlignment = Alignment.Center) {
-            Text(stringResource(R.string.photos_empty), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
+        state.items.isEmpty() && indexing -> Column(Modifier.fillMaxSize().testTag("photos_content").padding(KliszaSpacing.screen),
+            verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            KliszaLoadingIndicator(Modifier.size(48.dp))
+            Spacer(Modifier.height(KliszaSpacing.section))
+            Text(stringResource(R.string.photos_indexing), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
         }
+        state.items.isEmpty() -> PhotosEmptyState(KliszaIcons.Image, stringResource(R.string.photos_empty))
         else -> Column {
             if (densityWriteFailed) Text(stringResource(R.string.grid_density_write_failed),
                 Modifier.padding(KliszaSpacing.screen), color = MaterialTheme.colorScheme.error)

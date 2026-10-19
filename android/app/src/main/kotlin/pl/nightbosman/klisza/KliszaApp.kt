@@ -49,7 +49,7 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                     OnboardingButton(viewModel::readSettings) { Text(stringResource(R.string.onboarding_retry)) }
                 } else SettingsLoading()
             }
-            state.visible -> {
+            state.visible && (state.settings?.onboardingCompleted != true || state.reviewing) -> {
                 BackHandler(enabled = state.step != OnboardingStep.WELCOME || state.reviewing) {
                     if (!foldersState.saving) viewModel.back()
                 }
@@ -90,8 +90,15 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                             loadThumbnail = { thumbnails?.load(it) }, onVisibleItems = onVisibleItems,
                             onRetry = { photosViewModel?.retry() }, density = state.settings!!.gridDensity,
                             densityEnabled = !state.saving, onDensityChange = viewModel::setGridDensity,
-                            densityWriteFailed = state.problem == OnboardingProblem.WRITE_SETTINGS) },
-                        albums = { AlbumsTab { navigation.open(GalleryScreen.SETTINGS) } })
+                            densityWriteFailed = state.problem == OnboardingProblem.WRITE_SETTINGS,
+                            canReadMedia = state.access.canReadMedia,
+                            onGrantAccess = {
+                                if (state.problem == OnboardingProblem.ACCESS_DENIED) viewModel.open(AccessTarget.APP_DETAILS)
+                                else onGrant(OnboardingStep.MEDIA)
+                            }, indexing = state.index is pl.nightbosman.klisza.core.model.InitialIndexState.Scanning,
+                            accessActionFailed = state.problem == OnboardingProblem.OPEN_SETTINGS) },
+                        albums = { AlbumsTab { navigation.open(GalleryScreen.SETTINGS) } },
+                        indexProgress = { if (state.access.canReadMedia) PhotosIndexProgress(state.index) })
                 }
             }
         }

@@ -51,4 +51,13 @@ class PhotosScrollTest {
         assertEquals(scroll.fraction(1, 30, 100), scroll.fraction(12, 30, 100), 0f)
         assertEquals(1f, scroll.fraction(timeline.entries.lastIndex, Int.MAX_VALUE, 100), 0f)
     }
+    @Test fun measuredWrappedHeadersAdjustPositionsWithoutMovingTheBeginning() {
+        val timeline = timeline(GridDensity.COLS_4)
+        val normal = PhotosScroll(timeline, 90, 72, 2)
+        val wrapped = PhotosScroll(timeline, 90, 72, 2, mapOf(timeline.groups.first().key to 120))
+        assertEquals(normal.height + 48f, wrapped.height, 0f)
+        assertEquals(PhotosScrollTarget(0, 0), wrapped.target(0f, 100))
+        val target = wrapped.target(.5f, 100)
+        assertEquals(.5f, wrapped.fraction(target.index, target.offset, 100), .005f)
+    }
 }

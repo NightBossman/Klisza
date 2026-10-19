@@ -20,7 +20,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - C4 · część 2/2: szybkie przewijanie z dymkiem i znacznikami lat oraz stany puste.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- C4 2/2: model i uchwyt/dymek/znaczniki lat działają; cztery testy JVM, build debug/test OK. Cztery z pięciu testów telefonu przeszły; poprawiony test wymaga rzeczywistego przesunięcia po zmianie gęstości, pozostaje powtórka. Dalej stany puste/postęp i końcowa regresja.
+- C4 2/2: gotowe szybkie przewijanie, lata, stany puste, powrót dostępu i pasek indeksowania (D-236/D-237); 78 JVM, 5 testów uchwytu i 7 stanów pustych OK. Końcowy build zatrzymał lint testu: ViewModel przeniesiono poza kompozycję; trwa dokończenie buildów. Pozostała pełna regresja telefonu, release/podpis, podglądy, sprzątanie i zamknięcie dokumentów.
 - D-234/D-235: grupy zawsze od lewej; szczypanie zachowuje ID/pion, kolumna może się zmienić. Sortowanie inne niż data w C6, zaznaczanie nagłówkiem w C5; bez zmian Room/protokołu i wersji.
 
 ## Zadania właściciela (najwyżej 5)
