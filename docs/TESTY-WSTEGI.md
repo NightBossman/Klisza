@@ -73,6 +73,29 @@ Po D-242 przeszły pełne 153 testy telefonu (jeden nowy) i 78 JVM, buildy debug
 
 Usunięto debug/test/benchmark/benchmark.tests wraz z prywatnymi mediami; debug zawierał 99 578 KiB mediów, 8 693 KiB cache i 35 PNG. Usunięto 106 870 KiB katalogu pomiarowego telefonu, osiem lokalnych PNG, surowy profil i cztery puste foldery testowe. MediaStore ma zero wpisów aplikacji testowej, a na telefonie pozostaje tylko zwykły release. Target 4 605 671 380 B jest poniżej 5 GB; pod local/c4-fast-scroll/ pozostały tylko małe raporty, logi i skrypty. Bez worktree, danych 1 GiB i kopii EXE. Ponowną enumerację USB odnotował Windows, ale przyczyna nie została ustalona; połączenie wróciło bez obsługi telefonu przez właściciela.
 
+## Zamknięcie części 2/2 · 2026-10-19
+
+Profil simpleperf izolowanego release (nonMinified, kompilacja speed, dwa gesty uchwytu po 3,5 s) pokazał, gdzie po D-242 zostawał czas głównego wątku. Kompozycja kafelka zajmowała 21%: opis przez String.format 6%, URI 3%, efekty i podgląd. Rekompozycje zajmowały 28%, bo każda gotowa miniatura i zmiana widoczności unieważniały wszystkie kafelki. W tle cztery wątki Room powtarzały zapytania 10 000 Zdjęć i folderów po każdym zapisie wzbogacania. Profil służył tylko lokalizacji kosztu; liczby zmian pochodzą z Macrobenchmark.
+
+D-243 rysuje kafelek jednym węzłem i przekazuje obraz do slotu tego kafelka. Opis powstaje z wzorca bez String.format, a elementy rozkładają się na pule ponownego użycia dopasowane do skoku uchwytu. D-244 przyjmuje z Room najwyżej jedną listę na 500 ms, bez opóźniania pierwszej zmiany. Po zmianach kafelek zajmuje 4% głównego wątku, rekompozycje 9%, a resztę LazyGrid przy tworzeniu nowych elementów.
+
+| Metryka Macrobenchmark (D-241) | HEAD e625cee | D-243/D-244 bez pul | Z pulami |
+|---|---:|---:|---:|
+| Zwykłe przewijanie: P95 CPU | 13,38 ms | 7,27 / 8,43 ms | 7,29 ms |
+| Zwykłe przewijanie: CPU >8,3 ms | 27,04% | 3,40 / 5,23% | 3,83% |
+| Zwykłe przewijanie: przekroczony termin | 3,45% | 0,23 / 0,00% | 0,00% |
+| Uchwyt: P50 / P95 CPU | 17,60 / 31,55 ms | 11,06 / 18,94 ms; 10,76 / 19,96 ms | 9,95 / 16,85 ms |
+| Uchwyt: CPU >16,7 ms | 56,10% | 7,49 / 9,55% | 5,14% |
+| Uchwyt: przekroczony termin | 80,04% | 12,05 / 14,29% | 9,36% |
+
+Wszystkie serie wykonano tego samego dnia na POCO, tą samą instrumentacją i po trzy powtórzenia scenariusza. Kolejność: HEAD, bez pul, z pulami, ponownie bez pul; thermalThrottleSleepSeconds = 0. Telefon ma ustawione przez właściciela 60 Hz, więc przekroczony termin oznacza ponad 16,7 ms. Seria z pulami nie zawiera jeszcze zwalniania obrazów przy dezaktywacji slotu. Końcowej serii na commicie nie ukończono, bo MIUI zaczęło odrzucać ponowną instalację pakietu .benchmark wykonywaną przez Macrobenchmark (INSTALL_FAILED_USER_RESTRICTED). Raporty JSON, skrypty i zestawienie są w local/c4-close/.
+
+D-034 nadal nie jest zaliczone: uchwyt przekracza 8,3 ms CPU w 85,35% klatek, zwykłe przewijanie w 3,83%. Każdy skok uchwytu tworzy cały widok LazyGrid. Według D-245 C4 zamykamy na kryterium planu, ciągłości gestu i zmierzonej poprawie, a bramka D-034 przechodzi do C7.
+
+Przeszło 80 testów JVM (dwa nowe dla ograniczenia aktualizacji) i pełne 153 testy telefonu, a także 42 testy siatki, wstęgi i uchwytu po każdej zmianie kafelka. Testy rozpoznają rodzaj obrazu przez właściwość semantyki TileImage. Przeszły buildy debug, podpisany release, benchmarkRelease i nonMinifiedRelease oraz lintDebug, verifyModuleBoundaries i repo-guard. Obejrzano cztery podglądy: siatki 4 i 8 kolumn w obu motywach, dymek 12 kolumn i wstęgę. Kafelki są kwadratowe i przycięte do środka, filmy mają miniatury. Release 0.4.0 (2 830 113 B, podpis v2, profil startowy, bez danych syntetycznych) zainstalowano jako aktualizację zwykłej Kliszy i uruchomiono bez błędów.
+
+Usunięto pakiety debug, debug.test i benchmark.tests razem z prywatnymi mediami oraz 6 123 KiB podglądów. Usunięto też profile simpleperf i pliki tymczasowe Macrobenchmark z /data/local/tmp. MediaStore nie ma wpisów aplikacji testowych. Lokalnie usunięto APK, próbki profili i podglądy; local/c4-close/ ma 780 KiB raportów, logów i skryptów. Target 4 124 143 304 B jest poniżej 5 GB.
+
 ## Pokrycie wymagań
 
 | Wymaganie | Automatyczny dowód / odbiór |
