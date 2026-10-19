@@ -47,10 +47,10 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline, den
     val viewport = layout.viewportSize.height
     val years = remember(metrics, viewport) { metrics.years(viewport) }
     val fraction = metrics.fraction(grid.firstVisibleItemIndex, grid.firstVisibleItemScrollOffset, viewport)
-    val requests = remember(grid, timeline, running) { Channel<PhotosScrollTarget>(Channel.CONFLATED) }
+    val requests = remember(grid) { Channel<Float>(Channel.CONFLATED) }
     val currentMetrics by rememberUpdatedState(metrics)
-    fun target(value: Float) = if (value >= 1f) PhotosScrollTarget(timeline.entries.lastIndex, 0)
-        else currentMetrics.target(value, viewport)
+    val currentTimeline by rememberUpdatedState(timeline)
+    val currentViewport by rememberUpdatedState(viewport)
     var shown by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
     var bubble by remember { mutableStateOf(false) }
@@ -68,7 +68,11 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline, den
         else { delay(hideDelay); shown = false; bubble = false }
     }
     LaunchedEffect(requests, running) {
-        if (running) requests.receiveAsFlow().collectLatest { target -> grid.scrollToItem(target.index, target.offset) }
+        if (running) requests.receiveAsFlow().collectLatest { fraction ->
+            val target = if (fraction >= 1f) PhotosScrollTarget(currentTimeline.entries.lastIndex, 0)
+                else currentMetrics.target(fraction, currentViewport)
+            if (target.index >= 0) grid.scrollToItem(target.index, target.offset)
+        } else requests.tryReceive()
     }
     DisposableEffect(requests) { onDispose { requests.close(); onDragging(false) } }
     val entry = timeline.entries.getOrNull(grid.firstVisibleItemIndex)
@@ -108,6 +112,7 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline, den
             }
         }
         val currentFraction by rememberUpdatedState(fraction)
+        val currentTravel by rememberUpdatedState(travel)
         Box(Modifier.align(Alignment.TopEnd).offset { IntOffset(0, y.roundToInt()) }.size(48.dp)
             .testTag("photos_fast_scroll_handle").semantics {
                 contentDescription = description
@@ -115,18 +120,18 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline, den
                 progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
                 setProgress { value ->
                     if (!value.isFinite()) false else {
-                        requests.trySend(target(value)); bubble = true; shown = true; seek++; true
+                        requests.trySend(value); bubble = true; shown = true; seek++; true
                     }
                 }
             }.onFocusChanged { focused = it.isFocused }.focusable()
-            .pointerInput(timeline, travel, viewport) {
+            .pointerInput(grid) {
                 var position = 0f
                 detectVerticalDragGestures(onDragStart = {
                     position = currentFraction; onDragging(true); bubble = true
                 }, onDragEnd = { onDragging(false) }, onDragCancel = { onDragging(false) }) { change, delta ->
                     change.consume()
-                    position = (position + delta / travel).coerceIn(0f, 1f)
-                    requests.trySend(target(position))
+                    position = (position + delta / currentTravel).coerceIn(0f, 1f)
+                    requests.trySend(position)
                 }
             }, contentAlignment = Alignment.Center) {
             Box(Modifier.size(40.dp, 48.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, KliszaShapes.button),

@@ -103,6 +103,14 @@ class PhotosFastScrollTest {
         compose.waitUntil(5000) { cancelled.containsAll(started) }
         compose.onNodeWithTag("photos_fast_scroll_bubble").assertIsDisplayed()
         assertTrue(grid.firstVisibleItemIndex > before)
+        val firstMove = grid.firstVisibleItemIndex
+        compose.runOnIdle { rows = rows.map { it.copy(generationModified = it.generationModified + 1) } }
+        compose.onNodeWithTag("photos_fast_scroll_handle").performTouchInput { moveBy(Offset(0f, 180f)) }
+        compose.runOnIdle { assertTrue("The held drag stopped after an index update", grid.firstVisibleItemIndex > firstMove) }
+        val secondMove = grid.firstVisibleItemIndex
+        compose.runOnIdle { rows = rows.map { it.copy(thumbHash = byteArrayOf(1)) } }
+        compose.onNodeWithTag("photos_fast_scroll_handle").performTouchInput { moveBy(Offset(0f, 180f)) }
+        compose.runOnIdle { assertTrue("The held drag stopped after enrichment", grid.firstVisibleItemIndex > secondMove) }
         compose.onNodeWithTag("photos_fast_scroll_handle").performTouchInput { up() }
         compose.runOnIdle { active = false }
         compose.onNodeWithTag("photos_fast_scroll_handle").assertDoesNotExist()

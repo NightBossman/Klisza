@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.4.0 · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: C4 · część 2/2 — ukończona
+Bieżący etap: C4 · część 2/2 — poprawka po odbiorze
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -17,10 +17,11 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - B6 · część 3/3 (2026-10-16): EXIF z pliku, atomowe ukończenie, kolejka widoczne → najnowsze → pozostałe, dwie drogi WorkManagera OR i nadrabianie przy otwarciu. 44 JVM, 80 telefonu (18 nowych), 374 Rust; wszystkie warianty/buildy, lint, granice, fmt/clippy, guard, generatory, podpis/R8/profil APK, PE i 22 testy wydań OK. D-220–222, docs/TESTY-WZBOGACANIA.md; B ukończona, wspólna wersja 0.4.0.
 
 ## Następne
-- C5: znaczki i zaznaczanie.
+- C4: naprawić zatrzymanie uchwytu podczas ciągłego przeciągania; C5 po poprawce.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- Właściciel zgłosił zatrzymanie uchwytu po krótkim ruchu i bardzo niską płynność. Poprzednie testy C4 sprawdzały jeden ruch palca; nie dowodzą ciągłości gestu ani wydajności release.
+- Błąd gestu odtworzono na telefonie przed poprawką: drugi ruch zatrzymał się po aktualizacji indeksu. D-238 stabilizuje pointerInput/kolejkę i przelicza cel na aktualnych danych; ten sam przypadek oraz wszystkie 5 testów uchwytu przechodzą. Build debug/test OK; pozostał release, jego odbiór, lint i sprzątanie.
 
 ## Zadania właściciela (najwyżej 5)
 - C4/C3: odbierz uchwyt, dymek miesiąca/roku i lata przy 12 kolumnach, skraje i Bez daty, powrót dostępu oraz postęp indeksowania; oba motywy/tekst 200%/czytnik. Nadal nagłówki i szczypanie z zachowaniem ID/pionu (D-235), powroty/wybudzenie i lokalna data/strefa. Listy: docs/TESTY-WSTEGI.md i TESTY-SIATKI.md, nadal odbiór C1/C2. Release zainstalowany; podgląd po dotknięciu w D1.
