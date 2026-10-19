@@ -1,13 +1,13 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.4.0 · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: C4 · część 2/2 — poprawka po odbiorze
+Bieżący etap: C4 · część 2/2 — gest poprawiony, wydajność otwarta
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
 
 ## Ostatnie etapy (najwyżej 8, najnowsze na górze)
-- C4 · część 2/2 (2026-10-19): uchwyt z dymkiem daty i latami przy 12 kolumnach, dostępne skoki, stany puste/dostępu/błędu oraz postęp i napływ Room. 78 JVM i 152 telefonu; debug/release/oba benchmark, lint/granice i guard OK. 14 podglądów 200% obejrzano, release zainstalowano; D-236/D-237 i docs/TESTY-WSTEGI.md. C4 ukończony, wersja 0.4.0.
+- C4 · część 2/2 (2026-10-19): po zgłoszeniu właściciela cofnięto zamknięcie C4. Odtworzono urwanie gestu przy aktualizacji indeksu i naprawiono (D-238); D-239 usuwa synchroniczny pomiar siatki i powtarzane formatowanie. Ten sam ciągły dotyk oraz gesty Androida w release przechodzą; buildy, 67 modelu, 5 uchwytu, lint/granice i guard OK. Poprawka zainstalowana; wydajność i wygląd pozostają otwarte, docs/TESTY-WSTEGI.md.
 - C4 · część 1/2 (2026-10-18): nagłówki dni 4 / miesięcy 8/12, polskie etykiety i Bez daty; grupy od lewej, kotwica pionowa, mapowanie widoczności/prefetch i osobne kolejki gęstości. 73 JVM, 140 telefonu i 10 powtórzonych C4; debug/release/oba benchmark, lint/granice i guard OK. Sześć podglądów 200% obejrzano, release zainstalowano. D-234/D-235 i docs/TESTY-WSTEGI.md; wersja 0.4.0.
 - C3 · część 3/3 (2026-10-18): ThumbHash z indeksu, trzy rzędy wyprzedzenia, pierwszeństwo widocznych i pauza 6/6/4 rzędów/s z pomiaru release. 66 JVM, 130 telefonu, debug/release/oba benchmark, lint/granice i guard OK; dwa podglądy przy 200% obejrzano, release zainstalowano. D-232/D-233 i docs/TESTY-SIATKI.md; C3 ukończony, wersja 0.4.0.
 - C3 · część 2/3 (2026-10-17): wspólne 4/8/12 w Wyglądzie i gestach, punkt zaczepienia w obu osiach, animacja na istniejących bitmapach i trwały zapis. 61 JVM, 124 telefonu (10 nowych), debug/release/oba benchmark, lint/granice i guard OK; sześć podglądów przy 200% obejrzano, release zainstalowano. D-230/D-231 i docs/TESTY-SIATKI.md; wersja 0.4.0.
@@ -17,21 +17,21 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - B6 · część 3/3 (2026-10-16): EXIF z pliku, atomowe ukończenie, kolejka widoczne → najnowsze → pozostałe, dwie drogi WorkManagera OR i nadrabianie przy otwarciu. 44 JVM, 80 telefonu (18 nowych), 374 Rust; wszystkie warianty/buildy, lint, granice, fmt/clippy, guard, generatory, podpis/R8/profil APK, PE i 22 testy wydań OK. D-220–222, docs/TESTY-WZBOGACANIA.md; B ukończona, wspólna wersja 0.4.0.
 
 ## Następne
-- C4: naprawić zatrzymanie uchwytu podczas ciągłego przeciągania; C5 po poprawce.
+- C4: dopracować płynność i wygląd uchwytu zgłoszone przez właściciela; C5 po zamknięciu poprawki.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- Właściciel zgłosił zatrzymanie uchwytu po krótkim ruchu i bardzo niską płynność. Poprzednie testy C4 sprawdzały jeden ruch palca; nie dowodzą ciągłości gestu ani wydajności release.
-- D-238 naprawia zerwanie gestu; 5 testów uchwytu i 10 integracyjnych oraz dwa rzeczywiste gesty release 3,5 s docierają do dołu/góry. Płynność zła: 82,46% spóźnionych klatek, P95 81 ms. D-239 usuwa synchroniczny pomiar/ponowne formatowanie; build debug/test, 67 modelu i 5 uchwytu OK. Trwa build release/lint/granice; potem ten sam pomiar, instalacja i sprzątanie.
+- D-238/D-239 wdrożone w podpisanym release 0.4.0. Ciągły dotyk z aktualizacją generacji/ThumbHash odtwarzał błąd przed zmianą i przechodzi po niej; dwa gesty Androida po 3,5 s dochodzą do obu końców toru. Poprzedni test jednego ruchu nie był wystarczający.
+- Ten sam scenariusz release: uchwyt 82,46% → 4,34% jank, P95 81 → 32 ms; zwykłe przesunięcia 6,01% → 0,34%, P95 31 → 10 ms. To gfxinfo, nie zaliczenie D-034 (<1% ponad 8,3 ms); wygląd bez poprawy. Kod/testy/buildy/lint/granice/guard gotowe, dane testowe usunięte; raport docs/TESTY-WSTEGI.md, logi local/c4-fast-scroll/.
 
 ## Zadania właściciela (najwyżej 5)
-- C4/C3: odbierz uchwyt, dymek miesiąca/roku i lata przy 12 kolumnach, skraje i Bez daty, powrót dostępu oraz postęp indeksowania; oba motywy/tekst 200%/czytnik. Nadal nagłówki i szczypanie z zachowaniem ID/pionu (D-235), powroty/wybudzenie i lokalna data/strefa. Listy: docs/TESTY-WSTEGI.md i TESTY-SIATKI.md, nadal odbiór C1/C2. Release zainstalowany; podgląd po dotknięciu w D1.
+- C4/C3: zgłoszenie urywania gestu obsłużono i poprawkę zainstalowano; dopracowanie wydajności/wyglądu należy do agenta. Nadal odbiór dostępności, dymków/lat/Bez daty, dostępu, indeksowania, nagłówków/szczypania (D-235), powrotów i lokalnej daty; listy docs/TESTY-WSTEGI.md i TESTY-SIATKI.md, także C1/C2. Podgląd po dotknięciu w D1.
 - Lista B (0.4.0): pierwszy start prowadzi przez uprawnienia i przyciski MIUI otwierają właściwe ekrany; „Które foldery są twoje?” pokazuje albumy z Galerii MIUI; „Gotowe” podaje zbliżoną liczbę elementów. Pełna lista: docs/plans/LOOP-1.md. B6: opcjonalnie podaj samą prawdziwą nazwę pliku Screenrecorder; docs/TESTY-DAT.md. Przy odbiorze C3/D3 obejrzyj metadane po zamknięciu/powrocie aplikacji i przerwie MIUI lub zmianie zasilania; docs/TESTY-WZBOGACANIA.md.
 - Odbierz B3–B5 także z Ustawień: trzy potwierdzenia MIUI, oznaczanie/cofnięcie folderów, okładki, tekst 200%, czytnik i animacje; docs/TESTY-PIERWSZEGO-URUCHOMIENIA.md, TESTY-ALBUMOW.md i TESTY-SYNCHRONIZACJI.md. Dialog części zdjęć wymaga Androida 14+.
 - Pobierz i uruchom EXE z v0.3.3; sprawdź: PPM i Shift+F10 od razu otwierają menu, LPM po terminie dwukliku, dwuklik otwiera folder, zamknięte menu nie wraca; docs/TESTY-ZASOBNIKA.md. Pozostaje odbiór R: 12 punktów w docs/plans/LOOP-1.md, w tym okno informacji, motyw/DPI, restart Eksploratora, aktualizacja/autostart, wybudzenie/sieć i parowanie. Skanowanie Kliszą po T2.
 - Lista A: odbierz prywatne repozytorium, zielone CI i wydanie v0.2.0; skopiuj keystore i hasła z %USERPROFILE%\.klisza\ do menedżera haseł (klucz jest stały).
 
 ## Pomiary (najwyżej 6 linii)
-- C4 2/2: APK release 2830113 B, podpis/profil startowy i brak danych testowych potwierdzone; target 4605671380 B (<5 GB). Usunięto debug/test z 99578 KiB mediów, 9484 KiB miniatur i 35 podglądami, pięć pustych folderów telefonu i 14 lokalnych PNG; MediaStore: 0 testowych wpisów. local/c4-fast-scroll/ zawiera tylko małe raporty/logi; bez worktree, danych 1 GiB i kopii EXE.
+- C4 poprawka: APK release 2830113 B, podpis/profil i brak danych syntetycznych OK; target 4605671380 B (<5 GB). Usunięto debug/test/benchmark (debug: 99578 KiB mediów, 6812 KiB miniatur, 14 PNG), sondy/XML/trace telefonu i duże pliki lokalne. MediaStore: 0 testowych wpisów, został tylko zwykły release; pod local/c4-fast-scroll/ małe raporty/logi/skrypty, bez worktree/GiB/EXE.
 - C4 1/2: APK release 2796925 B, podpis/profil startowy i brak zasobów testowych potwierdzone; target 4605671380 B (<5 GB). Usunięto debug/test z 99578 KiB mediów, 3084 KiB miniatur i 21 podglądami, pięć pustych folderów telefonu oraz sześć lokalnych PNG. MediaStore: 0 testowych wpisów. local/c4-timeline/ ma tylko małe raporty/logi; bez worktree, danych 1 GiB i kopii EXE.
 - C3 3/3: release P95 rzędu 79,213/74,556/101,190 ms (4/8/12), progi 6/6/4 rzędów/s; pełna płynność w C7. APK 2780097 B; target 4605671380 B (<5 GB). Usunięto pakiety benchmark/debug/test, 99578 KiB danych debug, 3576 KiB miniatur, 15 podglądów telefonu, dwa PNG i puste foldery. MediaStore: 0 testowych wpisów. local/c3-loading/ zawiera tylko małe raporty/logi.
 - C3 2/3: APK release 2763713 B; target 4605671380 B (<5 GB). Usunięto 99578 KiB syntetycznych mediów debug, 2000 KiB miniatur, 17 podglądów telefonu, siedem lokalnych PNG i puste foldery; MediaStore ma 0 wpisów testowych. Pod local/c3-density/ tylko mały JSON i logi, bez mediów/EXE/worktree.
@@ -49,4 +49,4 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - D-225–228/D-230/D-235: menu dodaje Sprzątacz/Statystyki w H2/G1, Albumy w E1; powyżej 130% tekstu pasek ma dwa wiersze. Miniatury: adapter systemowy zamiast Coil 3. Wstęga C4 zaczyna grupy od lewej; szczypanie zachowuje ID/pion, kolumna może się zmienić. Płaska siatka zachowuje obie osie przez niepełny pierwszy wiersz; skraje ograniczają kotwicę.
 
 ## Dług techniczny (najwyżej 5)
-- brak
+- C4: D-034 niezaliczone mimo poprawy po D-239; P95 uchwytu 32 ms, zwykłego ruchu 10 ms na syntetycznych 10000 elementach. Wygląd uchwytu zgłoszony przez właściciela pozostaje do poprawy; C4 otwarty.
