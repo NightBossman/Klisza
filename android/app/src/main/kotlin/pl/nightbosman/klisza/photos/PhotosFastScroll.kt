@@ -21,7 +21,6 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.drop
@@ -68,10 +67,10 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline, den
         else { delay(hideDelay); shown = false; bubble = false }
     }
     LaunchedEffect(requests, running) {
-        if (running) requests.receiveAsFlow().collectLatest { fraction ->
+        if (running) requests.receiveAsFlow().collect { fraction ->
             val target = if (fraction >= 1f) PhotosScrollTarget(currentTimeline.entries.lastIndex, 0)
                 else currentMetrics.target(fraction, currentViewport)
-            if (target.index >= 0) grid.scrollToItem(target.index, target.offset)
+            if (target.index >= 0) grid.requestScrollToItem(target.index, target.offset)
         } else requests.tryReceive()
     }
     DisposableEffect(requests) { onDispose { requests.close(); onDragging(false) } }
