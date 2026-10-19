@@ -21,7 +21,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
 - D-240: odroczone odczyty pozycji, miesiąc z derivedStateOf, scalenie raz na klatkę i ukrycie bez licznika kompozycji. Pigułka bez pionowej linii, z obrysem/cieniem i kolorem dotyku; debug oraz APK instrumentacji budują się. Regresja rozszerzona o przytrzymanie >2 s, zmianę kierunku i rozmiar 40×48 dp.
-- Pozostały testy telefonu, build release i pomiar przed/po na POCO, odbiór podglądów oraz pełna regresja. USB niestabilne, ADB zgłasza brak urządzeń; właściciel powiadomiony. Nie zaliczono płynności ani wyglądu. Baza D-239: uchwyt 4,34% jank/P95 32 ms, zwykły ruch 0,34%/10 ms; docs/TESTY-WSTEGI.md, local/c4-fast-scroll/. Testowy benchmark zainstalowany, wymaga sprzątnięcia.
+- D-241: nowy PhotosScrollBenchmark, dwa scenariusze po 3 powtórzenia, FrameTimingMetric/CompilationMode.Full. 78 JVM, debug/release/oba warianty benchmark, lint/granice i 5 testów uchwytu przechodzą. Pozostały pomiary przed/po (baza a5c33f1 jest na telefonie), podglądy i pełna regresja. Restart ADB przywrócił USB; debug/test/benchmark i benchmark.tests wymagają sprzątnięcia. C4 nadal otwarty; logi local/c4-fast-scroll/.
 
 ## Zadania właściciela (najwyżej 5)
 - C4/C3: zgłoszenie urywania gestu obsłużono i poprawkę zainstalowano; dopracowanie wydajności/wyglądu należy do agenta. Nadal odbiór dostępności, dymków/lat/Bez daty, dostępu, indeksowania, nagłówków/szczypania (D-235), powrotów i lokalnej daty; listy docs/TESTY-WSTEGI.md i TESTY-SIATKI.md, także C1/C2. Podgląd po dotknięciu w D1.
