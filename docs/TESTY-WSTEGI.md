@@ -28,6 +28,14 @@ Obejrzano sześć podglądów obu motywów przy 4/8/12 i tekście 200%: pełne e
 
 Usunięto debug/test z 99 578 KiB mediów syntetycznych, 3 084 KiB miniatur i 21 podglądami; także pięć pustych folderów testowych telefonu oraz sześć lokalnych PNG. MediaStore ma zero wpisów testowej aplikacji, na telefonie pozostaje release. Target 4 605 671 380 B jest poniżej 5 GB. local/c4-timeline/ zawiera tylko małe raporty i logi; bez worktree, kopii EXE i danych 1 GiB.
 
+## Wynik części 2/2 · 2026-10-19
+
+Ukończono część 2/2 i cały C4. Przeszło 78 testów JVM (5 nowych) oraz pełne 152 testy telefonu (12 nowych), w jednym końcowym przebiegu na ustabilizowanym kodzie. Debug, podpisany release, benchmarkRelease i nonMinifiedRelease, lintDebug, verifyModuleBoundaries oraz repo-guard są poprawne. Testy sprawdzają zachowanie i geometrię; pełna ocena płynności release pozostaje w C7. Wybór sortowania pozostaje w C6, zaznaczanie nagłówkiem w C5.
+
+Obejrzano 14 podglądów przy tekście 200%: sześć dymków przy 4/8/12 w obu motywach, dwa układy znaczników lat i sześć stanów pustych/dostępu/błędu. Dymki mieszczą się na ekranie, lata nie nachodzą na siebie, tekst jest pełny, a błędy używają roli error. Release 2 830 113 B ma poprawny podpis i profil startowy, nie zawiera danych syntetycznych; został zainstalowany i uruchomiony na POCO.
+
+Usunięto pakiety debug/test z 99 578 KiB mediów syntetycznych, 9 484 KiB miniatur i 35 podglądami; także pięć pustych folderów telefonu i 14 lokalnych PNG. MediaStore ma zero wpisów testowych. Target 4 605 671 380 B pozostaje poniżej 5 GB. local/c4-fast-scroll/ zawiera tylko małe raporty i logi; bez worktree, kopii EXE i danych 1 GiB. D-236/D-237 opisują wybory, wersja pozostaje 0.4.0; następny C5.
+
 ## Pokrycie wymagań
 
 | Wymaganie | Automatyczny dowód / odbiór |
