@@ -22,6 +22,8 @@ if ($TestClass) {
 }
 $runnerArguments += $runner
 $process = Start-Process -FilePath $AdbPath -ArgumentList $runnerArguments -WindowStyle Hidden -PassThru -RedirectStandardOutput $output -RedirectStandardError $errors
+# Windows PowerShell reports no ExitCode unless the handle was opened before the process exits.
+$null = $process.Handle
 $clock = [Diagnostics.Stopwatch]::StartNew()
 $activatedTest = ''
 try {
