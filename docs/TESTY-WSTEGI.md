@@ -88,9 +88,25 @@ D-243 rysuje kafelek jednym węzłem i przekazuje obraz do slotu tego kafelka. O
 | Uchwyt: CPU >16,7 ms | 56,10% | 7,49 / 9,55% | 5,14% |
 | Uchwyt: przekroczony termin | 80,04% | 12,05 / 14,29% | 9,36% |
 
-Wszystkie serie wykonano tego samego dnia na POCO, tą samą instrumentacją i po trzy powtórzenia scenariusza. Kolejność: HEAD, bez pul, z pulami, ponownie bez pul; thermalThrottleSleepSeconds = 0. Telefon ma ustawione przez właściciela 60 Hz, więc przekroczony termin oznacza ponad 16,7 ms. Seria z pulami nie zawiera jeszcze zwalniania obrazów przy dezaktywacji slotu. Końcowej serii na commicie nie ukończono, bo MIUI zaczęło odrzucać ponowną instalację pakietu .benchmark wykonywaną przez Macrobenchmark (INSTALL_FAILED_USER_RESTRICTED). Raporty JSON, skrypty i zestawienie są w local/c4-close/.
+Wszystkie serie wykonano tego samego dnia na POCO, tą samą instrumentacją i po trzy powtórzenia scenariusza. Kolejność: HEAD, bez pul, z pulami, ponownie bez pul; thermalThrottleSleepSeconds = 0. Telefon ma ustawione przez właściciela 60 Hz, więc przekroczony termin oznacza ponad 16,7 ms. Seria z pulami nie zawiera jeszcze zwalniania obrazów przy dezaktywacji slotu. Końcowej serii na commicie nie dało się wtedy ukończyć: MIUI odrzucało ponowną instalację pakietu .benchmark, którą wykonuje Macrobenchmark (INSTALL_FAILED_USER_RESTRICTED). Raporty JSON, skrypty i zestawienie są w local/c4-close/.
 
-D-034 nadal nie jest zaliczone: uchwyt przekracza 8,3 ms CPU w 85,35% klatek, zwykłe przewijanie w 3,83%. Każdy skok uchwytu tworzy cały widok LazyGrid. Według D-245 C4 zamykamy na kryterium planu, ciągłości gestu i zmierzonej poprawie, a bramka D-034 przechodzi do C7.
+### Końcowa seria · 2026-11-01
+
+Po odblokowaniu instalacji przez USB powtórzono pomiar tą samą instrumentacją, najpierw dla bazy e625cee, a zaraz po niej dla 105bc3d (kod D-243/D-244 ze zwalnianiem obrazów). Telefon nadal pracował przy 60 Hz; thermalThrottleSleepSeconds = 0.
+
+| Metryka Macrobenchmark (D-241) | Baza e625cee | 105bc3d |
+|---|---:|---:|
+| Zwykłe przewijanie: P95 CPU | 12,38 ms | 6,66 ms |
+| Zwykłe przewijanie: CPU >8,3 ms | 22,55% | 0,94% |
+| Zwykłe przewijanie: przekroczony termin | 1,61% | 0,12% |
+| Uchwyt: P50 / P95 CPU | 16,08 / 27,26 ms | 8,89 / 13,95 ms |
+| Uchwyt: CPU >8,3 ms | 78,12% | 68,08% |
+| Uchwyt: CPU >16,7 ms | 45,46% | 1,74% |
+| Uchwyt: przekroczony termin | 70,06% | 3,25% |
+
+Baza ma 869/1179 klatek (zwykłe/uchwyt), 105bc3d 855/1325. Pierwsza próba uchwytu na 105bc3d nie przeszła asercji benchmarku: po drugim geście UiAutomator nie znalazł uchwytu przy górnym końcu toru. Powtórzony osobno scenariusz przeszedł we wszystkich trzech powtórzeniach i do tabeli trafił tylko ten ukończony przebieg. Wcześniejsze serie bazy i nowego kodu nie miały tej usterki; to wyszukiwanie uchwytu w benchmarku, a nie przerwanie gestu.
+
+D-034 nadal nie jest zaliczone. Uchwyt przekracza 8,3 ms CPU w 68,08% klatek, bo każdy skok tworzy cały widok LazyGrid. Zwykłe przewijanie 4 kolumn przy 60 Hz mieści się w 0,94% próbek CPU powyżej 8,3 ms. Ta metryka nie obejmuje czasu GPU, 12 kolumn ani 120 Hz, więc nie zastępuje bramki C7. Według D-245 C4 zamykamy na kryterium planu, ciągłości gestu i zmierzonej poprawie, a bramka D-034 przechodzi do C7. CI dla 105bc3d przeszło 2026-11-01 we wszystkich czterech zadaniach.
 
 Przeszło 80 testów JVM (dwa nowe dla ograniczenia aktualizacji) i pełne 153 testy telefonu, a także 42 testy siatki, wstęgi i uchwytu po każdej zmianie kafelka. Testy rozpoznają rodzaj obrazu przez właściwość semantyki TileImage. Przeszły buildy debug, podpisany release, benchmarkRelease i nonMinifiedRelease oraz lintDebug, verifyModuleBoundaries i repo-guard. Obejrzano cztery podglądy: siatki 4 i 8 kolumn w obu motywach, dymek 12 kolumn i wstęgę. Kafelki są kwadratowe i przycięte do środka, filmy mają miniatury. Release 0.4.0 (2 830 113 B, podpis v2, profil startowy, bez danych syntetycznych) zainstalowano jako aktualizację zwykłej Kliszy i uruchomiono bez błędów.
 
