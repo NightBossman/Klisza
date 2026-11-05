@@ -106,6 +106,8 @@ Od C2 `app/navigation` zawiera NavigationViewModel ze StateFlow/SavedStateHandle
 
 Od C3 1/3 `app/photos` zawiera PhotosViewModel i siatkę czterech kolumn z lekkiej projekcji Room GridMediaItem. `core:media/ThumbnailLoader` dostarcza sprzętowe miniatury z RAM oraz dyskowym LRU, z anulowaniem dostawcy i wersjonowanym kluczem. Kafelek rozpoczyna I/O tylko w rzeczywistym viewportcie i RESUMED; widoczne ID trafiają też do kolejki B6. Wariant benchmark mapuje projekcję wyłącznie na prywatne URI syntetyczne. Schemat Room pozostaje 3, bez nowej zależności i modułu; D-227/D-228 oraz docs/TESTY-SIATKI.md opisują podział części i testy.
 
+Od C5 schemat 4 dodaje isAnimated/isMotionPhoto/isHdr, a wzbogacanie wersji 2 nadrabia te cechy istniejącą kolejką B6. Projekcja siatki pobiera też MIME, format, Ulubione i Na PC; EXISTS chroni przed mnożeniem kafelków przez wiele odbiorów. TileBadges rysuje istniejące ikony Lucide i tekst bez dodatkowych węzłów układu. SelectionMode/SelectionSummary leżą w core:model, GridSelection w app/photos obsługuje ciągły gest i autoprzewijanie, a wybór nadal należy do NavigationViewModel. Migracje pozostają bezstratne od schematu 1; nie dodano zależności ani modułu. D-246/D-247 i docs/TESTY-ZNACZKOW-I-ZAZNACZANIA.md opisują pokrycie oraz granicę akcji D3/D4/E/F/T.
+
 ## Rust: crate'y
 
 | Crate | Rodzaj | Zależy od |

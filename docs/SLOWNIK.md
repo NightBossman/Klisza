@@ -82,6 +82,7 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Punkt zaczepienia siatki | `GridZoomChange.anchor`, `GridZoom`, `GridReflow` | Stabilny element pod środkiem palców oraz przeliczenie kolumny i przewinięcia podczas zmiany gęstości. (C3) |
 | Znaczek | `TileBadge` | Mała ikona w rogu kafelka (typ, ulubione, na PC). |
 | Tryb zaznaczania | `SelectionMode` | Stan siatki, w którym kafelki się zaznacza zamiast otwierać. |
+| Licznik zaznaczenia | `SelectionSummary` | Liczba wybranych elementów, łączny rozmiar i liczba Na PC z bieżących danych siatki. (C5) |
 | Przeglądarka | `Viewer` | Pełnoekranowy podgląd elementu. |
 | Interfejs przeglądarki | `ViewerChrome.VISIBLE` | Stan z nagłówkiem i dolnym paskiem. |
 | Tryb immersyjny | `ViewerChrome.HIDDEN` | Stan z samym elementem, bez interfejsu i pasków systemowych. |

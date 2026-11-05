@@ -92,8 +92,8 @@ internal class TileBadges(val density: GridDensity, private val icons: List<Pain
                 val x = size.width - inset - edge - if (text == null) 0f else textWidth + 3.dp.toPx()
                 val y = size.height - inset - edge
                 if (this@TileBadges.density == GridDensity.COLS_12 && badge == TileBadge.IMAGE) {
-                    drawCircle(KliszaSpecialColors.badgeShadow, edge / 4 + 1.dp.toPx(), Offset(x + edge / 2, y + edge / 2))
-                    drawCircle(Color.White, edge / 4, Offset(x + edge / 2, y + edge / 2))
+                    drawCircle(KliszaSpecialColors.badgeShadow, edge / 2 + 1.dp.toPx(), Offset(x + edge / 2, y + edge / 2))
+                    drawCircle(Color.White, edge / 2, Offset(x + edge / 2, y + edge / 2))
                 }
                 else icon(when (badge) { TileBadge.VIDEO -> 1; TileBadge.MOTION_PHOTO -> 2; else -> 0 }, x, y)
             }
@@ -110,8 +110,10 @@ internal class TileBadges(val density: GridDensity, private val icons: List<Pain
             val length = 22.dp.toPx()
             val x = size.width - inset - length
             if (selected > 0f) {
-                drawCircle(onPrimary, length * .43f, Offset(x + length / 2, inset + length / 2))
-                icon(5, x, inset, length, primary)
+                scale(selected, pivot = Offset(x + length / 2, inset + length / 2)) {
+                    drawCircle(onPrimary, length * .43f, Offset(x + length / 2, inset + length / 2))
+                    icon(5, x, inset, length, primary)
+                }
             } else icon(6, x, inset, length)
         }
     }
