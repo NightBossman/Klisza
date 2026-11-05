@@ -4,8 +4,12 @@ import android.content.ContentResolver
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
+import android.graphics.ImageDecoder
+import android.graphics.ColorSpace
+import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Build
 import androidx.exifinterface.media.ExifInterface
 import java.io.IOException
 import java.time.ZoneId
@@ -21,6 +25,9 @@ data class MediaContentMetadata(
     val dimensions: MediaDimensions?,
     val thumbHash: ByteArray?,
     val exifTakenAtMs: Long? = null,
+    val isAnimated: Boolean = false,
+    val isMotionPhoto: Boolean = false,
+    val isHdr: Boolean = false,
 )
 
 class MediaContentReader(private val resolver: ContentResolver,
@@ -30,16 +37,25 @@ class MediaContentReader(private val resolver: ContentResolver,
         val format = open(uri).use { FormatDetector.detect(it) }
         currentCoroutineContext().ensureActive()
         var exifTakenAtMs: Long? = null
-        val (dimensions, preview) = if (mediaType == MediaType.VIDEO) readVideo(uri) else readImage(uri) { exif ->
+        var motion = false
+        var hdr = false
+        var animated = false
+        if (mediaType == MediaType.IMAGE) {
+            val traits = imageTraits(uri)
+            animated = traits.first; hdr = traits.second
+        }
+        val (dimensions, preview) = if (mediaType == MediaType.VIDEO) readVideo(uri) { hdr = it } else readImage(uri) { exif ->
             exifTakenAtMs = ExifDateParser.parse(exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL),
                 exif.getAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL),
                 exif.getAttribute(ExifInterface.TAG_SUBSEC_TIME_ORIGINAL), zone())
+            val traits = XmpTraits.read(exif.getAttribute(ExifInterface.TAG_XMP))
+            motion = traits.first; hdr = hdr || traits.second
         }
         val hash = preview?.let { bitmap ->
             try { currentCoroutineContext().ensureActive(); encode(bitmap) } finally { bitmap.recycle() }
         }
         currentCoroutineContext().ensureActive()
-        MediaContentMetadata(format, dimensions, hash, exifTakenAtMs)
+        MediaContentMetadata(format, dimensions, hash, exifTakenAtMs, animated, motion, hdr)
     }
 
     private fun readImage(uri: Uri, readExif: (ExifInterface) -> Unit): Pair<MediaDimensions?, Bitmap?> {
@@ -68,12 +84,14 @@ class MediaContentReader(private val resolver: ContentResolver,
         return dimensions to fitPreview(oriented)
     }
 
-    private fun readVideo(uri: Uri): Pair<MediaDimensions?, Bitmap?> {
+    private fun readVideo(uri: Uri, onHdr: (Boolean) -> Unit): Pair<MediaDimensions?, Bitmap?> {
         return try {
             MediaMetadataRetriever().use { retriever ->
                 resolver.openAssetFileDescriptor(uri, "r")?.use { descriptor ->
                     if (descriptor.declaredLength >= 0) retriever.setDataSource(descriptor.fileDescriptor, descriptor.startOffset, descriptor.declaredLength)
                     else retriever.setDataSource(descriptor.fileDescriptor)
+                    val transfer = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_COLOR_TRANSFER)?.toIntOrNull()
+                    onHdr(transfer == MediaFormat.COLOR_TRANSFER_ST2084 || transfer == MediaFormat.COLOR_TRANSFER_HLG)
                     val width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
                     val height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
                     val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
@@ -89,6 +107,23 @@ class MediaContentReader(private val resolver: ContentResolver,
     }
 
     private fun open(uri: Uri) = resolver.openInputStream(uri) ?: throw IOException("Media provider unavailable")
+
+    // Stopping after the header avoids allocating a second image or retaining an animated drawable.
+    private fun imageTraits(uri: Uri): Pair<Boolean, Boolean> {
+        var traits = false to false
+        try {
+            ImageDecoder.decodeDrawable(ImageDecoder.createSource(resolver, uri)) { _, info, _ ->
+                traits = info.isAnimated to (Build.VERSION.SDK_INT >= 34 &&
+                    (info.colorSpace == ColorSpace.get(ColorSpace.Named.BT2020_HLG) ||
+                    info.colorSpace == ColorSpace.get(ColorSpace.Named.BT2020_PQ)))
+                throw HeaderRead()
+            }
+        } catch (_: HeaderRead) { }
+        catch (_: ImageDecoder.DecodeException) { }
+        return traits
+    }
+
+    private class HeaderRead : RuntimeException(null, null, false, false)
 
     private fun sampleSize(width: Int, height: Int): Int {
         var sample = 1

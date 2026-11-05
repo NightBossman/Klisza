@@ -82,7 +82,7 @@ class MediaEnrichmentQueueTest {
         seed(6)
         val items = (1L..6L).map { db.media().storeItem("demo", it)!! }
         db.media().putItems(listOf(items[0].copy(isMissing = true), items[1].copy(isPrivate = true),
-            items[3].copy(mediaStoreId = null), items[4].copy(enrichmentVersion = 1)))
+            items[3].copy(mediaStoreId = null), items[4].copy(enrichmentVersion = MediaEnrichmentStore.VERSION)))
         val trashed = items[2]
         db.metadata().putTrash(TrashEntity(trashed.mediaId, trashed.albumId, trashed.path, trashed.displayName,
             "trash/3.png", 1, null))

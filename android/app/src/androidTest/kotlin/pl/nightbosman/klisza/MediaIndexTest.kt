@@ -50,7 +50,7 @@ class MediaIndexTest {
             execSQL("INSERT INTO index_sync VALUES ('demo', 'v1', 42)")
             close()
         }
-        migrations.runMigrationsAndValidate(databaseName, 3, true, MediaIndex.MIGRATION_1_2, MediaIndex.MIGRATION_2_3).close()
+        migrations.runMigrationsAndValidate(databaseName, 4, true, MediaIndex.MIGRATION_1_2, MediaIndex.MIGRATION_2_3, MediaIndex.MIGRATION_3_4).close()
         val db = open()
         assertEquals(FolderClass.OWN, db.media().album("old")!!.folderClass)
         assertTrue(db.media().album("old")!!.archiveToCiemnia)
@@ -103,7 +103,7 @@ class MediaIndexTest {
             assertEquals("E-N5", events().single().errorCode)
         }
         reopened.close()
-        migrations.runMigrationsAndValidate(databaseName, 3, true, MediaIndex.MIGRATION_1_2, MediaIndex.MIGRATION_2_3).close()
+        migrations.runMigrationsAndValidate(databaseName, 4, true, MediaIndex.MIGRATION_1_2, MediaIndex.MIGRATION_2_3, MediaIndex.MIGRATION_3_4).close()
     }
 
     @Test
@@ -196,7 +196,7 @@ class MediaIndexTest {
         db.metadata().putFavorite(FavoriteEntity("media-a", 100))
         db.close()
         SQLiteDatabase.openDatabase(context.getDatabasePath(databaseName).path, null, SQLiteDatabase.OPEN_READWRITE).use {
-            it.version = 4
+            it.version = 5
         }
         val incompatible = open()
         try {
@@ -207,12 +207,22 @@ class MediaIndexTest {
         }
         incompatible.close()
         SQLiteDatabase.openDatabase(context.getDatabasePath(databaseName).path, null, SQLiteDatabase.OPEN_READONLY).use {
-            assertEquals(4, it.version)
+            assertEquals(5, it.version)
             it.rawQuery("SELECT mediaId FROM favorites", null).use { cursor ->
                 assertTrue(cursor.moveToFirst())
                 assertEquals("media-a", cursor.getString(0))
                 assertFalse(cursor.moveToNext())
             }
         }
+    }
+
+    @Test fun migrationThreeToFourPreservesCompletedMetadataAndSyncPosition() = runBlocking {
+        migrations.createDatabase(databaseName, 3).apply {
+            execSQL("INSERT INTO index_sync VALUES ('demo', 'v3', 42)")
+            close()
+        }
+        migrations.runMigrationsAndValidate(databaseName, 4, true, MediaIndex.MIGRATION_3_4).close()
+        val db = open()
+        assertEquals(42L, db.media().sync("demo")!!.generation)
     }
 }

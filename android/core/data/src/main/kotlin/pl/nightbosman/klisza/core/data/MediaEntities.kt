@@ -63,6 +63,9 @@ data class MediaItemEntity(
     val enrichmentVersion: Int = 0,
     val ownerPackageName: String? = null,
     @ColumnInfo(defaultValue = "1") val takenAtHasTime: Boolean = true,
+    @ColumnInfo(defaultValue = "0") val isAnimated: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val isMotionPhoto: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val isHdr: Boolean = false,
 ) {
     @get:Ignore val pixelArea: Long get() = width.toLong() * height
     @get:Ignore val undated: Boolean get() = takenAt == null

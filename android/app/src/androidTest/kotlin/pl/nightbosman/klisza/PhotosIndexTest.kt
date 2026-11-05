@@ -19,6 +19,16 @@ class PhotosIndexTest {
     private val name = "photos-index-${UUID.randomUUID()}.db"
     private var db = MediaIndex.open(context, name)
     @After fun close() { db.close(); context.deleteDatabase(name) }
+    @Test fun badgesComeFromMetadataWithoutDuplicatingMultipleReceipts() = runBlocking {
+        db.media().putItems(listOf(item("a").copy(isAnimated = true, isMotionPhoto = true, isHdr = true)))
+        assertFalse(db.media().observePhotos().first().single().isOnPc)
+        db.metadata().putFavorite(FavoriteEntity("a", 1))
+        for (index in 1..2) db.metadata().putReceipt(ReceiptEntity("r$index", "a", "f$index", "demo",
+            "a".repeat(64), "Demo/a.png", ReceiptVia.UPLOAD, 1))
+        val projected = db.media().observePhotos().first().single()
+        assertTrue(projected.isFavorite); assertTrue(projected.isOnPc)
+        assertTrue(projected.isAnimated); assertTrue(projected.isMotionPhoto); assertTrue(projected.isHdr)
+    }
     private fun item(id: String, date: Long? = 10, album: String? = null) = MediaItemEntity(id,
         "external_primary", id.first().code.toLong(), "Pictures/Demo/$id.png", "$id.png", MediaType.IMAGE,
         "image/png", album, 10, modifiedAtMs = 20, takenAt = date)

@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.4.0 · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: C5 · Znaczki i zaznaczanie — do rozpoczęcia
+Bieżący etap: C5 · Znaczki i zaznaczanie — w toku
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,7 +20,8 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - C5: znaczki i zaznaczanie (KL-SIATKA-3/5/6, DS-EKRANY-3/4). Bramka D-034 siatki i uchwytu w C7 (D-245).
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- Krok 1: metadane znaczków i projekcja Room; schemat 4, wzbogacanie wersji 2.
+- Zostały rysowanie, ustawienie, opis dostępności i zaznaczanie z akcjami oraz pełna regresja/odbiór.
 
 ## Zadania właściciela (najwyżej 5)
 - C4/C3: odbierz uchwyt (przeciągnij przez kilka lat zdjęć), dymki/lata/Bez daty, dostęp, indeksowanie, nagłówki/szczypanie (D-235), powroty i lokalną datę; docs/TESTY-WSTEGI.md i TESTY-SIATKI.md, także C1/C2. Podgląd po dotknięciu w D1.

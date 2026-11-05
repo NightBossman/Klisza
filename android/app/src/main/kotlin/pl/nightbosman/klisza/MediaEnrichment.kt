@@ -31,6 +31,7 @@ class MediaEnrichment(private val database: MediaIndex, resolver: ContentResolve
         currentCoroutineContext().ensureActive()
         requireAccess()
         return store.apply(snapshot, result.detectedFormat, result.dimensions, result.thumbHash,
-            result.exifTakenAtMs, complete = true)
+            result.exifTakenAtMs, complete = true, isAnimated = result.isAnimated,
+            isMotionPhoto = result.isMotionPhoto, isHdr = result.isHdr)
     }
 }

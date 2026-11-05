@@ -16,6 +16,18 @@ import pl.nightbosman.klisza.core.media.SyntheticMediaSource
 import pl.nightbosman.klisza.core.model.*
 
 class MediaContentReaderTest {
+    @Test fun explicitXmpTraitsAreReadWithoutGuessingFromFileName() = runBlocking {
+        val file = image("motion.jpg", Bitmap.CompressFormat.JPEG)
+        ExifInterface(file).apply {
+            setAttribute(ExifInterface.TAG_XMP, "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description xmlns:c=\"http://ns.google.com/photos/1.0/camera/\" xmlns:h=\"http://ns.adobe.com/hdr-gain-map/1.0/\" c:MotionPhoto=\"1\" h:Version=\"1.0\"/></rdf:RDF></x:xmpmeta>")
+            saveAttributes()
+        }
+        val result = reader.read(Uri.fromFile(file), MediaType.IMAGE)
+        assertTrue(result.isMotionPhoto); assertTrue(result.isHdr); assertFalse(result.isAnimated)
+        ExifInterface(file).apply { setAttribute(ExifInterface.TAG_XMP, null); saveAttributes() }
+        val ordinary = reader.read(Uri.fromFile(file), MediaType.IMAGE)
+        assertFalse(ordinary.isMotionPhoto); assertFalse(ordinary.isHdr)
+    }
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val directory = File(context.cacheDir, "content-reader-b6-tests").apply { mkdirs() }
     private val reader = MediaContentReader(context.contentResolver)

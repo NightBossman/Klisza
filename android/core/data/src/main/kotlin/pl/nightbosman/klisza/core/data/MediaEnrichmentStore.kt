@@ -15,7 +15,8 @@ class MediaEnrichmentStore(private val database: MediaIndex,
     private val datePolicy: () -> DatePolicy = { DatePolicy(Instant.now(), ZoneId.systemDefault()) }) {
     suspend fun apply(snapshot: MediaItemEntity, format: DetectedFormat?,
         dimensions: MediaDimensions?, thumbHash: ByteArray?, exifTakenAtMs: Long? = null,
-        complete: Boolean = false): Boolean = database.withTransaction {
+        complete: Boolean = false, isAnimated: Boolean = false, isMotionPhoto: Boolean = false,
+        isHdr: Boolean = false): Boolean = database.withTransaction {
         currentCoroutineContext().ensureActive()
         val current = database.media().item(snapshot.mediaId) ?: return@withTransaction false
         if (!sameFile(current, snapshot) || current.isMissing || current.isPrivate ||
@@ -37,11 +38,14 @@ class MediaEnrichmentStore(private val database: MediaIndex,
             takenAtHasTime = if (complete) date.hasTime else current.takenAtHasTime,
             isSuspiciousDate = if (complete) date.isSuspiciousDate else current.isSuspiciousDate,
             enrichmentVersion = if (complete) VERSION else current.enrichmentVersion,
+            isAnimated = if (complete) isAnimated else current.isAnimated,
+            isMotionPhoto = if (complete) isMotionPhoto else current.isMotionPhoto,
+            isHdr = if (complete) isHdr else current.isHdr,
         )))
         true
     }
 
-    companion object { const val VERSION = 1 }
+    companion object { const val VERSION = 2 }
 
     private fun sameFile(a: MediaItemEntity, b: MediaItemEntity) = a.volumeName == b.volumeName &&
         a.mediaStoreId == b.mediaStoreId && a.path == b.path && a.displayName == b.displayName &&
