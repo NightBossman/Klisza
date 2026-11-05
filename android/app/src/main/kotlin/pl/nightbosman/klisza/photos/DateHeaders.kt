@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -52,6 +53,7 @@ internal fun rememberPhotosCalendar(active: Boolean): Pair<LocalDate, ZoneId> {
 
 @Composable
 internal fun DateHeaderText(group: PhotosTimelineGroup, header: DateHeader, today: LocalDate,
+    onSelect: (() -> Unit)? = null,
     onHeight: (Long, Int) -> Unit = { _, _ -> }) {
     val date = group.date
     val label = when {
@@ -66,6 +68,8 @@ internal fun DateHeaderText(group: PhotosTimelineGroup, header: DateHeader, toda
     }
     Text(label, Modifier.fillMaxWidth().onSizeChanged { onHeight(group.key, it.height) }
         .testTag("date_header_${group.key}").semantics { heading() }
+        .then(if (onSelect == null) Modifier else Modifier.clickable(
+            onClickLabel = stringResource(R.string.selection_group), onClick = onSelect))
         .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
         color = MaterialTheme.colorScheme.onSurface,
         style = if (header == DateHeader.DAY) MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)

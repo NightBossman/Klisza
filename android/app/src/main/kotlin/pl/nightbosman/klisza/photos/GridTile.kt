@@ -179,9 +179,14 @@ private data class TileElement(val item: GridMediaItem, val image: ImageBitmap?,
 private class TileNode(var value: TileElement) : Modifier.Node(), DrawModifierNode, SemanticsModifierNode {
     private var description: String? = null
     fun update(next: TileElement) {
-        if (value.item != next.item || value.labels !== next.labels) description = null
+        val described = value.item != next.item || value.labels !== next.labels
+        if (described) description = null
+        val semantic = described || value.kind != next.kind || value.appearance.sparse != next.appearance.sparse ||
+            value.appearance.selectionMode != next.appearance.selectionMode || value.appearance.selected != next.appearance.selected ||
+            value.onSelect !== next.onSelect
         value = next
-        invalidateSemantics(); invalidateDraw()
+        if (semantic) invalidateSemantics()
+        invalidateDraw()
     }
     override fun SemanticsPropertyReceiver.applySemantics() {
         val item = value.item

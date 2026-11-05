@@ -39,7 +39,8 @@ fun PhotosTab(state: PhotosState = PhotosState(loading = false), active: Boolean
     onVisibleItems: (List<String>) -> Unit = {}, onRetry: () -> Unit = {}, density: GridDensity = GridDensity.COLS_4,
     densityEnabled: Boolean = true, onDensityChange: ((GridDensity) -> Unit)? = null, densityWriteFailed: Boolean = false,
     dateHeaders: Boolean = true, canReadMedia: Boolean = true, onGrantAccess: () -> Unit = {},
-    indexing: Boolean = false, accessActionFailed: Boolean = false, sparseBadges: Boolean = false) {
+    indexing: Boolean = false, accessActionFailed: Boolean = false, sparseBadges: Boolean = false,
+    selected: Set<String> = emptySet(), onSelection: ((Set<String>) -> Unit)? = null) {
     val calendar = rememberPhotosCalendar(active)
     when {
         !canReadMedia -> PhotosEmptyState(KliszaIcons.Lock, stringResource(
@@ -62,7 +63,8 @@ fun PhotosTab(state: PhotosState = PhotosState(loading = false), active: Boolean
                 Modifier.padding(KliszaSpacing.screen), color = MaterialTheme.colorScheme.error)
             MediaGrid(state.items, active, loadThumbnail, onVisibleItems, density = density,
                 densityEnabled = densityEnabled, onDensityChange = onDensityChange, dateHeaders = dateHeaders,
-                today = calendar.first, zone = calendar.second, sparseBadges = sparseBadges)
+                today = calendar.first, zone = calendar.second, sparseBadges = sparseBadges,
+                selected = selected, onSelection = onSelection)
         }
     }
 }
@@ -72,16 +74,21 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onVisibleItems: (List<String>) -> Unit,
     grid: LazyGridState = rememberLazyGridState(), density: GridDensity = GridDensity.COLS_4,
     densityEnabled: Boolean = true, onDensityChange: ((GridDensity) -> Unit)? = null, dateHeaders: Boolean = false,
-    today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault(), sparseBadges: Boolean = false) {
+    today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault(), sparseBadges: Boolean = false,
+    selected: Set<String> = emptySet(), onSelection: ((Set<String>) -> Unit)? = null) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val labels = remember(resources) { TileLabels(resources) }
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val running = active && lifecycle.isAtLeast(Lifecycle.State.RESUMED)
+    val selection = rememberGridSelection(grid, items, selected, onSelection, running)
+    val onSelect: ((String) -> Unit)? = remember(selection, onSelection != null) {
+        if (onSelection == null) null else selection::toggle
+    }
     var fastScrolling by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val images = remember(scope) { TileImages(scope) }
-    val zoom = rememberGridZoom(grid, items, density, running, densityEnabled && onDensityChange != null && !fastScrolling,
+    val zoom = rememberGridZoom(grid, items, density, running, densityEnabled && onDensityChange != null && !fastScrolling && !selection.dragging,
         dateHeaders, zone, images::thumbnail) { onDensityChange?.invoke(it) }
     val dates = remember(items) { items.map { it.takenAt } }
     val ids = remember(items) { items.map { it.mediaId } }
@@ -140,7 +147,9 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
             }.filterNotNull().distinctUntilChanged().collect { ids -> reportVisible(ids) }
         } finally { reportVisible(emptyList()) }
     }
-    Box(Modifier.fillMaxSize().clipToBounds().pointerInput(zoom, running) {
+    Box(Modifier.fillMaxSize().clipToBounds().gridSelection(selection,
+        running && onSelection != null && !fastScrolling && !zoom.pinching && zoom.pending == null && zoom.transition == null)
+        .pointerInput(zoom, running) {
         if (running) detectGridPinch({ zoom.setPinching(it) }, { scale, point -> zoom.request(scale, point) })
     }) {
         LazyVerticalGrid(GridCells.Fixed(zoom.density.columns), Modifier.fillMaxSize().testTag("photos_content")
@@ -153,14 +162,15 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
                     alpha = zoom.effects.value.coerceIn(0f, 1f)
                     transformOrigin = TransformOrigin(change.point.x / size.width, change.point.y / size.height)
                 } ?: run { scaleX = 1f; scaleY = 1f; alpha = 1f }
-            }, state = grid, userScrollEnabled = !zoom.pinching && zoom.transition == null && zoom.pending == null,
+            }, state = grid, userScrollEnabled = !selection.dragging && !zoom.pinching && zoom.transition == null && zoom.pending == null,
             horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (timeline == null) {
                 items(zoom.leadingSlots, key = { it }, contentType = { "spacing" }) {
                     Spacer(Modifier.fillMaxWidth().aspectRatio(1f))
                 }
                 itemsIndexed(items, key = { _, item -> item.mediaId }, contentType = { index, _ -> index % reusePools }) { _, item ->
-                    GridTile(item, images, motion.paused || fastScrolling, tileBackground, labels, badges, sparseBadges)
+                    GridTile(item, images, motion.paused || fastScrolling, tileBackground, labels, badges, sparseBadges,
+                        selected.isNotEmpty(), item.mediaId in selected, onSelect)
                 }
             } else {
                 items(timeline.entries.size, key = { index ->
@@ -170,16 +180,22 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
                     contentType = { index -> timeline.mediaIndex(index)?.let { it % reusePools } ?: "date" }) { index ->
                     val entry = timeline.entries[index]
                     val item = entry.mediaIndex?.let { items[it] }
-                    if (item == null) DateHeaderText(timeline.groups[entry.groupIndex], timeline.header, today) { key, height ->
+                    if (item == null) DateHeaderText(timeline.groups[entry.groupIndex], timeline.header, today,
+                        onSelect = if (onSelection == null) null else ({
+                            val group = timeline.groups[entry.groupIndex]
+                            val ids = items.subList(group.start, group.endExclusive).mapTo(HashSet()) { it.mediaId }
+                            selection.group(ids)
+                        })) { key, height ->
                         if (height != defaultHeaderHeight && headerHeights[key] != height) headerHeights = headerHeights + (key to height)
                         else if (height == defaultHeaderHeight && key in headerHeights) headerHeights = headerHeights - key
-                    } else GridTile(item, images, motion.paused || fastScrolling, tileBackground, labels, badges, sparseBadges)
+                    } else GridTile(item, images, motion.paused || fastScrolling, tileBackground, labels, badges, sparseBadges,
+                        selected.isNotEmpty(), item.mediaId in selected, onSelect)
                 }
             }
         }
         GridZoomOverlay(zoom)
         if (timeline != null) PhotosFastScroll(grid, timeline, zoom.density,
-            running && !zoom.pinching && zoom.pending == null && zoom.transition == null,
+            running && !zoom.pinching && !selection.dragging && zoom.pending == null && zoom.transition == null,
             fastScrolling, { fastScrolling = it }, headerHeights)
     }
 }

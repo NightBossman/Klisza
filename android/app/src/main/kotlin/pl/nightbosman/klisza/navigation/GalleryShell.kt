@@ -33,11 +33,16 @@ import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.designsystem.icons.*
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import kotlin.math.roundToInt
+import pl.nightbosman.klisza.core.model.*
 
 @Composable
 fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettings: () -> Unit,
     onCiemnia: () -> Unit, photos: @Composable () -> Unit, albums: @Composable () -> Unit,
-    indexProgress: @Composable () -> Unit = {}) {
+    indexProgress: @Composable () -> Unit = {}, selection: SelectionSummary? = null,
+    onClearSelection: () -> Unit = {}) {
+    val selecting = selection != null
+    val currentSelecting by rememberUpdatedState(selecting)
+    BackHandler(enabled = selecting, onBack = onClearSelection)
     val pager = rememberPagerState(initialPage = tab.ordinal, pageCount = { GalleryTab.entries.size })
     val animations = LocalKliszaAnimationsEnabled.current
     var barOffset by rememberSaveable { mutableFloatStateOf(0f) }
@@ -45,12 +50,12 @@ fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettings: () ->
     val scroll = remember {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                barOffset = (barOffset + available.y).coerceIn(-barHeight.toFloat(), 0f)
+                if (!currentSelecting) barOffset = (barOffset + available.y).coerceIn(-barHeight.toFloat(), 0f)
                 return Offset.Zero
             }
         }
     }
-    LaunchedEffect(tab) {
+    LaunchedEffect(tab, selecting) {
         barOffset = 0f
         if (pager.currentPage != tab.ordinal) {
             if (animations) pager.animateScrollToPage(tab.ordinal) else pager.scrollToPage(tab.ordinal)
@@ -61,16 +66,40 @@ fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettings: () ->
     }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(
         WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).navigationBarsPadding()) {
-        GalleryTopBar(tab, onTab, onSettings, onCiemnia, Modifier.testTag("gallery_bar").clipToBounds()
+        val barModifier = Modifier.testTag("gallery_bar").clipToBounds()
             .layout { measurable, constraints ->
                 val placeable = measurable.measure(constraints)
                 val offset = barOffset.coerceIn(-placeable.height.toFloat(), 0f).roundToInt()
                 layout(placeable.width, placeable.height + offset) { placeable.placeRelative(0, offset) }
-            }.onSizeChanged { barHeight = it.height })
+            }.onSizeChanged { barHeight = it.height }
+        if (selection == null) GalleryTopBar(tab, onTab, onSettings, onCiemnia, barModifier)
+        else SelectionTopBar(selection, onClearSelection, barModifier)
         indexProgress()
         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth().testTag("gallery_pages").nestedScroll(scroll),
-            key = { GalleryTab.entries[it].name }) { page ->
+            userScrollEnabled = !selecting, key = { GalleryTab.entries[it].name }) { page ->
             if (page == GalleryTab.PHOTOS.ordinal) photos() else albums()
+        }
+    }
+}
+
+@Composable
+private fun SelectionTopBar(selection: SelectionSummary, onClear: () -> Unit, modifier: Modifier) {
+    val bytes = selection.sizeBytes
+    val size = when {
+        bytes >= 1_000_000_000 -> PolishFormats.quantity(bytes / 1_000_000_000.0, "GB")
+        bytes >= 1_000_000 -> PolishFormats.quantity(bytes / 1_000_000.0, "MB")
+        bytes >= 1_000 -> PolishFormats.quantity(bytes / 1_000.0, "KB")
+        else -> PolishFormats.quantity(bytes, "B", 0)
+    }
+    Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface) {
+        Row(Modifier.heightIn(min = 64.dp).padding(horizontal = KliszaSpacing.screen), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.selection_count, PolishFormats.number().format(selection.count), size,
+                PolishFormats.number().format(selection.onPc)), Modifier.weight(1f).testTag("selection_count")
+                .semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.labelLarge)
+            val close = stringResource(R.string.selection_close)
+            KliszaTextButton(onClear, Modifier.testTag("selection_close").semantics { contentDescription = close }) {
+                Text(stringResource(R.string.claim_folders_done))
+            }
         }
     }
 }

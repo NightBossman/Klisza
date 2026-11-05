@@ -14,6 +14,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel as composeViewModel
 import pl.nightbosman.klisza.core.model.OnboardingStep
+import pl.nightbosman.klisza.core.model.SelectionSummary
 import pl.nightbosman.klisza.onboarding.*
 import pl.nightbosman.klisza.albums.*
 import pl.nightbosman.klisza.core.model.Onboarding
@@ -36,6 +37,10 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
     val screens = rememberSaveableStateHolder()
     val destination by navigation.state.collectAsStateWithLifecycle()
     val photosState = photosViewModel?.state?.collectAsStateWithLifecycle()?.value ?: PhotosState(loading = false)
+    val selectionSummary = remember(photosState.items, destination.selected) {
+        SelectionSummary.from(photosState.items, destination.selected).takeIf { it.count > 0 }
+    }
+    LaunchedEffect(state.access.canReadMedia) { if (!state.access.canReadMedia) navigation.select(emptySet()) }
     val foldersState = foldersViewModel?.state?.collectAsStateWithLifecycle()?.value ?: ClaimFoldersState()
     fun closeFolders() { foldersViewModel?.clearSelection(); navigation.back() }
     Surface(Modifier.fillMaxSize()) {
@@ -97,9 +102,11 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                                 else onGrant(OnboardingStep.MEDIA)
                             }, indexing = state.index is pl.nightbosman.klisza.core.model.InitialIndexState.Scanning,
                             accessActionFailed = state.problem == OnboardingProblem.OPEN_SETTINGS,
-                            sparseBadges = state.settings!!.sparseBadges) },
+                            sparseBadges = state.settings!!.sparseBadges, selected = destination.selected,
+                            onSelection = navigation::select) },
                         albums = { AlbumsTab { navigation.open(GalleryScreen.SETTINGS) } },
-                        indexProgress = { if (state.access.canReadMedia) PhotosIndexProgress(state.index) })
+                        indexProgress = { if (state.access.canReadMedia) PhotosIndexProgress(state.index) },
+                        selection = selectionSummary, onClearSelection = { navigation.select(emptySet()) })
                 }
             }
         }

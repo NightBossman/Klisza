@@ -1,0 +1,113 @@
+package pl.nightbosman.klisza.photos
+
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import pl.nightbosman.klisza.core.designsystem.*
+import pl.nightbosman.klisza.core.model.*
+import kotlin.math.abs
+
+@Stable
+internal class GridSelection(private val grid: LazyGridState, private val haptics: KliszaHaptics) {
+    var dragging by mutableStateOf(false)
+        private set
+    private var point by mutableStateOf(Offset.Zero)
+    private var range: SelectionMode? = null
+    private var target: String? = null
+    var items: List<GridMediaItem> = emptyList()
+    var selected: Set<String> = emptySet()
+    var onSelection: ((Set<String>) -> Unit)? = null
+
+    private fun hit(point: Offset, nearest: Boolean): String? {
+        val visible = grid.layoutInfo.visibleItemsInfo.filter { it.key is String }
+        val info = if (nearest) visible.minByOrNull {
+            val x = point.x.coerceIn(it.offset.x.toFloat(), (it.offset.x + it.size.width).toFloat())
+            val y = point.y.coerceIn(it.offset.y.toFloat(), (it.offset.y + it.size.height).toFloat())
+            abs(point.x - x) + abs(point.y - y)
+        } else visible.firstOrNull {
+            point.x >= it.offset.x && point.x < it.offset.x + it.size.width &&
+                point.y >= it.offset.y && point.y < it.offset.y + it.size.height
+        }
+        return info?.key as? String
+    }
+    fun start(point: Offset) {
+        if (onSelection == null) return
+        val id = hit(point, false) ?: return
+        range = SelectionMode(items.map { it.mediaId }, selected, id)
+        this.point = point; target = id; dragging = true
+        haptics.play(KliszaHaptic.SELECTION_START)
+        onSelection?.invoke(requireNotNull(range).rangeTo(id))
+    }
+    fun move(point: Offset) {
+        this.point = point
+        val id = hit(point, true) ?: return
+        if (id == target || !dragging) return
+        target = id
+        val next = range?.rangeTo(id) ?: return
+        val valid = items.mapTo(HashSet()) { it.mediaId }
+        onSelection?.invoke(next.intersect(valid))
+        haptics.play(KliszaHaptic.SELECTION_TICK)
+    }
+    fun speed(band: Float, maximum: Float): Float {
+        if (!dragging) return 0f
+        val height = grid.layoutInfo.viewportSize.height
+        return when {
+            point.y < band -> -maximum * ((band - point.y) / band).coerceIn(0f, 1f)
+            point.y > height - band -> maximum * ((point.y - height + band) / band).coerceIn(0f, 1f)
+            else -> 0f
+        }
+    }
+    fun refresh() = move(point)
+    fun finish() { dragging = false; range = null; target = null }
+    fun toggle(id: String) {
+        haptics.play(if (selected.isEmpty()) KliszaHaptic.SELECTION_START else KliszaHaptic.SELECTION_TICK)
+        onSelection?.invoke(if (id in selected) selected - id else selected + id)
+    }
+    fun group(ids: Set<String>) {
+        haptics.play(if (selected.isEmpty()) KliszaHaptic.SELECTION_START else KliszaHaptic.SELECTION_TICK)
+        onSelection?.invoke(toggleSelectionGroup(selected, ids))
+    }
+}
+
+@Composable
+internal fun rememberGridSelection(grid: LazyGridState, items: List<GridMediaItem>, selected: Set<String>,
+    onSelection: ((Set<String>) -> Unit)?, running: Boolean): GridSelection {
+    val haptics = rememberKliszaHaptics()
+    val selection = remember(grid, haptics) { GridSelection(grid, haptics) }
+    SideEffect { selection.items = items; selection.selected = selected; selection.onSelection = onSelection }
+    val ids = remember(items) { items.mapTo(HashSet()) { it.mediaId } }
+    LaunchedEffect(ids, selected) {
+        if (!ids.containsAll(selected)) onSelection?.invoke(selected.intersect(ids))
+    }
+    val pixels = LocalDensity.current
+    val band = with(pixels) { 48.dp.toPx() }
+    val maximum = with(pixels) { 800.dp.toPx() }
+    val velocity by remember(selection, band, maximum) { derivedStateOf { selection.speed(band, maximum) } }
+    LaunchedEffect(selection, velocity, running, grid.canScrollBackward, grid.canScrollForward) {
+        if (!running) { selection.finish(); return@LaunchedEffect }
+        if (velocity == 0f) return@LaunchedEffect
+        var previous = withFrameNanos { it }
+        while (selection.dragging && if (velocity < 0) grid.canScrollBackward else grid.canScrollForward) {
+            val now = withFrameNanos { it }
+            grid.scrollBy(velocity * ((now - previous) / 1_000_000_000f).coerceAtMost(.05f))
+            selection.refresh()
+            previous = now
+        }
+    }
+    DisposableEffect(selection) { onDispose { selection.finish() } }
+    return selection
+}
+
+internal fun Modifier.gridSelection(selection: GridSelection, enabled: Boolean): Modifier =
+    pointerInput(selection, enabled) {
+        if (enabled) try {
+            detectDragGesturesAfterLongPress(onDragStart = selection::start, onDragEnd = selection::finish,
+                onDragCancel = selection::finish) { change, _ -> selection.move(change.position); change.consume() }
+        } finally { selection.finish() }
+    }

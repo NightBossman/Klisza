@@ -21,7 +21,8 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
 - Kroki 1–2: metadane i znaczki 4/8/12, opisy dostępności oraz Oszczędne znaczki; schemat 4.
-- Zostało zaznaczanie z akcjami oraz pełna regresja i odbiór.
+- Krok 3: przytrzymanie, odwracalny zakres, autoprzewijanie 48 dp/800 dp/s, wybór nagłówków, licznik/wstecz/Gotowe. D-247: akcje w D3/D4/E/F/T.
+- Zostały pełna regresja Androida, lint/granice, podglądy, instalacja release i sprzątanie; etap nadal otwarty.
 
 ## Zadania właściciela (najwyżej 5)
 - C4/C3: odbierz uchwyt (przeciągnij przez kilka lat zdjęć), dymki/lata/Bez daty, dostęp, indeksowanie, nagłówki/szczypanie (D-235), powroty i lokalną datę; docs/TESTY-WSTEGI.md i TESTY-SIATKI.md, także C1/C2. Podgląd po dotknięciu w D1.

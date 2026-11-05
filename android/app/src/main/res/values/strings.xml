@@ -102,9 +102,4 @@
     <string name="selection_count">Zaznaczono %1$s · %2$s · %3$s na PC</string>
     <string name="selection_close">Zakończ zaznaczanie</string>
     <string name="selection_group">Zaznacz grupę</string>
-    <string name="selection_favorites">Ulubione</string>
-    <string name="selection_favorite_add">Dodaj do Ulubionych</string>
-    <string name="selection_favorite_remove">Usuń z Ulubionych</string>
-    <string name="selection_share">Udostępnij</string>
-    <string name="selection_failed">Nie udało się wykonać akcji. Spróbuj ponownie.</string>
 </resources>
