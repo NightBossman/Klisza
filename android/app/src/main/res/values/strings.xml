@@ -88,4 +88,23 @@
     <string name="claim_folders_count">Elementy: %1$s</string>
     <string name="claim_folders_root">Folder główny</string>
     <string name="claim_folders_failed">Nie udało się odczytać lub zapisać oznaczeń folderów. Spróbuj ponownie.</string>
+    <string name="badge_animation">GIF</string>
+    <string name="badge_hdr">HDR</string>
+    <string name="badge_raw">RAW</string>
+    <string name="tile_animation">Animacja</string>
+    <string name="tile_motion_photo">Zdjęcie ruchome</string>
+    <string name="tile_favorite">ulubiony</string>
+    <string name="tile_on_pc">na PC</string>
+    <string name="tile_date_pattern">d MMMM yyyy</string>
+    <string name="tile_select">Zaznacz</string>
+    <string name="settings_sparse_badges">Oszczędne znaczki</string>
+    <string name="settings_sparse_badges_description">Ukrywaj znaczek zwykłych zdjęć</string>
+    <string name="selection_count">Zaznaczono %1$s · %2$s · %3$s na PC</string>
+    <string name="selection_close">Zakończ zaznaczanie</string>
+    <string name="selection_group">Zaznacz grupę</string>
+    <string name="selection_favorites">Ulubione</string>
+    <string name="selection_favorite_add">Dodaj do Ulubionych</string>
+    <string name="selection_favorite_remove">Usuń z Ulubionych</string>
+    <string name="selection_share">Udostępnij</string>
+    <string name="selection_failed">Nie udało się wykonać akcji. Spróbuj ponownie.</string>
 </resources>

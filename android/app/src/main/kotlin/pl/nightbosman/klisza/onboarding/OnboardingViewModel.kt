@@ -141,6 +141,7 @@ class OnboardingViewModel(
     fun setDynamicColors(enabled: Boolean) = writeSettings({ it.copy(dynamicColors = enabled) })
 
     fun setGridDensity(density: GridDensity) = writeSettings({ it.copy(gridDensity = density) })
+    fun setSparseBadges(enabled: Boolean) = writeSettings({ it.copy(sparseBadges = enabled) })
 
     fun open(target: AccessTarget) {
         val opened = permissions.open(target)

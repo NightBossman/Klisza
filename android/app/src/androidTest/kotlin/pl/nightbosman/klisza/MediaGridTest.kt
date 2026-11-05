@@ -66,8 +66,8 @@ class MediaGridTest {
         bounds.take(4).forEach { assertEquals((it.right - it.left).value, (it.bottom - it.top).value, 0.1f); assertEquals(bounds[0].top, it.top) }
         assertEquals(2f, (bounds[1].left - bounds[0].right).value, 0.5f)
         assertEquals(2f, (bounds[4].top - bounds[0].bottom).value, 0.5f)
-        compose.onNodeWithTag("tile_demo-1").assertContentDescriptionEquals("Zdjęcie, demo-00000.png")
-        compose.onNodeWithTag("tile_demo-10").assertContentDescriptionEquals("Film, demo-00009.mp4")
+        compose.onNodeWithTag("tile_demo-1").assertContentDescriptionEquals("Zdjęcie, demo-00000.png, 3 października 2026")
+        compose.onNodeWithTag("tile_demo-10").assertContentDescriptionEquals("Film, demo-00009.mp4, 0:02, 3 października 2026")
     }
 
     @Test fun accessibleFileNamesKeepTheirLiteralPunctuationAndSpaces() {
@@ -75,7 +75,7 @@ class MediaGridTest {
         compose.runOnUiThread { compose.activity.setContent { KliszaTheme { Surface {
             MediaGrid(listOf(rows[0].copy(displayName = name)), true, { null }, {})
         } } } }
-        compose.onNodeWithTag("tile_demo-1").assertContentDescriptionEquals("Zdjęcie, $name")
+        compose.onNodeWithTag("tile_demo-1").assertContentDescriptionEquals("Zdjęcie, $name, 3 października 2026")
     }
 
     @Test fun densityChangesLayoutAndThumbnailRequestsTogether() {

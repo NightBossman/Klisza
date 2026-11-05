@@ -75,7 +75,7 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                 SettingsScreen(state.settings!!, state.saving, state.problem == OnboardingProblem.WRITE_SETTINGS,
                     { navigation.back() }, viewModel::setThemeMode, viewModel::setDynamicColors,
                     { foldersViewModel?.clearSelection(); navigation.open(GalleryScreen.CLAIM_FOLDERS) }, viewModel::review,
-                    onGridDensity = viewModel::setGridDensity)
+                    onGridDensity = viewModel::setGridDensity, onSparseBadges = viewModel::setSparseBadges)
             }
             destination.screen == GalleryScreen.CIEMNIA -> {
                 BackHandler { navigation.back() }
@@ -96,7 +96,8 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                                 if (state.problem == OnboardingProblem.ACCESS_DENIED) viewModel.open(AccessTarget.APP_DETAILS)
                                 else onGrant(OnboardingStep.MEDIA)
                             }, indexing = state.index is pl.nightbosman.klisza.core.model.InitialIndexState.Scanning,
-                            accessActionFailed = state.problem == OnboardingProblem.OPEN_SETTINGS) },
+                            accessActionFailed = state.problem == OnboardingProblem.OPEN_SETTINGS,
+                            sparseBadges = state.settings!!.sparseBadges) },
                         albums = { AlbumsTab { navigation.open(GalleryScreen.SETTINGS) } },
                         indexProgress = { if (state.access.canReadMedia) PhotosIndexProgress(state.index) })
                 }

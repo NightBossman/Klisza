@@ -39,7 +39,7 @@ fun PhotosTab(state: PhotosState = PhotosState(loading = false), active: Boolean
     onVisibleItems: (List<String>) -> Unit = {}, onRetry: () -> Unit = {}, density: GridDensity = GridDensity.COLS_4,
     densityEnabled: Boolean = true, onDensityChange: ((GridDensity) -> Unit)? = null, densityWriteFailed: Boolean = false,
     dateHeaders: Boolean = true, canReadMedia: Boolean = true, onGrantAccess: () -> Unit = {},
-    indexing: Boolean = false, accessActionFailed: Boolean = false) {
+    indexing: Boolean = false, accessActionFailed: Boolean = false, sparseBadges: Boolean = false) {
     val calendar = rememberPhotosCalendar(active)
     when {
         !canReadMedia -> PhotosEmptyState(KliszaIcons.Lock, stringResource(
@@ -62,7 +62,7 @@ fun PhotosTab(state: PhotosState = PhotosState(loading = false), active: Boolean
                 Modifier.padding(KliszaSpacing.screen), color = MaterialTheme.colorScheme.error)
             MediaGrid(state.items, active, loadThumbnail, onVisibleItems, density = density,
                 densityEnabled = densityEnabled, onDensityChange = onDensityChange, dateHeaders = dateHeaders,
-                today = calendar.first, zone = calendar.second)
+                today = calendar.first, zone = calendar.second, sparseBadges = sparseBadges)
         }
     }
 }
@@ -72,7 +72,7 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onVisibleItems: (List<String>) -> Unit,
     grid: LazyGridState = rememberLazyGridState(), density: GridDensity = GridDensity.COLS_4,
     densityEnabled: Boolean = true, onDensityChange: ((GridDensity) -> Unit)? = null, dateHeaders: Boolean = false,
-    today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()) {
+    today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault(), sparseBadges: Boolean = false) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val labels = remember(resources) { TileLabels(resources) }
@@ -98,6 +98,7 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
         GridDensity.COLS_12 -> R.string.grid_density_12
     })
     val tileBackground = MaterialTheme.colorScheme.surfaceContainer
+    val badges = rememberTileBadges(zoom.density)
     // LazyLayout keeps seven deactivated items per content type, while a handle jump replaces the viewport.
     val reusePools = zoom.density.columns * zoom.density.columns * 3 / 7 + 1
     val motion = rememberGridMotion(grid, zoom.density, running && !zoom.pinching && zoom.pending == null && zoom.transition == null)
@@ -159,7 +160,7 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
                     Spacer(Modifier.fillMaxWidth().aspectRatio(1f))
                 }
                 itemsIndexed(items, key = { _, item -> item.mediaId }, contentType = { index, _ -> index % reusePools }) { _, item ->
-                    GridTile(item, images, motion.paused || fastScrolling, tileBackground, labels)
+                    GridTile(item, images, motion.paused || fastScrolling, tileBackground, labels, badges, sparseBadges)
                 }
             } else {
                 items(timeline.entries.size, key = { index ->
@@ -172,7 +173,7 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
                     if (item == null) DateHeaderText(timeline.groups[entry.groupIndex], timeline.header, today) { key, height ->
                         if (height != defaultHeaderHeight && headerHeights[key] != height) headerHeights = headerHeights + (key to height)
                         else if (height == defaultHeaderHeight && key in headerHeights) headerHeights = headerHeights - key
-                    } else GridTile(item, images, motion.paused || fastScrolling, tileBackground, labels)
+                    } else GridTile(item, images, motion.paused || fastScrolling, tileBackground, labels, badges, sparseBadges)
                 }
             }
         }

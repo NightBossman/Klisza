@@ -2,6 +2,21 @@ package pl.nightbosman.klisza.photos
 
 import android.content.res.Resources
 import android.graphics.Bitmap
+import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.selected
+import pl.nightbosman.klisza.core.designsystem.LocalKliszaAnimationsEnabled
+import java.time.Instant
+import java.time.ZoneId
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,6 +49,8 @@ import kotlin.math.roundToInt
 
 internal val TileImage = SemanticsPropertyKey<String>("TileImage")
 private var SemanticsPropertyReceiver.tileImage by TileImage
+internal val TileBadgeDescription = SemanticsPropertyKey<String>("TileBadges")
+private var SemanticsPropertyReceiver.tileBadges by TileBadgeDescription
 
 // Each tile observes only its own slot, so one finished image does not recompose the whole viewport.
 internal class TileImages(private val scope: CoroutineScope) {
@@ -101,59 +118,91 @@ internal class TileLabels(resources: Resources) {
     private val image = resources.getString(R.string.media_type_image)
     private val video = resources.getString(R.string.media_type_video)
     private val template = resources.getString(R.string.media_tile_description)
+    private val favorite = resources.getString(R.string.tile_favorite)
+    private val pc = resources.getString(R.string.tile_on_pc)
+    private val undated = resources.getString(R.string.date_header_undated)
+    private val date = PolishFormats.date(resources.getString(R.string.tile_date_pattern))
+    private val special = mapOf(TileBadge.ANIMATION to resources.getString(R.string.tile_animation),
+        TileBadge.MOTION_PHOTO to resources.getString(R.string.tile_motion_photo),
+        TileBadge.HDR to resources.getString(R.string.badge_hdr), TileBadge.RAW to resources.getString(R.string.badge_raw))
+    val select = resources.getString(R.string.tile_select)
 
-    fun describe(item: GridMediaItem) = template.replace("%1\$s", if (item.mediaType == MediaType.VIDEO) video else image)
-        .replace("%2\$s", item.displayName)
+    fun describe(item: GridMediaItem): String = listOfNotNull(
+        template.replace("%1\$s", if (item.mediaType == MediaType.VIDEO) video else image).replace("%2\$s", item.displayName),
+        item.durationMs?.takeIf { item.mediaType == MediaType.VIDEO }?.let(::mediaDuration),
+        item.takenAt?.let { date.format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())) } ?: undated,
+        special[item.typeBadge()], favorite.takeIf { item.isFavorite }, pc.takeIf { item.isOnPc }
+    ).joinToString(", ")
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun GridTile(item: GridMediaItem, images: TileImages, paused: Boolean, background: Color, labels: TileLabels) {
+internal fun GridTile(item: GridMediaItem, images: TileImages, paused: Boolean, background: Color, labels: TileLabels,
+    badges: TileBadges, sparse: Boolean = false, selectionMode: Boolean = false, selected: Boolean = false,
+    onSelect: ((String) -> Unit)? = null) {
     val slot = remember(item.mediaId, item.volumeName, item.mediaStoreId, item.path, item.generationModified,
         item.modifiedAtMs, item.sizeBytes, item.mediaType) { TileSlot(images, item) }
     val thumbnail = if (paused) null else slot.thumbnail
     val image = thumbnail ?: slot.preview(item.thumbHash)
     val kind = when { image == null -> null; image === thumbnail -> "thumbnail"; else -> "thumbhash" }
-    Spacer(Modifier.fillMaxWidth().aspectRatio(1f).then(TileElement(item, image, kind, background, labels)))
+    val animations = LocalKliszaAnimationsEnabled.current
+    val motion = MaterialTheme.motionScheme
+    val progress by animateFloatAsState(if (selected) 1f else 0f,
+        if (animations) motion.defaultSpatialSpec() else snap(), label = "tileSelection")
+    val heart = remember(item.mediaId) { Animatable(1f) }
+    var wasFavorite by remember(item.mediaId) { mutableStateOf(item.isFavorite) }
+    LaunchedEffect(item.isFavorite, animations) {
+        if (animations && item.isFavorite && !wasFavorite) {
+            heart.animateTo(1.2f, motion.fastSpatialSpec()); heart.animateTo(1f, motion.fastSpatialSpec())
+        } else heart.snapTo(1f)
+        wasFavorite = item.isFavorite
+    }
+    val text = remember(badges, item.typeBadge(), item.durationMs, item.mediaType) { badges.text(item) }
+    val appearance = TileAppearance(badges, text, sparse, selectionMode, selected, progress.coerceIn(0f, 1f), heart.value)
+    Spacer(Modifier.fillMaxWidth().aspectRatio(1f).graphicsLayer {
+        scaleX = 1f - .12f * progress; scaleY = scaleX
+        shape = RoundedCornerShape(12.dp * progress.coerceIn(0f, 1f)); clip = progress > 0f
+    }.then(if (selectionMode && onSelect != null) Modifier.clickable { onSelect(item.mediaId) } else Modifier)
+        .then(TileElement(item, image, kind, background, labels, appearance, onSelect)))
 }
 
-private class TileElement(val item: GridMediaItem, val image: ImageBitmap?, val kind: String?,
-    val background: Color, val labels: TileLabels) : ModifierNodeElement<TileNode>() {
-    override fun create() = TileNode(item, image, kind, background, labels)
-    override fun update(node: TileNode) = node.update(item, image, kind, background, labels)
-    override fun equals(other: Any?) = other is TileElement && item === other.item && image === other.image &&
-        kind == other.kind && background == other.background && labels === other.labels
-    override fun hashCode() = (System.identityHashCode(item) * 31 + System.identityHashCode(image)) * 31 + background.hashCode()
+private data class TileAppearance(val badges: TileBadges, val text: TextLayoutResult?, val sparse: Boolean,
+    val selectionMode: Boolean, val selected: Boolean, val progress: Float, val heartScale: Float)
+
+private data class TileElement(val item: GridMediaItem, val image: ImageBitmap?, val kind: String?,
+    val background: Color, val labels: TileLabels, val appearance: TileAppearance,
+    val onSelect: ((String) -> Unit)?) : ModifierNodeElement<TileNode>() {
+    override fun create() = TileNode(this)
+    override fun update(node: TileNode) = node.update(this)
 }
 
-private class TileNode(var item: GridMediaItem, var image: ImageBitmap?, var kind: String?,
-    var background: Color, var labels: TileLabels) : Modifier.Node(), DrawModifierNode, SemanticsModifierNode {
+private class TileNode(var value: TileElement) : Modifier.Node(), DrawModifierNode, SemanticsModifierNode {
     private var description: String? = null
-
-    fun update(item: GridMediaItem, image: ImageBitmap?, kind: String?, background: Color, labels: TileLabels) {
-        val described = this.item.mediaId != item.mediaId || this.item.displayName != item.displayName ||
-            this.item.mediaType != item.mediaType || this.labels !== labels
-        if (described) description = null
-        val semantic = described || this.kind != kind
-        this.item = item; this.image = image; this.kind = kind; this.background = background; this.labels = labels
-        if (semantic) invalidateSemantics()
-        invalidateDraw()
+    fun update(next: TileElement) {
+        if (value.item != next.item || value.labels !== next.labels) description = null
+        value = next
+        invalidateSemantics(); invalidateDraw()
     }
-
     override fun SemanticsPropertyReceiver.applySemantics() {
+        val item = value.item
         testTag = "tile_${item.mediaId}"
-        contentDescription = description ?: labels.describe(item).also { description = it }
-        kind?.let { tileImage = it }
+        contentDescription = description ?: value.labels.describe(item).also { description = it }
+        value.kind?.let { tileImage = it }
+        tileBadges = listOfNotNull(item.typeBadge(value.appearance.sparse)?.name,
+            "FAVORITE".takeIf { item.isFavorite }, "ON_PC".takeIf { item.isOnPc }).joinToString(",")
+        if (value.appearance.selectionMode) selected = value.appearance.selected
+        if (value.onSelect != null) onLongClick(value.labels.select) { value.onSelect?.invoke(item.mediaId); true }
     }
-
     override fun ContentDrawScope.draw() {
-        drawRect(background)
-        image?.let { bitmap ->
+        drawRect(value.background)
+        value.image?.let { bitmap ->
             val scale = max(size.width / bitmap.width, size.height / bitmap.height)
             val source = IntSize((size.width / scale).roundToInt().coerceIn(1, bitmap.width),
                 (size.height / scale).roundToInt().coerceIn(1, bitmap.height))
             drawImage(bitmap, IntOffset((bitmap.width - source.width) / 2, (bitmap.height - source.height) / 2), source,
                 dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
         }
+        with(value.appearance) { badges.draw(this@draw, value.item, sparse, text, selectionMode, progress, heartScale) }
         drawContent()
     }
 }

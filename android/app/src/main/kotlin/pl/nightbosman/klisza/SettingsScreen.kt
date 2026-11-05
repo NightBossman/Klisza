@@ -21,7 +21,7 @@ import pl.nightbosman.klisza.core.model.*
 fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed: Boolean,
     onBack: () -> Unit, onTheme: (ThemeMode) -> Unit, onDynamicColors: (Boolean) -> Unit,
     onClaimFolders: () -> Unit, onReviewAccess: () -> Unit, dynamicColorsAvailable: Boolean = wallpaperColorsAvailable(),
-    onGridDensity: (GridDensity) -> Unit = {}) {
+    onGridDensity: (GridDensity) -> Unit = {}, onSparseBadges: (Boolean) -> Unit = {}) {
     var themePicker by rememberSaveable { mutableStateOf(false) }
     var densityPicker by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(KliszaSpacing.screen),
@@ -42,6 +42,17 @@ fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed: Boolean,
                 Text(stringResource(densityLabel(settings.gridDensity)), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
+        Row(Modifier.fillMaxWidth().heightIn(min = KliszaSpacing.touchTarget)
+            .toggleable(settings.sparseBadges, enabled = !saving, role = Role.Switch, onValueChange = onSparseBadges),
+            verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.settings_sparse_badges), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.settings_sparse_badges_description), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.width(16.dp))
+            Switch(checked = settings.sparseBadges, onCheckedChange = null, enabled = !saving)
         }
         if (dynamicColorsAvailable) Row(Modifier.fillMaxWidth().heightIn(min = KliszaSpacing.touchTarget)
             .toggleable(settings.dynamicColors, enabled = !saving, role = Role.Switch, onValueChange = onDynamicColors),
