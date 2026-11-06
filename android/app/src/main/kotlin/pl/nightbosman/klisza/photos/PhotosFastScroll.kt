@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -21,6 +22,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
@@ -119,9 +121,10 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline?, de
             Surface(Modifier.align(Alignment.TopEnd).offset {
                 IntOffset(0, (fraction.value * travel).roundToInt().coerceAtMost((constraints.maxHeight - bubbleHeight).coerceAtLeast(0)))
             }.padding(end = 56.dp).widthIn(max = maxWidth - 72.dp).onSizeChanged { bubbleHeight = it.height }
-                .testTag("photos_fast_scroll_bubble"), shape = KliszaShapes.button,
+                .testTag("photos_fast_scroll_bubble"), shape = RoundedCornerShape(28.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                Text(label, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.titleSmall)
+                Text(label, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.titleSmall,
+                    maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
         }
         val currentFraction by rememberUpdatedState(fraction)

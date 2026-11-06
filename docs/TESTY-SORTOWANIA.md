@@ -10,6 +10,8 @@ Nazwy mają polską kolację niezależną od języka telefonu, normalizację kan
 
 Poza datą siatka jest płaska, bez nagłówków i znaczników lat. Dymek szybkiego przewijania pokazuje wartość: dosłowną nazwę, rozmiar, pole pikseli lub długość filmu. Brakujące wartości mają etykiety Brak wymiarów/Brak długości. Przy dacie dymek nadal pokazuje miesiąc i rok albo Bez daty. Uchwyt działa w obu kierunkach przy 4/8/12 kolumnach, także po szczypaniu z niepełnym pierwszym rzędem.
 
+Długa nazwa w dymku zajmuje najwyżej trzy wiersze z wielokropkiem; pełny, nieprzekształcony tekst pozostaje w semantyce. Promień najwyżej 28 dp zapobiega wycinaniu pierwszego i ostatniego wiersza przez pełne zaokrąglenie (D-249). Test sprawdza liczbę wierszy i pełny opis, a podglądy pochodzą z UiAutomation, obejmując rzeczywiste okno dialogowe.
+
 Projekcja Room pobiera szerokość i wysokość z obecnego schematu 4. Porządkowanie działa poza głównym wątkiem, bez nowego skanu plików, migracji, zależności lub zmiany protokołu. Filtry Prywatnych, Kosza, ukryć i brakujących mediów pozostają w zapytaniu. Istniejące pola sortowania albumu są trwałe; ich interfejs i użycie dołączają z wnętrzem albumu w E1 (KL-ALBUMY-4).
 
 ## Mapa wymagań

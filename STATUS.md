@@ -20,9 +20,10 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - C6: sortowanie naturalne z polską kolacją (D-039, KL-ZDJECIA-6). Bramka D-034 siatki i uchwytu w C7 (D-245).
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- C6 kroki 1–2: MediaSort i wybór Sortuj/Domyślne sortowanie, płaska siatka, dymki wszystkich kluczy, reset pozycji i zachowanie ID. D-248/D-249, docs/TESTY-SORTOWANIA.md.
-- Debug/test APK i 24 testy telefonu (sortowanie, SQLite, ustawienia, błędy zapisu) przeszły; repo-guard i Lucide OK. Trwa końcowy pełny build Androida/JVM/lint/granice.
-- Pozostały: pełna regresja telefonu, obejrzenie ośmiu syntetycznych podglądów c6 w cache debug, instalacja release, sprzątanie i wynik etapu. Raporty w local/c6-sorting/.
+- C6 kroki 1–3: MediaSort, Sortuj/Domyślne sortowanie, płaska siatka i dymki; po podglądzie poprawiono długą nazwę (maks. 3 wiersze/28 dp, pełna semantyka). D-248–250, docs/TESTY-SORTOWANIA.md.
+- 93 JVM, 24 testy zakresu i 9 po korekcie przeszły; guard/Lucide OK. Obejrzano 10 podglądów 200%; testowy podgląd dostał też insets i wygaszenie ripple.
+- Trwa pełna regresja 170 telefonu oraz końcowy build jednym procesem (--no-daemon --max-workers=1, JVM 2 GB); dwa poprzednie Gradle wyczerpały RAM i zostały zatrzymane. Raporty: local/c6-sorting/.
+- Pozostały: odczyt końcowych wyników, instalacja release, sprzątanie i wynik etapu. Target 4605671380 B, bez potrzeby cargo clean.
 - Wnętrze albumu dołącza w E1 (istnieją zapisane pola sortowania). Wydajność pozostaje w C7.
 
 ## Zadania właściciela (najwyżej 5)

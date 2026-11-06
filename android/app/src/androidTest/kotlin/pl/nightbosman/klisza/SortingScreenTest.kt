@@ -8,13 +8,13 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
+import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -46,7 +46,7 @@ class SortingScreenTest {
             val units = LocalDensity.current
             val sorted = remember(sort, rows) { sort.sorted(rows) }
             CompositionLocalProvider(LocalDensity provides Density(units.density, scale), LocalKliszaAnimationsEnabled provides false) {
-                KliszaTheme(theme) { Surface {
+                KliszaTheme(theme) { Surface(Modifier.systemBarsPadding()) {
                     val content: @Composable () -> Unit = {
                         val state = rememberLazyGridState()
                         SideEffect { grid = state }
@@ -74,10 +74,13 @@ class SortingScreenTest {
         compose.waitForIdle()
     }
     private fun capture(name: String) {
+        if (name.contains("picker")) compose.mainClock.advanceTimeBy(500)
+        compose.waitForIdle()
+        val bitmap = requireNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
         File(compose.activity.cacheDir, name).outputStream().use {
-            check(compose.onNode(isRoot() and SemanticsMatcher("nonempty root") { node -> node.boundsInRoot.width > 0 })
-                .captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it))
+            check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
         }
+        bitmap.recycle()
     }
 
     @Test fun menuAppliesOrCancelsAndNaturalOrderHasNoDateHeaders() {
@@ -153,6 +156,10 @@ class SortingScreenTest {
             compose.waitUntil(5000) { grid.layoutInfo.maxSpan == level.columns }
             reveal(); seek(0f)
             compose.onNodeWithTag("photos_fast_scroll_bubble").onChild().assertTextEquals(literal)
+            val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            compose.onNodeWithTag("photos_fast_scroll_bubble").onChild()
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(layouts)) }
+            assertTrue(layouts.single().lineCount <= 3)
             val bubble = compose.onNodeWithTag("photos_fast_scroll_bubble").getUnclippedBoundsInRoot()
             val root = compose.onRoot().getUnclippedBoundsInRoot()
             assertTrue(bubble.left >= root.left && bubble.right <= root.right && bubble.bottom <= root.bottom)
@@ -175,6 +182,8 @@ class SortingScreenTest {
             compose.onNodeWithTag("sort_ASCENDING").performScrollTo().performClick().assertIsSelected()
             compose.onNodeWithTag("sort_apply").assertIsDisplayed()
             capture("c6-picker-${mode.name}.png")
+            compose.onNodeWithTag("sort_DATE").performScrollTo().assertIsDisplayed()
+            capture("c6-picker-${mode.name}-top.png")
         }
     }
 }
