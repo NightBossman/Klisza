@@ -58,7 +58,7 @@ class MainActivity : ComponentActivity() {
         ViewModelProvider(this, object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 @Suppress("UNCHECKED_CAST")
-                return PhotosViewModel(dependencies.mediaIndex.media()) as T
+                return PhotosViewModel(dependencies.mediaIndex.media(), dependencies.settings.settings) as T
             }
         })[PhotosViewModel::class.java]
     }

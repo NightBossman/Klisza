@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.4.0 · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: C6 · Sortowanie — do rozpoczęcia
+Bieżący etap: C6 · Sortowanie — w toku
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,7 +20,9 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - C6: sortowanie naturalne z polską kolacją (D-039, KL-ZDJECIA-6). Bramka D-034 siatki i uchwytu w C7 (D-245).
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- C6 krok 1: wspólny MediaSort, polska kolacja/naturalne liczby i pięć kluczy w obu kierunkach; wymiary w projekcji i ustawienia w PhotosViewModel.
+- Pozostały: wybór Sortuj i Domyślne sortowanie, płaska siatka/dymek, testy telefonu i końcowa regresja Androida, odbiór wyglądu, instalacja release, sprzątanie i wynik etapu.
+- D-248 opisuje remisy i brakujące dane. Wnętrze albumu dołącza w E1 (istnieją zapisane pola sortowania).
 
 ## Zadania właściciela (najwyżej 5)
 - C5: odbierz znaczki na jasnych zdjęciach (4/8/12), Oszczędne znaczki po restarcie, typy specjalne, zakres/cofanie i oba brzegi z haptyką, nagłówki oraz licznik/wstecz/Gotowe. Oba motywy, tekst 200%, czytnik i skala animacji 0; pełna lista w docs/TESTY-ZNACZKOW-I-ZAZNACZANIA.md. Akcje dołączą w D3/D4/E/F/T.

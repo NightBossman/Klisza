@@ -37,6 +37,7 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Stan synchronizacji | `IndexSyncEntity` | Wersja MediaStore i zapamiętana generacja, osobno dla każdego wolumenu. (B2) |
 | Klucz sortowania | `SortField` (`DATE`, `NAME`, `SIZE`, `PIXEL_AREA`, `DURATION`) | Dane porządkujące siatkę. (B2) |
 | Kierunek sortowania | `SortDirection` (`ASCENDING`, `DESCENDING`) | Kolejność rosnąca albo malejąca. (B2) |
+| Sortowanie | `MediaSort` | Klucz i kierunek porządkujące elementy, z polską kolacją i naturalnymi liczbami w nazwach. (C6) |
 | Synchronizacja | `IndexSync` | Przyrostowe uzgadnianie indeksu z MediaStore (generacje + obserwator zmian). |
 | Data wykonania | `takenAt` | Data elementu ustalona przez politykę dat. |
 | Znana godzina wykonania | `takenAtHasTime` | Czy wybrane źródło zawiera godzinę; fałsz dla daty z nazwy WhatsAppa i elementu Bez daty. (B6) |
