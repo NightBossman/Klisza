@@ -6,6 +6,22 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PhotosScrollTest {
+    @Test fun flatGeometryIncludesLeadingSlotsAndPartialRowsAtAllDensitiesWithoutYears() {
+        for (density in GridDensity.entries) for (slots in listOf(0, density.columns - 1)) {
+            val count = 101
+            val scroll = PhotosScroll(null, 90, 72, 2, itemCount = count, columns = density.columns, leadingSlots = slots)
+            assertEquals(((count + slots + density.columns - 1) / density.columns) * 92f - 2f, scroll.height, 0f)
+            assertTrue(scroll.years(100).isEmpty())
+            for (step in 0..100) {
+                val target = scroll.target(step / 100f, 100)
+                assertTrue(target.index in 0 until count + slots)
+                assertEquals(step / 100f, scroll.fraction(target.index, target.offset, 100), .01f)
+            }
+        }
+        val empty = PhotosScroll(null, 90, 72, 2)
+        assertEquals(PhotosScrollTarget(0, 0), empty.target(1f, 100))
+        assertEquals(0f, empty.fraction(0, 0, 100), 0f)
+    }
     private val zone = ZoneId.of("Europe/Warsaw")
     private fun timeline(density: GridDensity, count: Int = 100) = PhotosTimeline.create((0 until count).map { index ->
         GridMediaItem("demo-$index", "demo", index.toLong(), "demo.png", "demo.png", MediaType.IMAGE,

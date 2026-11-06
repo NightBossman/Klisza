@@ -21,9 +21,11 @@ import pl.nightbosman.klisza.core.model.*
 fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed: Boolean,
     onBack: () -> Unit, onTheme: (ThemeMode) -> Unit, onDynamicColors: (Boolean) -> Unit,
     onClaimFolders: () -> Unit, onReviewAccess: () -> Unit, dynamicColorsAvailable: Boolean = wallpaperColorsAvailable(),
-    onGridDensity: (GridDensity) -> Unit = {}, onSparseBadges: (Boolean) -> Unit = {}) {
+    onGridDensity: (GridDensity) -> Unit = {}, onSparseBadges: (Boolean) -> Unit = {},
+    onSort: (MediaSort) -> Unit = {}) {
     var themePicker by rememberSaveable { mutableStateOf(false) }
     var densityPicker by rememberSaveable { mutableStateOf(false) }
+    var sortPicker by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(KliszaSpacing.screen),
         verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
         KliszaTextButton(onBack) { Text(stringResource(R.string.onboarding_back)) }
@@ -41,6 +43,13 @@ fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed: Boolean,
                 Text(stringResource(R.string.settings_grid_density), style = MaterialTheme.typography.bodyLarge)
                 Text(stringResource(densityLabel(settings.gridDensity)), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        KliszaTextButton({ sortPicker = true }, enabled = !saving) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
+                Text(stringResource(R.string.settings_default_sort), style = MaterialTheme.typography.bodyLarge)
+                Text(sortSummary(MediaSort(settings.sortField, settings.sortDirection)),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Row(Modifier.fillMaxWidth().heightIn(min = KliszaSpacing.touchTarget)
@@ -68,6 +77,8 @@ fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed: Boolean,
         Text(stringResource(R.string.settings_system), style = MaterialTheme.typography.titleSmall)
         KliszaTextButton(onReviewAccess) { Text(stringResource(R.string.settings_check_access)) }
     }
+    if (sortPicker) MediaSortDialog(MediaSort(settings.sortField, settings.sortDirection),
+        { sortPicker = false }, { onSort(it); sortPicker = false })
     if (themePicker) AlertDialog(onDismissRequest = { themePicker = false }, shape = KliszaShapes.dialog,
         title = { Text(stringResource(R.string.settings_theme)) }, text = {
             Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {

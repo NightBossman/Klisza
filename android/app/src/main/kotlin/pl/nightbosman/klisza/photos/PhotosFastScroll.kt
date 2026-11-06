@@ -32,8 +32,9 @@ import pl.nightbosman.klisza.core.model.*
 import kotlin.math.roundToInt
 
 @Composable
-internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline, density: GridDensity,
-    running: Boolean, dragging: Boolean, onDragging: (Boolean) -> Unit, headerHeights: Map<Long, Int>) {
+internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline?, density: GridDensity,
+    running: Boolean, dragging: Boolean, onDragging: (Boolean) -> Unit, headerHeights: Map<Long, Int>,
+    items: List<GridMediaItem>, sortField: SortField, leadingSlots: Int) {
     val units = LocalDensity.current
     val hideDelay = LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(1500,
         containsText = true, containsControls = true) ?: 1500L
@@ -41,9 +42,11 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline, den
     val spacing = with(units) { 2.dp.roundToPx() }
     val width = viewportSize.width
     val tile = ((width - spacing * (density.columns - 1) + density.columns - 1) / density.columns).coerceAtLeast(1)
-    val style = if (timeline.header == DateHeader.DAY) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium
+    val style = if (timeline?.header == DateHeader.DAY) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium
     val header = with(units) { (style.lineHeight.toDp() + 24.dp).roundToPx() }
-    val metrics = remember(timeline, tile, header, spacing, headerHeights) { PhotosScroll(timeline, tile, header, spacing, headerHeights) }
+    val metrics = remember(timeline, tile, header, spacing, headerHeights, items.size, density, leadingSlots) {
+        PhotosScroll(timeline, tile, header, spacing, headerHeights, items.size, density.columns, leadingSlots)
+    }
     val viewport = viewportSize.height
     val years = remember(metrics, viewport) { metrics.years(viewport) }
     val fraction = remember(grid, metrics, viewport) { derivedStateOf {
@@ -51,7 +54,6 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline, den
     } }
     val requests = remember(grid) { Channel<Float>(Channel.CONFLATED) }
     val currentMetrics by rememberUpdatedState(metrics)
-    val currentTimeline by rememberUpdatedState(timeline)
     val currentViewport by rememberUpdatedState(viewport)
     var shown by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
@@ -73,17 +75,25 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline, den
         if (running) for (request in requests) {
             withFrameNanos { }
             val latest = requests.tryReceive().getOrNull() ?: request
-            val target = if (latest >= 1f) PhotosScrollTarget(currentTimeline.entries.lastIndex, 0)
+            val target = if (latest >= 1f) PhotosScrollTarget(grid.layoutInfo.totalItemsCount - 1, 0)
                 else currentMetrics.target(latest, currentViewport)
             if (target.index >= 0) grid.requestScrollToItem(target.index, target.offset)
         } else requests.tryReceive()
     }
     DisposableEffect(requests) { onDispose { requests.close(); onDragging(false) } }
     val date by remember(grid, timeline) { derivedStateOf {
-        timeline.entries.getOrNull(grid.firstVisibleItemIndex)?.let { timeline.groups[it.groupIndex].date?.withDayOfMonth(1) }
+        timeline?.entries?.getOrNull(grid.firstVisibleItemIndex)?.let { timeline.groups[it.groupIndex].date?.withDayOfMonth(1) }
+    } }
+    val currentItems by rememberUpdatedState(items)
+    val first by remember(grid, timeline, leadingSlots) { derivedStateOf {
+        val index = timeline?.entries?.getOrNull(grid.firstVisibleItemIndex)?.let { entry ->
+            entry.mediaIndex ?: timeline.groups[entry.groupIndex].start
+        } ?: (grid.firstVisibleItemIndex - leadingSlots).coerceAtLeast(0)
+        currentItems.getOrNull(index)
     } }
     val pattern = stringResource(R.string.date_header_month_pattern)
-    val label = if (date == null) stringResource(R.string.date_header_undated)
+    val label = if (sortField != SortField.DATE) sortBubbleLabel(first, sortField)
+        else if (date == null) stringResource(R.string.date_header_undated)
         else remember(pattern, date) { PolishFormats.dateTitle(pattern, requireNotNull(date)) }
     val description = stringResource(R.string.photos_fast_scroll)
     if (!running || !scrollable || (!shown && !focused)) return
@@ -150,4 +160,22 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline, den
             }
         }
     }
+}
+
+@Composable
+private fun sortBubbleLabel(item: GridMediaItem?, field: SortField): String = when (field) {
+    SortField.NAME -> item?.displayName.orEmpty()
+    SortField.SIZE -> item?.sizeBytes?.let { bytes ->
+        when {
+            bytes >= 1_000_000_000 -> PolishFormats.quantity(bytes / 1_000_000_000.0, "GB")
+            bytes >= 1_000_000 -> PolishFormats.quantity(bytes / 1_000_000.0, "MB")
+            bytes >= 1_000 -> PolishFormats.quantity(bytes / 1_000.0, "KB")
+            else -> PolishFormats.quantity(bytes, "B", 0)
+        }
+    }.orEmpty()
+    SortField.PIXEL_AREA -> if (item == null || item.width <= 0 || item.height <= 0) stringResource(R.string.sort_no_dimensions)
+        else stringResource(R.string.sort_pixel_area, PolishFormats.number().format(item.pixelArea))
+    SortField.DURATION -> item?.takeIf { it.mediaType == MediaType.VIDEO }?.durationMs?.takeIf { it >= 0 }
+        ?.let(::mediaDuration) ?: stringResource(R.string.sort_no_duration)
+    SortField.DATE -> ""
 }

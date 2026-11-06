@@ -80,7 +80,8 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                 SettingsScreen(state.settings!!, state.saving, state.problem == OnboardingProblem.WRITE_SETTINGS,
                     { navigation.back() }, viewModel::setThemeMode, viewModel::setDynamicColors,
                     { foldersViewModel?.clearSelection(); navigation.open(GalleryScreen.CLAIM_FOLDERS) }, viewModel::review,
-                    onGridDensity = viewModel::setGridDensity, onSparseBadges = viewModel::setSparseBadges)
+                    onGridDensity = viewModel::setGridDensity, onSparseBadges = viewModel::setSparseBadges,
+                    onSort = viewModel::setSort)
             }
             destination.screen == GalleryScreen.CIEMNIA -> {
                 BackHandler { navigation.back() }
@@ -95,7 +96,8 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                             loadThumbnail = { thumbnails?.load(it) }, onVisibleItems = onVisibleItems,
                             onRetry = { photosViewModel?.retry() }, density = state.settings!!.gridDensity,
                             densityEnabled = !state.saving, onDensityChange = viewModel::setGridDensity,
-                            densityWriteFailed = state.problem == OnboardingProblem.WRITE_SETTINGS,
+                            densityWriteFailed = state.problem == OnboardingProblem.WRITE_SETTINGS && !state.sortWriteFailed,
+                            sortWriteFailed = state.problem == OnboardingProblem.WRITE_SETTINGS && state.sortWriteFailed,
                             canReadMedia = state.access.canReadMedia,
                             onGrantAccess = {
                                 if (state.problem == OnboardingProblem.ACCESS_DENIED) viewModel.open(AccessTarget.APP_DETAILS)
@@ -106,7 +108,8 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                             onSelection = navigation::select) },
                         albums = { AlbumsTab { navigation.open(GalleryScreen.SETTINGS) } },
                         indexProgress = { if (state.access.canReadMedia) PhotosIndexProgress(state.index) },
-                        selection = selectionSummary, onClearSelection = { navigation.select(emptySet()) })
+                        selection = selectionSummary, onClearSelection = { navigation.select(emptySet()) },
+                        sort = photosState.sort, onSort = if (state.saving) null else viewModel::setSort)
                 }
             }
         }

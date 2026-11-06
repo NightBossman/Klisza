@@ -102,4 +102,22 @@
     <string name="selection_count">Zaznaczono %1$s · %2$s · %3$s na PC</string>
     <string name="selection_close">Zakończ zaznaczanie</string>
     <string name="selection_group">Zaznacz grupę</string>
+    <string name="sort_title">Sortuj</string>
+    <string name="sort_date">Data</string>
+    <string name="sort_name">Nazwa</string>
+    <string name="sort_size">Rozmiar</string>
+    <string name="sort_dimensions">Wymiary</string>
+    <string name="sort_duration">Długość</string>
+    <string name="sort_duration_description">Filmy według długości. Elementy bez długości są na końcu.</string>
+    <string name="sort_ascending">Rosnąco</string>
+    <string name="sort_descending">Malejąco</string>
+    <string name="sort_oldest">Od najstarszych</string>
+    <string name="sort_newest">Od najnowszych</string>
+    <string name="sort_apply">Zastosuj</string>
+    <string name="sort_summary">%1$s, %2$s</string>
+    <string name="settings_default_sort">Domyślne sortowanie</string>
+    <string name="sort_no_dimensions">Brak wymiarów</string>
+    <string name="sort_no_duration">Brak długości</string>
+    <string name="sort_pixel_area">%1$s px</string>
+    <string name="sort_write_failed">Nie udało się zapisać sortowania. Otwórz Sortuj i spróbuj ponownie.</string>
 </resources>

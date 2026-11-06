@@ -82,7 +82,8 @@ class SettingsScreenTest {
                         SideEffect { rendered = scheme; compose.activity.applySystemBars(settings.themeMode.isDark(systemDark)) }
                         Surface {
                             SettingsScreen(settings, state.saving, failed, {}, model::setThemeMode, model::setDynamicColors,
-                                {}, {}, dynamicColorsAvailable = dynamicAvailable, onGridDensity = model::setGridDensity)
+                                {}, {}, dynamicColorsAvailable = dynamicAvailable, onGridDensity = model::setGridDensity,
+                                onSort = model::setSort)
                         }
                     }
                 }
@@ -94,6 +95,21 @@ class SettingsScreenTest {
         compose.onNodeWithText(text(R.string.settings_theme)).performScrollTo().performClick()
         compose.onNode(hasText(text(id)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)).performClick()
         compose.waitUntil(10_000) { !model.state.value.saving }
+    }
+
+    @Test fun defaultSortWritesBothFieldsAndDialogReopensWithTheSavedChoice() {
+        setup(); render(scale = 2f)
+        compose.onNodeWithText(text(R.string.settings_default_sort)).performScrollTo().performClick()
+        compose.onNodeWithTag("sort_DURATION").performScrollTo().performClick()
+        compose.onNodeWithTag("sort_ASCENDING").performScrollTo().performClick()
+        compose.onNodeWithTag("sort_apply").performClick()
+        compose.waitUntil(5000) { model.state.value.settings?.sortField == SortField.DURATION && !model.state.value.saving }
+        val saved = runBlocking { repository.settings.first() }
+        assertEquals(SortDirection.ASCENDING, saved.sortDirection)
+        assertEquals(ThemeMode.LIGHT, saved.themeMode)
+        compose.onNodeWithText(text(R.string.settings_default_sort)).performScrollTo().performClick()
+        compose.onNodeWithTag("sort_DURATION").performScrollTo().assertIsSelected()
+        compose.onNodeWithTag("sort_ASCENDING").performScrollTo().assertIsSelected()
     }
 
     @Test fun densityPickerWritesAllLevelsAndKeepsLargeTextChoicesReachable() {

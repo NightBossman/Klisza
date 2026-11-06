@@ -20,9 +20,10 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - C6: sortowanie naturalne z polską kolacją (D-039, KL-ZDJECIA-6). Bramka D-034 siatki i uchwytu w C7 (D-245).
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- C6 krok 1: wspólny MediaSort, polska kolacja/naturalne liczby i pięć kluczy w obu kierunkach; wymiary w projekcji i ustawienia w PhotosViewModel.
-- Pozostały: wybór Sortuj i Domyślne sortowanie, płaska siatka/dymek, testy telefonu i końcowa regresja Androida, odbiór wyglądu, instalacja release, sprzątanie i wynik etapu.
-- D-248 opisuje remisy i brakujące dane. Wnętrze albumu dołącza w E1 (istnieją zapisane pola sortowania).
+- C6 kroki 1–2: MediaSort i wybór Sortuj/Domyślne sortowanie, płaska siatka, dymki wszystkich kluczy, reset pozycji i zachowanie ID. D-248/D-249, docs/TESTY-SORTOWANIA.md.
+- Debug/test APK i 24 testy telefonu (sortowanie, SQLite, ustawienia, błędy zapisu) przeszły; repo-guard i Lucide OK. Trwa końcowy pełny build Androida/JVM/lint/granice.
+- Pozostały: pełna regresja telefonu, obejrzenie ośmiu syntetycznych podglądów c6 w cache debug, instalacja release, sprzątanie i wynik etapu. Raporty w local/c6-sorting/.
+- Wnętrze albumu dołącza w E1 (istnieją zapisane pola sortowania). Wydajność pozostaje w C7.
 
 ## Zadania właściciela (najwyżej 5)
 - C5: odbierz znaczki na jasnych zdjęciach (4/8/12), Oszczędne znaczki po restarcie, typy specjalne, zakres/cofanie i oba brzegi z haptyką, nagłówki oraz licznik/wstecz/Gotowe. Oba motywy, tekst 200%, czytnik i skala animacji 0; pełna lista w docs/TESTY-ZNACZKOW-I-ZAZNACZANIA.md. Akcje dołączą w D3/D4/E/F/T.

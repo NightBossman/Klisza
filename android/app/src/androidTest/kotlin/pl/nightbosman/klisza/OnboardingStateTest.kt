@@ -128,7 +128,16 @@ class OnboardingStateTest {
         ui { model.setGridDensity(GridDensity.COLS_8) }
         model.await { !it.saving && it.problem == OnboardingProblem.WRITE_SETTINGS }
         assertEquals(GridDensity.COLS_4, model.state.value.settings!!.gridDensity)
+        ui { model.setSort(MediaSort(SortField.NAME, SortDirection.ASCENDING)) }
+        model.await { !it.saving && it.problem == OnboardingProblem.WRITE_SETTINGS }
+        assertEquals(SortField.DATE, model.state.value.settings!!.sortField)
+        assertEquals(SortDirection.DESCENDING, model.state.value.settings!!.sortDirection)
+        assertTrue(model.state.value.sortWriteFailed)
         fail = false
+        ui { model.setSort(MediaSort(SortField.NAME, SortDirection.ASCENDING)) }
+        model.await { !it.saving && it.settings?.sortField == SortField.NAME }
+        assertEquals(SortDirection.ASCENDING, model.state.value.settings!!.sortDirection)
+        assertFalse(model.state.value.sortWriteFailed)
         ui { model.setThemeMode(ThemeMode.DARK) }
         model.await { !it.saving && it.settings?.themeMode == ThemeMode.DARK }
         assertNull(model.state.value.problem)

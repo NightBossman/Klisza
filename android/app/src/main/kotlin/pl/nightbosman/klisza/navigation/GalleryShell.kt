@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.drop
 import pl.nightbosman.klisza.R
+import pl.nightbosman.klisza.MediaSortDialog
 import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.designsystem.icons.*
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
@@ -39,7 +40,7 @@ import pl.nightbosman.klisza.core.model.*
 fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettings: () -> Unit,
     onCiemnia: () -> Unit, photos: @Composable () -> Unit, albums: @Composable () -> Unit,
     indexProgress: @Composable () -> Unit = {}, selection: SelectionSummary? = null,
-    onClearSelection: () -> Unit = {}) {
+    onClearSelection: () -> Unit = {}, sort: MediaSort = MediaSort(), onSort: ((MediaSort) -> Unit)? = null) {
     val selecting = selection != null
     val currentSelecting by rememberUpdatedState(selecting)
     BackHandler(enabled = selecting, onBack = onClearSelection)
@@ -72,7 +73,8 @@ fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettings: () ->
                 val offset = barOffset.coerceIn(-placeable.height.toFloat(), 0f).roundToInt()
                 layout(placeable.width, placeable.height + offset) { placeable.placeRelative(0, offset) }
             }.onSizeChanged { barHeight = it.height }
-        if (selection == null) GalleryTopBar(tab, onTab, onSettings, onCiemnia, barModifier)
+        if (selection == null) GalleryTopBar(tab, onTab, onSettings, onCiemnia, barModifier, sort,
+            onSort.takeIf { tab == GalleryTab.PHOTOS })
         else SelectionTopBar(selection, onClearSelection, barModifier)
         indexProgress()
         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth().testTag("gallery_pages").nestedScroll(scroll),
@@ -106,17 +108,17 @@ private fun SelectionTopBar(selection: SelectionSummary, onClear: () -> Unit, mo
 
 @Composable
 private fun GalleryTopBar(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettings: () -> Unit,
-    onCiemnia: () -> Unit, modifier: Modifier) {
+    onCiemnia: () -> Unit, modifier: Modifier, sort: MediaSort, onSort: ((MediaSort) -> Unit)?) {
     val largeText = LocalDensity.current.fontScale > 1.3f
     Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface) {
         if (largeText) Column(Modifier.padding(horizontal = KliszaSpacing.screen, vertical = 8.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { GalleryActions(onSettings, onCiemnia) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { GalleryActions(onSettings, onCiemnia, sort, onSort) }
             GalleryTabs(tab, onTab, Modifier.fillMaxWidth())
         } else Row(Modifier.heightIn(min = 64.dp).padding(horizontal = KliszaSpacing.screen),
             verticalAlignment = Alignment.CenterVertically) {
             GalleryTabs(tab, onTab, Modifier.weight(1f))
             Spacer(Modifier.width(8.dp))
-            GalleryActions(onSettings, onCiemnia)
+            GalleryActions(onSettings, onCiemnia, sort, onSort)
         }
     }
 }
@@ -158,8 +160,10 @@ private fun GalleryTabs(tab: GalleryTab, onTab: (GalleryTab) -> Unit, modifier: 
 }
 
 @Composable
-private fun GalleryActions(onSettings: () -> Unit, onCiemnia: () -> Unit) {
+private fun GalleryActions(onSettings: () -> Unit, onCiemnia: () -> Unit, sort: MediaSort, onSort: ((MediaSort) -> Unit)?) {
     var menu by rememberSaveable { mutableStateOf(false) }
+    var sortPicker by rememberSaveable { mutableStateOf(false) }
+    if (sortPicker && onSort != null) MediaSortDialog(sort, { sortPicker = false }, { onSort(it); sortPicker = false })
     BackHandler(enabled = menu) { menu = false }
     CiemniaStatusIcon(onCiemnia)
     Box {
@@ -167,6 +171,9 @@ private fun GalleryActions(onSettings: () -> Unit, onCiemnia: () -> Unit) {
             Icon(KliszaIcons.EllipsisVertical, stringResource(R.string.gallery_menu), Modifier.size(KliszaIconSizes.action))
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            if (onSort != null) DropdownMenuItem(text = { Text(stringResource(R.string.sort_title)) },
+                onClick = { menu = false; sortPicker = true }, modifier = Modifier.heightIn(min = KliszaSpacing.touchTarget),
+                leadingIcon = { Icon(KliszaIcons.ArrowUpDown, null, Modifier.size(KliszaIconSizes.action)) })
             DropdownMenuItem(text = { Text(stringResource(R.string.settings_title)) },
                 onClick = { menu = false; onSettings() }, modifier = Modifier.heightIn(min = KliszaSpacing.touchTarget),
                 leadingIcon = { Icon(KliszaIcons.Settings, null, Modifier.size(KliszaIconSizes.action)) })

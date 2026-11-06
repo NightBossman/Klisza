@@ -22,6 +22,7 @@ data class OnboardingUiState(
     val problem: OnboardingProblem? = null,
     val index: InitialIndexState = InitialIndexState.Idle,
     val visibleCount: Int = 0,
+    val sortWriteFailed: Boolean = false,
 )
 
 class OnboardingViewModel(
@@ -142,6 +143,7 @@ class OnboardingViewModel(
 
     fun setGridDensity(density: GridDensity) = writeSettings({ it.copy(gridDensity = density) })
     fun setSparseBadges(enabled: Boolean) = writeSettings({ it.copy(sparseBadges = enabled) })
+    fun setSort(sort: MediaSort) = writeSettings({ it.copy(sortField = sort.field, sortDirection = sort.direction) }, sortChange = true)
 
     fun open(target: AccessTarget) {
         val opened = permissions.open(target)
@@ -159,15 +161,15 @@ class OnboardingViewModel(
         mutableState.update { it.copy(step = step, problem = null) }
     }
 
-    private fun writeSettings(transform: (AppSettings) -> AppSettings, success: () -> Unit = {}) {
+    private fun writeSettings(transform: (AppSettings) -> AppSettings, sortChange: Boolean = false, success: () -> Unit = {}) {
         if (state.value.saving || state.value.settings == null) return
-        mutableState.update { it.copy(saving = true, problem = null) }
+        mutableState.update { it.copy(saving = true, problem = null, sortWriteFailed = false) }
         viewModelScope.launch {
             try {
                 repository.update(transform)
                 success()
             } catch (_: IOException) {
-                mutableState.update { it.copy(problem = OnboardingProblem.WRITE_SETTINGS) }
+                mutableState.update { it.copy(problem = OnboardingProblem.WRITE_SETTINGS, sortWriteFailed = sortChange) }
             } finally {
                 mutableState.update { it.copy(saving = false) }
             }

@@ -33,6 +33,32 @@ class PhotosIndexTest {
         "external_primary", id.first().code.toLong(), "Pictures/Demo/$id.png", "$id.png", MediaType.IMAGE,
         "image/png", album, 10, modifiedAtMs = 20, takenAt = date)
 
+    @Test fun settingsResortSavedProjectionWithPolishNamesAndUpdatedDimensions() = runBlocking<Unit> {
+        val settings = MutableStateFlow(AppSettings())
+        db.media().putItems(listOf(item("a", 30).copy(displayName = "Ł_1.png", width = 30, height = 30),
+            item("b", 20).copy(displayName = "L_10.png", width = 60, height = 15),
+            item("c", 10).copy(displayName = "L_2.png", width = 20, height = 20)))
+        lateinit var model: PhotosViewModel
+        val store = ViewModelStore()
+        instrumentation.runOnMainSync { model = PhotosViewModel(db.media(), settings); store.put("photos", model) }
+        val job = launch { model.state.collect() }
+        suspend fun expect(ids: List<String>) = withTimeout(5000) {
+            model.state.first { !it.loading && it.items.map { row -> row.mediaId } == ids }
+        }
+        try {
+            expect(listOf("a", "b", "c"))
+            settings.value = AppSettings(sortField = SortField.NAME, sortDirection = SortDirection.ASCENDING)
+            expect(listOf("c", "b", "a"))
+            settings.value = AppSettings(sortField = SortField.PIXEL_AREA, sortDirection = SortDirection.DESCENDING)
+            assertEquals(60, expect(listOf("b", "a", "c")).items.first().width)
+            db.media().putItems(listOf(item("c", 10).copy(width = 100_000, height = 100_000)))
+            assertEquals(10_000_000_000L, expect(listOf("c", "b", "a")).items.first().pixelArea)
+            settings.value = AppSettings(sortDirection = SortDirection.ASCENDING)
+            expect(listOf("c", "b", "a"))
+            withTimeout(5000) { model.state.first { it.sort.field == SortField.DATE } }
+        } finally { job.cancelAndJoin(); instrumentation.runOnMainSync { store.clear() } }
+    }
+
     @Test fun savedIndexDrawsWithoutSyncAndKeepsStableDateOrderIncludingUndated() = runBlocking {
         db.media().putItems(listOf(item("c", null), item("b"), item("a"), item("d", 50)))
         db.close()

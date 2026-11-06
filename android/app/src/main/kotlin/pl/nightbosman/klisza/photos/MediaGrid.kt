@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -40,7 +41,8 @@ fun PhotosTab(state: PhotosState = PhotosState(loading = false), active: Boolean
     densityEnabled: Boolean = true, onDensityChange: ((GridDensity) -> Unit)? = null, densityWriteFailed: Boolean = false,
     dateHeaders: Boolean = true, canReadMedia: Boolean = true, onGrantAccess: () -> Unit = {},
     indexing: Boolean = false, accessActionFailed: Boolean = false, sparseBadges: Boolean = false,
-    selected: Set<String> = emptySet(), onSelection: ((Set<String>) -> Unit)? = null) {
+    selected: Set<String> = emptySet(), onSelection: ((Set<String>) -> Unit)? = null,
+    sortWriteFailed: Boolean = false) {
     val calendar = rememberPhotosCalendar(active)
     when {
         !canReadMedia -> PhotosEmptyState(KliszaIcons.Lock, stringResource(
@@ -59,12 +61,15 @@ fun PhotosTab(state: PhotosState = PhotosState(loading = false), active: Boolean
         }
         state.items.isEmpty() -> PhotosEmptyState(KliszaIcons.Image, stringResource(R.string.photos_empty))
         else -> Column {
+            if (sortWriteFailed) Text(stringResource(R.string.sort_write_failed),
+                Modifier.padding(KliszaSpacing.screen), color = MaterialTheme.colorScheme.error)
             if (densityWriteFailed) Text(stringResource(R.string.grid_density_write_failed),
                 Modifier.padding(KliszaSpacing.screen), color = MaterialTheme.colorScheme.error)
             MediaGrid(state.items, active, loadThumbnail, onVisibleItems, density = density,
-                densityEnabled = densityEnabled, onDensityChange = onDensityChange, dateHeaders = dateHeaders,
+                densityEnabled = densityEnabled, onDensityChange = onDensityChange,
+                dateHeaders = dateHeaders && state.sort.field == SortField.DATE,
                 today = calendar.first, zone = calendar.second, sparseBadges = sparseBadges,
-                selected = selected, onSelection = onSelection)
+                selected = selected, onSelection = onSelection, sort = state.sort)
         }
     }
 }
@@ -75,7 +80,7 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
     grid: LazyGridState = rememberLazyGridState(), density: GridDensity = GridDensity.COLS_4,
     densityEnabled: Boolean = true, onDensityChange: ((GridDensity) -> Unit)? = null, dateHeaders: Boolean = false,
     today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault(), sparseBadges: Boolean = false,
-    selected: Set<String> = emptySet(), onSelection: ((Set<String>) -> Unit)? = null) {
+    selected: Set<String> = emptySet(), onSelection: ((Set<String>) -> Unit)? = null, sort: MediaSort = MediaSort()) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val labels = remember(resources) { TileLabels(resources) }
@@ -90,6 +95,15 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
     val images = remember(scope) { TileImages(scope) }
     val zoom = rememberGridZoom(grid, items, density, running, densityEnabled && onDensityChange != null && !fastScrolling && !selection.dragging,
         dateHeaders, zone, images::thumbnail) { onDensityChange?.invoke(it) }
+    val sortKey = sort.field.name + sort.direction.name
+    var appliedSort by rememberSaveable { mutableStateOf(sortKey) }
+    LaunchedEffect(sortKey) {
+        if (appliedSort != sortKey) {
+            zoom.leadingSlots = 0
+            grid.requestScrollToItem(0)
+            appliedSort = sortKey
+        }
+    }
     val dates = remember(items) { items.map { it.takenAt } }
     val ids = remember(items) { items.map { it.mediaId } }
     val timeline = remember(dates, zoom.density, dateHeaders, zone) {
@@ -194,9 +208,9 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
             }
         }
         GridZoomOverlay(zoom)
-        if (timeline != null) PhotosFastScroll(grid, timeline, zoom.density,
+        PhotosFastScroll(grid, timeline, zoom.density,
             running && !zoom.pinching && !selection.dragging && zoom.pending == null && zoom.transition == null,
-            fastScrolling, { fastScrolling = it }, headerHeights)
+            fastScrolling, { fastScrolling = it }, headerHeights, items, sort.field, zoom.leadingSlots)
     }
 }
 
