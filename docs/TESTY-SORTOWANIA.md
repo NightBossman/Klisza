@@ -26,6 +26,12 @@ Projekcja Room pobiera szerokość i wysokość z obecnego schematu 4. Porządko
 
 ## Odbiór właściciela
 
+Weryfikacja 2026-11-06 na POCO X3 Pro (Android 13): 93 testy JVM, pełny zestaw 170 testów telefonu, dodatkowo 24 testy zakresu oraz 9 po poprawce dymka. Buildy debug/release/benchmarkRelease/nonMinifiedRelease, lintDebug, verifyModuleBoundaries, repo-guard i kontrola Lucide przeszły. Końcowy build używał pojedynczego procesu (--no-daemon, jeden worker, JVM 2 GB); dwa pozostawione procesy Gradle wyczerpały wcześniej RAM. D-250 usuwa zależność testu pierwszej emisji od czasu startu JVM, bez zmiany produkcyjnego przepływu.
+
+Obejrzano dziesięć podglądów obu motywów przy 200%: sześć płaskich siatek/dymków 4/8/12 i cztery okna wyboru. Testowa długa nazwa zachowuje podwójne spacje, zwykłe cudzysłowy i trzy kropki w semantyce, a widok ma najwyżej trzy wiersze z wielokropkiem. Podpisany APK 2 897 921 B ma profil startowy i nie ma zasobów syntetycznych; zainstalowano go oraz uruchomiono na referencji.
+
+Usunięto pakiety debug/test z 99 586 KiB plików i 16 746 KiB cache, jeden osierocony wpis demonstracyjny po przerwanym teście, sześć pustych folderów oraz dziesięć lokalnych PNG (3 114 983 B). MediaStore ma zero wpisów pakietu debug; pozostał wyłącznie pakiet release. Target ma 4 605 671 380 B, poniżej 5 GB. Małe raporty, logi i skrypt odczytu podglądów są w ignorowanym local/c6-sorting/.
+
 - [ ] W Zdjęciach otwórz menu → Sortuj i sprawdź każdy klucz rosnąco/malejąco. Nazwy typu IMG_2/IMG_10 oraz L/Ł mają właściwą kolejność. Wymiary oznaczają pole pikseli, długość porządkuje filmy przed elementami bez długości.
 - [ ] Zmień Domyślne sortowanie w Wyglądzie, wróć do Zdjęć i ponownie uruchom aplikację. Zapisany wybór ma zostać. Anuluj i wstecz nie zapisują zmiany.
 - [ ] Poza datą znikają nagłówki i lata, a dymek uchwytu pokazuje bieżącą wartość. Przywróć Datę, sprawdź oba kierunki i Bez daty na końcu. Przy 4/8/12 przeciągnij do obu końców; sprawdź także po szczypaniu.
