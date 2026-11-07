@@ -32,7 +32,7 @@ dependencies {
 
 androidComponents {
     onVariants { variant ->
-        variant.instrumentationRunnerArguments.put("targetAppId", variant.testedApplicationId)
+        variant.instrumentationRunnerArguments.put("targetAppId", "pl.nightbosman.klisza.benchmark")
     }
 }
 

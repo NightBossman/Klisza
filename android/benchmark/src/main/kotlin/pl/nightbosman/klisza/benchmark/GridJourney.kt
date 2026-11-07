@@ -8,6 +8,7 @@ import androidx.test.uiautomator.Until
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import java.util.regex.Pattern
+import kotlin.math.roundToInt
 
 private val tile = By.res(Pattern.compile("tile_.+"))
 
@@ -31,8 +32,10 @@ internal fun MacrobenchmarkScope.prepareGrid(columns: Int = 4) {
         requireNotNull(device.findObject(By.desc("Menu"))).click()
         requireNotNull(device.wait(Until.findObject(By.text("Ustawienia")), 3000)).click()
         requireNotNull(device.wait(Until.findObject(By.text("Gęstość siatki")), 3000)).click()
+        device.waitForIdle()
         val label = if (columns == 4) "4 kolumny" else "$columns kolumn"
         requireNotNull(device.wait(Until.findObject(By.text(label)), 3000)).click()
+        device.waitForIdle()
         device.pressBack()
         awaitGrid()
     }
@@ -47,7 +50,7 @@ internal fun MacrobenchmarkScope.awaitGrid() {
 internal fun MacrobenchmarkScope.gridColumns(): Int {
     val width = requireNotNull(device.findObject(tile)).visibleBounds.width()
     val gap = (2 * InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density).toInt()
-    return (device.displayWidth + gap) / (width + gap)
+    return ((device.displayWidth + gap).toFloat() / (width + gap)).roundToInt()
 }
 
 internal fun MacrobenchmarkScope.swipeGrid(duration: Int = 1600) {
