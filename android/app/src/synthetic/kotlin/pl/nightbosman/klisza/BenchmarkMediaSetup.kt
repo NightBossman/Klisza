@@ -30,7 +30,6 @@ object BenchmarkMediaSetup {
         activity.lifecycleScope.launch {
             mutableSource.value = SyntheticMediaSource.create(activity.applicationContext)
             if (calibration) ThumbnailCalibration.run(activity, requireNotNull(source.value))
-            activity.reportFullyDrawn()
         }
         return calibration
     }

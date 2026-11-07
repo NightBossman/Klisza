@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.4.0 · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: C7 · Wydajność siatki — do rozpoczęcia
+Bieżący etap: C7 · część 1/2 — narzędzia i pomiary syntetyczne
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
@@ -20,7 +20,9 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - C7: Baseline Profiles i pomiary siatki/startu na release urządzenia referencyjnego (KL-WYDAJNOSC-1–5). Bramka D-034 siatki i uchwytu według D-245 pozostaje otwarta.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- C7 1/2 krok 1: JankStats, koniec startu po ułożeniu siatki i wspólne scenariusze startu/4/12/szczypania (D-251–253). Build debug/nonMinified/obie instrumentacje, 4 JVM app, 1 test telefonu i guard OK.
+- Dalej: :app:generateBaselineProfile, benchmarkRelease z profilem, 7 scenariuszy Macrobenchmark, pełna regresja Androida i sprzątanie. local/c7-performance/ przechowuje logi; telefon dostępny, 60 Hz.
+- C7 2/2 obejmie prawdziwą galerię, 120 Hz, poprawki/odstępstwa i zamknięcie C; wersja pozostaje 0.4.0.
 
 ## Zadania właściciela (najwyżej 5)
 - C6: odbierz Sortuj i Domyślne sortowanie (pięć kluczy/oba kierunki, IMG_2/IMG_10 i L/Ł), trwałość po restarcie, nagłówki tylko przy dacie, dymki/oba końce 4/8/12 i po szczypaniu. Oba motywy, 200%, czytnik i animacje 0; pełna lista w docs/TESTY-SORTOWANIA.md. Osobne wnętrze albumu w E1.

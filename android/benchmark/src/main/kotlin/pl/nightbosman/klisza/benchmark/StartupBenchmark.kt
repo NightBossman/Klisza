@@ -1,6 +1,7 @@
 package pl.nightbosman.klisza.benchmark
 
 import androidx.benchmark.macro.CompilationMode
+import androidx.benchmark.macro.BaselineProfileMode
 import androidx.benchmark.macro.StartupMode
 import androidx.benchmark.macro.StartupTimingMetric
 import androidx.benchmark.macro.junit4.MacrobenchmarkRule
@@ -15,14 +16,20 @@ class StartupBenchmark {
     val rule = MacrobenchmarkRule()
 
     @Test
-    fun coldStartup() = rule.measureRepeated(
+    fun coldStartup() = measure(CompilationMode.None())
+
+    @Test
+    fun coldStartupWithProfile() = measure(CompilationMode.Partial(BaselineProfileMode.Require))
+
+    private fun measure(compilation: CompilationMode) = rule.measureRepeated(
         packageName = targetAppId(),
         metrics = listOf(StartupTimingMetric()),
-        compilationMode = CompilationMode.None(),
+        compilationMode = compilation,
         startupMode = StartupMode.COLD,
         iterations = 3,
-        setupBlock = { pressHome() },
+        setupBlock = { prepareGrid(); pressHome() },
     ) {
         startActivityAndWait()
+        awaitGrid()
     }
 }

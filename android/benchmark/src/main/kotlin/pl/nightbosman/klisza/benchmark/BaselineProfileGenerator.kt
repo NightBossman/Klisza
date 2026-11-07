@@ -2,7 +2,6 @@ package pl.nightbosman.klisza.benchmark
 
 import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -16,8 +15,24 @@ class BaselineProfileGenerator {
     fun startup() = rule.collect(
         packageName = targetAppId(),
         includeInStartupProfile = true,
+        filterPredicate = ::productionRule,
     ) {
         pressHome()
-        startActivityAndWait()
+        prepareGrid()
+    }
+
+    @Test
+    fun grid() = rule.collect(packageName = targetAppId(), filterPredicate = ::productionRule) {
+        prepareGrid(4)
+        swipeGrid()
+        dragFastScroll()
+        pinchGrid()
+        prepareGrid(12)
+        swipeGrid()
+        dragFastScroll()
     }
 }
+
+private fun productionRule(rule: String): Boolean = listOf("Synthetic", "BenchmarkMediaSetup",
+    "ThumbnailCalibration", "FrameDiagnostics", "FrameWarnings", "FrameWarning;", "androidx/metrics/")
+    .none(rule::contains)

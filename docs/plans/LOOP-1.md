@@ -358,6 +358,9 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 - **C6 · Sortowanie** (D-039, KL-ZDJECIA-6), z sortowaniem naturalnym i polską kolacją.
   Wynik (2026-11-06): Ukończono pięć kluczy w obu kierunkach, naturalne liczby i polską kolację, wspólny trwały wybór Sortuj/Domyślne sortowanie oraz płaską siatkę i dymki wartości poza datą (D-248/D-249). Przeszły 93 testy JVM, pełne 170 telefonu, wszystkie buildy Androida, lint/granice, repo-guard i Lucide; obejrzano 10 podglądów obu motywów przy 200%, poprawiono długą nazwę w dymku i test pierwszej emisji (D-250), podpisany release zainstalowano i posprzątano dane. Wersja pozostaje 0.4.0, docs/TESTY-SORTOWANIA.md; kolejny C7, wnętrze albumu użyje zapisanych ustawień w E1.
 - **C7 · Wydajność siatki** (KL-WYDAJNOSC-1 do KL-WYDAJNOSC-5): Baseline Profiles, moduł benchmarków, pomiary na urządzeniu referencyjnym.
+  - **Części** (jedna sesja na część, D-251):
+    1. wiarygodny koniec startu siatki, JankStats, scenariusze 4/12 kolumn i szczypania, profile oraz pierwsza seria na 10 000 elementów syntetycznych.
+    2. pomiar prawdziwej galerii tylko do odczytu, 120 Hz, poprawki wynikające z pomiarów, końcowe wyniki/odstępstwa D-034 i zamknięcie kategorii C.
   - Gotowe, gdy wyniki są w „Pomiarach” w `STATUS.md`, a cele są spełnione albo zapisane jako odstępstwo ze zmierzoną wartością.
 
 **Lista kontrolna właściciela (C):**

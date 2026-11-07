@@ -38,6 +38,7 @@ try {
                 $tail.Contains('class=pl.nightbosman.klisza.TileBadgesScreenTest') -or
                 $tail.Contains('class=pl.nightbosman.klisza.SelectionScreenTest') -or
                 $tail.Contains('class=pl.nightbosman.klisza.SortingScreenTest') -or
+                $tail.Contains('class=pl.nightbosman.klisza.FrameDiagnosticsTest') -or
                 $tail.Contains('class=pl.nightbosman.klisza.PhotosEmptyStateTest'))) {
             $current = [regex]::Match($tail, 'INSTRUMENTATION_STATUS: current=(\d+)').Groups[1].Value
             if ($current -ne $activatedTest) {

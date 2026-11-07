@@ -30,6 +30,7 @@ import pl.nightbosman.klisza.albums.ClaimFoldersViewModel
 import pl.nightbosman.klisza.photos.PhotosViewModel
 
 class MainActivity : ComponentActivity() {
+    private var frameDiagnostics: FrameDiagnostics? = null
     private val dependencies get() = application as KliszaApplication
     private val access by lazy { AndroidPermissionAccess(this) }
     private val onboarding by lazy {
@@ -98,6 +99,7 @@ class MainActivity : ComponentActivity() {
                     photosViewModel = photos, thumbnails = dependencies.thumbnails)
             }
         }
+        frameDiagnostics = FrameDiagnostics(window)
     }
 
     internal fun applySystemBars(darkTheme: Boolean) {
@@ -108,7 +110,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        frameDiagnostics?.start()
         onboarding.refreshAccess()
+    }
+
+    override fun onPause() {
+        frameDiagnostics?.stop()
+        super.onPause()
     }
 
     private fun grantAccess(step: OnboardingStep) {

@@ -1,12 +1,15 @@
 package pl.nightbosman.klisza
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -37,13 +40,19 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
     val screens = rememberSaveableStateHolder()
     val destination by navigation.state.collectAsStateWithLifecycle()
     val photosState = photosViewModel?.state?.collectAsStateWithLifecycle()?.value ?: PhotosState(loading = false)
+    var gridPlaced by remember { mutableStateOf(false) }
+    ReportDrawnWhen {
+        state.settings != null && (state.settings?.onboardingCompleted != true ||
+            !state.access.canReadMedia || photosState.failed || gridPlaced ||
+            (!photosState.loading && photosState.items.isEmpty() && state.index is pl.nightbosman.klisza.core.model.InitialIndexState.Ready))
+    }
     val selectionSummary = remember(photosState.items, destination.selected) {
         SelectionSummary.from(photosState.items, destination.selected).takeIf { it.count > 0 }
     }
     LaunchedEffect(state.access.canReadMedia) { if (!state.access.canReadMedia) navigation.select(emptySet()) }
     val foldersState = foldersViewModel?.state?.collectAsStateWithLifecycle()?.value ?: ClaimFoldersState()
     fun closeFolders() { foldersViewModel?.clearSelection(); navigation.back() }
-    Surface(Modifier.fillMaxSize()) {
+    Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
         when {
             state.settings == null -> Column(Modifier.fillMaxSize().systemBarsPadding().padding(16.dp),
                 verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -105,7 +114,7 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                             }, indexing = state.index is pl.nightbosman.klisza.core.model.InitialIndexState.Scanning,
                             accessActionFailed = state.problem == OnboardingProblem.OPEN_SETTINGS,
                             sparseBadges = state.settings!!.sparseBadges, selected = destination.selected,
-                            onSelection = navigation::select) },
+                            onSelection = navigation::select, onGridPlaced = { gridPlaced = true }) },
                         albums = { AlbumsTab { navigation.open(GalleryScreen.SETTINGS) } },
                         indexProgress = { if (state.access.canReadMedia) PhotosIndexProgress(state.index) },
                         selection = selectionSummary, onClearSelection = { navigation.select(emptySet()) },

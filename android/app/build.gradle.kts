@@ -75,6 +75,8 @@ androidComponents {
     onVariants { variant ->
         val directory = if (variant.name in listOf("benchmarkRelease", "nonMinifiedRelease")) "src/synthetic/kotlin" else "src/regular/kotlin"
         variant.sources.kotlin?.addStaticSourceDirectory(directory)
+        val diagnostics = if (variant.name == "release") "src/noDiagnostics/kotlin" else "src/diagnostics/kotlin"
+        variant.sources.kotlin?.addStaticSourceDirectory(diagnostics)
     }
 }
 
@@ -115,6 +117,9 @@ dependencies {
     androidTestImplementation(libs.exifinterface)
     androidTestImplementation(libs.work.testing)
     debugImplementation(libs.compose.test.manifest)
+    debugImplementation(libs.metrics.performance)
+    "benchmarkReleaseImplementation"(libs.metrics.performance)
+    "nonMinifiedReleaseImplementation"(libs.metrics.performance)
 }
 
 android.sourceSets.getByName("androidTest").assets.srcDir("../core/data/schemas")
