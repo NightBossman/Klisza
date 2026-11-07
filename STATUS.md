@@ -21,7 +21,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
 - C7 1/2 krok 1: JankStats, koniec startu po ułożeniu siatki i wspólne scenariusze startu/4/12/szczypania (D-251–253). Build debug/nonMinified/obie instrumentacje, 4 JVM app, 1 test telefonu i guard OK.
-- Krok 2 (D-254): poprawiono izolowany cel instrumentacji i zaokrąglenie odczytu gęstości. :app:generateBaselineProfile trwa; log local/c7-performance/profile-generation-density.log. Dalej: build z profilem, 7 scenariuszy Macrobenchmark, pełna regresja Androida i sprzątanie; telefon 60 Hz.
+- Krok 2 (D-254/D-255): izolowany cel, zaokrąglenie gęstości, lokalny odczyt uchwytu i oczekiwanie na koniec animacji. GridJourneyTest (dwukrotne 4/12/szczypanie) OK; pełne 95 JVM, lint/granice i guard OK. Dalej: generator, build z profilem, 7 Macrobenchmark, pełne testy telefonu i sprzątanie; local/c7-performance/, telefon 60 Hz.
 - C7 2/2 obejmie prawdziwą galerię, 120 Hz, poprawki/odstępstwa i zamknięcie C; wersja pozostaje 0.4.0.
 
 ## Zadania właściciela (najwyżej 5)

@@ -3,6 +3,7 @@ package pl.nightbosman.klisza.benchmark
 import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiSelector
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertEquals
@@ -41,10 +42,16 @@ internal fun MacrobenchmarkScope.prepareGrid(columns: Int = 4) {
     }
     device.waitForIdle()
     assertEquals("The measured grid must have the requested density", columns, gridColumns())
+    awaitGridTransition()
 }
 
 internal fun MacrobenchmarkScope.awaitGrid() {
     assertTrue("The prepared grid must be visible", device.wait(Until.hasObject(tile), 30_000))
+}
+
+private fun MacrobenchmarkScope.awaitGridTransition() {
+    assertTrue("The density transition must finish before the next gesture",
+        device.wait(Until.gone(By.res("grid_zoom_transition")), 5000))
 }
 
 internal fun MacrobenchmarkScope.gridColumns(): Int {
@@ -58,13 +65,29 @@ internal fun MacrobenchmarkScope.swipeGrid(duration: Int = 1600) {
 }
 
 internal fun MacrobenchmarkScope.dragFastScroll() {
-    val handle = requireNotNull(device.findObject(By.desc("Szybkie przewijanie"))).visibleBounds
-    device.executeShellCommand("input swipe ${handle.centerX()} ${handle.centerY()} ${handle.centerX()} ${device.displayHeight - 180} 3500")
-    val bottom = requireNotNull(device.findObject(By.desc("Szybkie przewijanie"))).visibleBounds
-    assertTrue("The held gesture must reach the lower track", bottom.centerY() > device.displayHeight * .7)
-    device.executeShellCommand("input swipe ${bottom.centerX()} ${bottom.centerY()} ${bottom.centerX()} 160 3500")
-    val top = requireNotNull(device.findObject(By.desc("Szybkie przewijanie"))).visibleBounds
-    assertTrue("The reverse gesture must reach the upper track", top.centerY() < device.displayHeight * .3)
+    val configuration = Configurator.getInstance()
+    val idleTimeout = configuration.waitForIdleTimeout
+    // Waiting for accessibility silence can outlast the handle's 1.5 s visibility.
+    configuration.setWaitForIdleTimeout(0)
+    try {
+        val handle = fastScrollBounds()
+        device.executeShellCommand("input swipe ${handle.centerX()} ${handle.centerY()} ${handle.centerX()} ${device.displayHeight - 180} 3500")
+        val bottom = fastScrollBounds()
+        assertTrue("The held gesture must reach the lower track", bottom.centerY() > device.displayHeight * .7)
+        device.executeShellCommand("input swipe ${bottom.centerX()} ${bottom.centerY()} ${bottom.centerX()} 160 3500")
+        val top = fastScrollBounds()
+        assertTrue("The reverse gesture must reach the upper track", top.centerY() < device.displayHeight * .3)
+    } finally {
+        configuration.setWaitForIdleTimeout(idleTimeout)
+    }
+}
+
+private fun MacrobenchmarkScope.fastScrollBounds(): android.graphics.Rect {
+    val container = requireNotNull(device.findObject(By.res("photos_content"))).parent
+    val track = requireNotNull(container.children.firstOrNull { it.resourceName == "photos_fast_scroll_track" }) {
+        "The fast scroll track must be visible beside the grid"
+    }
+    return requireNotNull(track.findObject(By.res("photos_fast_scroll_handle"))).visibleBounds
 }
 
 internal fun MacrobenchmarkScope.pinchGrid() {
@@ -73,5 +96,6 @@ internal fun MacrobenchmarkScope.pinchGrid() {
         if (columns > gridColumns()) assertTrue(grid.pinchIn(60, 40)) else assertTrue(grid.pinchOut(60, 40))
         device.waitForIdle()
         assertEquals("Each pinch must change exactly one density", columns, gridColumns())
+        awaitGridTransition()
     }
 }
