@@ -1,5 +1,8 @@
 package pl.nightbosman.klisza.benchmark
 
+import android.graphics.Rect
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -82,12 +85,30 @@ internal fun MacrobenchmarkScope.dragFastScroll() {
     }
 }
 
-private fun MacrobenchmarkScope.fastScrollBounds(): android.graphics.Rect {
-    val container = requireNotNull(device.findObject(By.res("photos_content"))).parent
-    val track = requireNotNull(container.children.firstOrNull { it.resourceName == "photos_fast_scroll_track" }) {
-        "The fast scroll track must be visible beside the grid"
+private fun MacrobenchmarkScope.fastScrollBounds(): Rect {
+    val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+    val deadline = SystemClock.uptimeMillis() + 1000
+    do {
+        val root = automation.rootInActiveWindow
+        if (root != null) try {
+            check(root.packageName == targetAppId())
+            findHandle(root)?.let { return it }
+        } finally { root.recycle() }
+        SystemClock.sleep(16)
+    } while (SystemClock.uptimeMillis() < deadline)
+    error("The fast scroll handle must be visible beside the grid")
+}
+
+private fun findHandle(node: AccessibilityNodeInfo): Rect? {
+    // UI Automator's searches still traverse hundreds of tile nodes before the overlay.
+    if (!node.refresh()) return null
+    if (node.viewIdResourceName == "photos_content") return null
+    if (node.viewIdResourceName == "photos_fast_scroll_handle") return Rect().also(node::getBoundsInScreen)
+    for (index in node.childCount - 1 downTo 0) {
+        val child = node.getChild(index) ?: continue
+        try { findHandle(child)?.let { return it } } finally { child.recycle() }
     }
-    return requireNotNull(track.findObject(By.res("photos_fast_scroll_handle"))).visibleBounds
+    return null
 }
 
 internal fun MacrobenchmarkScope.pinchGrid() {
