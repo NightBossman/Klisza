@@ -18,6 +18,10 @@ POCO X3 Pro, Android 13 / MIUI 14, wyłącznie minifikowany wariant release. Cz�
 
 `ReportDrawnWhen` czeka na pierwszy ułożony viewport po otrzymaniu danych Room. Zimny start ma przygotowany wcześniej indeks i ukończone pierwsze uruchomienie. Nie obejmuje generowania plików ani przechodzenia uprawnień, nie wymaga ukończenia całego wzbogacania i wszystkich miniatur. TTID (pierwsza klatka aktywności) raportujemy osobno od TTFD (siatki).
 
-## Przekazanie części 1/2
+## Sprawdzenie instrumentacji (2026-11-07)
 
-Krok narzędzi (2026-11-07): build debug, debugAndroidTest, nonMinifiedRelease i obu instrumentacji benchmark przechodzi; 4 testy JVM aplikacji (2 nowe) oraz rzeczywisty test FrameDiagnosticsTest na POCO przeszły, repo-guard bez naruszeń. Build release pierwszej wersji kroku również przeszedł; końcowy release będzie przebudowany z wygenerowanym profilem. D-251–253 opisują podział i metodę. Generacja profili, seria i pełna regresja pozostają do wykonania; to jeszcze nie wynik części. Surowe lokalne raporty: `local/c7-performance/`.
+95 testów JVM, lint bez błędów, granice modułów, repo-guard i Lucide przechodzą. Test FrameDiagnosticsTest na POCO potwierdził wykrycie rzeczywistej opóźnionej klatki i zatrzymanie śledzenia. GridJourneyTest wykonał dwukrotnie przewijanie i uchwyt 4/12 oraz szczypanie 8/12/8/4: 1 test, 91,31 s, bez błędów. To testy poprawności; debug nie służy do oceny wydajności.
+
+D-254 zachowuje izolację instrumentacji po odrzuceniu argumentu pochodzącego z AGP i poprawia zaokrąglenie szerokości kafelka. D-255 zawęża wyszukiwanie chwilowo widocznego uchwytu i czeka na zniknięcie warstwy animacji gęstości. Samo wyświetlenie 12 kolumn nie oznaczało jeszcze przyjmowania gestów. Nie wydłużono widoczności uchwytu ani nie wyłączono asercji jego położenia. Przerwany przez USB przebieg i nieudane próby instrumentacji nie są wynikami wydajności.
+
+Lokalne raporty i logi: `local/c7-performance/`. Profile są generowane przez wtyczkę, bez ręcznej edycji. Końcowa seria syntetyczna i pełne testy telefonu pozostają do wykonania; część 1/2 nie jest jeszcze zamknięta.
