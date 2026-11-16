@@ -362,6 +362,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
     1. wiarygodny koniec startu siatki, JankStats, scenariusze 4/12 kolumn i szczypania, profile oraz pierwsza seria na 10 000 elementów syntetycznych.
     2. pomiar prawdziwej galerii tylko do odczytu, 120 Hz, poprawki wynikające z pomiarów, końcowe wyniki/odstępstwa D-034 i zamknięcie kategorii C.
   - Gotowe, gdy wyniki są w „Pomiarach” w `STATUS.md`, a cele są spełnione albo zapisane jako odstępstwo ze zmierzoną wartością.
+  Wynik (2026-11-16): Ukończono część 1/2 (D-251–258): gotowość siatki wyznacza TTFD, JankStats jest tylko w wariantach wewnętrznych, wspólne scenariusze 4/12 i szczypania mają profile gestów/startu (22437/20094 reguły). Przeszły 95 JVM, 171 testów telefonu, wszystkie buildy Androida, lint/granice, guard i Lucide. Po korekcie procedury MIUI wykonano 7 Macrobenchmark po 3 powtórzenia bez reinstalacji; ręczne speed-profile/verify opisano z ograniczeniami w docs/TESTY-WYDAJNOSCI-SIATKI.md. Przy 60 Hz mediana TTFD z profilem 627,97 ms; P95 CPU przewijania 4/12: 23,18/32,16 ms, uchwytu 34,32/131,49 ms, szczypania 45,60 ms. Cele nie są spełnione; D-034, 120 Hz, prawdziwa galeria i poprawki pozostają w części 2/2. Zwykły release zainstalowano w osobno uzgodnionym momencie, dane posprzątano. Wersja 0.4.0, kategoria C otwarta.
 
 **Lista kontrolna właściciela (C):**
 - [ ] Wstęga przewija się płynnie, także przy szarpnięciu przez kilka lat zdjęć.
