@@ -1,7 +1,8 @@
 param(
     [string]$AdbPath = (Join-Path $env:LOCALAPPDATA 'Android/Sdk/platform-tools/adb.exe'),
     [ValidateRange(1, 600)][int]$TimeoutSeconds = 120,
-    [string]$TestClass = ''
+    [string]$TestClass = '',
+    [switch]$InstallApks
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -10,9 +11,28 @@ $outputDirectory = Join-Path $repoRoot 'local/android-device-tests'
 New-Item -ItemType Directory -Path $outputDirectory -Force | Out-Null
 $output = Join-Path $outputDirectory 'instrumentation.log'
 $errors = Join-Path $outputDirectory 'adb.stderr.log'
-foreach ($apk in @('android/app/build/outputs/apk/debug/app-debug.apk', 'android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk')) {
-    & $AdbPath install -r -t --no-streaming (Join-Path $repoRoot $apk)
-    if ($LASTEXITCODE -ne 0) { throw "Installation failed: $apk" }
+if ($InstallApks) {
+    foreach ($apk in @('android/app/build/outputs/apk/debug/app-debug.apk', 'android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk')) {
+        & $AdbPath install -r -t --no-streaming (Join-Path $repoRoot $apk)
+        if ($LASTEXITCODE -ne 0) { throw "Installation failed: $apk. No automatic retry." }
+    }
+} else {
+    $packages = @{
+        'pl.nightbosman.klisza.debug' = 'android/app/build/outputs/apk/debug/app-debug.apk'
+        'pl.nightbosman.klisza.debug.test' = 'android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk'
+    }
+    foreach ($package in $packages.Keys) {
+        $installed = & $AdbPath shell pm path $package
+        if ($LASTEXITCODE -ne 0 -or ($installed -join "`n") -notmatch '^package:(/data/app/[A-Za-z0-9_~+./=\-]+/base\.apk)$') {
+            throw "Package missing: $package. Arrange both confirmations before using -InstallApks."
+        }
+        $remoteHash = & $AdbPath shell sha256sum $Matches[1]
+        if ($LASTEXITCODE -ne 0) { throw "Could not check the installed APK: $package" }
+        $localHash = (Get-FileHash -LiteralPath (Join-Path $repoRoot $packages[$package]) -Algorithm SHA256).Hash
+        if ((($remoteHash -join "`n") -split '\s+')[0] -ne $localHash) {
+            throw "Installed APK differs from the local build: $package. Arrange installation before using -InstallApks."
+        }
+    }
 }
 $runner = 'pl.nightbosman.klisza.debug.test/androidx.test.runner.AndroidJUnitRunner'
 $runnerArguments = @('shell', 'am', 'instrument', '-w', '-r')

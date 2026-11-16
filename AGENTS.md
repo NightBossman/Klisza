@@ -123,6 +123,7 @@ Gdzie szukać, gdy etap wymaga szerszego kontekstu:
 
 - Pracujesz na komputerze właściciela z Windows. Szczegóły narzędzi są w `docs/struktura.md`.
 - Telefon referencyjny (POCO X3 Pro, Android 13, MIUI 14) jest podłączony przez USB. Instalujesz, testujesz i uruchamiasz benchmarki sam, przez `adb`.
+- Każda instalacja APK na MIUI wymaga ręcznego potwierdzenia właściciela w krótkim czasie. Najpierw przygotuj build i uzgodnij moment oraz liczbę monitów; dopiero po odpowiedzi uruchom instalację. Nie ponawiaj jej automatycznie po odrzuceniu lub upływie czasu. Testy uruchamiaj na istniejących pakietach, gdy build się nie zmienił. Sprawdź także ukryte reinstalacje narzędzi (Gradle, reset kompilacji Macrobenchmark na Androidzie 13). Kod INSTALL_FAILED_USER_RESTRICTED sam nie dowodzi błędnej konfiguracji MIUI (D-258).
 - Jeśli MIUI blokuje instalację albo symulowanie dotyku, właściciel musi włączyć „Instaluj przez USB” i „Debugowanie USB (ustawienia zabezpieczeń)” (D-022). Wpisz to do „Zadań właściciela” i kontynuuj pracę, której te opcje nie dotyczą.
 - `gh` (GitHub CLI) służy do wypychania, sekretów i wydań. Brak uwierzytelnienia oznacza wpis do „Zadań właściciela”.
 - Keystore leży w `%USERPROFILE%\.klisza\`, poza repozytorium (D-002). Nigdy go nie przenosisz ani nie generujesz ponownie po A2. Utrata klucza uniemożliwia aktualizację aplikacji.
