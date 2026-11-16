@@ -24,4 +24,12 @@ POCO X3 Pro, Android 13 / MIUI 14, wyłącznie minifikowany wariant release. Cz�
 
 D-254 zachowuje izolację instrumentacji po odrzuceniu argumentu pochodzącego z AGP i poprawia zaokrąglenie szerokości kafelka. D-255 zawęża wyszukiwanie chwilowo widocznego uchwytu i czeka na zniknięcie warstwy animacji gęstości. Samo wyświetlenie 12 kolumn nie oznaczało jeszcze przyjmowania gestów. Nie wydłużono widoczności uchwytu ani nie wyłączono asercji jego położenia. Przerwany przez USB przebieg i nieudane próby instrumentacji nie są wynikami wydajności.
 
-Lokalne raporty i logi: `local/c7-performance/`. Profile są generowane przez wtyczkę, bez ręcznej edycji. Końcowa seria syntetyczna i pełne testy telefonu pozostają do wykonania; część 1/2 nie jest jeszcze zamknięta.
+Korekta D-256 z 2026-11-15 odczytuje świeże węzły dostępności z pominięciem poddrzewa kafelków. Dwukrotny GridJourneyTest przeszedł w 92,335 s. Wyszukiwanie przez UiObject2 potrafiło zająć 1,87 s, dłużej niż widoczność uchwytu; po korekcie odstęp od końca przewijania do chwytu wyniósł około 0,18–0,22 s przy 12 kolumnach.
+
+## Wygenerowane profile (2026-11-16)
+
+Profil gestów osiągnął stabilność po 6 przebiegach 2026-11-15, a profil startu po 9 przebiegach 2026-11-16. D-257 opisuje odzyskanie ukończonego artefaktu gestów po przerwaniu sesji; SHA-256 oryginału: `7d0ad7fb105be69f57f4a225e0152ec3d5f5d6623cb1466d8a27283165d349a2`. Scalenie wykonała wtyczka AndroidX, bez ręcznej edycji reguł. W `android/app/src/main/generated/baselineProfiles/` są `baseline-prof.txt` (22 437 reguł, 2 414 348 B) oraz `startup-prof.txt` (20 094 reguły, 2 121 379 B).
+
+Pełne 171 testów instrumentacyjnych na POCO przeszło 2026-11-16 w 323,01 s. Podpisany release z profilem ma 3 078 203 B; apksigner potwierdza podpis v2. APK zawiera `baseline.prof` (8102 B) i `baseline.profm` (388 B), bez zasobów syntetycznych i klas biblioteki diagnostycznej. Profile tekstowe nie zawierają wykluczonych reguł źródła syntetycznego ani diagnostyki.
+
+Lokalne raporty i logi: `local/c7-performance/`. Końcowa seria syntetyczna pozostaje do wykonania; część 1/2 nie jest jeszcze zamknięta.

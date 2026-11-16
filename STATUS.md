@@ -22,7 +22,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ⏳ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
 - C7 1/2 krok 1: JankStats, koniec startu po ułożeniu siatki i wspólne scenariusze startu/4/12/szczypania (D-251–253). Build debug/nonMinified/obie instrumentacje, 4 JVM app, 1 test telefonu i guard OK.
 - Krok 2 (D-254/D-255): izolowany cel, zaokrąglenie gęstości, lokalny odczyt uchwytu i oczekiwanie na koniec animacji. GridJourneyTest (dwukrotne 4/12/szczypanie) OK; pełne 95 JVM, lint/granice i guard OK. Dalej: generator, build z profilem, 7 Macrobenchmark, pełne testy telefonu i sprzątanie; local/c7-performance/, telefon 60 Hz.
-- Wznowienie 2026-11-15: D-256 usuwa z odczytu uchwytu przechodzenie przez kafelki i odświeża węzły; GridJourneyTest ponownie OK (92,335 s), build/guard OK. ADB autoryzowane; brak kompletnych profili w źródłach. Dalej generator, build z profilem i pomiary; logi local/c7-performance/.
+- Krok 3 (2026-11-16, D-256/D-257): profile w app/src/main/generated/baselineProfiles/ (22437/20094 reguły), stabilne gesty 6 prób/start 9. Release 3078203 B, podpis/profil/brak syntetycznych zasobów i diagnostyki OK; pełne 171 testów telefonu OK. Kończy się final-profile-build.log; dalej 7 Macrobenchmark, instalacja i sprzątanie. Logi local/c7-performance/; profilów nie zbierać ponownie.
 - C7 2/2 obejmie prawdziwą galerię, 120 Hz, poprawki/odstępstwa i zamknięcie C; wersja pozostaje 0.4.0.
 
 ## Zadania właściciela (najwyżej 5)
