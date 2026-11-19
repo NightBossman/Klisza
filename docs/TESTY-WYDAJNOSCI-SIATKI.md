@@ -99,3 +99,59 @@ W każdej serii wykonano trzy zimne starty, a przy każdej gęstości trzy przew
 | 120 Hz | 12 | 307 | 33,03 | 100,00% | 11,40% |
 
 Mediany gotowej siatki to 1221 ms przy 60 Hz (1212 / 1221 / 1239 ms) i 1031 ms przy 120 Hz (1031 / 1008 / 1043 ms). Mediany pierwszej klatki aktywności to odpowiednio 154 i 170 ms. W trybie 120 Hz SurfaceFlinger raportował okres 8,33 ms, a większość kolejnych sygnałów vsync w próbkach była odległa o 8,3–8,4 ms. Zwykły release w tym pomiarze nie zawiera JankStats. Celem serii jest porównanie tego samego urządzenia i procedury z poprawionym wydaniem. Zmiana odświeżania, zawartości pamięci podręcznej i stanu indeksu wyklucza traktowanie różnicy między częstotliwościami jako czystego efektu odświeżania.
+
+## Rzeczywista galeria po aktualizacji (2026-11-19)
+
+Zainstalowano podpisany release z kodem D-259/D-260 (3 094 587 B, SHA-256 `1bc2d8cf71a4df1e14198cbb4ce3f9e281bd3a53574877a7b9ed2aa31a6f6316`). Hash pakietu na telefonie zgadzał się z buildem. Wszystkie sześć zimnych uruchomień ujawniło siatkę. W pierwszych seriach po aktualizacji nowy APK miał filtr ART `verify` z powodem `install`. Filtr zastanego wydania sprzed aktualizacji nie został ustalony, a cache i stan wzbogacania mogły się różnić. Zmiany P95 poniżej opisują surowe serie, bez przypisania różnicy kafelkom.
+
+| Odświeżanie | Kolumny | Klatki | P95 klatki [ms] | Klatki >8,3 ms | Po terminie |
+|---|---:|---:|---:|---:|---:|
+| 60 Hz | 4 | 137 | 24,69 | 80,29% | 4,38% |
+| 60 Hz | 12 | 129 | 65,34 | 100,00% | 13,18% |
+| 120 Hz | 4 | 272 | 25,34 | 60,29% | 7,35% |
+| 120 Hz | 12 | 233 | 44,49 | 100,00% | 18,88% |
+
+Mediany czasu do siatki to 959 ms przy 60 Hz (959 / 957 / 959 ms) i 1014 ms przy 120 Hz (1014 / 1046 / 978 ms). 120 Hz potwierdzają SurfaceFlinger i rzeczywiste odstępy sygnałów vsync. Przywrócono 60 Hz i cztery kolumny, jak na początku sesji.
+
+Osobno w tym samym APK wgrano do ART dostarczony profil przez ProfileInstaller i potwierdzono `speed-profile`. Nie reinstalowano aplikacji i nie czyszczono jej danych. Znów użyto trzech startów i trzech przewinięć każdej gęstości.
+
+| Odświeżanie | Kolumny | Klatki | P95 klatki [ms] | Klatki >8,3 ms | Po terminie |
+|---|---:|---:|---:|---:|---:|
+| 60 Hz | 4 | 139 | 16,03 | 41,73% | 2,88% |
+| 60 Hz | 12 | 136 | 38,39 | 100,00% | 8,09% |
+| 120 Hz | 4 | 285 | 12,61 | 42,46% | 1,75% |
+| 120 Hz | 12 | 269 | 28,40 | 100,00% | 10,41% |
+
+Mediany TTFD wyniosły 942 ms (908 / 950 / 942 ms) przy 60 Hz oraz 897 ms (847 / 1058 / 897 ms) przy 120 Hz. Po aktywacji profilu P95 przy 12 kolumnach było niższe niż w serii przed zmianami, a przy 4 kolumnach pozostawało wyższe. Zastany filtr ART i stan danych sprzed aktualizacji ograniczają porównanie. Po serii wrócono do 60 Hz i 4 kolumn.
+
+## Ponowna seria syntetyczna (2026-11-19)
+
+Wariant benchmarkRelease z D-259/D-260, SHA-256 `baa3ccca922ec790e2e8b3776e5ff944e225b730d82cc10a462e1199c84e548c`. Na POCO przy 60 Hz i aktywnym ładowaniu użyto procedury D-258 oraz trzech powtórzeń każdej ukończonej metody. Pierwsze próby wykonano od około 34°C i przy stanie termicznym 0. Temperatura, stan indeksu i kolejność różnią się od pomiaru bazowego. Pomiary porównujemy jako osobne serie z tym samym sposobem przygotowania kompilacji.
+
+| Scenariusz speed-profile | Klatki | P95 CPU przed → po [ms] | CPU >8,3 ms po | Po terminie po |
+|---|---:|---:|---:|---:|
+| Przewijanie · 4 kolumny | 847 | 23,18 → 9,68 | 10,98% | 2,48% |
+| Przewijanie · 12 kolumn | 838 | 32,16 → 26,22 | 100,00% | 41,65% |
+| Uchwyt · 12 kolumn | 361 | 131,49 → 85,80 | 97,51% | 88,92% |
+| Szczypanie 4/8/12/8/4 | 307 | 45,60 → 46,69 | 75,57% | 45,60% |
+
+Mediana TTFD speed-profile to 626,24 ms (626,24 / 627,46 / 571,64 ms), a późniejsza mediana verify to 671,35 ms (671,35 / 665,73 / 686,57 ms). Zimny start nadal przekracza 400 ms. Dla zwykłego przewijania sam CPU przekracza budżet 8,3 ms w ponad 1% klatek przy obu gęstościach. Uchwyt przy 4 kolumnach w obu seriach przerwało wyszukiwanie uchwytu po ruchu w dół. Dwie ukończone iteracje z pierwszej serii dostarczyły ślady diagnostyczne. Nie ma porównywalnego raportu z trzema próbami dla 4 kolumn. Testy instrumentacyjne uchwytu i obu kierunków przeszły w pełnym zestawie aplikacji.
+
+### Koszt wątków ze śladów Perfetto
+
+Z drugiej iteracji każdego wskazanego scenariusza policzono czas przydziału CPU do wątków procesu w granicach `measureBlock` (`sched`, wynik w ms). Wątki sumują się na różnych rdzeniach. To próbki pojedynczych iteracji oraz udział pracy całego wątku, więc nie mierzą narzutu JankStats w eksperymencie z jego wyłączeniem. `FrameMetricsAgg` obsługuje metryki klatek; wątki `arch_disk_io` przenoszą pracę indeksu i wykonawców biblioteki.
+
+| Scenariusz | Okno [ms] | UI [ms] | RenderThread [ms] | arch_disk_io [ms] | Wzbogacanie [ms] | FrameMetricsAgg [ms] |
+|---|---:|---:|---:|---:|---:|---:|
+| Przewijanie · 4 kolumny | 4870 | 989 | 1218 | 2449 | 638 | 24,53 |
+| Przewijanie · 12 kolumn | 4908 | 1887 | 2316 | 2613 | 504 | 26,34 |
+| Uchwyt · 12 kolumn | 7826 | 7279 | 1632 | 2802 | 143 | 18,03 |
+| Zimny start speed-profile | 660 | 213 | 153 | 277 | 0 | 1,27 |
+
+Przy uchwycie 12 kolumn wątek UI użył czasu odpowiadającego 93% jednego rdzenia, równolegle z pracą indeksu i renderowania. W badanych scenariuszach udział wątku FrameMetrics odpowiadał 0,19–0,54% jednego rdzenia. Nie przypisujemy na tej podstawie całego czasu UI wyłącznie siatce ani nie szacujemy opóźnienia P95 po wyłączeniu diagnostyki. Źródłowe raporty JSON, zapytanie i agregaty pozostają w `local/`. [Perfetto Trace Processor](https://perfetto.dev/docs/analysis/trace-processor).
+
+## Zamknięcie kategorii C
+
+Przeszło 95 testów JVM, 172 testy aplikacji na POCO i 374 testy Rust. Przeszły lint, granice modułów oraz buildy aplikacji Android i Ciemni. Zwykły APK 0.5.0 ma podpis v2, profil bazowy i 3 094 583 B. Pomiary telefonu dotyczą kodu tego wydania z metadanymi 0.4.0. Aby ograniczyć monity MIUI, na telefonie pozostał sprawdzony APK z tym kodem. Zsynchronizowana wersja Kliszy i Ciemni do pobrania ma numer 0.5.0.
+
+Usunięto cztery pakiety testowe oraz ich ślady. MediaStore po zakończeniu sprzątania zwrócił zero rekordów należących do pakietów lub znanych folderów testowych. Usunięto 40 643 981 B lokalnych plików profilowania, pozostawiając podsumowania, zapytanie i raporty. Zmierzony `target/` przekroczył 5 GB. Odstępstwo D-262 obejmuje zimny start i budżet klatek, a osobna pozycja długu obejmuje powtarzalność pomiaru uchwytu 4 kolumn.

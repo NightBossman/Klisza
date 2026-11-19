@@ -4,6 +4,11 @@ Zmiany w Kliszy i Ciemni widoczne dla użytkownika. Format według [Keep a Chang
 
 ## [Nieopublikowane]
 
+## [0.5.0] - 2026-11-19
+
+### Dodano
+- Dodano Wstęgę z nagłówkami dat i uchwytem, siatkę 4/8/12 kolumn zmienianą szczypaniem, motywy, znaczki, zaznaczanie przeciąganiem i sortowanie Zdjęć.
+
 ## [0.4.0] - 2026-10-16
 
 ### Dodano
