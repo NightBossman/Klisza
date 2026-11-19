@@ -1,5 +1,6 @@
 package pl.nightbosman.klisza
 
+import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.foundation.layout.*
@@ -18,6 +19,7 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel as composeViewModel
 import pl.nightbosman.klisza.core.model.OnboardingStep
 import pl.nightbosman.klisza.core.model.SelectionSummary
+import pl.nightbosman.klisza.core.model.ViewerChrome
 import pl.nightbosman.klisza.onboarding.*
 import pl.nightbosman.klisza.albums.*
 import pl.nightbosman.klisza.core.model.Onboarding
@@ -25,6 +27,7 @@ import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.navigation.*
 import pl.nightbosman.klisza.photos.*
 import pl.nightbosman.klisza.core.media.ThumbnailLoader
+import pl.nightbosman.klisza.viewer.Viewer
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -34,12 +37,17 @@ private fun SettingsLoading() { KliszaLoadingIndicator(Modifier.size(48.dp)) }
 fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
     foldersViewModel: ClaimFoldersViewModel? = null, onVisibleItems: (List<String>) -> Unit = {},
     navigation: NavigationViewModel = composeViewModel { NavigationViewModel(createSavedStateHandle()) },
-    photosViewModel: PhotosViewModel? = null, thumbnails: ThumbnailLoader? = null) {
+    photosViewModel: PhotosViewModel? = null, thumbnails: ThumbnailLoader? = null,
+    systemBars: @Composable (ViewerChrome?) -> Unit = {}) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val haptics = rememberKliszaHaptics()
     val screens = rememberSaveableStateHolder()
     val destination by navigation.state.collectAsStateWithLifecycle()
     val photosState = photosViewModel?.state?.collectAsStateWithLifecycle()?.value ?: PhotosState(loading = false)
+    val viewer = destination.viewer.takeIf { state.settings?.onboardingCompleted == true &&
+        !state.reviewing && state.access.canReadMedia }
+    var openingPreview by remember { mutableStateOf<Pair<String, Bitmap?>?>(null) }
+    systemBars(viewer?.chrome)
     var gridPlaced by remember { mutableStateOf(false) }
     ReportDrawnWhen {
         state.settings != null && (state.settings?.onboardingCompleted != true ||
@@ -49,7 +57,16 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
     val selectionSummary = remember(photosState.items, destination.selected) {
         SelectionSummary.from(photosState.items, destination.selected).takeIf { it.count > 0 }
     }
-    LaunchedEffect(state.access.canReadMedia) { if (!state.access.canReadMedia) navigation.select(emptySet()) }
+    LaunchedEffect(state.access.canReadMedia) {
+        if (!state.access.canReadMedia) {
+            if (navigation.state.value.viewer != null) navigation.back()
+            navigation.select(emptySet())
+        }
+    }
+    LaunchedEffect(destination.viewer != null) { if (destination.viewer == null) openingPreview = null }
+    LaunchedEffect(viewer?.mediaId, photosState) {
+        if (viewer != null && !photosState.loading && photosState.items.none { it.mediaId == viewer.mediaId }) navigation.back()
+    }
     val foldersState = foldersViewModel?.state?.collectAsStateWithLifecycle()?.value ?: ClaimFoldersState()
     fun closeFolders() { foldersViewModel?.clearSelection(); navigation.back() }
     Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
@@ -96,6 +113,10 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                 BackHandler { navigation.back() }
                 UnpairedCiemniaScreen { navigation.back() }
             }
+            viewer != null -> {
+                BackHandler { navigation.back() }
+                Viewer(photosState.items, viewer, openingPreview, navigation::viewMedia, navigation::toggleViewerChrome)
+            }
             else -> {
                 BackHandler(enabled = destination.handlesBack) { navigation.back() }
                 screens.SaveableStateProvider("gallery") {
@@ -114,7 +135,11 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                             }, indexing = state.index is pl.nightbosman.klisza.core.model.InitialIndexState.Scanning,
                             accessActionFailed = state.problem == OnboardingProblem.OPEN_SETTINGS,
                             sparseBadges = state.settings!!.sparseBadges, selected = destination.selected,
-                            onSelection = navigation::select, onGridPlaced = { gridPlaced = true }) },
+                            onSelection = navigation::select, onGridPlaced = { gridPlaced = true },
+                            onOpen = { item, preview ->
+                                openingPreview = item.mediaId to preview
+                                navigation.openViewer(item.mediaId, state.settings!!.viewerChrome)
+                            }) },
                         albums = { AlbumsTab { navigation.open(GalleryScreen.SETTINGS) } },
                         indexProgress = { if (state.access.canReadMedia) PhotosIndexProgress(state.index) },
                         selection = selectionSummary, onClearSelection = { navigation.select(emptySet()) },

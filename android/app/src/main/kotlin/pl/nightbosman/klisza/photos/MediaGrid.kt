@@ -43,7 +43,8 @@ fun PhotosTab(state: PhotosState = PhotosState(loading = false), active: Boolean
     dateHeaders: Boolean = true, canReadMedia: Boolean = true, onGrantAccess: () -> Unit = {},
     indexing: Boolean = false, accessActionFailed: Boolean = false, sparseBadges: Boolean = false,
     selected: Set<String> = emptySet(), onSelection: ((Set<String>) -> Unit)? = null,
-    sortWriteFailed: Boolean = false, onGridPlaced: () -> Unit = {}) {
+    sortWriteFailed: Boolean = false, onGridPlaced: () -> Unit = {},
+    onOpen: ((GridMediaItem, Bitmap?) -> Unit)? = null) {
     val calendar = rememberPhotosCalendar(active)
     when {
         !canReadMedia -> PhotosEmptyState(KliszaIcons.Lock, stringResource(
@@ -70,7 +71,7 @@ fun PhotosTab(state: PhotosState = PhotosState(loading = false), active: Boolean
                 densityEnabled = densityEnabled, onDensityChange = onDensityChange,
                 dateHeaders = dateHeaders && state.sort.field == SortField.DATE,
                 today = calendar.first, zone = calendar.second, sparseBadges = sparseBadges,
-                selected = selected, onSelection = onSelection, sort = state.sort, onGridPlaced = onGridPlaced)
+                selected = selected, onSelection = onSelection, sort = state.sort, onGridPlaced = onGridPlaced, onOpen = onOpen)
         }
     }
 }
@@ -82,7 +83,7 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
     densityEnabled: Boolean = true, onDensityChange: ((GridDensity) -> Unit)? = null, dateHeaders: Boolean = false,
     today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault(), sparseBadges: Boolean = false,
     selected: Set<String> = emptySet(), onSelection: ((Set<String>) -> Unit)? = null, sort: MediaSort = MediaSort(),
-    onGridPlaced: () -> Unit = {}) {
+    onGridPlaced: () -> Unit = {}, onOpen: ((GridMediaItem, Bitmap?) -> Unit)? = null) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val labels = remember(resources) { TileLabels(resources) }
@@ -188,7 +189,7 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
                 }
                 itemsIndexed(items, key = { _, item -> item.mediaId }, contentType = { index, _ -> index % reusePools }) { _, item ->
                     GridTile(item, images, motion.paused || fastScrolling, tileBackground, labels, badges, sparseBadges,
-                        selected.isNotEmpty(), item.mediaId in selected, onSelect)
+                        selected.isNotEmpty(), item.mediaId in selected, onSelect, onOpen)
                 }
             } else {
                 items(timeline.entries.size, key = { index ->
@@ -207,7 +208,7 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
                         if (height != defaultHeaderHeight && headerHeights[key] != height) headerHeights = headerHeights + (key to height)
                         else if (height == defaultHeaderHeight && key in headerHeights) headerHeights = headerHeights - key
                     } else GridTile(item, images, motion.paused || fastScrolling, tileBackground, labels, badges, sparseBadges,
-                        selected.isNotEmpty(), item.mediaId in selected, onSelect)
+                        selected.isNotEmpty(), item.mediaId in selected, onSelect, onOpen)
                 }
             }
         }

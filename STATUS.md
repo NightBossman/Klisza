@@ -20,7 +20,8 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - D1 1/3: przesuwanie między elementami, interfejs Przeglądarki i tryb immersyjny, nagłówek z datą i źródłem oraz dolny pasek.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- D1 1/3: Zdjęcia otwierają Przeglądarkę w kolejności siatki. Działają przewijanie stron, powrót, miniatura, dekodowanie sąsiadów i przełączanie immersji.
+- Do zrobienia: nagłówek z datą i źródłem, wybór stanu startowego w Ustawieniach i weryfikacja D1 1/3.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista C (0.5.0): płynność Wstęgi i uchwyt przez kilka lat, szczypanie 4/8/12 z zachowaniem miejsca, polskie nagłówki dni/miesięcy, trzy motywy, czytelność znaczków na jasnych zdjęciach i zaznaczanie przeciąganiem z haptyką. Sortowanie, dymki, 200%, czytnik i animacje 0 według docs/TESTY-SORTOWANIA.md, TESTY-ZNACZKOW-I-ZAZNACZANIA.md, TESTY-WSTEGI.md i TESTY-SIATKI.md. Na POCO jest sprawdzony kod z metadanymi 0.4.0, wspólna wersja do pobrania to v0.5.0.

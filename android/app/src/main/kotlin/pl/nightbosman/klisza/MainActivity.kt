@@ -7,8 +7,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -25,6 +28,7 @@ import pl.nightbosman.klisza.core.designsystem.KliszaTheme
 import pl.nightbosman.klisza.core.designsystem.isDark
 import pl.nightbosman.klisza.core.model.AppSettings
 import pl.nightbosman.klisza.core.model.OnboardingStep
+import pl.nightbosman.klisza.core.model.ViewerChrome
 import pl.nightbosman.klisza.onboarding.*
 import pl.nightbosman.klisza.albums.ClaimFoldersViewModel
 import pl.nightbosman.klisza.photos.PhotosViewModel
@@ -93,10 +97,11 @@ class MainActivity : ComponentActivity() {
             val state by onboarding.state.collectAsStateWithLifecycle()
             val settings = state.settings ?: AppSettings()
             val darkTheme = settings.themeMode.isDark(isSystemInDarkTheme())
-            SideEffect { applySystemBars(darkTheme) }
             KliszaTheme(settings.themeMode, settings.dynamicColors) {
                 KliszaApp(onboarding, ::grantAccess, claimFolders, dependencies.enrichmentQueue::setVisible,
-                    photosViewModel = photos, thumbnails = dependencies.thumbnails)
+                    photosViewModel = photos, thumbnails = dependencies.thumbnails) { chrome ->
+                    LaunchedEffect(darkTheme, chrome) { applyViewerSystemBars(darkTheme, chrome) }
+                }
             }
         }
         frameDiagnostics = FrameDiagnostics(window)
@@ -106,6 +111,18 @@ class MainActivity : ComponentActivity() {
         val style = if (darkTheme) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
             else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+    }
+
+    private fun applyViewerSystemBars(darkTheme: Boolean, chrome: ViewerChrome?) {
+        applySystemBars(darkTheme || chrome != null)
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        if (chrome == ViewerChrome.HIDDEN) {
+            bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            bars.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+            bars.show(WindowInsetsCompat.Type.systemBars())
+        }
     }
 
     override fun onResume() {

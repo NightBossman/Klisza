@@ -116,6 +116,8 @@
     <string name="sort_apply">Zastosuj</string>
     <string name="sort_summary">%1$s, %2$s</string>
     <string name="settings_default_sort">Domyślne sortowanie</string>
+    <string name="viewer_hide_chrome">Ukryj interfejs przeglądarki</string>
+    <string name="viewer_show_chrome">Pokaż interfejs przeglądarki</string>
     <string name="sort_no_dimensions">Brak wymiarów</string>
     <string name="sort_no_duration">Brak długości</string>
     <string name="sort_pixel_area">%1$s px</string>

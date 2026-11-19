@@ -137,7 +137,7 @@ internal class TileLabels(resources: Resources) {
 @Composable
 internal fun GridTile(item: GridMediaItem, images: TileImages, paused: Boolean, background: Color, labels: TileLabels,
     badges: TileBadges, sparse: Boolean = false, selectionMode: Boolean = false, selected: Boolean = false,
-    onSelect: ((String) -> Unit)? = null) {
+    onSelect: ((String) -> Unit)? = null, onOpen: ((GridMediaItem, Bitmap?) -> Unit)? = null) {
     val slot = remember(item.mediaId, item.volumeName, item.mediaStoreId, item.path, item.generationModified,
         item.modifiedAtMs, item.sizeBytes, item.mediaType) { TileSlot(images, item) }
     val thumbnail = if (paused) null else slot.thumbnail
@@ -177,8 +177,14 @@ internal fun GridTile(item: GridMediaItem, images: TileImages, paused: Boolean, 
         scaleX = 1f - .12f * progress; scaleY = scaleX
         shape = RoundedCornerShape(12.dp * progress); clip = true
     } else Modifier
-    Spacer(Modifier.fillMaxWidth().aspectRatio(1f).then(selectionLayer)
-        .then(if (selectionMode && onSelect != null) Modifier.clickable { onSelect(item.mediaId) } else Modifier)
+    val interaction = when {
+        selectionMode && onSelect != null -> Modifier.clickable { onSelect(item.mediaId) }
+        !selectionMode && onOpen != null -> Modifier.clickable(indication = null, interactionSource = null) {
+            onOpen(item, (slot.thumbnail ?: slot.preview(item.thumbHash))?.asAndroidBitmap())
+        }
+        else -> Modifier
+    }
+    Spacer(Modifier.fillMaxWidth().aspectRatio(1f).then(selectionLayer).then(interaction)
         .then(TileElement(item, image, kind, background, labels, appearance, onSelect)))
 }
 
