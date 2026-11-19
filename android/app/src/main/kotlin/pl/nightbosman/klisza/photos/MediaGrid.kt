@@ -136,12 +136,13 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
     LaunchedEffect(grid, running, zoom.density, zoom.leadingSlots) {
         try {
             if (running) snapshotFlow {
+                val observedMotion = currentMotion
+                if (observedMotion.paused || fastScrolling) return@snapshotFlow emptyList<ThumbnailRequest>() to emptyList()
                 val indices = grid.layoutInfo.visibleItemsInfo.mapNotNull { currentPositions[it.key] }
                 val grouped = currentTimeline
-                val ahead = grouped?.prefetch(indices.map { grouped.gridIndex(it) }, currentMotion.direction)
-                    ?: gridPrefetch(indices, currentItems.size, zoom.density.columns, currentMotion.direction)
-                if (currentMotion.paused || fastScrolling) emptyList<ThumbnailRequest>() to emptyList() else
-                    indices.map { currentItems[it].request(context, zoom.density) } to
+                val ahead = grouped?.prefetch(indices.map { grouped.gridIndex(it) }, observedMotion.direction)
+                    ?: gridPrefetch(indices, currentItems.size, zoom.density.columns, observedMotion.direction)
+                indices.map { currentItems[it].request(context, zoom.density) } to
                     ahead.map { currentItems[it].request(context, zoom.density) }
             }.distinctUntilChanged().collect { (foreground, ahead) -> thumbnails.update(foreground, ahead) }
         } finally { thumbnails.close() }

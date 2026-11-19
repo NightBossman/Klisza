@@ -84,3 +84,18 @@ Surowe JSON i logi są w `local/grid-benchmarks/20261116-164410-721/` i `2026111
 Przeszły pełne 95 testów JVM, 171 testów telefonu, lint/granice modułów, wszystkie warianty buildów, repo-guard i Lucide; późniejsza korekta skryptów nie zmieniała kodu ani APK aplikacji. Po pomiarach, w drugim uzgodnionym momencie, zainstalowano zwykły release 3 078 203 B. Hash zainstalowanego APK zgadza się z buildem, uruchomienie zakończyło się poprawnie. Po uwadze właściciela wykonano dokładnie dwie uzgodnione instalacje (cel pomiarów, potem zwykła Klisza), bez ponowień.
 
 Usunięto cztery pakiety debug/test/benchmark, ich prywatne dane syntetyczne, 110 503 KiB śladów pomiarów i pięć pustych katalogów testowych. Debug miał 99 586 KiB plików i 15 769 KiB cache. MediaStore: zero wpisów należących do pakietów testowych; pozostał tylko zwykły release. Lokalne katalogi zawierają wyłącznie małe raporty, logi i skrypty; próbne raporty z atrapy usunięto. `target/`: 4 605 671 380 B, poniżej 5 GB. Wersja pozostaje 0.4.0; kategoria C i C7 są otwarte na część 2/2.
+
+## Rzeczywista galeria przed poprawkami (2026-11-19)
+
+Zwykły release 0.4.0 z części 1/2 wyświetlił „Nie można odczytać indeksu”. Android zgłosił błąd odczytu kolumny 0 w wierszu 1238, na granicy okna kursora. Ponowienie odczytu odsłoniło siatkę. D-259 obejmuje każdą emisję projekcji Zdjęć pojedynczą transakcją Room. Regresja sprawdza odczyt w kolejności dat i następną emisję zmienionej widoczności w indeksie z 10 000 demonstracyjnych rekordów.
+
+W każdej serii wykonano trzy zimne starty, a przy każdej gęstości trzy przewinięcia ruchem palca po 560 ms. Gotowość siatki pochodzi z Fully drawn, a czasy klatek z `dumpsys gfxinfo … framestats`. Dla zwykłych klatek z dostępnym czasem zakończenia GPU liczymy `max(FrameCompleted, GpuCompleted) − IntendedVsync`. Termin pochodzi z pola `FrameDeadline`, więc jego przekroczenie to osobna miara. Gesty sprawdzono przez zmianę pierwszego widocznego kafelka, a uruchomienia przez widoczność siatki. Do `local/c7-close/` trafiły wyłącznie statystyki, bez kopii zdjęć, zrzutów ekranu i nazw plików.
+
+| Odświeżanie | Kolumny | Klatki | P95 klatki [ms] | Klatki >8,3 ms | Po terminie |
+|---|---:|---:|---:|---:|---:|
+| 60 Hz | 4 | 140 | 12,64 | 40,00% | 1,43% |
+| 60 Hz | 12 | 129 | 53,85 | 100,00% | 19,38% |
+| 120 Hz | 4 | 311 | 11,95 | 40,84% | 0,96% |
+| 120 Hz | 12 | 307 | 33,03 | 100,00% | 11,40% |
+
+Mediany gotowej siatki to 1221 ms przy 60 Hz (1212 / 1221 / 1239 ms) i 1031 ms przy 120 Hz (1031 / 1008 / 1043 ms). Mediany pierwszej klatki aktywności to odpowiednio 154 i 170 ms. W trybie 120 Hz SurfaceFlinger raportował okres 8,33 ms, a większość kolejnych sygnałów vsync w próbkach była odległa o 8,3–8,4 ms. Zwykły release w tym pomiarze nie zawiera JankStats. Celem serii jest porównanie tego samego urządzenia i procedury z poprawionym wydaniem. Zmiana odświeżania, zawartości pamięci podręcznej i stanu indeksu wyklucza traktowanie różnicy między częstotliwościami jako czystego efektu odświeżania.

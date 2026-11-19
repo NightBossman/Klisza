@@ -4,8 +4,6 @@ import android.content.res.Resources
 import android.graphics.Bitmap
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -147,22 +145,40 @@ internal fun GridTile(item: GridMediaItem, images: TileImages, paused: Boolean, 
     val kind = when { image == null -> null; image === thumbnail -> "thumbnail"; else -> "thumbhash" }
     val animations = LocalKliszaAnimationsEnabled.current
     val motion = MaterialTheme.motionScheme
-    val progress by animateFloatAsState(if (selected) 1f else 0f,
-        if (animations) motion.defaultSpatialSpec() else snap(), label = "tileSelection")
-    val heart = remember(item.mediaId) { Animatable(1f) }
+    val initialSelection = remember(item.mediaId) { selected }
+    var hasAnimatedSelection by remember(item.mediaId) { mutableStateOf(false) }
+    val progress = if (hasAnimatedSelection || selected != initialSelection) {
+        val selection = remember(item.mediaId) { Animatable(if (initialSelection) 1f else 0f) }
+        LaunchedEffect(selected, animations) {
+            hasAnimatedSelection = true
+            val target = if (selected) 1f else 0f
+            if (animations) selection.animateTo(target, motion.defaultSpatialSpec()) else selection.snapTo(target)
+        }
+        selection.value.coerceIn(0f, 1f)
+    } else if (selected) 1f else 0f
     var wasFavorite by remember(item.mediaId) { mutableStateOf(item.isFavorite) }
-    LaunchedEffect(item.isFavorite, animations) {
-        if (animations && item.isFavorite && !wasFavorite) {
-            heart.animateTo(1.2f, motion.fastSpatialSpec()); heart.animateTo(1f, motion.fastSpatialSpec())
-        } else heart.snapTo(1f)
-        wasFavorite = item.isFavorite
+    val heartScale = if (item.isFavorite) {
+        val heart = remember(item.mediaId) { Animatable(1f) }
+        if (!wasFavorite) LaunchedEffect(animations) {
+            if (animations) {
+                heart.animateTo(1.2f, motion.fastSpatialSpec())
+                heart.animateTo(1f, motion.fastSpatialSpec())
+            } else heart.snapTo(1f)
+            wasFavorite = true
+        }
+        heart.value
+    } else {
+        if (wasFavorite) SideEffect { wasFavorite = false }
+        1f
     }
     val text = remember(badges, item.typeBadge(), item.durationMs, item.mediaType) { badges.text(item) }
-    val appearance = TileAppearance(badges, text, sparse, selectionMode, selected, progress.coerceIn(0f, 1f), heart.value)
-    Spacer(Modifier.fillMaxWidth().aspectRatio(1f).graphicsLayer {
+    val appearance = TileAppearance(badges, text, sparse, selectionMode, selected, progress, heartScale)
+    val selectionLayer = if (progress > 0f) Modifier.graphicsLayer {
         scaleX = 1f - .12f * progress; scaleY = scaleX
-        shape = RoundedCornerShape(12.dp * progress.coerceIn(0f, 1f)); clip = progress > 0f
-    }.then(if (selectionMode && onSelect != null) Modifier.clickable { onSelect(item.mediaId) } else Modifier)
+        shape = RoundedCornerShape(12.dp * progress); clip = true
+    } else Modifier
+    Spacer(Modifier.fillMaxWidth().aspectRatio(1f).then(selectionLayer)
+        .then(if (selectionMode && onSelect != null) Modifier.clickable { onSelect(item.mediaId) } else Modifier)
         .then(TileElement(item, image, kind, background, labels, appearance, onSelect)))
 }
 
