@@ -1663,3 +1663,11 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 - **Decyzja:** Przeglądarka używa bieżącej kolejności siatki, a nawigacja zapamiętuje identyfikator ostatniej ustalonej strony oraz bieżący stan interfejsu. Element, który wypadł z siatki, zamyka Przeglądarkę. Kafelek przekazuje gotowy obraz z RAM. Przeglądarka dekoduje obraz do rozmiaru okna dla bieżącej strony i po jednym sąsiedzie z każdej strony, z dwoma równoczesnymi odczytami. Pełna rozdzielczość do powiększeń dojdzie w D1 3/3.
 - **Decyzja:** Dolny pasek w tej części daje dostępną akcję ukrycia interfejsu, dodatkowo do tapnięcia elementu. Opcje, Ulubione, Usuń i Wyślij do Ciemni pojawią się wraz z działaniami w D3, D4, F i T.
 - **Dlaczego:** Zapamiętane ID pozwala wrócić do tego samego elementu po odtworzeniu aktywności. Ograniczony rozmiar dekodowania i zakres stron chronią pamięć przy dużych zdjęciach. Akcja ukrycia zapewnia cel dotykowy i opis dla czytnika ekranu.
+
+### D-264 · Data i źródło bieżącej strony (etap D1 · część 1/3)
+- **Decyzja:** Nagłówek obserwuje jeden rekord indeksu po ID wraz z zapamiętaną etykietą i ikoną źródła. Datę pokazuje w lokalnej strefie, a godzinę wyłącznie wtedy, gdy źródło daty ją określiło. Zrzut bez rozpoznanego pakietu pokazuje sam typ. Aparat rozpoznajemy po znanym pakiecie lub standardowym folderze przy braku etykiety, a pobranie po folderze Download i znanej aplikacji.
+- **Dlaczego:** Ikony i etykiety nie obciążają projekcji całej siatki. Nazwa pakietu może przetrwać odinstalowanie aplikacji, ale surowy identyfikator nie jest czytelną etykietą źródła.
+
+### D-265 · Tapnięcie i przytrzymanie kafelka (etap D1 · część 1/3)
+- **Decyzja:** Kafelek otwiera element po zwolnieniu krótkiego tapnięcia. Początek dotyku pozostaje dostępny dla mechanizmu zaznaczania siatki i przewijania. Czytnik ekranu wywołuje tę samą akcję przez semantykę kafelka.
+- **Dlaczego:** Test na POCO wykazał, że standardowa obsługa kliknięcia kafelka blokowała istniejące przytrzymanie, które zaczyna zaznaczanie zakresu.

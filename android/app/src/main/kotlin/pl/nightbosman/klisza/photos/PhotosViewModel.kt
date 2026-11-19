@@ -19,7 +19,7 @@ data class PhotosState(val items: List<GridMediaItem> = emptyList(), val loading
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class PhotosViewModel(dao: MediaDao, settings: Flow<AppSettings> = flowOf(AppSettings())) : ViewModel() {
+class PhotosViewModel(private val dao: MediaDao, settings: Flow<AppSettings> = flowOf(AppSettings())) : ViewModel() {
     private val reload = MutableStateFlow(0)
     val state: StateFlow<PhotosState> = reload.flatMapLatest {
         combine(dao.observePhotos().throttleLatest(INDEX_UPDATE_PERIOD_MS).distinctUntilChanged(),
@@ -30,4 +30,5 @@ class PhotosViewModel(dao: MediaDao, settings: Flow<AppSettings> = flowOf(AppSet
             .flowOn(Dispatchers.Default)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), PhotosState())
     fun retry() { reload.value++ }
+    fun viewerMetadata(mediaId: String) = dao.observeViewerMetadata(mediaId)
 }

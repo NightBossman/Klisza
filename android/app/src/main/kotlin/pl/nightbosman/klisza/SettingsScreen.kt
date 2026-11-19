@@ -22,9 +22,10 @@ fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed: Boolean,
     onBack: () -> Unit, onTheme: (ThemeMode) -> Unit, onDynamicColors: (Boolean) -> Unit,
     onClaimFolders: () -> Unit, onReviewAccess: () -> Unit, dynamicColorsAvailable: Boolean = wallpaperColorsAvailable(),
     onGridDensity: (GridDensity) -> Unit = {}, onSparseBadges: (Boolean) -> Unit = {},
-    onSort: (MediaSort) -> Unit = {}) {
+    onSort: (MediaSort) -> Unit = {}, onViewerChrome: (ViewerChrome) -> Unit = {}) {
     var themePicker by rememberSaveable { mutableStateOf(false) }
     var densityPicker by rememberSaveable { mutableStateOf(false) }
+    var viewerPicker by rememberSaveable { mutableStateOf(false) }
     var sortPicker by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(KliszaSpacing.screen),
         verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
@@ -50,6 +51,13 @@ fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed: Boolean,
                 Text(stringResource(R.string.settings_default_sort), style = MaterialTheme.typography.bodyLarge)
                 Text(sortSummary(MediaSort(settings.sortField, settings.sortDirection)),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        KliszaTextButton({ viewerPicker = true }, enabled = !saving) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
+                Text(stringResource(R.string.settings_viewer_chrome), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(viewerChromeLabel(settings.viewerChrome)), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Row(Modifier.fillMaxWidth().heightIn(min = KliszaSpacing.touchTarget)
@@ -79,6 +87,24 @@ fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed: Boolean,
     }
     if (sortPicker) MediaSortDialog(MediaSort(settings.sortField, settings.sortDirection),
         { sortPicker = false }, { onSort(it); sortPicker = false })
+    if (viewerPicker) AlertDialog(onDismissRequest = { viewerPicker = false }, shape = KliszaShapes.dialog,
+        title = { Text(stringResource(R.string.settings_viewer_chrome)) }, text = {
+            Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
+                ViewerChrome.entries.forEach { chrome ->
+                    val selected = chrome == settings.viewerChrome
+                    Row(Modifier.fillMaxWidth().heightIn(min = KliszaSpacing.touchTarget)
+                        .selectable(selected, enabled = !saving, role = Role.RadioButton,
+                            onClick = { onViewerChrome(chrome); viewerPicker = false }).padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected, onClick = null, enabled = !saving)
+                        Spacer(Modifier.width(16.dp))
+                        Text(stringResource(viewerChromeLabel(chrome)), style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        }, confirmButton = {
+            KliszaTextButton({ viewerPicker = false }) { Text(stringResource(R.string.claim_folders_cancel)) }
+        })
     if (themePicker) AlertDialog(onDismissRequest = { themePicker = false }, shape = KliszaShapes.dialog,
         title = { Text(stringResource(R.string.settings_theme)) }, text = {
             Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
@@ -113,6 +139,11 @@ fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed: Boolean,
         }, confirmButton = {
             KliszaTextButton({ densityPicker = false }) { Text(stringResource(R.string.claim_folders_cancel)) }
         })
+}
+
+private fun viewerChromeLabel(chrome: ViewerChrome): Int = when (chrome) {
+    ViewerChrome.VISIBLE -> R.string.settings_viewer_chrome_visible
+    ViewerChrome.HIDDEN -> R.string.settings_viewer_chrome_hidden
 }
 
 private fun densityLabel(density: GridDensity): Int = when (density) {

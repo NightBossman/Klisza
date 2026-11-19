@@ -116,8 +116,20 @@
     <string name="sort_apply">Zastosuj</string>
     <string name="sort_summary">%1$s, %2$s</string>
     <string name="settings_default_sort">Domyślne sortowanie</string>
+    <string name="settings_viewer_chrome">Stan startowy przeglądarki</string>
+    <string name="settings_viewer_chrome_visible">Z interfejsem</string>
+    <string name="settings_viewer_chrome_hidden">Tryb immersyjny</string>
     <string name="viewer_hide_chrome">Ukryj interfejs przeglądarki</string>
     <string name="viewer_show_chrome">Pokaż interfejs przeglądarki</string>
+    <string name="viewer_date_pattern" translatable="false">EEEE, d MMMM yyyy</string>
+    <string name="viewer_time_pattern" translatable="false">HH:mm</string>
+    <string name="viewer_date_time">%1$s · %2$s</string>
+    <string name="viewer_source_screenshot">Zrzut ekranu</string>
+    <string name="viewer_source_screenshot_app">Zrzut ekranu · %1$s</string>
+    <string name="viewer_source_camera">Aparat</string>
+    <string name="viewer_source_download">Pobrane · %1$s</string>
+    <string name="viewer_source_app">Zapisane przez %1$s</string>
+    <string name="viewer_media_unavailable">Nie można otworzyć elementu.</string>
     <string name="sort_no_dimensions">Brak wymiarów</string>
     <string name="sort_no_duration">Brak długości</string>
     <string name="sort_pixel_area">%1$s px</string>

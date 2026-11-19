@@ -3,14 +3,19 @@ package pl.nightbosman.klisza.photos
 import android.content.res.Resources
 import android.graphics.Bitmap
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import pl.nightbosman.klisza.core.designsystem.LocalKliszaAnimationsEnabled
 import java.time.Instant
@@ -177,15 +182,27 @@ internal fun GridTile(item: GridMediaItem, images: TileImages, paused: Boolean, 
         scaleX = 1f - .12f * progress; scaleY = scaleX
         shape = RoundedCornerShape(12.dp * progress); clip = true
     } else Modifier
+    val currentOpen by rememberUpdatedState(onOpen)
+    val open: (() -> Unit)? = if (selectionMode || onOpen == null) null else remember(slot) {
+        {
+            val preview = slot.thumbnail ?: slot.preview(slot.item.thumbHash)
+            currentOpen?.invoke(slot.item, preview?.asAndroidBitmap())
+        }
+    }
     val interaction = when {
         selectionMode && onSelect != null -> Modifier.clickable { onSelect(item.mediaId) }
-        !selectionMode && onOpen != null -> Modifier.clickable(indication = null, interactionSource = null) {
-            onOpen(item, (slot.thumbnail ?: slot.preview(item.thumbHash))?.asAndroidBitmap())
+        open != null -> Modifier.pointerInput(open) {
+            // The grid owns the long press and the drag that may follow it.
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                val up = waitForUpOrCancellation()
+                if (up != null && up.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis) open()
+            }
         }
         else -> Modifier
     }
     Spacer(Modifier.fillMaxWidth().aspectRatio(1f).then(selectionLayer).then(interaction)
-        .then(TileElement(item, image, kind, background, labels, appearance, onSelect)))
+        .then(TileElement(item, image, kind, background, labels, appearance, onSelect, open)))
 }
 
 private data class TileAppearance(val badges: TileBadges, val text: TextLayoutResult?, val sparse: Boolean,
@@ -193,7 +210,7 @@ private data class TileAppearance(val badges: TileBadges, val text: TextLayoutRe
 
 private data class TileElement(val item: GridMediaItem, val image: ImageBitmap?, val kind: String?,
     val background: Color, val labels: TileLabels, val appearance: TileAppearance,
-    val onSelect: ((String) -> Unit)?) : ModifierNodeElement<TileNode>() {
+    val onSelect: ((String) -> Unit)?, val onOpen: (() -> Unit)?) : ModifierNodeElement<TileNode>() {
     override fun create() = TileNode(this)
     override fun update(node: TileNode) = node.update(this)
 }
@@ -205,7 +222,7 @@ private class TileNode(var value: TileElement) : Modifier.Node(), DrawModifierNo
         if (described) description = null
         val semantic = described || value.kind != next.kind || value.appearance.sparse != next.appearance.sparse ||
             value.appearance.selectionMode != next.appearance.selectionMode || value.appearance.selected != next.appearance.selected ||
-            value.onSelect !== next.onSelect
+            value.onSelect !== next.onSelect || value.onOpen !== next.onOpen
         value = next
         if (semantic) invalidateSemantics()
         invalidateDraw()
@@ -218,6 +235,7 @@ private class TileNode(var value: TileElement) : Modifier.Node(), DrawModifierNo
         tileBadges = listOfNotNull(item.typeBadge(value.appearance.sparse)?.name,
             "FAVORITE".takeIf { item.isFavorite }, "ON_PC".takeIf { item.isOnPc }).joinToString(",")
         if (value.appearance.selectionMode) selected = value.appearance.selected
+        value.onOpen?.let { open -> onClick { open(); true } }
         if (value.onSelect != null) onLongClick(value.labels.select) { value.onSelect?.invoke(item.mediaId); true }
     }
     override fun ContentDrawScope.draw() {

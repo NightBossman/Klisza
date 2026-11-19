@@ -83,12 +83,24 @@ class SettingsScreenTest {
                         Surface {
                             SettingsScreen(settings, state.saving, failed, {}, model::setThemeMode, model::setDynamicColors,
                                 {}, {}, dynamicColorsAvailable = dynamicAvailable, onGridDensity = model::setGridDensity,
-                                onSort = model::setSort)
+                                onSort = model::setSort, onViewerChrome = model::setViewerChrome)
                         }
                     }
                 }
             }
         }
+    }
+
+    @Test fun viewerStartChoicePersistsAtDoubleTextSize() {
+        setup(); render(scale = 2f)
+        compose.onNodeWithText(text(R.string.settings_viewer_chrome)).performScrollTo().performClick()
+        val hidden = compose.onNode(hasText(text(R.string.settings_viewer_chrome_hidden)) and
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
+        hidden.performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+        compose.waitUntil(5000) { model.state.value.settings?.viewerChrome == ViewerChrome.HIDDEN && !model.state.value.saving }
+        assertEquals(ViewerChrome.HIDDEN, runBlocking { repository.settings.first().viewerChrome })
+        compose.onNodeWithText(text(R.string.settings_viewer_chrome)).performScrollTo().performClick()
+        hidden.assertIsSelected()
     }
 
     private fun choose(id: Int) {

@@ -394,6 +394,8 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 - **D7 · Wydajność przeglądarki:** benchmark otwarcia i zamknięcia (KL-WYDAJNOSC-2).
 
 **Lista kontrolna właściciela (D):**
+- [ ] Przeglądarka zachowuje kolejność sortowania siatki w obu kierunkach, a Wstecz przywraca miejsce w siatce. Tapnięcie ukrywa i przywraca interfejs. W trybie immersyjnym przeciągnięcie od krawędzi chwilowo pokazuje paski systemowe. „Stan startowy przeglądarki” obowiązuje przy ponownym otwarciu (KL-PRZEGLADARKA-1 i -2).
+- [ ] Tło Przeglądarki jest czarne w motywie jasnym i ciemnym. Data bez znanej godziny, etykieta aplikacji i akcja dolnego paska są czytelne przy 200% tekstu i w czytniku ekranu (KL-PRZEGLADARKA-3, -7, DS-EKRANY-6, DS-DOSTEP-1 do -4).
 - [ ] Otwarcie zdjęcia jest płynną animacją z kafelka, a przeciągnięcie w dół zamyka.
 - [ ] Zoom dużego zdjęcia działa bez przycięć.
 - [ ] Pasek klatek pokazuje film bez odtwarzania.

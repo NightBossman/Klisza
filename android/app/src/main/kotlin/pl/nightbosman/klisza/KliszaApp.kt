@@ -107,7 +107,7 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                     { navigation.back() }, viewModel::setThemeMode, viewModel::setDynamicColors,
                     { foldersViewModel?.clearSelection(); navigation.open(GalleryScreen.CLAIM_FOLDERS) }, viewModel::review,
                     onGridDensity = viewModel::setGridDensity, onSparseBadges = viewModel::setSparseBadges,
-                    onSort = viewModel::setSort)
+                    onSort = viewModel::setSort, onViewerChrome = viewModel::setViewerChrome)
             }
             destination.screen == GalleryScreen.CIEMNIA -> {
                 BackHandler { navigation.back() }
@@ -115,7 +115,8 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
             }
             viewer != null -> {
                 BackHandler { navigation.back() }
-                Viewer(photosState.items, viewer, openingPreview, navigation::viewMedia, navigation::toggleViewerChrome)
+                Viewer(photosState.items, viewer, openingPreview, navigation::viewMedia, navigation::toggleViewerChrome,
+                    observeMetadata = photosViewModel?.let { it::viewerMetadata })
             }
             else -> {
                 BackHandler(enabled = destination.handlesBack) { navigation.back() }

@@ -3,9 +3,25 @@ package pl.nightbosman.klisza
 import androidx.lifecycle.SavedStateHandle
 import org.junit.Assert.*
 import org.junit.Test
+import pl.nightbosman.klisza.core.model.ViewerChrome
 import pl.nightbosman.klisza.navigation.*
 
 class NavigationStateTest {
+    @Test fun viewerRestoresTheSettledItemAndChromeBeforeReturningToTheSource() {
+        val saved = SavedStateHandle()
+        val model = NavigationViewModel(saved)
+        model.openViewer("first", ViewerChrome.HIDDEN)
+        assertEquals(ViewerChrome.HIDDEN, model.state.value.viewer?.chrome)
+        model.viewMedia("second")
+        model.toggleViewerChrome()
+        val restored = NavigationViewModel(SavedStateHandle(saved.keys().associateWith { saved.get<Any?>(it) }))
+        assertEquals(ViewerState("second", ViewerChrome.VISIBLE), restored.state.value.viewer)
+        assertTrue(restored.back())
+        assertNull(restored.state.value.viewer)
+        assertEquals(GalleryTab.PHOTOS, restored.state.value.tab)
+        assertFalse(restored.back())
+    }
+
     @Test fun backClearsSelectionThenAlbumThenAlbumsThenDelegatesToSystem() {
         val model = NavigationViewModel(SavedStateHandle())
         assertFalse(model.state.value.handlesBack)

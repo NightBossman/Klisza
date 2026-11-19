@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.Density
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
+import androidx.room.Room
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.*
@@ -26,10 +27,14 @@ import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import pl.nightbosman.klisza.core.data.SettingsRepository
+import pl.nightbosman.klisza.core.data.MediaIndex
+import pl.nightbosman.klisza.core.data.MediaItemEntity
+import pl.nightbosman.klisza.core.data.SourceAppEntity
 import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.model.*
 import pl.nightbosman.klisza.navigation.*
 import pl.nightbosman.klisza.photos.PhotosTab
+import pl.nightbosman.klisza.photos.PhotosViewModel
 import pl.nightbosman.klisza.onboarding.*
 
 class NavigationScreenTest {
@@ -37,6 +42,7 @@ class NavigationScreenTest {
     private val job = SupervisorJob()
     private val models = ViewModelStore()
     private var file: File? = null
+    private var mediaIndex: MediaIndex? = null
     private val navigation = NavigationViewModel(SavedStateHandle())
     private fun text(id: Int) = PolishFormats.text(compose.activity.getString(id))
     private fun back() = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
@@ -44,15 +50,25 @@ class NavigationScreenTest {
     @After fun close() = runBlocking {
         compose.runOnUiThread { models.clear() }
         job.cancelAndJoin()
+        mediaIndex?.close()
         file?.let { check(!it.exists() || it.delete()) }
         Unit
     }
 
-    private fun renderApp(onSystemBack: () -> Unit = {}) {
+    private fun renderApp(items: List<MediaItemEntity> = emptyList(), onSystemBack: () -> Unit = {}) {
         val preferences = File(compose.activity.cacheDir, "navigation-${UUID.randomUUID()}.preferences_pb")
         file = preferences
         val repository = SettingsRepository(PreferenceDataStoreFactory.create(scope = CoroutineScope(job + Dispatchers.IO)) { preferences })
-        runBlocking { repository.update { it.copy(onboardingCompleted = true) } }
+        val dao = if (items.isEmpty()) null else Room.inMemoryDatabaseBuilder(compose.activity, MediaIndex::class.java)
+            .build().also { mediaIndex = it }.media()
+        runBlocking {
+            repository.update {
+                if (items.isEmpty()) it.copy(onboardingCompleted = true)
+                else it.copy(onboardingCompleted = true, sortField = SortField.NAME, sortDirection = SortDirection.ASCENDING)
+            }
+            dao?.putItems(items)
+            mediaIndex?.metadata()?.putSourceApp(SourceAppEntity("com.instagram.android", "Instagram", null, 0))
+        }
         lateinit var onboarding: OnboardingViewModel
         compose.runOnUiThread {
             onboarding = OnboardingViewModel(repository, object : PermissionAccess {
@@ -63,10 +79,37 @@ class NavigationScreenTest {
             compose.activity.onBackPressedDispatcher.addCallback(compose.activity, object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() = onSystemBack()
             })
-            compose.activity.setContent { KliszaTheme { KliszaApp(onboarding, {}, navigation = navigation) } }
+            val photos = dao?.let { PhotosViewModel(it, repository.settings).also { model -> models.put("photos", model) } }
+            compose.activity.setContent { KliszaTheme { KliszaApp(onboarding, {}, navigation = navigation, photosViewModel = photos) } }
         }
         compose.waitUntil(10_000) { !onboarding.state.value.visible }
         compose.onNodeWithTag("tab_PHOTOS").assertIsSelected()
+    }
+
+    @Test fun gridTapSwipesInSortOrderAndViewerChromeCanBeToggledWithoutChangingTheDefault() {
+        val screenshot = "Screenshot_2026-09-12-11-20-37-100_com.instagram.android.jpg"
+        fun item(id: String, storeId: Long, name: String, app: String? = null) = MediaItemEntity(id, "demo", storeId,
+            "Pictures/Demo/$name", name, MediaType.IMAGE, "image/jpeg", null, 42, modifiedAtMs = 0, sourceApp = app)
+        renderApp(listOf(item("screen", 1, screenshot, "com.instagram.android"), item("first", 2, "demo.jpg")))
+        compose.onNodeWithTag("tile_first").performTouchInput { click() }
+        compose.onNodeWithTag("viewer_page_first").assertIsDisplayed().performTouchInput { swipeLeft() }
+        compose.waitUntil(5_000) { navigation.state.value.viewer?.mediaId == "screen" }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Zrzut ekranu · Instagram").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("viewer_bottom_bar").assertIsDisplayed()
+        compose.onNodeWithTag("viewer_page_screen").performTouchInput { click(center) }
+        compose.onNodeWithTag("viewer_header").assertDoesNotExist()
+        compose.onNodeWithTag("viewer_bottom_bar").assertDoesNotExist()
+        compose.onNodeWithTag("viewer_page_screen").performTouchInput { click(center) }
+        compose.onNodeWithTag("viewer_header").assertIsDisplayed()
+        compose.onNodeWithContentDescription(text(R.string.viewer_hide_chrome)).performClick()
+        compose.onNodeWithTag("viewer_bottom_bar").assertDoesNotExist()
+        back()
+        compose.onNodeWithTag("tile_first").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("viewer_bottom_bar").assertIsDisplayed()
+        back()
+        compose.onNodeWithTag("tile_first").performTouchInput { longClick() }
+        compose.waitUntil(5_000) { navigation.state.value.selected == setOf("first") }
+        compose.onNodeWithTag("viewer").assertDoesNotExist()
     }
 
     private fun renderShell(scale: Float = 1f, theme: ThemeMode = ThemeMode.LIGHT, animations: Boolean = true,

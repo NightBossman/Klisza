@@ -21,11 +21,16 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flowOf
 import pl.nightbosman.klisza.BenchmarkMediaSetup
 import pl.nightbosman.klisza.R
+import pl.nightbosman.klisza.core.data.ViewerMetadata
 import pl.nightbosman.klisza.core.designsystem.KliszaIconSizes
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
 import pl.nightbosman.klisza.core.designsystem.KliszaSpecialColors
@@ -40,7 +45,7 @@ import pl.nightbosman.klisza.navigation.ViewerState
 
 @Composable
 internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, openingPreview: Pair<String, Bitmap?>?,
-    onPage: (String) -> Unit, onToggleChrome: () -> Unit) {
+    onPage: (String) -> Unit, onToggleChrome: () -> Unit, observeMetadata: ((String) -> Flow<ViewerMetadata?>)? = null) {
     BoxWithConstraints(Modifier.fillMaxSize().background(KliszaSpecialColors.viewerBackground).testTag("viewer")) {
         if (items.isNotEmpty()) {
             val currentItems by rememberUpdatedState(items)
@@ -61,7 +66,15 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, openingPrevi
                 ViewerPage(item, size, openingPreview?.takeIf { preview -> preview.first == item.mediaId }?.second,
                     toggleLabel, onToggleChrome)
             }
-            if (visible) ViewerBottomBar(toggleLabel, onToggleChrome, Modifier.align(Alignment.BottomCenter))
+            if (visible) {
+                val item = items.getOrNull(pager.currentPage)
+                if (item != null) key(item.mediaId) {
+                    val metadata by remember(observeMetadata) { observeMetadata?.invoke(item.mediaId) ?: flowOf(null) }
+                        .collectAsStateWithLifecycle(initialValue = null)
+                    ViewerHeader(item, metadata, Modifier.align(Alignment.TopCenter))
+                }
+                ViewerBottomBar(toggleLabel, onToggleChrome, Modifier.align(Alignment.BottomCenter))
+            }
         }
     }
 }
@@ -72,20 +85,24 @@ private fun ViewerPage(item: GridMediaItem, size: Size, openingPreview: Bitmap?,
     val uri = remember(item.volumeName, item.mediaStoreId, item.path, item.mediaType) {
         BenchmarkMediaSetup.thumbnailUri(context, item)
     }
-    val image by key(uri, item.generationModified, item.modifiedAtMs, item.sizeBytes, size) {
-        produceState<Bitmap?>(null) {
-            value = loadViewerImage(context.contentResolver, uri, item.mediaType, size)
+    val (image, failed) = key(uri, item.generationModified, item.modifiedAtMs, item.sizeBytes, size) {
+        val result by produceState(openingPreview to false) {
+            if (openingPreview == null) item.thumbHash?.let { value = ThumbHashPreview.load(it) to false }
+            val decoded = loadViewerImage(context.contentResolver, uri, item.mediaType, size)
+            value = (decoded ?: value.first) to (decoded == null)
         }
+        result
     }
-    val preview = image ?: openingPreview ?: item.thumbHash?.let { hash -> ThumbHashPreview.cached(hash) }
     Box(Modifier.fillMaxSize().testTag("viewer_page_${item.mediaId}")
+        .semantics { contentDescription = item.displayName }
         .clickable(interactionSource = null, indication = null, onClickLabel = toggleLabel, onClick = onToggle),
         contentAlignment = Alignment.Center) {
-        if (preview != null) {
-            Image(remember(preview) { preview.asImageBitmap() }, item.displayName, Modifier.fillMaxSize(),
+        if (image != null) {
+            Image(remember(image) { image.asImageBitmap() }, null, Modifier.fillMaxSize(),
                 contentScale = ContentScale.Fit)
-        } else {
-            Text(item.displayName, Modifier.padding(KliszaSpacing.screen), color = KliszaSpecialColors.viewerSecondary,
+        } else if (failed) {
+            Text(stringResource(R.string.viewer_media_unavailable), Modifier.padding(KliszaSpacing.screen),
+                color = KliszaSpecialColors.viewerSecondary,
                 textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
         }
     }
@@ -93,13 +110,17 @@ private fun ViewerPage(item: GridMediaItem, size: Size, openingPreview: Bitmap?,
 
 @Composable
 private fun ViewerBottomBar(label: String, onHide: () -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().background(Brush.verticalGradient(
-        listOf(Color.Transparent, KliszaSpecialColors.viewerScrimBottom)))
-        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
-        .padding(horizontal = KliszaSpacing.screen).testTag("viewer_bottom_bar"),
-        horizontalArrangement = Arrangement.End) {
-        IconButton(onHide, modifier = Modifier.size(KliszaSpacing.touchTarget)) {
-            Icon(KliszaIcons.EyeOff, label, Modifier.size(KliszaIconSizes.action), tint = KliszaSpecialColors.viewerContent)
+    Box(modifier.fillMaxWidth()) {
+        val scrim = KliszaSpecialColors.viewerScrimBottom
+        Spacer(Modifier.fillMaxWidth().height(KliszaSpacing.viewerScrimBottom).background(
+            Brush.verticalGradient(0f to Color.Transparent, .6f to scrim, 1f to scrim)))
+        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+            .padding(horizontal = KliszaSpacing.screen).testTag("viewer_bottom_bar"),
+            horizontalArrangement = Arrangement.End) {
+            IconButton(onHide, modifier = Modifier.size(KliszaSpacing.touchTarget)) {
+                Icon(KliszaIcons.EyeOff, label, Modifier.size(KliszaIconSizes.action), tint = KliszaSpecialColors.viewerContent)
+            }
         }
     }
 }
