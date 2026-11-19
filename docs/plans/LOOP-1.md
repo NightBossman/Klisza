@@ -382,6 +382,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
     1. przesuwanie między elementami, stan z interfejsem i immersyjny, nagłówek z datą i źródłem, dolny pasek.
     2. przejście współdzielonego elementu z kafelka i zamykanie przeciągnięciem w dół.
     3. zoom z sub-samplingiem, animowane GIF i WebP, zdjęcia ruchome.
+  Wynik (2026-11-20): Ukończono część 1/3 (D-263–265). Przeglądarka otwiera element z miniatury, przesuwa w kolejności siatki, wstępnie ładuje sąsiadów, pokazuje datę i źródło oraz zapamiętuje wybór stanu startowego. Dolny pasek ma akcję ukrycia interfejsu. Przeszło 97 testów JVM, 175 testów na POCO i 13 testów zakresu po naprawieniu przytrzymania. Buildy Androida, lint, granice modułów, repo-guard i Lucide przeszły, a podpisany release jest gotowy do odbioru.
 - **D2 · Wideo** (KL-WIDEO-1 do KL-WIDEO-4, D-042).
   - **Części** (jedna sesja na część):
     1. odtwarzacz: przycisk odtwarzania, ikonka dźwięku w trzech stanach, zapętlanie, prędkość, pamięć pozycji.
