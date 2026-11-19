@@ -66,6 +66,8 @@ abstract class MediaDao {
     abstract suspend fun visibleCount(): Int
     @Query("SELECT * FROM media_items WHERE isMissing = 0 AND isPrivate = 0 AND mediaId NOT IN (SELECT mediaId FROM trash) ORDER BY takenAt DESC, mediaId")
     abstract fun observeVisibleItems(): Flow<List<MediaItemEntity>>
+    // A cursor refill must see the same rows even when index sync changes visibility.
+    @Transaction
     @Query("SELECT m.mediaId, m.volumeName, m.mediaStoreId, m.path, m.displayName, m.mediaType, m.sizeBytes, m.generationModified, m.modifiedAtMs, m.takenAt, m.durationMs, m.width, m.height, m.thumbHash, m.mimeType, m.detectedFormat, m.isAnimated, m.isMotionPhoto, m.isHdr, EXISTS(SELECT 1 FROM favorites f WHERE f.mediaId = m.mediaId) AS isFavorite, EXISTS(SELECT 1 FROM receipts r WHERE r.mediaId = m.mediaId) AS isOnPc FROM media_items m WHERE m.isMissing = 0 AND m.isPrivate = 0 AND m.mediaStoreId IS NOT NULL AND m.mediaId NOT IN (SELECT mediaId FROM trash) AND NOT EXISTS (SELECT 1 FROM albums a WHERE a.albumId = m.albumId AND a.hideScope IS NOT NULL) AND NOT EXISTS (SELECT 1 FROM hide_rules h WHERE h.albumId = m.albumId OR h.sourceApp = m.sourceApp) ORDER BY m.takenAt DESC, m.mediaId")
     abstract fun observePhotos(): Flow<List<pl.nightbosman.klisza.core.model.GridMediaItem>>
     @Query("SELECT COUNT(*) FROM media_items WHERE isMissing = 0 AND isPrivate = 0 AND mediaId NOT IN (SELECT mediaId FROM trash)")

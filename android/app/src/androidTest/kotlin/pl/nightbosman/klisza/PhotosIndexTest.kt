@@ -1,7 +1,6 @@
 package pl.nightbosman.klisza
 
 import androidx.lifecycle.ViewModelStore
-import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.UUID
 import kotlinx.coroutines.*
@@ -68,6 +67,24 @@ class PhotosIndexTest {
         val saved = db.media().observePhotos().first().first()
         assertEquals("d.png", saved.displayName)
         assertEquals(50L, saved.takenAt)
+    }
+
+    @Test fun largeProjectionKeepsOrderAndReflectsVisibilityChanges() = runBlocking {
+        val dao = db.media()
+        val items = List(10_000) { index ->
+            val id = "demo-$index"
+            item(id, date = index.toLong()).copy(mediaStoreId = index.toLong(),
+                path = "Pictures/Demo/${"folder/".repeat(24)}$id.png")
+        }
+        dao.putItems(items)
+        val expected = items.asReversed().map { it.mediaId }
+        val projections = dao.observePhotos()
+        assertEquals(expected, projections.first().map { it.mediaId })
+        val updated = async {
+            withTimeout(15_000) { projections.first { it.size == expected.size - 1000 } }
+        }
+        dao.putItems(items.takeLast(1000).map { it.copy(isMissing = true) })
+        assertEquals(expected.drop(1000), updated.await().map { it.mediaId })
     }
 
     @Test fun privateTrashMissingDetachedAndHiddenItemsNeverEnterPhotos() = runBlocking {
