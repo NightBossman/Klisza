@@ -1,6 +1,5 @@
 package pl.nightbosman.klisza
 
-import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.foundation.layout.*
@@ -9,6 +8,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
@@ -28,6 +29,7 @@ import pl.nightbosman.klisza.navigation.*
 import pl.nightbosman.klisza.photos.*
 import pl.nightbosman.klisza.core.media.ThumbnailLoader
 import pl.nightbosman.klisza.viewer.Viewer
+import pl.nightbosman.klisza.viewer.ViewerOpening
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -46,7 +48,8 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
     val photosState = photosViewModel?.state?.collectAsStateWithLifecycle()?.value ?: PhotosState(loading = false)
     val viewer = destination.viewer.takeIf { state.settings?.onboardingCompleted == true &&
         !state.reviewing && state.access.canReadMedia }
-    var openingPreview by remember { mutableStateOf<Pair<String, Bitmap?>?>(null) }
+    val viewerAnchor = remember { GridViewerAnchor() }
+    var viewerOpening by remember { mutableStateOf<ViewerOpening?>(null) }
     systemBars(viewer?.chrome)
     var gridPlaced by remember { mutableStateOf(false) }
     ReportDrawnWhen {
@@ -63,7 +66,7 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
             navigation.select(emptySet())
         }
     }
-    LaunchedEffect(destination.viewer != null) { if (destination.viewer == null) openingPreview = null }
+    LaunchedEffect(destination.viewer != null) { if (destination.viewer == null) viewerOpening = null }
     LaunchedEffect(viewer?.mediaId, photosState) {
         if (viewer != null && !photosState.loading && photosState.items.none { it.mediaId == viewer.mediaId }) navigation.back()
     }
@@ -113,39 +116,39 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                 BackHandler { navigation.back() }
                 UnpairedCiemniaScreen { navigation.back() }
             }
-            viewer != null -> {
-                BackHandler { navigation.back() }
-                Viewer(photosState.items, viewer, openingPreview, navigation::viewMedia, navigation::toggleViewerChrome,
-                    observeMetadata = photosViewModel?.let { it::viewerMetadata })
-            }
-            else -> {
-                BackHandler(enabled = destination.handlesBack) { navigation.back() }
-                screens.SaveableStateProvider("gallery") {
-                    GalleryShell(destination.tab, navigation::selectTab,
-                        { navigation.open(GalleryScreen.SETTINGS) }, { navigation.open(GalleryScreen.CIEMNIA) },
-                        photos = { PhotosTab(photosState, active = destination.tab == GalleryTab.PHOTOS,
-                            loadThumbnail = { thumbnails?.load(it) }, onVisibleItems = onVisibleItems,
-                            onRetry = { photosViewModel?.retry() }, density = state.settings!!.gridDensity,
-                            densityEnabled = !state.saving, onDensityChange = viewModel::setGridDensity,
-                            densityWriteFailed = state.problem == OnboardingProblem.WRITE_SETTINGS && !state.sortWriteFailed,
-                            sortWriteFailed = state.problem == OnboardingProblem.WRITE_SETTINGS && state.sortWriteFailed,
-                            canReadMedia = state.access.canReadMedia,
-                            onGrantAccess = {
-                                if (state.problem == OnboardingProblem.ACCESS_DENIED) viewModel.open(AccessTarget.APP_DETAILS)
-                                else onGrant(OnboardingStep.MEDIA)
-                            }, indexing = state.index is pl.nightbosman.klisza.core.model.InitialIndexState.Scanning,
-                            accessActionFailed = state.problem == OnboardingProblem.OPEN_SETTINGS,
-                            sparseBadges = state.settings!!.sparseBadges, selected = destination.selected,
-                            onSelection = navigation::select, onGridPlaced = { gridPlaced = true },
-                            onOpen = { item, preview ->
-                                openingPreview = item.mediaId to preview
-                                navigation.openViewer(item.mediaId, state.settings!!.viewerChrome)
-                            }) },
-                        albums = { AlbumsTab { navigation.open(GalleryScreen.SETTINGS) } },
-                        indexProgress = { if (state.access.canReadMedia) PhotosIndexProgress(state.index) },
-                        selection = selectionSummary, onClearSelection = { navigation.select(emptySet()) },
-                        sort = photosState.sort, onSort = if (state.saving) null else viewModel::setSort)
+            else -> Box(Modifier.fillMaxSize()) {
+                BackHandler(enabled = viewer == null && destination.handlesBack) { navigation.back() }
+                Box(if (viewer == null) Modifier else Modifier.clearAndSetSemantics { hideFromAccessibility() }) {
+                    screens.SaveableStateProvider("gallery") {
+                        GalleryShell(destination.tab, navigation::selectTab,
+                            { navigation.open(GalleryScreen.SETTINGS) }, { navigation.open(GalleryScreen.CIEMNIA) },
+                            photos = { PhotosTab(photosState, active = viewer == null && destination.tab == GalleryTab.PHOTOS,
+                                loadThumbnail = { thumbnails?.load(it) }, onVisibleItems = onVisibleItems,
+                                onRetry = { photosViewModel?.retry() }, density = state.settings!!.gridDensity,
+                                densityEnabled = !state.saving, onDensityChange = viewModel::setGridDensity,
+                                densityWriteFailed = state.problem == OnboardingProblem.WRITE_SETTINGS && !state.sortWriteFailed,
+                                sortWriteFailed = state.problem == OnboardingProblem.WRITE_SETTINGS && state.sortWriteFailed,
+                                canReadMedia = state.access.canReadMedia,
+                                onGrantAccess = {
+                                    if (state.problem == OnboardingProblem.ACCESS_DENIED) viewModel.open(AccessTarget.APP_DETAILS)
+                                    else onGrant(OnboardingStep.MEDIA)
+                                }, indexing = state.index is pl.nightbosman.klisza.core.model.InitialIndexState.Scanning,
+                                accessActionFailed = state.problem == OnboardingProblem.OPEN_SETTINGS,
+                                sparseBadges = state.settings!!.sparseBadges, selected = destination.selected,
+                                onSelection = navigation::select, onGridPlaced = { gridPlaced = true }, viewerAnchor = viewerAnchor,
+                                onOpen = if (viewer != null) null else { item, preview ->
+                                    viewerOpening = ViewerOpening(item.mediaId, preview, viewerAnchor.tile(item.mediaId))
+                                    navigation.openViewer(item.mediaId, state.settings!!.viewerChrome)
+                                }) },
+                            albums = { AlbumsTab { navigation.open(GalleryScreen.SETTINGS) } },
+                            indexProgress = { if (state.access.canReadMedia) PhotosIndexProgress(state.index) },
+                            selection = selectionSummary, onClearSelection = { navigation.select(emptySet()) },
+                            sort = photosState.sort, onSort = if (state.saving) null else viewModel::setSort)
+                    }
                 }
+                if (viewer != null) Viewer(photosState.items, viewer, viewerOpening, viewerAnchor::tile,
+                    { navigation.back() }, navigation::viewMedia, navigation::toggleViewerChrome,
+                    observeMetadata = photosViewModel?.let { it::viewerMetadata })
             }
         }
     }

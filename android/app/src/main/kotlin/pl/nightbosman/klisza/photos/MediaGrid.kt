@@ -36,7 +36,7 @@ import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringRes
 import pl.nightbosman.klisza.core.model.*
 
 @Composable
-fun PhotosTab(state: PhotosState = PhotosState(loading = false), active: Boolean = true,
+internal fun PhotosTab(state: PhotosState = PhotosState(loading = false), active: Boolean = true,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap? = { null },
     onVisibleItems: (List<String>) -> Unit = {}, onRetry: () -> Unit = {}, density: GridDensity = GridDensity.COLS_4,
     densityEnabled: Boolean = true, onDensityChange: ((GridDensity) -> Unit)? = null, densityWriteFailed: Boolean = false,
@@ -44,7 +44,7 @@ fun PhotosTab(state: PhotosState = PhotosState(loading = false), active: Boolean
     indexing: Boolean = false, accessActionFailed: Boolean = false, sparseBadges: Boolean = false,
     selected: Set<String> = emptySet(), onSelection: ((Set<String>) -> Unit)? = null,
     sortWriteFailed: Boolean = false, onGridPlaced: () -> Unit = {},
-    onOpen: ((GridMediaItem, Bitmap?) -> Unit)? = null) {
+    onOpen: ((GridMediaItem, Bitmap?) -> Unit)? = null, viewerAnchor: GridViewerAnchor? = null) {
     val calendar = rememberPhotosCalendar(active)
     when {
         !canReadMedia -> PhotosEmptyState(KliszaIcons.Lock, stringResource(
@@ -71,19 +71,21 @@ fun PhotosTab(state: PhotosState = PhotosState(loading = false), active: Boolean
                 densityEnabled = densityEnabled, onDensityChange = onDensityChange,
                 dateHeaders = dateHeaders && state.sort.field == SortField.DATE,
                 today = calendar.first, zone = calendar.second, sparseBadges = sparseBadges,
-                selected = selected, onSelection = onSelection, sort = state.sort, onGridPlaced = onGridPlaced, onOpen = onOpen)
+                selected = selected, onSelection = onSelection, sort = state.sort, onGridPlaced = onGridPlaced,
+                onOpen = onOpen, viewerAnchor = viewerAnchor)
         }
     }
 }
 
 @Composable
-fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
+internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onVisibleItems: (List<String>) -> Unit,
     grid: LazyGridState = rememberLazyGridState(), density: GridDensity = GridDensity.COLS_4,
     densityEnabled: Boolean = true, onDensityChange: ((GridDensity) -> Unit)? = null, dateHeaders: Boolean = false,
     today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault(), sparseBadges: Boolean = false,
     selected: Set<String> = emptySet(), onSelection: ((Set<String>) -> Unit)? = null, sort: MediaSort = MediaSort(),
-    onGridPlaced: () -> Unit = {}, onOpen: ((GridMediaItem, Bitmap?) -> Unit)? = null) {
+    onGridPlaced: () -> Unit = {}, onOpen: ((GridMediaItem, Bitmap?) -> Unit)? = null,
+    viewerAnchor: GridViewerAnchor? = null) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val labels = remember(resources) { TileLabels(resources) }
@@ -171,7 +173,10 @@ fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
         if (running) detectGridPinch({ zoom.setPinching(it) }, { scale, point -> zoom.request(scale, point) })
     }) {
         LazyVerticalGrid(GridCells.Fixed(zoom.density.columns), Modifier.fillMaxSize().testTag("photos_content")
-            .onGloballyPositioned { if (it.size.height > 0 && grid.layoutInfo.visibleItemsInfo.isNotEmpty()) onGridPlaced() }
+            .onGloballyPositioned {
+                viewerAnchor?.update(it, grid)
+                if (it.size.height > 0 && grid.layoutInfo.visibleItemsInfo.isNotEmpty()) onGridPlaced()
+            }
             .semantics { stateDescription = densityDescription }
             .graphicsLayer {
                 zoom.transition?.let { change ->

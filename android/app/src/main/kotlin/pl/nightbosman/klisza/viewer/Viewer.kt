@@ -2,12 +2,14 @@ package pl.nightbosman.klisza.viewer
 
 import android.graphics.Bitmap
 import android.util.Size
-import androidx.compose.foundation.Image
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -15,10 +17,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -34,6 +39,7 @@ import pl.nightbosman.klisza.core.data.ViewerMetadata
 import pl.nightbosman.klisza.core.designsystem.KliszaIconSizes
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
 import pl.nightbosman.klisza.core.designsystem.KliszaSpecialColors
+import pl.nightbosman.klisza.core.designsystem.LocalKliszaAnimationsEnabled
 import pl.nightbosman.klisza.core.designsystem.icons.EyeOff
 import pl.nightbosman.klisza.core.designsystem.icons.KliszaIcons
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
@@ -43,15 +49,39 @@ import pl.nightbosman.klisza.core.model.GridMediaItem
 import pl.nightbosman.klisza.core.model.ViewerChrome
 import pl.nightbosman.klisza.navigation.ViewerState
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, openingPreview: Pair<String, Bitmap?>?,
-    onPage: (String) -> Unit, onToggleChrome: () -> Unit, observeMetadata: ((String) -> Flow<ViewerMetadata?>)? = null) {
-    BoxWithConstraints(Modifier.fillMaxSize().background(KliszaSpecialColors.viewerBackground).testTag("viewer")) {
+internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: ViewerOpening?,
+    tile: (String) -> ViewerTile?, onClose: () -> Unit, onPage: (String) -> Unit, onToggleChrome: () -> Unit,
+    observeMetadata: ((String) -> Flow<ViewerMetadata?>)? = null) {
+    val animations = LocalKliszaAnimationsEnabled.current
+    val scheme = MaterialTheme.motionScheme
+    val tileBackground = MaterialTheme.colorScheme.surfaceContainer
+    val motion = remember { ViewerMotion(opening, animations) }
+    val currentClose by rememberUpdatedState(onClose)
+    LaunchedEffect(motion.exit, animations) {
+        motion.animate(animations, scheme)
+        if (motion.exit != null) currentClose()
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { motion.origin = it.positionInRoot() }
+        .drawBehind {
+            motion.activeTile?.visible?.translate(-motion.origin)?.let {
+                drawRect(tileBackground, it.topLeft, it.size)
+            }
+            drawRect(KliszaSpecialColors.viewerBackground, alpha = motion.opacity)
+        }.testTag("viewer")) {
         if (items.isNotEmpty()) {
             val currentItems by rememberUpdatedState(items)
             val pager = remember {
                 PagerState(currentPage = items.indexOfFirst { it.mediaId == state.mediaId }.coerceAtLeast(0),
                     pageCount = { currentItems.size })
+            }
+            BackHandler {
+                if (!animations) onClose()
+                else if (motion.exit == null) {
+                    val mediaId = items.getOrNull(pager.settledPage)?.mediaId.takeUnless { pager.isScrollInProgress }
+                    motion.exit = ViewerExit(mediaId, mediaId?.let(tile))
+                }
             }
             val onPageChanged by rememberUpdatedState(onPage)
             LaunchedEffect(pager) {
@@ -61,26 +91,30 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, openingPrevi
             val size = Size(constraints.maxWidth.coerceAtLeast(1), constraints.maxHeight.coerceAtLeast(1))
             val visible = state.chrome == ViewerChrome.VISIBLE
             val toggleLabel = stringResource(if (visible) R.string.viewer_hide_chrome else R.string.viewer_show_chrome)
-            HorizontalPager(pager, Modifier.fillMaxSize(), key = { items[it].mediaId }, beyondViewportPageCount = 1) {
+            HorizontalPager(pager, Modifier.fillMaxSize(), key = { items[it].mediaId }, beyondViewportPageCount = 1,
+                userScrollEnabled = motion.interactive) {
                 val item = items[it]
-                ViewerPage(item, size, openingPreview?.takeIf { preview -> preview.first == item.mediaId }?.second,
+                ViewerPage(item, size, opening?.takeIf { it.mediaId == item.mediaId }?.bitmap, motion,
                     toggleLabel, onToggleChrome)
             }
             if (visible) {
                 val item = items.getOrNull(pager.currentPage)
+                val chrome = Modifier.graphicsLayer { alpha = motion.opacity }
                 if (item != null) key(item.mediaId) {
                     val metadata by remember(observeMetadata) { observeMetadata?.invoke(item.mediaId) ?: flowOf(null) }
                         .collectAsStateWithLifecycle(initialValue = null)
-                    ViewerHeader(item, metadata, Modifier.align(Alignment.TopCenter))
+                    ViewerHeader(item, metadata, Modifier.align(Alignment.TopCenter).then(chrome))
                 }
-                ViewerBottomBar(toggleLabel, onToggleChrome, Modifier.align(Alignment.BottomCenter))
+                ViewerBottomBar(toggleLabel, onToggleChrome, Modifier.align(Alignment.BottomCenter).then(chrome),
+                    enabled = motion.interactive)
             }
-        }
+        } else BackHandler(onBack = onClose)
     }
 }
 
 @Composable
-private fun ViewerPage(item: GridMediaItem, size: Size, openingPreview: Bitmap?, toggleLabel: String, onToggle: () -> Unit) {
+private fun ViewerPage(item: GridMediaItem, size: Size, openingPreview: Bitmap?, motion: ViewerMotion,
+    toggleLabel: String, onToggle: () -> Unit) {
     val context = LocalContext.current
     val uri = remember(item.volumeName, item.mediaStoreId, item.path, item.mediaType) {
         BenchmarkMediaSetup.thumbnailUri(context, item)
@@ -95,13 +129,19 @@ private fun ViewerPage(item: GridMediaItem, size: Size, openingPreview: Bitmap?,
     }
     Box(Modifier.fillMaxSize().testTag("viewer_page_${item.mediaId}")
         .semantics { contentDescription = item.displayName }
-        .clickable(interactionSource = null, indication = null, onClickLabel = toggleLabel, onClick = onToggle),
+        .clickable(interactionSource = null, indication = null, enabled = motion.interactive,
+            onClickLabel = toggleLabel, onClick = onToggle),
         contentAlignment = Alignment.Center) {
-        if (image != null) {
-            Image(remember(image) { image.asImageBitmap() }, null, Modifier.fillMaxSize(),
-                contentScale = ContentScale.Fit)
+        if (image != null || openingPreview != null) {
+            val bitmap = remember(image) { image?.asImageBitmap() }
+            val preview = remember(openingPreview) { openingPreview?.asImageBitmap() }
+            Canvas(Modifier.fillMaxSize()) {
+                val displayed = if (motion.showsPreview(item.mediaId)) preview ?: bitmap else bitmap
+                displayed?.let { motion.drawImage(this, item.mediaId, it) }
+            }
         } else if (failed) {
-            Text(stringResource(R.string.viewer_media_unavailable), Modifier.padding(KliszaSpacing.screen),
+            Text(stringResource(R.string.viewer_media_unavailable),
+                Modifier.graphicsLayer { alpha = motion.opacity }.padding(KliszaSpacing.screen),
                 color = KliszaSpecialColors.viewerSecondary,
                 textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
         }
@@ -109,7 +149,7 @@ private fun ViewerPage(item: GridMediaItem, size: Size, openingPreview: Bitmap?,
 }
 
 @Composable
-private fun ViewerBottomBar(label: String, onHide: () -> Unit, modifier: Modifier = Modifier) {
+private fun ViewerBottomBar(label: String, onHide: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     Box(modifier.fillMaxWidth()) {
         val scrim = KliszaSpecialColors.viewerScrimBottom
         Spacer(Modifier.fillMaxWidth().height(KliszaSpacing.viewerScrimBottom).background(
@@ -118,7 +158,7 @@ private fun ViewerBottomBar(label: String, onHide: () -> Unit, modifier: Modifie
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
             .padding(horizontal = KliszaSpacing.screen).testTag("viewer_bottom_bar"),
             horizontalArrangement = Arrangement.End) {
-            IconButton(onHide, modifier = Modifier.size(KliszaSpacing.touchTarget)) {
+            IconButton(onHide, enabled = enabled, modifier = Modifier.size(KliszaSpacing.touchTarget)) {
                 Icon(KliszaIcons.EyeOff, label, Modifier.size(KliszaIconSizes.action), tint = KliszaSpecialColors.viewerContent)
             }
         }

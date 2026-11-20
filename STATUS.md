@@ -20,8 +20,8 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - D1 2/3: przejście współdzielonego elementu z kafelka i zamykanie Przeglądarki przeciągnięciem w dół.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- D1 1/3 zakończona. Kafelek przekazuje ID i obraz z RAM. Przeglądarka korzysta z tej samej kolejności siatki oraz zapisuje ID ustalonej strony i bieżący stan interfejsu (D-263–265).
-- W D1 2/3 dołącz geometrię przejścia otwierającego i powrotnego. Zachowaj rozdzielenie tapnięcia od przytrzymania i przewijania oraz działanie przy wyłączonych animacjach.
+- D1 2/3: Przeglądarka otwiera się od miniatury i wraca akcją Wstecz. Siatka zachowuje pozycję; widać ją podczas przejścia. Powrót bez widocznego kafelka wygasza podgląd (D-266).
+- Pozostał gest w dół z cofnięciem zbyt krótkiego przeciągnięcia, końcowa regresja i odbiór na POCO.
 
 ## Zadania właściciela (najwyżej 5)
 - Odbiór D1 1/3 na przygotowanym APK release: sprawdź powrót do siatki, czarne tło i czytelność nagłówka przy 200% tekstu. Otwórz zrzut z rozpoznaną aplikacją i element bez znanej godziny. W trybie immersyjnym sprawdź chwilowe odsłonięcie pasków od krawędzi. Szczegóły: lista D w docs/plans/LOOP-1.md.

@@ -36,6 +36,7 @@ import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringRes
 import kotlin.math.roundToInt
 import pl.nightbosman.klisza.core.model.*
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettings: () -> Unit,
     onCiemnia: () -> Unit, photos: @Composable () -> Unit, albums: @Composable () -> Unit,
@@ -65,8 +66,10 @@ fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettings: () ->
     LaunchedEffect(pager) {
         snapshotFlow { pager.settledPage }.drop(1).collect { onTab(GalleryTab.entries[it]) }
     }
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(
-        WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).navigationBarsPadding()) {
+    val topInsets = WindowInsets.safeDrawing.union(WindowInsets.systemBarsIgnoringVisibility)
+        .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+    Column(Modifier.fillMaxSize().windowInsetsPadding(topInsets)
+        .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)) {
         val barModifier = Modifier.testTag("gallery_bar").clipToBounds()
             .layout { measurable, constraints ->
                 val placeable = measurable.measure(constraints)

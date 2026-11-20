@@ -1671,3 +1671,7 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 ### D-265 · Tapnięcie i przytrzymanie kafelka (etap D1 · część 1/3)
 - **Decyzja:** Kafelek otwiera element po zwolnieniu krótkiego tapnięcia. Początek dotyku pozostaje dostępny dla mechanizmu zaznaczania siatki i przewijania. Czytnik ekranu wywołuje tę samą akcję przez semantykę kafelka.
 - **Dlaczego:** Test na POCO wykazał, że standardowa obsługa kliknięcia kafelka blokowała istniejące przytrzymanie, które zaczyna zaznaczanie zakresu.
+
+### D-266 · Kafelek i zachowanie miejsca powrotu (etap D1 · część 2/3)
+- **Decyzja:** Siatka pozostaje pod Przeglądarką w tym samym miejscu, z wstrzymanym ładowaniem i poza drzewem dostępności. Geometria pochodzi z widocznego kafelka o danym ID. Animacja otwarcia korzysta z obrazu dostępnego w RAM; przy jego braku podgląd otwiera się od razu. Powrót bez widocznego kafelka wygasza podgląd i zachowuje pozycję siatki.
+- **Dlaczego:** Po przejściu do sąsiada jego kafelek może leżeć poza ekranem. Przewinięcie do niego zmieniłoby zapamiętane miejsce w siatce. Zachowanie źródłowego przycięcia pozwala także otworzyć kafelek częściowo widoczny przy brzegu.
