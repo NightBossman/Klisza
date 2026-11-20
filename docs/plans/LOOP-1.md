@@ -383,6 +383,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
     2. przejście współdzielonego elementu z kafelka i zamykanie przeciągnięciem w dół.
     3. zoom z sub-samplingiem, animowane GIF i WebP, zdjęcia ruchome.
   Wynik (2026-11-20): Ukończono część 1/3 (D-263–265). Przeglądarka otwiera element z miniatury, przesuwa w kolejności siatki, wstępnie ładuje sąsiadów, pokazuje datę i źródło oraz zapamiętuje wybór stanu startowego. Dolny pasek ma akcję ukrycia interfejsu. Przeszło 97 testów JVM, 175 testów na POCO i 13 testów zakresu po naprawieniu przytrzymania. Buildy Androida, lint, granice modułów, repo-guard i Lucide przeszły, a podpisany release jest gotowy do odbioru.
+  Wynik (2026-11-20): W części 2/3 Przeglądarka otwiera się od miniatury i wraca do kafelka bieżącej strony (D-266). Krótki gest w dół wraca na środek, a długi zamyka podgląd także przy skali animacji 0 (D-267). Przeszło 97 testów JVM, 177 na POCO i wszystkie kontrole Androida oraz repozytorium, a podpisany APK release jest gotowy do odbioru.
 - **D2 · Wideo** (KL-WIDEO-1 do KL-WIDEO-4, D-042).
   - **Części** (jedna sesja na część):
     1. odtwarzacz: przycisk odtwarzania, ikonka dźwięku w trzech stanach, zapętlanie, prędkość, pamięć pozycji.
@@ -397,7 +398,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 **Lista kontrolna właściciela (D):**
 - [ ] Przeglądarka zachowuje kolejność sortowania siatki w obu kierunkach, a Wstecz przywraca miejsce w siatce. Tapnięcie ukrywa i przywraca interfejs. W trybie immersyjnym przeciągnięcie od krawędzi chwilowo pokazuje paski systemowe. „Stan startowy przeglądarki” obowiązuje przy ponownym otwarciu (KL-PRZEGLADARKA-1 i -2).
 - [ ] Tło Przeglądarki jest czarne w motywie jasnym i ciemnym. Data bez znanej godziny, etykieta aplikacji i akcja dolnego paska są czytelne przy 200% tekstu i w czytniku ekranu (KL-PRZEGLADARKA-3, -7, DS-EKRANY-6, DS-DOSTEP-1 do -4).
-- [ ] Otwarcie zdjęcia jest płynną animacją z kafelka, a przeciągnięcie w dół zamyka.
+- [ ] Zdjęcie rośnie z miniatury kafelka. Podczas przeciągania w dół podąża za palcem, maleje i blednie. Krótki gest wraca na środek, długi wraca do kafelka bieżącego zdjęcia. Sprawdź także powrót po przesunięciu w bok, zamknięcie przy skali animacji 0 i zachowanie pozycji siatki przy kafelku poza ekranem (KL-PRZEGLADARKA-1 i -6, DS-RUCH-1 do -3).
 - [ ] Zoom dużego zdjęcia działa bez przycięć.
 - [ ] Pasek klatek pokazuje film bez odtwarzania.
 - [ ] Ikonka dźwięku ma trzy stany, w tym „brak ścieżki” na nagraniu ekranu bez dźwięku.
