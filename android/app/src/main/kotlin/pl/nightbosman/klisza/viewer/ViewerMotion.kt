@@ -2,9 +2,11 @@ package pl.nightbosman.klisza.viewer
 
 import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
@@ -15,6 +17,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.max
@@ -32,12 +36,31 @@ internal class ViewerMotion(val opening: ViewerOpening?, animations: Boolean) {
     private val effects = Animatable(spatial.value)
     var exit by mutableStateOf<ViewerExit?>(null)
     var origin by mutableStateOf(Offset.Zero)
+    private var dragFraction by mutableFloatStateOf(0f)
+    private var dragReturn: Job? = null
 
     val interactive: Boolean get() = !entering && exit == null
-    val opacity: Float get() = effects.value.coerceIn(0f, 1f)
+    private val visibility: Float get() = effects.value.coerceIn(0f, 1f)
+    private val dragProgress: Float get() = (dragFraction / .45f).coerceIn(0f, 1f)
+    val opacity: Float get() = visibility * (1f - .75f * dragProgress)
     val activeTile: ViewerTile?
         get() = if (exit != null) exit?.tile else opening?.tile?.takeIf { entering }
     fun showsPreview(mediaId: String) = entering && opening?.mediaId == mediaId
+
+    fun dragTo(fraction: Float) {
+        dragReturn?.cancel()
+        dragFraction = fraction
+    }
+
+    fun restoreDrag(scope: CoroutineScope, animations: Boolean, scheme: MotionScheme) {
+        if (exit != null) return
+        if (!animations) dragTo(0f)
+        else dragReturn = scope.launch {
+            animate(dragFraction, 0f, animationSpec = scheme.defaultSpatialSpec()) { value, _ ->
+                dragFraction = value.coerceAtLeast(0f)
+            }
+        }
+    }
 
     suspend fun animate(animations: Boolean, scheme: MotionScheme) {
         val target = if (exit == null) 1f else 0f
@@ -52,16 +75,21 @@ internal class ViewerMotion(val opening: ViewerOpening?, animations: Boolean) {
     }
 
     fun drawImage(scope: DrawScope, mediaId: String, image: ImageBitmap) = with(scope) {
-        val fitted = fittedViewerImage(Rect(Offset.Zero, size), image.width, image.height)
+        val scale = 1f - .32f * dragProgress
+        val imageAlpha = 1f - .36f * dragProgress
+        val center = Offset(size.width / 2f, size.height * (.5f + dragFraction))
+        val halfSize = Offset(size.width, size.height) * (scale / 2f)
+        val fitted = fittedViewerImage(Rect(center - halfSize, center + halfSize), image.width, image.height)
         val media = if (exit == null || entering) opening?.mediaId else exit?.mediaId
         val tile = activeTile?.takeIf { mediaId == media }
         if (tile != null) {
             val progress = spatial.value.coerceIn(0f, 1f)
             val frame = lerp(tile.frame.translate(-origin), fitted, progress)
             val clip = lerp(tile.visible.translate(-origin), fitted, progress)
-            clipRect(clip.left, clip.top, clip.right, clip.bottom) { drawCropped(image, frame) }
+            val alpha = 1f - (1f - imageAlpha) * progress
+            clipRect(clip.left, clip.top, clip.right, clip.bottom) { drawCropped(image, frame, alpha) }
         } else {
-            drawCropped(image, fitted, if (exit != null) opacity else 1f)
+            drawCropped(image, fitted, imageAlpha * if (exit != null) visibility else 1f)
         }
     }
 }

@@ -55,7 +55,7 @@ class NavigationScreenTest {
         Unit
     }
 
-    private fun renderApp(items: List<MediaItemEntity> = emptyList(), onSystemBack: () -> Unit = {}) {
+    private fun renderApp(items: List<MediaItemEntity> = emptyList(), animations: Boolean = true, onSystemBack: () -> Unit = {}) {
         val preferences = File(compose.activity.cacheDir, "navigation-${UUID.randomUUID()}.preferences_pb")
         file = preferences
         val repository = SettingsRepository(PreferenceDataStoreFactory.create(scope = CoroutineScope(job + Dispatchers.IO)) { preferences })
@@ -80,7 +80,13 @@ class NavigationScreenTest {
                 override fun handleOnBackPressed() = onSystemBack()
             })
             val photos = dao?.let { PhotosViewModel(it, repository.settings).also { model -> models.put("photos", model) } }
-            compose.activity.setContent { KliszaTheme { KliszaApp(onboarding, {}, navigation = navigation, photosViewModel = photos) } }
+            compose.activity.setContent {
+                KliszaTheme {
+                    CompositionLocalProvider(LocalKliszaAnimationsEnabled provides animations) {
+                        KliszaApp(onboarding, {}, navigation = navigation, photosViewModel = photos)
+                    }
+                }
+            }
         }
         compose.waitUntil(10_000) { !onboarding.state.value.visible }
         compose.onNodeWithTag("tab_PHOTOS").assertIsSelected()
@@ -110,6 +116,43 @@ class NavigationScreenTest {
         compose.onNodeWithTag("tile_first").performTouchInput { longClick() }
         compose.waitUntil(5_000) { navigation.state.value.selected == setOf("first") }
         compose.onNodeWithTag("viewer").assertDoesNotExist()
+    }
+
+    @Test fun shortDownwardDragReturnsAndLongDragClosesTheSettledPage() {
+        renderApp(viewerItems())
+        val tile = compose.onNodeWithTag("tile_second")
+        val before = tile.fetchSemanticsNode().boundsInRoot
+        compose.onNodeWithTag("tile_first").performClick()
+        tile.assertDoesNotExist()
+        val first = compose.onNodeWithTag("viewer_page_first")
+        first.performTouchInput { swipe(center, center.copy(y = centerY + height * .08f)) }
+        first.assertIsDisplayed()
+        compose.onNodeWithTag("viewer_bottom_bar").assertIsDisplayed()
+        first.performTouchInput { swipe(center, center.copy(y = centerY - height * .35f)) }
+        first.assertIsDisplayed()
+        first.performTouchInput { swipeLeft() }
+        compose.waitUntil(5_000) { navigation.state.value.viewer?.mediaId == "second" }
+        compose.onNodeWithTag("viewer_page_second").performTouchInput {
+            swipe(center, center.copy(y = centerY + height * .35f))
+        }
+        compose.onNodeWithTag("viewer").assertDoesNotExist()
+        tile.assertIsDisplayed()
+        assertEquals(before, tile.fetchSemanticsNode().boundsInRoot)
+    }
+
+    @Test fun downwardDragDismissesWithSystemAnimationsDisabled() {
+        renderApp(viewerItems(), animations = false)
+        compose.onNodeWithTag("tile_first").performClick()
+        compose.onNodeWithTag("viewer_page_first").performTouchInput {
+            swipe(center, center.copy(y = centerY + height * .35f))
+        }
+        compose.onNodeWithTag("viewer").assertDoesNotExist()
+        compose.onNodeWithTag("tile_first").assertIsDisplayed()
+    }
+
+    private fun viewerItems() = listOf("first", "second").mapIndexed { index, id ->
+        MediaItemEntity(id, "demo", index.toLong() + 1, "Pictures/Demo/$id.jpg", "$id.jpg",
+            MediaType.IMAGE, "image/jpeg", null, 42, modifiedAtMs = 0)
     }
 
     private fun renderShell(scale: Float = 1f, theme: ThemeMode = ThemeMode.LIGHT, animations: Boolean = true,

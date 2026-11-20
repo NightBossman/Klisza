@@ -58,6 +58,7 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
     val scheme = MaterialTheme.motionScheme
     val tileBackground = MaterialTheme.colorScheme.surfaceContainer
     val motion = remember { ViewerMotion(opening, animations) }
+    val scope = rememberCoroutineScope()
     val currentClose by rememberUpdatedState(onClose)
     LaunchedEffect(motion.exit, animations) {
         motion.animate(animations, scheme)
@@ -76,13 +77,16 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                 PagerState(currentPage = items.indexOfFirst { it.mediaId == state.mediaId }.coerceAtLeast(0),
                     pageCount = { currentItems.size })
             }
-            BackHandler {
+            fun close() {
                 if (!animations) onClose()
                 else if (motion.exit == null) {
-                    val mediaId = items.getOrNull(pager.settledPage)?.mediaId.takeUnless { pager.isScrollInProgress }
-                    motion.exit = ViewerExit(mediaId, mediaId?.let(tile))
+                    val mediaId = pager.layoutInfo.visiblePagesInfo.firstOrNull { it.index == pager.settledPage }
+                        ?.key as? String
+                    val target = mediaId?.takeUnless { pager.isScrollInProgress }?.let(tile)
+                    motion.exit = ViewerExit(mediaId, target)
                 }
             }
+            BackHandler { close() }
             val onPageChanged by rememberUpdatedState(onPage)
             LaunchedEffect(pager) {
                 snapshotFlow { pager.layoutInfo.visiblePagesInfo.firstOrNull { it.index == pager.settledPage }?.key as? String }
@@ -91,7 +95,10 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
             val size = Size(constraints.maxWidth.coerceAtLeast(1), constraints.maxHeight.coerceAtLeast(1))
             val visible = state.chrome == ViewerChrome.VISIBLE
             val toggleLabel = stringResource(if (visible) R.string.viewer_hide_chrome else R.string.viewer_show_chrome)
-            HorizontalPager(pager, Modifier.fillMaxSize(), key = { items[it].mediaId }, beyondViewportPageCount = 1,
+            val dismissGesture = Modifier.viewerDismissGesture(motion.interactive, motion::dragTo) { dismiss ->
+                if (dismiss) close() else motion.restoreDrag(scope, animations, scheme)
+            }
+            HorizontalPager(pager, Modifier.fillMaxSize().then(dismissGesture), key = { items[it].mediaId }, beyondViewportPageCount = 1,
                 userScrollEnabled = motion.interactive) {
                 val item = items[it]
                 ViewerPage(item, size, opening?.takeIf { it.mediaId == item.mediaId }?.bitmap, motion,

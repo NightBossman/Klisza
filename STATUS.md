@@ -21,7 +21,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
 - D1 2/3: Przeglądarka otwiera się od miniatury i wraca akcją Wstecz. Siatka zachowuje pozycję; widać ją podczas przejścia. Powrót bez widocznego kafelka wygasza podgląd (D-266).
-- Pozostał gest w dół z cofnięciem zbyt krótkiego przeciągnięcia, końcowa regresja i odbiór na POCO.
+- Działa też gest w dół ze zmniejszaniem i wygaszaniem zdjęcia oraz cofnięciem krótkiego ruchu (D-267). Pozostała końcowa regresja i odbiór na POCO.
 
 ## Zadania właściciela (najwyżej 5)
 - Odbiór D1 1/3 na przygotowanym APK release: sprawdź powrót do siatki, czarne tło i czytelność nagłówka przy 200% tekstu. Otwórz zrzut z rozpoznaną aplikacją i element bez znanej godziny. W trybie immersyjnym sprawdź chwilowe odsłonięcie pasków od krawędzi. Szczegóły: lista D w docs/plans/LOOP-1.md.

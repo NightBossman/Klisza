@@ -1675,3 +1675,7 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 ### D-266 · Kafelek i zachowanie miejsca powrotu (etap D1 · część 2/3)
 - **Decyzja:** Siatka pozostaje pod Przeglądarką w tym samym miejscu, z wstrzymanym ładowaniem i poza drzewem dostępności. Geometria pochodzi z widocznego kafelka o danym ID. Animacja otwarcia korzysta z obrazu dostępnego w RAM; przy jego braku podgląd otwiera się od razu. Powrót bez widocznego kafelka wygasza podgląd i zachowuje pozycję siatki.
 - **Dlaczego:** Po przejściu do sąsiada jego kafelek może leżeć poza ekranem. Przewinięcie do niego zmieniłoby zapamiętane miejsce w siatce. Zachowanie źródłowego przycięcia pozwala także otworzyć kafelek częściowo widoczny przy brzegu.
+
+### D-267 · Rozpoznanie i próg zamknięcia w dół (etap D1 · część 2/3)
+- **Decyzja:** Gest przejmuje ruch jednego palca, jeśli po przekroczeniu tolerancji dotyku przeważa kierunek w dół. Zwolnienie po drodze co najmniej 20% wysokości Przeglądarki, ograniczonej do 120 dp, zamyka bieżącą stronę. Krótszy lub anulowany gest wraca sprężyną. Skala animacji 0 zachowuje reakcję na dotyk i natychmiast kończy ruch po zwolnieniu.
+- **Dlaczego:** Rozpoznanie kierunku zachowuje poziome przesuwanie stron, a ograniczenie odległości pozwala zamknąć podgląd także na wysokim ekranie. Dodatkowy palec przerywa rozpoznany gest, pozostawiając miejsce na szczypanie z D1 3/3.
