@@ -4,17 +4,17 @@
 
 ## Stan prac
 
-Aktualna wersja: **0.3.3** ([wydanie](https://github.com/NightBossman/Klisza/releases/tag/v0.3.3)). Ukończono Fundament, Protokół i Ciemnię (kategorie A, P i R); następna jest kategoria B, czyli dane Kliszy.
+**Klisza 0.5.0** prowadzi przez pierwszy start i wybór własnych folderów. W zakładce Zdjęcia można przeglądać Wstęgę z nagłówkami dat i uchwytem szybkiego przewijania, zmieniać gęstość siatki gestem szczypania (4, 8 lub 12 kolumn), sortować elementy i zaznaczać je przeciąganiem. Galeria uzupełnia daty, wymiary, formaty i źródła elementów w tle. Podpisany `klisza.apk` wymaga Androida 13 lub nowszego.
 
-Ciemnia jest kompletnym odbiornikiem: instaluje się sama, działa w zasobniku, paruje telefon kodem QR, odbiera pliki przez TLS 1.3 z wznowieniem i deduplikacją, prowadzi dziennik odbiorów, ogłasza się w sieci przez mDNS i pokazuje powiadomienia. Klisza ma na razie pusty ekran Compose i podpisany APK. Galeria powstaje w kategoriach B–H, a wysyłanie do Ciemni w kategorii T. Do tego czasu transfer można sprawdzić narzędziem `mock-phone`.
+**Ciemnia** działa w zasobniku Windows, paruje się kodem QR i odbiera pliki przez TLS 1.3 z wznowieniem i deduplikacją. Ogłasza się w sieci przez mDNS, prowadzi dziennik odbiorów i pokazuje powiadomienia. Wysyłanie z Kliszy jest zaplanowane w kategorii T. Na obecnym etapie transfer można sprawdzić narzędziem [`mock-phone`](tools/mock-phone/README.md).
 
-Aktualny etap, zadania właściciela i przekazanie między sesjami są w [STATUS.md](STATUS.md). Kolejność prac określa [plan pętli 1](docs/plans/LOOP-1.md).
+W wersji roboczej rozwijamy Przeglądarkę. Otwiera element z kafelka, pozwala przesuwać między sąsiadami w kolejności siatki i zamyka się gestem w dół. Najnowsze wydanie obu aplikacji jest na stronie [Wydania](https://github.com/NightBossman/Klisza/releases). Bieżący etap i zadania właściciela są w [STATUS.md](STATUS.md), a zmiany w wydaniach w [CHANGELOG.md](CHANGELOG.md).
 
 ## Instalacja Ciemni
 
 Ciemnia działa na Windows 10 22H2 i Windows 11 (x86_64) i nie wymaga instalowania Visual C++ Redistributable.
 
-1. Pobierz `ciemnia.exe` z [wydania](https://github.com/NightBossman/Klisza/releases/tag/v0.3.3).
+1. Pobierz `ciemnia.exe` z najnowszego wydania na stronie [Wydania](https://github.com/NightBossman/Klisza/releases).
 2. Uruchom plik z dowolnego miejsca, np. z folderu Pobrane. Ciemnia kopiuje się do `%LOCALAPPDATA%\Ciemnia\`, włącza autostart, uruchamia zainstalowaną kopię i wita się powiadomieniem.
 3. Gdy Windows zapyta o zaporę, zezwól Ciemni na dostęp w sieciach prywatnych.
 4. Pliki trafiają domyślnie do `Obrazy\Ciemnia`. Ustawienia, certyfikat, dziennik odbiorów i logi są w `%APPDATA%\Ciemnia\`.
@@ -44,6 +44,7 @@ Szczegóły i dozwolone zależności opisuje [struktura repozytorium](docs/struk
 - [Instrukcje pracy](AGENTS.md)
 - [Słownik](docs/SLOWNIK.md)
 - [Decyzje](docs/DECISIONS.md)
+- [Plan pętli 1](docs/plans/LOOP-1.md)
 - [Specyfikacja Kliszy](docs/SPEC-KLISZA.md)
 - [Specyfikacja Ciemni](docs/SPEC-CIEMNIA.md)
 - [Protokół Klisza ↔ Ciemnia](docs/PROTOCOL.md)

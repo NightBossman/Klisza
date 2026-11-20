@@ -1679,3 +1679,11 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 ### D-267 · Rozpoznanie i próg zamknięcia w dół (etap D1 · część 2/3)
 - **Decyzja:** Gest przejmuje ruch jednego palca, jeśli po przekroczeniu tolerancji dotyku przeważa kierunek w dół. Zwolnienie po drodze co najmniej 20% wysokości Przeglądarki, ograniczonej do 120 dp, zamyka bieżącą stronę. Krótszy lub anulowany gest wraca sprężyną. Skala animacji 0 zachowuje reakcję na dotyk i natychmiast kończy ruch po zwolnieniu.
 - **Dlaczego:** Rozpoznanie kierunku zachowuje poziome przesuwanie stron, a ograniczenie odległości pozwala zamknąć podgląd także na wysokim ekranie. Dodatkowy palec przerywa rozpoznany gest, pozostawiając miejsce na szczypanie z D1 3/3.
+
+### D-268 · Obciążenie komputera właściciela (etap D1 · część 3/3)
+- **Decyzja:** Lokalne buildy, testy i commity uruchamiamy pojedynczo w skrypcie PowerShell z priorytetem poniżej normalnego. Gradle i Cargo mają po jednym zadaniu równoległym, JVM widzi dwa procesory, a kompilator Kotlina pracuje w jednorazowym procesie Gradle. Pomiary wymagające pełnych zasobów uzgadniamy z właścicielem.
+- **Dlaczego:** Właściciel korzysta z komputera równocześnie z agentem. Dotychczasowe polecenia mogły korzystać z domyślnej równoległości narzędzi i zostawiać demony po buildzie.
+
+### D-269 · Aktualność README (etap D1 · część 3/3)
+- **Decyzja:** Przy zamknięciu każdego etapu lub części sprawdzamy `README.md` i aktualizujemy opis funkcji, instalacji oraz wersji, gdy się zmieniły. Odnośniki do pobrania prowadzą do listy wydań, która uwzględnia wydania wstępne. Pełna instrukcja powstaje w W zgodnie z D-016 i D-104.
+- **Dlaczego:** Między wydaniami 0.3.3 i 0.5.0 postęp trafiał do `STATUS.md` i `CHANGELOG.md`, a strona repozytorium nadal opisywała pustą galerię.

@@ -80,6 +80,7 @@ Gdzie szukać, gdy etap wymaga szerszego kontekstu:
    - `repo-guard` bez naruszeń;
    - commit z identyfikatorem etapu;
    - `STATUS.md` zaktualizowany, z wyczyszczoną sekcją „Przekazanie”;
+   - `README.md` sprawdzony przy zamknięciu każdej części lub etapu. Jeśli zmienił się opis dostępnych funkcji, instalacji lub wersji, zaktualizuj go w tym samym commicie. Sprawdzaj też linki do pobrania przy każdym wydaniu;
    - linia `Wynik (data): …` pod etapem w planie pętli;
    - `git push`, jeśli zdalne repo jest dostępne.
 
@@ -122,6 +123,8 @@ Gdzie szukać, gdy etap wymaga szerszego kontekstu:
 ## Środowisko
 
 - Pracujesz na komputerze właściciela z Windows. Szczegóły narzędzi są w `docs/struktura.md`.
+- Z katalogu głównego uruchamiaj lokalne kompilacje i testy przez `pwsh -NoProfile -File tools/run-local.ps1 gradle …` lub `pwsh -NoProfile -File tools/run-local.ps1 cargo …`. Commity uruchamiaj przez ten sam skrypt w trybie `git commit …`, bo hook uruchamia Cargo. Skrypt obniża priorytet procesów, ogranicza równoległość i uruchamia Gradle i Kotlin w jednorazowym procesie.
+- Prowadź tylko jedną kompilację, serię testów lub pomiar naraz. Śledź ją do zakończenia i po przerwaniu sprawdź, czy uruchomione przez ciebie procesy się zamknęły. Pomiary wymagające pełnych zasobów komputera uzgodnij z właścicielem.
 - Telefon referencyjny (POCO X3 Pro, Android 13, MIUI 14) jest podłączony przez USB. Instalujesz, testujesz i uruchamiasz benchmarki sam, przez `adb`.
 - Każda instalacja APK na MIUI wymaga ręcznego potwierdzenia właściciela w krótkim czasie. Najpierw przygotuj build i uzgodnij moment oraz liczbę monitów; dopiero po odpowiedzi uruchom instalację. Nie ponawiaj jej automatycznie po odrzuceniu lub upływie czasu. Testy uruchamiaj na istniejących pakietach, gdy build się nie zmienił. Sprawdź także ukryte reinstalacje narzędzi (Gradle, reset kompilacji Macrobenchmark na Androidzie 13). Kod INSTALL_FAILED_USER_RESTRICTED sam nie dowodzi błędnej konfiguracji MIUI (D-258).
 - Jeśli MIUI blokuje instalację albo symulowanie dotyku, właściciel musi włączyć „Instaluj przez USB” i „Debugowanie USB (ustawienia zabezpieczeń)” (D-022). Wpisz to do „Zadań właściciela” i kontynuuj pracę, której te opcje nie dotyczą.
