@@ -144,6 +144,7 @@ class OnboardingViewModel(
     fun setGridDensity(density: GridDensity) = writeSettings({ it.copy(gridDensity = density) })
     fun setSparseBadges(enabled: Boolean) = writeSettings({ it.copy(sparseBadges = enabled) })
     fun setViewerChrome(chrome: ViewerChrome) = writeSettings({ it.copy(viewerChrome = chrome) })
+    fun setVideoMuted(muted: Boolean) = writeSettings({ it.copy(videoMuted = muted) })
     fun setSort(sort: MediaSort) = writeSettings({ it.copy(sortField = sort.field, sortDirection = sort.direction) }, sortChange = true)
 
     fun open(target: AccessTarget) {

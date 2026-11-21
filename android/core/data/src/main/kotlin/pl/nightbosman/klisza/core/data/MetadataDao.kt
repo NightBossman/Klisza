@@ -34,6 +34,19 @@ abstract class MetadataDao {
     @Upsert abstract suspend fun putSourceApp(sourceApp: SourceAppEntity)
     @Upsert abstract suspend fun putEvent(event: EventLogEntity)
 
+    @Query("""
+        INSERT OR REPLACE INTO video_positions (mediaId, generationModified, modifiedAtMs, sizeBytes, positionMs)
+        SELECT mediaId, generationModified, modifiedAtMs, sizeBytes, :positionMs FROM media_items
+        WHERE mediaId = :mediaId AND generationModified = :generation AND modifiedAtMs = :modifiedAtMs
+          AND sizeBytes = :sizeBytes AND mediaType = 'VIDEO' AND isMissing = 0
+    """)
+    abstract suspend fun saveVideoPosition(mediaId: String, generation: Long, modifiedAtMs: Long, sizeBytes: Long,
+        positionMs: Long)
+
+    @Query("""SELECT positionMs FROM video_positions WHERE mediaId = :mediaId AND generationModified = :generation
+        AND modifiedAtMs = :modifiedAtMs AND sizeBytes = :sizeBytes""")
+    abstract suspend fun videoPosition(mediaId: String, generation: Long, modifiedAtMs: Long, sizeBytes: Long): Long?
+
     @Query("SELECT * FROM favorites WHERE mediaId = :mediaId") abstract suspend fun favorite(mediaId: String): FavoriteEntity?
     @Query("SELECT * FROM hide_rules ORDER BY ruleId") abstract suspend fun hideRules(): List<HideRuleEntity>
     @Query("SELECT * FROM trash WHERE mediaId = :mediaId") abstract suspend fun trash(mediaId: String): TrashEntity?

@@ -32,6 +32,7 @@ data class AppSettings(
     val miuiAutostartConfirmed: Boolean = false,
     val miuiBatteryConfirmed: Boolean = false,
     val miuiPopupsConfirmed: Boolean = false,
+    val videoMuted: Boolean = false,
 ) {
     init {
         require(albumColumns in 2..3)

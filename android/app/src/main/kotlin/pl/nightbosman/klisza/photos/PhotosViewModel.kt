@@ -1,12 +1,18 @@
 package pl.nightbosman.klisza.photos
 
+import android.database.sqlite.SQLiteException
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import pl.nightbosman.klisza.INDEX_UPDATE_PERIOD_MS
 import pl.nightbosman.klisza.core.data.MediaDao
+import pl.nightbosman.klisza.core.data.MetadataDao
 import pl.nightbosman.klisza.throttleLatest
 import pl.nightbosman.klisza.core.model.*
 
@@ -19,8 +25,10 @@ data class PhotosState(val items: List<GridMediaItem> = emptyList(), val loading
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class PhotosViewModel(private val dao: MediaDao, settings: Flow<AppSettings> = flowOf(AppSettings())) : ViewModel() {
+class PhotosViewModel(private val dao: MediaDao, settings: Flow<AppSettings> = flowOf(AppSettings()),
+    private val metadata: MetadataDao? = null) : ViewModel() {
     private val reload = MutableStateFlow(0)
+    private val videoPositions = Mutex()
     val state: StateFlow<PhotosState> = reload.flatMapLatest {
         combine(dao.observePhotos().throttleLatest(INDEX_UPDATE_PERIOD_MS).distinctUntilChanged(),
             settings.map { MediaSort(it.sortField, it.sortDirection) }.distinctUntilChanged()) { items, sort ->
@@ -31,4 +39,26 @@ class PhotosViewModel(private val dao: MediaDao, settings: Flow<AppSettings> = f
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), PhotosState())
     fun retry() { reload.value++ }
     fun viewerMetadata(mediaId: String) = dao.observeViewerMetadata(mediaId)
+
+    suspend fun videoPosition(item: GridMediaItem): Long = videoPositions.withLock {
+        try {
+            metadata?.videoPosition(item.mediaId, item.generationModified, item.modifiedAtMs, item.sizeBytes) ?: 0L
+        } catch (_: SQLiteException) {
+            Log.w("PhotosViewModel", "Could not read video position")
+            0L
+        }
+    }
+
+    fun saveVideoPosition(item: GridMediaItem, positionMs: Long) {
+        val metadata = metadata ?: return
+        viewModelScope.launch {
+            videoPositions.withLock {
+                try {
+                    metadata.saveVideoPosition(item.mediaId, item.generationModified, item.modifiedAtMs, item.sizeBytes, positionMs)
+                } catch (_: SQLiteException) {
+                    Log.w("PhotosViewModel", "Could not save video position")
+                }
+            }
+        }
+    }
 }

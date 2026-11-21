@@ -44,6 +44,30 @@ class MediaIndexTest {
         thumbHash = byteArrayOf(0, 127, -1), contentHash = "a".repeat(64), perceptualHash = Long.MIN_VALUE,
         generationModified = 17, isPrivate = true, enrichmentVersion = 1)
 
+    @Test fun migrationAndVideoPositionsSurviveReopenAndIgnoreStaleWrites() = runBlocking {
+        migrations.createDatabase(databaseName, 4).close()
+        migrations.runMigrationsAndValidate(databaseName, 5, true, MediaIndex.MIGRATION_4_5).close()
+        val db = open()
+        val video = item().copy(mediaType = MediaType.VIDEO, durationMs = 42_000)
+        db.media().putAlbum(album())
+        db.media().putItems(listOf(video))
+        val id = video.mediaId
+        val modifiedAt = video.modifiedAtMs
+        val size = video.sizeBytes
+        val generation = video.generationModified
+        db.metadata().saveVideoPosition(id, generation, modifiedAt, size, 15_000)
+        db.close()
+        val reopened = open()
+        assertEquals(15_000L, reopened.metadata().videoPosition(id, generation, modifiedAt, size))
+
+        val newGeneration = generation + 1
+        reopened.media().putItems(listOf(video.copy(generationModified = newGeneration)))
+        assertNull(reopened.metadata().videoPosition(id, newGeneration, modifiedAt, size))
+        reopened.metadata().saveVideoPosition(id, newGeneration, modifiedAt, size, 4_000)
+        reopened.metadata().saveVideoPosition(id, generation, modifiedAt, size, 18_000)
+        assertEquals(4_000L, reopened.metadata().videoPosition(id, newGeneration, modifiedAt, size))
+    }
+
     @Test fun migrationFromOnePreservesSettingsAndRequestsOwnerBackfill() = runBlocking {
         migrations.createDatabase(databaseName, 1).apply {
             execSQL("INSERT INTO albums (albumId, volumeName, path, name, folderClass, archiveToCiemnia, newItemsPolicy) VALUES ('old', 'demo', 'Pictures/Demo/', 'Demo', 'OWN', 1, 'AUTO')")

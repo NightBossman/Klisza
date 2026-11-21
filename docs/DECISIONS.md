@@ -1711,3 +1711,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 ### D-274 · Odtwarzacz filmu na ustalonej stronie (etap D2 · część 1/2)
 - **Decyzja:** Używamy Media3 ExoPlayer 1.11.1 z D-020, bez biblioteki interfejsu. Jeden odtwarzacz należy do ustalonej strony filmu, a przy przewijaniu, zamknięciu lub przejściu aplikacji do tła jest zwalniany. Przed pierwszą klatką widać podgląd, a TextureView zachowuje proporcje filmu i pozwala przesuwać obraz z gestem. Odtwarzanie uruchamia przycisk pośrodku, a podczas odtwarzania przycisk Wstrzymaj jest u dołu. Tryb immersyjny chowa przyciski.
 - **Dlaczego:** Podgląd filmu zachowuje zwykłe gesty Przeglądarki i ogranicza się do jednego aktywnego dekodera. Przycisk poza środkiem podczas odtwarzania nie zasłania środka filmu.
+
+### D-275 · Wyciszenie globalne i pozycja wersji filmu (etap D2 · część 1/2)
+- **Decyzja:** Ikonka dźwięku używa listy ścieżek Media3 przed odtworzeniem. Wyciszenie należy do ustawień DataStore. Prędkość wraca do 1× przy ponownym otwarciu filmu. Włączenie dźwięku przy zerowej głośności multimediów pokazuje komunikat w Przeglądarce.
+- **Decyzja:** Pozycja filmu dłuższego niż 30 s trafia do Room przy wstrzymaniu, opuszczeniu strony, przejściu do tła lub zakończeniu. Zapis wiążemy z ID, generacją, czasem modyfikacji i rozmiarem filmu. Po naturalnym końcu film wraca do początku; po powrocie zawsze czeka na Odtwórz.
+- **Dlaczego:** DataStore zachowuje wspólny wybór, a osobna tabela pozycji pozwala wznowić dowolny długi film bez wywoływania odczytu całej siatki. Spóźniony zapis nie może nadpisać pozycji nowszej wersji pliku.

@@ -15,8 +15,8 @@ import pl.nightbosman.klisza.core.model.FileNameParser
     entities = [AlbumEntity::class, MediaItemEntity::class, IndexSyncEntity::class, FavoriteEntity::class,
         HideRuleEntity::class, TrashEntity::class, BatchEntity::class, TransferQueueEntity::class,
         ReceiptEntity::class, MediaOpenEntity::class, CleanerIgnoreEntity::class, WatermarkPresetEntity::class,
-        SourceAppEntity::class, EventLogEntity::class],
-    version = 4,
+        SourceAppEntity::class, EventLogEntity::class, VideoPositionEntity::class],
+    version = 5,
     exportSchema = true,
 )
 abstract class MediaIndex : RoomDatabase() {
@@ -54,8 +54,15 @@ abstract class MediaIndex : RoomDatabase() {
                 }
             }
         }
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""CREATE TABLE video_positions (mediaId TEXT NOT NULL PRIMARY KEY,
+                    generationModified INTEGER NOT NULL, modifiedAtMs INTEGER NOT NULL, sizeBytes INTEGER NOT NULL,
+                    positionMs INTEGER NOT NULL, FOREIGN KEY(mediaId) REFERENCES media_items(mediaId) ON DELETE CASCADE)""")
+            }
+        }
         fun open(context: Context, name: String = "media-index.db"): MediaIndex =
             Room.databaseBuilder(context.applicationContext, MediaIndex::class.java, name)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
     }
 }

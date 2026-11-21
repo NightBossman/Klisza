@@ -72,7 +72,10 @@ import pl.nightbosman.klisza.navigation.ViewerState
 @Composable
 internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: ViewerOpening?,
     tile: (String) -> ViewerTile?, onClose: () -> Unit, onPage: (String) -> Unit, onToggleChrome: () -> Unit,
-    observeMetadata: ((String) -> Flow<ViewerMetadata?>)? = null) {
+    observeMetadata: ((String) -> Flow<ViewerMetadata?>)? = null,
+    videoMuted: Boolean = false, onVideoMuted: ((Boolean) -> Unit)? = null,
+    loadVideoPosition: (suspend (GridMediaItem) -> Long)? = null,
+    saveVideoPosition: ((GridMediaItem, Long) -> Unit)? = null) {
     val animations = LocalKliszaAnimationsEnabled.current
     val scheme = MaterialTheme.motionScheme
     val tileBackground = MaterialTheme.colorScheme.surfaceContainer
@@ -130,7 +133,8 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                 val settled = item.mediaId == settledItem?.mediaId
                 ViewerPage(item, size, opening?.takeIf { it.mediaId == item.mediaId }?.bitmap, motion,
                     zoom.takeIf { settled }, visible, toggleLabel, onToggleChrome,
-                    active = settled && !pager.isScrollInProgress && lifecycle == Lifecycle.State.RESUMED && motion.interactive)
+                    active = settled && !pager.isScrollInProgress && lifecycle == Lifecycle.State.RESUMED && motion.interactive,
+                    videoMuted, onVideoMuted, loadVideoPosition, saveVideoPosition)
             }
             if (visible) {
                 val item = items.getOrNull(pager.currentPage)
@@ -150,13 +154,18 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
 @Composable
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private fun ViewerPage(item: GridMediaItem, size: Size, openingPreview: Bitmap?, motion: ViewerMotion,
-    zoom: ViewerZoom?, chromeVisible: Boolean, toggleLabel: String, onToggle: () -> Unit, active: Boolean) {
+    zoom: ViewerZoom?, chromeVisible: Boolean, toggleLabel: String, onToggle: () -> Unit, active: Boolean,
+    videoMuted: Boolean, onVideoMuted: ((Boolean) -> Unit)?,
+    loadVideoPosition: (suspend (GridMediaItem) -> Long)?, saveVideoPosition: ((GridMediaItem, Long) -> Unit)?) {
     val context = LocalContext.current
     val uri = remember(item.volumeName, item.mediaStoreId, item.path, item.mediaType) {
         BenchmarkMediaSetup.thumbnailUri(context, item)
     }
     val video = if (active && item.mediaType == MediaType.VIDEO) {
-        key(item.generationModified, item.modifiedAtMs, item.sizeBytes) { rememberViewerVideo(uri) }
+        key(uri, item.generationModified, item.modifiedAtMs, item.sizeBytes) {
+            rememberViewerVideo(uri, videoMuted, { loadVideoPosition?.invoke(item) ?: 0L },
+                { position -> saveVideoPosition?.invoke(item, position) })
+        }
     } else null
     val (displayed, failed) = key(uri, item.generationModified, item.modifiedAtMs, item.sizeBytes, size) {
         val result by produceState(openingPreview?.let { ViewerImage(it) } to false) {
@@ -245,13 +254,8 @@ private fun ViewerPage(item: GridMediaItem, size: Size, openingPreview: Bitmap?,
             key(video) {
                 ViewerVideoFrame(video, Modifier.fillMaxSize().viewerPlaybackLayer(null, motion) { video.frameVisible })
             }
-            if (chromeVisible) {
-                val button = if (video.playing) Modifier.align(Alignment.BottomStart)
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
-                    .padding(start = KliszaSpacing.screen, bottom = KliszaSpacing.touchTarget)
-                else Modifier.align(Alignment.Center)
-                ViewerVideoPlayButton(video, button.graphicsLayer { alpha = motion.opacity })
-            }
+            if (chromeVisible) ViewerVideoControls(video, onVideoMuted,
+                Modifier.fillMaxSize().graphicsLayer { alpha = motion.opacity })
         } else if (video?.failed == true) {
             Text(stringResource(R.string.viewer_video_unavailable),
                 Modifier.background(KliszaSpecialColors.viewerScrimBottom).padding(KliszaSpacing.screen),

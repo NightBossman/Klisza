@@ -27,6 +27,7 @@ private object Keys {
     val grid = stringPreferencesKey("grid_density")
     val albumColumns = intPreferencesKey("album_columns")
     val viewer = stringPreferencesKey("viewer_chrome")
+    val videoMuted = booleanPreferencesKey("video_muted")
     val sortField = stringPreferencesKey("sort_field")
     val sortDirection = stringPreferencesKey("sort_direction")
     val albumSort = stringPreferencesKey("album_sort")
@@ -87,6 +88,7 @@ private fun decode(preferences: Preferences): AppSettings = with(preferences) {
         miuiAutostartConfirmed = read(Keys.miuiAutostart) ?: default.miuiAutostartConfirmed,
         miuiBatteryConfirmed = read(Keys.miuiBattery) ?: default.miuiBatteryConfirmed,
         miuiPopupsConfirmed = read(Keys.miuiPopups) ?: default.miuiPopupsConfirmed,
+        videoMuted = read(Keys.videoMuted) ?: default.videoMuted,
     )
 }
 
@@ -95,6 +97,7 @@ private fun encode(settings: AppSettings, preferences: MutablePreferences) = wit
     this[Keys.grid] = settings.gridDensity.name
     this[Keys.albumColumns] = settings.albumColumns
     this[Keys.viewer] = settings.viewerChrome.name
+    this[Keys.videoMuted] = settings.videoMuted
     this[Keys.sortField] = settings.sortField.name
     this[Keys.sortDirection] = settings.sortDirection.name
     this[Keys.albumSort] = settings.albumSort.name

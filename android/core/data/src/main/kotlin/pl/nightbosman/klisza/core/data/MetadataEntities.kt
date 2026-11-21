@@ -52,6 +52,11 @@ data class ReceiptEntity(
     parentColumns = ["mediaId"], childColumns = ["mediaId"], onDelete = ForeignKey.RESTRICT)])
 data class MediaOpenEntity(@PrimaryKey val mediaId: String, val openCount: Long, val lastOpenedAtMs: Long)
 
+@Entity(tableName = "video_positions", foreignKeys = [ForeignKey(entity = MediaItemEntity::class,
+    parentColumns = ["mediaId"], childColumns = ["mediaId"], onDelete = ForeignKey.CASCADE)])
+data class VideoPositionEntity(@PrimaryKey val mediaId: String, val generationModified: Long,
+    val modifiedAtMs: Long, val sizeBytes: Long, val positionMs: Long)
+
 @Entity(tableName = "cleaner_ignores", primaryKeys = ["mediaId", "category"],
     foreignKeys = [ForeignKey(entity = MediaItemEntity::class, parentColumns = ["mediaId"],
         childColumns = ["mediaId"], onDelete = ForeignKey.RESTRICT)])
