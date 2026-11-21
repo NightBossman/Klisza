@@ -20,9 +20,9 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - D1 3/3: powiększanie z sub-samplingiem, animowane GIF i WebP oraz odtwarzanie zdjęć ruchomych.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- D1 2/3 zakończona. Siatka zachowuje pozycję pod Przeglądarką, a przejście korzysta z geometrii kafelka i obrazu z RAM (D-266).
-- W D1 3/3 rozwijaj dekodowanie i gesty w Przeglądarce. Zachowaj rozróżnienie ruchu w dół od przewijania na boki i szczypania (D-267).
-- Lokalne buildy, testy i commity uruchamiaj przez `tools/run-local.ps1`. Przy zamknięciu części sprawdź opis funkcji w `README.md` (D-268/D-269).
+- D1 3/3: powiększenie, przesuwanie i podpróbkowanie widocznego fragmentu gotowe w kodzie (D-270).
+- Zostały animowane GIF/WebP, wideo zdjęcia ruchomego i sprawdzenie całej części. Instalacje POCO wymagają wcześniejszego uzgodnienia (D-258).
+- Lokalne buildy, testy i commity przez `tools/run-local.ps1`. Przy zamknięciu sprawdź `README.md` (D-268/D-269).
 
 ## Zadania właściciela (najwyżej 5)
 - Odbiór D1 1/3 i 2/3 na przygotowanym APK release: porównaj otwarcie z kafelka oraz krótki i długi gest w dół. Sprawdź powrót po przesunięciu w bok i zamknięcie przy skali animacji 0. Obejrzyj czarne tło i nagłówek przy tekście 200%, zrzut z rozpoznaną aplikacją oraz element bez znanej godziny. W trybie immersyjnym sprawdź chwilowe odsłonięcie pasków od krawędzi. Szczegóły: lista D w docs/plans/LOOP-1.md.

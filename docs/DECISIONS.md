@@ -1687,3 +1687,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 ### D-269 · Aktualność README (etap D1 · część 3/3)
 - **Decyzja:** Przy zamknięciu każdego etapu lub części sprawdzamy `README.md` i aktualizujemy opis funkcji, instalacji oraz wersji, gdy się zmieniły. Odnośniki do pobrania prowadzą do listy wydań, która uwzględnia wydania wstępne. Pełna instrukcja powstaje w W zgodnie z D-016 i D-104.
 - **Dlaczego:** Między wydaniami 0.3.3 i 0.5.0 postęp trafiał do `STATUS.md` i `CHANGELOG.md`, a strona repozytorium nadal opisywała pustą galerię.
+
+### D-270 · Powiększenie widocznego fragmentu (etap D1 · część 3/3)
+- **Decyzja:** W zakresie D-020 zastępujemy Telephoto dekoderem obszarów Androida i własną geometrią. Bazowy podgląd ma rozmiar ekranu. Powiększona, ustalona strona dekoduje najwyżej jeden widoczny fragment z marginesem 15% na stronę, z próbkowaniem potęgą dwójki i limitem 4 194 304 pikseli wyniku. Odczyty pomijają przestarzałe pośrednie pozycje. Format bez dekodowania obszarowego nadal można powiększyć z podglądu.
+- **Decyzja:** Podwójne tapnięcie przełącza dopasowanie do ekranu i 2,5× wokół miejsca dotyku. Szczypanie ma zakres 1–8×. Przy powiększeniu jeden palec przesuwa zdjęcie do jego granic. Przy dopasowaniu jeden palec zachowuje przesuwanie między elementami i zamknięcie w dół. Czytnik ekranu ma akcję powiększenia lub oddalenia.
+- **Dlaczego:** Jeden stan geometrii pozwala pogodzić przybliżenie z istniejącym powrotem do kafelka i rozpoznaniem kierunku gestu. Próbkowanie i ograniczenie obszaru uniezależniają rozmiar bitmapy od liczby megapikseli pliku. [BitmapRegionDecoder](https://developer.android.com/reference/android/graphics/BitmapRegionDecoder)

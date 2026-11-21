@@ -5,7 +5,7 @@ import android.util.Size
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
@@ -17,16 +17,22 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -46,6 +52,7 @@ import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringRes
 import pl.nightbosman.klisza.core.media.ThumbHashPreview
 import pl.nightbosman.klisza.core.media.loadViewerImage
 import pl.nightbosman.klisza.core.model.GridMediaItem
+import pl.nightbosman.klisza.core.model.MediaType
 import pl.nightbosman.klisza.core.model.ViewerChrome
 import pl.nightbosman.klisza.navigation.ViewerState
 
@@ -95,14 +102,20 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
             val size = Size(constraints.maxWidth.coerceAtLeast(1), constraints.maxHeight.coerceAtLeast(1))
             val visible = state.chrome == ViewerChrome.VISIBLE
             val toggleLabel = stringResource(if (visible) R.string.viewer_hide_chrome else R.string.viewer_show_chrome)
-            val dismissGesture = Modifier.viewerDismissGesture(motion.interactive, motion::dragTo) { dismiss ->
+            val settledItem = items.getOrNull(pager.settledPage)
+            val zoom = remember(settledItem?.mediaId, settledItem?.generationModified, settledItem?.modifiedAtMs, size) {
+                settledItem?.takeIf { it.mediaType == MediaType.IMAGE }?.let {
+                    ViewerZoom(Rect(0f, 0f, size.width.toFloat(), size.height.toFloat()))
+                }
+            }
+            val gesture = Modifier.viewerGesture(motion.interactive, zoom, motion::dragTo) { dismiss ->
                 if (dismiss) close() else motion.restoreDrag(scope, animations, scheme)
             }
-            HorizontalPager(pager, Modifier.fillMaxSize().then(dismissGesture), key = { items[it].mediaId }, beyondViewportPageCount = 1,
-                userScrollEnabled = motion.interactive) {
+            HorizontalPager(pager, Modifier.fillMaxSize().then(gesture), key = { items[it].mediaId }, beyondViewportPageCount = 1,
+                userScrollEnabled = motion.interactive && zoom?.zoomed != true) {
                 val item = items[it]
                 ViewerPage(item, size, opening?.takeIf { it.mediaId == item.mediaId }?.bitmap, motion,
-                    toggleLabel, onToggleChrome)
+                    zoom.takeIf { item.mediaId == settledItem?.mediaId }, toggleLabel, onToggleChrome)
             }
             if (visible) {
                 val item = items.getOrNull(pager.currentPage)
@@ -120,8 +133,9 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
 }
 
 @Composable
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private fun ViewerPage(item: GridMediaItem, size: Size, openingPreview: Bitmap?, motion: ViewerMotion,
-    toggleLabel: String, onToggle: () -> Unit) {
+    zoom: ViewerZoom?, toggleLabel: String, onToggle: () -> Unit) {
     val context = LocalContext.current
     val uri = remember(item.volumeName, item.mediaStoreId, item.path, item.mediaType) {
         BenchmarkMediaSetup.thumbnailUri(context, item)
@@ -134,17 +148,43 @@ private fun ViewerPage(item: GridMediaItem, size: Size, openingPreview: Bitmap?,
         }
         result
     }
-    Box(Modifier.fillMaxSize().testTag("viewer_page_${item.mediaId}")
-        .semantics { contentDescription = item.displayName }
-        .clickable(interactionSource = null, indication = null, enabled = motion.interactive,
-            onClickLabel = toggleLabel, onClick = onToggle),
+    LaunchedEffect(zoom, image) {
+        if (!failed && image != null) zoom?.setImageSize(image.width, image.height)
+    }
+    val region = if (zoom != null) key(uri, item.generationModified, item.modifiedAtMs, item.sizeBytes) {
+        viewerRegion(context.contentResolver, uri, zoom)
+    } else null
+    val scope = rememberCoroutineScope()
+    val animations = LocalKliszaAnimationsEnabled.current
+    val scheme = MaterialTheme.motionScheme
+    val toggle by rememberUpdatedState(onToggle)
+    val canZoom = zoom?.ready == true
+    val zoomLabel = stringResource(if (zoom?.zoomed == true) R.string.viewer_zoom_out else R.string.viewer_zoom_in)
+    val taps = if (motion.interactive) Modifier.pointerInput(zoom, canZoom, animations, scheme) {
+        detectTapGestures(onDoubleTap = if (zoom != null && canZoom) { position ->
+            zoom.toggle(scope, position, if (animations) scheme.defaultSpatialSpec() else null)
+        } else null, onTap = { toggle() })
+    } else Modifier
+    Box(Modifier.fillMaxSize().clipToBounds().testTag("viewer_page_${item.mediaId}")
+        .semantics {
+            contentDescription = item.displayName
+            if (motion.interactive) {
+                onClick(toggleLabel) { toggle(); true }
+                if (zoom != null && canZoom) customActions = listOf(CustomAccessibilityAction(zoomLabel) {
+                    zoom.toggle(scope, zoom.center, if (animations) scheme.defaultSpatialSpec() else null)
+                    true
+                })
+            }
+        }.then(taps),
         contentAlignment = Alignment.Center) {
         if (image != null || openingPreview != null) {
             val bitmap = remember(image) { image?.asImageBitmap() }
             val preview = remember(openingPreview) { openingPreview?.asImageBitmap() }
             Canvas(Modifier.fillMaxSize()) {
                 val displayed = if (motion.showsPreview(item.mediaId)) preview ?: bitmap else bitmap
-                displayed?.let { motion.drawImage(this, item.mediaId, it) }
+                val frame = zoom?.frame
+                displayed?.let { motion.drawImage(this, item.mediaId, it, frame) }
+                if (region != null && frame != null && motion.interactive) drawViewerRegion(region, frame)
             }
         } else if (failed) {
             Text(stringResource(R.string.viewer_media_unavailable),

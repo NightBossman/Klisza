@@ -74,12 +74,12 @@ internal class ViewerMotion(val opening: ViewerOpening?, animations: Boolean) {
         entering = false
     }
 
-    fun drawImage(scope: DrawScope, mediaId: String, image: ImageBitmap) = with(scope) {
+    fun drawImage(scope: DrawScope, mediaId: String, image: ImageBitmap, zoomedFrame: Rect? = null) = with(scope) {
         val scale = 1f - .32f * dragProgress
         val imageAlpha = 1f - .36f * dragProgress
         val center = Offset(size.width / 2f, size.height * (.5f + dragFraction))
         val halfSize = Offset(size.width, size.height) * (scale / 2f)
-        val fitted = fittedViewerImage(Rect(center - halfSize, center + halfSize), image.width, image.height)
+        val fitted = zoomedFrame ?: fittedViewerImage(Rect(center - halfSize, center + halfSize), image.width, image.height)
         val media = if (exit == null || entering) opening?.mediaId else exit?.mediaId
         val tile = activeTile?.takeIf { mediaId == media }
         if (tile != null) {
@@ -100,7 +100,7 @@ internal fun fittedViewerImage(viewport: Rect, width: Int, height: Int): Rect {
     return Rect(viewport.center - half, viewport.center + half)
 }
 
-private fun DrawScope.drawCropped(image: ImageBitmap, frame: Rect, alpha: Float = 1f) {
+internal fun DrawScope.drawCropped(image: ImageBitmap, frame: Rect, alpha: Float = 1f) {
     val width = frame.width.roundToInt()
     val height = frame.height.roundToInt()
     if (width <= 0 || height <= 0 || alpha <= 0f) return

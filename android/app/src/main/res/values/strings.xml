@@ -93,6 +93,8 @@
     <string name="badge_raw">RAW</string>
     <string name="tile_animation">Animacja</string>
     <string name="tile_motion_photo">Zdjęcie ruchome</string>
+    <string name="viewer_zoom_in">Powiększ</string>
+    <string name="viewer_zoom_out">Oddal</string>
     <string name="tile_favorite">ulubiony</string>
     <string name="tile_on_pc">na PC</string>
     <string name="tile_date_pattern">d MMMM yyyy</string>

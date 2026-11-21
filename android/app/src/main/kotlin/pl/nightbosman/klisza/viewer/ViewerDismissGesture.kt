@@ -2,11 +2,15 @@ package pl.nightbosman.klisza.viewer
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -15,12 +19,12 @@ import kotlin.math.abs
 import kotlin.math.min
 
 @Composable
-internal fun Modifier.viewerDismissGesture(enabled: Boolean, onDrag: (Float) -> Unit,
+internal fun Modifier.viewerGesture(enabled: Boolean, zoom: ViewerZoom?, onDrag: (Float) -> Unit,
     onRelease: (Boolean) -> Unit): Modifier {
     val drag by rememberUpdatedState(onDrag)
     val release by rememberUpdatedState(onRelease)
     if (!enabled) return this
-    return pointerInput(Unit) {
+    return pointerInput(zoom) {
         val slop = viewConfiguration.touchSlop
         val maxDistance = 120.dp.toPx()
         awaitEachGesture {
@@ -28,13 +32,28 @@ internal fun Modifier.viewerDismissGesture(enabled: Boolean, onDrag: (Float) -> 
             val threshold = min(size.height * .20f, maxDistance)
             var distance = Offset.Zero
             var dragging = false
+            var transforming = false
             var dismiss = false
             try {
                 while (true) {
-                    val changes = awaitPointerEvent(PointerEventPass.Initial).changes
-                    if (changes.any { it.id != down.id && it.pressed }) break
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val changes = event.changes
+                    if (changes.any { it.isConsumed }) break
+                    val multiple = changes.count { it.pressed } > 1
+                    if (multiple && zoom?.ready != true) break
+                    if (zoom != null && (multiple || transforming)) {
+                        if (dragging) {
+                            drag(0f)
+                            dragging = false
+                        }
+                        transforming = true
+                        val centroid = event.calculateCentroid(useCurrent = false)
+                        if (centroid.isSpecified) zoom.move(centroid, event.calculateZoom(), event.calculatePan())
+                        changes.forEach { it.consume() }
+                        if (changes.none { it.pressed }) break
+                        continue
+                    }
                     val change = changes.firstOrNull { it.id == down.id } ?: break
-                    if (change.isConsumed) break
                     distance += change.positionChange()
                     if (dragging) change.consume()
                     if (!change.pressed) {
@@ -42,6 +61,13 @@ internal fun Modifier.viewerDismissGesture(enabled: Boolean, onDrag: (Float) -> 
                         break
                     }
                     if (!dragging) {
+                        if (zoom?.zoomed == true) {
+                            if (distance.getDistance() < slop) continue
+                            zoom.move(change.previousPosition, 1f, change.positionChange())
+                            change.consume()
+                            transforming = true
+                            continue
+                        }
                         if (abs(distance.x) >= abs(distance.y)) {
                             if (abs(distance.x) >= slop) break
                             continue

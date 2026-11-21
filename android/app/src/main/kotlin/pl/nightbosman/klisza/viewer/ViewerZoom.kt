@@ -1,0 +1,117 @@
+package pl.nightbosman.klisza.viewer
+
+import android.content.ContentResolver
+import android.graphics.RectF
+import android.net.Uri
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.animate
+import androidx.compose.runtime.*
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import pl.nightbosman.klisza.core.media.ViewerRegion
+import pl.nightbosman.klisza.core.media.ViewerRegions
+
+internal data class ViewerTransform(val scale: Float = 1f, val offset: Offset = Offset.Zero) {
+    fun around(fitted: Rect, viewport: Rect, focus: Offset, nextScale: Float, pan: Offset): ViewerTransform {
+        if (nextScale == 1f) return ViewerTransform()
+        val relative = focus - fitted.center
+        val target = relative + (offset - relative) * (nextScale / scale) + pan
+        val xLimit = ((fitted.width * nextScale - viewport.width) / 2f).coerceAtLeast(0f)
+        val yLimit = ((fitted.height * nextScale - viewport.height) / 2f).coerceAtLeast(0f)
+        return ViewerTransform(nextScale, Offset(target.x.coerceIn(-xLimit, xLimit), target.y.coerceIn(-yLimit, yLimit)))
+    }
+
+    fun frame(fitted: Rect): Rect {
+        val center = fitted.center + offset
+        val half = Offset(fitted.width, fitted.height) * (scale / 2f)
+        return Rect(center - half, center + half)
+    }
+}
+
+internal class ViewerZoom(private val viewport: Rect) {
+    private var fitted by mutableStateOf<Rect?>(null)
+    private var transform by mutableStateOf(ViewerTransform())
+    private var animation: Job? = null
+    val ready get() = fitted != null
+    val zoomed get() = transform.scale > 1f
+    val center get() = viewport.center
+    val frame get() = fitted?.takeIf { zoomed }?.let(transform::frame)
+
+    fun setImageSize(width: Int, height: Int) {
+        fitted = fittedViewerImage(viewport, width, height)
+    }
+
+    fun move(focus: Offset, factor: Float, pan: Offset) {
+        val image = fitted ?: return
+        animation?.cancel()
+        transform = transform.around(image, viewport, focus, (transform.scale * factor).coerceIn(1f, 8f), pan)
+    }
+
+    fun toggle(scope: CoroutineScope, focus: Offset, spec: AnimationSpec<Float>?) {
+        val image = fitted ?: return
+        animation?.cancel()
+        val start = transform
+        val target = if (zoomed) 1f else 2.5f
+        if (spec == null) transform = start.around(image, viewport, focus, target, Offset.Zero)
+        else animation = scope.launch {
+            animate(start.scale, target, animationSpec = spec) { scale, _ ->
+                transform = start.around(image, viewport, focus, scale.coerceIn(1f, 8f), Offset.Zero)
+            }
+        }
+    }
+
+    fun visibleRegion(frame: Rect): RectF {
+        val visible = frame.intersect(viewport)
+        return RectF((visible.left - frame.left) / frame.width, (visible.top - frame.top) / frame.height,
+            (visible.right - frame.left) / frame.width, (visible.bottom - frame.top) / frame.height)
+    }
+}
+
+private val regionDecoders = Dispatchers.IO.limitedParallelism(1)
+
+@Composable
+internal fun viewerRegion(resolver: ContentResolver, uri: Uri, zoom: ViewerZoom): ViewerRegion? {
+    val region by produceState<ViewerRegion?>(null, uri, zoom) {
+        var previous: ViewerRegion? = null
+        try {
+            withContext(regionDecoders) {
+                var decoder: ViewerRegions? = null
+                try {
+                    snapshotFlow { zoom.frame }.conflate().collect { frame ->
+                        val result = frame?.let {
+                            val regions = decoder ?: ViewerRegions.open(resolver, uri)?.also { decoder = it }
+                            regions?.decode(zoom.visibleRegion(it), it.width, previous)
+                        }
+                        previous = result
+                        withContext(Dispatchers.Main.immediate) { value = result }
+                        if (frame == null) {
+                            decoder?.close()
+                            decoder = null
+                        }
+                    }
+                } finally {
+                    decoder?.close()
+                }
+            }
+        } catch (_: IOException) { }
+        catch (_: SecurityException) { }
+        catch (_: IllegalArgumentException) { }
+    }
+    return region
+}
+
+internal fun DrawScope.drawViewerRegion(region: ViewerRegion, frame: Rect) {
+    val bounds = region.bounds
+    drawCropped(region.bitmap.asImageBitmap(), Rect(
+        frame.left + bounds.left * frame.width, frame.top + bounds.top * frame.height,
+        frame.left + bounds.right * frame.width, frame.top + bounds.bottom * frame.height))
+}
