@@ -124,6 +124,13 @@
     <string name="settings_viewer_chrome_hidden">Tryb immersyjny</string>
     <string name="viewer_hide_chrome">Ukryj interfejs przeglądarki</string>
     <string name="viewer_show_chrome">Pokaż interfejs przeglądarki</string>
+    <string name="viewer_options">Opcje</string>
+    <string name="viewer_wallpaper">Ustaw jako tapetę</string>
+    <string name="viewer_share">Udostępnij</string>
+    <string name="viewer_open_with">Otwórz za pomocą</string>
+    <string name="viewer_wallpaper_unavailable">Nie można otworzyć kadrowania tapety. Sprawdź, czy zdjęcie jest dostępne.</string>
+    <string name="viewer_share_unavailable">Nie można udostępnić elementu. Sprawdź, czy plik jest dostępny.</string>
+    <string name="viewer_open_with_unavailable">Nie można przekazać elementu do innej aplikacji. Sprawdź, czy plik jest dostępny.</string>
     <string name="viewer_date_pattern" translatable="false">EEEE, d MMMM yyyy</string>
     <string name="viewer_time_pattern" translatable="false">HH:mm</string>
     <string name="viewer_date_time">%1$s · %2$s</string>

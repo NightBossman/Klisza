@@ -1,0 +1,109 @@
+package pl.nightbosman.klisza.viewer
+
+import android.app.WallpaperManager
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import pl.nightbosman.klisza.BenchmarkMediaSetup
+import pl.nightbosman.klisza.R
+import pl.nightbosman.klisza.core.designsystem.KliszaIconSizes
+import pl.nightbosman.klisza.core.designsystem.KliszaShapes
+import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
+import pl.nightbosman.klisza.core.designsystem.icons.KliszaIcons
+import pl.nightbosman.klisza.core.designsystem.icons.Share2
+import pl.nightbosman.klisza.core.designsystem.icons.SquareArrowOutUpRight
+import pl.nightbosman.klisza.core.designsystem.icons.Wallpaper
+import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
+import pl.nightbosman.klisza.core.model.GridMediaItem
+import pl.nightbosman.klisza.core.model.MediaType
+
+internal enum class ViewerAction(val label: Int, val failure: Int) {
+    WALLPAPER(R.string.viewer_wallpaper, R.string.viewer_wallpaper_unavailable),
+    SHARE(R.string.viewer_share, R.string.viewer_share_unavailable),
+    OPEN_WITH(R.string.viewer_open_with, R.string.viewer_open_with_unavailable),
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ViewerOptionsSheet(type: MediaType, onDismiss: () -> Unit, onAction: (ViewerAction) -> Unit) {
+    ViewerSheet(R.string.viewer_options, onDismiss) {
+        if (type == MediaType.IMAGE) ViewerOption(ViewerAction.WALLPAPER, KliszaIcons.Wallpaper, onAction)
+        ViewerOption(ViewerAction.SHARE, KliszaIcons.Share2, onAction)
+        ViewerOption(ViewerAction.OPEN_WITH, KliszaIcons.SquareArrowOutUpRight, onAction)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ViewerSheet(title: Int, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), shape = KliszaShapes.sheet) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = KliszaSpacing.screen)) {
+            Text(stringResource(title), Modifier.padding(horizontal = KliszaSpacing.screen)
+                .padding(bottom = KliszaSpacing.unit).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun ViewerOption(action: ViewerAction, icon: ImageVector, onAction: (ViewerAction) -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = KliszaSpacing.touchTarget)
+        .clickable(role = Role.Button) { onAction(action) }
+        .padding(horizontal = KliszaSpacing.screen, vertical = KliszaSpacing.unit),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.screen)) {
+        Icon(icon, null, Modifier.size(KliszaIconSizes.action))
+        Text(stringResource(action.label), style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+internal fun viewerMediaIntent(action: ViewerAction, uri: Uri, mime: String): Intent {
+    val intent = when (action) {
+        ViewerAction.SHARE -> Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri)
+        ViewerAction.OPEN_WITH -> Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
+        ViewerAction.WALLPAPER -> error("Wallpaper requires the platform crop activity")
+    }
+    return intent.withMediaReadAccess(uri)
+}
+
+private fun Intent.withMediaReadAccess(uri: Uri): Intent =
+    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = ClipData.newRawUri(null, uri) }
+
+internal fun launchViewerAction(context: Context, item: GridMediaItem, action: ViewerAction): Boolean {
+    return try {
+        val uri = BenchmarkMediaSetup.thumbnailUri(context, item)
+        if (uri.scheme != "content") return false
+        val intent = when (action) {
+            ViewerAction.WALLPAPER -> WallpaperManager.getInstance(context).getCropAndSetWallpaperIntent(uri)
+                .withMediaReadAccess(uri)
+            ViewerAction.SHARE, ViewerAction.OPEN_WITH -> {
+                val mime = item.mimeType.takeUnless { it.isBlank() || it == "application/octet-stream" }
+                    ?: if (item.mediaType == MediaType.IMAGE) "image/*" else "video/*"
+                val title = if (action == ViewerAction.OPEN_WITH) context.getString(action.label) else null
+                Intent.createChooser(viewerMediaIntent(action, uri, mime), title)
+            }
+        }
+        context.startActivity(intent)
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
+    } catch (_: SecurityException) {
+        false
+    } catch (_: IllegalArgumentException) {
+        false
+    }
+}

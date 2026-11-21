@@ -21,7 +21,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - D3: Szczegóły, Ustaw jako tapetę, Udostępnij i Otwórz za pomocą w Opcjach Przeglądarki.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- D3: arkusz Opcje otwiera systemowe kadrowanie tapety, Udostępnij i Otwórz za pomocą dla bieżącego elementu. Do zrobienia Szczegóły i weryfikacja całości.
 
 ## Zadania właściciela (najwyżej 5)
 - Odbiór D1 i D2 na przygotowanym APK release. D2: sprawdź Pasek klatek po ponownym otwarciu, dokładną klatkę i pauzę po tapnięciu lub przeciągnięciu, haptykę, tryb immersyjny oraz czytnik ekranu przy 200% tekstu. Sprawdź też trzy stany ikonki dźwięku, podpowiedź przy zerowej głośności, prędkości, pętlę i powrót do pozycji. D1: sprawdź płynność powiększania zdjęcia ≥50 MP, podwójne tapnięcie poza środkiem, szczypanie, zapętlanie GIF/WebP i odtwarzanie klipu po przytrzymaniu zdjęcia ruchomego. Sprawdź też otwarcie i powrót do kafelka, gest w dół, skalę animacji 0, tryb immersyjny, czarne tło oraz nagłówek przy 200% tekstu. Szczegóły są na liście D w docs/plans/LOOP-1.md.

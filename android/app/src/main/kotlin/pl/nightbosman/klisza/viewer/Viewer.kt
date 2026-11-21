@@ -16,8 +16,11 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -49,6 +52,7 @@ import androidx.lifecycle.compose.currentStateAsState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import pl.nightbosman.klisza.BenchmarkMediaSetup
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.data.ViewerMetadata
@@ -57,6 +61,7 @@ import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
 import pl.nightbosman.klisza.core.designsystem.KliszaSpecialColors
 import pl.nightbosman.klisza.core.designsystem.LocalKliszaAnimationsEnabled
 import pl.nightbosman.klisza.core.designsystem.icons.EyeOff
+import pl.nightbosman.klisza.core.designsystem.icons.Ellipsis
 import pl.nightbosman.klisza.core.designsystem.icons.KliszaIcons
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.media.ThumbHashPreview
@@ -122,6 +127,8 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
             val visible = state.chrome == ViewerChrome.VISIBLE
             val toggleLabel = stringResource(if (visible) R.string.viewer_hide_chrome else R.string.viewer_show_chrome)
             val settledItem = items.getOrNull(pager.settledPage)
+            var optionsFor by rememberSaveable { mutableStateOf<String?>(null) }
+            val notice = remember { SnackbarHostState() }
             val active = !pager.isScrollInProgress && lifecycle == Lifecycle.State.RESUMED && motion.interactive
             val videoItem = settledItem?.takeIf { active && it.mediaType == MediaType.VIDEO }
             val videoUri = videoItem?.let {
@@ -167,10 +174,25 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                     ViewerVideoControls(playableVideo, onVideoMuted, with(LocalDensity.current) { bottomHeight.toDp() },
                         Modifier.fillMaxSize().then(chrome))
                 }
-                ViewerBottomBar(toggleLabel, onToggleChrome, Modifier.align(Alignment.BottomCenter).then(chrome)
-                    .onSizeChanged { bottomHeight = it.height }, enabled = motion.interactive) {
+                ViewerBottomBar(toggleLabel, onToggleChrome, { optionsFor = settledItem?.mediaId },
+                    Modifier.align(Alignment.BottomCenter).then(chrome).onSizeChanged { bottomHeight = it.height },
+                    enabled = motion.interactive, optionsEnabled = active) {
                     if (playableVideo != null && videoItem != null && videoUri != null) {
                         Filmstrip(playableVideo, videoUri, videoItem)
+                    }
+                }
+                SnackbarHost(notice, Modifier.align(Alignment.BottomCenter)
+                    .padding(bottom = with(LocalDensity.current) { bottomHeight.toDp() }))
+            }
+            val optionsItem = settledItem?.takeIf { it.mediaId == optionsFor && visible && motion.interactive }
+            LaunchedEffect(optionsItem?.mediaId) {
+                if (optionsItem == null) optionsFor = null
+            }
+            if (optionsItem != null) {
+                ViewerOptionsSheet(optionsItem.mediaType, onDismiss = { optionsFor = null }) { action ->
+                    optionsFor = null
+                    if (!launchViewerAction(context, optionsItem, action)) {
+                        scope.launch { notice.showSnackbar(context.getString(action.failure)) }
                     }
                 }
             }
@@ -307,7 +329,8 @@ private fun Modifier.viewerPlaybackLayer(zoom: ViewerZoom?, motion: ViewerMotion
     }
 
 @Composable
-private fun ViewerBottomBar(label: String, onHide: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+private fun ViewerBottomBar(label: String, onHide: () -> Unit, onOptions: () -> Unit, modifier: Modifier = Modifier,
+    enabled: Boolean, optionsEnabled: Boolean,
     aboveActions: @Composable () -> Unit) {
     Column(modifier.fillMaxWidth()
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
@@ -317,6 +340,10 @@ private fun ViewerBottomBar(label: String, onHide: () -> Unit, modifier: Modifie
             horizontalArrangement = Arrangement.End) {
             IconButton(onHide, enabled = enabled, modifier = Modifier.size(KliszaSpacing.touchTarget)) {
                 Icon(KliszaIcons.EyeOff, label, Modifier.size(KliszaIconSizes.action), tint = KliszaSpecialColors.viewerContent)
+            }
+            IconButton(onOptions, enabled = optionsEnabled, modifier = Modifier.size(KliszaSpacing.touchTarget)) {
+                Icon(KliszaIcons.Ellipsis, stringResource(R.string.viewer_options), Modifier.size(KliszaIconSizes.action),
+                    tint = KliszaSpecialColors.viewerContent)
             }
         }
     }

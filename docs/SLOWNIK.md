@@ -231,3 +231,7 @@ Te napisy mają brzmieć dokładnie tak w każdym miejscu interfejsu.
 | O programie Ciemnia | Menu zasobnika i tytuł okna informacji Ciemni |
 | Powiększ · Oddal | Akcje czytnika ekranu na zdjęciu w Przeglądarce |
 | Odtwórz zdjęcie ruchome | Akcja przytrzymania dostępna w czytniku ekranu w Przeglądarce |
+| Opcje | Dolny pasek Przeglądarki i tytuł arkusza |
+| Ustaw jako tapetę | Opcje Przeglądarki dla zdjęcia |
+| Udostępnij | Opcje Przeglądarki |
+| Otwórz za pomocą | Opcje Przeglądarki |
