@@ -123,6 +123,12 @@ class NavigationScreenTest {
             val match = hasTestTag(tag) and SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, state)
             compose.waitUntil(5_000) { compose.onAllNodes(match).fetchSemanticsNodes().size == 1 }
         }
+        fun checkFeedback(vararg events: KliszaHaptic) {
+            val expected = mutableListOf<HapticFeedbackType>()
+            val haptics = KliszaHaptics(android.os.Build.VERSION.SDK_INT >= 34) { expected += it }
+            events.forEach(haptics::play)
+            compose.runOnIdle { assertEquals(expected, feedback) }
+        }
         val first = compose.onNodeWithTag("tile_first")
         val second = compose.onNodeWithTag("tile_second")
         first.performClick()
@@ -130,6 +136,7 @@ class NavigationScreenTest {
         compose.waitUntil(5_000) { navigation.state.value.viewer?.mediaId == "second" }
         compose.onNodeWithTag("viewer_favorite").assertIsOff().performClick()
         awaitToggle("viewer_favorite", ToggleableState.On)
+        checkFeedback(KliszaHaptic.FAVORITE_ON)
         back()
         first.assert(SemanticsMatcher.expectValue(TileBadgeDescription, "IMAGE"))
         second.assert(SemanticsMatcher.expectValue(TileBadgeDescription, "IMAGE,FAVORITE"))
@@ -138,6 +145,7 @@ class NavigationScreenTest {
         second.performClick()
         val selectionFavorite = compose.onNodeWithTag("selection_favorite")
         awaitToggle("selection_favorite", ToggleableState.Indeterminate)
+        compose.runOnIdle { feedback.clear() }
         selectionFavorite.assertIsDisplayed().performClick()
         awaitToggle("selection_favorite", ToggleableState.On)
         first.assert(SemanticsMatcher.expectValue(TileBadgeDescription, "IMAGE,FAVORITE"))
@@ -145,12 +153,7 @@ class NavigationScreenTest {
         awaitToggle("selection_favorite", ToggleableState.Off)
         first.assert(SemanticsMatcher.expectValue(TileBadgeDescription, "IMAGE"))
         second.assert(SemanticsMatcher.expectValue(TileBadgeDescription, "IMAGE"))
-        compose.runOnIdle {
-            val expected = mutableListOf<HapticFeedbackType>()
-            val haptics = KliszaHaptics(android.os.Build.VERSION.SDK_INT >= 34) { expected += it }
-            listOf(KliszaHaptic.FAVORITE_ON, KliszaHaptic.FAVORITE_ON, KliszaHaptic.FAVORITE_OFF).forEach(haptics::play)
-            assertEquals(expected, feedback.filter { it in expected })
-        }
+        checkFeedback(KliszaHaptic.FAVORITE_ON, KliszaHaptic.FAVORITE_OFF)
     }
 
     @Test fun gridTapSwipesInSortOrderAndViewerChromeCanBeToggledWithoutChangingTheDefault() {
