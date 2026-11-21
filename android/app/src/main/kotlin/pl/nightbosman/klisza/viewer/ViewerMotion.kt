@@ -43,6 +43,9 @@ internal class ViewerMotion(val opening: ViewerOpening?, animations: Boolean) {
     private val visibility: Float get() = effects.value.coerceIn(0f, 1f)
     private val dragProgress: Float get() = (dragFraction / .45f).coerceIn(0f, 1f)
     val opacity: Float get() = visibility * (1f - .75f * dragProgress)
+    val imageScale: Float get() = 1f - .32f * dragProgress
+    val imageAlpha: Float get() = 1f - .36f * dragProgress
+    fun imageVerticalOffset(viewportHeight: Float) = viewportHeight * dragFraction
     val activeTile: ViewerTile?
         get() = if (exit != null) exit?.tile else opening?.tile?.takeIf { entering }
     fun showsPreview(mediaId: String) = entering && opening?.mediaId == mediaId
@@ -75,10 +78,8 @@ internal class ViewerMotion(val opening: ViewerOpening?, animations: Boolean) {
     }
 
     fun drawImage(scope: DrawScope, mediaId: String, image: ImageBitmap, zoomedFrame: Rect? = null) = with(scope) {
-        val scale = 1f - .32f * dragProgress
-        val imageAlpha = 1f - .36f * dragProgress
-        val center = Offset(size.width / 2f, size.height * (.5f + dragFraction))
-        val halfSize = Offset(size.width, size.height) * (scale / 2f)
+        val center = Offset(size.width / 2f, size.height / 2f + imageVerticalOffset(size.height))
+        val halfSize = Offset(size.width, size.height) * (imageScale / 2f)
         val fitted = zoomedFrame ?: fittedViewerImage(Rect(center - halfSize, center + halfSize), image.width, image.height)
         val media = if (exit == null || entering) opening?.mediaId else exit?.mediaId
         val tile = activeTile?.takeIf { mediaId == media }

@@ -215,9 +215,9 @@ private fun ViewerPage(item: GridMediaItem, size: Size, openingPreview: Bitmap?,
             }
         }.then(taps),
         contentAlignment = Alignment.Center) {
-        if (animation != null) {
-            key(animation) { AnimatedViewerImage(animation, zoom) }
-        } else if (image != null || openingPreview != null) {
+        if (!videoVisible && animation != null) {
+            key(animation) { AnimatedViewerImage(animation, Modifier.fillMaxSize().viewerPlaybackLayer(zoom, motion)) }
+        } else if (!videoVisible && (image != null || openingPreview != null)) {
             val bitmap = remember(image) { image?.asImageBitmap() }
             val preview = remember(openingPreview) { openingPreview?.asImageBitmap() }
             Canvas(Modifier.fillMaxSize()) {
@@ -226,7 +226,7 @@ private fun ViewerPage(item: GridMediaItem, size: Size, openingPreview: Bitmap?,
                 displayed?.let { motion.drawImage(this, item.mediaId, it, frame) }
                 if (region != null && frame != null && motion.interactive) drawViewerRegion(region, frame)
             }
-        } else if (failed) {
+        } else if (!videoVisible && failed) {
             Text(stringResource(R.string.viewer_media_unavailable),
                 Modifier.graphicsLayer { alpha = motion.opacity }.padding(KliszaSpacing.screen),
                 color = KliszaSpecialColors.viewerSecondary,
@@ -235,19 +235,14 @@ private fun ViewerPage(item: GridMediaItem, size: Size, openingPreview: Bitmap?,
         if (photo != null && playing) {
             AndroidView(factory = { viewContext ->
                 MotionPhotoView(viewContext, uri, photo, { videoVisible = true }, { playing = false })
-            }, onRelease = MotionPhotoView::release, modifier = Modifier.fillMaxSize().graphicsLayer {
-                alpha = if (videoVisible) 1f else 0f
-                scaleX = zoom?.scale ?: 1f
-                scaleY = scaleX
-                translationX = zoom?.offset?.x ?: 0f
-                translationY = zoom?.offset?.y ?: 0f
-            })
+            }, onRelease = MotionPhotoView::release,
+                modifier = Modifier.fillMaxSize().viewerPlaybackLayer(zoom, motion) { videoVisible })
         }
     }
 }
 
 @Composable
-private fun AnimatedViewerImage(drawable: AnimatedImageDrawable, zoom: ViewerZoom?) {
+private fun AnimatedViewerImage(drawable: AnimatedImageDrawable, modifier: Modifier) {
     AndroidView(factory = { context ->
         ImageView(context).apply {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -258,13 +253,17 @@ private fun AnimatedViewerImage(drawable: AnimatedImageDrawable, zoom: ViewerZoo
     }, onRelease = { view ->
         drawable.stop()
         view.setImageDrawable(null)
-    }, modifier = Modifier.fillMaxSize().graphicsLayer {
-        scaleX = zoom?.scale ?: 1f
+    }, modifier = modifier)
+}
+
+private fun Modifier.viewerPlaybackLayer(zoom: ViewerZoom?, motion: ViewerMotion, visible: () -> Boolean = { true }) =
+    graphicsLayer {
+        alpha = if (visible()) motion.imageAlpha else 0f
+        scaleX = (zoom?.scale ?: 1f) * motion.imageScale
         scaleY = scaleX
         translationX = zoom?.offset?.x ?: 0f
-        translationY = zoom?.offset?.y ?: 0f
-    })
-}
+        translationY = (zoom?.offset?.y ?: 0f) + motion.imageVerticalOffset(size.height)
+    }
 
 @Composable
 private fun ViewerBottomBar(label: String, onHide: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {

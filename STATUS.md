@@ -1,12 +1,13 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.5.0 · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: D1 · część 3/3 — Przeglądarka
+Bieżący etap: D2 · część 1/2 — Wideo
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
 
 ## Ostatnie etapy (najwyżej 8, najnowsze na górze)
+- D1 · część 3/3 (2026-11-21): Przeglądarka powiększa zdjęcia podwójnym tapnięciem i szczypaniem, dekoduje widoczne fragmenty, zapętla GIF i animowany WebP oraz odtwarza klip po przytrzymaniu zdjęcia ruchomego (D-270–272). 99 JVM, 181 na POCO i 13 powtórzonych po korekcie gestu. Buildy Androida, lint, granice modułów, repo-guard i Lucide OK.
 - D1 · część 2/3 (2026-11-20): Przeglądarka animuje otwarcie od miniatury i wraca do kafelka bieżącego zdjęcia. Przeciąganie w dół przesuwa, pomniejsza i wygasza zdjęcie, a krótki gest cofa ruch. 97 JVM, 177 na POCO i 9 w próbie nawigacji. Buildy debug/release/benchmark, lint, granice modułów, repo-guard i Lucide OK. D-266/D-267.
 - D1 · część 1/3 (2026-11-20): Przeglądarka otwiera się z siatki, ładuje sąsiadów i przewija w kolejności sortowania. Nagłówek pokazuje datę i źródło, dolny pasek ukrywa interfejs, stan startowy zapamiętuje DataStore. Poprawiono regresję przytrzymania (D-265). 97 JVM, 175 telefonu i dodatkowe 13 nawigacji/zaznaczania, buildy Androida, lint/granice, repo-guard i Lucide OK. D-263–265.
 - C7 · część 2/2 (2026-11-19): spójny odczyt dużego indeksu, mniej pracy kafelka i kolejki, pomiary release 60/120 Hz i Macrobenchmark demo-media. 95 JVM, 172 telefonu, 374 Rust, buildy Androida/Ciemni, lint/granice i guard OK. Zamknięto C w 0.5.0 z odstępstwem D-262. Wyniki: docs/TESTY-WYDAJNOSCI-SIATKI.md.
@@ -14,31 +15,27 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - C6 (2026-11-06): pięć kluczy w obu kierunkach, naturalne liczby/polska kolacja, Sortuj i Domyślne sortowanie; płaska siatka, dymki 4/8/12, reset pozycji i zachowanie zaznaczonych ID. 93 JVM, 170 telefonu i 24/9 prób zakresu, wszystkie buildy Androida, lint/granice, guard i Lucide OK. D-248–250, docs/TESTY-SORTOWANIA.md; 10 podglądów 200%, release zainstalowano, dane posprzątano. Wersja 0.4.0.
 - C5 (2026-11-05): znaczki 4/8/12, typy specjalne i Oszczędne znaczki; przytrzymanie, odwracalny zakres, autoprzewijanie i nagłówki, licznik/wstecz/Gotowe oraz dostępność. 87 JVM, 164 telefonu + 8 po korekcie wyglądu, wszystkie buildy Androida, lint/granice, guard i Lucide OK. D-246/D-247, docs/TESTY-ZNACZKOW-I-ZAZNACZANIA.md; release zainstalowano, dane testowe posprzątano. Akcje według D3/D4/E/F/T, wersja 0.4.0.
 - C4 · część 2/2 (2026-10-19): ukończono C4. D-238–242 naprawiły gest i odczyty; D-243 rysuje kafelek jednym węzłem ze slotem obrazu i pulami, D-244 ogranicza aktualizacje Room do 2/s. Końcowy Macrobenchmark 2026-11-01 (60 Hz, baza e625cee → 105bc3d): przewijanie P95 CPU 12,38 → 6,66 ms, spóźnione 1,61 → 0,12%; uchwyt 27,26 → 13,95 ms, spóźnione 70,06 → 3,25%. 80 JVM, 153 telefonu, wszystkie buildy, lint/granice, guard i CI OK; release zainstalowano. D-034 w C7 (D-245), docs/TESTY-WSTEGI.md.
-- C4 · część 1/2 (2026-10-18): nagłówki dni 4 / miesięcy 8/12, polskie etykiety i Bez daty; grupy od lewej, kotwica pionowa, mapowanie widoczności/prefetch i osobne kolejki gęstości. 73 JVM, 140 telefonu i 10 powtórzonych C4; debug/release/oba benchmark, lint/granice i guard OK. Sześć podglądów 200% obejrzano, release zainstalowano. D-234/D-235 i docs/TESTY-WSTEGI.md; wersja 0.4.0.
 
 ## Następne
-- D1 3/3: powiększanie z sub-samplingiem, animowane GIF i WebP oraz odtwarzanie zdjęć ruchomych.
+- D2 1/2: odtwarzacz filmu, przycisk odtwarzania, ikonka dźwięku w trzech stanach, zapętlanie, prędkość i pamięć pozycji.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- D1 3/3: powiększenie, przesuwanie i podpróbkowanie widocznego fragmentu gotowe w kodzie (D-270).
-- GIF/WebP zapętlają się na ustalonej stronie. Przytrzymanie zdjęcia ruchomego uruchamia jego osadzone wideo (D-271/D-272).
-- Zostało sprawdzenie całej części. Instalacje POCO wymagają wcześniejszego uzgodnienia (D-258).
-- Lokalne buildy, testy i commity przez `tools/run-local.ps1`. Przy zamknięciu sprawdź `README.md` (D-268/D-269).
+- brak
 
 ## Zadania właściciela (najwyżej 5)
-- Odbiór D1 1/3 i 2/3 na przygotowanym APK release: porównaj otwarcie z kafelka oraz krótki i długi gest w dół. Sprawdź powrót po przesunięciu w bok i zamknięcie przy skali animacji 0. Obejrzyj czarne tło i nagłówek przy tekście 200%, zrzut z rozpoznaną aplikacją oraz element bez znanej godziny. W trybie immersyjnym sprawdź chwilowe odsłonięcie pasków od krawędzi. Szczegóły: lista D w docs/plans/LOOP-1.md.
+- Odbiór D1 na przygotowanym APK release: sprawdź płynność powiększania zdjęcia ≥50 MP, podwójne tapnięcie poza środkiem, szczypanie, zapętlanie GIF/WebP i odtwarzanie klipu po przytrzymaniu zdjęcia ruchomego. Sprawdź też otwarcie i powrót do kafelka, gest w dół, skalę animacji 0, tryb immersyjny, czarne tło oraz nagłówek przy 200% tekstu. Szczegóły są na liście D w docs/plans/LOOP-1.md.
 - Lista C (0.5.0): płynność Wstęgi i uchwyt przez kilka lat, szczypanie 4/8/12 z zachowaniem miejsca, polskie nagłówki dni/miesięcy, trzy motywy, czytelność znaczków na jasnych zdjęciach i zaznaczanie przeciąganiem z haptyką. Sortowanie, dymki, 200%, czytnik i animacje 0 według docs/TESTY-SORTOWANIA.md, TESTY-ZNACZKOW-I-ZAZNACZANIA.md, TESTY-WSTEGI.md i TESTY-SIATKI.md. Na POCO jest sprawdzony kod z metadanymi 0.4.0, wspólna wersja do pobrania to v0.5.0.
 - Lista B (0.4.0): pierwszy start prowadzi przez uprawnienia i przyciski MIUI otwierają właściwe ekrany; „Które foldery są twoje?” pokazuje albumy z Galerii MIUI; „Gotowe” podaje zbliżoną liczbę elementów. Pełna lista: docs/plans/LOOP-1.md. B3–B5 także z Ustawień: trzy potwierdzenia MIUI, oznaczanie/cofnięcie folderów, okładki, tekst 200%, czytnik i animacje; docs/TESTY-PIERWSZEGO-URUCHOMIENIA.md, TESTY-ALBUMOW.md, TESTY-SYNCHRONIZACJI.md. B6: opcjonalnie podaj prawdziwą nazwę pliku Screenrecorder (docs/TESTY-DAT.md); przy odbiorze C3/D3 obejrzyj metadane po zamknięciu/powrocie, przerwie MIUI lub zmianie zasilania (docs/TESTY-WZBOGACANIA.md). Dialog części zdjęć wymaga Androida 14+.
 - Pobierz i uruchom EXE z v0.3.3; sprawdź: PPM i Shift+F10 od razu otwierają menu, LPM po terminie dwukliku, dwuklik otwiera folder, zamknięte menu nie wraca; docs/TESTY-ZASOBNIKA.md. Pozostaje odbiór R: 12 punktów w docs/plans/LOOP-1.md, w tym okno informacji, motyw/DPI, restart Eksploratora, aktualizacja/autostart, wybudzenie/sieć i parowanie. Skanowanie Kliszą po T2.
 - Lista A: odbierz prywatne repozytorium, zielone CI i wydanie v0.2.0; skopiuj keystore i hasła z %USERPROFILE%\.klisza\ do menedżera haseł (klucz jest stały).
 
 ## Pomiary (najwyżej 6 linii)
+- D1 3/3 (2026-11-21): JPEG 8 000 × 6 400 px z obrotem EXIF przeszedł próbę dekodowania widocznego fragmentu z próbkowaniem i w pełnej rozdzielczości. Podpisany APK release 3 210 659 B zawiera profil i 0 zasobów testowych. Z POCO usunięto dwa pakiety oraz pięć pustych folderów. MediaStore: 0 testowych wpisów. target/ 125 908 976 B.
 - D1 2/3 (2026-11-20): podpisany APK release 3 144 903 B z profilem i bez zasobów demonstracyjnych. Z POCO usunięto oba pakiety testowe i 5 pustych folderów. MediaStore: 0 wpisów tych pakietów. target/ 125 908 976 B.
 - D1 1/3 (2026-11-20): podpisany APK release 3 128 519 B, profil obecny, 0 zasobów demonstracyjnych. Z POCO usunięto oba pakiety testowe i 7 pustych folderów, w MediaStore zostało 0 wpisów testowych. target/ 125 908 976 B.
 - C7 2/2 (2026-11-19): syntetyczne speed-profile 60 Hz, TTFD 626,24 ms, P95 CPU przewijania 4/12: 9,68/26,22 ms, uchwytu 12: 85,80 ms. Prawdziwa galeria po aktywacji profilu: 60 Hz TTFD 942 ms, P95 16,03/38,39 ms; 120 Hz 897 ms i 12,61/28,40 ms. Przywrócono 60 Hz i 4 kolumny. Usunięto cztery pakiety i ślady, 0 wpisów testowych MediaStore. target/ przed sprzątaniem 7 144 863 786 B. Raport: docs/TESTY-WYDAJNOSCI-SIATKI.md.
 - C7 1/2 (2026-11-16): ręczne speed-profile, 60 Hz, syntetyczne 10k: TTFD mediana 627,97 ms; CPU >8,3 ms przewijanie 4/12: 77,37/100%, uchwyt 95,03/98,82%, szczypanie 91,89%. Cele niespełnione, D-034 do 2/2. Release 3078203 B, zainstalowany/hash/start OK. Usunięto 4 pakiety testowe, ich media (debug 99586 KiB plików +15769 KiB cache), 110503 KiB śladów i 5 pustych folderów; MediaStore 0 testowych wpisów. Target 4605671380 B (<5 GB); lokalnie tylko małe raporty/logi/skrypty. Pełne liczby i ograniczenia: docs/TESTY-WYDAJNOSCI-SIATKI.md.
 - C6: APK release 2897921 B, podpis/profil i brak zasobów syntetycznych OK; target 4605671380 B (<5 GB). Usunięto debug/test z 99586 KiB plików i 16746 KiB cache, jeden osierocony wpis demonstracyjny po przerwanym teście, sześć pustych folderów i 10 lokalnych PNG (3114983 B); MediaStore: 0 wpisów debug, tylko pakiet release. local/c6-sorting/ ma małe raporty/logi/skrypt. Końcowy build: --no-daemon, jeden worker, JVM 2 GB po zatrzymaniu dwóch Gradle (RAM 0,6 → 8,6 GB).
-- C5: APK release 2880253 B, podpis/profil i brak zasobów syntetycznych OK; target 4605671380 B (<5 GB). Usunięto debug/test z prywatnymi mediami, 10454 KiB cache, siedem pustych folderów telefonu i 14 lokalnych PNG (2039158 B). MediaStore: 0 wpisów pakietu debug, tylko pakiet release. local/c5-selection/ ma małe JSON/logi, bez mediów, EXE i worktree.
 
 ## Znane odstępstwa od planu (najwyżej 8)
 - D-266: bez obrazu w RAM Przeglądarka otwiera się od razu. Jeśli kafelek bieżącego zdjęcia jest poza ekranem, zamknięcie wygasza podgląd i zachowuje miejsce w siatce.
