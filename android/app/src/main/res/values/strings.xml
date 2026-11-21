@@ -133,6 +133,9 @@
     <string name="viewer_source_download">Pobrane · %1$s</string>
     <string name="viewer_source_app">Zapisane przez %1$s</string>
     <string name="viewer_media_unavailable">Nie można otworzyć elementu.</string>
+    <string name="viewer_video_play">Odtwórz</string>
+    <string name="viewer_video_pause">Wstrzymaj</string>
+    <string name="viewer_video_unavailable">Nie można odtworzyć filmu.</string>
     <string name="sort_no_dimensions">Brak wymiarów</string>
     <string name="sort_no_duration">Brak długości</string>
     <string name="sort_pixel_area">%1$s px</string>

@@ -129,7 +129,7 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                 val item = items[it]
                 val settled = item.mediaId == settledItem?.mediaId
                 ViewerPage(item, size, opening?.takeIf { it.mediaId == item.mediaId }?.bitmap, motion,
-                    zoom.takeIf { settled }, toggleLabel, onToggleChrome,
+                    zoom.takeIf { settled }, visible, toggleLabel, onToggleChrome,
                     active = settled && !pager.isScrollInProgress && lifecycle == Lifecycle.State.RESUMED && motion.interactive)
             }
             if (visible) {
@@ -150,11 +150,14 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
 @Composable
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private fun ViewerPage(item: GridMediaItem, size: Size, openingPreview: Bitmap?, motion: ViewerMotion,
-    zoom: ViewerZoom?, toggleLabel: String, onToggle: () -> Unit, active: Boolean) {
+    zoom: ViewerZoom?, chromeVisible: Boolean, toggleLabel: String, onToggle: () -> Unit, active: Boolean) {
     val context = LocalContext.current
     val uri = remember(item.volumeName, item.mediaStoreId, item.path, item.mediaType) {
         BenchmarkMediaSetup.thumbnailUri(context, item)
     }
+    val video = if (active && item.mediaType == MediaType.VIDEO) {
+        key(item.generationModified, item.modifiedAtMs, item.sizeBytes) { rememberViewerVideo(uri) }
+    } else null
     val (displayed, failed) = key(uri, item.generationModified, item.modifiedAtMs, item.sizeBytes, size) {
         val result by produceState(openingPreview?.let { ViewerImage(it) } to false) {
             if (openingPreview == null) item.thumbHash?.let { hash ->
@@ -226,7 +229,7 @@ private fun ViewerPage(item: GridMediaItem, size: Size, openingPreview: Bitmap?,
                 displayed?.let { motion.drawImage(this, item.mediaId, it, frame) }
                 if (region != null && frame != null && motion.interactive) drawViewerRegion(region, frame)
             }
-        } else if (!videoVisible && failed) {
+        } else if (!videoVisible && failed && video == null) {
             Text(stringResource(R.string.viewer_media_unavailable),
                 Modifier.graphicsLayer { alpha = motion.opacity }.padding(KliszaSpacing.screen),
                 color = KliszaSpecialColors.viewerSecondary,
@@ -237,6 +240,22 @@ private fun ViewerPage(item: GridMediaItem, size: Size, openingPreview: Bitmap?,
                 MotionPhotoView(viewContext, uri, photo, { videoVisible = true }, { playing = false })
             }, onRelease = MotionPhotoView::release,
                 modifier = Modifier.fillMaxSize().viewerPlaybackLayer(zoom, motion) { videoVisible })
+        }
+        if (video != null && !video.failed) {
+            key(video) {
+                ViewerVideoFrame(video, Modifier.fillMaxSize().viewerPlaybackLayer(null, motion) { video.frameVisible })
+            }
+            if (chromeVisible) {
+                val button = if (video.playing) Modifier.align(Alignment.BottomStart)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+                    .padding(start = KliszaSpacing.screen, bottom = KliszaSpacing.touchTarget)
+                else Modifier.align(Alignment.Center)
+                ViewerVideoPlayButton(video, button.graphicsLayer { alpha = motion.opacity })
+            }
+        } else if (video?.failed == true) {
+            Text(stringResource(R.string.viewer_video_unavailable),
+                Modifier.background(KliszaSpecialColors.viewerScrimBottom).padding(KliszaSpacing.screen),
+                color = KliszaSpecialColors.viewerContent, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

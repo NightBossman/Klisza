@@ -20,7 +20,8 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - D2 1/2: odtwarzacz filmu, przycisk odtwarzania, ikonka dźwięku w trzech stanach, zapętlanie, prędkość i pamięć pozycji.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- D2 1/2: Media3 odtwarza filmy po tapnięciu, wstrzymuje i zapętla do 30 s. Odtwarzacz działa tylko na ustalonej stronie Przeglądarki na pierwszym planie.
+- Pozostały trzy stany dźwięku, trwałe wyciszenie i pozycja, prędkość oraz weryfikacja całej części.
 
 ## Zadania właściciela (najwyżej 5)
 - Odbiór D1 na przygotowanym APK release: sprawdź płynność powiększania zdjęcia ≥50 MP, podwójne tapnięcie poza środkiem, szczypanie, zapętlanie GIF/WebP i odtwarzanie klipu po przytrzymaniu zdjęcia ruchomego. Sprawdź też otwarcie i powrót do kafelka, gest w dół, skalę animacji 0, tryb immersyjny, czarne tło oraz nagłówek przy 200% tekstu. Szczegóły są na liście D w docs/plans/LOOP-1.md.

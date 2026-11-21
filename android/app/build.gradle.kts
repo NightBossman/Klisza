@@ -110,6 +110,7 @@ dependencies {
     implementation(libs.coroutines)
     implementation(libs.profileinstaller)
     implementation(libs.work.runtime)
+    implementation(libs.media3.exoplayer)
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.test)
