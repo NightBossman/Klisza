@@ -56,7 +56,7 @@ private fun ImageDecoder.fit(info: ImageDecoder.ImageInfo, size: Size) {
     setTargetSize((width * scale).roundToInt().coerceAtLeast(1), (height * scale).roundToInt().coerceAtLeast(1))
 }
 
-private suspend fun <T> decodeViewerMedia(decode: () -> T?): T? =
+internal suspend fun <T> decodeViewerMedia(decode: () -> T?): T? =
     withContext(viewerDecoders) {
         try {
             decode()

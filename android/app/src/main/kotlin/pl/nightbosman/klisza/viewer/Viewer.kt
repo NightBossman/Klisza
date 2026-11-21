@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.viewinterop.AndroidView
@@ -57,7 +58,9 @@ import pl.nightbosman.klisza.core.designsystem.icons.EyeOff
 import pl.nightbosman.klisza.core.designsystem.icons.KliszaIcons
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.media.ThumbHashPreview
+import pl.nightbosman.klisza.core.media.MotionPhoto
 import pl.nightbosman.klisza.core.media.ViewerImage
+import pl.nightbosman.klisza.core.media.loadMotionPhoto
 import pl.nightbosman.klisza.core.media.loadViewerAnimation
 import pl.nightbosman.klisza.core.media.loadViewerImage
 import pl.nightbosman.klisza.core.model.GridMediaItem
@@ -176,22 +179,35 @@ private fun ViewerPage(item: GridMediaItem, size: Size, openingPreview: Bitmap?,
         }
         drawable
     } else null
+    val photo = if (active && item.isMotionPhoto) key(uri, item.generationModified, item.modifiedAtMs, item.sizeBytes) {
+        val clip by produceState<MotionPhoto?>(null) { value = loadMotionPhoto(context.contentResolver, uri) }
+        clip
+    } else null
+    var playing by remember(photo) { mutableStateOf(false) }
+    var videoVisible by remember(photo, playing) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val animations = LocalKliszaAnimationsEnabled.current
     val scheme = MaterialTheme.motionScheme
     val toggle by rememberUpdatedState(onToggle)
     val canZoom = zoom?.ready == true
+    val canPlay = photo != null
     val zoomLabel = stringResource(if (zoom?.zoomed == true) R.string.viewer_zoom_out else R.string.viewer_zoom_in)
-    val taps = if (motion.interactive) Modifier.pointerInput(zoom, canZoom, animations, scheme) {
-        detectTapGestures(onDoubleTap = if (zoom != null && canZoom) { position ->
-            zoom.toggle(scope, position, if (animations) scheme.defaultSpatialSpec() else null)
-        } else null, onTap = { toggle() })
+    val playLabel = stringResource(R.string.viewer_play_motion_photo)
+    val startMotion by rememberUpdatedState { playing = true }
+    val taps = if (motion.interactive) Modifier.pointerInput(zoom, canZoom, canPlay, animations, scheme) {
+        detectTapGestures(
+            onDoubleTap = if (zoom != null && canZoom) { position ->
+                zoom.toggle(scope, position, if (animations) scheme.defaultSpatialSpec() else null)
+            } else null,
+            onLongPress = if (canPlay) { _ -> startMotion() } else null,
+            onTap = { toggle() })
     } else Modifier
     Box(Modifier.fillMaxSize().clipToBounds().testTag("viewer_page_${item.mediaId}")
         .semantics {
             contentDescription = item.displayName
             if (motion.interactive) {
                 onClick(toggleLabel) { toggle(); true }
+                if (canPlay) onLongClick(playLabel) { startMotion(); true }
                 if (zoom != null && canZoom) customActions = listOf(CustomAccessibilityAction(zoomLabel) {
                     zoom.toggle(scope, zoom.center, if (animations) scheme.defaultSpatialSpec() else null)
                     true
@@ -215,6 +231,17 @@ private fun ViewerPage(item: GridMediaItem, size: Size, openingPreview: Bitmap?,
                 Modifier.graphicsLayer { alpha = motion.opacity }.padding(KliszaSpacing.screen),
                 color = KliszaSpecialColors.viewerSecondary,
                 textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
+        }
+        if (photo != null && playing) {
+            AndroidView(factory = { viewContext ->
+                MotionPhotoView(viewContext, uri, photo, { videoVisible = true }, { playing = false })
+            }, onRelease = MotionPhotoView::release, modifier = Modifier.fillMaxSize().graphicsLayer {
+                alpha = if (videoVisible) 1f else 0f
+                scaleX = zoom?.scale ?: 1f
+                scaleY = scaleX
+                translationX = zoom?.offset?.x ?: 0f
+                translationY = zoom?.offset?.y ?: 0f
+            })
         }
     }
 }

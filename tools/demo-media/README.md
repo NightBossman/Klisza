@@ -17,7 +17,7 @@ Zestaw zawiera autorskie, rysowane algorytmicznie krajobrazy: JPEG, PNG, WebP, B
 | Przypadki B6 | Obrót EXIF 6, daty 1970/1980/2099, noc 25.10.2026, WebP z rozszerzeniem .jpg. |
 | Powtarzalność i ochrona plików | Drugi zestaw ma identyczny manifest/skróty; próba nadpisania oraz błędne opcje CLI są odrzucane. |
 
-Nie importuj całego zestawu do galerii telefonu właściciela. Testy używają prywatnej pamięci osobnej aplikacji testowej albo emulatora. Duże wyniki generatora po weryfikacji są usuwane z `local/`; w repozytorium pozostają kod i dwa małe wzorce filmów.
+Nie importuj całego zestawu do galerii telefonu właściciela. Testy używają prywatnej pamięci osobnej aplikacji testowej albo emulatora. Duże wyniki generatora po weryfikacji są usuwane z `local/`. W repozytorium pozostają kod i wzorce mediów.
 
 ## Źródło benchmarkowe Androida
 
@@ -32,3 +32,5 @@ Cztery testy JVM sprawdzają pełne 10 000 rekordów, unikalne klucze/ścieżki,
 `generate-video.ps1` odtwarza pliki w `fixtures/` wyłącznie przypiętym FFmpeg `N-111584-ga4e616824b-20230722` (rewizja a4e616824b), zapisanym w metadata Cargo.toml. Wzorce są wygenerowanymi plikami: zmieniaj je przez ten skrypt. Parametry jednego wątku, bitexact i usunięcie metadanych środowiska zapewniają powtarzalność przy tej samej wersji kodeków. FFmpeg jest narzędziem autorowania; nie trafia do aplikacji ani binarki generatora. Testy protokołu nadal używają osobnych, celowo niepełnych buforów z `fixtures/*.rs`.
 
 W MP4 obraz trwa 2 s, a syntetyczny ton 1,8 s. Krótszy dźwięk zachowuje odczyt 2000 ms także w MediaMetadataRetriever na referencji; ton przez pełne 2 s dawał tam 2023 ms przez dopełnienie AAC. W testach zmiana filmu wymaga wyczyszczenia wyłącznie poprzednich danych aplikacji debug albo nowej wersji katalogu syntetycznego, ponieważ źródło zachowuje gotowe pliki.
+
+Z tego samego MP4 skrypt generuje trzy pliki w `fixtures/viewer/` dla testów Przeglądarki D1. GIF i animowany WebP mają po trzy klatki i skończone odtwarzanie w pliku. JPEG 8 000 × 6 400 px służy do sprawdzenia podpróbkowania i orientacji. Te trzy pliki są pakowane wyłącznie w APK testów instrumentacyjnych.

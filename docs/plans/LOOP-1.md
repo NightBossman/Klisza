@@ -399,7 +399,8 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 - [ ] Przeglądarka zachowuje kolejność sortowania siatki w obu kierunkach, a Wstecz przywraca miejsce w siatce. Tapnięcie ukrywa i przywraca interfejs. W trybie immersyjnym przeciągnięcie od krawędzi chwilowo pokazuje paski systemowe. „Stan startowy przeglądarki” obowiązuje przy ponownym otwarciu (KL-PRZEGLADARKA-1 i -2).
 - [ ] Tło Przeglądarki jest czarne w motywie jasnym i ciemnym. Data bez znanej godziny, etykieta aplikacji i akcja dolnego paska są czytelne przy 200% tekstu i w czytniku ekranu (KL-PRZEGLADARKA-3, -7, DS-EKRANY-6, DS-DOSTEP-1 do -4).
 - [ ] Zdjęcie rośnie z miniatury kafelka. Podczas przeciągania w dół podąża za palcem, maleje i blednie. Krótki gest wraca na środek, długi wraca do kafelka bieżącego zdjęcia. Sprawdź także powrót po przesunięciu w bok, zamknięcie przy skali animacji 0 i zachowanie pozycji siatki przy kafelku poza ekranem (KL-PRZEGLADARKA-1 i -6, DS-RUCH-1 do -3).
-- [ ] Zoom dużego zdjęcia działa bez przycięć.
+- [ ] Powiększ zdjęcie 50 MP lub większe podwójnym tapnięciem poza środkiem i szczypaniem. Sprawdź ostrość szczegółów, przesuwanie przy powiększeniu i powrót do przewijania stron oraz zamykania w dół po oddaleniu. Powtórz na obróconym zdjęciu, przy skali animacji 0 oraz z akcjami czytnika ekranu (KL-PRZEGLADARKA-6, DS-RUCH-3, DS-DOSTEP-1 do -4).
+- [ ] GIF i animowany WebP po otwarciu pokazują kolejne klatki i wracają do początku. Przytrzymaj zdjęcie ruchome z osadzonym klipem i sprawdź powrót do zdjęcia po odtworzeniu. Sprawdź zatrzymanie odtwarzania przy przewinięciu na sąsiada, zamknięciu i przejściu aplikacji do tła (KL-PRZEGLADARKA-6 i -7).
 - [ ] Pasek klatek pokazuje film bez odtwarzania.
 - [ ] Ikonka dźwięku ma trzy stany, w tym „brak ścieżki” na nagraniu ekranu bez dźwięku.
 - [ ] Nagłówek zrzutu pokazuje „Zrzut ekranu · Instagram” z ikoną.

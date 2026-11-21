@@ -61,6 +61,9 @@ android {
         compose = true
         buildConfig = true
     }
+    sourceSets.named("androidTest") {
+        assets.srcDir(rootProject.file("../tools/demo-media/fixtures/viewer"))
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21

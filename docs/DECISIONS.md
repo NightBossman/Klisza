@@ -1696,3 +1696,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 ### D-271 · Animacja na ustalonej stronie (etap D1 · część 3/3)
 - **Decyzja:** GIF i animowany WebP rozpoznajemy po nagłówku dekodera. Sąsiedzi zachowują pierwszą klatkę jako podgląd. Ustalona strona na pierwszym planie odtwarza zapętloną animację w rozmiarze okna. Powiększenie skaluje bieżącą klatkę razem z jej animacją. Przesuwanie między stronami, zamknięcie i przejście do tła zatrzymują odtwarzanie.
 - **Dlaczego:** Tylko jeden obraz utrzymuje aktywny dekoder animacji, a pierwsza klatka pozostaje dostępna dla przejścia z kafelka i powrotu. [AnimatedImageDrawable](https://developer.android.com/reference/android/graphics/drawable/AnimatedImageDrawable)
+
+### D-272 · Osadzony klip zdjęcia ruchomego (etap D1 · część 3/3)
+- **Decyzja:** Dla zdjęcia ruchomego oznaczonego w indeksie zakres końcowego wideo wyznacza katalog XMP Motion Photo albo starszy `MicroVideoOffset`. Przytrzymanie lub akcja czytnika ekranu odtwarza klip jeden raz bez dźwięku. Zakończenie, zmiana strony, zamknięcie i przejście do tła przywracają zdjęcie.
+- **Decyzja:** Ten klip odtwarza systemowy MediaPlayer bezpośrednio z zakresu deskryptora, bez kopiowania i bez osobnego pliku. Pełny odtwarzacz filmów pozostaje w D2. Plik bez obsługiwanego zakresu lub z nieczytelnym wideo nadal otwiera się jako zdjęcie.
+- **Dlaczego:** Zakres bajtów oddziela klip od zdjęcia i innych części kontenera. Tryb niemy zapewnia przewidywalny odsłuch przy przytrzymaniu. [Motion Photo 1.0](https://developer.android.com/media/platform/motion-photo-format)

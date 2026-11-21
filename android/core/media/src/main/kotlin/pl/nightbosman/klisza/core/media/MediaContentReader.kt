@@ -49,7 +49,7 @@ class MediaContentReader(private val resolver: ContentResolver,
                 exif.getAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL),
                 exif.getAttribute(ExifInterface.TAG_SUBSEC_TIME_ORIGINAL), zone())
             val traits = XmpTraits.read(exif.getAttribute(ExifInterface.TAG_XMP))
-            motion = traits.first; hdr = hdr || traits.second
+            motion = traits.motion; hdr = hdr || traits.hdr
         }
         val hash = preview?.let { bitmap ->
             try { currentCoroutineContext().ensureActive(); encode(bitmap) } finally { bitmap.recycle() }

@@ -33,6 +33,7 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Element | `MediaItem` | Pojedyncze zdjęcie lub film widoczny w Kliszy. |
 | Zdjęcie | `MediaType.IMAGE` | Element-obraz, w tym GIF i animowany WebP. |
 | Film | `MediaType.VIDEO` | Element-wideo. |
+| Zdjęcie ruchome | `isMotionPhoto`, `MotionPhoto` | Zdjęcie z osadzonym klipem. W Przeglądarce przytrzymanie uruchamia odtwarzanie klipu. (D1) |
 | Indeks | `MediaIndex` | Lokalna baza Room: kopia robocza danych MediaStore plus własne metadane Kliszy. |
 | Stan synchronizacji | `IndexSyncEntity` | Wersja MediaStore i zapamiętana generacja, osobno dla każdego wolumenu. (B2) |
 | Klucz sortowania | `SortField` (`DATE`, `NAME`, `SIZE`, `PIXEL_AREA`, `DURATION`) | Dane porządkujące siatkę. (B2) |
@@ -85,6 +86,7 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Tryb zaznaczania | `SelectionMode` | Stan siatki, w którym kafelki się zaznacza zamiast otwierać. |
 | Licznik zaznaczenia | `SelectionSummary` | Liczba wybranych elementów, łączny rozmiar i liczba Na PC z bieżących danych siatki. (C5) |
 | Przeglądarka | `Viewer` | Pełnoekranowy podgląd elementu. |
+| Powiększenie zdjęcia | `ViewerZoom`, `ViewerRegions` | Powiększenie podwójnym tapnięciem lub szczypaniem i dekodowanie widocznego fragmentu. (D1) |
 | Interfejs przeglądarki | `ViewerChrome.VISIBLE` | Stan z nagłówkiem i dolnym paskiem. |
 | Tryb immersyjny | `ViewerChrome.HIDDEN` | Stan z samym elementem, bez interfejsu i pasków systemowych. |
 | Opcje | `ViewerOptionsSheet` | Arkusz z dodatkowymi akcjami przeglądarki. |
@@ -227,3 +229,5 @@ Te napisy mają brzmieć dokładnie tak w każdym miejscu interfejsu.
 | Pokaż w siatce | Statystyki, Sprzątacz |
 | Kopiuj dziennik | Centrum Ciemni |
 | O programie Ciemnia | Menu zasobnika i tytuł okna informacji Ciemni |
+| Powiększ · Oddal | Akcje czytnika ekranu na zdjęciu w Przeglądarce |
+| Odtwórz zdjęcie ruchome | Akcja przytrzymania dostępna w czytniku ekranu w Przeglądarce |
