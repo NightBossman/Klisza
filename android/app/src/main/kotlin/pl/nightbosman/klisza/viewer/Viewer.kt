@@ -55,6 +55,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import pl.nightbosman.klisza.BenchmarkMediaSetup
 import pl.nightbosman.klisza.R
+import pl.nightbosman.klisza.core.data.IndexedViewerDetails
 import pl.nightbosman.klisza.core.data.ViewerMetadata
 import pl.nightbosman.klisza.core.designsystem.KliszaIconSizes
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
@@ -80,6 +81,7 @@ import pl.nightbosman.klisza.navigation.ViewerState
 internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: ViewerOpening?,
     tile: (String) -> ViewerTile?, onClose: () -> Unit, onPage: (String) -> Unit, onToggleChrome: () -> Unit,
     observeMetadata: ((String) -> Flow<ViewerMetadata?>)? = null,
+    observeDetails: ((String) -> Flow<IndexedViewerDetails?>)? = null,
     videoMuted: Boolean = false, onVideoMuted: ((Boolean) -> Unit)? = null,
     loadVideoPosition: (suspend (GridMediaItem) -> Long)? = null,
     saveVideoPosition: ((GridMediaItem, Long) -> Unit)? = null) {
@@ -127,7 +129,8 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
             val visible = state.chrome == ViewerChrome.VISIBLE
             val toggleLabel = stringResource(if (visible) R.string.viewer_hide_chrome else R.string.viewer_show_chrome)
             val settledItem = items.getOrNull(pager.settledPage)
-            var optionsFor by rememberSaveable { mutableStateOf<String?>(null) }
+            var sheetFor by rememberSaveable { mutableStateOf<String?>(null) }
+            var showDetails by rememberSaveable { mutableStateOf(false) }
             val notice = remember { SnackbarHostState() }
             val active = !pager.isScrollInProgress && lifecycle == Lifecycle.State.RESUMED && motion.interactive
             val videoItem = settledItem?.takeIf { active && it.mediaType == MediaType.VIDEO }
@@ -174,7 +177,10 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                     ViewerVideoControls(playableVideo, onVideoMuted, with(LocalDensity.current) { bottomHeight.toDp() },
                         Modifier.fillMaxSize().then(chrome))
                 }
-                ViewerBottomBar(toggleLabel, onToggleChrome, { optionsFor = settledItem?.mediaId },
+                ViewerBottomBar(toggleLabel, onToggleChrome, {
+                    showDetails = false
+                    sheetFor = settledItem?.mediaId
+                },
                     Modifier.align(Alignment.BottomCenter).then(chrome).onSizeChanged { bottomHeight = it.height },
                     enabled = motion.interactive, optionsEnabled = active) {
                     if (playableVideo != null && videoItem != null && videoUri != null) {
@@ -184,14 +190,20 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                 SnackbarHost(notice, Modifier.align(Alignment.BottomCenter)
                     .padding(bottom = with(LocalDensity.current) { bottomHeight.toDp() }))
             }
-            val optionsItem = settledItem?.takeIf { it.mediaId == optionsFor && visible && motion.interactive }
-            LaunchedEffect(optionsItem?.mediaId) {
-                if (optionsItem == null) optionsFor = null
+            val sheetItem = settledItem?.takeIf { it.mediaId == sheetFor && visible && motion.interactive }
+            LaunchedEffect(sheetItem?.mediaId) {
+                if (sheetItem == null) sheetFor = null
             }
-            if (optionsItem != null) {
-                ViewerOptionsSheet(optionsItem.mediaType, onDismiss = { optionsFor = null }) { action ->
-                    optionsFor = null
-                    if (!launchViewerAction(context, optionsItem, action)) {
+            if (sheetItem != null && showDetails) {
+                key(sheetItem.mediaId, sheetItem.generationModified, sheetItem.modifiedAtMs, sheetItem.sizeBytes, sheetItem.path) {
+                    val indexed by remember(observeDetails) { observeDetails?.invoke(sheetItem.mediaId) ?: flowOf(null) }
+                        .collectAsStateWithLifecycle(initialValue = null)
+                    DetailsPanel(sheetItem, indexed, onDismiss = { sheetFor = null })
+                }
+            } else if (sheetItem != null) {
+                ViewerOptionsSheet(sheetItem.mediaType, onDismiss = { sheetFor = null }, onDetails = { showDetails = true }) { action ->
+                    sheetFor = null
+                    if (!launchViewerAction(context, sheetItem, action)) {
                         scope.launch { notice.showSnackbar(context.getString(action.failure)) }
                     }
                 }

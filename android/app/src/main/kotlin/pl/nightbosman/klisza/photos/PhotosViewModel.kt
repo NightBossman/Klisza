@@ -39,6 +39,10 @@ class PhotosViewModel(private val dao: MediaDao, settings: Flow<AppSettings> = f
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), PhotosState())
     fun retry() { reload.value++ }
     fun viewerMetadata(mediaId: String) = dao.observeViewerMetadata(mediaId)
+    fun viewerDetails(mediaId: String) = dao.observeViewerDetails(mediaId).catch { error ->
+        if (error !is SQLiteException) throw error
+        emit(null)
+    }
 
     suspend fun videoPosition(item: GridMediaItem): Long = videoPositions.withLock {
         try {

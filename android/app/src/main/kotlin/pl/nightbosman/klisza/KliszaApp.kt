@@ -149,6 +149,7 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                 if (viewer != null) Viewer(photosState.items, viewer, viewerOpening, viewerAnchor::tile,
                     { navigation.back() }, navigation::viewMedia, navigation::toggleViewerChrome,
                     observeMetadata = photosViewModel?.let { it::viewerMetadata },
+                    observeDetails = photosViewModel?.let { it::viewerDetails },
                     videoMuted = state.settings!!.videoMuted, onVideoMuted = viewModel::setVideoMuted.takeUnless { state.saving },
                     loadVideoPosition = photosViewModel?.let { it::videoPosition },
                     saveVideoPosition = photosViewModel?.let { it::saveVideoPosition })

@@ -408,6 +408,8 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 - [ ] Ikonka dźwięku ma trzy stany już przed odtworzeniem, w tym nieaktywny „Brak ścieżki audio” na filmie bez dźwięku. Wyciszenie obowiązuje po przejściu do innego filmu i restarcie Kliszy. Włącz dźwięk przy zerowej głośności multimediów i sprawdź komunikat (KL-WIDEO-2).
 - [ ] Film czeka na Odtwórz, a Wstrzymaj zatrzymuje klatkę. Sprawdź cztery prędkości, zapętlenie krótkiego filmu i przywrócenie pozycji długiego po zamknięciu oraz powrocie z tła. Przesunięcie do innego elementu zatrzymuje film. Czytnik ekranu odczytuje przyciski, a tryb immersyjny je chowa (KL-WIDEO-3 i -4, DS-DOSTEP-1 do -4).
 - [ ] Nagłówek zrzutu pokazuje „Zrzut ekranu · Instagram” z ikoną.
+- [ ] Otwórz Opcje na zdjęciu i filmie po przesunięciu w bok. Udostępnij i Otwórz za pomocą uruchamiają systemowy wybór aplikacji dla bieżącego elementu. Anulowanie wraca na tę samą stronę. Na zdjęciu Ustaw jako tapetę otwiera systemowe kadrowanie i wybór ekranu (KL-PRZEGLADARKA-5, DS-EKRANY-6 i -7).
+- [ ] W Szczegółach sprawdź rzeczywisty format pliku demonstracyjnego z innym rozszerzeniem, wymiary po obrocie, rozmiar, pełną ścieżkę, źródło, dane aparatu i GPS, przestrzeń barw, HDR i stan Na PC. Daty mają osobne wiersze, a rozbieżność większa niż minuta jest oznaczona. Sprawdź zdjęcie z datą w nazwie bez godziny. Przy 200% tekstu przewiń do końca arkusza, odczytaj akcje czytnikiem ekranu i zamknij arkusz przy skali animacji 0 (KL-PRZEGLADARKA-8, DS-EKRANY-7, DS-RUCH-3, DS-DOSTEP-1 do -4).
 - [ ] Znak wodny tworzy kopię obok oryginału, nieobróconą i z poprawną datą.
 - [ ] Zdjęcie otwarte z menedżera plików trafia do Kliszy.
 

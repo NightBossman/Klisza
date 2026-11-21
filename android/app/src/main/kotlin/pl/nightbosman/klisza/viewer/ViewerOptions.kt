@@ -24,6 +24,7 @@ import pl.nightbosman.klisza.core.designsystem.KliszaIconSizes
 import pl.nightbosman.klisza.core.designsystem.KliszaShapes
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
 import pl.nightbosman.klisza.core.designsystem.icons.KliszaIcons
+import pl.nightbosman.klisza.core.designsystem.icons.Info
 import pl.nightbosman.klisza.core.designsystem.icons.Share2
 import pl.nightbosman.klisza.core.designsystem.icons.SquareArrowOutUpRight
 import pl.nightbosman.klisza.core.designsystem.icons.Wallpaper
@@ -37,13 +38,16 @@ internal enum class ViewerAction(val label: Int, val failure: Int) {
     OPEN_WITH(R.string.viewer_open_with, R.string.viewer_open_with_unavailable),
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ViewerOptionsSheet(type: MediaType, onDismiss: () -> Unit, onAction: (ViewerAction) -> Unit) {
+internal fun ViewerOptionsSheet(type: MediaType, onDismiss: () -> Unit, onDetails: () -> Unit,
+    onAction: (ViewerAction) -> Unit) {
     ViewerSheet(R.string.viewer_options, onDismiss) {
-        if (type == MediaType.IMAGE) ViewerOption(ViewerAction.WALLPAPER, KliszaIcons.Wallpaper, onAction)
-        ViewerOption(ViewerAction.SHARE, KliszaIcons.Share2, onAction)
-        ViewerOption(ViewerAction.OPEN_WITH, KliszaIcons.SquareArrowOutUpRight, onAction)
+        if (type == MediaType.IMAGE) ViewerOption(ViewerAction.WALLPAPER.label, KliszaIcons.Wallpaper) {
+            onAction(ViewerAction.WALLPAPER)
+        }
+        ViewerOption(R.string.viewer_details, KliszaIcons.Info, onDetails)
+        ViewerOption(ViewerAction.SHARE.label, KliszaIcons.Share2) { onAction(ViewerAction.SHARE) }
+        ViewerOption(ViewerAction.OPEN_WITH.label, KliszaIcons.SquareArrowOutUpRight) { onAction(ViewerAction.OPEN_WITH) }
     }
 }
 
@@ -61,13 +65,13 @@ internal fun ViewerSheet(title: Int, onDismiss: () -> Unit, content: @Composable
 }
 
 @Composable
-private fun ViewerOption(action: ViewerAction, icon: ImageVector, onAction: (ViewerAction) -> Unit) {
+private fun ViewerOption(label: Int, icon: ImageVector, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = KliszaSpacing.touchTarget)
-        .clickable(role = Role.Button) { onAction(action) }
+        .clickable(role = Role.Button, onClick = onClick)
         .padding(horizontal = KliszaSpacing.screen, vertical = KliszaSpacing.unit),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.screen)) {
         Icon(icon, null, Modifier.size(KliszaIconSizes.action))
-        Text(stringResource(action.label), style = MaterialTheme.typography.bodyLarge)
+        Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
     }
 }
 

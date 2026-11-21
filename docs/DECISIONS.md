@@ -1729,3 +1729,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 ### D-278 · Systemowe akcje dla bieżącego elementu (etap D3)
 - **Decyzja:** Tapeta jest dostępna dla zdjęć i otwiera kadrowanie przez `WallpaperManager`. Udostępnij i Otwórz za pomocą używają systemowego wyboru aplikacji oraz identyfikatora URI MediaStore z tymczasowym dostępem do odczytu. Arkusz jest związany z ustaloną stroną Przeglądarki.
 - **Dlaczego:** Kadrowanie i wybór ekranu pozostają po stronie systemu. Odbiorca dostaje dostęp do wskazanego elementu po wyborze użytkownika. [WallpaperManager](https://developer.android.com/reference/android/app/WallpaperManager#getCropAndSetWallpaperIntent(android.net.Uri)) i [udostępnianie w Androidzie](https://developer.android.com/training/sharing/send).
+
+### D-279 · Szczegóły odczytywane po otwarciu arkusza (etap D3)
+- **Decyzja:** Szczegóły obserwują jeden rekord indeksu i uzupełniają go odczytem nagłówków pliku poza wątkiem interfejsu. Pełna ścieżka pochodzi z MediaStore, a GPS zdjęcia wymaga przyznanego dostępu do lokalizacji mediów. Dane bez odczytu mają stan „Brak danych”.
+- **Decyzja:** Porównujemy daty EXIF, MediaStore, nazwę pliku i modyfikację. Dla dwóch znanych chwil próg jest ściśle większy od minuty. Datę bez godziny porównujemy według lokalnego dnia.
+- **Dlaczego:** Rozmiar indeksu i koszt otwarcia Przeglądarki nie rosną o dane aparatu, kolorów i GPS. Porównanie dnia nie traktuje technicznego południa z nazwy WhatsAppa jako czasu wykonania. [Dostęp do lokalizacji mediów](https://developer.android.com/training/data-storage/shared/media#location).

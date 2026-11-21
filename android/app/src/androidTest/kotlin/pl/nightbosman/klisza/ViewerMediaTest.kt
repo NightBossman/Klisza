@@ -1,6 +1,7 @@
 package pl.nightbosman.klisza
 
 import android.graphics.RectF
+import android.content.Intent
 import android.graphics.drawable.AnimatedImageDrawable
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -9,6 +10,8 @@ import android.util.Size
 import androidx.exifinterface.media.ExifInterface
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.*
@@ -17,7 +20,10 @@ import pl.nightbosman.klisza.core.media.ViewerRegions
 import pl.nightbosman.klisza.core.media.loadMotionPhoto
 import pl.nightbosman.klisza.core.media.loadViewerAnimation
 import pl.nightbosman.klisza.core.media.loadViewerImage
+import pl.nightbosman.klisza.core.media.readMediaDetails
 import pl.nightbosman.klisza.core.model.MediaType
+import pl.nightbosman.klisza.viewer.ViewerAction
+import pl.nightbosman.klisza.viewer.viewerMediaIntent
 
 class ViewerMediaTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -101,6 +107,62 @@ class ViewerMediaTest {
         val outside = motionFixture("outside.jpg", """camera:MicroVideo="1" camera:MicroVideoOffset="9000000000"""")
         assertNull(loadMotionPhoto(resolver, Uri.fromFile(disabled)))
         assertNull(loadMotionPhoto(resolver, Uri.fromFile(outside)))
+    }
+
+    @Test fun detailsReadTheActualFileAndExposePhotoCoordinatesOnlyWhenAllowed() = runBlocking {
+        val file = fixture("large.jpg", "demo.png")
+        ExifInterface(file).apply {
+            setAttribute(ExifInterface.TAG_ORIENTATION, "6")
+            setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, "2026:11:20 12:34:56")
+            setAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL, "+01:00")
+            setAttribute(ExifInterface.TAG_MODEL, "Demo")
+            setAttribute(ExifInterface.TAG_LENS_MODEL, "Demo 35 mm")
+            setAttribute(ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY, "200")
+            setAttribute(ExifInterface.TAG_F_NUMBER, "2.8")
+            setAttribute(ExifInterface.TAG_EXPOSURE_TIME, "0.004")
+            setAttribute(ExifInterface.TAG_FOCAL_LENGTH, "35/1")
+            setLatLong(0.5, -1.5)
+            saveAttributes()
+        }
+        val uri = Uri.fromFile(file)
+        val zone = ZoneId.of("Europe/Warsaw")
+        val details = readMediaDetails(context, uri, MediaType.IMAGE, true, zone)
+        assertEquals("JPEG", details.format)
+        assertEquals(file.absolutePath, details.fullPath)
+        assertEquals(6400, details.dimensions?.displayWidth)
+        assertEquals(8000, details.dimensions?.displayHeight)
+        assertEquals(Instant.parse("2026-11-20T11:34:56Z").toEpochMilli(), details.exifTakenAtMs)
+        val camera = requireNotNull(details.camera)
+        assertEquals("Demo", camera.model)
+        assertEquals("Demo 35 mm", camera.lens)
+        assertEquals(200, camera.iso)
+        assertEquals(2.8, requireNotNull(camera.aperture), 0.001)
+        assertEquals(0.004, requireNotNull(camera.exposureSeconds), 0.000001)
+        assertEquals(35.0, requireNotNull(camera.focalLengthMm), 0.001)
+        val coordinates = requireNotNull(details.coordinates)
+        assertEquals(0.5, coordinates.latitude, 0.000001)
+        assertEquals(-1.5, coordinates.longitude, 0.000001)
+        assertNotNull(details.colorSpace)
+        assertEquals(false, details.hdr)
+        assertNull(readMediaDetails(context, uri, MediaType.IMAGE, false, zone).coordinates)
+    }
+
+    @Test fun externalIntentsGrantReadAccessToOnlyTheSelectedUri() {
+        val uri = Uri.parse("content://media/external_primary/video/media/1")
+        val share = viewerMediaIntent(ViewerAction.SHARE, uri, "video/mp4")
+        val open = viewerMediaIntent(ViewerAction.OPEN_WITH, uri, "video/mp4")
+        assertEquals(Intent.ACTION_SEND, share.action)
+        assertEquals(uri, share.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java))
+        assertEquals(Intent.ACTION_VIEW, open.action)
+        assertEquals(uri, open.data)
+        for (intent in listOf(share, open)) {
+            assertEquals("video/mp4", intent.type)
+            assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION, intent.flags)
+            assertEquals(uri, intent.clipData!!.getItemAt(0).uri)
+            val chooser = Intent.createChooser(intent, null)
+            assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION, chooser.flags)
+            assertEquals(uri, chooser.clipData!!.getItemAt(0).uri)
+        }
     }
 
     private fun motionFixture(name: String, attributes: String, children: String = ""): File =

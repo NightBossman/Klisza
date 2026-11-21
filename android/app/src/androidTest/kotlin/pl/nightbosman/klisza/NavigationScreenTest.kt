@@ -3,6 +3,7 @@ package pl.nightbosman.klisza
 import android.content.ContentUris
 import android.content.ContentValues
 import android.provider.MediaStore
+import android.view.KeyEvent
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -24,6 +25,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
 import androidx.room.Room
+import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.*
@@ -169,6 +171,36 @@ class NavigationScreenTest {
         } finally {
             check(resolver.delete(uri, null, null) == 1)
         }
+    }
+
+    @Test fun optionsAndDetailsFollowTheSettledMediaAndBackClosesTheSheetFirst() {
+        val name = "IMG-20261120-WA0001.jpg"
+        val timestamp = java.time.Instant.parse("2026-11-20T12:00:00Z").toEpochMilli()
+        val photo = MediaItemEntity("first", "demo", 1, "Pictures/Demo/$name", name, MediaType.IMAGE,
+            "image/jpeg", null, 42, modifiedAtMs = timestamp + 61_000, mediaStoreTakenAtMs = timestamp,
+            detectedFormat = "PNG", sourceApp = "com.instagram.android")
+        val film = MediaItemEntity("second", "demo", 2, "Movies/Demo/zzz.mp4", "zzz.mp4", MediaType.VIDEO,
+            "video/mp4", null, 84, modifiedAtMs = timestamp)
+        renderApp(listOf(photo, film), animations = false)
+        compose.onNodeWithTag("tile_first").performClick()
+        val options = compose.onNodeWithContentDescription(text(R.string.viewer_options))
+        options.performClick()
+        compose.onNodeWithText(text(R.string.viewer_wallpaper)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.viewer_share)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.viewer_open_with)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.viewer_details)).performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText(text(R.string.details_date_disagreement)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("PNG").assertExists()
+        compose.onNodeWithText("Instagram").assertExists()
+        compose.onNodeWithText(text(R.string.details_date_file_name)).assertExists()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.onNodeWithTag("viewer_page_first").assertIsDisplayed().performTouchInput { swipeLeft() }
+        compose.waitUntil(5_000) { navigation.state.value.viewer?.mediaId == "second" }
+        options.performClick()
+        compose.onNodeWithText(text(R.string.viewer_wallpaper)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.viewer_details)).assertIsDisplayed()
     }
 
     @Test fun shortDownwardDragReturnsAndLongDragClosesTheSettledPage() {
