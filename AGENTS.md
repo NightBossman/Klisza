@@ -17,6 +17,7 @@ Budujesz **Kliszę** (galerię na Androida, Kotlin + Compose) i **Ciemnię** (je
    - `git log -15 --oneline`.
 
    Po resztę dokumentów sięgasz tylko wtedy, gdy etap tego wymaga.
+5. Sprawdź czasy ostatnich przebiegów CI: `powershell -NoProfile -File tools/ci-times.ps1` (działa też w `pwsh`). Skrypt podaje czasy zadań z 5 ostatnich przebiegów na `main` i ocenę: `OK`, `INTERVENE` (zadanie dłuższe niż 8 min) albo `OVER LIMIT` (dłuższe niż 10 min). Przy dwóch ostatnich ocenach skracasz CI na końcu pracy według reguły 20.
 
 Nie zakładaj, że pamiętasz poprzednią sesję. Każda sesja zaczyna się bez pamięci. Stan projektu jest wyłącznie w `STATUS.md`, w dzienniku decyzji i w historii Gita.
 
@@ -119,6 +120,16 @@ Gdzie szukać, gdy etap wymaga szerszego kontekstu:
     - Na koniec każdego etapu albo części sprawdzasz rozmiar `target/`. Powyżej 5 GB uruchamiasz `cargo clean`, ale nie w trakcie pomiaru.
     - Przed krokami z plikami 1 GiB zapisujesz wolne miejsce na dysku, a po sprzątaniu sprawdzasz, że wróciło. Różnicę podajesz w raporcie.
     - Nie zostawiasz danych w profilu konta piaskownicy ani w systemowych katalogach tymczasowych.
+20. **Czas CI.** Każde zadanie CI trwa najwyżej 10 minut. Od 8 minut interweniujesz sam, bez czekania na prośbę właściciela.
+    - Interweniujesz na końcu pracy: po ukończeniu części lub etapu, przed raportem dla właściciela. Nie przerywasz dla tego bieżącego kroku.
+    - Najpierw diagnoza: czasy kroków (`gh run view <id> --json jobs`), zadań Gradle (`--profile`) lub Cargo (`--timings`). Potem poprawka: podział na równoległe zadania, cache, usunięcie zdublowanej pracy.
+    - Nie usuwasz ani nie osłabiasz kontroli (testy, lint, clippy, podpis, repo-guard, generatory), żeby zmieścić się w czasie. Wolno je przenieść do równoległego zadania.
+    - Zmianę sprawdzasz na tymczasowej gałęzi `ci/…`, na której workflow uruchamia tylko zmieniane zadania. Potem usuwasz gałąź i jej cache (`gh cache delete`).
+    - Commit `ci(<etap>): …`, decyzja w dzienniku, czasy przed i po w raporcie. Jeśli nie zdążysz, wpisujesz problem do „Długu technicznego”.
+21. **CI a dokumentacja.** Push zmieniający tylko dokumentację nie uruchamia CI (filtr `paths` w `.github/workflows/ci.yml`).
+    - Nie wymuszasz wtedy CI: bez `gh workflow run`, `gh run rerun`, pustych commitów i bez czekania na wynik. W raporcie piszesz „CI pominięte: tylko dokumentacja”.
+    - Dokumenty czytane przez build lub testy (np. `docs/PROTOCOL.md`, `docs/DESIGN.md`, `THIRD_PARTY_NOTICES.md`) są w filtrze wyjątkami i uruchamiają CI. Nowy taki plik dopisujesz do wyjątków w tym samym commicie.
+    - `STATUS.md` i `CHANGELOG.md` są dokumentacją: limit linii `STATUS.md` sprawdza hook repo-guard przy commicie, a `CHANGELOG.md` workflow wydania.
 
 ## Środowisko
 
