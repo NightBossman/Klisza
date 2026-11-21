@@ -1717,3 +1717,7 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 - **Decyzja:** Pozycja filmu dłuższego niż 30 s trafia do Room przy wstrzymaniu, opuszczeniu strony, przejściu do tła lub zakończeniu. Zapis wiążemy z ID, generacją, czasem modyfikacji i rozmiarem filmu. Po naturalnym końcu film wraca do początku; po powrocie zawsze czeka na Odtwórz.
 - **Decyzja:** Ikonka dźwięku ma 32 dp i cel dotyku 48 dp. Tło aktywnej ikonki ma krycie 42% (DS-EKRANY-6 podaje 40%), a w stanie bez ścieżki ma 65%. Test sprawdza kontrast 3:1 także na białej klatce (DS-DOSTEP-1).
 - **Dlaczego:** DataStore zachowuje wspólny wybór, a osobna tabela pozycji pozwala wznowić dowolny długi film bez wywoływania odczytu całej siatki. Spóźniony zapis nie może nadpisać pozycji nowszej wersji pliku.
+
+### D-276 · Klatki kluczowe i pamięć Paska klatek (etap D2 · część 2/2)
+- **Decyzja:** Systemowy `MediaMetadataRetriever` próbuje 15 równo rozłożonych pozycji z `OPTION_CLOSEST_SYNC`. Zapisujemy jeden obraz WebP z kwadratami 72 px w osobnym katalogu z limitem 64 MiB i pamięcią RAM 4 MiB. Używamy klucza wersji pliku miniatury oraz istniejącego atomowego zapisu i usuwania najdawniej używanych wpisów.
+- **Dlaczego:** Jeden odczyt z pamięci podręcznej wystarcza do pokazania całego paska. Dekodowanie poza wątkiem UI i sprawdzanie anulowania między klatkami ograniczają pracę po zmianie filmu. Brak dekodowalnych klatek nie zapełnia pamięci podręcznej. [MediaMetadataRetriever](https://developer.android.com/reference/android/media/MediaMetadataRetriever)

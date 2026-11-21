@@ -1,0 +1,116 @@
+package pl.nightbosman.klisza.core.media
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.ImageDecoder
+import android.graphics.Paint
+import android.graphics.Rect
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.util.LruCache
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
+import java.nio.ByteBuffer
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+const val FILMSTRIP_FRAME_COUNT = 15
+const val FILMSTRIP_FRAME_EDGE = 72
+private const val FILMSTRIP_WIDTH = FILMSTRIP_FRAME_COUNT * FILMSTRIP_FRAME_EDGE
+
+class FilmstripLoader(context: Context,
+    private val disk: ThumbnailDiskCache = ThumbnailDiskCache(File(context.cacheDir, "filmstrips-v1"), 64L * 1024 * 1024)) {
+    private val context = context.applicationContext
+    private val memory = object : LruCache<String, Bitmap>(4 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
+    }
+    private val decoder = Mutex()
+
+    fun peek(key: String): Bitmap? = memory.get(key)
+
+    fun clearMemory() = memory.evictAll()
+
+    suspend fun load(uri: Uri, key: String): Bitmap? = withContext(Dispatchers.IO) {
+        peek(key)?.let { return@withContext it }
+        decoder.withLock {
+            peek(key)?.let { return@withLock it }
+            val image = read(key) ?: generate(uri, key) ?: return@withLock null
+            currentCoroutineContext().ensureActive()
+            memory.put(key, image)
+            image
+        }
+    }
+
+    private fun read(key: String): Bitmap? = try {
+        disk.read(key)?.let { data ->
+            try {
+                ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(data))) { decoder, info, _ ->
+                    if (info.size.width != FILMSTRIP_WIDTH || info.size.height != FILMSTRIP_FRAME_EDGE) {
+                        throw IOException("Invalid filmstrip dimensions")
+                    }
+                    decoder.allocator = ImageDecoder.ALLOCATOR_HARDWARE
+                }
+            } catch (_: IOException) {
+                disk.remove(key)
+                null
+            }
+        }
+    } catch (_: IOException) { null }
+
+    private suspend fun generate(uri: Uri, key: String): Bitmap? {
+        val filmstrip = Bitmap.createBitmap(FILMSTRIP_WIDTH, FILMSTRIP_FRAME_EDGE, Bitmap.Config.ARGB_8888)
+        try {
+            if (!drawFrames(uri, Canvas(filmstrip))) return null
+            currentCoroutineContext().ensureActive()
+            try {
+                val output = ByteArrayOutputStream()
+                if (filmstrip.compress(Bitmap.CompressFormat.WEBP_LOSSY, 82, output)) {
+                    currentCoroutineContext().ensureActive()
+                    disk.write(key, output.toByteArray())
+                }
+            } catch (_: IOException) { }
+            return filmstrip.copy(Bitmap.Config.HARDWARE, false)
+        } finally {
+            filmstrip.recycle()
+        }
+    }
+
+    private suspend fun drawFrames(uri: Uri, canvas: Canvas): Boolean = try {
+        MediaMetadataRetriever().use { source ->
+            source.setDataSource(context, uri)
+            val durationMs = source.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                ?: return@use false
+            if (durationMs !in 1..Long.MAX_VALUE / 1_000) return@use false
+            val lastUs = durationMs * 1_000 - 1
+            val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+            for (index in 0 until FILMSTRIP_FRAME_COUNT) {
+                currentCoroutineContext().ensureActive()
+                val timestampUs = (lastUs.toDouble() * index / (FILMSTRIP_FRAME_COUNT - 1)).toLong()
+                val frame = source.getScaledFrameAtTime(timestampUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                    FILMSTRIP_FRAME_EDGE * 2, FILMSTRIP_FRAME_EDGE * 2) ?: return@use false
+                try {
+                    val side = minOf(frame.width, frame.height)
+                    val left = (frame.width - side) / 2
+                    val top = (frame.height - side) / 2
+                    val destination = index * FILMSTRIP_FRAME_EDGE
+                    canvas.drawBitmap(frame, Rect(left, top, left + side, top + side),
+                        Rect(destination, 0, destination + FILMSTRIP_FRAME_EDGE, FILMSTRIP_FRAME_EDGE), paint)
+                } finally {
+                    frame.recycle()
+                }
+            }
+            true
+        }
+    } catch (_: IOException) { false }
+        catch (_: SecurityException) { false }
+        catch (_: IllegalArgumentException) { false }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: IllegalStateException) { false }
+}

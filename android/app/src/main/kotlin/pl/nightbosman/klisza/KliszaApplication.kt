@@ -7,11 +7,14 @@ import pl.nightbosman.klisza.core.data.SettingsRepository
 import pl.nightbosman.klisza.core.data.AlbumRepository
 import pl.nightbosman.klisza.core.media.AndroidFolderPresence
 import pl.nightbosman.klisza.core.media.AndroidSourceApps
+import pl.nightbosman.klisza.core.media.FilmstripLoader
 import pl.nightbosman.klisza.core.data.SourceAppRepository
 
 class KliszaApplication : Application(), Configuration.Provider {
     private val thumbnailLoader = lazy { pl.nightbosman.klisza.core.media.ThumbnailLoader(this) }
     val thumbnails by thumbnailLoader
+    private val filmstripLoader = lazy { FilmstripLoader(this) }
+    val filmstrips by filmstripLoader
     val mediaIndex: MediaIndex by lazy { MediaIndex.open(this) }
     val settings: SettingsRepository by lazy { SettingsRepository.open(this) }
     val albums: AlbumRepository by lazy { AlbumRepository(mediaIndex) }
@@ -33,5 +36,6 @@ class KliszaApplication : Application(), Configuration.Provider {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (thumbnailLoader.isInitialized()) thumbnails.clearMemory()
+        if (filmstripLoader.isInitialized()) filmstrips.clearMemory()
     }
 }
