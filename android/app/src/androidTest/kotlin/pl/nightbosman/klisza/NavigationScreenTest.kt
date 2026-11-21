@@ -1,5 +1,8 @@
 package pl.nightbosman.klisza
 
+import android.content.ContentUris
+import android.content.ContentValues
+import android.provider.MediaStore
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -8,9 +11,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
@@ -116,6 +122,53 @@ class NavigationScreenTest {
         compose.onNodeWithTag("tile_first").performTouchInput { longClick() }
         compose.waitUntil(5_000) { navigation.state.value.selected == setOf("first") }
         compose.onNodeWithTag("viewer").assertDoesNotExist()
+    }
+
+    @Test fun filmstripTapDragAndAccessibilitySeekKeepTheVideoPaused() {
+        val context = compose.activity
+        val resolver = context.contentResolver
+        val volume = MediaStore.VOLUME_EXTERNAL_PRIMARY
+        val name = "KliszaFilmstrip-${UUID.randomUUID()}.mp4"
+        val folder = "Movies/KliszaViewerTests/"
+        val uri = checkNotNull(resolver.insert(MediaStore.Video.Media.getContentUri(volume), ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }))
+        try {
+            checkNotNull(resolver.openOutputStream(uri)).use { output ->
+                context.assets.open("demo-media/landscape.mp4").use { it.copyTo(output) }
+            }
+            resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+            val film = MediaItemEntity("film", volume, ContentUris.parseId(uri), "$folder$name", name,
+                MediaType.VIDEO, "video/mp4", null, 1, modifiedAtMs = 0, durationMs = 2_000)
+            val neighbor = MediaItemEntity("next", "demo", 1, "Pictures/Demo/Next.jpg", "Next.jpg",
+                MediaType.IMAGE, "image/jpeg", null, 42, modifiedAtMs = 0)
+            renderApp(listOf(film, neighbor), animations = false)
+            compose.onNodeWithTag("tile_film").performClick()
+            val filmstrip = compose.onNodeWithTag("viewer_filmstrip")
+            val track = hasTestTag("viewer_filmstrip") and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress)
+            compose.waitUntil(8_000) { compose.onAllNodes(track).fetchSemanticsNodes().isNotEmpty() }
+            fun position() = filmstrip.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current
+
+            filmstrip.assertIsDisplayed().performTouchInput { click(Offset(width * .75f, centerY)) }
+            compose.waitUntil(5_000) { position() in 1_400f..1_600f }
+            filmstrip.performTouchInput { swipe(Offset(width * .75f, centerY), Offset(width * .25f, centerY)) }
+            compose.waitUntil(5_000) { position() in 400f..600f }
+            assertEquals("film", navigation.state.value.viewer?.mediaId)
+            filmstrip.performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(1_250f)) }
+            compose.waitUntil(5_000) { position() == 1_250f }
+            compose.onNodeWithContentDescription(text(R.string.viewer_video_play)).assertIsDisplayed()
+
+            compose.onNodeWithContentDescription(text(R.string.viewer_hide_chrome)).performClick()
+            filmstrip.assertDoesNotExist()
+            compose.onNodeWithTag("viewer_page_film").performTouchInput { click(center) }
+            filmstrip.assertIsDisplayed()
+            back()
+        } finally {
+            check(resolver.delete(uri, null, null) == 1)
+        }
     }
 
     @Test fun shortDownwardDragReturnsAndLongDragClosesTheSettledPage() {

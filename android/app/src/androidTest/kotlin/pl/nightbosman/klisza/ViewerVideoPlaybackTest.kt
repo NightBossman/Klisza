@@ -43,6 +43,28 @@ class ViewerVideoPlaybackTest {
         }
     }
 
+    @Test fun scrubbingPausesPlaybackAndReleaseSeeksToTheRequestedPosition() = withVideo("landscape.mp4") { video ->
+        waitFor { video.canSeek && video.audioIndicator == AudioIndicator.MUTED }
+        instrumentation.runOnMainSync { video.togglePlaying() }
+        waitFor { video.playing && video.positionMs > 150L }
+        instrumentation.runOnMainSync {
+            assertTrue(video.beginScrub())
+            video.previewScrub(1_100L)
+            assertEquals(1_100L, video.playheadMs)
+            video.finishScrub(1_350L)
+        }
+        waitFor { !video.playing && video.positionMs == 1_350L }
+        SystemClock.sleep(200)
+        instrumentation.runOnMainSync {
+            assertEquals(1_350L, video.positionMs)
+            assertEquals(AudioIndicator.MUTED, video.audioIndicator)
+            assertTrue(video.beginScrub())
+            video.previewScrub(150L)
+            video.cancelScrub()
+        }
+        waitFor { !video.playing && video.positionMs == 1_350L }
+    }
+
     private fun withVideo(name: String, test: (ViewerVideoPlayback) -> Unit) {
         val file = File.createTempFile("viewer-video-", "-$name", context.cacheDir)
         try {

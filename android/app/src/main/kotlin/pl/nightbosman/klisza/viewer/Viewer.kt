@@ -29,8 +29,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -82,6 +84,7 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
     val motion = remember { ViewerMotion(opening, animations) }
     val scope = rememberCoroutineScope()
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val context = LocalContext.current
     val currentClose by rememberUpdatedState(onClose)
     LaunchedEffect(motion.exit, animations) {
         motion.animate(animations, scheme)
@@ -119,6 +122,17 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
             val visible = state.chrome == ViewerChrome.VISIBLE
             val toggleLabel = stringResource(if (visible) R.string.viewer_hide_chrome else R.string.viewer_show_chrome)
             val settledItem = items.getOrNull(pager.settledPage)
+            val active = !pager.isScrollInProgress && lifecycle == Lifecycle.State.RESUMED && motion.interactive
+            val videoItem = settledItem?.takeIf { active && it.mediaType == MediaType.VIDEO }
+            val videoUri = videoItem?.let {
+                remember(it.volumeName, it.mediaStoreId, it.path) { BenchmarkMediaSetup.thumbnailUri(context, it) }
+            }
+            val video = if (videoItem != null && videoUri != null) {
+                key(videoUri, videoItem.mediaId, videoItem.generationModified, videoItem.modifiedAtMs, videoItem.sizeBytes) {
+                    rememberViewerVideo(videoUri, videoMuted, { loadVideoPosition?.invoke(videoItem) ?: 0L },
+                        { position -> saveVideoPosition?.invoke(videoItem, position) })
+                }
+            } else null
             val zoom = remember(settledItem?.mediaId, settledItem?.generationModified, settledItem?.modifiedAtMs, size) {
                 settledItem?.takeIf { it.mediaType == MediaType.IMAGE }?.let {
                     ViewerZoom(Rect(0f, 0f, size.width.toFloat(), size.height.toFloat()))
@@ -132,9 +146,8 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                 val item = items[it]
                 val settled = item.mediaId == settledItem?.mediaId
                 ViewerPage(item, size, opening?.takeIf { it.mediaId == item.mediaId }?.bitmap, motion,
-                    zoom.takeIf { settled }, visible, toggleLabel, onToggleChrome,
-                    active = settled && !pager.isScrollInProgress && lifecycle == Lifecycle.State.RESUMED && motion.interactive,
-                    videoMuted, onVideoMuted, loadVideoPosition, saveVideoPosition)
+                    zoom.takeIf { settled }, toggleLabel, onToggleChrome,
+                    active = settled && active, video = video.takeIf { settled })
             }
             if (visible) {
                 val item = items.getOrNull(pager.currentPage)
@@ -144,8 +157,22 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                         .collectAsStateWithLifecycle(initialValue = null)
                     ViewerHeader(item, metadata, Modifier.align(Alignment.TopCenter).then(chrome))
                 }
-                ViewerBottomBar(toggleLabel, onToggleChrome, Modifier.align(Alignment.BottomCenter).then(chrome),
-                    enabled = motion.interactive)
+                val scrim = KliszaSpecialColors.viewerScrimBottom
+                Spacer(Modifier.align(Alignment.BottomCenter).then(chrome).fillMaxWidth()
+                    .height(KliszaSpacing.viewerScrimBottom).background(
+                        Brush.verticalGradient(0f to Color.Transparent, .6f to scrim, 1f to scrim)))
+                var bottomHeight by remember { mutableIntStateOf(0) }
+                val playableVideo = video?.takeUnless { it.failed }
+                if (playableVideo != null) {
+                    ViewerVideoControls(playableVideo, onVideoMuted, with(LocalDensity.current) { bottomHeight.toDp() },
+                        Modifier.fillMaxSize().then(chrome))
+                }
+                ViewerBottomBar(toggleLabel, onToggleChrome, Modifier.align(Alignment.BottomCenter).then(chrome)
+                    .onSizeChanged { bottomHeight = it.height }, enabled = motion.interactive) {
+                    if (playableVideo != null && videoItem != null && videoUri != null) {
+                        Filmstrip(playableVideo, videoUri, videoItem)
+                    }
+                }
             }
         } else BackHandler(onBack = onClose)
     }
@@ -154,19 +181,12 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
 @Composable
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private fun ViewerPage(item: GridMediaItem, size: Size, openingPreview: Bitmap?, motion: ViewerMotion,
-    zoom: ViewerZoom?, chromeVisible: Boolean, toggleLabel: String, onToggle: () -> Unit, active: Boolean,
-    videoMuted: Boolean, onVideoMuted: ((Boolean) -> Unit)?,
-    loadVideoPosition: (suspend (GridMediaItem) -> Long)?, saveVideoPosition: ((GridMediaItem, Long) -> Unit)?) {
+    zoom: ViewerZoom?, toggleLabel: String, onToggle: () -> Unit, active: Boolean,
+    video: ViewerVideoPlayback?) {
     val context = LocalContext.current
     val uri = remember(item.volumeName, item.mediaStoreId, item.path, item.mediaType) {
         BenchmarkMediaSetup.thumbnailUri(context, item)
     }
-    val video = if (active && item.mediaType == MediaType.VIDEO) {
-        key(uri, item.generationModified, item.modifiedAtMs, item.sizeBytes) {
-            rememberViewerVideo(uri, videoMuted, { loadVideoPosition?.invoke(item) ?: 0L },
-                { position -> saveVideoPosition?.invoke(item, position) })
-        }
-    } else null
     val (displayed, failed) = key(uri, item.generationModified, item.modifiedAtMs, item.sizeBytes, size) {
         val result by produceState(openingPreview?.let { ViewerImage(it) } to false) {
             if (openingPreview == null) item.thumbHash?.let { hash ->
@@ -254,8 +274,6 @@ private fun ViewerPage(item: GridMediaItem, size: Size, openingPreview: Bitmap?,
             key(video) {
                 ViewerVideoFrame(video, Modifier.fillMaxSize().viewerPlaybackLayer(null, motion) { video.frameVisible })
             }
-            if (chromeVisible) ViewerVideoControls(video, onVideoMuted,
-                Modifier.fillMaxSize().graphicsLayer { alpha = motion.opacity })
         } else if (video?.failed == true) {
             Text(stringResource(R.string.viewer_video_unavailable),
                 Modifier.background(KliszaSpecialColors.viewerScrimBottom).padding(KliszaSpacing.screen),
@@ -289,14 +307,13 @@ private fun Modifier.viewerPlaybackLayer(zoom: ViewerZoom?, motion: ViewerMotion
     }
 
 @Composable
-private fun ViewerBottomBar(label: String, onHide: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    Box(modifier.fillMaxWidth()) {
-        val scrim = KliszaSpecialColors.viewerScrimBottom
-        Spacer(Modifier.fillMaxWidth().height(KliszaSpacing.viewerScrimBottom).background(
-            Brush.verticalGradient(0f to Color.Transparent, .6f to scrim, 1f to scrim)))
-        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
-            .padding(horizontal = KliszaSpacing.screen).testTag("viewer_bottom_bar"),
+private fun ViewerBottomBar(label: String, onHide: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+    aboveActions: @Composable () -> Unit) {
+    Column(modifier.fillMaxWidth()
+        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+        .padding(horizontal = KliszaSpacing.screen)) {
+        aboveActions()
+        Row(Modifier.fillMaxWidth().testTag("viewer_bottom_bar"),
             horizontalArrangement = Arrangement.End) {
             IconButton(onHide, enabled = enabled, modifier = Modifier.size(KliszaSpacing.touchTarget)) {
                 Icon(KliszaIcons.EyeOff, label, Modifier.size(KliszaIconSizes.action), tint = KliszaSpecialColors.viewerContent)

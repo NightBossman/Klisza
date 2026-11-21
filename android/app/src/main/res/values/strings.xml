@@ -145,6 +145,8 @@
     <string name="viewer_video_speed_normal">1×</string>
     <string name="viewer_video_speed_one_and_half">1,5×</string>
     <string name="viewer_video_speed_double">2×</string>
+    <string name="viewer_filmstrip">Pasek klatek</string>
+    <string name="viewer_filmstrip_position">%1$s z %2$s</string>
     <string name="sort_no_dimensions">Brak wymiarów</string>
     <string name="sort_no_duration">Brak długości</string>
     <string name="sort_pixel_area">%1$s px</string>

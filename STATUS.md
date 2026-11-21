@@ -21,7 +21,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - D2 2/2: generowanie i pamięć podręczna paska klatek, przeciąganie znacznika pozycji, dokładna klatka i haptyka.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- D2 2/2: generator 15 klatek kluczowych, wersjonowana pamięć RAM/dysk i test odczytu po ponownym otwarciu są w kodzie. Zostały Pasek klatek w Przeglądarce, gesty, testy urządzenia i zamknięcie etapu.
+- D2 2/2: Pasek klatek i przewijanie na pauzie (D-276–277), 101 testów JVM, 14 prób zakresu i 187 w pełnej serii na POCO. Pakiety i dane testowe usunięte. Zostały podpisany release, warianty benchmark, lint, kontrola Lucide i zamknięcie etapu.
 
 ## Zadania właściciela (najwyżej 5)
 - Odbiór D1 i D2 na przygotowanym APK release. D2: sprawdź trzy stany ikonki dźwięku, podpowiedź przy zerowej głośności, prędkości, pętlę i powrót do pozycji według listy D w docs/plans/LOOP-1.md. D1: sprawdź płynność powiększania zdjęcia ≥50 MP, podwójne tapnięcie poza środkiem, szczypanie, zapętlanie GIF/WebP i odtwarzanie klipu po przytrzymaniu zdjęcia ruchomego. Sprawdź też otwarcie i powrót do kafelka, gest w dół, skalę animacji 0, tryb immersyjny, czarne tło oraz nagłówek przy 200% tekstu. Szczegóły są na liście D w docs/plans/LOOP-1.md.

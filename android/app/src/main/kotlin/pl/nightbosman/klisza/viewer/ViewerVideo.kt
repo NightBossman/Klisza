@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioManager
 import android.net.Uri
 import android.view.TextureView
+import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -18,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -31,6 +33,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -41,7 +44,9 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.SeekParameters
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import pl.nightbosman.klisza.R
@@ -73,6 +78,7 @@ internal enum class ViewerVideoSpeed(val multiplier: Float, val label: Int) {
     DOUBLE(2f, R.string.viewer_video_speed_double),
 }
 
+@OptIn(UnstableApi::class)
 internal class ViewerVideoPlayback(context: Context, uri: Uri, initiallyMuted: Boolean, initialPositionMs: Long = 0,
     private val savePosition: (Long) -> Unit = {}) : Player.Listener {
     private val player = ExoPlayer.Builder(context).setAudioAttributes(AudioAttributes.DEFAULT, true).build()
@@ -80,8 +86,15 @@ internal class ViewerVideoPlayback(context: Context, uri: Uri, initiallyMuted: B
     private var muted by mutableStateOf(initiallyMuted)
     private var positionChanged = false
     private var savedPositionMs = initialPositionMs
+    private var scrubOriginMs by mutableStateOf<Long?>(null)
+    val scrubbing: Boolean get() = scrubOriginMs != null
     val positionMs: Long get() = player.currentPosition
-    val durationMs: Long get() = player.duration
+    var durationMs by mutableLongStateOf(C.TIME_UNSET)
+        private set
+    var playheadMs by mutableLongStateOf(initialPositionMs)
+        private set
+    var canSeek by mutableStateOf(false)
+        private set
     val audioIndicator: AudioIndicator? get() = hasAudio?.let {
         when {
             !it -> AudioIndicator.NO_TRACK
@@ -109,6 +122,7 @@ internal class ViewerVideoPlayback(context: Context, uri: Uri, initiallyMuted: B
 
     override fun onEvents(player: Player, events: Player.Events) {
         if (events.contains(Player.EVENT_TIMELINE_CHANGED)) {
+            durationMs = player.duration
             player.repeatMode = if (shouldLoopVideo(durationMs)) Player.REPEAT_MODE_ONE
                 else Player.REPEAT_MODE_OFF
         }
@@ -116,10 +130,12 @@ internal class ViewerVideoPlayback(context: Context, uri: Uri, initiallyMuted: B
         if (playing && !wantsPlayback) checkpointPosition()
         playing = wantsPlayback
         failed = player.playerError != null
+        canSeek = !failed && durationMs > 0 && player.isCurrentMediaItemSeekable
+        updatePlayhead()
     }
 
     override fun onTracksChanged(tracks: Tracks) {
-        hasAudio = if (tracks.isEmpty) null else tracks.containsType(C.TRACK_TYPE_AUDIO)
+        if (scrubOriginMs == null) hasAudio = if (tracks.isEmpty) null else tracks.containsType(C.TRACK_TYPE_AUDIO)
     }
 
     override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -140,8 +156,52 @@ internal class ViewerVideoPlayback(context: Context, uri: Uri, initiallyMuted: B
     }
 
     fun pause() {
+        cancelScrub()
         player.pause()
         checkpointPosition()
+    }
+
+    fun updatePlayhead() {
+        if (scrubOriginMs != null) return
+        val position = positionMs
+        playheadMs = if (durationMs > 1 && position == durationMs - 1) durationMs else position
+    }
+
+    fun beginScrub(): Boolean {
+        if (!canSeek || scrubOriginMs != null) return false
+        pause()
+        scrubOriginMs = positionMs
+        player.setSeekParameters(SeekParameters.CLOSEST_SYNC)
+        player.setScrubbingModeEnabled(true)
+        return true
+    }
+
+    fun previewScrub(position: Long) {
+        if (scrubOriginMs == null || position == playheadMs) return
+        playheadMs = position
+        player.seekTo(position.coerceIn(0, durationMs - 1))
+    }
+
+    fun finishScrub(position: Long) {
+        if (scrubOriginMs == null) return
+        scrubOriginMs = null
+        player.setScrubbingModeEnabled(false)
+        player.setSeekParameters(SeekParameters.EXACT)
+        seekPaused(position)
+    }
+
+    fun cancelScrub() {
+        scrubOriginMs?.let(::finishScrub)
+    }
+
+    fun seekPaused(position: Long): Boolean {
+        if (!canSeek || scrubOriginMs != null) return false
+        player.pause()
+        positionChanged = true
+        player.seekTo(position.coerceIn(0, durationMs - 1))
+        updatePlayhead()
+        checkpointPosition()
+        return true
     }
 
     fun changeMuted(muted: Boolean) {
@@ -161,13 +221,15 @@ internal class ViewerVideoPlayback(context: Context, uri: Uri, initiallyMuted: B
 
     fun release() {
         checkpointPosition()
+        scrubOriginMs = null
+        canSeek = false
         player.removeListener(this)
         player.release()
     }
 
     private fun checkpointPosition() {
         if (!positionChanged) return
-        val position = if (player.playbackState == Player.STATE_ENDED) 0L else positionMs
+        val position = scrubOriginMs ?: if (player.playbackState == Player.STATE_ENDED) 0L else positionMs
         val checkpoint = resumableVideoPosition(durationMs, position) ?: return
         if (checkpoint != savedPositionMs) {
             savePosition(checkpoint)
@@ -233,7 +295,7 @@ private val VideoSize.aspectRatio: Float
     get() = if (width > 0 && height > 0) width * pixelWidthHeightRatio / height else 1f
 
 @Composable
-internal fun ViewerVideoControls(playback: ViewerVideoPlayback, onMuted: ((Boolean) -> Unit)?,
+internal fun ViewerVideoControls(playback: ViewerVideoPlayback, onMuted: ((Boolean) -> Unit)?, bottomBarHeight: Dp,
     modifier: Modifier = Modifier) {
     val audioManager = LocalContext.current.getSystemService(AudioManager::class.java)
     val scope = rememberCoroutineScope()
@@ -246,12 +308,13 @@ internal fun ViewerVideoControls(playback: ViewerVideoPlayback, onMuted: ((Boole
         val aspect = playback.videoSize.aspectRatio
         val width = minOf(maxWidth, maxHeight * aspect)
         val height = width / aspect
-        val controlBottom = maxOf(bottom + KliszaSpacing.touchTarget, (maxHeight - height) / 2)
+        val bottomChrome = maxOf(bottom + KliszaSpacing.touchTarget, bottomBarHeight)
+        val controlBottom = maxOf(bottomChrome, (maxHeight - height) / 2)
         val controlEnd = maxOf(end + KliszaSpacing.screen, (maxWidth - width) / 2)
         val playButton = if (playback.playing) Modifier.align(Alignment.BottomStart)
             .padding(start = safe.calculateStartPadding(LocalLayoutDirection.current) + KliszaSpacing.screen,
-                bottom = bottom + KliszaSpacing.touchTarget) else Modifier.align(Alignment.Center)
-        ViewerVideoPlayButton(playback, playButton)
+                bottom = bottomChrome) else Modifier.align(Alignment.Center)
+        if (!playback.scrubbing) ViewerVideoPlayButton(playback, playButton)
         Row(Modifier.align(Alignment.BottomEnd).padding(end = controlEnd, bottom = controlBottom),
             horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
             VideoSpeedButton(playback)
@@ -266,7 +329,7 @@ internal fun ViewerVideoControls(playback: ViewerVideoPlayback, onMuted: ((Boole
             }
         }
         SnackbarHost(notice, Modifier.align(Alignment.BottomCenter)
-            .padding(bottom = bottom + KliszaSpacing.touchTarget * 2)
+            .padding(bottom = bottomChrome + KliszaSpacing.touchTarget)
             .padding(horizontal = KliszaSpacing.screen))
     }
 }
