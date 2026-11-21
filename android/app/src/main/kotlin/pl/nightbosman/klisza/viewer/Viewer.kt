@@ -201,10 +201,11 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                     DetailsPanel(sheetItem, indexed, onDismiss = { sheetFor = null })
                 }
             } else if (sheetItem != null) {
+                val failures = ViewerAction.entries.associateWith { stringResource(it.failure) }
                 ViewerOptionsSheet(sheetItem.mediaType, onDismiss = { sheetFor = null }, onDetails = { showDetails = true }) { action ->
                     sheetFor = null
                     if (!launchViewerAction(context, sheetItem, action)) {
-                        scope.launch { notice.showSnackbar(context.getString(action.failure)) }
+                        scope.launch { notice.showSnackbar(failures.getValue(action)) }
                     }
                 }
             }

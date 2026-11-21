@@ -21,7 +21,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - D3: Szczegóły, Ustaw jako tapetę, Udostępnij i Otwórz za pomocą w Opcjach Przeglądarki.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- D3: Opcje i Szczegóły działają na bieżącej stronie. Testy JVM aplikacji i 17 prób zakresu na POCO przeszły. Pakiety testowe są zainstalowane. Pozostały pełne kontrole, sprzątanie i zamknięcie etapu.
+- D3: 190 testów na POCO i 17 prób zakresu przeszło przed korektą pobierania tekstu komunikatu. Pakiety i dane testowe usunięto. Po korekcie debug i lint przeszły. Pozostały końcowe buildy, CI i zamknięcie etapu.
 
 ## Zadania właściciela (najwyżej 5)
 - Odbiór D1 i D2 na przygotowanym APK release. D2: sprawdź Pasek klatek po ponownym otwarciu, dokładną klatkę i pauzę po tapnięciu lub przeciągnięciu, haptykę, tryb immersyjny oraz czytnik ekranu przy 200% tekstu. Sprawdź też trzy stany ikonki dźwięku, podpowiedź przy zerowej głośności, prędkości, pętlę i powrót do pozycji. D1: sprawdź płynność powiększania zdjęcia ≥50 MP, podwójne tapnięcie poza środkiem, szczypanie, zapętlanie GIF/WebP i odtwarzanie klipu po przytrzymaniu zdjęcia ruchomego. Sprawdź też otwarcie i powrót do kafelka, gest w dół, skalę animacji 0, tryb immersyjny, czarne tło oraz nagłówek przy 200% tekstu. Szczegóły są na liście D w docs/plans/LOOP-1.md.
