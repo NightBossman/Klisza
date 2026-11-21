@@ -44,6 +44,18 @@ class PhotosViewModel(private val dao: MediaDao, settings: Flow<AppSettings> = f
         emit(null)
     }
 
+    fun toggleFavorites(mediaIds: Set<String>, onResult: (Boolean?) -> Unit) {
+        viewModelScope.launch {
+            val result = try {
+                metadata?.toggleFavorites(mediaIds, System.currentTimeMillis())
+            } catch (_: SQLiteException) {
+                Log.w("PhotosViewModel", "Could not change favorites")
+                null
+            }
+            onResult(result)
+        }
+    }
+
     suspend fun videoPosition(item: GridMediaItem): Long = videoPositions.withLock {
         try {
             metadata?.videoPosition(item.mediaId, item.generationModified, item.modifiedAtMs, item.sizeBytes) ?: 0L

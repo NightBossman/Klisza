@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel as composeViewModel
+import kotlinx.coroutines.launch
 import pl.nightbosman.klisza.core.model.OnboardingStep
 import pl.nightbosman.klisza.core.model.SelectionSummary
 import pl.nightbosman.klisza.core.model.ViewerChrome
@@ -117,6 +118,19 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                 UnpairedCiemniaScreen { navigation.back() }
             }
             else -> Box(Modifier.fillMaxSize()) {
+                val notice = remember { SnackbarHostState() }
+                val scope = rememberCoroutineScope()
+                val favoriteFailure = stringResource(R.string.favorite_write_failed)
+                val toggleFavorites: ((Set<String>) -> Unit)? = photosViewModel?.let { photos ->
+                    { mediaIds -> photos.toggleFavorites(mediaIds) { added ->
+                        haptics.play(when (added) {
+                            true -> KliszaHaptic.FAVORITE_ON
+                            false -> KliszaHaptic.FAVORITE_OFF
+                            null -> KliszaHaptic.REJECT
+                        })
+                        if (added == null) scope.launch { notice.showSnackbar(favoriteFailure) }
+                    } }
+                }
                 BackHandler(enabled = viewer == null && destination.handlesBack) { navigation.back() }
                 Box(if (viewer == null) Modifier else Modifier.clearAndSetSemantics { hideFromAccessibility() }) {
                     screens.SaveableStateProvider("gallery") {
@@ -152,7 +166,8 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                     observeDetails = photosViewModel?.let { it::viewerDetails },
                     videoMuted = state.settings!!.videoMuted, onVideoMuted = viewModel::setVideoMuted.takeUnless { state.saving },
                     loadVideoPosition = photosViewModel?.let { it::videoPosition },
-                    saveVideoPosition = photosViewModel?.let { it::saveVideoPosition })
+                    saveVideoPosition = photosViewModel?.let { it::saveVideoPosition },
+                    onToggleFavorite = toggleFavorites?.let { toggle -> { toggle(setOf(it)) } }, notice = notice)
             }
         }
     }

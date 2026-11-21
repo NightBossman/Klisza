@@ -28,6 +28,35 @@ class PhotosIndexTest {
         assertTrue(projected.isFavorite); assertTrue(projected.isOnPc)
         assertTrue(projected.isAnimated); assertTrue(projected.isMotionPhoto); assertTrue(projected.isHdr)
     }
+
+    @Test fun favoriteToggleUpdatesTheProjectionAndPersistsWithoutReplacingExistingMarkers() = runBlocking {
+        db.media().putItems(listOf(item("a"), item("b"), item("c").copy(isMissing = true)))
+        val metadata = db.metadata()
+        val ids = setOf("a", "b", "c", "unknown")
+        assertEquals(true, metadata.toggleFavorites(setOf("a"), 10))
+        assertEquals(true, metadata.toggleFavorites(ids, 20))
+        assertEquals(FavoriteEntity("a", 10), metadata.favorite("a"))
+        assertEquals(FavoriteEntity("b", 20), metadata.favorite("b"))
+        assertNull(metadata.favorite("c"))
+        assertNull(metadata.toggleFavorites(setOf("c", "unknown"), 30))
+
+        db.close()
+        db = MediaIndex.open(context, name)
+        assertTrue(db.media().observePhotos().first().all { it.isFavorite })
+        assertEquals(false, db.metadata().toggleFavorites(ids, 40))
+        assertFalse(db.media().observePhotos().first().any { it.isFavorite })
+    }
+
+    @Test fun favoriteTogglesSerializeAndSupportSelectionsLargerThanOneSqlBatch() = runBlocking {
+        val items = List(1_005) { index -> item("demo-$index").copy(mediaStoreId = index.toLong()) }
+        db.media().putItems(items)
+        val ids = items.map { it.mediaId }.toSet()
+        val metadata = db.metadata()
+        val changes = List(2) { async(Dispatchers.Default) { metadata.toggleFavorites(ids, 10) } }.awaitAll()
+        assertEquals(setOf(true, false), changes.toSet())
+        assertFalse(db.media().observePhotos().first().any { it.isFavorite })
+    }
+
     private fun item(id: String, date: Long? = 10, album: String? = null) = MediaItemEntity(id,
         "external_primary", id.first().code.toLong(), "Pictures/Demo/$id.png", "$id.png", MediaType.IMAGE,
         "image/png", album, 10, modifiedAtMs = 20, takenAt = date)

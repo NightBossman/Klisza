@@ -2,15 +2,44 @@ package pl.nightbosman.klisza.core.data
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Query
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
+internal data class FavoriteState(val mediaId: String, val isFavorite: Boolean)
+
 @Dao
 abstract class MetadataDao {
     @Upsert abstract suspend fun putFavorite(favorite: FavoriteEntity)
+
+    @Query("""
+        SELECT m.mediaId, f.mediaId IS NOT NULL AS isFavorite FROM media_items m
+        LEFT JOIN favorites f ON f.mediaId = m.mediaId
+        WHERE m.mediaId IN (:mediaIds) AND m.isMissing = 0
+    """)
+    internal abstract suspend fun favoriteStates(mediaIds: List<String>): List<FavoriteState>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    protected abstract suspend fun insertFavorites(favorites: List<FavoriteEntity>)
+
+    @Query("DELETE FROM favorites WHERE mediaId IN (:mediaIds)")
+    protected abstract suspend fun removeFavorites(mediaIds: List<String>)
+
+    @Transaction open suspend fun toggleFavorites(mediaIds: Set<String>, addedAtMs: Long): Boolean? {
+        val states = mediaIds.chunked(900).flatMap { favoriteStates(it) }
+        if (states.isEmpty()) return null
+        val toAdd = states.filterNot { it.isFavorite }
+        if (toAdd.isNotEmpty()) {
+            insertFavorites(toAdd.map { FavoriteEntity(it.mediaId, addedAtMs) })
+        } else {
+            states.map { it.mediaId }.chunked(900).forEach { removeFavorites(it) }
+        }
+        return toAdd.isNotEmpty()
+    }
+
     @Insert protected abstract suspend fun insertHideRule(rule: HideRuleEntity)
     @Update protected abstract suspend fun updateHideRule(rule: HideRuleEntity): Int
     @Transaction open suspend fun putHideRule(rule: HideRuleEntity) {

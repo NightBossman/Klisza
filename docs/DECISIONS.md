@@ -1734,3 +1734,7 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 - **Decyzja:** Szczegóły obserwują jeden rekord indeksu i uzupełniają go odczytem nagłówków pliku poza wątkiem interfejsu. Pełna ścieżka pochodzi z MediaStore, a GPS zdjęcia wymaga przyznanego dostępu do lokalizacji mediów. Dane bez odczytu mają stan „Brak danych”.
 - **Decyzja:** Porównujemy daty EXIF, MediaStore, nazwę pliku i modyfikację. Dla dwóch znanych chwil próg jest ściśle większy od minuty. Datę bez godziny porównujemy według lokalnego dnia.
 - **Dlaczego:** Rozmiar indeksu i koszt otwarcia Przeglądarki nie rosną o dane aparatu, kolorów i GPS. Porównanie dnia nie traktuje technicznego południa z nazwy WhatsAppa jako czasu wykonania. [Dostęp do lokalizacji mediów](https://developer.android.com/training/data-storage/shared/media#location).
+
+### D-280 · Przełączanie Ulubionych dla elementu i zaznaczenia (etap D4)
+- **Decyzja:** Room przełącza znacznik dla ustalonej strony Przeglądarki albo zaznaczonych elementów. Przy mieszanym stanie uzupełnia brakujące znaczniki, zachowując daty istniejących. Gdy wszystkie wybrane elementy są w Ulubionych, usuwa ich znaczniki. Brakujące rekordy pomija.
+- **Dlaczego:** Wybór kierunku i zapis w jednej transakcji dają spójny wynik także przy szybkich kolejnych akcjach. Zapytania w porcjach po 900 identyfikatorów mieszczą się w limicie parametrów SQLite. Ten sam stan indeksu zasila znaczki i przyciski, a haptyka odpowiada zapisanemu wynikowi.

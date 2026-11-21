@@ -21,7 +21,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - D4: Ulubione w Przeglądarce i trybie zaznaczania, z haptyką.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- D4: Przeglądarka przełącza Ulubione we wspólnej transakcji indeksu. Pozostały pasek zaznaczenia, testy na urządzeniu i zamknięcie etapu.
 
 ## Zadania właściciela (najwyżej 5)
 - Odbiór D1–D3 na podpisanym APK release. D3: sprawdź systemowe kadrowanie tapety, Udostępnij i Otwórz za pomocą oraz Szczegóły zdjęcia i filmu, w tym daty, GPS, HDR i stan Na PC. Przewiń arkusz przy 200% tekstu w obu motywach i sprawdź czytnik ekranu. D2: sprawdź Pasek klatek po ponownym otwarciu, dokładną klatkę i pauzę po tapnięciu lub przeciągnięciu, haptykę, tryb immersyjny oraz czytnik ekranu przy 200% tekstu. Sprawdź też trzy stany ikonki dźwięku, podpowiedź przy zerowej głośności, prędkości, pętlę i powrót do pozycji. D1: sprawdź płynność powiększania zdjęcia ≥50 MP, podwójne tapnięcie poza środkiem, szczypanie, zapętlanie GIF/WebP i odtwarzanie klipu po przytrzymaniu zdjęcia ruchomego. Sprawdź też otwarcie i powrót do kafelka, gest w dół, skalę animacji 0, tryb immersyjny, czarne tło oraz nagłówek przy 200% tekstu. Szczegóły są na liście D w docs/plans/LOOP-1.md.

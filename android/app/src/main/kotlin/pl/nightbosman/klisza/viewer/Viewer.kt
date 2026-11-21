@@ -15,6 +15,7 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -43,6 +44,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -75,6 +77,7 @@ import pl.nightbosman.klisza.core.model.GridMediaItem
 import pl.nightbosman.klisza.core.model.MediaType
 import pl.nightbosman.klisza.core.model.ViewerChrome
 import pl.nightbosman.klisza.navigation.ViewerState
+import pl.nightbosman.klisza.photos.FavoriteIcon
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -84,7 +87,8 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
     observeDetails: ((String) -> Flow<IndexedViewerDetails?>)? = null,
     videoMuted: Boolean = false, onVideoMuted: ((Boolean) -> Unit)? = null,
     loadVideoPosition: (suspend (GridMediaItem) -> Long)? = null,
-    saveVideoPosition: ((GridMediaItem, Long) -> Unit)? = null) {
+    saveVideoPosition: ((GridMediaItem, Long) -> Unit)? = null,
+    onToggleFavorite: ((String) -> Unit)? = null, notice: SnackbarHostState = remember { SnackbarHostState() }) {
     val animations = LocalKliszaAnimationsEnabled.current
     val scheme = MaterialTheme.motionScheme
     val tileBackground = MaterialTheme.colorScheme.surfaceContainer
@@ -131,7 +135,6 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
             val settledItem = items.getOrNull(pager.settledPage)
             var sheetFor by rememberSaveable { mutableStateOf<String?>(null) }
             var showDetails by rememberSaveable { mutableStateOf(false) }
-            val notice = remember { SnackbarHostState() }
             val active = !pager.isScrollInProgress && lifecycle == Lifecycle.State.RESUMED && motion.interactive
             val videoItem = settledItem?.takeIf { active && it.mediaType == MediaType.VIDEO }
             val videoUri = videoItem?.let {
@@ -182,7 +185,9 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                     sheetFor = settledItem?.mediaId
                 },
                     Modifier.align(Alignment.BottomCenter).then(chrome).onSizeChanged { bottomHeight = it.height },
-                    enabled = motion.interactive, optionsEnabled = active) {
+                    enabled = motion.interactive, optionsEnabled = active,
+                    favoriteItem = settledItem.takeIf { onToggleFavorite != null },
+                    onToggleFavorite = { onToggleFavorite?.invoke(it) }) {
                     if (playableVideo != null && videoItem != null && videoUri != null) {
                         Filmstrip(playableVideo, videoUri, videoItem)
                     }
@@ -343,7 +348,7 @@ private fun Modifier.viewerPlaybackLayer(zoom: ViewerZoom?, motion: ViewerMotion
 
 @Composable
 private fun ViewerBottomBar(label: String, onHide: () -> Unit, onOptions: () -> Unit, modifier: Modifier = Modifier,
-    enabled: Boolean, optionsEnabled: Boolean,
+    enabled: Boolean, optionsEnabled: Boolean, favoriteItem: GridMediaItem?, onToggleFavorite: (String) -> Unit,
     aboveActions: @Composable () -> Unit) {
     Column(modifier.fillMaxWidth()
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
@@ -353,6 +358,16 @@ private fun ViewerBottomBar(label: String, onHide: () -> Unit, onOptions: () -> 
             horizontalArrangement = Arrangement.End) {
             IconButton(onHide, enabled = enabled, modifier = Modifier.size(KliszaSpacing.touchTarget)) {
                 Icon(KliszaIcons.EyeOff, label, Modifier.size(KliszaIconSizes.action), tint = KliszaSpecialColors.viewerContent)
+            }
+            if (favoriteItem != null) key(favoriteItem.mediaId) {
+                val favorite = favoriteItem.isFavorite
+                val state = stringResource(if (favorite) R.string.favorite_on else R.string.favorite_off)
+                IconToggleButton(checked = favorite, onCheckedChange = { onToggleFavorite(favoriteItem.mediaId) },
+                    enabled = optionsEnabled, modifier = Modifier.size(KliszaSpacing.touchTarget)
+                        .testTag("viewer_favorite").semantics { stateDescription = state }) {
+                    FavoriteIcon(favorite, stringResource(R.string.favorites), Modifier.size(KliszaIconSizes.action),
+                        KliszaSpecialColors.viewerContent)
+                }
             }
             IconButton(onOptions, enabled = optionsEnabled, modifier = Modifier.size(KliszaSpacing.touchTarget)) {
                 Icon(KliszaIcons.Ellipsis, stringResource(R.string.viewer_options), Modifier.size(KliszaIconSizes.action),
