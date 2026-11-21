@@ -41,7 +41,8 @@ import pl.nightbosman.klisza.core.model.*
 fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettings: () -> Unit,
     onCiemnia: () -> Unit, photos: @Composable () -> Unit, albums: @Composable () -> Unit,
     indexProgress: @Composable () -> Unit = {}, selection: SelectionSummary? = null,
-    onClearSelection: () -> Unit = {}, sort: MediaSort = MediaSort(), onSort: ((MediaSort) -> Unit)? = null) {
+    onClearSelection: () -> Unit = {}, sort: MediaSort = MediaSort(), onSort: ((MediaSort) -> Unit)? = null,
+    selectionActions: @Composable () -> Unit = {}, notice: SnackbarHostState? = null) {
     val selecting = selection != null
     val currentSelecting by rememberUpdatedState(selecting)
     BackHandler(enabled = selecting, onBack = onClearSelection)
@@ -80,10 +81,14 @@ fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettings: () ->
             onSort.takeIf { tab == GalleryTab.PHOTOS })
         else SelectionTopBar(selection, onClearSelection, barModifier)
         indexProgress()
-        HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth().testTag("gallery_pages").nestedScroll(scroll),
-            userScrollEnabled = !selecting, key = { GalleryTab.entries[it].name }) { page ->
-            if (page == GalleryTab.PHOTOS.ordinal) photos() else albums()
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            HorizontalPager(pager, Modifier.fillMaxSize().testTag("gallery_pages").nestedScroll(scroll),
+                userScrollEnabled = !selecting, key = { GalleryTab.entries[it].name }) { page ->
+                if (page == GalleryTab.PHOTOS.ordinal) photos() else albums()
+            }
+            if (notice != null) SnackbarHost(notice, Modifier.align(Alignment.BottomCenter))
         }
+        if (selecting) selectionActions()
     }
 }
 

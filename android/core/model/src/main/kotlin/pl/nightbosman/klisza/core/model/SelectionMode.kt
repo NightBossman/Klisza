@@ -14,16 +14,18 @@ class SelectionMode(private val order: List<String>, private val initial: Set<St
 fun toggleSelectionGroup(selected: Set<String>, group: Set<String>): Set<String> =
     if (selected.containsAll(group)) selected - group else selected + group
 
-data class SelectionSummary(val count: Int, val sizeBytes: Long, val onPc: Int) {
+data class SelectionSummary(val count: Int, val sizeBytes: Long, val onPc: Int, val favoriteCount: Int = 0) {
     companion object {
         fun from(items: List<GridMediaItem>, selected: Set<String>): SelectionSummary {
             var count = 0; var bytes = 0L; var onPc = 0
+            var favoriteCount = 0
             for (item in items) if (item.mediaId in selected) {
                 count++
                 bytes += item.sizeBytes.coerceIn(0, Long.MAX_VALUE - bytes)
                 if (item.isOnPc) onPc++
+                if (item.isFavorite) favoriteCount++
             }
-            return SelectionSummary(count, bytes, onPc)
+            return SelectionSummary(count, bytes, onPc, favoriteCount)
         }
     }
 }

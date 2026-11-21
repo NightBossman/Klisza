@@ -14,10 +14,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
@@ -43,6 +47,7 @@ import pl.nightbosman.klisza.core.model.*
 import pl.nightbosman.klisza.navigation.*
 import pl.nightbosman.klisza.photos.PhotosTab
 import pl.nightbosman.klisza.photos.PhotosViewModel
+import pl.nightbosman.klisza.photos.TileBadgeDescription
 import pl.nightbosman.klisza.onboarding.*
 
 class NavigationScreenTest {
@@ -63,7 +68,8 @@ class NavigationScreenTest {
         Unit
     }
 
-    private fun renderApp(items: List<MediaItemEntity> = emptyList(), animations: Boolean = true, onSystemBack: () -> Unit = {}) {
+    private fun renderApp(items: List<MediaItemEntity> = emptyList(), animations: Boolean = true,
+        onHaptic: ((HapticFeedbackType) -> Unit)? = null, onSystemBack: () -> Unit = {}) {
         val preferences = File(compose.activity.cacheDir, "navigation-${UUID.randomUUID()}.preferences_pb")
         file = preferences
         val repository = SettingsRepository(PreferenceDataStoreFactory.create(scope = CoroutineScope(job + Dispatchers.IO)) { preferences })
@@ -87,10 +93,18 @@ class NavigationScreenTest {
             compose.activity.onBackPressedDispatcher.addCallback(compose.activity, object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() = onSystemBack()
             })
-            val photos = dao?.let { PhotosViewModel(it, repository.settings).also { model -> models.put("photos", model) } }
+            val photos = dao?.let {
+                PhotosViewModel(it, repository.settings, mediaIndex?.metadata()).also { model -> models.put("photos", model) }
+            }
             compose.activity.setContent {
+                val feedback = if (onHaptic == null) LocalHapticFeedback.current else remember {
+                    object : HapticFeedback {
+                        override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = onHaptic(hapticFeedbackType)
+                    }
+                }
                 KliszaTheme {
-                    CompositionLocalProvider(LocalKliszaAnimationsEnabled provides animations) {
+                    CompositionLocalProvider(LocalKliszaAnimationsEnabled provides animations,
+                        LocalHapticFeedback provides feedback) {
                         KliszaApp(onboarding, {}, navigation = navigation, photosViewModel = photos)
                     }
                 }
@@ -98,6 +112,45 @@ class NavigationScreenTest {
         }
         compose.waitUntil(10_000) { !onboarding.state.value.visible }
         compose.onNodeWithTag("tab_PHOTOS").assertIsSelected()
+    }
+
+    @Test fun viewerAndSelectionToggleTheSameFavoritesAndPlayHapticsForWrites() {
+        fun item(id: String, storeId: Long) = MediaItemEntity(id, "demo", storeId,
+            "Pictures/Demo/$id.jpg", "$id.jpg", MediaType.IMAGE, "image/jpeg", null, 42, modifiedAtMs = 0)
+        val feedback = mutableListOf<HapticFeedbackType>()
+        renderApp(listOf(item("first", 1), item("second", 2)), animations = false, onHaptic = { feedback += it })
+        fun awaitToggle(tag: String, state: ToggleableState) {
+            val match = hasTestTag(tag) and SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, state)
+            compose.waitUntil(5_000) { compose.onAllNodes(match).fetchSemanticsNodes().size == 1 }
+        }
+        val first = compose.onNodeWithTag("tile_first")
+        val second = compose.onNodeWithTag("tile_second")
+        first.performClick()
+        compose.onNodeWithTag("viewer_page_first").performTouchInput { swipeLeft() }
+        compose.waitUntil(5_000) { navigation.state.value.viewer?.mediaId == "second" }
+        compose.onNodeWithTag("viewer_favorite").assertIsOff().performClick()
+        awaitToggle("viewer_favorite", ToggleableState.On)
+        back()
+        first.assert(SemanticsMatcher.expectValue(TileBadgeDescription, "IMAGE"))
+        second.assert(SemanticsMatcher.expectValue(TileBadgeDescription, "IMAGE,FAVORITE"))
+
+        first.performSemanticsAction(SemanticsActions.OnLongClick)
+        second.performClick()
+        val selectionFavorite = compose.onNodeWithTag("selection_favorite")
+        awaitToggle("selection_favorite", ToggleableState.Indeterminate)
+        selectionFavorite.assertIsDisplayed().performClick()
+        awaitToggle("selection_favorite", ToggleableState.On)
+        first.assert(SemanticsMatcher.expectValue(TileBadgeDescription, "IMAGE,FAVORITE"))
+        selectionFavorite.performClick()
+        awaitToggle("selection_favorite", ToggleableState.Off)
+        first.assert(SemanticsMatcher.expectValue(TileBadgeDescription, "IMAGE"))
+        second.assert(SemanticsMatcher.expectValue(TileBadgeDescription, "IMAGE"))
+        compose.runOnIdle {
+            val expected = mutableListOf<HapticFeedbackType>()
+            val haptics = KliszaHaptics(android.os.Build.VERSION.SDK_INT >= 34) { expected += it }
+            listOf(KliszaHaptic.FAVORITE_ON, KliszaHaptic.FAVORITE_ON, KliszaHaptic.FAVORITE_OFF).forEach(haptics::play)
+            assertEquals(expected, feedback.filter { it in expected })
+        }
     }
 
     @Test fun gridTapSwipesInSortOrderAndViewerChromeCanBeToggledWithoutChangingTheDefault() {

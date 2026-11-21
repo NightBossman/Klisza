@@ -157,7 +157,14 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                             albums = { AlbumsTab { navigation.open(GalleryScreen.SETTINGS) } },
                             indexProgress = { if (state.access.canReadMedia) PhotosIndexProgress(state.index) },
                             selection = selectionSummary, onClearSelection = { navigation.select(emptySet()) },
-                            sort = photosState.sort, onSort = if (state.saving) null else viewModel::setSort)
+                            sort = photosState.sort, onSort = if (state.saving) null else viewModel::setSort,
+                            selectionActions = {
+                                if (selectionSummary != null && toggleFavorites != null && state.access.canReadMedia) {
+                                    key(destination.selected) {
+                                        SelectionFavoriteBar(selectionSummary) { toggleFavorites(destination.selected) }
+                                    }
+                                }
+                            }, notice = notice.takeIf { viewer == null })
                     }
                 }
                 if (viewer != null) Viewer(photosState.items, viewer, viewerOpening, viewerAnchor::tile,

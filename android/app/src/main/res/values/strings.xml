@@ -100,7 +100,8 @@
     <string name="favorites">Ulubione</string>
     <string name="favorite_on">W ulubionych</string>
     <string name="favorite_off">Poza ulubionymi</string>
-    <string name="favorite_write_failed">Nie udało się zmienić ulubionych.</string>
+    <string name="favorite_mixed">Część w ulubionych</string>
+    <string name="favorite_write_failed">Nie udało się zmienić ulubionych. Spróbuj ponownie.</string>
     <string name="tile_on_pc">na PC</string>
     <string name="tile_date_pattern">d MMMM yyyy</string>
     <string name="tile_select">Zaznacz</string>

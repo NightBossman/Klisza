@@ -232,6 +232,7 @@ Te napisy mają brzmieć dokładnie tak w każdym miejscu interfejsu.
 | Powiększ · Oddal | Akcje czytnika ekranu na zdjęciu w Przeglądarce |
 | Odtwórz zdjęcie ruchome | Akcja przytrzymania dostępna w czytniku ekranu w Przeglądarce |
 | Opcje | Dolny pasek Przeglądarki i tytuł arkusza |
+| Ulubione | Dolny pasek Przeglądarki i pasek akcji zaznaczania |
 | Ustaw jako tapetę | Opcje Przeglądarki dla zdjęcia |
 | Udostępnij | Opcje Przeglądarki |
 | Otwórz za pomocą | Opcje Przeglądarki |

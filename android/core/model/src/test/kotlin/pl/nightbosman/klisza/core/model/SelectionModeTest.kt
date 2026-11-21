@@ -24,7 +24,9 @@ class SelectionModeTest {
     }
     @Test fun counterUsesCurrentItemsCountsReceiptsOnceAndHandlesOverflow() {
         val item = GridMediaItem("a", "demo", 1, "demo.png", "demo.png", MediaType.IMAGE, 100, 1, 1, null, null)
-        assertEquals(SelectionSummary(2, 200, 1), SelectionSummary.from(listOf(item, item.copy(mediaId = "b", isOnPc = true)), setOf("a", "b", "gone")))
+        val items = listOf(item, item.copy(mediaId = "b", isOnPc = true, isFavorite = true),
+            item.copy(mediaId = "other", isFavorite = true))
+        assertEquals(SelectionSummary(2, 200, 1, 1), SelectionSummary.from(items, setOf("a", "b", "gone")))
         assertEquals(Long.MAX_VALUE, SelectionSummary.from(listOf(item.copy(sizeBytes = Long.MAX_VALUE),
             item.copy(mediaId = "b")), setOf("a", "b")).sizeBytes)
     }

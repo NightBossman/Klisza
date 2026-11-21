@@ -12,6 +12,8 @@ W wersji roboczej Przeglądarka otwiera element z kafelka, pozwala przesuwać mi
 
 W Opcjach Przeglądarki można otworzyć Szczegóły, udostępnić element, przekazać go do innej aplikacji lub otworzyć systemowe kadrowanie tapety dla zdjęcia. Szczegóły pokazują metadane pliku i osobne daty z oznaczeniem rozbieżności.
 
+W Przeglądarce i w trybie zaznaczania przycisk Ulubione dodaje lub zdejmuje serce. Siatka pokazuje zapisane serca na kafelkach. Przy mieszanym zaznaczeniu pierwszy tap uzupełnia brakujące serca, a kolejny zdejmuje je z całej grupy.
+
 Najnowsze wydanie obu aplikacji jest na stronie [Wydania](https://github.com/NightBossman/Klisza/releases). Bieżący etap i zadania właściciela są w [STATUS.md](STATUS.md), a zmiany w wydaniach w [CHANGELOG.md](CHANGELOG.md).
 
 ## Instalacja Ciemni
