@@ -1,6 +1,9 @@
 package pl.nightbosman.klisza.viewer
 
 import android.graphics.Bitmap
+import android.graphics.drawable.AnimatedImageDrawable
+import android.view.View
+import android.widget.ImageView
 import android.util.Size
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
@@ -35,7 +38,11 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOf
@@ -50,6 +57,8 @@ import pl.nightbosman.klisza.core.designsystem.icons.EyeOff
 import pl.nightbosman.klisza.core.designsystem.icons.KliszaIcons
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.media.ThumbHashPreview
+import pl.nightbosman.klisza.core.media.ViewerImage
+import pl.nightbosman.klisza.core.media.loadViewerAnimation
 import pl.nightbosman.klisza.core.media.loadViewerImage
 import pl.nightbosman.klisza.core.model.GridMediaItem
 import pl.nightbosman.klisza.core.model.MediaType
@@ -66,6 +75,7 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
     val tileBackground = MaterialTheme.colorScheme.surfaceContainer
     val motion = remember { ViewerMotion(opening, animations) }
     val scope = rememberCoroutineScope()
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val currentClose by rememberUpdatedState(onClose)
     LaunchedEffect(motion.exit, animations) {
         motion.animate(animations, scheme)
@@ -114,8 +124,10 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
             HorizontalPager(pager, Modifier.fillMaxSize().then(gesture), key = { items[it].mediaId }, beyondViewportPageCount = 1,
                 userScrollEnabled = motion.interactive && zoom?.zoomed != true) {
                 val item = items[it]
+                val settled = item.mediaId == settledItem?.mediaId
                 ViewerPage(item, size, opening?.takeIf { it.mediaId == item.mediaId }?.bitmap, motion,
-                    zoom.takeIf { item.mediaId == settledItem?.mediaId }, toggleLabel, onToggleChrome)
+                    zoom.takeIf { settled }, toggleLabel, onToggleChrome,
+                    active = settled && !pager.isScrollInProgress && lifecycle == Lifecycle.State.RESUMED && motion.interactive)
             }
             if (visible) {
                 val item = items.getOrNull(pager.currentPage)
@@ -135,24 +147,34 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
 @Composable
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private fun ViewerPage(item: GridMediaItem, size: Size, openingPreview: Bitmap?, motion: ViewerMotion,
-    zoom: ViewerZoom?, toggleLabel: String, onToggle: () -> Unit) {
+    zoom: ViewerZoom?, toggleLabel: String, onToggle: () -> Unit, active: Boolean) {
     val context = LocalContext.current
     val uri = remember(item.volumeName, item.mediaStoreId, item.path, item.mediaType) {
         BenchmarkMediaSetup.thumbnailUri(context, item)
     }
-    val (image, failed) = key(uri, item.generationModified, item.modifiedAtMs, item.sizeBytes, size) {
-        val result by produceState(openingPreview to false) {
-            if (openingPreview == null) item.thumbHash?.let { value = ThumbHashPreview.load(it) to false }
+    val (displayed, failed) = key(uri, item.generationModified, item.modifiedAtMs, item.sizeBytes, size) {
+        val result by produceState(openingPreview?.let { ViewerImage(it) } to false) {
+            if (openingPreview == null) item.thumbHash?.let { hash ->
+                value = ThumbHashPreview.load(hash)?.let { ViewerImage(it) } to false
+            }
             val decoded = loadViewerImage(context.contentResolver, uri, item.mediaType, size)
             value = (decoded ?: value.first) to (decoded == null)
         }
         result
     }
+    val image = displayed?.bitmap
+    val animated = displayed?.animated == true
     LaunchedEffect(zoom, image) {
         if (!failed && image != null) zoom?.setImageSize(image.width, image.height)
     }
-    val region = if (zoom != null) key(uri, item.generationModified, item.modifiedAtMs, item.sizeBytes) {
+    val region = if (zoom != null && !animated) key(uri, item.generationModified, item.modifiedAtMs, item.sizeBytes) {
         viewerRegion(context.contentResolver, uri, zoom)
+    } else null
+    val animation = if (active && animated) key(uri, item.generationModified, item.modifiedAtMs, item.sizeBytes, size) {
+        val drawable by produceState<AnimatedImageDrawable?>(null) {
+            value = loadViewerAnimation(context.contentResolver, uri, size)
+        }
+        drawable
     } else null
     val scope = rememberCoroutineScope()
     val animations = LocalKliszaAnimationsEnabled.current
@@ -177,7 +199,9 @@ private fun ViewerPage(item: GridMediaItem, size: Size, openingPreview: Bitmap?,
             }
         }.then(taps),
         contentAlignment = Alignment.Center) {
-        if (image != null || openingPreview != null) {
+        if (animation != null) {
+            key(animation) { AnimatedViewerImage(animation, zoom) }
+        } else if (image != null || openingPreview != null) {
             val bitmap = remember(image) { image?.asImageBitmap() }
             val preview = remember(openingPreview) { openingPreview?.asImageBitmap() }
             Canvas(Modifier.fillMaxSize()) {
@@ -193,6 +217,26 @@ private fun ViewerPage(item: GridMediaItem, size: Size, openingPreview: Bitmap?,
                 textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
         }
     }
+}
+
+@Composable
+private fun AnimatedViewerImage(drawable: AnimatedImageDrawable, zoom: ViewerZoom?) {
+    AndroidView(factory = { context ->
+        ImageView(context).apply {
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setImageDrawable(drawable)
+            drawable.start()
+        }
+    }, onRelease = { view ->
+        drawable.stop()
+        view.setImageDrawable(null)
+    }, modifier = Modifier.fillMaxSize().graphicsLayer {
+        scaleX = zoom?.scale ?: 1f
+        scaleY = scaleX
+        translationX = zoom?.offset?.x ?: 0f
+        translationY = zoom?.offset?.y ?: 0f
+    })
 }
 
 @Composable

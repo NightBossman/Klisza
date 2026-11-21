@@ -21,7 +21,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
 - D1 3/3: powiększenie, przesuwanie i podpróbkowanie widocznego fragmentu gotowe w kodzie (D-270).
-- Zostały animowane GIF/WebP, wideo zdjęcia ruchomego i sprawdzenie całej części. Instalacje POCO wymagają wcześniejszego uzgodnienia (D-258).
+- Animowane GIF/WebP zapętlają się na ustalonej stronie. Zostało wideo zdjęcia ruchomego i sprawdzenie całej części. Instalacje POCO wymagają wcześniejszego uzgodnienia (D-258).
 - Lokalne buildy, testy i commity przez `tools/run-local.ps1`. Przy zamknięciu sprawdź `README.md` (D-268/D-269).
 
 ## Zadania właściciela (najwyżej 5)

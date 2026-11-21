@@ -43,6 +43,8 @@ internal class ViewerZoom(private val viewport: Rect) {
     private var animation: Job? = null
     val ready get() = fitted != null
     val zoomed get() = transform.scale > 1f
+    val scale get() = transform.scale
+    val offset get() = transform.offset
     val center get() = viewport.center
     val frame get() = fitted?.takeIf { zoomed }?.let(transform::frame)
 
