@@ -62,6 +62,7 @@ class MediaIndexTest {
 
         val newGeneration = generation + 1
         reopened.media().putItems(listOf(video.copy(generationModified = newGeneration)))
+        assertNull(reopened.metadata().videoPosition(id, generation, modifiedAt, size))
         assertNull(reopened.metadata().videoPosition(id, newGeneration, modifiedAt, size))
         reopened.metadata().saveVideoPosition(id, newGeneration, modifiedAt, size, 4_000)
         reopened.metadata().saveVideoPosition(id, generation, modifiedAt, size, 18_000)
@@ -74,7 +75,8 @@ class MediaIndexTest {
             execSQL("INSERT INTO index_sync VALUES ('demo', 'v1', 42)")
             close()
         }
-        migrations.runMigrationsAndValidate(databaseName, 4, true, MediaIndex.MIGRATION_1_2, MediaIndex.MIGRATION_2_3, MediaIndex.MIGRATION_3_4).close()
+        migrations.runMigrationsAndValidate(databaseName, 5, true, MediaIndex.MIGRATION_1_2, MediaIndex.MIGRATION_2_3,
+            MediaIndex.MIGRATION_3_4, MediaIndex.MIGRATION_4_5).close()
         val db = open()
         assertEquals(FolderClass.OWN, db.media().album("old")!!.folderClass)
         assertTrue(db.media().album("old")!!.archiveToCiemnia)
@@ -127,7 +129,7 @@ class MediaIndexTest {
             assertEquals("E-N5", events().single().errorCode)
         }
         reopened.close()
-        migrations.runMigrationsAndValidate(databaseName, 4, true, MediaIndex.MIGRATION_1_2, MediaIndex.MIGRATION_2_3, MediaIndex.MIGRATION_3_4).close()
+        migrations.runMigrationsAndValidate(databaseName, 5, true).close()
     }
 
     @Test
@@ -219,8 +221,11 @@ class MediaIndexTest {
         db.media().putItems(listOf(item()))
         db.metadata().putFavorite(FavoriteEntity("media-a", 100))
         db.close()
-        SQLiteDatabase.openDatabase(context.getDatabasePath(databaseName).path, null, SQLiteDatabase.OPEN_READWRITE).use {
-            it.version = 5
+        val unsupportedVersion = SQLiteDatabase.openDatabase(context.getDatabasePath(databaseName).path, null,
+            SQLiteDatabase.OPEN_READWRITE).use {
+            val nextVersion = it.version + 1
+            it.version = nextVersion
+            nextVersion
         }
         val incompatible = open()
         try {
@@ -231,7 +236,7 @@ class MediaIndexTest {
         }
         incompatible.close()
         SQLiteDatabase.openDatabase(context.getDatabasePath(databaseName).path, null, SQLiteDatabase.OPEN_READONLY).use {
-            assertEquals(5, it.version)
+            assertEquals(unsupportedVersion, it.version)
             it.rawQuery("SELECT mediaId FROM favorites", null).use { cursor ->
                 assertTrue(cursor.moveToFirst())
                 assertEquals("media-a", cursor.getString(0))

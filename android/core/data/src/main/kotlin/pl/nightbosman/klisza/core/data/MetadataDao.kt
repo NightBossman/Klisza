@@ -43,8 +43,12 @@ abstract class MetadataDao {
     abstract suspend fun saveVideoPosition(mediaId: String, generation: Long, modifiedAtMs: Long, sizeBytes: Long,
         positionMs: Long)
 
-    @Query("""SELECT positionMs FROM video_positions WHERE mediaId = :mediaId AND generationModified = :generation
-        AND modifiedAtMs = :modifiedAtMs AND sizeBytes = :sizeBytes""")
+    @Query("""
+        SELECT p.positionMs FROM video_positions p
+        JOIN media_items m USING (mediaId, generationModified, modifiedAtMs, sizeBytes)
+        WHERE p.mediaId = :mediaId AND p.generationModified = :generation AND p.modifiedAtMs = :modifiedAtMs
+          AND p.sizeBytes = :sizeBytes AND m.mediaType = 'VIDEO' AND m.isMissing = 0
+    """)
     abstract suspend fun videoPosition(mediaId: String, generation: Long, modifiedAtMs: Long, sizeBytes: Long): Long?
 
     @Query("SELECT * FROM favorites WHERE mediaId = :mediaId") abstract suspend fun favorite(mediaId: String): FavoriteEntity?

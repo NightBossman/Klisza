@@ -1715,4 +1715,5 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 ### D-275 · Wyciszenie globalne i pozycja wersji filmu (etap D2 · część 1/2)
 - **Decyzja:** Ikonka dźwięku używa listy ścieżek Media3 przed odtworzeniem. Wyciszenie należy do ustawień DataStore. Prędkość wraca do 1× przy ponownym otwarciu filmu. Włączenie dźwięku przy zerowej głośności multimediów pokazuje komunikat w Przeglądarce.
 - **Decyzja:** Pozycja filmu dłuższego niż 30 s trafia do Room przy wstrzymaniu, opuszczeniu strony, przejściu do tła lub zakończeniu. Zapis wiążemy z ID, generacją, czasem modyfikacji i rozmiarem filmu. Po naturalnym końcu film wraca do początku; po powrocie zawsze czeka na Odtwórz.
+- **Decyzja:** Ikonka dźwięku ma 32 dp i cel dotyku 48 dp. Tło aktywnej ikonki ma krycie 42% (DS-EKRANY-6 podaje 40%), a w stanie bez ścieżki ma 65%. Test sprawdza kontrast 3:1 także na białej klatce (DS-DOSTEP-1).
 - **Dlaczego:** DataStore zachowuje wspólny wybór, a osobna tabela pozycji pozwala wznowić dowolny długi film bez wywoływania odczytu całej siatki. Spóźniony zapis nie może nadpisać pozycji nowszej wersji pliku.

@@ -389,6 +389,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
   - **Części** (jedna sesja na część):
     1. odtwarzacz: przycisk odtwarzania, ikonka dźwięku w trzech stanach, zapętlanie, prędkość, pamięć pozycji.
     2. pasek klatek: generowanie i pamięć podręczna, przeciąganie znacznika z dokładną klatką i haptyką.
+  Wynik (2026-11-21): W ukończonej części 1/2 Przeglądarka odtwarza film po naciśnięciu Odtwórz, pokazuje trzy stany dźwięku, pamięta globalne wyciszenie, zmienia prędkość, zapętla filmy do 30 s i zapisuje pozycję dłuższych filmów (D-274–275). Przeszło 101 testów JVM, 182/184 na POCO w pełnej serii i komplet 9 testów indeksu po korekcie dwóch starszych prób migracji. Buildy Androida, lint, granice modułów, repo-guard i Lucide przeszły, a podpisany APK release jest gotowy do odbioru.
 - **D3 · Opcje** (KL-PRZEGLADARKA-5, KL-PRZEGLADARKA-8): szczegóły, tapeta, udostępnij, otwórz za pomocą. Zmiana nazwy i okładka albumu dochodzą w E3.
 - **D4 · Ulubione:** znacznik w przeglądarce i w zaznaczeniu, z haptyką (DS sekcja 9).
 - **D5 · Wejścia z zewnątrz:** `ACTION_VIEW` (KL-NAWIGACJA-3, D-024).
@@ -403,7 +404,8 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 - [ ] Powiększ zdjęcie 50 MP lub większe podwójnym tapnięciem poza środkiem i szczypaniem. Sprawdź ostrość szczegółów, przesuwanie przy powiększeniu i powrót do przewijania stron oraz zamykania w dół po oddaleniu. Powtórz na obróconym zdjęciu, przy skali animacji 0 oraz z akcjami czytnika ekranu (KL-PRZEGLADARKA-6, DS-RUCH-3, DS-DOSTEP-1 do -4).
 - [ ] GIF i animowany WebP po otwarciu pokazują kolejne klatki i wracają do początku. Sprawdź, czy animacja podąża za palcem podczas zamykania w dół. Przytrzymaj zdjęcie ruchome z osadzonym klipem i sprawdź powrót do zdjęcia po odtworzeniu. Sprawdź zatrzymanie odtwarzania przy przewinięciu na sąsiada, zamknięciu i przejściu aplikacji do tła (KL-PRZEGLADARKA-6 i -7).
 - [ ] Pasek klatek pokazuje film bez odtwarzania.
-- [ ] Ikonka dźwięku ma trzy stany, w tym „brak ścieżki” na nagraniu ekranu bez dźwięku.
+- [ ] Ikonka dźwięku ma trzy stany już przed odtworzeniem, w tym nieaktywny „Brak ścieżki audio” na filmie bez dźwięku. Wyciszenie obowiązuje po przejściu do innego filmu i restarcie Kliszy. Włącz dźwięk przy zerowej głośności multimediów i sprawdź komunikat (KL-WIDEO-2).
+- [ ] Film czeka na Odtwórz, a Wstrzymaj zatrzymuje klatkę. Sprawdź cztery prędkości, zapętlenie krótkiego filmu i przywrócenie pozycji długiego po zamknięciu oraz powrocie z tła. Przesunięcie do innego elementu zatrzymuje film. Czytnik ekranu odczytuje przyciski, a tryb immersyjny je chowa (KL-WIDEO-3 i -4, DS-DOSTEP-1 do -4).
 - [ ] Nagłówek zrzutu pokazuje „Zrzut ekranu · Instagram” z ikoną.
 - [ ] Znak wodny tworzy kopię obok oryginału, nieobróconą i z poprawną datą.
 - [ ] Zdjęcie otwarte z menedżera plików trafia do Kliszy.

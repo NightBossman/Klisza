@@ -43,6 +43,7 @@ object KliszaSpacing {
 
 object KliszaIconSizes {
     val action = 24.dp
+    val viewerAudio = 32.dp
     val chip = 20.dp
     val badgeLarge = 16.dp
     val badgeMedium = 12.dp

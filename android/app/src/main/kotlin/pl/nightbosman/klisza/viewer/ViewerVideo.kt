@@ -221,7 +221,8 @@ internal fun ViewerVideoFrame(playback: ViewerVideoPlayback, modifier: Modifier 
 
 @Composable
 private fun ViewerVideoPlayButton(playback: ViewerVideoPlayback, modifier: Modifier = Modifier) {
-    IconButton(playback::togglePlaying, videoControl(modifier).testTag("viewer_video_play")) {
+    IconButton(playback::togglePlaying, videoControl(modifier).testTag("viewer_video_play"),
+        enabled = playback.audioIndicator != null) {
         Icon(if (playback.playing) KliszaIcons.Pause else KliszaIcons.Play,
             stringResource(if (playback.playing) R.string.viewer_video_pause else R.string.viewer_video_play),
             Modifier.size(KliszaIconSizes.action), tint = KliszaSpecialColors.viewerContent)
@@ -277,11 +278,12 @@ private fun VideoAudioButton(indicator: AudioIndicator, enabled: Boolean, onClic
         AudioIndicator.ON -> KliszaIcons.Volume2 to R.string.viewer_video_mute
         AudioIndicator.NO_TRACK -> KliszaIcons.VolumeOff to R.string.viewer_video_no_audio
     }
-    IconButton(onClick, videoControl(Modifier).testTag("viewer_video_audio"),
-        enabled = enabled && indicator != AudioIndicator.NO_TRACK) {
-        val tint = KliszaSpecialColors.viewerContent
-        Icon(icon, stringResource(label), Modifier.size(KliszaIconSizes.action),
-            tint = if (indicator == AudioIndicator.NO_TRACK) tint.copy(alpha = .55f) else tint)
+    val hasAudio = indicator != AudioIndicator.NO_TRACK
+    val background = if (hasAudio) KliszaSpecialColors.viewerAudioScrim else KliszaSpecialColors.viewerScrimBottom
+    val tint = if (hasAudio) KliszaSpecialColors.viewerContent else KliszaSpecialColors.viewerAudioUnavailable
+    IconButton(onClick, Modifier.size(KliszaSpacing.touchTarget).background(background, CircleShape)
+        .testTag("viewer_video_audio"), enabled = enabled && hasAudio) {
+        Icon(icon, stringResource(label), Modifier.size(KliszaIconSizes.viewerAudio), tint = tint)
     }
 }
 

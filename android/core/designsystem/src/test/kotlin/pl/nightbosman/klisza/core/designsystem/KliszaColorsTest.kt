@@ -3,6 +3,7 @@ package pl.nightbosman.klisza.core.designsystem
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import java.io.File
 import org.junit.Assert.*
@@ -57,6 +58,10 @@ class KliszaColorsTest {
             assertNotEquals(KliszaBrand.lamp, scheme.error)
         }
         assertTrue(contrast(KliszaSpecialColors.viewerContent, KliszaSpecialColors.viewerBackground) >= 4.5)
+        val audioScrim = KliszaSpecialColors.viewerAudioScrim.compositeOver(Color.White)
+        assertTrue(contrast(KliszaSpecialColors.viewerContent, audioScrim) >= 3.0)
+        val noAudioScrim = KliszaSpecialColors.viewerScrimBottom.compositeOver(Color.White)
+        assertTrue(contrast(KliszaSpecialColors.viewerAudioUnavailable, noAudioScrim) >= 3.0)
         assertTrue(contrast(KliszaSpecialColors.darkroomContent, KliszaBrand.darkroom) >= 4.5)
         assertTrue(contrast(KliszaSpecialColors.darkroomSecondary, KliszaBrand.darkroom) >= 4.5)
     }

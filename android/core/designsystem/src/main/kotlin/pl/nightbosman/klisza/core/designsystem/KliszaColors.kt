@@ -22,6 +22,8 @@ object KliszaSpecialColors {
     val viewerSecondary = Color(0xCCFFFFFF)
     val viewerScrimTop = Color(0x8C000000)
     val viewerScrimBottom = Color(0xA6000000)
+    val viewerAudioScrim = Color(0x6C000000)
+    val viewerAudioUnavailable = Color(0xFFB3B3B3)
     val badgeContent = Color.White
     val badgeShadow = Color(0x66000000)
     val badgeScrim = Color(0x73000000)
