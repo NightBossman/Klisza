@@ -7,8 +7,11 @@ import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
+import pl.nightbosman.klisza.core.model.GridMediaItem
 
 private const val PENDING_ENRICHMENT = "FROM media_items WHERE enrichmentVersion < :version AND mediaStoreId IS NOT NULL AND isMissing = 0 AND isPrivate = 0 AND mediaId NOT IN (SELECT mediaId FROM trash)"
+private const val GRID_ITEMS = "SELECT m.mediaId, m.volumeName, m.mediaStoreId, m.path, m.displayName, m.mediaType, m.sizeBytes, m.generationModified, m.modifiedAtMs, m.takenAt, m.durationMs, m.width, m.height, m.thumbHash, m.mimeType, m.detectedFormat, m.isAnimated, m.isMotionPhoto, m.isHdr, EXISTS(SELECT 1 FROM favorites f WHERE f.mediaId = m.mediaId) AS isFavorite, EXISTS(SELECT 1 FROM receipts r WHERE r.mediaId = m.mediaId) AS isOnPc FROM media_items m WHERE m.isMissing = 0 AND m.isPrivate = 0 AND m.mediaStoreId IS NOT NULL AND m.mediaId NOT IN (SELECT mediaId FROM trash) AND NOT EXISTS (SELECT 1 FROM albums a WHERE a.albumId = m.albumId AND a.hideScope IS NOT NULL) AND NOT EXISTS (SELECT 1 FROM hide_rules h WHERE h.albumId = m.albumId OR h.sourceApp = m.sourceApp)"
+private const val GRID_ORDER = " ORDER BY m.takenAt DESC, m.mediaId"
 
 @Dao
 abstract class MediaDao {
@@ -68,8 +71,11 @@ abstract class MediaDao {
     abstract fun observeVisibleItems(): Flow<List<MediaItemEntity>>
     // A cursor refill must see the same rows even when index sync changes visibility.
     @Transaction
-    @Query("SELECT m.mediaId, m.volumeName, m.mediaStoreId, m.path, m.displayName, m.mediaType, m.sizeBytes, m.generationModified, m.modifiedAtMs, m.takenAt, m.durationMs, m.width, m.height, m.thumbHash, m.mimeType, m.detectedFormat, m.isAnimated, m.isMotionPhoto, m.isHdr, EXISTS(SELECT 1 FROM favorites f WHERE f.mediaId = m.mediaId) AS isFavorite, EXISTS(SELECT 1 FROM receipts r WHERE r.mediaId = m.mediaId) AS isOnPc FROM media_items m WHERE m.isMissing = 0 AND m.isPrivate = 0 AND m.mediaStoreId IS NOT NULL AND m.mediaId NOT IN (SELECT mediaId FROM trash) AND NOT EXISTS (SELECT 1 FROM albums a WHERE a.albumId = m.albumId AND a.hideScope IS NOT NULL) AND NOT EXISTS (SELECT 1 FROM hide_rules h WHERE h.albumId = m.albumId OR h.sourceApp = m.sourceApp) ORDER BY m.takenAt DESC, m.mediaId")
-    abstract fun observePhotos(): Flow<List<pl.nightbosman.klisza.core.model.GridMediaItem>>
+    @Query(GRID_ITEMS + GRID_ORDER)
+    abstract fun observePhotos(): Flow<List<GridMediaItem>>
+    @Transaction
+    @Query(GRID_ITEMS + " AND ((m.volumeName = :volume AND m.mediaStoreId = :id) OR m.albumId = (SELECT albumId FROM media_items WHERE volumeName = :volume AND mediaStoreId = :id))" + GRID_ORDER)
+    abstract fun observeExternalAlbum(volume: String, id: Long): Flow<List<GridMediaItem>>
     @Query("SELECT m.takenAt, m.takenAtHasTime, m.sourceApp, s.label AS sourceLabel, s.icon AS sourceIcon FROM media_items m LEFT JOIN source_apps s ON m.sourceApp = s.sourceApp WHERE m.mediaId = :mediaId AND m.isMissing = 0 AND m.isPrivate = 0")
     abstract fun observeViewerMetadata(mediaId: String): Flow<ViewerMetadata?>
     @Query("SELECT m.*, s.label AS sourceLabel FROM media_items m LEFT JOIN source_apps s ON m.sourceApp = s.sourceApp WHERE m.mediaId = :mediaId AND m.isMissing = 0 AND m.isPrivate = 0 AND m.mediaId NOT IN (SELECT mediaId FROM trash)")
