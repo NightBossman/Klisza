@@ -14,6 +14,8 @@ W Opcjach Przeglądarki można otworzyć Szczegóły, udostępnić element, prze
 
 W Przeglądarce i w trybie zaznaczania przycisk Ulubione dodaje lub zdejmuje serce. Siatka pokazuje zapisane serca na kafelkach. Przy mieszanym zaznaczeniu pierwszy tap uzupełnia brakujące serca, a kolejny zdejmuje je z całej grupy.
 
+Znak wodny w Opcjach Przeglądarki i w trybie zaznaczania otwiera edytor tekstu z podglądem i presetami. Klisza zapisuje kopie obok oryginałów. Zapis wielu zdjęć można przerwać, a filmy są pomijane.
+
 Menedżer plików i inne aplikacje mogą otworzyć zdjęcie lub film w Kliszy. Przeglądarka pozwala przesuwać między elementami tego samego albumu, gdy rozpozna otwarty element w indeksie i ma dostęp do sąsiadów. Plik spoza indeksu otwiera się samodzielnie.
 
 Najnowsze wydanie obu aplikacji jest na stronie [Wydania](https://github.com/NightBossman/Klisza/releases). Bieżący etap i zadania właściciela są w [STATUS.md](STATUS.md), a zmiany w wydaniach w [CHANGELOG.md](CHANGELOG.md).

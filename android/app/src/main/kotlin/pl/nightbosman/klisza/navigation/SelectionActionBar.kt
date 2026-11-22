@@ -1,9 +1,11 @@
 package pl.nightbosman.klisza.navigation
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.triStateToggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -18,12 +20,14 @@ import androidx.compose.ui.state.ToggleableState
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.designsystem.KliszaIconSizes
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
+import pl.nightbosman.klisza.core.designsystem.icons.KliszaIcons
+import pl.nightbosman.klisza.core.designsystem.icons.Stamp
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.model.SelectionSummary
 import pl.nightbosman.klisza.photos.FavoriteIcon
 
 @Composable
-internal fun SelectionFavoriteBar(selection: SelectionSummary, onToggle: () -> Unit) {
+internal fun SelectionActionBar(selection: SelectionSummary, onToggle: () -> Unit, onWatermark: () -> Unit) {
     val state = when (selection.favoriteCount) {
         0 -> ToggleableState.Off
         selection.count -> ToggleableState.On
@@ -38,14 +42,23 @@ internal fun SelectionFavoriteBar(selection: SelectionSummary, onToggle: () -> U
     Box(Modifier.fillMaxWidth().padding(horizontal = KliszaSpacing.screen, vertical = spacing),
         contentAlignment = Alignment.Center) {
         Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-            Row(Modifier.testTag("selection_favorite")
-                .triStateToggleable(state, role = Role.Checkbox, onClick = onToggle)
-                .semantics { stateDescription = label }
-                .sizeIn(minWidth = KliszaSpacing.touchTarget, minHeight = KliszaSpacing.touchTarget)
-                .padding(horizontal = KliszaSpacing.screen, vertical = spacing),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing)) {
-                FavoriteIcon(state == ToggleableState.On, null, Modifier.size(KliszaIconSizes.action), LocalContentColor.current)
-                Text(stringResource(R.string.favorites), style = MaterialTheme.typography.labelMedium)
+            FlowRow(horizontalArrangement = Arrangement.Center) {
+                Row(Modifier.testTag("selection_favorite")
+                    .triStateToggleable(state, role = Role.Checkbox, onClick = onToggle)
+                    .semantics { stateDescription = label }
+                    .sizeIn(minWidth = KliszaSpacing.touchTarget, minHeight = KliszaSpacing.touchTarget)
+                    .padding(horizontal = KliszaSpacing.screen, vertical = spacing),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing)) {
+                    FavoriteIcon(state == ToggleableState.On, null, Modifier.size(KliszaIconSizes.action), LocalContentColor.current)
+                    Text(stringResource(R.string.favorites), style = MaterialTheme.typography.labelMedium)
+                }
+                Row(Modifier.testTag("selection_watermark").clickable(role = Role.Button, onClick = onWatermark)
+                    .sizeIn(minWidth = KliszaSpacing.touchTarget, minHeight = KliszaSpacing.touchTarget)
+                    .padding(horizontal = KliszaSpacing.screen, vertical = spacing),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing)) {
+                    Icon(KliszaIcons.Stamp, null, Modifier.size(KliszaIconSizes.action))
+                    Text(stringResource(R.string.watermark), style = MaterialTheme.typography.labelMedium)
+                }
             }
         }
     }

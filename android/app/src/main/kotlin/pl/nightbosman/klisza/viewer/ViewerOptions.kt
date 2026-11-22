@@ -28,6 +28,7 @@ import pl.nightbosman.klisza.core.designsystem.icons.KliszaIcons
 import pl.nightbosman.klisza.core.designsystem.icons.Info
 import pl.nightbosman.klisza.core.designsystem.icons.Share2
 import pl.nightbosman.klisza.core.designsystem.icons.SquareArrowOutUpRight
+import pl.nightbosman.klisza.core.designsystem.icons.Stamp
 import pl.nightbosman.klisza.core.designsystem.icons.Wallpaper
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.model.GridMediaItem
@@ -41,12 +42,13 @@ internal enum class ViewerAction(val label: Int, val failure: Int) {
 
 @Composable
 internal fun ViewerOptionsSheet(type: MediaType, onDismiss: () -> Unit, onDetails: () -> Unit,
-    onAction: (ViewerAction) -> Unit) {
+    onWatermark: (() -> Unit)?, onAction: (ViewerAction) -> Unit) {
     ViewerSheet(R.string.viewer_options, onDismiss) {
         if (type == MediaType.IMAGE) ViewerOption(ViewerAction.WALLPAPER.label, KliszaIcons.Wallpaper) {
             onAction(ViewerAction.WALLPAPER)
         }
         ViewerOption(R.string.viewer_details, KliszaIcons.Info, onDetails)
+        if (type == MediaType.IMAGE && onWatermark != null) ViewerOption(R.string.watermark, KliszaIcons.Stamp, onWatermark)
         ViewerOption(ViewerAction.SHARE.label, KliszaIcons.Share2) { onAction(ViewerAction.SHARE) }
         ViewerOption(ViewerAction.OPEN_WITH.label, KliszaIcons.SquareArrowOutUpRight) { onAction(ViewerAction.OPEN_WITH) }
     }

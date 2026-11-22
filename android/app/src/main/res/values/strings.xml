@@ -201,4 +201,64 @@
     <string name="sort_no_duration">Brak długości</string>
     <string name="sort_pixel_area">%1$s px</string>
     <string name="sort_write_failed">Nie udało się zapisać sortowania. Otwórz Sortuj i spróbuj ponownie.</string>
+    <string name="watermark">Znak wodny</string>
+    <string name="watermark_text">Tekst znaku wodnego</string>
+    <string name="watermark_size">Rozmiar względem krótszego boku</string>
+    <string name="watermark_transparency">Przezroczystość</string>
+    <string name="watermark_percentage">%1$s (%2$d%%)</string>
+    <string name="watermark_color">Kolor</string>
+    <string name="watermark_automatic">Automatyczny</string>
+    <string name="watermark_mode">Tryb</string>
+    <string name="watermark_single">Pojedynczy</string>
+    <string name="watermark_tiled">Kafelkowy ukośny</string>
+    <string name="watermark_position">Pozycja</string>
+    <string name="watermark_top_left">Lewy górny róg</string>
+    <string name="watermark_top_center">Środek u góry</string>
+    <string name="watermark_top_right">Prawy górny róg</string>
+    <string name="watermark_center_left">Środek po lewej</string>
+    <string name="watermark_center">Środek</string>
+    <string name="watermark_center_right">Środek po prawej</string>
+    <string name="watermark_bottom_left">Lewy dolny róg</string>
+    <string name="watermark_bottom_center">Środek na dole</string>
+    <string name="watermark_bottom_right">Prawy dolny róg</string>
+    <string name="watermark_preview">Podgląd znaku wodnego na zdjęciu</string>
+    <string name="watermark_preview_failed">Nie udało się wyświetlić zdjęcia. Otwórz je ponownie.</string>
+    <string name="watermark_presets">Presety</string>
+    <string name="watermark_save_preset">Zapisz jako preset</string>
+    <string name="watermark_preset_name">Nazwa presetu</string>
+    <string name="watermark_preset_replace">Zapis zaktualizuje preset o tej nazwie.</string>
+    <string name="watermark_preset_failed">Nie udało się odczytać lub zapisać presetów. Otwórz edytor ponownie.</string>
+    <string name="watermark_save">Zapisz</string>
+    <string name="watermark_save_copy">Zapisz kopię</string>
+    <string name="watermark_save_copies">Zapisz kopie</string>
+    <string name="watermark_no_photos">Pominięto filmy. Zaznacz zdjęcie, żeby dodać znak wodny.</string>
+    <string name="watermark_progress_single">Zapisywanie kopii…</string>
+    <string name="watermark_progress">Przetworzono %1$d z %2$d zdjęć</string>
+    <string name="watermark_stop">Przerwij</string>
+    <string name="watermark_stopping">Przerywanie zapisu…</string>
+    <string name="watermark_stopped">Przerwano zapis kopii.</string>
+    <plurals name="watermark_skipped_videos">
+        <item quantity="one">Pominięto %d film.</item>
+        <item quantity="few">Pominięto %d filmy.</item>
+        <item quantity="many">Pominięto %d filmów.</item>
+        <item quantity="other">Pominięto %d filmów.</item>
+    </plurals>
+    <plurals name="watermark_saved">
+        <item quantity="one">Zapisano %d kopię.</item>
+        <item quantity="few">Zapisano %d kopie.</item>
+        <item quantity="many">Zapisano %d kopii.</item>
+        <item quantity="other">Zapisano %d kopii.</item>
+    </plurals>
+    <plurals name="watermark_identical">
+        <item quantity="one">Identyczna kopia już istnieje (%d).</item>
+        <item quantity="other">Identyczne kopie już istnieją (%d).</item>
+    </plurals>
+    <plurals name="watermark_unavailable">
+        <item quantity="one">Brak dostępu do folderu %d zdjęcia. Otwórz je w Zdjęciach.</item>
+        <item quantity="other">Brak dostępu do folderów %d zdjęć. Otwórz je w Zdjęciach.</item>
+    </plurals>
+    <plurals name="watermark_failed">
+        <item quantity="one">Nie zapisano %d kopii. Sprawdź dostępne miejsce i spróbuj ponownie.</item>
+        <item quantity="other">Nie zapisano %d kopii. Sprawdź dostępne miejsce i spróbuj ponownie.</item>
+    </plurals>
 </resources>

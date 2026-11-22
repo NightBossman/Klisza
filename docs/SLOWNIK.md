@@ -236,3 +236,5 @@ Te napisy mają brzmieć dokładnie tak w każdym miejscu interfejsu.
 | Ustaw jako tapetę | Opcje Przeglądarki dla zdjęcia |
 | Udostępnij | Opcje Przeglądarki |
 | Otwórz za pomocą | Opcje Przeglądarki |
+| Znak wodny | Opcje Przeglądarki i pasek akcji zaznaczania (D6) |
+| Zapisz jako preset | Edytor Znaku wodnego (D6) |

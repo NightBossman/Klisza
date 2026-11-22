@@ -29,8 +29,13 @@ import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.navigation.*
 import pl.nightbosman.klisza.photos.*
 import pl.nightbosman.klisza.core.media.ThumbnailLoader
+import pl.nightbosman.klisza.core.files.WatermarkSource
+import pl.nightbosman.klisza.core.model.MediaType
+import androidx.compose.ui.platform.LocalContext
 import pl.nightbosman.klisza.viewer.Viewer
 import pl.nightbosman.klisza.viewer.ViewerOpening
+import pl.nightbosman.klisza.watermark.WatermarkRequest
+import pl.nightbosman.klisza.watermark.rememberWatermarkFlow
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -120,6 +125,8 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
             else -> Box(Modifier.fillMaxSize()) {
                 val notice = remember { SnackbarHostState() }
                 val toggleFavorites = rememberToggleFavorites(photosViewModel, notice)
+                val openWatermark = rememberWatermarkFlow(notice)
+                val context = LocalContext.current
                 BackHandler(enabled = viewer == null && destination.handlesBack) { navigation.back() }
                 Box(if (viewer == null) Modifier else Modifier.clearAndSetSemantics { hideFromAccessibility() }) {
                     screens.SaveableStateProvider("gallery") {
@@ -150,7 +157,14 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                             selectionActions = {
                                 if (selectionSummary != null && toggleFavorites != null && state.access.canReadMedia) {
                                     key(destination.selected) {
-                                        SelectionFavoriteBar(selectionSummary) { toggleFavorites(destination.selected) }
+                                        SelectionActionBar(selectionSummary, { toggleFavorites(destination.selected) }) {
+                                            val selected = photosState.items.filter { it.mediaId in destination.selected }
+                                            val images = selected.filter { it.mediaType == MediaType.IMAGE && it.mediaStoreId != null }
+                                            openWatermark(WatermarkRequest(
+                                                images.map { WatermarkSource(BenchmarkMediaSetup.thumbnailUri(context, it), it.takenAt) },
+                                                selected.count { it.mediaType == MediaType.VIDEO },
+                                            ))
+                                        }
                                     }
                                 }
                             }, notice = notice.takeIf { viewer == null })
@@ -163,7 +177,8 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                     videoMuted = state.settings!!.videoMuted, onVideoMuted = viewModel::setVideoMuted.takeUnless { state.saving },
                     loadVideoPosition = photosViewModel?.let { it::videoPosition },
                     saveVideoPosition = photosViewModel?.let { it::saveVideoPosition },
-                    onToggleFavorite = toggleFavorites?.let { toggle -> { toggle(setOf(it)) } }, notice = notice)
+                    onToggleFavorite = toggleFavorites?.let { toggle -> { toggle(setOf(it)) } }, notice = notice,
+                    onWatermark = { item, uri -> openWatermark(WatermarkRequest(listOf(WatermarkSource(uri, item.takenAt)))) })
             }
         }
     }

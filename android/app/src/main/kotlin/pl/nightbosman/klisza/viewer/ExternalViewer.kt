@@ -23,6 +23,7 @@ import pl.nightbosman.klisza.core.designsystem.KliszaLoadingIndicator
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
 import pl.nightbosman.klisza.core.designsystem.KliszaSpecialColors
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
+import pl.nightbosman.klisza.core.files.WatermarkSource
 import pl.nightbosman.klisza.core.model.AppSettings
 import pl.nightbosman.klisza.core.model.GridMediaItem
 import pl.nightbosman.klisza.core.model.MediaSort
@@ -31,6 +32,8 @@ import pl.nightbosman.klisza.navigation.ViewerState
 import pl.nightbosman.klisza.onboarding.OnboardingUiState
 import pl.nightbosman.klisza.photos.PhotosViewModel
 import pl.nightbosman.klisza.rememberToggleFavorites
+import pl.nightbosman.klisza.watermark.WatermarkRequest
+import pl.nightbosman.klisza.watermark.rememberWatermarkFlow
 
 private data class ExternalViewerContent(val media: ExternalMedia?, val album: List<GridMediaItem> = emptyList())
 
@@ -80,6 +83,7 @@ internal fun ExternalViewer(uri: Uri?, mime: String?, state: OnboardingUiState, 
             }
         } else key(pages.startId) {
             val notice = remember { SnackbarHostState() }
+            val openWatermark = rememberWatermarkFlow(notice)
             val favorite = rememberToggleFavorites(photos.takeIf { pages.indexed }, notice)
             val current = currentPage?.takeIf { id -> pages.items.any { it.mediaId == id } } ?: pages.startId
             Viewer(pages.items, ViewerState(current, chrome), opening = null, tile = { null },
@@ -91,7 +95,8 @@ internal fun ExternalViewer(uri: Uri?, mime: String?, state: OnboardingUiState, 
                 loadVideoPosition = photos::videoPosition.takeIf { pages.indexed },
                 saveVideoPosition = photos::saveVideoPosition.takeIf { pages.indexed },
                 onToggleFavorite = favorite?.let { toggle -> { toggle(setOf(it)) } }, notice = notice,
-                originalUri = pages.startId to requireNotNull(content?.media).uri)
+                originalUri = pages.startId to requireNotNull(content?.media).uri,
+                onWatermark = { item, uri -> openWatermark(WatermarkRequest(listOf(WatermarkSource(uri, item.takenAt)))) })
         }
     }
 }
