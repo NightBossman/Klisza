@@ -1,5 +1,7 @@
 package pl.nightbosman.klisza.viewer
 
+import android.net.Uri
+
 import android.graphics.Bitmap
 import android.graphics.drawable.AnimatedImageDrawable
 import android.view.View
@@ -88,7 +90,8 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
     videoMuted: Boolean = false, onVideoMuted: ((Boolean) -> Unit)? = null,
     loadVideoPosition: (suspend (GridMediaItem) -> Long)? = null,
     saveVideoPosition: ((GridMediaItem, Long) -> Unit)? = null,
-    onToggleFavorite: ((String) -> Unit)? = null, notice: SnackbarHostState = remember { SnackbarHostState() }) {
+    onToggleFavorite: ((String) -> Unit)? = null, notice: SnackbarHostState = remember { SnackbarHostState() },
+    originalUri: Pair<String, Uri>? = null) {
     val animations = LocalKliszaAnimationsEnabled.current
     val scheme = MaterialTheme.motionScheme
     val tileBackground = MaterialTheme.colorScheme.surfaceContainer
@@ -96,6 +99,8 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
     val scope = rememberCoroutineScope()
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val context = LocalContext.current
+    fun uriFor(item: GridMediaItem): Uri =
+        originalUri?.takeIf { item.mediaId == it.first }?.second ?: BenchmarkMediaSetup.thumbnailUri(context, item)
     val currentClose by rememberUpdatedState(onClose)
     LaunchedEffect(motion.exit, animations) {
         motion.animate(animations, scheme)
@@ -138,7 +143,7 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
             val active = !pager.isScrollInProgress && lifecycle == Lifecycle.State.RESUMED && motion.interactive
             val videoItem = settledItem?.takeIf { active && it.mediaType == MediaType.VIDEO }
             val videoUri = videoItem?.let {
-                remember(it.volumeName, it.mediaStoreId, it.path) { BenchmarkMediaSetup.thumbnailUri(context, it) }
+                remember(it.volumeName, it.mediaStoreId, it.path, originalUri) { uriFor(it) }
             }
             val video = if (videoItem != null && videoUri != null) {
                 key(videoUri, videoItem.mediaId, videoItem.generationModified, videoItem.modifiedAtMs, videoItem.sizeBytes) {
@@ -158,7 +163,8 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                 userScrollEnabled = motion.interactive && zoom?.zoomed != true) {
                 val item = items[it]
                 val settled = item.mediaId == settledItem?.mediaId
-                ViewerPage(item, size, opening?.takeIf { it.mediaId == item.mediaId }?.bitmap, motion,
+                val uri = remember(item.volumeName, item.mediaStoreId, item.path, item.mediaType, originalUri) { uriFor(item) }
+                ViewerPage(item, uri, size, opening?.takeIf { it.mediaId == item.mediaId }?.bitmap, motion,
                     zoom.takeIf { settled }, toggleLabel, onToggleChrome,
                     active = settled && active, video = video.takeIf { settled })
             }
@@ -203,13 +209,13 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                 key(sheetItem.mediaId, sheetItem.generationModified, sheetItem.modifiedAtMs, sheetItem.sizeBytes, sheetItem.path) {
                     val indexed by remember(observeDetails) { observeDetails?.invoke(sheetItem.mediaId) ?: flowOf(null) }
                         .collectAsStateWithLifecycle(initialValue = null)
-                    DetailsPanel(sheetItem, indexed, onDismiss = { sheetFor = null })
+                    DetailsPanel(sheetItem, uriFor(sheetItem), indexed, onDismiss = { sheetFor = null })
                 }
             } else if (sheetItem != null) {
                 val failures = ViewerAction.entries.associateWith { stringResource(it.failure) }
                 ViewerOptionsSheet(sheetItem.mediaType, onDismiss = { sheetFor = null }, onDetails = { showDetails = true }) { action ->
                     sheetFor = null
-                    if (!launchViewerAction(context, sheetItem, action)) {
+                    if (!launchViewerAction(context, sheetItem, uriFor(sheetItem), action)) {
                         scope.launch { notice.showSnackbar(failures.getValue(action)) }
                     }
                 }
@@ -220,13 +226,10 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
 
 @Composable
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-private fun ViewerPage(item: GridMediaItem, size: Size, openingPreview: Bitmap?, motion: ViewerMotion,
+private fun ViewerPage(item: GridMediaItem, uri: Uri, size: Size, openingPreview: Bitmap?, motion: ViewerMotion,
     zoom: ViewerZoom?, toggleLabel: String, onToggle: () -> Unit, active: Boolean,
     video: ViewerVideoPlayback?) {
     val context = LocalContext.current
-    val uri = remember(item.volumeName, item.mediaStoreId, item.path, item.mediaType) {
-        BenchmarkMediaSetup.thumbnailUri(context, item)
-    }
     val (displayed, failed) = key(uri, item.generationModified, item.modifiedAtMs, item.sizeBytes, size) {
         val result by produceState(openingPreview?.let { ViewerImage(it) } to false) {
             if (openingPreview == null) item.thumbHash?.let { hash ->

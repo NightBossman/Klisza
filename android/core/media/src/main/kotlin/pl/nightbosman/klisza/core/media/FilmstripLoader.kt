@@ -37,7 +37,8 @@ class FilmstripLoader(context: Context,
 
     fun clearMemory() = memory.evictAll()
 
-    suspend fun load(uri: Uri, key: String): Bitmap? = withContext(Dispatchers.IO) {
+    suspend fun load(uri: Uri, key: String?): Bitmap? = withContext(Dispatchers.IO) {
+        if (key == null) return@withContext decoder.withLock { generate(uri, null) }
         peek(key)?.let { return@withContext it }
         decoder.withLock {
             peek(key)?.let { return@withLock it }
@@ -64,12 +65,12 @@ class FilmstripLoader(context: Context,
         }
     } catch (_: IOException) { null }
 
-    private suspend fun generate(uri: Uri, key: String): Bitmap? {
+    private suspend fun generate(uri: Uri, key: String?): Bitmap? {
         val filmstrip = Bitmap.createBitmap(FILMSTRIP_WIDTH, FILMSTRIP_FRAME_EDGE, Bitmap.Config.ARGB_8888)
         try {
             if (!drawFrames(uri, Canvas(filmstrip))) return null
             currentCoroutineContext().ensureActive()
-            try {
+            if (key != null) try {
                 val output = ByteArrayOutputStream()
                 if (filmstrip.compress(Bitmap.CompressFormat.WEBP_LOSSY, 82, output)) {
                     currentCoroutineContext().ensureActive()

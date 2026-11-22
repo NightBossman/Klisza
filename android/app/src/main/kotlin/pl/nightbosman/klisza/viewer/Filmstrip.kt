@@ -63,12 +63,14 @@ private val playheadRadius = 6.dp
 @Composable
 internal fun Filmstrip(playback: ViewerVideoPlayback, uri: Uri, item: GridMediaItem) {
     val loader = (LocalContext.current.applicationContext as KliszaApplication).filmstrips
-    val cacheKey = remember(uri, item.mediaId, item.generationModified, item.modifiedAtMs, item.sizeBytes) {
-        ThumbnailRequest(uri.toString(), item.mediaId, item.generationModified,
-            item.modifiedAtMs, item.sizeBytes, mediaType = item.mediaType).cacheKey
+    val cacheKey = remember(uri, item.mediaId, item.mediaStoreId, item.generationModified, item.modifiedAtMs, item.sizeBytes) {
+        item.mediaStoreId?.let {
+            ThumbnailRequest(uri.toString(), item.mediaId, item.generationModified,
+                item.modifiedAtMs, item.sizeBytes, mediaType = item.mediaType).cacheKey
+        }
     }
-    val frames = key(cacheKey) {
-        val bitmap by produceState(loader.peek(cacheKey)) { value = loader.load(uri, cacheKey) }
+    val frames = key(uri, cacheKey) {
+        val bitmap by produceState(cacheKey?.let(loader::peek)) { value = loader.load(uri, cacheKey) }
         bitmap
     }
     val duration = playback.durationMs.takeIf { it > 0 } ?: item.durationMs?.coerceAtLeast(0L) ?: 0L

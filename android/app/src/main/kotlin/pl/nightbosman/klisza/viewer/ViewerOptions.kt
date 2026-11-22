@@ -3,6 +3,7 @@ package pl.nightbosman.klisza.viewer
 import android.app.WallpaperManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -18,7 +19,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import pl.nightbosman.klisza.BenchmarkMediaSetup
+import pl.nightbosman.klisza.MainActivity
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.designsystem.KliszaIconSizes
 import pl.nightbosman.klisza.core.designsystem.KliszaShapes
@@ -87,9 +88,8 @@ internal fun viewerMediaIntent(action: ViewerAction, uri: Uri, mime: String): In
 private fun Intent.withMediaReadAccess(uri: Uri): Intent =
     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = ClipData.newRawUri(null, uri) }
 
-internal fun launchViewerAction(context: Context, item: GridMediaItem, action: ViewerAction): Boolean {
+internal fun launchViewerAction(context: Context, item: GridMediaItem, uri: Uri, action: ViewerAction): Boolean {
     return try {
-        val uri = BenchmarkMediaSetup.thumbnailUri(context, item)
         if (uri.scheme != "content") return false
         val intent = when (action) {
             ViewerAction.WALLPAPER -> WallpaperManager.getInstance(context).getCropAndSetWallpaperIntent(uri)
@@ -98,7 +98,11 @@ internal fun launchViewerAction(context: Context, item: GridMediaItem, action: V
                 val mime = item.mimeType.takeUnless { it.isBlank() || it == "application/octet-stream" }
                     ?: if (item.mediaType == MediaType.IMAGE) "image/*" else "video/*"
                 val title = if (action == ViewerAction.OPEN_WITH) context.getString(action.label) else null
-                Intent.createChooser(viewerMediaIntent(action, uri, mime), title)
+                Intent.createChooser(viewerMediaIntent(action, uri, mime), title).apply {
+                    if (action == ViewerAction.OPEN_WITH) {
+                        putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(context, MainActivity::class.java)))
+                    }
+                }
             }
         }
         context.startActivity(intent)

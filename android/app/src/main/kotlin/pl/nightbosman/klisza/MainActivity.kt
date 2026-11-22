@@ -1,5 +1,6 @@
 package pl.nightbosman.klisza
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -9,6 +10,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -32,9 +37,13 @@ import pl.nightbosman.klisza.core.model.ViewerChrome
 import pl.nightbosman.klisza.onboarding.*
 import pl.nightbosman.klisza.albums.ClaimFoldersViewModel
 import pl.nightbosman.klisza.photos.PhotosViewModel
+import pl.nightbosman.klisza.viewer.ExternalViewer
 
 class MainActivity : ComponentActivity() {
     private var frameDiagnostics: FrameDiagnostics? = null
+    private var externalView by mutableStateOf<Intent?>(null)
+    private var externalSequence = 0
+    private var startedForView = false
     private val dependencies get() = application as KliszaApplication
     private val access by lazy { AndroidPermissionAccess(this) }
     private val onboarding by lazy {
@@ -71,6 +80,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) {
+            externalView = intent.asMediaView()
+            startedForView = externalView != null
+        } else {
+            externalView = savedInstanceState.getParcelable("externalView", Intent::class.java)
+            externalSequence = savedInstanceState.getInt("externalSequence")
+            startedForView = savedInstanceState.getBoolean("startedForView")
+        }
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
@@ -98,15 +115,45 @@ class MainActivity : ComponentActivity() {
             val state by onboarding.state.collectAsStateWithLifecycle()
             val settings = state.settings ?: AppSettings()
             val darkTheme = settings.themeMode.isDark(isSystemInDarkTheme())
+            val mediaView = externalView
+            val screens = rememberSaveableStateHolder()
             KliszaTheme(settings.themeMode, settings.dynamicColors) {
-                KliszaApp(onboarding, ::grantAccess, claimFolders, dependencies.enrichmentQueue::setVisible,
-                    photosViewModel = photos, thumbnails = dependencies.thumbnails) { chrome ->
-                    LaunchedEffect(darkTheme, chrome) { applyViewerSystemBars(darkTheme, chrome) }
+                if (mediaView != null) key(externalSequence) {
+                    ExternalViewer(mediaView.data, mediaView.type, state, dependencies.mediaIndex.media(), photos,
+                        setVideoMuted = onboarding::setVideoMuted, onClose = ::closeExternalView) { chrome ->
+                        LaunchedEffect(chrome) { applyViewerSystemBars(darkTheme = true, chrome = chrome) }
+                    }
+                } else screens.SaveableStateProvider("galleryEntry") {
+                    KliszaApp(onboarding, ::grantAccess, claimFolders, dependencies.enrichmentQueue::setVisible,
+                        photosViewModel = photos, thumbnails = dependencies.thumbnails) { chrome ->
+                        LaunchedEffect(darkTheme, chrome) { applyViewerSystemBars(darkTheme, chrome) }
+                    }
                 }
             }
         }
         frameDiagnostics = FrameDiagnostics(window)
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.asMediaView()?.let {
+            externalSequence++
+            externalView = it
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putParcelable("externalView", externalView)
+        outState.putInt("externalSequence", externalSequence)
+        outState.putBoolean("startedForView", startedForView)
+    }
+
+    private fun closeExternalView() {
+        if (startedForView) finish() else externalView = null
+    }
+
+    private fun Intent.asMediaView() = if (action == Intent.ACTION_VIEW) Intent(action).setDataAndType(data, type) else null
 
     internal fun applySystemBars(darkTheme: Boolean) {
         val style = if (darkTheme) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)

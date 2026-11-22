@@ -119,18 +119,7 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
             }
             else -> Box(Modifier.fillMaxSize()) {
                 val notice = remember { SnackbarHostState() }
-                val scope = rememberCoroutineScope()
-                val favoriteFailure = stringResource(R.string.favorite_write_failed)
-                val toggleFavorites: ((Set<String>) -> Unit)? = photosViewModel?.let { photos ->
-                    { mediaIds -> photos.toggleFavorites(mediaIds) { added ->
-                        haptics.play(when (added) {
-                            true -> KliszaHaptic.FAVORITE_ON
-                            false -> KliszaHaptic.FAVORITE_OFF
-                            null -> KliszaHaptic.REJECT
-                        })
-                        if (added == null) scope.launch { notice.showSnackbar(favoriteFailure) }
-                    } }
-                }
+                val toggleFavorites = rememberToggleFavorites(photosViewModel, notice)
                 BackHandler(enabled = viewer == null && destination.handlesBack) { navigation.back() }
                 Box(if (viewer == null) Modifier else Modifier.clearAndSetSemantics { hideFromAccessibility() }) {
                     screens.SaveableStateProvider("gallery") {
@@ -175,6 +164,25 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                     loadVideoPosition = photosViewModel?.let { it::videoPosition },
                     saveVideoPosition = photosViewModel?.let { it::saveVideoPosition },
                     onToggleFavorite = toggleFavorites?.let { toggle -> { toggle(setOf(it)) } }, notice = notice)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun rememberToggleFavorites(photos: PhotosViewModel?, notice: SnackbarHostState): ((Set<String>) -> Unit)? {
+    val haptics = rememberKliszaHaptics()
+    val scope = rememberCoroutineScope()
+    val failure = stringResource(R.string.favorite_write_failed)
+    return photos?.let {
+        { mediaIds ->
+            photos.toggleFavorites(mediaIds) { added ->
+                haptics.play(when (added) {
+                    true -> KliszaHaptic.FAVORITE_ON
+                    false -> KliszaHaptic.FAVORITE_OFF
+                    null -> KliszaHaptic.REJECT
+                })
+                if (added == null) scope.launch { notice.showSnackbar(failure) }
             }
         }
     }

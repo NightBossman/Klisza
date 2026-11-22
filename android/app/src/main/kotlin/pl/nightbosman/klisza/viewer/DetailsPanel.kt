@@ -2,6 +2,7 @@ package pl.nightbosman.klisza.viewer
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
@@ -16,7 +17,6 @@ import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.abs
 import kotlin.math.roundToLong
-import pl.nightbosman.klisza.BenchmarkMediaSetup
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.data.IndexedViewerDetails
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
@@ -32,11 +32,10 @@ import pl.nightbosman.klisza.core.model.MediaDimensions
 import pl.nightbosman.klisza.core.model.PolishFormats
 
 @Composable
-internal fun DetailsPanel(item: GridMediaItem, indexed: IndexedViewerDetails?, onDismiss: () -> Unit) {
+internal fun DetailsPanel(item: GridMediaItem, uri: Uri, indexed: IndexedViewerDetails?, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val zone = ZoneId.systemDefault()
-    val content by produceState<MediaDetails?>(null, context, zone) {
-        val uri = BenchmarkMediaSetup.thumbnailUri(context, item)
+    val content by produceState<MediaDetails?>(null, context, uri, zone) {
         val locationAllowed = context.checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) == PackageManager.PERMISSION_GRANTED
         value = readMediaDetails(context, uri, item.mediaType, locationAllowed, zone)
     }
@@ -63,7 +62,8 @@ internal fun DetailsPanel(item: GridMediaItem, indexed: IndexedViewerDetails?, o
                 DetailValue(R.string.details_format, content?.format ?: record?.detectedFormat ?: item.detectedFormat ?: unknown)
                 DetailValue(R.string.details_dimensions, if (dimensions.pixelArea > 0) stringResource(R.string.details_pixels,
                     number.format(dimensions.displayWidth), number.format(dimensions.displayHeight)) else unknown)
-                DetailValue(R.string.details_size, stringResource(R.string.details_bytes, number.format(item.sizeBytes)))
+                DetailValue(R.string.details_size, if (item.sizeBytes >= 0)
+                    stringResource(R.string.details_bytes, number.format(item.sizeBytes)) else unknown)
                 SelectionContainer { DetailValue(R.string.details_path, content?.fullPath ?: unknown) }
                 DetailValue(R.string.details_source, indexed?.sourceLabel?.takeIf { record != null } ?: record?.sourceApp ?: unknown)
                 DetailValue(R.string.details_on_pc, stringResource(if (item.isOnPc) R.string.details_yes else R.string.details_no))

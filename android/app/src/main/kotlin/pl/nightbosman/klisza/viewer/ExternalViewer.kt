@@ -1,0 +1,93 @@
+package pl.nightbosman.klisza.viewer
+
+import android.database.sqlite.SQLiteException
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.ReportDrawnWhen
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.catch
+import pl.nightbosman.klisza.R
+import pl.nightbosman.klisza.core.data.MediaDao
+import pl.nightbosman.klisza.core.designsystem.KliszaLoadingIndicator
+import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
+import pl.nightbosman.klisza.core.designsystem.KliszaSpecialColors
+import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
+import pl.nightbosman.klisza.core.model.AppSettings
+import pl.nightbosman.klisza.core.model.GridMediaItem
+import pl.nightbosman.klisza.core.model.MediaSort
+import pl.nightbosman.klisza.core.model.ViewerChrome
+import pl.nightbosman.klisza.navigation.ViewerState
+import pl.nightbosman.klisza.onboarding.OnboardingUiState
+import pl.nightbosman.klisza.photos.PhotosViewModel
+import pl.nightbosman.klisza.rememberToggleFavorites
+
+private data class ExternalViewerContent(val media: ExternalMedia?, val album: List<GridMediaItem> = emptyList())
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun ExternalViewer(uri: Uri?, mime: String?, state: OnboardingUiState, dao: MediaDao,
+    photos: PhotosViewModel, setVideoMuted: (Boolean) -> Unit, onClose: () -> Unit,
+    systemBars: @Composable (ViewerChrome?) -> Unit) {
+    val context = LocalContext.current
+    val unnamed = stringResource(R.string.viewer_external_element)
+    val content by produceState<ExternalViewerContent?>(null, uri, mime) {
+        val media = readExternalMedia(context, uri, mime, unnamed)
+        val index = media?.indexKey
+        if (index == null) value = ExternalViewerContent(media)
+        else dao.observeExternalAlbum(index.volume, index.id).catch { error ->
+            if (error !is SQLiteException) throw error
+            emit(emptyList())
+        }.collect { value = ExternalViewerContent(media, it) }
+    }
+    val settings = state.settings ?: AppSettings()
+    val sort = MediaSort(settings.sortField, settings.sortDirection)
+    val pages = remember(content, state.access, sort) { content?.let { it.media?.pages(it.album, state.access, sort) } }
+    var requestedChrome by rememberSaveable { mutableStateOf<ViewerChrome?>(null) }
+    var currentPage by rememberSaveable { mutableStateOf<String?>(null) }
+    val chrome = requestedChrome ?: settings.viewerChrome
+    systemBars(chrome.takeIf { pages != null })
+    ReportDrawnWhen { content != null }
+    Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
+        color = KliszaSpecialColors.viewerBackground, contentColor = KliszaSpecialColors.viewerContent) {
+        if (pages == null) {
+            BackHandler(onBack = onClose)
+            Column(Modifier.fillMaxSize().systemBarsPadding().padding(KliszaSpacing.screen),
+                verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                if (content == null) KliszaLoadingIndicator(Modifier.size(48.dp))
+                else {
+                    Text(stringResource(R.string.viewer_external_unavailable), Modifier.testTag("viewer_external_error"),
+                        textAlign = TextAlign.Center)
+                    TextButton(onClick = onClose, colors = ButtonDefaults.textButtonColors(
+                        contentColor = KliszaSpecialColors.viewerContent)) {
+                        Text(stringResource(R.string.onboarding_back))
+                    }
+                }
+            }
+        } else key(pages.startId) {
+            val notice = remember { SnackbarHostState() }
+            val favorite = rememberToggleFavorites(photos.takeIf { pages.indexed }, notice)
+            val current = currentPage?.takeIf { id -> pages.items.any { it.mediaId == id } } ?: pages.startId
+            Viewer(pages.items, ViewerState(current, chrome), opening = null, tile = { null },
+                onClose = onClose, onPage = { currentPage = it },
+                onToggleChrome = { requestedChrome = if (chrome == ViewerChrome.VISIBLE) ViewerChrome.HIDDEN else ViewerChrome.VISIBLE },
+                observeMetadata = photos::viewerMetadata.takeIf { pages.indexed },
+                observeDetails = photos::viewerDetails.takeIf { pages.indexed },
+                videoMuted = settings.videoMuted, onVideoMuted = setVideoMuted.takeUnless { state.saving },
+                loadVideoPosition = photos::videoPosition.takeIf { pages.indexed },
+                saveVideoPosition = photos::saveVideoPosition.takeIf { pages.indexed },
+                onToggleFavorite = favorite?.let { toggle -> { toggle(setOf(it)) } }, notice = notice,
+                originalUri = pages.startId to requireNotNull(content?.media).uri)
+        }
+    }
+}

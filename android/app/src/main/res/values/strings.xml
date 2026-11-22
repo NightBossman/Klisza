@@ -181,6 +181,8 @@
     <string name="viewer_source_download">Pobrane · %1$s</string>
     <string name="viewer_source_app">Zapisane przez %1$s</string>
     <string name="viewer_media_unavailable">Nie można otworzyć elementu.</string>
+    <string name="viewer_external_unavailable">Nie można otworzyć elementu. Sprawdź, czy plik jest dostępny, i otwórz go ponownie.</string>
+    <string name="viewer_external_element">Element</string>
     <string name="viewer_video_play">Odtwórz</string>
     <string name="viewer_video_pause">Wstrzymaj</string>
     <string name="viewer_video_unavailable">Nie można odtworzyć filmu.</string>
