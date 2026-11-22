@@ -46,10 +46,10 @@ suspend fun loadViewerAnimation(resolver: ContentResolver, uri: Uri, size: Size)
 private fun viewerFile(uri: Uri): File? =
     uri.takeIf { it.scheme == ContentResolver.SCHEME_FILE }?.path?.let(::File)
 
-private fun imageSource(resolver: ContentResolver, uri: Uri): ImageDecoder.Source =
+internal fun imageSource(resolver: ContentResolver, uri: Uri): ImageDecoder.Source =
     viewerFile(uri)?.let { ImageDecoder.createSource(it) } ?: ImageDecoder.createSource(resolver, uri)
 
-private fun ImageDecoder.fit(info: ImageDecoder.ImageInfo, size: Size) {
+internal fun ImageDecoder.fit(info: ImageDecoder.ImageInfo, size: Size) {
     val width = info.size.width
     val height = info.size.height
     val scale = minOf(1.0, size.width.toDouble() / width, size.height.toDouble() / height)

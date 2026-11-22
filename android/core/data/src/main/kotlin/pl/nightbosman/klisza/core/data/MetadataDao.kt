@@ -60,6 +60,15 @@ abstract class MetadataDao {
     @Upsert abstract suspend fun putOpen(open: MediaOpenEntity)
     @Upsert abstract suspend fun putIgnore(ignore: CleanerIgnoreEntity)
     @Upsert abstract suspend fun putPreset(preset: WatermarkPresetEntity)
+    @Query("SELECT * FROM watermark_presets ORDER BY lastUsedAtMs DESC, presetId")
+    internal abstract suspend fun presetsByUse(): List<WatermarkPresetEntity>
+    @Query("SELECT presetId FROM watermark_presets WHERE name = :name ORDER BY lastUsedAtMs DESC, presetId LIMIT 1")
+    protected abstract suspend fun presetId(name: String): String?
+    @Query("UPDATE watermark_presets SET lastUsedAtMs = :usedAt WHERE presetId = :id")
+    internal abstract suspend fun markPresetUsed(id: String, usedAt: Long)
+    @Transaction internal open suspend fun saveNamedPreset(preset: WatermarkPresetEntity) {
+        putPreset(preset.copy(presetId = presetId(preset.name) ?: preset.presetId))
+    }
     @Upsert abstract suspend fun putSourceApp(sourceApp: SourceAppEntity)
     @Upsert abstract suspend fun putEvent(event: EventLogEntity)
 
