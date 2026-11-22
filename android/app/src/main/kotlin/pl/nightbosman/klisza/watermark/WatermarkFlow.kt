@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.launch
 import pl.nightbosman.klisza.KliszaApplication
@@ -13,6 +14,7 @@ import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.data.WatermarkPresets
 import pl.nightbosman.klisza.core.designsystem.KliszaHaptic
 import pl.nightbosman.klisza.core.designsystem.rememberKliszaHaptics
+import pl.nightbosman.klisza.core.designsystem.polishStringResource
 import pl.nightbosman.klisza.core.files.WatermarkExporter
 import pl.nightbosman.klisza.core.files.WatermarkResult
 import pl.nightbosman.klisza.core.files.WatermarkSource
@@ -26,7 +28,8 @@ internal data class WatermarkRequest(val photos: List<WatermarkSource>, val skip
 @Composable
 internal fun rememberWatermarkFlow(notice: SnackbarHostState): (WatermarkRequest) -> Unit {
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
+    val resources = LocalResources.current
+    val noPhotos = polishStringResource(R.string.watermark_no_photos)
     val haptics = rememberKliszaHaptics()
     var request by remember { mutableStateOf<WatermarkRequest?>(null) }
     request?.let { current ->
@@ -34,12 +37,12 @@ internal fun rememberWatermarkFlow(notice: SnackbarHostState): (WatermarkRequest
             request = null
             if (result.saved > 0) haptics.play(KliszaHaptic.CONFIRM)
             else if (result.hasFailures) haptics.play(KliszaHaptic.REJECT)
-            scope.launch { notice.showSnackbar(result.message(context.resources, current.skippedVideos)) }
+            scope.launch { notice.showSnackbar(result.message(resources, current.skippedVideos)) }
         }
     }
     return { next ->
         if (next.photos.isEmpty()) scope.launch {
-            notice.showSnackbar(PolishFormats.text(context.getString(R.string.watermark_no_photos)))
+            notice.showSnackbar(noPhotos)
         } else if (request == null) request = next
     }
 }
