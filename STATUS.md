@@ -1,13 +1,14 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.5.0 · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: D6 — Znak wodny
+Bieżący etap: D7 — Wydajność Przeglądarki
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ⏳ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
 
 ## Ostatnie etapy (najwyżej 8, najnowsze na górze)
 
+- D6 (2026-11-22): Znak wodny ma edytor z podglądem i presetami w Opcjach zdjęcia oraz w zaznaczeniu. Kopie zachowują datę i mają normalną orientację EXIF (D-282–283). Przeszło 27 testów zakresu i wszystkie 202 na POCO. Po korekcie odczytu komunikatu przeszły 106 JVM, buildy Androida, lint, granice modułów, repo-guard, Lucide i CI 6/6.
 - D5 (2026-11-22): Klisza otwiera zdjęcia i filmy z innych aplikacji. Przeglądarka pokazuje widoczne strony albumu rozpoznanego elementu lub pojedynczy plik (D-281). Przeszło 106 testów JVM, 196 testów na POCO i dodatkowa seria 21 testów zakresu. Próba ACTION_VIEW z ADB otworzyła film i zamknęła podgląd po Wstecz. Buildy debug, release i benchmark, lint, granice modułów, repo-guard oraz Lucide przeszły. CI 6/6, najdłuższe zadanie 5:29.
 - D4 (2026-11-22): Ulubione działają w Przeglądarce i zaznaczeniu (D-280). Przeszło 27 testów zakresu i wszystkie 193 testy na POCO. Pierwsza seria zaliczyła 172 przed limitem 5 minut, druga pozostałe 21. Przeszły 103 JVM, buildy Androida, lint, granice modułów, repo-guard, Lucide i CI 6/6 (najdłuższe 7:30).
 - D3 (2026-11-22): Opcje otwierają Szczegóły, kadrowanie tapety dla zdjęcia i dwa systemowe wybory aplikacji. Szczegóły pokazują dane pliku i oznaczają rozbieżności dat (D-278–279). Przed korektą tekstu komunikatu 190 testów na POCO i 17 prób zakresu. Po korekcie 103 JVM, buildy Androida, lint, granice modułów, repo-guard, Lucide i CI 6/6 (najdłuższe 5:09).
@@ -15,16 +16,15 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - D2 · część 1/2 (2026-11-21): Filmy czekają na Odtwórz. Przeglądarka obsługuje trzy stany dźwięku, globalne wyciszenie, cztery prędkości, pętlę do 30 s i zapis pozycji dłuższych filmów (D-274–275). 101 JVM, 182/184 na POCO w pełnej serii i 9/9 testów indeksu po korekcie. Buildy Androida, lint, granice modułów, repo-guard i Lucide OK.
 - D1 · część 3/3 (2026-11-21): Przeglądarka powiększa zdjęcia podwójnym tapnięciem i szczypaniem, dekoduje widoczne fragmenty, zapętla GIF i animowany WebP oraz odtwarza klip po przytrzymaniu zdjęcia ruchomego (D-270–272). 99 JVM, 181 na POCO i 13 powtórzonych po korekcie gestu. Buildy Androida, lint, granice modułów, repo-guard i Lucide OK.
 - D1 · część 2/3 (2026-11-20): Przeglądarka animuje otwarcie od miniatury i wraca do kafelka bieżącego zdjęcia. Przeciąganie w dół przesuwa, pomniejsza i wygasza zdjęcie, a krótki gest cofa ruch. 97 JVM, 177 na POCO i 9 w próbie nawigacji. Buildy debug/release/benchmark, lint, granice modułów, repo-guard i Lucide OK. D-266/D-267.
-- D1 · część 1/3 (2026-11-20): Przeglądarka otwiera się z siatki, ładuje sąsiadów i przewija w kolejności sortowania. Nagłówek pokazuje datę i źródło, dolny pasek ukrywa interfejs, stan startowy zapamiętuje DataStore. Poprawiono regresję przytrzymania (D-265). 97 JVM, 175 telefonu i dodatkowe 13 nawigacji/zaznaczania, buildy Androida, lint/granice, repo-guard i Lucide OK. D-263–265.
 
 ## Następne
-- D6: Znak wodny i zachowanie daty oryginału oraz normalnej orientacji EXIF w kopii.
+- D7: Benchmark otwarcia i zamknięcia Przeglądarki oraz zamknięcie kategorii D.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- D6: Znak wodny działa w Opcjach i zaznaczeniu (D-282–283). Przeszło 27 testów zakresu i 202 testy na POCO. Po korekcie odczytu komunikatu przeszły 106 JVM i lokalny lint. Pozostały podpisany build, drugi wynik CI i zamknięcie etapu.
+- brak
 
 ## Zadania właściciela (najwyżej 5)
-- Odbiór D1–D5 na podpisanym APK release. D5: otwórz zdjęcie i film z menedżera plików, sprawdź sąsiadów z albumu, pojedynczy plik spoza indeksu i powrót po Wstecz. D4: sprawdź serce, haptykę, znaczek w siatce po ponownym uruchomieniu i stan mieszanego zaznaczenia w czytniku ekranu przy 200% tekstu. D3: sprawdź systemowe kadrowanie tapety, Udostępnij i Otwórz za pomocą oraz Szczegóły zdjęcia i filmu, w tym daty, GPS, HDR i stan Na PC. Przewiń arkusz przy 200% tekstu w obu motywach i sprawdź czytnik ekranu. D2: sprawdź Pasek klatek po ponownym otwarciu, dokładną klatkę i pauzę po tapnięciu lub przeciągnięciu, haptykę, tryb immersyjny oraz czytnik ekranu przy 200% tekstu. Sprawdź też trzy stany ikonki dźwięku, podpowiedź przy zerowej głośności, prędkości, pętlę i powrót do pozycji. D1: sprawdź płynność powiększania zdjęcia ≥50 MP, podwójne tapnięcie poza środkiem, szczypanie, zapętlanie GIF/WebP i odtwarzanie klipu po przytrzymaniu zdjęcia ruchomego. Sprawdź też otwarcie i powrót do kafelka, gest w dół, skalę animacji 0, tryb immersyjny, czarne tło oraz nagłówek przy 200% tekstu. Szczegóły są na liście D w docs/plans/LOOP-1.md.
+- Odbiór D1–D6 na podpisanym APK release. D6: sprawdź podgląd, pozycję i presety Znaku wodnego, kopie obok oryginałów oraz przerwanie zapisu zaznaczenia ze zdjęciami i filmem. Sprawdź oba motywy, czytnik ekranu i 200% tekstu. D5: otwórz zdjęcie i film z menedżera plików, sprawdź sąsiadów z albumu, pojedynczy plik spoza indeksu i powrót po Wstecz. D4: sprawdź serce, haptykę, znaczek w siatce po ponownym uruchomieniu i stan mieszanego zaznaczenia w czytniku ekranu przy 200% tekstu. D3: sprawdź systemowe kadrowanie tapety, Udostępnij i Otwórz za pomocą oraz Szczegóły zdjęcia i filmu, w tym daty, GPS, HDR i stan Na PC. Przewiń arkusz przy 200% tekstu w obu motywach i sprawdź czytnik ekranu. D2: sprawdź Pasek klatek po ponownym otwarciu, dokładną klatkę i pauzę po tapnięciu lub przeciągnięciu, haptykę, tryb immersyjny oraz czytnik ekranu przy 200% tekstu. Sprawdź też trzy stany ikonki dźwięku, podpowiedź przy zerowej głośności, prędkości, pętlę i powrót do pozycji. D1: sprawdź płynność powiększania zdjęcia ≥50 MP, podwójne tapnięcie poza środkiem, szczypanie, zapętlanie GIF/WebP i odtwarzanie klipu po przytrzymaniu zdjęcia ruchomego. Sprawdź też otwarcie i powrót do kafelka, gest w dół, skalę animacji 0, tryb immersyjny, czarne tło oraz nagłówek przy 200% tekstu. Szczegóły są na liście D w docs/plans/LOOP-1.md.
 - Lista C (0.5.0): płynność Wstęgi i uchwyt przez kilka lat, szczypanie 4/8/12 z zachowaniem miejsca, polskie nagłówki dni/miesięcy, trzy motywy, czytelność znaczków na jasnych zdjęciach i zaznaczanie przeciąganiem z haptyką. Sortowanie, dymki, 200%, czytnik i animacje 0 według docs/TESTY-SORTOWANIA.md, TESTY-ZNACZKOW-I-ZAZNACZANIA.md, TESTY-WSTEGI.md i TESTY-SIATKI.md. Na POCO jest sprawdzony kod z metadanymi 0.4.0, wspólna wersja do pobrania to v0.5.0.
 - Lista B (0.4.0): pierwszy start prowadzi przez uprawnienia i przyciski MIUI otwierają właściwe ekrany; „Które foldery są twoje?” pokazuje albumy z Galerii MIUI; „Gotowe” podaje zbliżoną liczbę elementów. Pełna lista: docs/plans/LOOP-1.md. B3–B5 także z Ustawień: trzy potwierdzenia MIUI, oznaczanie/cofnięcie folderów, okładki, tekst 200%, czytnik i animacje; docs/TESTY-PIERWSZEGO-URUCHOMIENIA.md, TESTY-ALBUMOW.md, TESTY-SYNCHRONIZACJI.md. B6: opcjonalnie podaj prawdziwą nazwę pliku Screenrecorder (docs/TESTY-DAT.md); przy odbiorze C3/D3 obejrzyj metadane po zamknięciu/powrocie, przerwie MIUI lub zmianie zasilania (docs/TESTY-WZBOGACANIA.md). Dialog części zdjęć wymaga Androida 14+.
 - Pobierz i uruchom EXE z v0.3.3; sprawdź: PPM i Shift+F10 od razu otwierają menu, LPM po terminie dwukliku, dwuklik otwiera folder, zamknięte menu nie wraca; docs/TESTY-ZASOBNIKA.md. Pozostaje odbiór R: 12 punktów w docs/plans/LOOP-1.md, w tym okno informacji, motyw/DPI, restart Eksploratora, aktualizacja/autostart, wybudzenie/sieć i parowanie. Skanowanie Kliszą po T2.
@@ -32,12 +32,12 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 
 ## Pomiary (najwyżej 6 linii)
 
+- D6 (2026-11-22): podpisany APK release 4 777 648 B z profilem startowym i 0 zasobów demonstracyjnych. Z POCO usunięto pakiety i foldery testowe, a MediaStore zwrócił 0 wpisów testowych. target/ 125 908 976 B. Android release w CI po zmianie klucza cache: 8:12 (build z weryfikacją podpisu 7:26), po trafieniu w odnowiony cache: 5:17.
 - D5 (2026-11-22): podpisany APK release 4 462 328 B ma profil startowy i 0 zasobów demonstracyjnych. Po przerwaniu przebiegu ADB zweryfikowano wszystkie 196 testów w dziewięciu logach. Z POCO usunięto dwa pakiety i sześć pustych folderów testowych. MediaStore: 0 wpisów testowych. target/ 125 908 976 B.
 - D4 (2026-11-22): podpisany APK release 4 429 180 B ma profil startowy i 0 zasobów demonstracyjnych. Z POCO usunięto dwa pakiety i sześć pustych folderów testowych. MediaStore: 0 wpisów testowych. target/ 125 908 976 B.
 - D3 (2026-11-22): podpisany APK release 4 412 408 B ma profil startowy i 0 zasobów demonstracyjnych. Z POCO usunięto dwa pakiety oraz sześć pustych folderów testowych. MediaStore: 0 wpisów testowych. target/ 125 908 976 B.
 - D2 2/2 (2026-11-21): podpisany APK release 4 162 211 B z profilem startowym, bez zasobów demonstracyjnych. Z POCO usunięto dwa pakiety i sześć pustych folderów testowych. MediaStore: 0 wpisów testowych. target/ 125 908 976 B.
 - D2 1/2 (2026-11-21): podpisany APK release 4 145 679 B z profilem i bez zasobów demonstracyjnych. Z POCO usunięto dwa pakiety testowe i pięć pustych folderów. MediaStore: 0 wpisów testowych. target/ 125 908 976 B.
-- D1 3/3 (2026-11-21): JPEG 8 000 × 6 400 px z obrotem EXIF przeszedł próbę dekodowania widocznego fragmentu z próbkowaniem i w pełnej rozdzielczości. Podpisany APK release 3 210 659 B zawiera profil i 0 zasobów testowych. Z POCO usunięto dwa pakiety oraz pięć pustych folderów. MediaStore: 0 testowych wpisów. target/ 125 908 976 B.
 
 ## Znane odstępstwa od planu (najwyżej 8)
 

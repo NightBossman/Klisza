@@ -399,6 +399,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
   Wynik (2026-11-22): Klisza otwiera zdjęcie lub film w Przeglądarce, z sąsiadami z albumu dla elementu rozpoznanego w indeksie i osobno dla pozostałych (D-281). Na POCO przeszło 196 testów oraz dodatkowa seria 21 testów zakresu, a uruchomienie filmu przez ACTION_VIEW z ADB potwierdziło podgląd i Wstecz. Przeszło też 106 testów JVM, buildy Androida, lint, granice modułów, repo-guard, Lucide i 6 zadań CI, z najdłuższym czasem 5:29, a podpisany APK release jest gotowy do odbioru.
 - **D6 · Znak wodny** (KL-ZNAK-1 do KL-ZNAK-5, D-045).
   - Gotowe, gdy test potwierdza, że kopia ma EXIF z orientacją „normalna” i datą oryginału.
+  Wynik (2026-11-22): Znak wodny ma podgląd na żywo i zapisuje presety, a z zaznaczenia tworzy kopie z postępem, przerwaniem i komunikatem o pominiętych filmach (D-282–283). Na POCO przeszło 202 testy i dodatkowa seria 27 prób zakresu, w tym kopia obróconego JPEG-a z normalną orientacją i oryginalną datą EXIF oraz PNG z przezroczystością. Po korekcie odczytu tekstu komunikatu przeszły 106 JVM, buildy Androida, lint, granice modułów, repo-guard, Lucide i 6 zadań CI, z najdłuższym czasem 5:17.
 - **D7 · Wydajność przeglądarki:** benchmark otwarcia i zamknięcia (KL-WYDAJNOSC-2).
 
 **Lista kontrolna właściciela (D):**
