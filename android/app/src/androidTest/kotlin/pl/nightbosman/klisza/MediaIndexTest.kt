@@ -31,6 +31,25 @@ class MediaIndexTest {
 
     private fun open(): MediaIndex = MediaIndex.open(context, databaseName).also { database = it }
 
+    @Test fun watermarkPresetsRestoreTheLastUsedAndUpdateTheSameName() = runBlocking {
+        val initial = Watermark(text = "Klisza", x = .25f, y = .75f, color = WatermarkColor.LIGHT)
+        val current = initial.copy(mode = WatermarkMode.TILED, transparency = 34)
+        var presets = WatermarkPresets(open().metadata())
+        presets.save("Pierwszy", initial)
+        presets.save("Drugi", current)
+        presets.use(presets.load().single { it.name == "Pierwszy" })
+        database?.close()
+        presets = WatermarkPresets(open().metadata())
+        val restored = presets.load()
+        assertEquals(listOf("Pierwszy", "Drugi"), restored.map { it.name })
+        assertEquals(initial, restored.first().watermark)
+        presets.save("Pierwszy", current)
+        val updated = presets.load()
+        assertEquals(2, updated.size)
+        assertEquals(restored.first().id, updated.first().id)
+        assertEquals(current, updated.first().watermark)
+    }
+
     private fun album() = AlbumEntity("album-a", "external_primary", "Pictures/Demo/", "Demo",
         folderClass = FolderClass.OWN, coverMediaId = "media-a", sortField = SortField.SIZE,
         sortDirection = SortDirection.ASCENDING, hideScope = HideScope.APP, archiveToCiemnia = true,

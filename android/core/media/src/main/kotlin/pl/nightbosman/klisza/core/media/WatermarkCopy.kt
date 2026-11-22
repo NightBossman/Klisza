@@ -10,6 +10,10 @@ import android.provider.MediaStore
 import androidx.exifinterface.media.ExifInterface
 import java.io.File
 import java.io.IOException
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import pl.nightbosman.klisza.core.model.DetectedFormat
 import pl.nightbosman.klisza.core.model.FormatDetector
 import pl.nightbosman.klisza.core.model.Watermark
@@ -20,7 +24,7 @@ enum class WatermarkOutput(val mimeType: String, val extension: String, internal
 }
 
 @Throws(IOException::class)
-fun renderWatermarkCopy(resolver: ContentResolver, source: Uri, file: File, watermark: Watermark,
+fun renderWatermarkCopy(resolver: ContentResolver, source: Uri, file: File, watermark: Watermark, fallbackTakenAt: Long?,
     checkCancelled: () -> Unit): WatermarkOutput {
     val format = resolver.openInputStream(source)?.use(FormatDetector::detect)
     val image = try {
@@ -48,11 +52,11 @@ fun renderWatermarkCopy(resolver: ContentResolver, source: Uri, file: File, wate
         image.recycle()
     }
     checkCancelled()
-    copyWatermarkExif(resolver, source, file)
+    copyWatermarkExif(resolver, source, file, fallbackTakenAt)
     return output
 }
 
-private fun copyWatermarkExif(resolver: ContentResolver, source: Uri, file: File) {
+private fun copyWatermarkExif(resolver: ContentResolver, source: Uri, file: File, fallbackTakenAt: Long?) {
     fun read(uri: Uri) = try {
         resolver.openInputStream(uri)?.use(::ExifInterface)
     } catch (_: IOException) {
@@ -69,10 +73,18 @@ private fun copyWatermarkExif(resolver: ContentResolver, source: Uri, file: File
                 input.getAttribute(tag)?.let { setAttribute(tag, it) }
             }
         }
+        if (getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL).isNullOrBlank() && fallbackTakenAt != null) {
+            val time = Instant.ofEpochMilli(fallbackTakenAt).atOffset(ZoneOffset.UTC)
+            setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, exifDate.format(time))
+            setAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL, "+00:00")
+            setAttribute(ExifInterface.TAG_SUBSEC_TIME_ORIGINAL, (time.nano / 1_000_000).toString().padStart(3, '0'))
+        }
         resetOrientation()
         saveAttributes()
     }
 }
+
+private val exifDate = DateTimeFormatter.ofPattern("uuuu:MM:dd HH:mm:ss", Locale.ROOT)
 
 // Tags tied to the source encoding or referring to its thumbnail, motion or HDR data must be rebuilt or omitted.
 private val copiedExifTags = listOf(

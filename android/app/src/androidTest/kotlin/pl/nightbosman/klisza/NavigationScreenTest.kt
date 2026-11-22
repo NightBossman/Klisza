@@ -242,6 +242,7 @@ class NavigationScreenTest {
         val options = compose.onNodeWithContentDescription(text(R.string.viewer_options))
         options.performClick()
         compose.onNodeWithText(text(R.string.viewer_wallpaper)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.watermark)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.viewer_share)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.viewer_open_with)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.viewer_details)).performClick()
@@ -256,6 +257,7 @@ class NavigationScreenTest {
         compose.waitUntil(5_000) { navigation.state.value.viewer?.mediaId == "second" }
         options.performClick()
         compose.onNodeWithText(text(R.string.viewer_wallpaper)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.watermark)).assertDoesNotExist()
         compose.onNodeWithText(text(R.string.viewer_details)).assertIsDisplayed()
     }
 

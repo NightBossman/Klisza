@@ -13,6 +13,8 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
+import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
@@ -20,6 +22,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import pl.nightbosman.klisza.core.media.WatermarkOutput
 import pl.nightbosman.klisza.core.media.renderWatermarkCopy
+import pl.nightbosman.klisza.core.model.DatePolicy
+import pl.nightbosman.klisza.core.model.FileNameParser
 import pl.nightbosman.klisza.core.model.Watermark
 
 data class WatermarkSource(val uri: Uri, val takenAt: Long?)
@@ -44,7 +48,7 @@ class WatermarkExporter(context: Context) {
                     val location = location(source) ?: return@withLock WatermarkResult.UNAVAILABLE
                     val file = File.createTempFile("watermark-", ".tmp", app.cacheDir)
                     try {
-                        val format = renderWatermarkCopy(resolver, source.uri, file, watermark, ::checkCancelled)
+                        val format = renderWatermarkCopy(resolver, source.uri, file, watermark, location.takenAt, ::checkCancelled)
                         publish(location, format, file, ::checkCancelled)
                     } finally {
                         file.delete()
@@ -67,14 +71,19 @@ class WatermarkExporter(context: Context) {
             DocumentsContract.isDocumentUri(app, source.uri) -> MediaStore.getMediaUri(app, source.uri)
             else -> null
         } ?: return null
-        return resolver.query(uri, arrayOf(VOLUME_NAME, RELATIVE_PATH, DISPLAY_NAME, DATE_TAKEN), null, null, null)
+        return resolver.query(uri, arrayOf(VOLUME_NAME, RELATIVE_PATH, DISPLAY_NAME, DATE_TAKEN, DATE_MODIFIED),
+            null, null, null)
             ?.use { row ->
                 if (!row.moveToFirst()) return@use null
                 val volume = row.getString(0)?.takeIf { it in MediaStore.getExternalVolumeNames(app) } ?: return@use null
                 val path = row.getString(1)?.takeIf(String::isNotBlank) ?: return@use null
                 val name = row.getString(2)?.takeIf(String::isNotBlank) ?: return@use null
-                val date = source.takenAt ?: row.getLong(3).takeIf { it > 0 }
-                Location(uri, volume, path, name, date)
+                val policy = DatePolicy(Instant.now(), ZoneId.systemDefault())
+                val resolved = policy.resolve(mediaStoreTakenAtMs = row.getLong(3).takeIf { it > 0 },
+                    fileName = FileNameParser.parse(name), modifiedAtMs = row.getLong(4).takeIf { it > 0 }?.times(1000))
+                val date = source.takenAt?.takeUnless(policy::isSuspiciousDate) ?: resolved.takenAt
+                val withTime = resolved.hasTime || date != resolved.takenAt
+                Location(uri, volume, path, name, date.takeIf { withTime })
             }
     }
 
