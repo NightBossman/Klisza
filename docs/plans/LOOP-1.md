@@ -396,6 +396,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 - **D4 · Ulubione:** znacznik w przeglądarce i w zaznaczeniu, z haptyką (DS sekcja 9).
   Wynik (2026-11-22): Ulubione przełączają się w Przeglądarce i w trybie zaznaczania, aktualizują znaczki w siatce i dają haptykę po zapisaniu zmiany (D-280). Przeszło 27 testów zakresu i wszystkie 193 testy na POCO, w tym 172 przed limitem 5 minut i pozostałe 21 w osobnej serii na tych samych APK. Przeszły też 103 testy JVM, buildy debug, release i benchmark, lint, granice modułów, repo-guard, Lucide oraz CI 6/6 z najdłuższym zadaniem 7:30.
 - **D5 · Wejścia z zewnątrz:** `ACTION_VIEW` (KL-NAWIGACJA-3, D-024).
+  Wynik (2026-11-22): Klisza otwiera zdjęcie lub film w Przeglądarce, z sąsiadami z albumu dla elementu rozpoznanego w indeksie i osobno dla pozostałych (D-281). Na POCO przeszło 196 testów oraz dodatkowa seria 21 testów zakresu, a uruchomienie filmu przez ACTION_VIEW z ADB potwierdziło podgląd i Wstecz. Przeszło też 106 testów JVM, buildy Androida, lint, granice modułów, repo-guard i Lucide, a podpisany APK release jest gotowy do odbioru.
 - **D6 · Znak wodny** (KL-ZNAK-1 do KL-ZNAK-5, D-045).
   - Gotowe, gdy test potwierdza, że kopia ma EXIF z orientacją „normalna” i datą oryginału.
 - **D7 · Wydajność przeglądarki:** benchmark otwarcia i zamknięcia (KL-WYDAJNOSC-2).
@@ -414,7 +415,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 - [ ] W Szczegółach sprawdź rzeczywisty format pliku demonstracyjnego z innym rozszerzeniem, wymiary po obrocie, rozmiar, pełną ścieżkę, źródło, dane aparatu i GPS, przestrzeń barw, HDR i stan Na PC. Daty mają osobne wiersze, a rozbieżność większa niż minuta jest oznaczona. Sprawdź zdjęcie z datą w nazwie bez godziny. W obu motywach przy 200% tekstu przewiń do końca arkusza, odczytaj akcje czytnikiem ekranu i zamknij arkusz przy skali animacji 0 (KL-PRZEGLADARKA-8, DS-EKRANY-7, DS-RUCH-3, DS-DOSTEP-1 do -4).
 - [ ] Na zdjęciu i filmie przełącz Ulubione w Przeglądarce. Sprawdź wypełnienie i animację serca oraz dwa sygnały haptyczne przy włączonej haptyce systemu. Wróć do siatki i sprawdź znaczki po ponownym uruchomieniu Kliszy. Zaznacz elementy z sercem i bez niego. Pierwsze tapnięcie uzupełnia serca, kolejne zdejmuje wszystkie. Sprawdź stan mieszany w czytniku ekranu, pasek zaznaczania przy 200% tekstu w obu motywach i przełączanie przy skali animacji 0 (KL-SIATKA-5 i -6, KL-PRZEGLADARKA-4, DS-EKRANY-4 i -6, DS-RUCH-2 i -3, DS-DOSTEP-1 do -4, DESIGN 9).
 - [ ] Znak wodny tworzy kopię obok oryginału, nieobróconą i z poprawną datą.
-- [ ] Zdjęcie otwarte z menedżera plików trafia do Kliszy.
+- [ ] Z menedżera plików otwórz zdjęcie i film w Kliszy. Dla elementu w indeksie sprawdź przesuwanie tylko w jego albumie, a dla pliku spoza indeksu pojedynczy podgląd. Wstecz wraca do menedżera plików (KL-NAWIGACJA-3, D-024).
 
 ---
 
