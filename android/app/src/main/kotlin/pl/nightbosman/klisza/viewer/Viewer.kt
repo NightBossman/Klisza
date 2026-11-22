@@ -166,7 +166,7 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                 val uri = remember(item.volumeName, item.mediaStoreId, item.path, item.mediaType, originalUri) { uriFor(item) }
                 ViewerPage(item, uri, size, opening?.takeIf { it.mediaId == item.mediaId }?.bitmap, motion,
                     zoom.takeIf { settled }, toggleLabel, onToggleChrome,
-                    active = settled && active, video = video.takeIf { settled })
+                    active = settled && active, video = video.takeIf { settled }, external = originalUri?.first == item.mediaId)
             }
             if (visible) {
                 val item = items.getOrNull(pager.currentPage)
@@ -228,7 +228,7 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private fun ViewerPage(item: GridMediaItem, uri: Uri, size: Size, openingPreview: Bitmap?, motion: ViewerMotion,
     zoom: ViewerZoom?, toggleLabel: String, onToggle: () -> Unit, active: Boolean,
-    video: ViewerVideoPlayback?) {
+    video: ViewerVideoPlayback?, external: Boolean) {
     val context = LocalContext.current
     val (displayed, failed) = key(uri, item.generationModified, item.modifiedAtMs, item.sizeBytes, size) {
         val result by produceState(openingPreview?.let { ViewerImage(it) } to false) {
@@ -254,7 +254,8 @@ private fun ViewerPage(item: GridMediaItem, uri: Uri, size: Size, openingPreview
         }
         drawable
     } else null
-    val photo = if (active && item.isMotionPhoto) key(uri, item.generationModified, item.modifiedAtMs, item.sizeBytes) {
+    val mayBeMotionPhoto = item.isMotionPhoto || (external && item.mediaStoreId == null && item.mediaType == MediaType.IMAGE)
+    val photo = if (active && mayBeMotionPhoto) key(uri, item.generationModified, item.modifiedAtMs, item.sizeBytes) {
         val clip by produceState<MotionPhoto?>(null) { value = loadMotionPhoto(context.contentResolver, uri) }
         clip
     } else null
@@ -302,7 +303,7 @@ private fun ViewerPage(item: GridMediaItem, uri: Uri, size: Size, openingPreview
                 if (region != null && frame != null && motion.interactive) drawViewerRegion(region, frame)
             }
         } else if (!videoVisible && failed && video == null) {
-            Text(stringResource(R.string.viewer_media_unavailable),
+            Text(stringResource(if (external) R.string.viewer_external_unavailable else R.string.viewer_media_unavailable),
                 Modifier.graphicsLayer { alpha = motion.opacity }.padding(KliszaSpacing.screen),
                 color = KliszaSpecialColors.viewerSecondary,
                 textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
@@ -318,7 +319,7 @@ private fun ViewerPage(item: GridMediaItem, uri: Uri, size: Size, openingPreview
                 ViewerVideoFrame(video, Modifier.fillMaxSize().viewerPlaybackLayer(null, motion) { video.frameVisible })
             }
         } else if (video?.failed == true) {
-            Text(stringResource(R.string.viewer_video_unavailable),
+            Text(stringResource(if (external) R.string.viewer_external_unavailable else R.string.viewer_video_unavailable),
                 Modifier.background(KliszaSpecialColors.viewerScrimBottom).padding(KliszaSpacing.screen),
                 color = KliszaSpecialColors.viewerContent, style = MaterialTheme.typography.bodyMedium)
         }

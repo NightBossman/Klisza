@@ -21,7 +21,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ⏳ · E ⏳ · F ⏳ · G ⏳ ·
 - D5: Wejścia z zewnątrz przez ACTION_VIEW.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- D5: Przeglądarka odbiera ACTION_VIEW, pokazuje album z indeksu lub pojedynczy element pod przekazanym URI. Dalej: testy ścieżki zewnętrznej, odbiór i zamknięcie.
+- D5: Przeglądarka odbiera ACTION_VIEW i pokazuje album lub pojedynczy element. Dodano testy doboru stron, filtrów manifestu, odczytu URI i indeksu. Dalej: pełna weryfikacja, odbiór i zamknięcie.
 
 ## Zadania właściciela (najwyżej 5)
 - Odbiór D1–D4 na podpisanym APK release. D4: sprawdź serce, haptykę, znaczek w siatce po ponownym uruchomieniu i stan mieszanego zaznaczenia w czytniku ekranu przy 200% tekstu. D3: sprawdź systemowe kadrowanie tapety, Udostępnij i Otwórz za pomocą oraz Szczegóły zdjęcia i filmu, w tym daty, GPS, HDR i stan Na PC. Przewiń arkusz przy 200% tekstu w obu motywach i sprawdź czytnik ekranu. D2: sprawdź Pasek klatek po ponownym otwarciu, dokładną klatkę i pauzę po tapnięciu lub przeciągnięciu, haptykę, tryb immersyjny oraz czytnik ekranu przy 200% tekstu. Sprawdź też trzy stany ikonki dźwięku, podpowiedź przy zerowej głośności, prędkości, pętlę i powrót do pozycji. D1: sprawdź płynność powiększania zdjęcia ≥50 MP, podwójne tapnięcie poza środkiem, szczypanie, zapętlanie GIF/WebP i odtwarzanie klipu po przytrzymaniu zdjęcia ruchomego. Sprawdź też otwarcie i powrót do kafelka, gest w dół, skalę animacji 0, tryb immersyjny, czarne tło oraz nagłówek przy 200% tekstu. Szczegóły są na liście D w docs/plans/LOOP-1.md.

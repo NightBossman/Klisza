@@ -16,19 +16,20 @@ import pl.nightbosman.klisza.core.model.MediaType
 
 internal data class ExternalMediaKey(val volume: String, val id: Long)
 
-internal data class ExternalMedia(val uri: Uri, val fallback: GridMediaItem, val indexKey: ExternalMediaKey?) {
-    fun pages(album: List<GridMediaItem>, access: MediaAccess, sort: MediaSort): ExternalViewerPages {
-        val focus = indexKey?.let { key ->
-            album.firstOrNull { it.volumeName == key.volume && it.mediaStoreId == key.id && it.mediaType == fallback.mediaType }
-        } ?: return ExternalViewerPages(listOf(fallback), fallback.mediaId, indexed = false)
-        val readable = album.filter {
-            it.mediaId == focus.mediaId || when (it.mediaType) {
-                MediaType.IMAGE -> access.images
-                MediaType.VIDEO -> access.videos
-            }
+internal data class ExternalMedia(val uri: Uri, val fallback: GridMediaItem, val indexKey: ExternalMediaKey?)
+
+internal fun externalViewerPages(indexKey: ExternalMediaKey?, fallback: GridMediaItem, album: List<GridMediaItem>,
+    access: MediaAccess, sort: MediaSort): ExternalViewerPages {
+    val focus = indexKey?.let { key ->
+        album.firstOrNull { it.volumeName == key.volume && it.mediaStoreId == key.id && it.mediaType == fallback.mediaType }
+    } ?: return ExternalViewerPages(listOf(fallback), fallback.mediaId, indexed = false)
+    val readable = album.filter {
+        it.mediaId == focus.mediaId || when (it.mediaType) {
+            MediaType.IMAGE -> access.images
+            MediaType.VIDEO -> access.videos
         }
-        return ExternalViewerPages(sort.sorted(readable), focus.mediaId, indexed = true)
     }
+    return ExternalViewerPages(sort.sorted(readable), focus.mediaId, indexed = true)
 }
 
 internal data class ExternalViewerPages(val items: List<GridMediaItem>, val startId: String, val indexed: Boolean)

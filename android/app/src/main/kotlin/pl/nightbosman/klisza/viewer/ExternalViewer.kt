@@ -52,7 +52,11 @@ internal fun ExternalViewer(uri: Uri?, mime: String?, state: OnboardingUiState, 
     }
     val settings = state.settings ?: AppSettings()
     val sort = MediaSort(settings.sortField, settings.sortDirection)
-    val pages = remember(content, state.access, sort) { content?.let { it.media?.pages(it.album, state.access, sort) } }
+    val pages = remember(content, state.access, sort) {
+        content?.let { loaded ->
+            loaded.media?.let { externalViewerPages(it.indexKey, it.fallback, loaded.album, state.access, sort) }
+        }
+    }
     var requestedChrome by rememberSaveable { mutableStateOf<ViewerChrome?>(null) }
     var currentPage by rememberSaveable { mutableStateOf<String?>(null) }
     val chrome = requestedChrome ?: settings.viewerChrome
