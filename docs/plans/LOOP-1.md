@@ -394,6 +394,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 - **D3 · Opcje** (KL-PRZEGLADARKA-5, KL-PRZEGLADARKA-8): szczegóły, tapeta, udostępnij, otwórz za pomocą. Zmiana nazwy i okładka albumu dochodzą w E3.
   Wynik (2026-11-22): Opcje otwierają systemowe kadrowanie tapety dla zdjęcia, Udostępnij, Otwórz za pomocą i Szczegóły bieżącego elementu, które łączą indeks z metadanymi pliku i oznaczają rozbieżności dat (D-278–279). Przed korektą pobierania tekstu komunikatu przeszło 190 testów na POCO i 17 dodatkowych prób zakresu. Po korekcie przeszły 103 testy JVM, buildy debug, release i benchmark, lint, granice modułów, repo-guard, Lucide oraz 6 zadań CI, z najdłuższym czasem 5:09.
 - **D4 · Ulubione:** znacznik w przeglądarce i w zaznaczeniu, z haptyką (DS sekcja 9).
+  Wynik (2026-11-22): Ulubione przełączają się w Przeglądarce i w trybie zaznaczania, aktualizują znaczki w siatce i dają haptykę po zapisaniu zmiany (D-280). Przeszło 27 testów zakresu i wszystkie 193 testy na POCO, w tym 172 przed limitem 5 minut i pozostałe 21 w osobnej serii na tych samych APK. Przeszły też 103 testy JVM, buildy debug, release i benchmark, lint, granice modułów, repo-guard, Lucide oraz CI 6/6 z najdłuższym zadaniem 7:30.
 - **D5 · Wejścia z zewnątrz:** `ACTION_VIEW` (KL-NAWIGACJA-3, D-024).
 - **D6 · Znak wodny** (KL-ZNAK-1 do KL-ZNAK-5, D-045).
   - Gotowe, gdy test potwierdza, że kopia ma EXIF z orientacją „normalna” i datą oryginału.
