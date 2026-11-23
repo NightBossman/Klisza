@@ -1753,3 +1753,7 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 ### D-283 · Data kopii bez daty EXIF (etap D6)
 - **Decyzja:** Gdy brakuje oryginalnej daty EXIF, kopia otrzymuje wiarygodny czas ustalony przez Politykę dat, w UTC z milisekundami. Datę bez godziny zachowuje nazwa pliku z dopiskiem Znaku wodnego.
 - **Dlaczego:** Skaner Androida może przeliczyć pole MediaStore po publikacji. Data zapisana w EXIF zachowuje miejsce zdjęcia na osi czasu po ponownym skanowaniu, a nazwa pliku z samą datą nie przypisuje zdjęciu godziny. [Skaner mediów Androida](https://android.googlesource.com/platform/packages/providers/MediaProvider/+/refs/heads/master/src/com/android/providers/media/scan/ModernMediaScanner.java).
+
+### D-284 · Pierwsza klatka z ruchem Przeglądarki (etap D7)
+- **Decyzja:** Mierzymy osobno tapnięcie w stałe zdjęcie demonstracyjne i Wstecz, po trzy powtórzenia na minifikowanym wariancie benchmarkRelease na POCO. Filtr ART przygotowuje skrypt D-258. Ślad aplikacji oddziela pierwszy rysunek, pierwszy ruch i zakończenie przejścia; dodatkowo zapisujemy czasy CPU i spóźnienia klatek.
+- **Dlaczego:** Samo pojawienie się węzła Przeglądarki albo pierwsze narysowanie miniatury nie dowodzi ruchu. Znacznik zmienionego postępu istnieje wyłącznie przy animacji z kafelkiem, a jego brak kończy próbę błędem. Przedział obsługa akcji → rysowanie mierzy reakcję aplikacji; za osobne etapy odpowiadają dostarczenie zdarzenia i prezentacja przez system.

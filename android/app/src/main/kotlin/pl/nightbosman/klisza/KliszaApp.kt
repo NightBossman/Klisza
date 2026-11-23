@@ -34,6 +34,7 @@ import pl.nightbosman.klisza.core.model.MediaType
 import androidx.compose.ui.platform.LocalContext
 import pl.nightbosman.klisza.viewer.Viewer
 import pl.nightbosman.klisza.viewer.ViewerOpening
+import pl.nightbosman.klisza.viewer.markViewerFrame
 import pl.nightbosman.klisza.watermark.WatermarkRequest
 import pl.nightbosman.klisza.watermark.rememberWatermarkFlow
 
@@ -147,6 +148,7 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                                 sparseBadges = state.settings!!.sparseBadges, selected = destination.selected,
                                 onSelection = navigation::select, onGridPlaced = { gridPlaced = true }, viewerAnchor = viewerAnchor,
                                 onOpen = if (viewer != null) null else { item, preview ->
+                                    if (BenchmarkMediaSetup.isolated) markViewerFrame("ViewerOpenInput")
                                     viewerOpening = ViewerOpening(item.mediaId, preview, viewerAnchor.tile(item.mediaId))
                                     navigation.openViewer(item.mediaId, state.settings!!.viewerChrome)
                                 }) },

@@ -1,6 +1,7 @@
 package pl.nightbosman.klisza.viewer
 
 import android.graphics.Bitmap
+import android.os.Trace
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -21,6 +22,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import pl.nightbosman.klisza.BenchmarkMediaSetup
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -38,6 +40,8 @@ internal class ViewerMotion(val opening: ViewerOpening?, animations: Boolean) {
     var origin by mutableStateOf(Offset.Zero)
     private var dragFraction by mutableFloatStateOf(0f)
     private var dragReturn: Job? = null
+    private var drawnClosing: Boolean? = null
+    private var movedClosing: Boolean? = null
 
     val interactive: Boolean get() = !entering && exit == null
     private val visibility: Float get() = effects.value.coerceIn(0f, 1f)
@@ -66,7 +70,8 @@ internal class ViewerMotion(val opening: ViewerOpening?, animations: Boolean) {
     }
 
     suspend fun animate(animations: Boolean, scheme: MotionScheme) {
-        val target = if (exit == null) 1f else 0f
+        val closing = exit != null
+        val target = if (closing) 0f else 1f
         if (animations) coroutineScope {
             launch { spatial.animateTo(target, scheme.defaultSpatialSpec()) }
             launch { effects.animateTo(target, scheme.fastEffectsSpec()) }
@@ -75,6 +80,7 @@ internal class ViewerMotion(val opening: ViewerOpening?, animations: Boolean) {
             effects.snapTo(target)
         }
         entering = false
+        if (BenchmarkMediaSetup.isolated) markViewerFrame(if (closing) "ViewerCloseSettled" else "ViewerOpenSettled")
     }
 
     fun drawImage(scope: DrawScope, mediaId: String, image: ImageBitmap, zoomedFrame: Rect? = null) = with(scope) {
@@ -89,10 +95,29 @@ internal class ViewerMotion(val opening: ViewerOpening?, animations: Boolean) {
             val clip = lerp(tile.visible.translate(-origin), fitted, progress)
             val alpha = 1f - (1f - imageAlpha) * progress
             clipRect(clip.left, clip.top, clip.right, clip.bottom) { drawCropped(image, frame, alpha) }
+            if (BenchmarkMediaSetup.isolated) recordTransitionDraw(progress)
         } else {
             drawCropped(image, fitted, imageAlpha * if (exit != null) visibility else 1f)
         }
     }
+
+    private fun recordTransitionDraw(progress: Float) {
+        val closing = exit != null
+        if (drawnClosing != closing) {
+            drawnClosing = closing
+            markViewerFrame(if (closing) "ViewerCloseDraw" else "ViewerOpenDraw")
+        }
+        val moving = if (closing) progress < 1f else progress > 0f
+        if (movedClosing != closing && moving) {
+            movedClosing = closing
+            markViewerFrame(if (closing) "ViewerCloseMotion" else "ViewerOpenMotion")
+        }
+    }
+}
+
+internal fun markViewerFrame(name: String) {
+    Trace.beginSection(name)
+    Trace.endSection()
 }
 
 internal fun fittedViewerImage(viewport: Rect, width: Int, height: Int): Rect {

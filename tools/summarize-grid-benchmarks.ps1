@@ -21,5 +21,14 @@ foreach ($benchmark in $report.benchmarks) {
         $result.initialDisplayMs = $benchmark.metrics.timeToInitialDisplayMs.runs
         $result.gridDisplayMs = $benchmark.metrics.timeToFullDisplayMs.runs
     }
+    if ($benchmark.name -in 'openViewer', 'closeViewer') {
+        foreach ($metric in 'actionToFirstDrawMs', 'actionToMotionMs', 'actionToSettledMs', 'motionFrame') {
+            $measurement = $benchmark.metrics.PSObject.Properties[$metric]
+            if ($null -eq $measurement -or @($measurement.Value.runs).Count -ne $benchmark.repeatIterations) {
+                throw "Missing viewer measurement: $metric."
+            }
+            $result[$metric] = $measurement.Value.runs
+        }
+    }
     [pscustomobject]$result | ConvertTo-Json -Compress
 }

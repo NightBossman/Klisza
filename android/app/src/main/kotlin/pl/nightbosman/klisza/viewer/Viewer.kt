@@ -122,6 +122,7 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
             fun close() {
                 if (!animations) onClose()
                 else if (motion.exit == null) {
+                    if (BenchmarkMediaSetup.isolated) markViewerFrame("ViewerCloseInput")
                     val mediaId = pager.layoutInfo.visiblePagesInfo.firstOrNull { it.index == pager.settledPage }
                         ?.key as? String
                     val target = mediaId?.takeUnless { pager.isScrollInProgress }?.let(tile)

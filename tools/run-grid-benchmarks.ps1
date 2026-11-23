@@ -9,7 +9,8 @@ Set-StrictMode -Version Latest
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $target = 'pl.nightbosman.klisza.benchmark'
 $testPackage = "$target.tests"
-$profileMethods = @('coldStartupWithProfile', 'ordinaryScroll', 'ordinaryScroll12', 'heldFastScroll', 'heldFastScroll12', 'pinchDensity')
+$viewerMethods = @('openViewer', 'closeViewer')
+$profileMethods = @('coldStartupWithProfile', 'ordinaryScroll', 'ordinaryScroll12', 'heldFastScroll', 'heldFastScroll12', 'pinchDensity') + $viewerMethods
 $allowedMethods = if ($Compilation -eq 'Profile') { $profileMethods } else { @('coldStartup') }
 if ($Methods.Count -eq 0) { $Methods = $allowedMethods }
 if (@($Methods | Where-Object { $_ -notin $allowedMethods }).Count -ne 0) { throw 'Method does not match the compilation phase.' }
@@ -83,7 +84,9 @@ try {
     $record | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $recordPath -Encoding utf8
     foreach ($method in $Methods) {
         $null = Assert-Compilation $filter
-        $class = if ($method.StartsWith('coldStartup')) { 'StartupBenchmark' } else { 'PhotosScrollBenchmark' }
+        $class = if ($method.StartsWith('coldStartup')) { 'StartupBenchmark' }
+            elseif ($method -in $viewerMethods) { 'ViewerTransitionBenchmark' }
+            else { 'PhotosScrollBenchmark' }
         $remoteDirectory = "/sdcard/Android/media/$testPackage/grid-$sessionId/$method"
         $logPath = Join-Path $outputDirectory "$method.log"
         $arguments = @('shell', 'am', 'instrument', '-w', '-r', '-e', 'class', "pl.nightbosman.klisza.benchmark.$class#$method",
