@@ -4,6 +4,14 @@ Zmiany w Kliszy i Ciemni widoczne dla użytkownika. Format według [Keep a Chang
 
 ## [Nieopublikowane]
 
+## [0.6.0] - 2026-11-23
+
+### Dodano
+- Dodano pełnoekranową Przeglądarkę z przejściem z kafelka i powrotem gestem w dół, powiększaniem zdjęć oraz odtwarzaniem GIF-ów, animowanego WebP i zdjęć ruchomych.
+- Dodano sterowanie filmami, Pasek klatek, zapętlanie krótkich filmów i powrót do zapisanej pozycji w dłuższych.
+- Dodano Szczegóły, Ulubione, Znak wodny z presetami i systemowe akcje udostępniania, otwierania w innej aplikacji oraz ustawiania tapety.
+- Umożliwiono otwieranie zdjęć i filmów w Kliszy z innych aplikacji.
+
 ## [0.5.0] - 2026-11-19
 
 ### Dodano

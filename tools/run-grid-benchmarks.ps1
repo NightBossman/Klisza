@@ -10,9 +10,10 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 $target = 'pl.nightbosman.klisza.benchmark'
 $testPackage = "$target.tests"
 $viewerMethods = @('openViewer', 'closeViewer')
-$profileMethods = @('coldStartupWithProfile', 'ordinaryScroll', 'ordinaryScroll12', 'heldFastScroll', 'heldFastScroll12', 'pinchDensity') + $viewerMethods
-$allowedMethods = if ($Compilation -eq 'Profile') { $profileMethods } else { @('coldStartup') }
-if ($Methods.Count -eq 0) { $Methods = $allowedMethods }
+$profileMethods = @('coldStartupWithProfile', 'ordinaryScroll', 'ordinaryScroll12', 'heldFastScroll', 'heldFastScroll12', 'pinchDensity')
+$defaultMethods = if ($Compilation -eq 'Profile') { $profileMethods } else { @('coldStartup') }
+$allowedMethods = if ($Compilation -eq 'Profile') { $profileMethods + $viewerMethods } else { $defaultMethods }
+if ($Methods.Count -eq 0) { $Methods = $defaultMethods }
 if (@($Methods | Where-Object { $_ -notin $allowedMethods }).Count -ne 0) { throw 'Method does not match the compilation phase.' }
 if (@($Methods | Select-Object -Unique).Count -ne $Methods.Count) { throw 'Duplicate benchmark methods.' }
 
