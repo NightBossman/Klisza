@@ -31,6 +31,7 @@ class SettingsRepositoryTest {
         assertEquals(ThemeMode.LIGHT, value.themeMode)
         assertEquals(4, value.gridDensity.columns)
         assertEquals(3, value.albumColumns)
+        assertFalse(value.albumList)
         assertEquals(ViewerChrome.VISIBLE, value.viewerChrome)
         assertFalse(value.videoMuted)
         assertEquals(SortField.DATE, value.sortField)
@@ -58,7 +59,7 @@ class SettingsRepositoryTest {
         val expected = AppSettings(ThemeMode.DARK, GridDensity.COLS_12, 2, ViewerChrome.HIDDEN,
             SortField.SIZE, SortDirection.ASCENDING, AlbumSort.COUNT, true, true, true, true, true,
             300, null, AddToAlbumAction.COPY, DeleteWarningLevel.ALL, 70_000_000, 75, 120, 250,
-            QueueMode.MANUAL, "demo.invalid", true, true, true, true, videoMuted = true)
+            QueueMode.MANUAL, "demo.invalid", true, true, true, true, videoMuted = true, albumList = true)
         val repository = SettingsRepository(store())
         repository.update { expected }
         assertEquals(expected, repository.settings.first())
