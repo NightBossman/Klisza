@@ -9,6 +9,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import pl.nightbosman.klisza.core.data.*
 import pl.nightbosman.klisza.core.model.*
+import pl.nightbosman.klisza.core.model.Collection
 
 class AlbumRepositoryTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -22,6 +23,53 @@ class AlbumRepositoryTest {
     private fun record(id: Long, owner: String? = null, path: String = "Pictures/Demo/$id.png") =
         MediaStoreRecord(id, path, "$id.png", MediaType.IMAGE, "image/png", 123,
             modifiedAtMs = 1000, generation = 1, ownerPackageName = owner)
+
+    @Test fun albumCardsCountOnlyVisibleItemsAndPreferAnEligibleCover() = runBlocking {
+        store.apply("demo", (1L..4L).map { record(it) })
+        val album = dao.observeAlbums().first().single()
+        val items = (1L..4L).map { dao.storeItem("demo", it)!! }
+        dao.putItems(items.mapIndexed { index, item ->
+            item.copy(takenAt = index.toLong(), isPrivate = index == 3, sourceApp = "demo.hidden".takeIf { index == 2 })
+        })
+        db.metadata().putHideRule(HideRuleEntity("source", HideRuleType.BY_APP, sourceApp = "demo.hidden"))
+        dao.putAlbum(album.copy(coverMediaId = items[0].mediaId))
+        val custom = dao.observeAlbumCards().first().single()
+        assertEquals(items[0].mediaId, custom.cover.mediaId)
+        assertEquals(2, custom.itemCount)
+        assertEquals(1L, custom.latest)
+        dao.putAlbum(album.copy(coverMediaId = items[3].mediaId))
+        val fallback = dao.observeAlbumCards().first().single()
+        assertEquals(items[1].mediaId, fallback.cover.mediaId)
+        assertEquals(listOf(items[1].mediaId, items[0].mediaId), dao.observeAlbumGrid(album.albumId).first().map { it.mediaId })
+        assertEquals(1, dao.setAlbumSort(album.albumId, SortField.NAME, SortDirection.ASCENDING))
+        assertEquals(SortField.NAME, dao.observeAlbum(album.albumId).first()?.sortField)
+        assertEquals(SortDirection.ASCENDING, dao.observeAlbum(album.albumId).first()?.sortDirection)
+    }
+
+    @Test fun screenshotCollectionUsesOnlyDesignatedFoldersAndFiltersBySource() = runBlocking {
+        val paths = listOf("DCIM/Screenshots", "DCIM/ScreenRecorder", "Pictures/Screenshots",
+            "Pictures/Screenshots/Nested", "Pictures/Other", "DCIM/Screenshots")
+        store.apply("demo", paths.mapIndexed { index, folder ->
+            val id = index + 1L
+            record(id, path = "$folder/$id.png")
+        })
+        val items = paths.indices.map { dao.storeItem("demo", it + 1L)!! }
+        dao.putItems(items.mapIndexed { index, item ->
+            item.copy(takenAt = index.toLong(), sourceApp = if (index % 2 == 0) "demo.first" else "demo.second",
+                mediaType = if (index in listOf(1, 4, 5)) MediaType.VIDEO else MediaType.IMAGE, isPrivate = index == 5)
+        })
+        items.forEach { db.metadata().putFavorite(FavoriteEntity(it.mediaId, time)) }
+        val all = dao.observeCollectionGrid(Collection.SCREENSHOTS, null, false).first()
+        assertEquals(items.take(3).reversed().map { it.mediaId }, all.map { it.mediaId })
+        assertEquals(items[2].mediaId, dao.observeCollectionCover(Collection.SCREENSHOTS).first()?.cover?.mediaId)
+        assertEquals(3, dao.observeCollectionCover(Collection.SCREENSHOTS).first()?.itemCount)
+        assertEquals(setOf("demo.first", "demo.second"), dao.observeScreenshotSources().first().map { it.packageName }.toSet())
+        val filtered = dao.observeCollectionGrid(Collection.SCREENSHOTS, "demo.second", true).first()
+        assertEquals(items[1].mediaId, filtered.single().mediaId)
+        assertEquals(2, dao.observeCollectionCover(Collection.VIDEOS).first()?.itemCount)
+        assertEquals(5, dao.observeCollectionCover(Collection.FAVORITES).first()?.itemCount)
+        assertNull(dao.observeCollectionCover(Collection.PRIVATE).first())
+    }
 
     @Test fun majorityIsRecomputedAfterChangesAndClaimIsExplicit() = runBlocking {
         store.apply("demo", listOf(record(1, "com.example.game"), record(2), record(3, "com.example.game")))

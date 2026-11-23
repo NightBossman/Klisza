@@ -21,7 +21,8 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ⏳ · F ⏳ · G ⏳ ·
 - E1: Zakładka Albumy z rzędem kolekcji, okładkami i wnętrzem albumu.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- E1: Room ma projekcje okładek i liczników albumów, siatki albumu, kolekcje i źródła zrzutów. Dodano testy widoczności, wyboru okładki, filtrów i zapisu sortowania.
+- Zostały zakładka i wnętrze albumu w Compose, podłączenie do Przeglądarki, pomiar oraz odbiór na POCO. GitHub CLI odrzuca zapisane poświadczenia.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista D (0.6.0): sprawdź na podpisanym APK kolejność i powrót do kafelka, tryb immersyjny, czarne tło, skalę animacji 0, zdjęcie ≥50 MP, GIF/WebP i zdjęcie ruchome. Sprawdź Pasek klatek z pamięcią i haptyką, dźwięk, prędkość, pętlę i pozycję filmu, nagłówek zrzutu, Opcje i Szczegóły, Ulubione, Znak wodny oraz otwieranie z menedżera plików. Powtórz wskazane próby w obu motywach, z czytnikiem i tekstem 200%. Pełna lista D w docs/plans/LOOP-1.md. Na POCO zainstalowano podpisaną Kliszę 0.5.0 z Przeglądarką D1–D6.

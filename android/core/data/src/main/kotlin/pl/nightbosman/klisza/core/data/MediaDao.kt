@@ -1,17 +1,30 @@
 package pl.nightbosman.klisza.core.data
 
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
+import pl.nightbosman.klisza.core.model.Collection
 import pl.nightbosman.klisza.core.model.GridMediaItem
+import pl.nightbosman.klisza.core.model.SortDirection
+import pl.nightbosman.klisza.core.model.SortField
 
 private const val PENDING_ENRICHMENT = "FROM media_items WHERE enrichmentVersion < :version AND mediaStoreId IS NOT NULL AND isMissing = 0 AND isPrivate = 0 AND mediaId NOT IN (SELECT mediaId FROM trash)"
-private const val GRID_ITEMS = "SELECT m.mediaId, m.volumeName, m.mediaStoreId, m.path, m.displayName, m.mediaType, m.sizeBytes, m.generationModified, m.modifiedAtMs, m.takenAt, m.durationMs, m.width, m.height, m.thumbHash, m.mimeType, m.detectedFormat, m.isAnimated, m.isMotionPhoto, m.isHdr, EXISTS(SELECT 1 FROM favorites f WHERE f.mediaId = m.mediaId) AS isFavorite, EXISTS(SELECT 1 FROM receipts r WHERE r.mediaId = m.mediaId) AS isOnPc FROM media_items m WHERE m.isMissing = 0 AND m.isPrivate = 0 AND m.mediaStoreId IS NOT NULL AND m.mediaId NOT IN (SELECT mediaId FROM trash) AND NOT EXISTS (SELECT 1 FROM albums a WHERE a.albumId = m.albumId AND a.hideScope IS NOT NULL) AND NOT EXISTS (SELECT 1 FROM hide_rules h WHERE h.albumId = m.albumId OR h.sourceApp = m.sourceApp)"
+private const val IS_FAVORITE = "EXISTS(SELECT 1 FROM favorites f WHERE f.mediaId = m.mediaId)"
+private const val IS_ON_PC = "EXISTS(SELECT 1 FROM receipts r WHERE r.mediaId = m.mediaId)"
+private const val GRID_COLUMNS = "m.mediaId, m.volumeName, m.mediaStoreId, m.path, m.displayName, m.mediaType, m.sizeBytes, m.generationModified, m.modifiedAtMs, m.takenAt, m.durationMs, m.width, m.height, m.thumbHash, m.mimeType, m.detectedFormat, m.isAnimated, m.isMotionPhoto, m.isHdr, " +
+    IS_FAVORITE + " AS isFavorite, " + IS_ON_PC + " AS isOnPc"
+private const val GRID_VISIBILITY = "m.isMissing = 0 AND m.isPrivate = 0 AND m.mediaStoreId IS NOT NULL AND m.mediaId NOT IN (SELECT mediaId FROM trash) AND NOT EXISTS (SELECT 1 FROM albums hidden WHERE hidden.albumId = m.albumId AND hidden.hideScope IS NOT NULL) AND NOT EXISTS (SELECT 1 FROM hide_rules h WHERE h.albumId = m.albumId OR h.sourceApp = m.sourceApp)"
+private const val GRID_FROM = " FROM media_items m WHERE " + GRID_VISIBILITY
+private const val GRID_ITEMS = "SELECT " + GRID_COLUMNS + GRID_FROM
 private const val GRID_ORDER = " ORDER BY m.takenAt DESC, m.mediaId"
+private const val SCREENSHOTS = "m.albumId IN (SELECT albumId FROM albums WHERE path IN ('DCIM/Screenshots/', 'DCIM/ScreenRecorder/', 'Pictures/Screenshots/'))"
+private const val COLLECTION_FILTER = " AND CASE :collection WHEN 'FAVORITES' THEN " + IS_FAVORITE +
+    " WHEN 'VIDEOS' THEN m.mediaType = 'VIDEO' WHEN 'SCREENSHOTS' THEN " + SCREENSHOTS + " ELSE 0 END"
 
 @Dao
 abstract class MediaDao {
@@ -74,6 +87,41 @@ abstract class MediaDao {
     @Query(GRID_ITEMS + GRID_ORDER)
     abstract fun observePhotos(): Flow<List<GridMediaItem>>
     @Transaction
+    @Query(GRID_ITEMS + " AND m.albumId = :albumId" + GRID_ORDER)
+    abstract fun observeAlbumGrid(albumId: String): Flow<List<GridMediaItem>>
+    @Query("SELECT * FROM albums WHERE albumId = :albumId AND missingSinceMs IS NULL AND hideScope IS NULL AND NOT EXISTS (SELECT 1 FROM hide_rules h WHERE h.albumId = :albumId)")
+    abstract fun observeAlbum(albumId: String): Flow<AlbumEntity?>
+    @Query("UPDATE albums SET sortField = :field, sortDirection = :direction WHERE albumId = :albumId")
+    abstract suspend fun setAlbumSort(albumId: String, field: SortField, direction: SortDirection): Int
+    @Transaction
+    @Query(GRID_ITEMS + COLLECTION_FILTER + " AND (:filterSource = 0 OR m.sourceApp = :sourceApp)" + GRID_ORDER)
+    abstract fun observeCollectionGrid(collection: Collection, sourceApp: String?, filterSource: Boolean): Flow<List<GridMediaItem>>
+    @Transaction
+    @Query("SELECT " + GRID_COLUMNS + ", COUNT(*) OVER () AS itemCount" + GRID_FROM + COLLECTION_FILTER + GRID_ORDER + " LIMIT 1")
+    abstract fun observeCollectionCover(collection: Collection): Flow<CollectionCover?>
+    @Query("SELECT DISTINCT m.sourceApp AS packageName, COALESCE(s.label, m.sourceApp) AS label, s.icon" +
+        " FROM media_items m LEFT JOIN source_apps s ON s.sourceApp = m.sourceApp WHERE " +
+        GRID_VISIBILITY + " AND " + SCREENSHOTS + " AND m.sourceApp IS NOT NULL")
+    abstract fun observeScreenshotSources(): Flow<List<ScreenshotSource>>
+    @Transaction
+    @Query("""
+        WITH ranked AS (
+          SELECT m.mediaId, m.albumId,
+            COUNT(*) OVER (PARTITION BY m.albumId) AS itemCount,
+            SUM(""" + IS_ON_PC + """) OVER (PARTITION BY m.albumId) AS onPcCount,
+            MAX(m.takenAt) OVER (PARTITION BY m.albumId) AS latest,
+            ROW_NUMBER() OVER (PARTITION BY m.albumId ORDER BY
+              CASE WHEN m.mediaId = a.coverMediaId THEN 0 ELSE 1 END, m.takenAt DESC, m.mediaId) AS coverPosition
+          FROM media_items m JOIN albums a ON a.albumId = m.albumId
+          WHERE a.missingSinceMs IS NULL AND """ + GRID_VISIBILITY + """
+        )
+        SELECT a.albumId, a.name AS albumName, a.path AS albumPath, a.folderClass, a.archiveToCiemnia,
+          a.newItemsPolicy, ranked.itemCount, ranked.onPcCount, ranked.latest, """ + GRID_COLUMNS + """
+        FROM ranked JOIN media_items m ON m.mediaId = ranked.mediaId
+        JOIN albums a ON a.albumId = ranked.albumId WHERE ranked.coverPosition = 1
+        """)
+    abstract fun observeAlbumCards(): Flow<List<AlbumCard>>
+    @Transaction
     @Query(GRID_ITEMS + " AND ((m.volumeName = :volume AND m.mediaStoreId = :id) OR m.albumId = (SELECT albumId FROM media_items WHERE volumeName = :volume AND mediaStoreId = :id))" + GRID_ORDER)
     abstract fun observeExternalAlbum(volume: String, id: Long): Flow<List<GridMediaItem>>
     @Query("SELECT m.takenAt, m.takenAtHasTime, m.sourceApp, s.label AS sourceLabel, s.icon AS sourceIcon FROM media_items m LEFT JOIN source_apps s ON m.sourceApp = s.sourceApp WHERE m.mediaId = :mediaId AND m.isMissing = 0 AND m.isPrivate = 0")
@@ -98,6 +146,15 @@ abstract class MediaDao {
 }
 
 data class AlbumSummary(val albumId: String, val itemCount: Int, val coverMediaId: String?)
+
+data class AlbumCard(val albumId: String, val albumName: String, val albumPath: String,
+    val folderClass: pl.nightbosman.klisza.core.model.FolderClass, val archiveToCiemnia: Boolean,
+    val newItemsPolicy: pl.nightbosman.klisza.core.model.NewItemsPolicy, val itemCount: Int,
+    val onPcCount: Int, val latest: Long?, @Embedded val cover: GridMediaItem)
+
+data class CollectionCover(@Embedded val cover: GridMediaItem, val itemCount: Int)
+
+data class ScreenshotSource(val packageName: String, val label: String, val icon: ByteArray?)
 
 data class ViewerMetadata(val takenAt: Long?, val takenAtHasTime: Boolean, val sourceApp: String?,
     val sourceLabel: String?, val sourceIcon: ByteArray?)
