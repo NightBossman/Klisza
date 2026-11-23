@@ -427,6 +427,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 - **E1 · Zakładka Albumy** (KL-ALBUMY-1 do KL-ALBUMY-4, D-060, DS-EKRANY-5).
   - Kosz i Prywatne mają w rzędzie kolekcji kafelki prowadzące do ekranów z F2 i E5.
   - Do czasu ukończenia tamtych etapów kafelki pokazują stan pusty.
+  Wynik (2026-11-23): Zakładka Albumy pokazuje rząd kolekcji i sekcje z okładkami w siatce albo na liście, wnętrze ma osobne sortowanie i wspólne gesty, a Zrzuty ekranu filtrują aplikacje źródłowe (D-286–287). Przeszło 106 JVM i 207 testów na POCO łącznie po powtórce testu pierwszego uruchomienia, buildy, podpis, lint, granice modułów, repo-guard i Lucide. Pomiar przewijania przy 120 Hz jest w docs/TESTY-ZAKLADKI-ALBUMY.md (D-288).
 - **E2 · Dodaj do albumu** (KL-DODAJ-1 do KL-DODAJ-6, KL-ORG-1, KL-ORG-2, DS-EKRANY-7).
   - **Części** (jedna sesja na część):
     1. arkusz: nagłówek ze stosem miniatur, ostatnio używane, sekcje i ograniczenia, Ulubione jako znacznik.

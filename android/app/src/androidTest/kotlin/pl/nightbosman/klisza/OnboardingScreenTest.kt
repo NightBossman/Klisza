@@ -153,9 +153,10 @@ class OnboardingScreenTest {
             compose.onNodeWithText(compose.activity.getString(R.string.claim_folders_apply, "1")).performClick()
             compose.onNodeWithText(text(R.string.claim_folders_confirm)).performClick()
             compose.waitUntil(5000) { foldersModel.state.value.folders.single().album.folderClass == FolderClass.OWN }
-            compose.onNodeWithText(text(R.string.claim_folders_title)).performClick()
-            compose.onNodeWithContentDescription(compose.activity.getString(R.string.claim_folder_menu, "Demo"))
-                .performScrollTo().performClick()
+            compose.onNode(hasText(text(R.string.claim_folders_title)) and hasClickAction()).performScrollTo().performClick()
+            val menu = hasContentDescription(compose.activity.getString(R.string.claim_folder_menu, "Demo"))
+            compose.onNode(hasScrollToNodeAction()).performScrollToNode(menu)
+            compose.onNode(menu).performClick()
             compose.onNodeWithText(text(R.string.claim_folder_undo)).performClick()
             compose.waitUntil(5000) { foldersModel.state.value.folders.single().album.folderClass == FolderClass.UNKNOWN }
             compose.onNodeWithText(text(R.string.claim_folders_done)).performClick()

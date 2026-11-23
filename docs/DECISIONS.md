@@ -1773,3 +1773,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Odczyt pozycji pozostaje operacją zawieszaną. Utworzenie odtwarzacza, rejestracja cyklu życia i zwolnienie zasobów odbywają się w kontekście głównego wątku. Scenariusz Macrobenchmark odczekuje na ustalenie pagera przed wyborem okładki, poza mierzonym przewijaniem.
 - **Dlaczego:** W serii na POCO odczyt Room wznowił inicjalizację filmu na wątku dyskowym i ExoPlayer odrzucił wywołanie. Osobna próba otworzyła poprawny album po ustaniu animacji, podczas gdy automat znalazł i tapnął przesuwający się kafelek przed końcem przejścia.
+
+### D-288 · Zmierzone odstępstwo przewijania albumu (etap E1)
+
+- **Decyzja:** E1 dokumentuje wydajność przewijania na urządzeniu referencyjnym jako odstępstwo. Kryterium D-034 dla siatki to mniej niż 1% klatek powyżej 8,3 ms.
+- **Dlaczego:** Trzy próby w albumie demonstracyjnym przy 120 Hz na POCO dały P95 CPU 10,44 ms i 193 z 1737 klatek z samym CPU ponad 8,3 ms (11,11%). Warunki i odsetek klatek po terminie są w docs/TESTY-ZAKLADKI-ALBUMY.md.
