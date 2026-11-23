@@ -42,7 +42,8 @@ fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettings: () ->
     onCiemnia: () -> Unit, photos: @Composable () -> Unit, albums: @Composable () -> Unit,
     indexProgress: @Composable () -> Unit = {}, selection: SelectionSummary? = null,
     onClearSelection: () -> Unit = {}, sort: MediaSort = MediaSort(), onSort: ((MediaSort) -> Unit)? = null,
-    selectionActions: @Composable () -> Unit = {}, notice: SnackbarHostState? = null) {
+    selectionActions: @Composable () -> Unit = {}, notice: SnackbarHostState? = null,
+    onAlbumsDisplay: (() -> Unit)? = null) {
     val selecting = selection != null
     val currentSelecting by rememberUpdatedState(selecting)
     BackHandler(enabled = selecting, onBack = onClearSelection)
@@ -78,7 +79,7 @@ fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettings: () ->
                 layout(placeable.width, placeable.height + offset) { placeable.placeRelative(0, offset) }
             }.onSizeChanged { barHeight = it.height }
         if (selection == null) GalleryTopBar(tab, onTab, onSettings, onCiemnia, barModifier, sort,
-            onSort.takeIf { tab == GalleryTab.PHOTOS })
+            onSort.takeIf { tab == GalleryTab.PHOTOS }, onAlbumsDisplay.takeIf { tab == GalleryTab.ALBUMS })
         else SelectionTopBar(selection, onClearSelection, barModifier)
         indexProgress()
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -93,7 +94,7 @@ fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettings: () ->
 }
 
 @Composable
-private fun SelectionTopBar(selection: SelectionSummary, onClear: () -> Unit, modifier: Modifier) {
+internal fun SelectionTopBar(selection: SelectionSummary, onClear: () -> Unit, modifier: Modifier = Modifier) {
     val bytes = selection.sizeBytes
     val size = when {
         bytes >= 1_000_000_000 -> PolishFormats.quantity(bytes / 1_000_000_000.0, "GB")
@@ -116,17 +117,20 @@ private fun SelectionTopBar(selection: SelectionSummary, onClear: () -> Unit, mo
 
 @Composable
 private fun GalleryTopBar(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettings: () -> Unit,
-    onCiemnia: () -> Unit, modifier: Modifier, sort: MediaSort, onSort: ((MediaSort) -> Unit)?) {
+    onCiemnia: () -> Unit, modifier: Modifier, sort: MediaSort, onSort: ((MediaSort) -> Unit)?,
+    onAlbumsDisplay: (() -> Unit)?) {
     val largeText = LocalDensity.current.fontScale > 1.3f
     Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface) {
         if (largeText) Column(Modifier.padding(horizontal = KliszaSpacing.screen, vertical = 8.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { GalleryActions(onSettings, onCiemnia, sort, onSort) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                GalleryActions(onSettings, onCiemnia, sort, onSort, onAlbumsDisplay)
+            }
             GalleryTabs(tab, onTab, Modifier.fillMaxWidth())
         } else Row(Modifier.heightIn(min = 64.dp).padding(horizontal = KliszaSpacing.screen),
             verticalAlignment = Alignment.CenterVertically) {
             GalleryTabs(tab, onTab, Modifier.weight(1f))
             Spacer(Modifier.width(8.dp))
-            GalleryActions(onSettings, onCiemnia, sort, onSort)
+            GalleryActions(onSettings, onCiemnia, sort, onSort, onAlbumsDisplay)
         }
     }
 }
@@ -168,7 +172,8 @@ private fun GalleryTabs(tab: GalleryTab, onTab: (GalleryTab) -> Unit, modifier: 
 }
 
 @Composable
-private fun GalleryActions(onSettings: () -> Unit, onCiemnia: () -> Unit, sort: MediaSort, onSort: ((MediaSort) -> Unit)?) {
+private fun GalleryActions(onSettings: () -> Unit, onCiemnia: () -> Unit, sort: MediaSort, onSort: ((MediaSort) -> Unit)?,
+    onAlbumsDisplay: (() -> Unit)?) {
     var menu by rememberSaveable { mutableStateOf(false) }
     var sortPicker by rememberSaveable { mutableStateOf(false) }
     if (sortPicker && onSort != null) MediaSortDialog(sort, { sortPicker = false }, { onSort(it); sortPicker = false })
@@ -182,6 +187,8 @@ private fun GalleryActions(onSettings: () -> Unit, onCiemnia: () -> Unit, sort: 
             if (onSort != null) DropdownMenuItem(text = { Text(stringResource(R.string.sort_title)) },
                 onClick = { menu = false; sortPicker = true }, modifier = Modifier.heightIn(min = KliszaSpacing.touchTarget),
                 leadingIcon = { Icon(KliszaIcons.ArrowUpDown, null, Modifier.size(KliszaIconSizes.action)) })
+            if (onAlbumsDisplay != null) DropdownMenuItem(text = { Text(stringResource(R.string.albums_display)) },
+                onClick = { menu = false; onAlbumsDisplay() }, modifier = Modifier.heightIn(min = KliszaSpacing.touchTarget))
             DropdownMenuItem(text = { Text(stringResource(R.string.settings_title)) },
                 onClick = { menu = false; onSettings() }, modifier = Modifier.heightIn(min = KliszaSpacing.touchTarget),
                 leadingIcon = { Icon(KliszaIcons.Settings, null, Modifier.size(KliszaIconSizes.action)) })

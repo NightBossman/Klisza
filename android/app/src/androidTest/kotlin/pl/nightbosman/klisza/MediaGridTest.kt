@@ -23,6 +23,7 @@ import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.media.*
 import pl.nightbosman.klisza.core.model.*
 import pl.nightbosman.klisza.navigation.*
+import pl.nightbosman.klisza.albums.AlbumsTab
 import pl.nightbosman.klisza.photos.*
 
 class MediaGridTest {
@@ -51,7 +52,7 @@ class MediaGridTest {
                                 PhotosTab(PhotosState(rows, loading = false), tab.value == GalleryTab.PHOTOS,
                                     load, { visible.value = it }, density = gridDensity.value,
                                     onDensityChange = { gridDensity.value = it }, dateHeaders = false)
-                            }, albums = { AlbumsTab {} })
+                            }, albums = { AlbumsTab() })
                         }
                     } }
                 }

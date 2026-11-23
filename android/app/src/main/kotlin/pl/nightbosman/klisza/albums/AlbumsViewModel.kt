@@ -1,0 +1,100 @@
+package pl.nightbosman.klisza.albums
+
+import android.database.sqlite.SQLiteException
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import java.text.Collator
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+import pl.nightbosman.klisza.INDEX_UPDATE_PERIOD_MS
+import pl.nightbosman.klisza.core.data.*
+import pl.nightbosman.klisza.core.model.*
+import pl.nightbosman.klisza.core.model.Collection
+import pl.nightbosman.klisza.photos.PhotosState
+import pl.nightbosman.klisza.throttleLatest
+
+data class AlbumsState(
+    val cards: List<AlbumCard> = emptyList(),
+    val covers: Map<Collection, CollectionCover?> = emptyMap(),
+    val loading: Boolean = true,
+    val failed: Boolean = false,
+)
+
+data class AlbumContent(val grid: PhotosState = PhotosState(), val album: AlbumEntity? = null)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRepository,
+    private val settings: Flow<AppSettings>) : ViewModel() {
+    private val reload = MutableStateFlow(0)
+    private val defaultSort = settings.map { MediaSort(it.sortField, it.sortDirection) }.distinctUntilChanged()
+    val state = reload.flatMapLatest {
+        combine(dao.observeAlbumCards().throttleLatest(INDEX_UPDATE_PERIOD_MS).distinctUntilChanged(),
+            settings.map { it.albumSort }.distinctUntilChanged(),
+            dao.observeCollectionCover(Collection.FAVORITES).distinctUntilChanged(),
+            dao.observeCollectionCover(Collection.VIDEOS).distinctUntilChanged(),
+            dao.observeCollectionCover(Collection.SCREENSHOTS).distinctUntilChanged()) { cards, sort, favorites, videos, screenshots ->
+            AlbumsState(sortAlbums(cards, sort), mapOf(Collection.FAVORITES to favorites,
+                Collection.VIDEOS to videos, Collection.SCREENSHOTS to screenshots), loading = false)
+        }.catch { emit(AlbumsState(loading = false, failed = true)) }
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(), AlbumsState())
+
+    fun album(albumId: String): Flow<AlbumContent> = readContent {
+        combine(dao.observeAlbum(albumId).distinctUntilChanged(), dao.observeAlbumGrid(albumId).gridUpdates(),
+            defaultSort) { album, items, fallback ->
+            val sort = MediaSort(album?.sortField ?: fallback.field, album?.sortDirection ?: fallback.direction)
+            AlbumContent(PhotosState(sort.sorted(items.takeIf { album != null }.orEmpty()), loading = false, sort = sort), album)
+        }
+    }
+
+    fun collection(collection: Collection, source: String?): Flow<AlbumContent> = readContent {
+        combine(dao.observeCollectionGrid(collection, source, source != null).gridUpdates(), defaultSort) { items, sort ->
+            AlbumContent(PhotosState(sort.sorted(items), loading = false, sort = sort))
+        }
+    }
+
+    val screenshotSources = reload.flatMapLatest {
+        dao.observeScreenshotSources().throttleLatest(INDEX_UPDATE_PERIOD_MS).map { sources ->
+            val collator = Collator.getInstance(PolishFormats.locale)
+            sources.sortedWith(compareBy<ScreenshotSource, String>(collator, { it.label }).thenBy { it.packageName })
+        }.catch { emit(emptyList()) }
+    }.flowOn(Dispatchers.Default)
+
+    fun retry() { reload.value++ }
+
+    fun setSort(albumId: String, sort: MediaSort, result: (Boolean) -> Unit) = write(result) {
+        dao.setAlbumSort(albumId, sort.field, sort.direction) == 1
+    }
+
+    fun setClaimed(albumId: String, claimed: Boolean, result: (Boolean) -> Unit) = write(result) {
+        if (claimed) repository.claimFolder(albumId) else repository.unclaimFolder(albumId)
+        true
+    }
+
+    private fun write(result: (Boolean) -> Unit, action: suspend () -> Boolean) {
+        viewModelScope.launch {
+            result(try { action() } catch (_: SQLiteException) { false } catch (_: IllegalStateException) { false })
+        }
+    }
+
+    private fun readContent(load: () -> Flow<AlbumContent>) = reload.flatMapLatest {
+        load().catch { emit(AlbumContent(PhotosState(loading = false, failed = true))) }
+    }.flowOn(Dispatchers.Default)
+}
+
+private fun Flow<List<GridMediaItem>>.gridUpdates() =
+    throttleLatest(INDEX_UPDATE_PERIOD_MS).distinctUntilChanged()
+
+internal fun AlbumCard.isCamera() = albumPath == "DCIM/Camera/"
+
+private fun sortAlbums(cards: List<AlbumCard>, sort: AlbumSort): List<AlbumCard> {
+    val collator = Collator.getInstance(PolishFormats.locale).apply { strength = Collator.SECONDARY }
+    val byName = compareBy<AlbumCard, String>(collator, { it.albumName })
+    val order = when (sort) {
+        AlbumSort.LAST_ITEM -> compareBy(nullsLast(reverseOrder<Long>())) { it: AlbumCard -> it.latest }
+        AlbumSort.NAME -> byName
+        AlbumSort.COUNT -> compareByDescending { it: AlbumCard -> it.itemCount }
+    }
+    return cards.sortedWith(order.then(byName).thenBy { it.albumId })
+}

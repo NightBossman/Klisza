@@ -15,6 +15,7 @@ import org.junit.Test
 import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.model.*
 import pl.nightbosman.klisza.navigation.*
+import pl.nightbosman.klisza.albums.AlbumsTab
 import pl.nightbosman.klisza.photos.*
 
 class GridPinchTest {
@@ -42,7 +43,7 @@ class GridPinchTest {
                         SideEffect { grid = state }
                         MediaGrid(rows.take(count), active && tab == GalleryTab.PHOTOS, { null }, {}, grid = state,
                             density = density, densityEnabled = enabled, onDensityChange = { density = it; changes++ })
-                    }, albums = { AlbumsTab {} })
+                    }, albums = { AlbumsTab() })
                 }
             } } }
         } }

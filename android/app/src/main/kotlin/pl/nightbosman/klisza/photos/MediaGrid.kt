@@ -44,7 +44,8 @@ internal fun PhotosTab(state: PhotosState = PhotosState(loading = false), active
     indexing: Boolean = false, accessActionFailed: Boolean = false, sparseBadges: Boolean = false,
     selected: Set<String> = emptySet(), onSelection: ((Set<String>) -> Unit)? = null,
     sortWriteFailed: Boolean = false, onGridPlaced: () -> Unit = {},
-    onOpen: ((GridMediaItem, Bitmap?) -> Unit)? = null, viewerAnchor: GridViewerAnchor? = null) {
+    onOpen: ((GridMediaItem, Bitmap?) -> Unit)? = null, viewerAnchor: GridViewerAnchor? = null,
+    emptyMessage: Int = R.string.photos_empty) {
     val calendar = rememberPhotosCalendar(active)
     when {
         !canReadMedia -> PhotosEmptyState(KliszaIcons.Lock, stringResource(
@@ -61,7 +62,7 @@ internal fun PhotosTab(state: PhotosState = PhotosState(loading = false), active
             Spacer(Modifier.height(KliszaSpacing.section))
             Text(stringResource(R.string.photos_indexing), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
         }
-        state.items.isEmpty() -> PhotosEmptyState(KliszaIcons.Image, stringResource(R.string.photos_empty))
+        state.items.isEmpty() -> PhotosEmptyState(KliszaIcons.Image, stringResource(emptyMessage))
         else -> Column {
             if (sortWriteFailed) Text(stringResource(R.string.sort_write_failed),
                 Modifier.padding(KliszaSpacing.screen), color = MaterialTheme.colorScheme.error)
@@ -224,6 +225,6 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
     }
 }
 
-private fun GridMediaItem.request(context: android.content.Context, density: GridDensity) =
+internal fun GridMediaItem.request(context: android.content.Context, density: GridDensity) =
     ThumbnailRequest(BenchmarkMediaSetup.thumbnailUri(context, this).toString(), mediaId,
         generationModified, modifiedAtMs, sizeBytes, density, mediaType)

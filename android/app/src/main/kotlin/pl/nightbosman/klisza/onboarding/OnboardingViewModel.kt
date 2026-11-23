@@ -142,6 +142,8 @@ class OnboardingViewModel(
     fun setDynamicColors(enabled: Boolean) = writeSettings({ it.copy(dynamicColors = enabled) })
 
     fun setGridDensity(density: GridDensity) = writeSettings({ it.copy(gridDensity = density) })
+    fun setAlbumsDisplay(columns: Int, list: Boolean, sort: AlbumSort) =
+        writeSettings({ it.copy(albumColumns = columns, albumList = list, albumSort = sort) })
     fun setSparseBadges(enabled: Boolean) = writeSettings({ it.copy(sparseBadges = enabled) })
     fun setViewerChrome(chrome: ViewerChrome) = writeSettings({ it.copy(viewerChrome = chrome) })
     fun setVideoMuted(muted: Boolean) = writeSettings({ it.copy(videoMuted = muted) })

@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import pl.nightbosman.klisza.core.model.Collection
 import pl.nightbosman.klisza.core.model.ViewerChrome
 
 enum class GalleryTab { PHOTOS, ALBUMS }
@@ -17,9 +18,12 @@ data class NavigationState(
     val albumId: String? = null,
     val selected: Set<String> = emptySet(),
     val viewer: ViewerState? = null,
+    val collection: Collection? = null,
+    val screenshotSource: String? = null,
 ) {
+    val inAlbum: Boolean get() = albumId != null || collection != null
     val handlesBack: Boolean get() = screen != GalleryScreen.GALLERY || selected.isNotEmpty() ||
-        viewer != null || albumId != null || tab == GalleryTab.ALBUMS
+        viewer != null || inAlbum || tab == GalleryTab.ALBUMS
 }
 
 class NavigationViewModel(private val saved: SavedStateHandle) : ViewModel() {
@@ -32,17 +36,25 @@ class NavigationViewModel(private val saved: SavedStateHandle) : ViewModel() {
             ViewerState(id, ViewerChrome.entries.firstOrNull { it.name == saved.get<String>("viewerChrome") }
                 ?: ViewerChrome.VISIBLE)
         },
+        collection = Collection.entries.firstOrNull { it.name == saved.get<String>("galleryCollection") },
+        screenshotSource = saved["screenshotSource"],
     ))
     val state = mutableState.asStateFlow()
 
     fun selectTab(tab: GalleryTab) {
         val current = state.value
-        if (current.screen == GalleryScreen.GALLERY && current.albumId == null && current.selected.isEmpty() && current.viewer == null)
+        if (current.screen == GalleryScreen.GALLERY && !current.inAlbum && current.selected.isEmpty() && current.viewer == null)
             update(current.copy(tab = tab))
     }
 
     fun open(screen: GalleryScreen) = update(state.value.copy(screen = screen, viewer = null))
     fun openAlbum(albumId: String) = update(NavigationState(tab = GalleryTab.ALBUMS, albumId = albumId))
+    fun openCollection(collection: Collection) = update(NavigationState(tab = GalleryTab.ALBUMS, collection = collection))
+    fun filterScreenshots(source: String?) {
+        val current = state.value
+        if (current.collection == Collection.SCREENSHOTS && current.selected.isEmpty() && current.viewer == null)
+            update(current.copy(screenshotSource = source))
+    }
     fun select(mediaIds: Set<String>) = update(state.value.copy(selected = mediaIds.toSet()))
 
     fun openViewer(mediaId: String, chrome: ViewerChrome) {
@@ -71,7 +83,7 @@ class NavigationViewModel(private val saved: SavedStateHandle) : ViewModel() {
             current.screen == GalleryScreen.CLAIM_FOLDERS -> current.copy(screen = GalleryScreen.SETTINGS)
             current.screen != GalleryScreen.GALLERY -> current.copy(screen = GalleryScreen.GALLERY)
             current.selected.isNotEmpty() -> current.copy(selected = emptySet())
-            current.albumId != null -> current.copy(tab = GalleryTab.ALBUMS, albumId = null)
+            current.inAlbum -> current.copy(tab = GalleryTab.ALBUMS, albumId = null, collection = null, screenshotSource = null)
             current.tab == GalleryTab.ALBUMS -> current.copy(tab = GalleryTab.PHOTOS)
             else -> return false
         }
@@ -83,6 +95,8 @@ class NavigationViewModel(private val saved: SavedStateHandle) : ViewModel() {
         saved["galleryTab"] = value.tab.name
         saved["galleryScreen"] = value.screen.name
         saved["galleryAlbum"] = value.albumId
+        saved["galleryCollection"] = value.collection?.name
+        saved["screenshotSource"] = value.screenshotSource
         saved["gallerySelection"] = ArrayList(value.selected)
         saved["viewerMedia"] = value.viewer?.mediaId
         saved["viewerChrome"] = value.viewer?.chrome?.name

@@ -13,6 +13,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
+import pl.nightbosman.klisza.albums.AlbumsDisplayDialog
+import pl.nightbosman.klisza.albums.albumColumnsLabel
 import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.model.*
@@ -22,11 +24,13 @@ fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed: Boolean,
     onBack: () -> Unit, onTheme: (ThemeMode) -> Unit, onDynamicColors: (Boolean) -> Unit,
     onClaimFolders: () -> Unit, onReviewAccess: () -> Unit, dynamicColorsAvailable: Boolean = wallpaperColorsAvailable(),
     onGridDensity: (GridDensity) -> Unit = {}, onSparseBadges: (Boolean) -> Unit = {},
-    onSort: (MediaSort) -> Unit = {}, onViewerChrome: (ViewerChrome) -> Unit = {}) {
+    onSort: (MediaSort) -> Unit = {}, onViewerChrome: (ViewerChrome) -> Unit = {},
+    onAlbumsDisplay: (Int, Boolean, AlbumSort) -> Unit = { _, _, _ -> }) {
     var themePicker by rememberSaveable { mutableStateOf(false) }
     var densityPicker by rememberSaveable { mutableStateOf(false) }
     var viewerPicker by rememberSaveable { mutableStateOf(false) }
     var sortPicker by rememberSaveable { mutableStateOf(false) }
+    var albumsPicker by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(KliszaSpacing.screen),
         verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
         KliszaTextButton(onBack) { Text(stringResource(R.string.onboarding_back)) }
@@ -50,6 +54,13 @@ fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed: Boolean,
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
                 Text(stringResource(R.string.settings_default_sort), style = MaterialTheme.typography.bodyLarge)
                 Text(sortSummary(MediaSort(settings.sortField, settings.sortDirection)),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        KliszaTextButton({ albumsPicker = true }, enabled = !saving) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
+                Text(stringResource(R.string.albums_display), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(if (settings.albumList) R.string.albums_list else albumColumnsLabel(settings.albumColumns)),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -87,6 +98,10 @@ fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed: Boolean,
     }
     if (sortPicker) MediaSortDialog(MediaSort(settings.sortField, settings.sortDirection),
         { sortPicker = false }, { onSort(it); sortPicker = false })
+    if (albumsPicker) AlbumsDisplayDialog(settings, { albumsPicker = false }) { columns, list, sort ->
+        albumsPicker = false
+        onAlbumsDisplay(columns, list, sort)
+    }
     if (viewerPicker) AlertDialog(onDismissRequest = { viewerPicker = false }, shape = KliszaShapes.dialog,
         title = { Text(stringResource(R.string.settings_viewer_chrome)) }, text = {
             Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {

@@ -1,0 +1,112 @@
+package pl.nightbosman.klisza.albums
+
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import pl.nightbosman.klisza.MediaSortDialog
+import pl.nightbosman.klisza.R
+import pl.nightbosman.klisza.core.data.AlbumEntity
+import pl.nightbosman.klisza.core.data.ScreenshotSource
+import pl.nightbosman.klisza.core.designsystem.*
+import pl.nightbosman.klisza.core.designsystem.icons.*
+import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
+import pl.nightbosman.klisza.core.model.*
+import pl.nightbosman.klisza.core.model.Collection
+import pl.nightbosman.klisza.navigation.SelectionTopBar
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun AlbumScreen(album: AlbumEntity?, collection: Collection?, selection: SelectionSummary?,
+    onBack: () -> Unit, onClearSelection: () -> Unit, sort: MediaSort, onSort: (MediaSort) -> Unit,
+    onClaim: (Boolean) -> Unit, sources: List<ScreenshotSource>, source: String?, onSource: (String?) -> Unit,
+    notice: SnackbarHostState?, selectionActions: @Composable () -> Unit, grid: @Composable () -> Unit) {
+    val title = when {
+        collection != null -> stringResource(collection.label)
+        album?.path == "DCIM/Camera/" -> stringResource(R.string.albums_camera)
+        else -> album?.name ?: stringResource(R.string.albums_title)
+    }
+    val insets = WindowInsets.safeDrawing.union(WindowInsets.systemBarsIgnoringVisibility)
+    Column(Modifier.fillMaxSize().windowInsetsPadding(insets).testTag("album_detail")) {
+        if (selection == null) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                KliszaTextButton(onBack) { Text(stringResource(R.string.onboarding_back)) }
+                Text(title, Modifier.weight(1f).padding(horizontal = 8.dp).semantics { heading() },
+                    maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                if (album != null) AlbumMenu(album.folderClass, title, sort, onSort, onClaim)
+            }
+            if (collection == Collection.SCREENSHOTS && (sources.isNotEmpty() || source != null))
+                SourceFilters(sources, source, onSource)
+        } else SelectionTopBar(selection, onClearSelection)
+        Box(Modifier.weight(1f)) {
+            grid()
+            if (notice != null) SnackbarHost(notice, Modifier.align(Alignment.BottomCenter))
+        }
+        if (selection != null) selectionActions()
+    }
+}
+
+@Composable
+private fun AlbumMenu(folderClass: FolderClass, name: String, sort: MediaSort, onSort: (MediaSort) -> Unit,
+    onClaim: (Boolean) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    var sorting by rememberSaveable { mutableStateOf(false) }
+    var confirming by rememberSaveable { mutableStateOf(false) }
+    Box {
+        IconButton({ expanded = true }, Modifier.size(KliszaSpacing.touchTarget)) {
+            Icon(KliszaIcons.EllipsisVertical, stringResource(R.string.claim_folder_menu, name))
+        }
+        DropdownMenu(expanded, { expanded = false }) {
+            DropdownMenuItem(text = { Text(stringResource(R.string.sort_title)) },
+                onClick = { expanded = false; sorting = true })
+            when (folderClass) {
+                FolderClass.UNKNOWN -> DropdownMenuItem(text = { Text(stringResource(R.string.claim_folder_action)) },
+                    onClick = { expanded = false; confirming = true })
+                FolderClass.OWN -> DropdownMenuItem(text = { Text(stringResource(R.string.claim_folder_undo)) },
+                    onClick = { expanded = false; onClaim(false) })
+                else -> Unit
+            }
+        }
+    }
+    if (sorting) MediaSortDialog(sort, { sorting = false }) { sorting = false; onSort(it) }
+    if (confirming) AlertDialog({ confirming = false }, title = { Text(stringResource(R.string.claim_folder_action)) },
+        text = { Text(stringResource(R.string.claim_folders_warning)) },
+        shape = KliszaShapes.dialog, confirmButton = {
+            KliszaButton({ confirming = false; onClaim(true) }) { Text(stringResource(R.string.claim_folders_confirm)) }
+        }, dismissButton = {
+            KliszaTextButton({ confirming = false }) { Text(stringResource(R.string.claim_folders_cancel)) }
+        })
+}
+
+@Composable
+private fun SourceFilters(sources: List<ScreenshotSource>, source: String?, onSource: (String?) -> Unit) {
+    LazyRow(Modifier.fillMaxWidth().testTag("screenshot_sources"),
+        contentPadding = PaddingValues(horizontal = KliszaSpacing.screen), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        item {
+            FilterChip(source == null, { onSource(null) },
+                { Text(stringResource(R.string.albums_sources_all)) }, Modifier.heightIn(min = KliszaSpacing.touchTarget))
+        }
+        items(sources, key = { it.packageName }) { app ->
+            FilterChip(source == app.packageName, { onSource(if (source == app.packageName) null else app.packageName) },
+                { Text(app.label) }, Modifier.widthIn(max = 220.dp).heightIn(min = KliszaSpacing.touchTarget),
+                leadingIcon = {
+                    val icon = remember(app.icon) { app.icon?.let { BitmapFactory.decodeByteArray(it, 0, it.size) } }
+                    if (icon != null) Image(icon.asImageBitmap(), null, Modifier.size(KliszaIconSizes.chip))
+                    else Icon(KliszaIcons.Smartphone, null, Modifier.size(KliszaIconSizes.chip))
+                })
+        }
+    }
+}

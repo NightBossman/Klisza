@@ -18,6 +18,8 @@ Znak wodny w Opcjach Przeglądarki i w trybie zaznaczania otwiera edytor tekstu 
 
 Menedżer plików i inne aplikacje mogą otworzyć zdjęcie lub film w Kliszy. Przeglądarka pozwala przesuwać między elementami tego samego albumu, gdy rozpozna otwarty element w indeksie i ma dostęp do sąsiadów. Plik spoza indeksu otwiera się samodzielnie.
 
+W bieżącym kodzie zakładka Albumy pokazuje kolekcje i grupuje foldery w sekcjach Aparat, Moje albumy i Pozostałe. Okładki można przeglądać w dwóch lub trzech kolumnach albo na liście. Wnętrze albumu ma własne sortowanie i korzysta z tej samej gęstości siatki co Zdjęcia. Zrzuty ekranu łączą zdjęcia i nagrania ekranu oraz pozwalają filtrować według aplikacji źródłowej.
+
 Najnowsze wydanie obu aplikacji jest na stronie [Wydania](https://github.com/NightBossman/Klisza/releases). Bieżący etap i zadania właściciela są w [STATUS.md](STATUS.md), a zmiany w wydaniach w [CHANGELOG.md](CHANGELOG.md).
 
 ## Instalacja Ciemni

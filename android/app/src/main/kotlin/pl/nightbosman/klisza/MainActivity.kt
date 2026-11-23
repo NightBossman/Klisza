@@ -36,6 +36,7 @@ import pl.nightbosman.klisza.core.model.OnboardingStep
 import pl.nightbosman.klisza.core.model.ViewerChrome
 import pl.nightbosman.klisza.onboarding.*
 import pl.nightbosman.klisza.albums.ClaimFoldersViewModel
+import pl.nightbosman.klisza.albums.AlbumsViewModel
 import pl.nightbosman.klisza.photos.PhotosViewModel
 import pl.nightbosman.klisza.viewer.ExternalViewer
 
@@ -76,6 +77,15 @@ class MainActivity : ComponentActivity() {
                     dependencies.mediaIndex.metadata()) as T
             }
         })[PhotosViewModel::class.java]
+    }
+    private val albums by lazy {
+        ViewModelProvider(this, object : ViewModelProvider.Factory {
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                @Suppress("UNCHECKED_CAST")
+                return AlbumsViewModel(dependencies.mediaIndex.media(), dependencies.albums,
+                    dependencies.settings.settings) as T
+            }
+        })[AlbumsViewModel::class.java]
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -125,7 +135,7 @@ class MainActivity : ComponentActivity() {
                     }
                 } else screens.SaveableStateProvider("galleryEntry") {
                     KliszaApp(onboarding, ::grantAccess, claimFolders, dependencies.enrichmentQueue::setVisible,
-                        photosViewModel = photos, thumbnails = dependencies.thumbnails) { chrome ->
+                        photosViewModel = photos, thumbnails = dependencies.thumbnails, albumsViewModel = albums) { chrome ->
                         LaunchedEffect(darkTheme, chrome) { applyViewerSystemBars(darkTheme, chrome) }
                     }
                 }

@@ -39,12 +39,16 @@ import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import pl.nightbosman.klisza.core.data.SettingsRepository
+import pl.nightbosman.klisza.core.data.AlbumEntity
+import pl.nightbosman.klisza.core.data.AlbumRepository
 import pl.nightbosman.klisza.core.data.MediaIndex
 import pl.nightbosman.klisza.core.data.MediaItemEntity
 import pl.nightbosman.klisza.core.data.SourceAppEntity
 import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.model.*
 import pl.nightbosman.klisza.navigation.*
+import pl.nightbosman.klisza.albums.AlbumsTab
+import pl.nightbosman.klisza.albums.AlbumsViewModel
 import pl.nightbosman.klisza.photos.PhotosTab
 import pl.nightbosman.klisza.photos.PhotosViewModel
 import pl.nightbosman.klisza.photos.TileBadgeDescription
@@ -69,7 +73,7 @@ class NavigationScreenTest {
     }
 
     private fun renderApp(items: List<MediaItemEntity> = emptyList(), animations: Boolean = true,
-        onHaptic: ((HapticFeedbackType) -> Unit)? = null, onSystemBack: () -> Unit = {}) {
+        onHaptic: ((HapticFeedbackType) -> Unit)? = null, albums: List<AlbumEntity> = emptyList(), onSystemBack: () -> Unit = {}) {
         val preferences = File(compose.activity.cacheDir, "navigation-${UUID.randomUUID()}.preferences_pb")
         file = preferences
         val repository = SettingsRepository(PreferenceDataStoreFactory.create(scope = CoroutineScope(job + Dispatchers.IO)) { preferences })
@@ -80,6 +84,7 @@ class NavigationScreenTest {
                 if (items.isEmpty()) it.copy(onboardingCompleted = true)
                 else it.copy(onboardingCompleted = true, sortField = SortField.NAME, sortDirection = SortDirection.ASCENDING)
             }
+            albums.forEach { dao?.putAlbum(it) }
             dao?.putItems(items)
             mediaIndex?.metadata()?.putSourceApp(SourceAppEntity("com.instagram.android", "Instagram", null, 0))
         }
@@ -96,6 +101,9 @@ class NavigationScreenTest {
             val photos = dao?.let {
                 PhotosViewModel(it, repository.settings, mediaIndex?.metadata()).also { model -> models.put("photos", model) }
             }
+            val albumsModel = mediaIndex?.let {
+                AlbumsViewModel(it.media(), AlbumRepository(it), repository.settings).also { model -> models.put("albums", model) }
+            }
             compose.activity.setContent {
                 val feedback = if (onHaptic == null) LocalHapticFeedback.current else remember {
                     object : HapticFeedback {
@@ -105,13 +113,69 @@ class NavigationScreenTest {
                 KliszaTheme {
                     CompositionLocalProvider(LocalKliszaAnimationsEnabled provides animations,
                         LocalHapticFeedback provides feedback) {
-                        KliszaApp(onboarding, {}, navigation = navigation, photosViewModel = photos)
+                        KliszaApp(onboarding, {}, navigation = navigation, photosViewModel = photos, albumsViewModel = albumsModel)
                     }
                 }
             }
         }
         compose.waitUntil(10_000) { !onboarding.state.value.visible }
         compose.onNodeWithTag("tab_PHOTOS").assertIsSelected()
+    }
+
+    @Test fun albumSortAndViewerUseOnlyTheOpenAlbumAndBackReturnsToItsCard() {
+        val camera = AlbumEntity("camera", "demo", "DCIM/Camera/", "Camera", FolderClass.SYSTEM)
+        val own = AlbumEntity("own", "demo", "Pictures/Own/", "Album demonstracyjny", FolderClass.OWN)
+        fun item(id: String, storeId: Long, album: AlbumEntity, bytes: Long) = MediaItemEntity(id, "demo", storeId,
+            "${album.path}$id.jpg", "$id.jpg", MediaType.IMAGE, "image/jpeg", album.albumId, bytes, modifiedAtMs = 0)
+        renderApp(listOf(item("a", 1, own, 10), item("b", 2, own, 42), item("outside", 3, camera, 100)),
+            animations = false, albums = listOf(camera, own))
+        compose.onNodeWithTag("tab_ALBUMS").performClick()
+        waitForTag("album_card_own")
+        compose.onNodeWithTag("albums_content").performScrollToNode(hasTestTag("album_card_own"))
+        compose.onNodeWithTag("album_card_own").performClick()
+        waitForTag("tile_a")
+        compose.onNodeWithTag("tile_outside").assertDoesNotExist()
+        val menu = compose.activity.getString(R.string.claim_folder_menu, own.name)
+        compose.onNodeWithContentDescription(PolishFormats.text(menu)).performClick()
+        compose.onNodeWithText(text(R.string.sort_title)).performClick()
+        compose.onNodeWithTag("sort_SIZE").performClick()
+        compose.onNodeWithTag("sort_DESCENDING").performClick()
+        compose.onNodeWithTag("sort_apply").performClick()
+        compose.waitUntil(5_000) {
+            val a = compose.onNodeWithTag("tile_a").fetchSemanticsNode().boundsInRoot
+            val b = compose.onNodeWithTag("tile_b").fetchSemanticsNode().boundsInRoot
+            b.left < a.left
+        }
+        compose.onNodeWithTag("tile_b").performClick()
+        compose.onNodeWithTag("viewer_page_b").performTouchInput { swipeLeft() }
+        compose.waitUntil(5_000) { navigation.state.value.viewer?.mediaId == "a" }
+        back()
+        compose.onNodeWithTag("tile_a").assertIsDisplayed()
+        back()
+        waitForTag("album_card_own")
+        compose.onNodeWithTag("tab_ALBUMS").assertIsSelected()
+    }
+
+    @Test fun screenshotFilterScopesTheGridAndCanBeCleared() {
+        val screenshots = AlbumEntity("screenshots", "demo", "Pictures/Screenshots/", "Screenshots", FolderClass.SYSTEM)
+        fun item(id: String, storeId: Long, source: String?) = MediaItemEntity(id, "demo", storeId,
+            "${screenshots.path}$id.jpg", "$id.jpg", MediaType.IMAGE, "image/jpeg", screenshots.albumId, 42,
+            modifiedAtMs = 0, sourceApp = source)
+        renderApp(listOf(item("instagram", 1, "com.instagram.android"), item("unknown", 2, null)),
+            animations = false, albums = listOf(screenshots))
+        compose.onNodeWithTag("tab_ALBUMS").performClick()
+        compose.onNodeWithTag("collection_SCREENSHOTS").performClick()
+        waitForTag("tile_unknown")
+        waitForTag("screenshot_sources")
+        compose.onNodeWithText("Instagram").performClick()
+        waitForTag("tile_instagram")
+        compose.onNodeWithTag("tile_unknown").assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.albums_sources_all)).performClick()
+        waitForTag("tile_unknown")
+    }
+
+    private fun waitForTag(tag: String) = compose.waitUntil(10_000) {
+        compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     }
 
     @Test fun viewerAndSelectionToggleTheSameFavoritesAndPlayHapticsForWrites() {
@@ -312,7 +376,7 @@ class NavigationScreenTest {
                                     items(100) { Text(compose.activity.getString(R.string.onboarding_index_ready, "$it"),
                                         Modifier.fillMaxWidth().padding(KliszaSpacing.section)) }
                                 } else PhotosTab()
-                            }, albums = { AlbumsTab {} }) }
+                            }, albums = { AlbumsTab() }) }
                         }
                     }
                 }

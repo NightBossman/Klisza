@@ -1,10 +1,12 @@
 package pl.nightbosman.klisza
 
+import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,11 +23,15 @@ import androidx.lifecycle.viewmodel.compose.viewModel as composeViewModel
 import kotlinx.coroutines.launch
 import pl.nightbosman.klisza.core.model.OnboardingStep
 import pl.nightbosman.klisza.core.model.SelectionSummary
+import pl.nightbosman.klisza.core.model.ThumbnailRequest
 import pl.nightbosman.klisza.core.model.ViewerChrome
 import pl.nightbosman.klisza.onboarding.*
 import pl.nightbosman.klisza.albums.*
 import pl.nightbosman.klisza.core.model.Onboarding
 import pl.nightbosman.klisza.core.designsystem.*
+import pl.nightbosman.klisza.core.designsystem.icons.Image
+import pl.nightbosman.klisza.core.designsystem.icons.KliszaIcons
+import pl.nightbosman.klisza.core.model.Collection
 import pl.nightbosman.klisza.navigation.*
 import pl.nightbosman.klisza.photos.*
 import pl.nightbosman.klisza.core.media.ThumbnailLoader
@@ -46,13 +52,31 @@ private fun SettingsLoading() { KliszaLoadingIndicator(Modifier.size(48.dp)) }
 fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
     foldersViewModel: ClaimFoldersViewModel? = null, onVisibleItems: (List<String>) -> Unit = {},
     navigation: NavigationViewModel = composeViewModel { NavigationViewModel(createSavedStateHandle()) },
-    photosViewModel: PhotosViewModel? = null, thumbnails: ThumbnailLoader? = null,
+    photosViewModel: PhotosViewModel? = null, thumbnails: ThumbnailLoader? = null, albumsViewModel: AlbumsViewModel? = null,
     systemBars: @Composable (ViewerChrome?) -> Unit = {}) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val haptics = rememberKliszaHaptics()
     val screens = rememberSaveableStateHolder()
     val destination by navigation.state.collectAsStateWithLifecycle()
-    val photosState = photosViewModel?.state?.collectAsStateWithLifecycle()?.value ?: PhotosState(loading = false)
+    val photosState = if (destination.inAlbum) PhotosState() else
+        photosViewModel?.state?.collectAsStateWithLifecycle()?.value ?: PhotosState(loading = false)
+    val albumContent = key(destination.albumId, destination.collection, destination.screenshotSource) {
+        val canLoad = state.settings?.onboardingCompleted == true && state.access.canReadMedia
+        val flow = remember(albumsViewModel, canLoad) {
+            when {
+                !canLoad || albumsViewModel == null -> null
+                destination.albumId != null -> albumsViewModel.album(requireNotNull(destination.albumId))
+                destination.collection in listOf(Collection.FAVORITES, Collection.VIDEOS, Collection.SCREENSHOTS) ->
+                    albumsViewModel.collection(requireNotNull(destination.collection), destination.screenshotSource)
+                else -> null
+            }
+        }
+        flow?.collectAsStateWithLifecycle(initialValue = AlbumContent())?.value ?: AlbumContent(PhotosState(loading = false))
+    }
+    val currentGrid = if (destination.inAlbum) albumContent.grid else photosState
+    val screenshotSources = if (destination.collection == Collection.SCREENSHOTS)
+        albumsViewModel?.screenshotSources?.collectAsStateWithLifecycle(initialValue = emptyList())?.value.orEmpty()
+    else emptyList()
     val viewer = destination.viewer.takeIf { state.settings?.onboardingCompleted == true &&
         !state.reviewing && state.access.canReadMedia }
     val viewerAnchor = remember { GridViewerAnchor() }
@@ -61,11 +85,11 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
     var gridPlaced by remember { mutableStateOf(false) }
     ReportDrawnWhen {
         state.settings != null && (state.settings?.onboardingCompleted != true ||
-            !state.access.canReadMedia || photosState.failed || gridPlaced ||
-            (!photosState.loading && photosState.items.isEmpty() && state.index is pl.nightbosman.klisza.core.model.InitialIndexState.Ready))
+            !state.access.canReadMedia || currentGrid.failed || gridPlaced ||
+            (!currentGrid.loading && currentGrid.items.isEmpty() && state.index is pl.nightbosman.klisza.core.model.InitialIndexState.Ready))
     }
-    val selectionSummary = remember(photosState.items, destination.selected) {
-        SelectionSummary.from(photosState.items, destination.selected).takeIf { it.count > 0 }
+    val selectionSummary = remember(currentGrid.items, destination.selected) {
+        SelectionSummary.from(currentGrid.items, destination.selected).takeIf { it.count > 0 }
     }
     LaunchedEffect(state.access.canReadMedia) {
         if (!state.access.canReadMedia) {
@@ -74,8 +98,12 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
         }
     }
     LaunchedEffect(destination.viewer != null) { if (destination.viewer == null) viewerOpening = null }
-    LaunchedEffect(viewer?.mediaId, photosState) {
-        if (viewer != null && !photosState.loading && photosState.items.none { it.mediaId == viewer.mediaId }) navigation.back()
+    LaunchedEffect(viewer?.mediaId, currentGrid) {
+        if (viewer != null && !currentGrid.loading && currentGrid.items.none { it.mediaId == viewer.mediaId }) navigation.back()
+    }
+    LaunchedEffect(destination.inAlbum, currentGrid, selectionSummary == null) {
+        if (destination.inAlbum && !currentGrid.loading && !currentGrid.failed && selectionSummary == null &&
+            navigation.state.value.selected.isNotEmpty()) navigation.select(emptySet())
     }
     val foldersState = foldersViewModel?.state?.collectAsStateWithLifecycle()?.value ?: ClaimFoldersState()
     fun closeFolders() { foldersViewModel?.clearSelection(); navigation.back() }
@@ -117,7 +145,7 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                     { navigation.back() }, viewModel::setThemeMode, viewModel::setDynamicColors,
                     { foldersViewModel?.clearSelection(); navigation.open(GalleryScreen.CLAIM_FOLDERS) }, viewModel::review,
                     onGridDensity = viewModel::setGridDensity, onSparseBadges = viewModel::setSparseBadges,
-                    onSort = viewModel::setSort, onViewerChrome = viewModel::setViewerChrome)
+                    onSort = viewModel::setSort, onViewerChrome = viewModel::setViewerChrome, onAlbumsDisplay = viewModel::setAlbumsDisplay)
             }
             destination.screen == GalleryScreen.CIEMNIA -> {
                 BackHandler { navigation.back() }
@@ -128,51 +156,98 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                 val toggleFavorites = rememberToggleFavorites(photosViewModel, notice)
                 val openWatermark = rememberWatermarkFlow(notice)
                 val context = LocalContext.current
+                val settings = state.settings!!
+                val scope = rememberCoroutineScope()
+                val sortFailed = stringResource(R.string.sort_write_failed)
+                val claimFailed = stringResource(R.string.claim_folders_failed)
+                val settingsFailed = stringResource(R.string.onboarding_write_failed)
+                val loadThumbnail: suspend (ThumbnailRequest) -> Bitmap? = { thumbnails?.load(it) }
+                val selectionActions: @Composable () -> Unit = {
+                    if (selectionSummary != null && toggleFavorites != null && state.access.canReadMedia) {
+                        key(destination.selected) {
+                            SelectionActionBar(selectionSummary, { toggleFavorites(destination.selected) }) {
+                                val selected = currentGrid.items.filter { it.mediaId in destination.selected }
+                                val images = selected.filter { it.mediaType == MediaType.IMAGE && it.mediaStoreId != null }
+                                openWatermark(WatermarkRequest(
+                                    images.map { WatermarkSource(BenchmarkMediaSetup.thumbnailUri(context, it), it.takenAt) },
+                                    selected.count { it.mediaType == MediaType.VIDEO },
+                                ))
+                            }
+                        }
+                    }
+                }
+                val showGrid: @Composable (Boolean) -> Unit = { active ->
+                    PhotosTab(currentGrid, active = active && viewer == null, loadThumbnail = loadThumbnail,
+                        onVisibleItems = onVisibleItems, onRetry = {
+                            if (destination.inAlbum) albumsViewModel?.retry() else photosViewModel?.retry()
+                        }, density = settings.gridDensity, densityEnabled = !state.saving, onDensityChange = viewModel::setGridDensity,
+                        densityWriteFailed = state.problem == OnboardingProblem.WRITE_SETTINGS && !state.sortWriteFailed && !destination.inAlbum,
+                        sortWriteFailed = state.problem == OnboardingProblem.WRITE_SETTINGS && state.sortWriteFailed && !destination.inAlbum,
+                        canReadMedia = state.access.canReadMedia, onGrantAccess = {
+                            if (state.problem == OnboardingProblem.ACCESS_DENIED) viewModel.open(AccessTarget.APP_DETAILS)
+                            else onGrant(OnboardingStep.MEDIA)
+                        }, indexing = state.index is pl.nightbosman.klisza.core.model.InitialIndexState.Scanning,
+                        accessActionFailed = state.problem == OnboardingProblem.OPEN_SETTINGS,
+                        sparseBadges = settings.sparseBadges, selected = destination.selected,
+                        onSelection = navigation::select, onGridPlaced = { gridPlaced = true }, viewerAnchor = viewerAnchor,
+                        emptyMessage = if (destination.inAlbum) R.string.album_empty else R.string.photos_empty,
+                        onOpen = if (viewer != null) null else { item, preview ->
+                            if (BenchmarkMediaSetup.isolated) markViewerFrame("ViewerOpenInput")
+                            viewerOpening = ViewerOpening(item.mediaId, preview, viewerAnchor.tile(item.mediaId))
+                            navigation.openViewer(item.mediaId, settings.viewerChrome)
+                        })
+                }
                 BackHandler(enabled = viewer == null && destination.handlesBack) { navigation.back() }
                 Box(if (viewer == null) Modifier else Modifier.clearAndSetSemantics { hideFromAccessibility() }) {
-                    screens.SaveableStateProvider("gallery") {
+                    if (destination.inAlbum) key(destination.albumId, destination.collection) {
+                        val albumId = destination.albumId
+                        val collection = destination.collection
+                        val unavailable = albumId != null && !currentGrid.loading && !currentGrid.failed && albumContent.album == null
+                        val pending = collection == Collection.TRASH || collection == Collection.PRIVATE
+                        AlbumScreen(albumContent.album, collection, selectionSummary,
+                            { navigation.back() }, { navigation.select(emptySet()) },
+                            currentGrid.sort, { sort ->
+                                if (albumId != null) albumsViewModel?.setSort(albumId, sort) { written ->
+                                    if (!written) scope.launch { notice.showSnackbar(sortFailed) }
+                                }
+                            }, { claimed ->
+                                if (albumId != null) albumsViewModel?.setClaimed(albumId, claimed) { written ->
+                                    if (written) haptics.play(KliszaHaptic.CONFIRM)
+                                    else scope.launch { notice.showSnackbar(claimFailed) }
+                                }
+                            }, screenshotSources, destination.screenshotSource, navigation::filterScreenshots,
+                            notice.takeIf { viewer == null }, selectionActions) {
+                            if (unavailable || pending) PhotosEmptyState(collection?.icon ?: KliszaIcons.Image,
+                                stringResource(if (unavailable) R.string.album_unavailable else R.string.album_empty))
+                            else key(destination.screenshotSource) { showGrid(true) }
+                        }
+                    } else screens.SaveableStateProvider("gallery") {
+                        var displayPicker by rememberSaveable { mutableStateOf(false) }
+                        val displayWriteFailed = state.problem == OnboardingProblem.WRITE_SETTINGS && !state.sortWriteFailed &&
+                            destination.tab == GalleryTab.ALBUMS
+                        LaunchedEffect(displayWriteFailed) {
+                            if (displayWriteFailed) notice.showSnackbar(settingsFailed)
+                        }
+                        if (displayPicker) AlbumsDisplayDialog(settings, { displayPicker = false }) { columns, list, sort ->
+                            displayPicker = false
+                            viewModel.setAlbumsDisplay(columns, list, sort)
+                        }
                         GalleryShell(destination.tab, navigation::selectTab,
                             { navigation.open(GalleryScreen.SETTINGS) }, { navigation.open(GalleryScreen.CIEMNIA) },
-                            photos = { PhotosTab(photosState, active = viewer == null && destination.tab == GalleryTab.PHOTOS,
-                                loadThumbnail = { thumbnails?.load(it) }, onVisibleItems = onVisibleItems,
-                                onRetry = { photosViewModel?.retry() }, density = state.settings!!.gridDensity,
-                                densityEnabled = !state.saving, onDensityChange = viewModel::setGridDensity,
-                                densityWriteFailed = state.problem == OnboardingProblem.WRITE_SETTINGS && !state.sortWriteFailed,
-                                sortWriteFailed = state.problem == OnboardingProblem.WRITE_SETTINGS && state.sortWriteFailed,
-                                canReadMedia = state.access.canReadMedia,
-                                onGrantAccess = {
-                                    if (state.problem == OnboardingProblem.ACCESS_DENIED) viewModel.open(AccessTarget.APP_DETAILS)
-                                    else onGrant(OnboardingStep.MEDIA)
-                                }, indexing = state.index is pl.nightbosman.klisza.core.model.InitialIndexState.Scanning,
-                                accessActionFailed = state.problem == OnboardingProblem.OPEN_SETTINGS,
-                                sparseBadges = state.settings!!.sparseBadges, selected = destination.selected,
-                                onSelection = navigation::select, onGridPlaced = { gridPlaced = true }, viewerAnchor = viewerAnchor,
-                                onOpen = if (viewer != null) null else { item, preview ->
-                                    if (BenchmarkMediaSetup.isolated) markViewerFrame("ViewerOpenInput")
-                                    viewerOpening = ViewerOpening(item.mediaId, preview, viewerAnchor.tile(item.mediaId))
-                                    navigation.openViewer(item.mediaId, state.settings!!.viewerChrome)
-                                }) },
-                            albums = { AlbumsTab { navigation.open(GalleryScreen.SETTINGS) } },
+                            photos = { showGrid(destination.tab == GalleryTab.PHOTOS) },
+                            albums = {
+                                val catalog = albumsViewModel?.state?.collectAsStateWithLifecycle()?.value ?: AlbumsState(loading = false)
+                                AlbumsTab(catalog, settings.albumColumns, settings.albumList, loadThumbnail,
+                                    { albumsViewModel?.retry() }, navigation::openAlbum, navigation::openCollection)
+                            },
                             indexProgress = { if (state.access.canReadMedia) PhotosIndexProgress(state.index) },
                             selection = selectionSummary, onClearSelection = { navigation.select(emptySet()) },
                             sort = photosState.sort, onSort = if (state.saving) null else viewModel::setSort,
-                            selectionActions = {
-                                if (selectionSummary != null && toggleFavorites != null && state.access.canReadMedia) {
-                                    key(destination.selected) {
-                                        SelectionActionBar(selectionSummary, { toggleFavorites(destination.selected) }) {
-                                            val selected = photosState.items.filter { it.mediaId in destination.selected }
-                                            val images = selected.filter { it.mediaType == MediaType.IMAGE && it.mediaStoreId != null }
-                                            openWatermark(WatermarkRequest(
-                                                images.map { WatermarkSource(BenchmarkMediaSetup.thumbnailUri(context, it), it.takenAt) },
-                                                selected.count { it.mediaType == MediaType.VIDEO },
-                                            ))
-                                        }
-                                    }
-                                }
-                            }, notice = notice.takeIf { viewer == null })
+                            selectionActions = selectionActions, notice = notice.takeIf { viewer == null },
+                            onAlbumsDisplay = if (state.saving) null else ({ displayPicker = true }))
                     }
                 }
-                if (viewer != null) Viewer(photosState.items, viewer, viewerOpening, viewerAnchor::tile,
+                if (viewer != null) Viewer(currentGrid.items, viewer, viewerOpening, viewerAnchor::tile,
                     { navigation.back() }, navigation::viewMedia, navigation::toggleViewerChrome,
                     observeMetadata = photosViewModel?.let { it::viewerMetadata },
                     observeDetails = photosViewModel?.let { it::viewerDetails },
