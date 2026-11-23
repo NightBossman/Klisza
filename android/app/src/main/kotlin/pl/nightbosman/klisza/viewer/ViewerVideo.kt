@@ -47,8 +47,10 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.designsystem.KliszaIconSizes
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
@@ -248,17 +250,20 @@ internal fun rememberViewerVideo(uri: Uri, muted: Boolean, loadPosition: suspend
     return key(context, lifecycle, uri) {
         val playback by produceState<ViewerVideoPlayback?>(null) {
             val initialPosition = loadPosition()
-            val player = ViewerVideoPlayback(context, uri, currentMuted, initialPosition) { currentSave(it) }
-            val lifecycleObserver = LifecycleEventObserver { _, event ->
-                if (event == Lifecycle.Event.ON_PAUSE) player.pause()
-            }
-            lifecycle.addObserver(lifecycleObserver)
-            try {
-                value = player
-                awaitCancellation()
-            } finally {
-                lifecycle.removeObserver(lifecycleObserver)
-                player.release()
+            // ExoPlayer and lifecycle observers must stay on the main looper after the suspended position read.
+            withContext(Dispatchers.Main.immediate) {
+                val player = ViewerVideoPlayback(context, uri, currentMuted, initialPosition) { currentSave(it) }
+                val lifecycleObserver = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_PAUSE) player.pause()
+                }
+                lifecycle.addObserver(lifecycleObserver)
+                try {
+                    value = player
+                    awaitCancellation()
+                } finally {
+                    lifecycle.removeObserver(lifecycleObserver)
+                    player.release()
+                }
             }
         }
         SideEffect { playback?.changeMuted(muted) }

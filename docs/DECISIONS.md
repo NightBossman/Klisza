@@ -1768,3 +1768,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 - **Decyzja:** Układ listy, liczba kolumn okładek i sortowanie sekcji to wspólne preferencje. Wnętrze albumu dziedziczy globalną gęstość, a brakujące pola sortowania dziedziczą globalną parę do chwili zapisania wyboru dla albumu. Kolekcje używają globalnej pary; zmiana źródła zrzutów przewija siatkę do początku, a powrót z Przeglądarki zachowuje filtr i miejsce. Źródło bez zapisanej ikony ma ikonę kolekcji, a źródło bez etykiety pokazuje identyfikator pakietu.
 - **Decyzja:** W menu albumu dostępne są Sortuj i oznaczenia folderów z B5. Kosz i Prywatne otwierają stany puste do F2 i E5. Ustawianie okładki i nazwy, ukrywanie, operacje na plikach i archiwizacja dochodzą w przypisanych etapach planu.
 - **Dlaczego:** Wspólne zapytania widoczności zapobiegają rozbieżnościom pomiędzy okładką, licznikiem i siatką. Osobny zapis pozwala zmienić kolejność wybranego albumu, zachowując Wstęgę. Ograniczenie menu do działających akcji stosuje zasadę z LOOP-1.
+
+### D-287 · Wątek odtwarzacza i gotowość zakładki w pomiarze (etap E1)
+
+- **Decyzja:** Odczyt pozycji pozostaje operacją zawieszaną. Utworzenie odtwarzacza, rejestracja cyklu życia i zwolnienie zasobów odbywają się w kontekście głównego wątku. Scenariusz Macrobenchmark odczekuje na ustalenie pagera przed wyborem okładki, poza mierzonym przewijaniem.
+- **Dlaczego:** W serii na POCO odczyt Room wznowił inicjalizację filmu na wątku dyskowym i ExoPlayer odrzucił wywołanie. Osobna próba otworzyła poprawny album po ustaniu animacji, podczas gdy automat znalazł i tapnął przesuwający się kafelek przed końcem przejścia.

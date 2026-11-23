@@ -23,6 +23,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ⏳ · F ⏳ · G ⏳ ·
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
 - E1: Zakładka i wnętrze albumu korzystają z indeksu i wspólnej siatki. Działają układ i sortowanie, kolekcje, filtry źródeł, oznaczenia folderów i Przeglądarka w zakresie otwartej siatki (D-286).
 - Scenariusz przewijania albumu jest w Macrobenchmark. Cztery uzgodnione APK testowe zainstalowano na POCO. Została końcowa weryfikacja lokalna, testy i pomiar na telefonie oraz usunięcie pakietów testowych. GitHub CLI działa poza piaskownicą.
+- Pierwsza seria na POCO zaliczyła nowe testy E1. Starszy test wykrył dostęp do odtwarzacza z wątku Room, a pierwszy pomiar tapnął okładkę w ruchu. Poprawiono oba przebiegi (D-287) i ponownie zainstalowano cztery APK. Przywrócono 60 Hz po pierwszej próbie.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista D (0.6.0): sprawdź na podpisanym APK kolejność i powrót do kafelka, tryb immersyjny, czarne tło, skalę animacji 0, zdjęcie ≥50 MP, GIF/WebP i zdjęcie ruchome. Sprawdź Pasek klatek z pamięcią i haptyką, dźwięk, prędkość, pętlę i pozycję filmu, nagłówek zrzutu, Opcje i Szczegóły, Ulubione, Znak wodny oraz otwieranie z menedżera plików. Powtórz wskazane próby w obu motywach, z czytnikiem i tekstem 200%. Pełna lista D w docs/plans/LOOP-1.md. Na POCO zainstalowano podpisaną Kliszę 0.5.0 z Przeglądarką D1–D6.

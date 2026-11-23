@@ -1,5 +1,6 @@
 package pl.nightbosman.klisza.benchmark
 
+import android.os.SystemClock
 import androidx.benchmark.macro.BaselineProfileMode
 import androidx.benchmark.macro.CompilationMode
 import androidx.benchmark.macro.FrameTimingMetric
@@ -28,7 +29,12 @@ class PhotosScrollBenchmark {
         compilationMode = CompilationMode.Partial(BaselineProfileMode.Require), iterations = 3, setupBlock = {
             prepareGrid()
             requireNotNull(device.findObject(By.res("tab_ALBUMS"))).click()
-            val album = requireNotNull(device.wait(Until.findObject(By.res(Pattern.compile("album_card_.+"))), 30_000))
+            val card = By.res(Pattern.compile("album_card_.+"))
+            assertTrue("Album cards must be available", device.wait(Until.hasObject(card), 30_000))
+            // The pager can report a partly visible card while the tab animation still moves its tap target.
+            SystemClock.sleep(750)
+            device.waitForIdle()
+            val album = requireNotNull(device.findObject(card))
             album.click()
             assertTrue("The benchmark must open a physical album", device.wait(Until.hasObject(By.res("album_detail")), 10_000))
             awaitGrid()
