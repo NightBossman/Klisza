@@ -1778,3 +1778,9 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** E1 dokumentuje wydajność przewijania na urządzeniu referencyjnym jako odstępstwo. Kryterium D-034 dla siatki to mniej niż 1% klatek powyżej 8,3 ms.
 - **Dlaczego:** Trzy próby w albumie demonstracyjnym przy 120 Hz na POCO dały P95 CPU 10,44 ms i 193 z 1737 klatek z samym CPU ponad 8,3 ms (11,11%). Warunki i odsetek klatek po terminie są w docs/TESTY-ZAKLADKI-ALBUMY.md.
+
+### D-289 · Zadania wydania Androida w CI (etap E1)
+
+- **Decyzja:** Zadanie Android release buduje podpisane APK poleceniem `:app:assembleRelease`. Pięć zadań `verifyReleaseResources` bibliotek pracuje równolegle w zadaniu Android lint. Zadanie release zachowuje weryfikację podpisu i publikację APK jako artefaktu.
+- **Dlaczego:** Przekroczenie progu dało 8:12, w tym 7:26 na build i podpis. W grafie całego `assembleRelease` było 291 zadań. Zakres aplikacji ma 271, a pominięte przez niego kontrole zasobów przenieśliśmy do linta. Oddzielne AAR-y bibliotek nie były używane jako artefakty CI.
+- **Sprawdzenie:** Na gałęzi `ci/e1-android-release-20261123` w przebiegu 45234741068 release przeszedł w 7:25, a lint z kontrolami zasobów w 4:15. W ostatnich pięciu przebiegach przed zmianą najdłuższy lint trwał 5:01. Są to czasy wykonania poszczególnych przebiegów, przy różnym stanie cache.

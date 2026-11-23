@@ -42,11 +42,11 @@ jobs:
       matrix:
         include:
           - part: release
-            tasks: assembleRelease
+            tasks: ':app:assembleRelease'
           - part: test
             tasks: test verifyModuleBoundaries assembleDebug
           - part: lint
-            tasks: lintDebug
+            tasks: lintDebug verifyReleaseResources
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
