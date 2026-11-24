@@ -8,7 +8,7 @@ Budujesz **Kliszę** (galerię na Androida, Kotlin + Compose) i **Ciemnię** (je
    - Jeśli pasują do „Przekazania” i build przechodzi, dokończ ten krok i zrób commit.
    - W przeciwnym razie odłóż je przez `git stash push -m "przerwana sesja"` i zacznij krok od nowa.
 1. Przeczytaj `STATUS.md`: wersja, aktywna pętla, bieżący etap, odstępstwa i **sekcję „Przekazanie”**. Jeśli nie jest pusta, kontynuujesz rozpoczęty etap od miejsca, które opisuje.
-2. Przeczytaj ten plik do końca.
+2. Przeczytaj ten plik do końca. W [rejestrze pułapek](docs/PULAPKI.md) przeczytaj „Przed buildem i wysłaniem” oraz wpisy dotyczące bieżącego etapu.
 3. W planie aktywnej pętli (`docs/plans/LOOP-N.md`) przeczytaj opis bieżącego etapu, „Zasady wykonywania planu” i te wiersze tabeli „Wymagania przekrojowe”, które obowiązują w twojej kategorii (np. reguły DESIGN dla każdego ekranu). Reszty planu nie musisz czytać.
 4. Czytaj **wybiórczo**, nie całe dokumenty:
    - `docs/SLOWNIK.md` w całości;
@@ -17,9 +17,9 @@ Budujesz **Kliszę** (galerię na Androida, Kotlin + Compose) i **Ciemnię** (je
    - `git log -15 --oneline`.
 
    Po resztę dokumentów sięgasz tylko wtedy, gdy etap tego wymaga.
-5. Sprawdź czasy ostatnich przebiegów CI: `powershell -NoProfile -File tools/ci-times.ps1` (działa też w `pwsh`). Skrypt podaje czasy zadań z 5 ostatnich przebiegów na `main` i ocenę: `OK`, `INTERVENE` (zadanie dłuższe niż 8 min) albo `OVER LIMIT` (dłuższe niż 10 min). Przy dwóch ostatnich ocenach skracasz CI na końcu pracy według reguły 20.
+5. Sprawdź czasy ostatnich przebiegów CI poleceniem `pwsh -NoProfile -File tools/ci-times.ps1`. Skrypt podaje czasy zadań z 5 ostatnich przebiegów na `main` i ocenę: `OK`, `INTERVENE` (zadanie dłuższe niż 8 min) albo `OVER LIMIT` (dłuższe niż 10 min). Przy dwóch ostatnich ocenach skracasz CI na końcu pracy według reguły 20.
 
-Nie zakładaj, że pamiętasz poprzednią sesję. Każda sesja zaczyna się bez pamięci. Stan projektu jest wyłącznie w `STATUS.md`, w dzienniku decyzji i w historii Gita.
+Każda sesja zaczyna się bez pamięci. Stan projektu odtwarzasz z `STATUS.md`, dziennika decyzji i historii Gita. Pułapki, które mogą wrócić w kolejnych sesjach, zapisujesz w `docs/PULAPKI.md`.
 
 ## Sesja pracy
 
@@ -33,7 +33,8 @@ Nie zakładaj, że pamiętasz poprzednią sesję. Każda sesja zaczyna się bez 
   - po każdym kroku robisz commit, np. `feat(C3): load thumbnails by grid density`, i aktualizujesz sekcję „Przekazanie” w `STATUS.md` (najwyżej 6 linii: co z etapu jest zrobione, co zostało, na co uważać);
   - nigdy nie masz więcej niż jednego kroku pracy bez commita.
 
-  Przerwanie kosztuje wtedy najwyżej jeden krok, a następna sesja startuje z „Przekazania”, bo innej pamięci nie ma.
+  Przerwanie kosztuje wtedy najwyżej jeden krok, a „Przekazanie” wskazuje miejsce wznowienia.
+- **Nową pułapkę zapisuj od razu po potwierdzeniu.** W `docs/PULAPKI.md` podaj objaw, warunki wystąpienia i sprawdzony sposób diagnozy lub rozwiązania. Dołącz wpis do najbliższego commita kroku. Jeśli problem zatrzymuje pracę, zapisz miejsce wznowienia w „Przekazaniu”.
 - **Po ukończeniu całego etapu** sekcja „Przekazanie” jest czyszczona (wpis „brak”).
 
 ## Oszczędność tokenów
@@ -52,6 +53,7 @@ Limit użycia jest najczęstszą przyczyną przerwania pracy. Największym zjada
 |---|---|
 | `docs/SLOWNIK.md` | Pojęcia: nazwy w UI (PL) i w kodzie (EN). Czytany w całości w każdej sesji. |
 | `docs/DECISIONS.md` | Decyzje D-001 do D-110 (właściciela) i dziennik twoich decyzji. Czytasz wskazane numery i cały dziennik. |
+| `docs/PULAPKI.md` | Powtarzalne problemy z narzędziami i kodem oraz sprawdzone sposoby postępowania. |
 | `docs/PROTOCOL.md` | Kontrakt Klisza ↔ Ciemnia, katalog błędów. |
 | `docs/SPEC-KLISZA.md` | Specyfikacja aplikacji Android (`KL-…`). |
 | `docs/SPEC-CIEMNIA.md` | Specyfikacja komponentu Windows (`CI-…`). |
@@ -83,7 +85,7 @@ Gdzie szukać, gdy etap wymaga szerszego kontekstu:
    - `STATUS.md` zaktualizowany, z wyczyszczoną sekcją „Przekazanie”;
    - `README.md` sprawdzony przy zamknięciu każdej części lub etapu. Jeśli zmienił się opis dostępnych funkcji, instalacji lub wersji, zaktualizuj go w tym samym commicie. Sprawdzaj też linki do pobrania przy każdym wydaniu;
    - linia `Wynik (data): …` pod etapem w planie pętli;
-   - `git push`, jeśli zdalne repo jest dostępne.
+   - `git push` po zaliczeniu lokalnych kontroli z tego punktu, jeśli zdalne repo jest dostępne.
 
    Brak dostępu do zdalnego repo nie blokuje pracy, tylko trafia do „Zadań właściciela”.
 4. **Commity** w konwencji Conventional Commits, po angielsku, z etapem w zakresie: `feat(C3): pinch zoom 4/8/12 columns`, `fix(T3): resume upload after E-N5`, `docs(B5): record folder class heuristic`.
@@ -137,9 +139,10 @@ Gdzie szukać, gdy etap wymaga szerszego kontekstu:
 - Z katalogu głównego uruchamiaj lokalne kompilacje i testy przez `pwsh -NoProfile -File tools/run-local.ps1 gradle …` lub `pwsh -NoProfile -File tools/run-local.ps1 cargo …`. Commity uruchamiaj przez ten sam skrypt w trybie `git commit …`, bo hook uruchamia Cargo. Skrypt obniża priorytet procesów, ogranicza równoległość i uruchamia Gradle i Kotlin w jednorazowym procesie.
 - Prowadź tylko jedną kompilację, serię testów lub pomiar naraz. Śledź ją do zakończenia i po przerwaniu sprawdź, czy uruchomione przez ciebie procesy się zamknęły. Pomiary wymagające pełnych zasobów komputera uzgodnij z właścicielem.
 - Telefon referencyjny (POCO X3 Pro, Android 13, MIUI 14) jest podłączony przez USB. Instalujesz, testujesz i uruchamiasz benchmarki sam, przez `adb`.
+- Przed umówieniem instalacji APK na POCO po zmianach Androida zalicz build potrzebnych APK i `:app:lintDebug`. Po instalacji zacznij od testów zakresu, a pełną regresję uruchom na końcu na sprawdzonych APK.
 - Każda instalacja APK na MIUI wymaga ręcznego potwierdzenia właściciela w krótkim czasie. Najpierw przygotuj build i uzgodnij moment oraz liczbę monitów; dopiero po odpowiedzi uruchom instalację. Nie ponawiaj jej automatycznie po odrzuceniu lub upływie czasu. Testy uruchamiaj na istniejących pakietach, gdy build się nie zmienił. Sprawdź także ukryte reinstalacje narzędzi (Gradle, reset kompilacji Macrobenchmark na Androidzie 13). Kod INSTALL_FAILED_USER_RESTRICTED sam nie dowodzi błędnej konfiguracji MIUI (D-258).
 - Jeśli MIUI blokuje instalację albo symulowanie dotyku, właściciel musi włączyć „Instaluj przez USB” i „Debugowanie USB (ustawienia zabezpieczeń)” (D-022). Wpisz to do „Zadań właściciela” i kontynuuj pracę, której te opcje nie dotyczą.
-- `gh` (GitHub CLI) służy do wypychania, sekretów i wydań. Brak uwierzytelnienia oznacza wpis do „Zadań właściciela”.
+- `gh` (GitHub CLI) służy do wypychania, sekretów i wydań. Gdy dostęp zawodzi, sprawdź profil wykonania według `docs/PULAPKI.md`. Potwierdzony brak uwierzytelnienia oznacza wpis do „Zadań właściciela”.
 - Keystore leży w `%USERPROFILE%\.klisza\`, poza repozytorium (D-002). Nigdy go nie przenosisz ani nie generujesz ponownie po A2. Utrata klucza uniemożliwia aktualizację aplikacji.
 
 Polecenia, które mają działać od kategorii A:

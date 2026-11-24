@@ -1,0 +1,33 @@
+# Pułapki Kliszy i Ciemni
+
+Przy nowym wpisie podaj objaw, przyczynę albo warunki wystąpienia i sprawdzony sposób postępowania. Gdy sposób się zmienia, popraw istniejący wpis.
+
+## Przed buildem i wysłaniem
+
+### GitHub może działać w profilu właściciela mimo błędu w piaskownicy
+
+W E2 `gh` w piaskownicy zgłaszał nieważny token lub HTTP 404 dla prywatnego repozytorium. Git zgłaszał błąd Schannel `SEC_E_NO_CREDENTIALS`. Już przy pierwszym takim błędzie użyj zatwierdzonego wykonania w profilu właściciela i sprawdź dostęp poleceniem `pwsh -NoProfile -File tools/ci-times.ps1`. Na tym komputerze Windows PowerShell 5.1 może zablokować skrypt zasadą wykonywania. W E2 zadziałał `pwsh`.
+
+Jeśli trzeba sprawdzić możliwość wysłania zmian, w tym samym profilu zadziałał `git -c credential.interactive=false -c http.sslBackend=openssl push --dry-run origin main`. Przy komunikacie o braku zapisu `.git/index.lock` użyj zatwierdzonego wykonania poleceń zapisujących indeks i commit. Commit nadal przechodzi przez `tools/run-local.ps1 git commit` i hook repo-guard.
+
+### Podpis release zależy od profilu uruchomienia Gradle
+
+W E2 build zatrzymał się dopiero na `:app:packageRelease` z błędem `SigningConfig "release" is missing required property "storeFile"`. Gradle czyta `.klisza/keystore.properties` pod swoim `user.home`. Sprawdzenie ścieżki pod `$env:USERPROFILE` w PowerShell nie potwierdza dostępu JVM do tej konfiguracji.
+
+Przed pierwszym buildem podpisanego release uruchom `pwsh -NoProfile -File tools/run-local.ps1 gradle -q --console=plain :app:signingReport` w tym samym profilu, w którym będzie build. Przechwyć wynik i sprawdź, czy blok `Variant: release` zawiera wiersz `SHA-256:` bez wiersza `Error:`. Zapisz tylko wynik sprawdzenia. Jeśli konfiguracja jest niedostępna w piaskownicy, sprawdź i buduj w zatwierdzonym profilu właściciela. Gotowy APK nadal sprawdzasz przez `apksigner`.
+
+### Build debug przepuszcza błędy linta Compose
+
+W D6 i E2 odczyt tekstu komunikatu przez `LocalContext.current` i `Context.getString()` przeszedł kompilację, a lint zgłosił `LocalContextGetResourceValueCall`. Do odczytu w kompozycji użyj `polishStringResource`. Dla komunikatu formatowanego dopiero po operacji przechwyć `LocalResources.current` w kompozycji i użyj jego `getString()` w obsłudze wyniku.
+
+Zalicz `:app:lintDebug` na aktualnym kodzie przed umówieniem monitów MIUI. Przed pushem sprawdź lokalnie kod, który rzeczywiście wyślesz. Wynik Gradle po edycji źródła w trakcie zadania może dotyczyć poprzedniej wersji kodu.
+
+## Android
+
+### Pusta okładka z `LEFT JOIN` w Room
+
+Dla `@Embedded` o typie nullable Room uznaje obiekt za pusty, gdy wszystkie kolumny jego projekcji są `NULL`. W E2 kolumny obliczane przez `EXISTS` zwracały `0` także przy braku okładki. Owiń takie wyrażenia warunkiem `CASE WHEN m.mediaId IS NOT NULL THEN … END` i sprawdź testem album bez okładki. Wzorzec jest w `MediaDao.observeAlbumTargets`.
+
+### Testy na MIUI mogą korzystać z już zainstalowanych APK
+
+Po pierwszej uzgodnionej instalacji uruchamiaj kolejne serie poleceniem `tools/test-android-device.ps1` bez przełącznika `-InstallApks`. Skrypt porównuje APK z telefonem i uruchamia instrumentację. Jeśli pakiety się różnią, przygotuj oba APK i uzgodnij nowe monity zgodnie z D-258.
