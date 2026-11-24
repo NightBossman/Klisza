@@ -433,6 +433,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
     1. arkusz: nagłówek ze stosem miniatur, ostatnio używane, sekcje i ograniczenia, Ulubione jako znacznik.
     2. przenoszenie i kopiowanie (w obrębie wolumenu i między wolumenami), konflikty nazw, okienko z duplikatami i miejscem.
     3. cofanie i „Przejdź”, ustawienie domyślnej akcji, „Nowy album”.
+  Wynik (2026-11-24): W części 1/3 Dodaj do albumu pokazuje stos miniatur, ostatnie cele, sekcje folderów i wyszukiwanie przy ponad 20 albumach. Ulubione zapisują znacznik z opcją Cofnij (D-290–291). Przed korektą odczytu tekstu komunikatu przeszły 32 testy zakresu i pełne 212 na POCO, a po niej 106 JVM, buildy debug i podpisany release, lint, granice modułów, repo-guard, Lucide oraz CI 6/6 z najdłuższym zadaniem 7:23.
 - **E3 · Menu albumu i nazwy** (KL-ORG-3 do KL-ORG-6, D-053, D-054, D-056). Pytanie o zmianę nazwy folderu na PC dochodzi w T6.
 - **E4 · Ukrywanie** (KL-UKRYJ-1 do KL-UKRYJ-4, D-057 do D-059).
   - Gotowe, gdy test na folderze z `demo-media` wykrywa pamięć podręczną gry, a test na folderze aparatu nie zgłasza fałszywego alarmu.
