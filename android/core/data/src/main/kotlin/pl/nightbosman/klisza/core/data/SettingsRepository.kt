@@ -12,9 +12,19 @@ private val Context.settingsDataStore by preferencesDataStore(name = "settings")
 
 class SettingsRepository(private val store: DataStore<Preferences>) {
     val settings = store.data.map(::decode).distinctUntilChanged()
+    val recentAlbumTargets = store.data.map { it.read(Keys.recentTargets).orEmpty().lineSequence()
+        .filter(String::isNotEmpty).distinct().take(8).toList() }.distinctUntilChanged()
 
     suspend fun update(transform: (AppSettings) -> AppSettings) {
         store.edit { preferences -> encode(transform(decode(preferences)), preferences) }
+    }
+
+    suspend fun rememberAlbumTarget(targetId: String) {
+        require(targetId.isNotBlank() && '\n' !in targetId && '\r' !in targetId)
+        store.edit { preferences ->
+            val previous = preferences.read(Keys.recentTargets).orEmpty().lineSequence().filter(String::isNotEmpty)
+            preferences[Keys.recentTargets] = (sequenceOf(targetId) + previous).distinct().take(8).joinToString("\n")
+        }
     }
 
     companion object {
@@ -40,6 +50,7 @@ private object Keys {
     val smallImageThreshold = intPreferencesKey("small_image_threshold_px")
     val trashRetention = intPreferencesKey("trash_retention_days")
     val addAction = stringPreferencesKey("add_to_album_action")
+    val recentTargets = stringPreferencesKey("recent_album_targets")
     val warning = stringPreferencesKey("delete_warning_level")
     val cleanerLarge = longPreferencesKey("cleaner_large_bytes")
     val cleanerUnopened = intPreferencesKey("cleaner_unopened_days")

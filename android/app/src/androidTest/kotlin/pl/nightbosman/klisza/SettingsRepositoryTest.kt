@@ -87,6 +87,20 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun recentAlbumTargetsPersistInUseOrderAndKeepEightUniqueEntries() = runBlocking {
+        val repository = SettingsRepository(store())
+        assertTrue(repository.recentAlbumTargets.first().isEmpty())
+        repeat(10) { repository.rememberAlbumTarget("target-$it") }
+        repository.rememberAlbumTarget("target-5")
+        repository.update { it.copy(showHidden = true) }
+        job.cancelAndJoin()
+        job = SupervisorJob()
+        val reopened = SettingsRepository(store())
+        assertEquals(listOf(5, 9, 8, 7, 6, 4, 3, 2).map { "target-$it" }, reopened.recentAlbumTargets.first())
+        assertTrue(reopened.settings.first().showHidden)
+    }
+
+    @Test
     fun invalidValuesFallBackIndividuallyWhileFileCorruptionIsReported() = runBlocking {
         val dataStore = store()
         dataStore.edit {

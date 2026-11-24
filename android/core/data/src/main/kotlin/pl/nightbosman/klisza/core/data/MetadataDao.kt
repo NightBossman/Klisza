@@ -28,6 +28,21 @@ abstract class MetadataDao {
     @Query("DELETE FROM favorites WHERE mediaId IN (:mediaIds)")
     protected abstract suspend fun removeFavorites(mediaIds: List<String>)
 
+    @Query("DELETE FROM favorites WHERE addedAtMs = :addedAtMs AND mediaId IN (:mediaIds)")
+    protected abstract suspend fun removeAddedFavorites(mediaIds: List<String>, addedAtMs: Long)
+
+    @Transaction open suspend fun addFavorites(mediaIds: Set<String>, addedAtMs: Long): List<String>? {
+        val states = mediaIds.chunked(900).flatMap { favoriteStates(it) }
+        if (states.isEmpty()) return null
+        val added = states.filterNot { it.isFavorite }.map { it.mediaId }
+        insertFavorites(added.map { FavoriteEntity(it, addedAtMs) })
+        return added
+    }
+
+    @Transaction open suspend fun undoAddedFavorites(mediaIds: List<String>, addedAtMs: Long) {
+        mediaIds.chunked(900).forEach { removeAddedFavorites(it, addedAtMs) }
+    }
+
     @Transaction open suspend fun toggleFavorites(mediaIds: Set<String>, addedAtMs: Long): Boolean? {
         val states = mediaIds.chunked(900).flatMap { favoriteStates(it) }
         if (states.isEmpty()) return null

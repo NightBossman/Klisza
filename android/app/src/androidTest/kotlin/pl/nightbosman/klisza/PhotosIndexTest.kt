@@ -57,6 +57,43 @@ class PhotosIndexTest {
         assertFalse(db.media().observePhotos().first().any { it.isFavorite })
     }
 
+    @Test fun addingFavoritesIsIdempotentAndUndoPreservesOtherFavoriteWrites() = runBlocking {
+        db.media().putItems(listOf(item("a"), item("b"), item("c"), item("d").copy(isMissing = true)))
+        val metadata = db.metadata()
+        metadata.putFavorite(FavoriteEntity("a", 10))
+        val ids = setOf("a", "b", "c", "d")
+        val added = checkNotNull(metadata.addFavorites(ids, 20))
+        assertEquals(setOf("b", "c"), added.toSet())
+        assertEquals(emptyList<String>(), metadata.addFavorites(ids, 30))
+        metadata.toggleFavorites(setOf("c"), 40)
+        metadata.toggleFavorites(setOf("c"), 50)
+        metadata.undoAddedFavorites(added, 20)
+        assertEquals(FavoriteEntity("a", 10), metadata.favorite("a"))
+        assertNull(metadata.favorite("b"))
+        assertEquals(FavoriteEntity("c", 50), metadata.favorite("c"))
+        assertNull(metadata.favorite("d"))
+    }
+
+    @Test fun albumTargetsHonorHiddenFoldersAndKeepEmptyAlbumsWithoutLeakingCovers() = runBlocking {
+        val dao = db.media()
+        val volume = "external_primary"
+        dao.putAlbum(AlbumEntity("own", volume, "Pictures/Demo/", "Demo", FolderClass.OWN, coverMediaId = "a"))
+        dao.putAlbum(AlbumEntity("hidden", volume, "Pictures/Hidden/", "Hidden", hideScope = HideScope.APP))
+        dao.putAlbum(AlbumEntity("rule", volume, "Pictures/Rule/", "Rule"))
+        dao.putAlbum(AlbumEntity("missing", volume, "Pictures/Missing/", "Missing", missingSinceMs = 1))
+        dao.putItems(listOf(item("a", 10, "own"), item("b", 20, "own"), item("c", 30, "hidden").copy(isPrivate = true),
+            item("d", 30, "rule").copy(sourceApp = "demo.hidden")))
+        db.metadata().putHideRule(HideRuleEntity("folder", HideRuleType.BY_FOLDER, albumId = "rule"))
+        db.metadata().putHideRule(HideRuleEntity("source", HideRuleType.BY_APP, sourceApp = "demo.hidden"))
+        assertEquals("a", dao.observeAlbumTargets(false).first().single().cover?.mediaId)
+        val all = dao.observeAlbumTargets(true).first().associateBy { it.albumId }
+        assertEquals(setOf("own", "hidden", "rule"), all.keys)
+        assertNull(all.getValue("hidden").cover)
+        assertNull(all.getValue("rule").cover)
+        db.metadata().putTrash(TrashEntity("a", "own", "Pictures/Demo/a.png", "a.png", ".Klisza/Kosz/a.png", 1, null))
+        assertEquals("b", dao.observeAlbumTargets(false).first().single().cover?.mediaId)
+    }
+
     private fun item(id: String, date: Long? = 10, album: String? = null) = MediaItemEntity(id,
         "external_primary", id.first().code.toLong(), "Pictures/Demo/$id.png", "$id.png", MediaType.IMAGE,
         "image/png", album, 10, modifiedAtMs = 20, takenAt = date)
