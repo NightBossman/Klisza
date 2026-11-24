@@ -83,7 +83,8 @@ class SettingsScreenTest {
                         Surface {
                             SettingsScreen(settings, state.saving, failed, {}, model::setThemeMode, model::setDynamicColors,
                                 {}, {}, dynamicColorsAvailable = dynamicAvailable, onGridDensity = model::setGridDensity,
-                                onSort = model::setSort, onViewerChrome = model::setViewerChrome)
+                                onSort = model::setSort, onViewerChrome = model::setViewerChrome,
+                                onAddToAlbumAction = model::setAddToAlbumAction)
                         }
                     }
                 }
@@ -101,6 +102,20 @@ class SettingsScreenTest {
         assertEquals(ViewerChrome.HIDDEN, runBlocking { repository.settings.first().viewerChrome })
         compose.onNodeWithText(text(R.string.settings_viewer_chrome)).performScrollTo().performClick()
         hidden.assertIsSelected()
+    }
+
+    @Test fun albumActionPersistsAtDoubleTextSize() {
+        setup(); render(scale = 2f)
+        val setting = compose.onNodeWithTag("settings_add_album_action")
+        setting.performScrollTo().performClick()
+        fun action(resource: Int) = compose.onNode(hasText(text(resource)) and
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
+        action(R.string.settings_add_album_ask).assertIsSelected()
+        action(R.string.settings_add_album_copy).performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+        compose.waitUntil(5_000) { model.state.value.settings?.addToAlbumAction == AddToAlbumAction.COPY && !model.state.value.saving }
+        assertEquals(AddToAlbumAction.COPY, runBlocking { repository.settings.first().addToAlbumAction })
+        setting.performScrollTo().performClick()
+        action(R.string.settings_add_album_copy).assertIsSelected()
     }
 
     private fun choose(id: Int) {

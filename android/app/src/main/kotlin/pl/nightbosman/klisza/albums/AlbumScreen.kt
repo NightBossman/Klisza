@@ -53,7 +53,7 @@ internal fun AlbumScreen(album: AlbumEntity?, collection: Collection?, selection
         } else SelectionTopBar(selection, onClearSelection)
         Box(Modifier.weight(1f)) {
             grid()
-            if (notice != null) SnackbarHost(notice, Modifier.align(Alignment.BottomCenter))
+            if (notice != null) AlbumSnackbarHost(notice, Modifier.align(Alignment.BottomCenter))
         }
         if (selection != null) selectionActions()
     }

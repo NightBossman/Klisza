@@ -47,6 +47,21 @@
     <string name="add_album_favorites_added">Dodano %1$s do ulubionych</string>
     <string name="add_album_already_favorite">Wybrane elementy są już w ulubionych</string>
     <string name="add_album_undo">Cofnij</string>
+    <string name="settings_files">Pliki</string>
+    <string name="settings_add_album_action">Dodaj do albumu: domyślna akcja</string>
+    <string name="settings_add_album_ask">Pytaj</string>
+    <string name="settings_add_album_move">Zawsze przenoś</string>
+    <string name="settings_add_album_copy">Zawsze kopiuj</string>
+    <string name="add_album_open">Przejdź</string>
+    <string name="add_album_preparing">Sprawdzanie albumu…</string>
+    <string name="add_album_undoing">Cofanie operacji…</string>
+    <string name="add_album_undone">Cofnięto operację.</string>
+    <plurals name="add_album_undo_failed">
+        <item quantity="one">Nie można cofnąć operacji dla %1$s elementu. Sprawdź albumy.</item>
+        <item quantity="few">Nie można cofnąć operacji dla %1$s elementów. Sprawdź albumy.</item>
+        <item quantity="many">Nie można cofnąć operacji dla %1$s elementów. Sprawdź albumy.</item>
+        <item quantity="other">Nie można cofnąć operacji dla %1$s elementów. Sprawdź albumy.</item>
+    </plurals>
     <string name="add_album_move">Przenieś</string>
     <string name="add_album_copy">Kopiuj</string>
     <string name="add_album_cancel">Anuluj</string>

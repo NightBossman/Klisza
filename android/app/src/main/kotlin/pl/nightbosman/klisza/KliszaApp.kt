@@ -147,7 +147,8 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                     { navigation.back() }, viewModel::setThemeMode, viewModel::setDynamicColors,
                     { foldersViewModel?.clearSelection(); navigation.open(GalleryScreen.CLAIM_FOLDERS) }, viewModel::review,
                     onGridDensity = viewModel::setGridDensity, onSparseBadges = viewModel::setSparseBadges,
-                    onSort = viewModel::setSort, onViewerChrome = viewModel::setViewerChrome, onAlbumsDisplay = viewModel::setAlbumsDisplay)
+                    onSort = viewModel::setSort, onViewerChrome = viewModel::setViewerChrome,
+                    onAlbumsDisplay = viewModel::setAlbumsDisplay, onAddToAlbumAction = viewModel::setAddToAlbumAction)
             }
             destination.screen == GalleryScreen.CIEMNIA -> {
                 BackHandler { navigation.back() }
@@ -165,7 +166,7 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                 val settingsFailed = stringResource(R.string.onboarding_write_failed)
                 val loadThumbnail: suspend (ThumbnailRequest) -> Bitmap? = { thumbnails?.load(it) }
                 val openAddToAlbum = rememberAddToAlbum(photosViewModel.takeIf { state.access.canReadMedia },
-                    albumsViewModel, albumTransfers, notice, loadThumbnail)
+                    albumsViewModel, albumTransfers, notice, settings.addToAlbumAction, navigation::openAlbum, loadThumbnail)
                 val selectionActions: @Composable () -> Unit = {
                     if (selectionSummary != null && toggleFavorites != null && state.access.canReadMedia) {
                         key(destination.selected) {

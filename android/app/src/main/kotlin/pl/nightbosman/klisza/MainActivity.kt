@@ -22,6 +22,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -37,6 +38,7 @@ import pl.nightbosman.klisza.core.model.ViewerChrome
 import pl.nightbosman.klisza.onboarding.*
 import pl.nightbosman.klisza.albums.ClaimFoldersViewModel
 import pl.nightbosman.klisza.albums.AlbumsViewModel
+import pl.nightbosman.klisza.navigation.NavigationViewModel
 import pl.nightbosman.klisza.photos.PhotosViewModel
 import pl.nightbosman.klisza.viewer.ExternalViewer
 
@@ -128,15 +130,19 @@ class MainActivity : ComponentActivity() {
             val mediaView = externalView
             val screens = rememberSaveableStateHolder()
             KliszaTheme(settings.themeMode, settings.dynamicColors) {
+                val navigation: NavigationViewModel = viewModel { NavigationViewModel(createSavedStateHandle()) }
                 if (mediaView != null) key(externalSequence) {
                     ExternalViewer(mediaView.data, mediaView.type, state, dependencies.mediaIndex.media(), photos, albums,
                         dependencies.thumbnails, dependencies.albumTransfers,
-                        setVideoMuted = onboarding::setVideoMuted, onClose = ::closeExternalView) { chrome ->
+                        setVideoMuted = onboarding::setVideoMuted, onClose = ::closeExternalView, onOpenAlbum = { id ->
+                            navigation.openAlbum(id)
+                            externalView = null
+                        }) { chrome ->
                         LaunchedEffect(chrome) { applyViewerSystemBars(darkTheme = true, chrome = chrome) }
                     }
                 } else screens.SaveableStateProvider("galleryEntry") {
                     KliszaApp(onboarding, ::grantAccess, claimFolders, dependencies.enrichmentQueue::setVisible,
-                        photosViewModel = photos, thumbnails = dependencies.thumbnails, albumsViewModel = albums,
+                        navigation = navigation, photosViewModel = photos, thumbnails = dependencies.thumbnails, albumsViewModel = albums,
                         albumTransfers = dependencies.albumTransfers) { chrome ->
                         LaunchedEffect(darkTheme, chrome) { applyViewerSystemBars(darkTheme, chrome) }
                     }

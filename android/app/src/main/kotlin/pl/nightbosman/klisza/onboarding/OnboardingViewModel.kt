@@ -142,6 +142,7 @@ class OnboardingViewModel(
     fun setDynamicColors(enabled: Boolean) = writeSettings({ it.copy(dynamicColors = enabled) })
 
     fun setGridDensity(density: GridDensity) = writeSettings({ it.copy(gridDensity = density) })
+    fun setAddToAlbumAction(action: AddToAlbumAction) = writeSettings({ it.copy(addToAlbumAction = action) })
     fun setAlbumsDisplay(columns: Int, list: Boolean, sort: AlbumSort) =
         writeSettings({ it.copy(albumColumns = columns, albumList = list, albumSort = sort) })
     fun setSparseBadges(enabled: Boolean) = writeSettings({ it.copy(sparseBadges = enabled) })

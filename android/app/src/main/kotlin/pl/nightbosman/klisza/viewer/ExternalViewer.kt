@@ -45,7 +45,7 @@ private data class ExternalViewerContent(val media: ExternalMedia?, val album: L
 @Composable
 internal fun ExternalViewer(uri: Uri?, mime: String?, state: OnboardingUiState, dao: MediaDao,
     photos: PhotosViewModel, albums: AlbumsViewModel, thumbnails: ThumbnailLoader, transfers: AlbumTransfers,
-    setVideoMuted: (Boolean) -> Unit, onClose: () -> Unit,
+    setVideoMuted: (Boolean) -> Unit, onClose: () -> Unit, onOpenAlbum: (String) -> Unit,
     systemBars: @Composable (ViewerChrome?) -> Unit) {
     val context = LocalContext.current
     val unnamed = stringResource(R.string.viewer_external_element)
@@ -72,6 +72,10 @@ internal fun ExternalViewer(uri: Uri?, mime: String?, state: OnboardingUiState, 
     ReportDrawnWhen { content != null }
     Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
         color = KliszaSpecialColors.viewerBackground, contentColor = KliszaSpecialColors.viewerContent) {
+        val notice = remember { SnackbarHostState() }
+        val addToAlbum = rememberAddToAlbum(photos, albums, transfers, notice, settings.addToAlbumAction, onOpenAlbum) {
+            thumbnails.load(it)
+        }
         if (pages == null) {
             BackHandler(onBack = onClose)
             Column(Modifier.fillMaxSize().systemBarsPadding().padding(KliszaSpacing.screen),
@@ -87,10 +91,8 @@ internal fun ExternalViewer(uri: Uri?, mime: String?, state: OnboardingUiState, 
                 }
             }
         } else key(pages.startId) {
-            val notice = remember { SnackbarHostState() }
             val openWatermark = rememberWatermarkFlow(notice)
             val favorite = rememberToggleFavorites(photos.takeIf { pages.indexed }, notice)
-            val addToAlbum = rememberAddToAlbum(photos.takeIf { pages.indexed }, albums, transfers, notice) { thumbnails.load(it) }
             val current = currentPage?.takeIf { id -> pages.items.any { it.mediaId == id } } ?: pages.startId
             Viewer(pages.items, ViewerState(current, chrome), opening = null, tile = { null },
                 onClose = onClose, onPage = { currentPage = it },
@@ -101,7 +103,7 @@ internal fun ExternalViewer(uri: Uri?, mime: String?, state: OnboardingUiState, 
                 loadVideoPosition = photos::videoPosition.takeIf { pages.indexed },
                 saveVideoPosition = photos::saveVideoPosition.takeIf { pages.indexed },
                 onToggleFavorite = favorite?.let { toggle -> { toggle(setOf(it)) } }, notice = notice,
-                onAddToAlbum = addToAlbum?.let { open -> { open(listOf(it), null) } },
+                onAddToAlbum = addToAlbum?.takeIf { pages.indexed }?.let { open -> { open(listOf(it), null) } },
                 originalUri = pages.startId to requireNotNull(content?.media).uri,
                 onWatermark = { item, uri -> openWatermark(WatermarkRequest(listOf(WatermarkSource(uri, item.takenAt)))) })
         }

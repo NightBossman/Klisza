@@ -11,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import pl.nightbosman.klisza.albums.AlbumsDisplayDialog
@@ -25,12 +26,14 @@ fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed: Boolean,
     onClaimFolders: () -> Unit, onReviewAccess: () -> Unit, dynamicColorsAvailable: Boolean = wallpaperColorsAvailable(),
     onGridDensity: (GridDensity) -> Unit = {}, onSparseBadges: (Boolean) -> Unit = {},
     onSort: (MediaSort) -> Unit = {}, onViewerChrome: (ViewerChrome) -> Unit = {},
-    onAlbumsDisplay: (Int, Boolean, AlbumSort) -> Unit = { _, _, _ -> }) {
+    onAlbumsDisplay: (Int, Boolean, AlbumSort) -> Unit = { _, _, _ -> },
+    onAddToAlbumAction: (AddToAlbumAction) -> Unit = {}) {
     var themePicker by rememberSaveable { mutableStateOf(false) }
     var densityPicker by rememberSaveable { mutableStateOf(false) }
     var viewerPicker by rememberSaveable { mutableStateOf(false) }
     var sortPicker by rememberSaveable { mutableStateOf(false) }
     var albumsPicker by rememberSaveable { mutableStateOf(false) }
+    var addToAlbumPicker by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(KliszaSpacing.screen),
         verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
         KliszaTextButton(onBack) { Text(stringResource(R.string.onboarding_back)) }
@@ -93,6 +96,14 @@ fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed: Boolean,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         Text(stringResource(R.string.settings_visibility), style = MaterialTheme.typography.titleSmall)
         KliszaTextButton(onClaimFolders) { Text(stringResource(R.string.claim_folders_title)) }
+        Text(stringResource(R.string.settings_files), style = MaterialTheme.typography.titleSmall)
+        KliszaTextButton({ addToAlbumPicker = true }, Modifier.testTag("settings_add_album_action"), enabled = !saving) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
+                Text(stringResource(R.string.settings_add_album_action), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(addToAlbumActionLabel(settings.addToAlbumAction)),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         Text(stringResource(R.string.settings_system), style = MaterialTheme.typography.titleSmall)
         KliszaTextButton(onReviewAccess) { Text(stringResource(R.string.settings_check_access)) }
     }
@@ -101,6 +112,10 @@ fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed: Boolean,
     if (albumsPicker) AlbumsDisplayDialog(settings, { albumsPicker = false }) { columns, list, sort ->
         albumsPicker = false
         onAlbumsDisplay(columns, list, sort)
+    }
+    if (addToAlbumPicker) AddToAlbumActionDialog(settings.addToAlbumAction, saving, { addToAlbumPicker = false }) {
+        onAddToAlbumAction(it)
+        addToAlbumPicker = false
     }
     if (viewerPicker) AlertDialog(onDismissRequest = { viewerPicker = false }, shape = KliszaShapes.dialog,
         title = { Text(stringResource(R.string.settings_viewer_chrome)) }, text = {
@@ -154,6 +169,34 @@ fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed: Boolean,
         }, confirmButton = {
             KliszaTextButton({ densityPicker = false }) { Text(stringResource(R.string.claim_folders_cancel)) }
         })
+}
+
+@Composable
+private fun AddToAlbumActionDialog(current: AddToAlbumAction, saving: Boolean, onDismiss: () -> Unit,
+    onAction: (AddToAlbumAction) -> Unit) {
+    AlertDialog(onDismissRequest = onDismiss, shape = KliszaShapes.dialog,
+        title = { Text(stringResource(R.string.settings_add_album_action), style = MaterialTheme.typography.titleLarge) },
+        text = {
+            Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
+                for (action in AddToAlbumAction.entries) {
+                    val selected = action == current
+                    Row(Modifier.fillMaxWidth().heightIn(min = KliszaSpacing.touchTarget)
+                        .selectable(selected, enabled = !saving, role = Role.RadioButton, onClick = { onAction(action) }),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected, onClick = null, enabled = !saving)
+                        Spacer(Modifier.width(KliszaSpacing.screen))
+                        Text(stringResource(addToAlbumActionLabel(action)), style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        },
+        confirmButton = { KliszaTextButton(onDismiss) { Text(stringResource(R.string.add_album_cancel)) } })
+}
+
+private fun addToAlbumActionLabel(action: AddToAlbumAction): Int = when (action) {
+    AddToAlbumAction.ASK -> R.string.settings_add_album_ask
+    AddToAlbumAction.MOVE -> R.string.settings_add_album_move
+    AddToAlbumAction.COPY -> R.string.settings_add_album_copy
 }
 
 private fun viewerChromeLabel(chrome: ViewerChrome): Int = when (chrome) {

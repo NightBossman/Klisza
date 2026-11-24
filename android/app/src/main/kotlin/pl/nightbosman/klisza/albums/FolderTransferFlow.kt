@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -23,6 +24,7 @@ import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.files.AlbumTransferPreview
 import pl.nightbosman.klisza.core.files.AlbumTransfers
+import pl.nightbosman.klisza.core.model.AddToAlbumAction
 import pl.nightbosman.klisza.core.model.PolishFormats
 
 private data class FolderTransfer(val ids: Set<String>, val albumId: String, val name: String)
@@ -31,7 +33,8 @@ private data class MovePermission(val folder: FolderTransfer, val preview: Album
 
 @Composable
 internal fun rememberFolderTransfer(transfers: AlbumTransfers?, albums: AlbumsViewModel,
-    notice: SnackbarHostState): ((Set<String>, String, String) -> Unit)? {
+    notice: SnackbarHostState, defaultAction: AddToAlbumAction, onOpenAlbum: (String) -> Unit):
+    ((Set<String>, String, String) -> Unit)? {
     if (transfers == null) return null
     var selection by remember { mutableStateOf<FolderTransfer?>(null) }
     var running by remember { mutableStateOf<Int?>(null) }
@@ -40,6 +43,8 @@ internal fun rememberFolderTransfer(transfers: AlbumTransfers?, albums: AlbumsVi
     val resources = LocalResources.current
     val haptics = rememberKliszaHaptics()
     val denied = stringResource(R.string.add_album_write_denied)
+    val unavailable = stringResource(R.string.add_album_target_unavailable)
+    val undoLabel = stringResource(R.string.add_album_undo)
 
     fun start(folder: FolderTransfer, preview: AlbumTransferPreview, move: Boolean) {
         running = if (move) R.string.add_album_moving else R.string.add_album_copying
@@ -58,7 +63,46 @@ internal fun rememberFolderTransfer(transfers: AlbumTransfers?, albums: AlbumsVi
                     result.failed, count.format(result.failed)))
             }.joinToString(" ")
             haptics.play(if (result.completed > 0) KliszaHaptic.CONFIRM else KliszaHaptic.REJECT)
-            if (message.isNotEmpty()) notice.showSnackbar(PolishFormats.text(message))
+            val undo = result.undo
+            if (undo == null) {
+                if (message.isNotEmpty()) notice.showSnackbar(PolishFormats.text(message))
+            } else {
+                val visuals = AlbumTransferNotice(PolishFormats.text(message), undoLabel) { onOpenAlbum(folder.albumId) }
+                notice.currentSnackbarData?.dismiss()
+                if (notice.showAlbumTransferNotice(visuals) == SnackbarResult.ActionPerformed) {
+                    running = R.string.add_album_undoing
+                    val restored = try { transfers.undo(undo) } finally { running = null }
+                    haptics.play(if (restored.failed == 0) KliszaHaptic.CONFIRM else KliszaHaptic.REJECT)
+                    val feedback = if (restored.failed == 0) resources.getString(R.string.add_album_undone)
+                    else resources.getQuantityString(R.plurals.add_album_undo_failed, restored.failed,
+                        count.format(restored.failed))
+                    notice.showSnackbar(PolishFormats.text(feedback))
+                }
+            }
+        }
+    }
+
+    fun transfer(folder: FolderTransfer, preview: AlbumTransferPreview, move: Boolean) {
+        if (!move) {
+            start(folder, preview, move = false)
+            return
+        }
+        if (preview.moveBytes > preview.availableBytes || preview.transferable == 0) {
+            start(folder, preview, move = true)
+            return
+        }
+        running = R.string.add_album_moving
+        scope.launch {
+            val requests = transfers.writeRequests(preview)
+            when {
+                requests == null -> {
+                    running = null
+                    haptics.play(KliszaHaptic.REJECT)
+                    notice.showSnackbar(denied)
+                }
+                requests.isEmpty() -> start(folder, preview, move = true)
+                else -> permission = MovePermission(folder, preview, requests)
+            }
         }
     }
 
@@ -85,22 +129,7 @@ internal fun rememberFolderTransfer(transfers: AlbumTransfers?, albums: AlbumsVi
     selection?.let { folder -> key(folder) {
         FolderTransferDialog(folder, transfers, onDismiss = { selection = null }, onTransfer = { preview, move ->
             selection = null
-            if (!move) start(folder, preview, move = false)
-            else {
-                running = R.string.add_album_moving
-                scope.launch {
-                    val requests = transfers.writeRequests(preview)
-                    when {
-                        requests == null -> {
-                            running = null
-                            haptics.play(KliszaHaptic.REJECT)
-                            notice.showSnackbar(denied)
-                        }
-                        requests.isEmpty() -> start(folder, preview, move = true)
-                        else -> permission = MovePermission(folder, preview, requests)
-                    }
-                }
-            }
+            transfer(folder, preview, move)
         })
     } }
     running?.takeIf { permission == null }?.let { title ->
@@ -108,7 +137,23 @@ internal fun rememberFolderTransfer(transfers: AlbumTransfers?, albums: AlbumsVi
             title = { Text(stringResource(title), style = MaterialTheme.typography.titleLarge) },
             text = { KliszaLoadingIndicator(Modifier.fillMaxWidth().height(KliszaSpacing.touchTarget)) })
     }
-    return { ids, albumId, name -> if (running == null) selection = FolderTransfer(ids, albumId, name) }
+    return { ids, albumId, name ->
+        if (running == null) {
+            val folder = FolderTransfer(ids, albumId, name)
+            if (defaultAction == AddToAlbumAction.ASK) selection = folder
+            else {
+                running = R.string.add_album_preparing
+                scope.launch {
+                    val preview = transfers.preview(ids, albumId)
+                    if (preview == null) {
+                        running = null
+                        haptics.play(KliszaHaptic.REJECT)
+                        notice.showSnackbar(unavailable)
+                    } else transfer(folder, preview, move = defaultAction == AddToAlbumAction.MOVE)
+                }
+            }
+        }
+    }
 }
 
 @Composable

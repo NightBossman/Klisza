@@ -22,7 +22,8 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ⏳ · F ⏳ · G ⏳ ·
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
 - E2 · część 3/3: wykonanie operacji zwraca dane do cofnięcia udanych zapisów, a cofanie chroni zmienione pliki i zachowuje tożsamość przeniesionych elementów (D-294).
-- Zostały pasek Cofnij i Przejdź, domyślna akcja, Nowy album oraz końcowe kontrole i odbiór na POCO.
+- Pasek pokazuje Cofnij i Przejdź przez osiem sekund. Ustawienie domyślnej akcji omija okienko wyboru przy Przenieś i Kopiuj.
+- Zostały Nowy album, końcowe kontrole i odbiór na POCO.
 
 ## Zadania właściciela (najwyżej 5)
 - E2 · części 1–2 i E1: odbierz Dodaj do albumu i Albumy na podpisanym APK. Sprawdź przenoszenie, kopiowanie, duplikaty, konflikty nazw i brak miejsca oraz próbę z kartą SD. Sprawdź też wejścia do arkusza, miniatury, Cofnij w Ulubionych, sekcje, wyszukiwanie, okładki, sortowanie, układy i filtr Zrzutów ekranu. Próby obu motywów, tekstu 200%, czytnika i animacji 0 są w docs/TESTY-ZAKLADKI-ALBUMY.md.

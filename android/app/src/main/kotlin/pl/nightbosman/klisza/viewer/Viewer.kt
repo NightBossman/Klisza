@@ -19,7 +19,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -59,6 +58,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import pl.nightbosman.klisza.BenchmarkMediaSetup
 import pl.nightbosman.klisza.R
+import pl.nightbosman.klisza.albums.AlbumSnackbarHost
 import pl.nightbosman.klisza.core.data.IndexedViewerDetails
 import pl.nightbosman.klisza.core.data.ViewerMetadata
 import pl.nightbosman.klisza.core.designsystem.KliszaIconSizes
@@ -200,7 +200,7 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                         Filmstrip(playableVideo, videoUri, videoItem)
                     }
                 }
-                SnackbarHost(notice, Modifier.align(Alignment.BottomCenter)
+                AlbumSnackbarHost(notice, Modifier.align(Alignment.BottomCenter)
                     .padding(bottom = with(LocalDensity.current) { bottomHeight.toDp() }))
             }
             val sheetItem = settledItem?.takeIf { it.mediaId == sheetFor && visible && motion.interactive }

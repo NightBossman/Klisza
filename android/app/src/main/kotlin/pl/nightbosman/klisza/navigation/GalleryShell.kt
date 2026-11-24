@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.drop
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.MediaSortDialog
+import pl.nightbosman.klisza.albums.AlbumSnackbarHost
 import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.designsystem.icons.*
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
@@ -87,7 +88,7 @@ fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettings: () ->
                 userScrollEnabled = !selecting, key = { GalleryTab.entries[it].name }) { page ->
                 if (page == GalleryTab.PHOTOS.ordinal) photos() else albums()
             }
-            if (notice != null) SnackbarHost(notice, Modifier.align(Alignment.BottomCenter))
+            if (notice != null) AlbumSnackbarHost(notice, Modifier.align(Alignment.BottomCenter))
         }
         if (selecting) selectionActions()
     }
