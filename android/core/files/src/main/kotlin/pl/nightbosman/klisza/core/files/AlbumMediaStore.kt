@@ -1,0 +1,173 @@
+package pl.nightbosman.klisza.core.files
+
+import android.app.PendingIntent
+import android.content.ContentUris
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Bundle
+import android.os.ParcelFileDescriptor
+import android.os.Process
+import android.os.StatFs
+import android.os.storage.StorageManager
+import android.provider.MediaStore
+import android.provider.MediaStore.Files.FileColumns.MEDIA_TYPE
+import android.provider.MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE
+import android.provider.MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO
+import android.provider.MediaStore.MediaColumns.*
+import android.util.Base64
+import java.io.File
+import java.io.IOException
+import java.security.MessageDigest
+import pl.nightbosman.klisza.core.data.AlbumEntity
+import pl.nightbosman.klisza.core.data.MediaItemEntity
+import pl.nightbosman.klisza.core.model.AlbumTransferFile
+import pl.nightbosman.klisza.core.model.MediaType
+
+internal class AlbumMediaStore(private val context: Context) {
+    private val resolver = context.contentResolver
+    private val storage = context.getSystemService(StorageManager::class.java)
+    val deletes = DeleteCoordinator(resolver)
+
+    fun volumes(): Set<String> = MediaStore.getExternalVolumeNames(context)
+
+    fun availableBytes(volume: String): Long {
+        val root = storage.storageVolumes.firstOrNull { it.mediaStoreVolumeName == volume }?.directory
+            ?: throw IOException("Storage volume unavailable")
+        return StatFs(root.absolutePath).availableBytes
+    }
+
+    fun sourceUri(item: MediaItemEntity): Uri = ContentUris.withAppendedId(
+        collection(item.volumeName, item.mediaType), requireNotNull(item.mediaStoreId))
+
+    fun row(uri: Uri): MediaRow? = (resolver.query(uri,
+        arrayOf(RELATIVE_PATH, DISPLAY_NAME, SIZE, GENERATION_MODIFIED, DATE_MODIFIED, DATE_TAKEN, DATA, IS_PENDING),
+        null, null, null) ?: throw IOException("MediaStore unavailable")).use { rows ->
+        if (!rows.moveToFirst()) null else MediaRow(rows.getString(0).orEmpty(), rows.getString(1), rows.getLong(2),
+            rows.getLong(3), rows.getLong(4) * 1000, rows.getLong(5).takeUnless { rows.isNull(5) },
+            rows.getString(6), rows.getInt(7) == 1)
+    }
+
+    fun targetFiles(album: AlbumEntity): List<AlbumTransferFile<Uri>> {
+        val files = MediaStore.Files.getContentUri(album.volumeName)
+        return resolver.query(files, arrayOf(_ID, DISPLAY_NAME, SIZE, MEDIA_TYPE), "$RELATIVE_PATH = ?",
+            arrayOf(album.path), null)?.use { rows ->
+            buildList {
+                while (rows.moveToNext()) {
+                    val collection = when (rows.getInt(3)) {
+                        MEDIA_TYPE_IMAGE -> collection(album.volumeName, MediaType.IMAGE)
+                        MEDIA_TYPE_VIDEO -> collection(album.volumeName, MediaType.VIDEO)
+                        else -> files
+                    }
+                    add(AlbumTransferFile(ContentUris.withAppendedId(collection, rows.getLong(0)), rows.getString(1),
+                        rows.getLong(2)))
+                }
+            }
+        } ?: throw IOException("Album unavailable")
+    }
+
+    fun writeRequests(items: List<MediaItemEntity>): List<PendingIntent> = items.asSequence()
+        .filter { it.ownerPackageName != context.packageName }.map(::sourceUri)
+        .filter { context.checkUriPermission(it, Process.myPid(), Process.myUid(),
+            Intent.FLAG_GRANT_WRITE_URI_PERMISSION) != PackageManager.PERMISSION_GRANTED }
+        .chunked(2000).map { MediaStore.createWriteRequest(resolver, it) }.toList()
+
+    fun hash(uri: Uri, checkCancelled: () -> Unit): String? = try {
+        originalStream(uri).use { Base64.encodeToString(it.sha256(checkCancelled), Base64.NO_WRAP) }
+    } catch (_: IOException) {
+        null
+    } catch (_: SecurityException) {
+        null
+    } catch (_: UnsupportedOperationException) {
+        null
+    }
+
+    fun move(uri: Uri, source: MediaRow, target: AlbumEntity, name: String, related: Uri?): MediaRow {
+        val values = ContentValues().apply { put(RELATIVE_PATH, target.path); put(DISPLAY_NAME, name) }
+        val extras = Bundle().apply {
+            putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, "$GENERATION_MODIFIED = ? AND $IS_TRASHED = 0")
+            putStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf(source.generation.toString()))
+            related?.let { putParcelable(MediaStore.QUERY_ARG_RELATED_URI, it) }
+        }
+        val updated = resolver.update(uri, values, extras)
+        if (updated != 1) throw IOException("Source changed before move")
+        return row(uri)?.takeIf { it.folder == target.path } ?: throw IOException("Move destination unavailable")
+    }
+
+    fun stageCopy(item: MediaItemEntity, uri: Uri, source: MediaRow, target: AlbumEntity, name: String,
+        related: Uri?, checkCancelled: () -> Unit): Uri {
+        val values = ContentValues().apply {
+            put(RELATIVE_PATH, target.path)
+            put(DISPLAY_NAME, name)
+            put(MIME_TYPE, item.mimeType)
+            put(IS_PENDING, 1)
+            source.takenAtMs?.let { put(DATE_TAKEN, it) }
+        }
+        val extras = Bundle().apply { related?.let { putParcelable(MediaStore.QUERY_ARG_RELATED_URI, it) } }
+        val pending = resolver.insert(collection(target.volumeName, item.mediaType), values, extras)
+            ?: throw IOException("Destination unavailable")
+        var complete = false
+        try {
+            val destination = row(pending)?.takeIf { it.name == name && it.folder == target.path }
+                ?: throw IOException("Destination allocation changed")
+            val expectedHash = writeCopy(uri, pending, source.size, checkCancelled)
+            val actualHash = originalStream(pending).use { it.sha256(checkCancelled) }
+            if (!MessageDigest.isEqual(expectedHash, actualHash)) throw IOException("Copy verification failed")
+            val path = destination.diskPath ?: throw IOException("Destination cannot preserve modification time")
+            if (source.modifiedAtMs > 0 && !File(path).setLastModified(source.modifiedAtMs)) {
+                throw IOException("Could not restore modification time")
+            }
+            complete = true
+            return pending
+        } finally {
+            if (!complete) deletes.discardPendingCopy(pending)
+        }
+    }
+
+    fun publish(uri: Uri, source: MediaRow? = null): MediaRow {
+        val values = ContentValues().apply { put(IS_PENDING, 0) }
+        if (resolver.update(uri, values, "$IS_PENDING = 1", null) != 1) throw IOException("Copy publication failed")
+        val ready = row(uri) ?: throw IOException("Published copy unavailable")
+        if (source != null && ready.modifiedAtMs != source.modifiedAtMs) {
+            ready.diskPath?.let { File(it).setLastModified(source.modifiedAtMs) }
+        }
+        return ready
+    }
+
+    private fun writeCopy(from: Uri, to: Uri, size: Long, checkCancelled: () -> Unit): ByteArray {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(64 * 1024)
+        var written = 0L
+        originalStream(from).use { input ->
+            val descriptor = resolver.openFileDescriptor(to, "w") ?: throw IOException("Destination stream unavailable")
+            ParcelFileDescriptor.AutoCloseOutputStream(descriptor).use { output ->
+                while (true) {
+                    checkCancelled()
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    output.write(buffer, 0, count)
+                    digest.update(buffer, 0, count)
+                    written += count
+                }
+                output.fd.sync()
+            }
+        }
+        if (written != size) throw IOException("Source size changed during copy")
+        return digest.digest()
+    }
+
+    private fun originalStream(uri: Uri) = resolver.openInputStream(MediaStore.setRequireOriginal(uri))
+        ?: throw IOException("Original stream unavailable")
+
+    private fun collection(volume: String, mediaType: MediaType) = when (mediaType) {
+        MediaType.IMAGE -> MediaStore.Images.Media.getContentUri(volume)
+        MediaType.VIDEO -> MediaStore.Video.Media.getContentUri(volume)
+    }
+}
+
+internal data class MediaRow(val folder: String, val name: String, val size: Long, val generation: Long,
+    val modifiedAtMs: Long, val takenAtMs: Long?, val diskPath: String?, val pending: Boolean) {
+    val path get() = folder + name
+}

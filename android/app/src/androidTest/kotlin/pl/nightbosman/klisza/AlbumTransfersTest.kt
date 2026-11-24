@@ -1,0 +1,155 @@
+package pl.nightbosman.klisza
+
+import android.content.ContentUris
+import android.content.ContentValues
+import android.net.Uri
+import android.provider.MediaStore
+import android.provider.MediaStore.MediaColumns.*
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import java.util.UUID
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import pl.nightbosman.klisza.core.data.*
+import pl.nightbosman.klisza.core.files.AlbumTransferResult
+import pl.nightbosman.klisza.core.files.AlbumTransfers
+import pl.nightbosman.klisza.core.model.MediaType
+import pl.nightbosman.klisza.core.model.ReceiptVia
+
+class AlbumTransfersTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
+    private val resolver = context.contentResolver
+    private val databaseName = "album-transfer-${UUID.randomUUID()}.db"
+    private val db = MediaIndex.open(context, databaseName)
+    private val transfers = AlbumTransfers(context, db, Mutex())
+    private val primary = MediaStore.VOLUME_EXTERNAL_PRIMARY
+    private val source = AlbumEntity("source", primary, "Pictures/Klisza-E2-source/", "Source")
+    private val target = AlbumEntity("target", primary, "Pictures/Klisza-E2-target/", "Target")
+    private val cleanups = linkedSetOf(source, target)
+    private val date = 1_600_000_042_000L
+
+    @After fun clean() {
+        for (album in cleanups) entries(album).values.forEach { resolver.delete(it, null, null) }
+        db.close()
+        context.deleteDatabase(databaseName)
+    }
+
+    @Test fun copiesWithSuffixSkipsDifferentNamedDuplicateAndPreservesBytesAndDate() = runBlocking {
+        val uri = add(source, "media.webp", "animated.webp")
+        val duplicate = add(source, "another.jpg", "large.jpg")
+        val existing = add(target, "media.webp", "animated.webp", changeBytes = true)
+        add(target, "different-name.jpg", "large.jpg")
+        val first = index(source, uri, "first")
+        val second = index(source, duplicate, "second")
+        db.media().putAlbum(target)
+        val preview = requireNotNull(transfers.preview(setOf(first.mediaId, second.mediaId), target.albumId))
+        assertEquals(1, preview.duplicates)
+        assertEquals(first.sizeBytes, preview.copyBytes)
+        assertEquals(0L, preview.moveBytes)
+        val existingBytes = bytes(existing)
+
+        assertEquals(AlbumTransferResult(1, 1, 0), transfers.execute(preview, move = false))
+
+        val copy = entries(target).getValue("media (2).webp")
+        assertArrayEquals(bytes(uri), bytes(copy))
+        assertArrayEquals(existingBytes, bytes(existing))
+        assertEquals(column(uri, DATE_MODIFIED), column(copy, DATE_MODIFIED))
+        assertEquals(first.mediaStoreId, db.media().item(first.mediaId)?.mediaStoreId)
+        assertEquals(2, transfers.preview(setOf(first.mediaId, second.mediaId), target.albumId)?.duplicates)
+    }
+
+    @Test fun movingOnOneVolumePreservesMediaStoreIdAndKliszaMetadata() = runBlocking {
+        moveAndCheck(target, sameVolume = true)
+    }
+
+    @Test fun movingToRemovableStoragePreservesKliszaMetadataAndTheOriginalBytes() = runBlocking {
+        val removable = MediaStore.getExternalVolumeNames(context).firstOrNull { it != primary }
+        assumeTrue("Removable shared storage is required", removable != null)
+        val destination = target.copy(volumeName = requireNotNull(removable))
+        cleanups += destination
+        moveAndCheck(destination, sameVolume = false)
+    }
+
+    private suspend fun moveAndCheck(destination: AlbumEntity, sameVolume: Boolean) {
+        val uri = add(source, "IMG_20200913_122602.jpg", "large.jpg")
+        val original = index(source, uri, "first")
+        val favorite = FavoriteEntity(original.mediaId, date)
+        val line = TransferQueueEntity("file", "batch", original.mediaId, 0)
+        val receipt = ReceiptEntity("receipt", original.mediaId, "file", "ciemnia", "a".repeat(64),
+            "Images/demo.jpg", ReceiptVia.UPLOAD, date)
+        db.media().putAlbum(destination)
+        db.metadata().putFavorite(favorite)
+        db.metadata().putBatch(BatchEntity("batch", date))
+        db.metadata().putTransfer(line)
+        db.metadata().putReceipt(receipt)
+        val preview = requireNotNull(transfers.preview(setOf(original.mediaId), destination.albumId))
+        assertEquals(if (sameVolume) 0L else original.sizeBytes, preview.moveBytes)
+        assertEquals(emptyList<Any>(), transfers.writeRequests(preview))
+        val before = bytes(uri)
+        val modified = column(uri, DATE_MODIFIED)
+
+        assertEquals(AlbumTransferResult(1, 0, 0), transfers.execute(preview, move = true))
+
+        val moved = entries(destination).getValue(original.displayName)
+        assertTrue(entries(source).isEmpty())
+        if (sameVolume) assertEquals(uri, moved) else assertNotEquals(uri, moved)
+        assertArrayEquals(before, bytes(moved))
+        assertEquals(modified, column(moved, DATE_MODIFIED))
+        val indexed = requireNotNull(db.media().item(original.mediaId))
+        assertEquals(destination.albumId, indexed.albumId)
+        assertEquals(destination.volumeName, indexed.volumeName)
+        assertEquals(original.takenAt, indexed.takenAt)
+        assertEquals(ContentUris.parseId(moved), indexed.mediaStoreId)
+        assertEquals(favorite, db.metadata().favorite(original.mediaId))
+        assertEquals(listOf(line), db.metadata().transfers(line.batchId))
+        assertEquals(listOf(receipt), db.metadata().receipts(original.mediaId))
+    }
+
+    private suspend fun index(album: AlbumEntity, uri: Uri, id: String): MediaItemEntity {
+        db.media().putAlbum(album)
+        val name = column(uri, DISPLAY_NAME)
+        val mimeType = column(uri, MIME_TYPE)
+        return MediaItemEntity(id, album.volumeName, ContentUris.parseId(uri), album.path + name, name,
+            MediaType.IMAGE, mimeType, album.albumId, column(uri, SIZE).toLong(),
+            modifiedAtMs = column(uri, DATE_MODIFIED).toLong() * 1000, takenAt = date,
+            ownerPackageName = context.packageName).also { db.media().putItems(listOf(it)) }
+    }
+
+    private fun add(album: AlbumEntity, name: String, asset: String, changeBytes: Boolean = false): Uri {
+        val values = ContentValues().apply {
+            put(RELATIVE_PATH, album.path)
+            put(DISPLAY_NAME, name)
+            put(MIME_TYPE, if (asset.endsWith(".jpg")) "image/jpeg" else "image/webp")
+            put(IS_PENDING, 1)
+        }
+        val uri = requireNotNull(resolver.insert(collection(album), values))
+        requireNotNull(resolver.openOutputStream(uri)).use { output ->
+            instrumentation.context.assets.open(asset).use { it.copyTo(output) }
+            if (changeBytes) output.write(0)
+        }
+        assertTrue(File(column(uri, DATA)).setLastModified(date))
+        assertEquals(1, resolver.update(uri, ContentValues().apply { put(IS_PENDING, 0) }, null, null))
+        return uri
+    }
+
+    private fun entries(album: AlbumEntity): Map<String, Uri> = requireNotNull(resolver.query(collection(album),
+        arrayOf(DISPLAY_NAME, _ID), "$RELATIVE_PATH = ?", arrayOf(album.path), null)).use { cursor ->
+        buildMap {
+            while (cursor.moveToNext()) put(cursor.getString(0), ContentUris.withAppendedId(collection(album), cursor.getLong(1)))
+        }
+    }
+
+    private fun column(uri: Uri, column: String): String =
+        requireNotNull(resolver.query(uri, arrayOf(column), null, null, null)).use {
+            check(it.moveToFirst())
+            it.getString(0)
+        }
+
+    private fun bytes(uri: Uri) = requireNotNull(resolver.openInputStream(uri)).use { it.readBytes() }
+    private fun collection(album: AlbumEntity) = MediaStore.Images.Media.getContentUri(album.volumeName)
+}

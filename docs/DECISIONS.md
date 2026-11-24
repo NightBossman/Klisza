@@ -1795,3 +1795,13 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** DataStore przechowuje do ośmiu unikatowych identyfikatorów celów w kolejności użycia. „Ulubione” mają własny identyfikator i trafiają na początek po wybraniu. Cofnij usuwa wyłącznie znaczniki zapisane w tej operacji, jeśli wciąż mają zapisany przez nią czas dodania.
 - **Dlaczego:** Zmiana nazwy albumu zachowuje jego miejsce, a zapis użycia nie zmienia się po cofnięciu. Sprawdzenie czasu znacznika chroni późniejsze zmiany Ulubionych.
+
+### D-292 · Plan dodawania do folderu (etap E2 · część 2/3)
+
+- **Decyzja:** Porównujemy SHA-256 przy zgodnym rozmiarze, także między zaznaczonymi elementami i pod różnymi nazwami. Porównanie zajętych nazw ignoruje wielkość liter. Plan liczy dodatkowe bajty osobno dla kopii i przeniesień między wolumenami. Przed zapisem powtarzamy sprawdzenie celu i wolnego miejsca na właściwym wolumenie.
+- **Dlaczego:** Koszt sprawdzenia zależy od możliwych duplikatów, a ponowne sprawdzenie uwzględnia zmiany w albumie od otwarcia okienka.
+
+### D-293 · Tożsamość i odzyskiwanie przeniesienia (etap E2 · część 2/3)
+
+- **Decyzja:** W obrębie wolumenu aktualizujemy lokalizację istniejącego wpisu MediaStore. Między wolumenami zapisujemy i sprawdzamy SHA-256 kopii, ustawiamy czas modyfikacji i publikujemy kopię przed usunięciem pierwotnego wpisu przez `DeleteCoordinator`. Przed publikacją zapisujemy atomowo jedno oczekujące przeniesienie. Synchronizacja czeka na tę samą blokadę co operacje na plikach i przed odczytem rozlicza zapis. Gdy po przerwaniu istnieją obie opublikowane wersje, zachowujemy obie. Nowy wpis MediaStore po ukończonym przeniesieniu dostaje dotychczasowy identyfikator Kliszy, więc Ulubione, kolejka i potwierdzenia odbioru zachowują powiązanie.
+- **Dlaczego:** Zmiana tożsamości w indeksie jest możliwa tylko po potwierdzeniu stanu obu stron i nie może być wyprzedzona przez obserwatora MediaStore.

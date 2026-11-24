@@ -2,6 +2,7 @@ package pl.nightbosman.klisza
 
 import android.app.Application
 import androidx.work.Configuration
+import kotlinx.coroutines.sync.Mutex
 import pl.nightbosman.klisza.core.data.MediaIndex
 import pl.nightbosman.klisza.core.data.SettingsRepository
 import pl.nightbosman.klisza.core.data.AlbumRepository
@@ -9,6 +10,7 @@ import pl.nightbosman.klisza.core.media.AndroidFolderPresence
 import pl.nightbosman.klisza.core.media.AndroidSourceApps
 import pl.nightbosman.klisza.core.media.FilmstripLoader
 import pl.nightbosman.klisza.core.data.SourceAppRepository
+import pl.nightbosman.klisza.core.files.AlbumTransfers
 
 class KliszaApplication : Application(), Configuration.Provider {
     private val thumbnailLoader = lazy { pl.nightbosman.klisza.core.media.ThumbnailLoader(this) }
@@ -29,7 +31,12 @@ class KliszaApplication : Application(), Configuration.Provider {
             mediaEnrichment.enrich(item, BenchmarkMediaSetup.enrichmentUri(this, item))
         }, ::requireMediaAccess)
     }
-    val indexSync: IndexSync by lazy { IndexSync(mediaIndex, BenchmarkMediaSetup.indexSource(this), AndroidFolderPresence(this), sourceApps) }
+    private val storageMutex = Mutex()
+    val albumTransfers by lazy { AlbumTransfers(this, mediaIndex, storageMutex) }
+    val indexSync: IndexSync by lazy {
+        IndexSync(mediaIndex, BenchmarkMediaSetup.indexSource(this), AndroidFolderPresence(this), sourceApps,
+            storageMutex, albumTransfers::recoverInterruptedMove)
+    }
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(EnrichmentWorkerFactory { enrichInBackground() }).build()
 

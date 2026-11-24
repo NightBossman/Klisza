@@ -1,0 +1,181 @@
+package pl.nightbosman.klisza.core.files
+
+import android.app.PendingIntent
+import android.content.ContentUris
+import android.content.Context
+import android.database.sqlite.SQLiteException
+import android.net.Uri
+import android.provider.MediaStore
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import pl.nightbosman.klisza.core.data.AlbumEntity
+import pl.nightbosman.klisza.core.data.MediaIndex
+import pl.nightbosman.klisza.core.data.MediaItemEntity
+import pl.nightbosman.klisza.core.model.AlbumTransferFile
+import pl.nightbosman.klisza.core.model.AlbumTransferPlan
+import pl.nightbosman.klisza.core.model.MediaType
+import pl.nightbosman.klisza.core.model.planAlbumTransfer
+
+data class AlbumTransferPreview internal constructor(internal val mediaIds: Set<String>, internal val albumId: String,
+    internal val moveIds: List<String>,
+    val duplicates: Int, val unavailable: Int, val transferable: Int, val copyBytes: Long, val moveBytes: Long,
+    val availableBytes: Long)
+
+data class AlbumTransferResult(val completed: Int, val duplicates: Int, val failed: Int, val noSpace: Boolean = false)
+
+class AlbumTransfers(context: Context, private val database: MediaIndex, private val storageMutex: Mutex) {
+    private val store = AlbumMediaStore(context.applicationContext)
+    private val journal = AlbumMoveJournal(context.applicationContext)
+    private val dao = database.media()
+
+    suspend fun preview(ids: Set<String>, albumId: String): AlbumTransferPreview? = storageMutex.withLock {
+        withContext(Dispatchers.IO) { storageResult { prepare(ids, albumId).preview(ids) } }
+    }
+
+    suspend fun writeRequests(preview: AlbumTransferPreview): List<PendingIntent>? = withContext(Dispatchers.IO) {
+        storageResult { store.writeRequests(preview.moveIds.mapNotNull { dao.item(it)?.takeIf(::isAvailable) }) }
+    }
+
+    suspend fun execute(preview: AlbumTransferPreview, move: Boolean): AlbumTransferResult = storageMutex.withLock {
+        withContext(Dispatchers.IO) {
+            storageResult {
+                recoverInterruptedMove()
+                if (move && journal.read() != null) throw IOException("Previous relocation is waiting for a volume")
+                val work = prepare(preview.mediaIds, preview.albumId)
+                val needed = if (move) work.plan.moveBytes else work.plan.copyBytes
+                if (needed > work.availableBytes) return@storageResult AlbumTransferResult(0, work.plan.duplicates,
+                    preview.mediaIds.size - work.plan.duplicates, noSpace = true)
+                var completed = 0
+                for (entry in work.plan.entries) {
+                    currentCoroutineContext().ensureActive()
+                    val uri = entry.source.key
+                    val source = work.sources.getValue(uri)
+                    val result = storageResult {
+                        val current = store.row(uri)?.takeIf { it.generation == source.row.generation &&
+                            it.path == source.row.path } ?: throw IOException("Source changed")
+                        transfer(source.item, uri, current, work, entry.name, move)
+                        true
+                    }
+                    if (result == true) completed++
+                    if (move && journal.read() != null) break
+                }
+                AlbumTransferResult(completed, work.plan.duplicates, preview.mediaIds.size - completed - work.plan.duplicates)
+            } ?: AlbumTransferResult(0, 0, preview.mediaIds.size)
+        }
+    }
+
+    suspend fun recoverInterruptedMove(): String? {
+        val move = journal.read() ?: return null
+        val volume = MediaStore.getVolumeName(move.destination)
+        val volumes = store.volumes()
+        if (volume !in volumes) return volume
+        val destination = store.row(move.destination)?.takeIf { it.path == move.destinationPath }
+        if (destination == null) {
+            journal.clear()
+            return null
+        }
+        if (destination.pending) {
+            store.deletes.discardPendingCopy(move.destination)
+        } else {
+            if (MediaStore.getVolumeName(move.source) !in volumes) return volume
+            if (store.row(move.source) == null) recordMove(move.mediaId, move.albumId, move.destination, destination)
+        }
+        journal.clear()
+        return null
+    }
+
+    private suspend fun prepare(ids: Set<String>, albumId: String): TransferWork {
+        val target = dao.album(albumId)?.takeIf { it.missingSinceMs == null && it.volumeName in store.volumes() }
+            ?: throw IOException("Target album unavailable")
+        val coroutine = currentCoroutineContext()
+        val sources = buildMap {
+            for (id in ids) {
+                coroutine.ensureActive()
+                val item = dao.item(id)?.takeIf(::isAvailable) ?: continue
+                if (database.metadata().trash(id) != null) continue
+                val uri = store.sourceUri(item)
+                val row = storageResult { store.row(uri) }?.takeIf { it.path == item.path && !it.pending } ?: continue
+                put(uri, TransferSource(item, row))
+            }
+        }
+        val folders = store.targetFiles(target)
+        val plan = planAlbumTransfer(sources.map { (uri, source) ->
+            AlbumTransferFile(uri, source.row.name, source.row.size, source.item.volumeName == target.volumeName)
+        }, folders) { store.hash(it.key, coroutine::ensureActive) }
+        return TransferWork(target, sources, plan, folders, store.availableBytes(target.volumeName))
+    }
+
+    private suspend fun transfer(item: MediaItemEntity, uri: Uri, source: MediaRow, work: TransferWork,
+        name: String, move: Boolean) {
+        val target = work.target
+        val collection = if (item.mediaType == MediaType.IMAGE) "images" else "video"
+        val related = work.folders.firstOrNull { collection in it.key.pathSegments }?.key
+            ?: uri.takeIf { source.folder == target.path }
+        if (move && target.volumeName == item.volumeName) {
+            withContext(NonCancellable) {
+                val moved = store.move(uri, source, target, name, related)
+                recordMove(item.mediaId, target.albumId, uri, moved)
+            }
+            return
+        }
+        val coroutine = currentCoroutineContext()
+        val pending = store.stageCopy(item, uri, source, target, name, related, coroutine::ensureActive)
+        var published = false
+        try {
+            coroutine.ensureActive()
+            withContext(NonCancellable) {
+                if (move) {
+                    journal.write(PendingAlbumMove(item.mediaId, target.albumId, uri, pending, target.path + name))
+                }
+                val ready = store.publish(pending, source)
+                published = true
+                if (move) {
+                    try {
+                        if (!store.deletes.removeRelocatedOriginal(uri, source.generation)) {
+                            throw IOException("Source changed before relocation")
+                        }
+                    } catch (error: Exception) {
+                        if (store.row(uri)?.generation == source.generation) {
+                            store.deletes.removeRelocatedOriginal(pending, ready.generation)
+                            journal.clear()
+                        }
+                        throw error
+                    }
+                    recordMove(item.mediaId, target.albumId, pending, ready)
+                    journal.clear()
+                }
+            }
+        } finally {
+            if (!published) store.deletes.discardPendingCopy(pending)
+        }
+    }
+
+    private suspend fun recordMove(mediaId: String, albumId: String, uri: Uri, row: MediaRow) {
+        if (dao.relocateItem(mediaId, albumId, MediaStore.getVolumeName(uri), ContentUris.parseId(uri),
+                row.path, row.name, row.generation) != 1) throw IOException("Move could not be recorded")
+    }
+
+    private fun isAvailable(item: MediaItemEntity) = !item.isMissing && !item.isPrivate && item.mediaStoreId != null
+}
+
+private data class TransferSource(val item: MediaItemEntity, val row: MediaRow)
+
+private data class TransferWork(val target: AlbumEntity, val sources: Map<Uri, TransferSource>,
+    val plan: AlbumTransferPlan<Uri>, val folders: List<AlbumTransferFile<Uri>>, val availableBytes: Long) {
+    fun preview(ids: Set<String>) = AlbumTransferPreview(ids, target.albumId,
+        plan.entries.map { sources.getValue(it.source.key).item.mediaId }, plan.duplicates, ids.size - sources.size,
+        plan.entries.size, plan.copyBytes, plan.moveBytes, availableBytes)
+}
+
+private inline fun <T> storageResult(action: () -> T): T? = try { action() }
+    catch (_: IOException) { null }
+    catch (_: SecurityException) { null }
+    catch (_: IllegalArgumentException) { null }
+    catch (_: UnsupportedOperationException) { null }
+    catch (_: SQLiteException) { null }

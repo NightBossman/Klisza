@@ -35,6 +35,7 @@ private val exportLock = Mutex()
 class WatermarkExporter(context: Context) {
     private val app = context.applicationContext
     private val resolver = app.contentResolver
+    private val deletes = DeleteCoordinator(resolver)
 
     suspend fun save(source: WatermarkSource, watermark: Watermark, shouldStop: () -> Boolean = { false }): WatermarkResult =
         withContext(Dispatchers.IO) {
@@ -128,7 +129,7 @@ class WatermarkExporter(context: Context) {
                 published = true
                 return WatermarkResult.SAVED
             } finally {
-                if (!published) discardPendingCopy(resolver, pending)
+                if (!published) deletes.discardPendingCopy(pending)
             }
         }
     }
@@ -167,7 +168,7 @@ private fun copyName(original: String, format: WatermarkOutput, suffix: Int): St
     return "${original.take(dot)}_wm$number.$outputExtension"
 }
 
-private fun InputStream.sha256(checkCancelled: () -> Unit): ByteArray {
+internal fun InputStream.sha256(checkCancelled: () -> Unit): ByteArray {
     val digest = MessageDigest.getInstance("SHA-256")
     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
     while (true) {
@@ -175,13 +176,5 @@ private fun InputStream.sha256(checkCancelled: () -> Unit): ByteArray {
         val count = read(buffer)
         if (count < 0) return digest.digest()
         digest.update(buffer, 0, count)
-    }
-}
-
-private fun discardPendingCopy(resolver: ContentResolver, pending: Uri) {
-    try {
-        resolver.delete(pending, "$IS_PENDING = 1", null)
-    } catch (_: SecurityException) {
-        // MediaStore expires abandoned pending rows after a process failure.
     }
 }

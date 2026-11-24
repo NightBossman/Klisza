@@ -51,6 +51,9 @@ abstract class MediaDao {
     abstract suspend fun album(albumId: String): AlbumEntity?
     @Query("SELECT * FROM media_items WHERE mediaId = :mediaId")
     abstract suspend fun item(mediaId: String): MediaItemEntity?
+    @Query("UPDATE media_items SET albumId = :albumId, volumeName = :volume, mediaStoreId = :storeId, path = :path, displayName = :name, generationModified = :generation, isMissing = 0 WHERE mediaId = :mediaId AND isPrivate = 0")
+    abstract suspend fun relocateItem(mediaId: String, albumId: String, volume: String, storeId: Long,
+        path: String, name: String, generation: Long): Int
     @Query("SELECT mediaId, COALESCE(takenAt, modifiedAtMs) AS sortTime " + PENDING_ENRICHMENT + " AND (:afterTime IS NULL OR COALESCE(takenAt, modifiedAtMs) < :afterTime OR (COALESCE(takenAt, modifiedAtMs) = :afterTime AND mediaId > :afterId)) ORDER BY COALESCE(takenAt, modifiedAtMs) DESC, mediaId LIMIT 64")
     abstract suspend fun pendingEnrichmentPage(version: Int, afterTime: Long?, afterId: String): List<PendingEnrichment>
     @Query("SELECT mediaId " + PENDING_ENRICHMENT + " AND mediaId IN (:ids)")
