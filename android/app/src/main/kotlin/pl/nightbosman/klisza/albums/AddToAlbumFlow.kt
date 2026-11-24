@@ -5,7 +5,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.*
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import pl.nightbosman.klisza.R
@@ -49,7 +49,7 @@ internal fun rememberAddToAlbum(photos: PhotosViewModel?, albums: AlbumsViewMode
     var request by remember { mutableStateOf<AddToAlbumRequest?>(null) }
     val scope = rememberCoroutineScope()
     val haptics = rememberKliszaHaptics()
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val failed = stringResource(R.string.favorite_write_failed)
     val alreadyFavorite = stringResource(R.string.add_album_already_favorite)
     val undo = stringResource(R.string.add_album_undo)
@@ -69,7 +69,7 @@ internal fun rememberAddToAlbum(photos: PhotosViewModel?, albums: AlbumsViewMode
                         notice.showSnackbar(alreadyFavorite)
                     } else {
                         haptics.play(KliszaHaptic.FAVORITE_ON)
-                        val message = PolishFormats.text(context.getString(R.string.add_album_favorites_added,
+                        val message = PolishFormats.text(resources.getString(R.string.add_album_favorites_added,
                             PolishFormats.number().format(added.size)))
                         if (notice.showSnackbar(message, undo, withDismissAction = true,
                                 duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
