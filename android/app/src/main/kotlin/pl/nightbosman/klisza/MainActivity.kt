@@ -130,13 +130,14 @@ class MainActivity : ComponentActivity() {
             KliszaTheme(settings.themeMode, settings.dynamicColors) {
                 if (mediaView != null) key(externalSequence) {
                     ExternalViewer(mediaView.data, mediaView.type, state, dependencies.mediaIndex.media(), photos, albums,
-                        dependencies.thumbnails,
+                        dependencies.thumbnails, dependencies.albumTransfers,
                         setVideoMuted = onboarding::setVideoMuted, onClose = ::closeExternalView) { chrome ->
                         LaunchedEffect(chrome) { applyViewerSystemBars(darkTheme = true, chrome = chrome) }
                     }
                 } else screens.SaveableStateProvider("galleryEntry") {
                     KliszaApp(onboarding, ::grantAccess, claimFolders, dependencies.enrichmentQueue::setVisible,
-                        photosViewModel = photos, thumbnails = dependencies.thumbnails, albumsViewModel = albums) { chrome ->
+                        photosViewModel = photos, thumbnails = dependencies.thumbnails, albumsViewModel = albums,
+                        albumTransfers = dependencies.albumTransfers) { chrome ->
                         LaunchedEffect(darkTheme, chrome) { applyViewerSystemBars(darkTheme, chrome) }
                     }
                 }

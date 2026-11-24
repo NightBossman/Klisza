@@ -13,6 +13,7 @@ import pl.nightbosman.klisza.core.data.AlbumTargetCard
 import pl.nightbosman.klisza.core.designsystem.KliszaHaptic
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.designsystem.rememberKliszaHaptics
+import pl.nightbosman.klisza.core.files.AlbumTransfers
 import pl.nightbosman.klisza.core.model.GridMediaItem
 import pl.nightbosman.klisza.core.model.PolishFormats
 import pl.nightbosman.klisza.core.model.SelectionSummary
@@ -43,7 +44,7 @@ internal class AddToAlbumRequest(items: List<GridMediaItem>, private val albumId
 }
 
 @Composable
-internal fun rememberAddToAlbum(photos: PhotosViewModel?, albums: AlbumsViewModel?, notice: SnackbarHostState,
+internal fun rememberAddToAlbum(photos: PhotosViewModel?, albums: AlbumsViewModel?, transfers: AlbumTransfers?, notice: SnackbarHostState,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?): ((List<GridMediaItem>, String?) -> Unit)? {
     if (photos == null || albums == null) return null
     var request by remember { mutableStateOf<AddToAlbumRequest?>(null) }
@@ -53,9 +54,14 @@ internal fun rememberAddToAlbum(photos: PhotosViewModel?, albums: AlbumsViewMode
     val failed = stringResource(R.string.favorite_write_failed)
     val alreadyFavorite = stringResource(R.string.add_album_already_favorite)
     val undo = stringResource(R.string.add_album_undo)
+    val startFolderTransfer = rememberFolderTransfer(transfers, albums, notice)
     request?.let { current ->
         val targets by albums.addTargets.collectAsStateWithLifecycle()
-        AddToAlbumSheet(current, targets, loadThumbnail, onDismiss = { request = null }, onRetry = albums::retry) {
+        AddToAlbumSheet(current, targets, loadThumbnail, onDismiss = { request = null }, onRetry = albums::retry,
+            onFolder = startFolderTransfer?.let { start -> { folder, name ->
+                request = null
+                start(current.mediaIds, folder.albumId, name)
+            } }) {
             request = null
             scope.launch {
                 val addedAt = System.currentTimeMillis()
@@ -64,7 +70,7 @@ internal fun rememberAddToAlbum(photos: PhotosViewModel?, albums: AlbumsViewMode
                     haptics.play(KliszaHaptic.REJECT)
                     notice.showSnackbar(failed)
                 } else {
-                    albums.rememberFavoriteTarget()
+                    albums.rememberAlbumTarget(FAVORITES_TARGET_ID)
                     if (added.isEmpty()) {
                         notice.showSnackbar(alreadyFavorite)
                     } else {

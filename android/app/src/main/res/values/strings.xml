@@ -47,6 +47,54 @@
     <string name="add_album_favorites_added">Dodano %1$s do ulubionych</string>
     <string name="add_album_already_favorite">Wybrane elementy są już w ulubionych</string>
     <string name="add_album_undo">Cofnij</string>
+    <string name="add_album_move">Przenieś</string>
+    <string name="add_album_copy">Kopiuj</string>
+    <string name="add_album_cancel">Anuluj</string>
+    <string name="add_album_moving">Przenoszenie elementów…</string>
+    <string name="add_album_copying">Kopiowanie elementów…</string>
+    <string name="add_album_moved">Przeniesiono %1$s do „%2$s”.</string>
+    <string name="add_album_copied">Skopiowano %1$s do „%2$s”.</string>
+    <string name="add_album_write_denied">Android nie przyznał dostępu do przenoszenia elementów.</string>
+    <string name="add_album_target_unavailable">Album jest teraz niedostępny.</string>
+    <string name="add_album_copy_space">Kopiowanie wymaga %1$s. Wolne miejsce to %2$s.</string>
+    <string name="add_album_move_space">Przeniesienie między wolumenami wymaga %1$s.</string>
+    <string name="add_album_no_space">Za mało wolnego miejsca w albumie docelowym.</string>
+    <plurals name="add_album_confirm">
+        <item quantity="one">Dodać %1$s element do „%2$s”?</item>
+        <item quantity="few">Dodać %1$s elementy do „%2$s”?</item>
+        <item quantity="many">Dodać %1$s elementów do „%2$s”?</item>
+        <item quantity="other">Dodać %1$s elementów do „%2$s”?</item>
+    </plurals>
+    <plurals name="add_album_duplicates">
+        <item quantity="one">%1$s element już jest w tym albumie i zostanie pominięty.</item>
+        <item quantity="few">%1$s elementy już są w tym albumie i zostaną pominięte.</item>
+        <item quantity="many">%1$s elementów już jest w tym albumie i zostanie pominiętych.</item>
+        <item quantity="other">%1$s elementów już jest w tym albumie i zostanie pominiętych.</item>
+    </plurals>
+    <plurals name="add_album_unavailable">
+        <item quantity="one">%1$s element jest niedostępny i zostanie pominięty.</item>
+        <item quantity="few">%1$s elementy są niedostępne i zostaną pominięte.</item>
+        <item quantity="many">%1$s elementów jest niedostępnych i zostanie pominiętych.</item>
+        <item quantity="other">%1$s elementów jest niedostępnych i zostanie pominiętych.</item>
+    </plurals>
+    <plurals name="add_album_repeated">
+        <item quantity="one">Pominiemy %1$s duplikat z zaznaczenia.</item>
+        <item quantity="few">Pominiemy %1$s duplikaty z zaznaczenia.</item>
+        <item quantity="many">Pominiemy %1$s duplikatów z zaznaczenia.</item>
+        <item quantity="other">Pominiemy %1$s duplikatów z zaznaczenia.</item>
+    </plurals>
+    <plurals name="add_album_skipped">
+        <item quantity="one">Pominięto %1$s duplikat.</item>
+        <item quantity="few">Pominięto %1$s duplikaty.</item>
+        <item quantity="many">Pominięto %1$s duplikatów.</item>
+        <item quantity="other">Pominięto %1$s duplikatów.</item>
+    </plurals>
+    <plurals name="add_album_failed">
+        <item quantity="one">Nie udało się dodać %1$s elementu.</item>
+        <item quantity="few">Nie udało się dodać %1$s elementów.</item>
+        <item quantity="many">Nie udało się dodać %1$s elementów.</item>
+        <item quantity="other">Nie udało się dodać %1$s elementów.</item>
+    </plurals>
     <plurals name="add_album_count">
         <item quantity="one">%1$s element · %2$s</item>
         <item quantity="few">%1$s elementy · %2$s</item>

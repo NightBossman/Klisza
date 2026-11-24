@@ -31,3 +31,7 @@ Dla `@Embedded` o typie nullable Room uznaje obiekt za pusty, gdy wszystkie kolu
 ### Testy na MIUI mogą korzystać z już zainstalowanych APK
 
 Po pierwszej uzgodnionej instalacji uruchamiaj kolejne serie poleceniem `tools/test-android-device.ps1` bez przełącznika `-InstallApks`. Skrypt porównuje APK z telefonem i uruchamia instrumentację. Jeśli pakiety się różnią, przygotuj oba APK i uzgodnij nowe monity zgodnie z D-258.
+
+### Przeniesienie w teście zostawia pusty podfolder
+
+Po zaliczeniu `MediaStoreSyncTest` i usunięciu pakietów `rmdir` może zwrócić „Directory not empty” dla `Movies/KliszaTest-<UUID>`. Próba przeniesienia zostawia w nim pusty katalog `Moved`. Sprawdź zawartość wyłącznie znanych folderów testowych. Usuń najpierw `Moved`, potem rodzica przez `rmdir` i potwierdź brak wpisów testowych w MediaStore.

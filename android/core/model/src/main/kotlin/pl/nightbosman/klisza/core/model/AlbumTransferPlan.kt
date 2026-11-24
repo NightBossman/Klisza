@@ -6,7 +6,9 @@ data class AlbumTransferFile<T>(val key: T, val name: String, val size: Long, va
 
 data class AlbumTransferEntry<T>(val source: AlbumTransferFile<T>, val name: String)
 
-data class AlbumTransferPlan<T>(val entries: List<AlbumTransferEntry<T>>, val duplicates: Int) {
+data class AlbumTransferPlan<T>(val entries: List<AlbumTransferEntry<T>>, val alreadyInAlbum: Int,
+    val repeatedInSelection: Int) {
+    val duplicates = alreadyInAlbum + repeatedInSelection
     val copyBytes = bytes(entries)
     val moveBytes = bytes(entries.filterNot { it.source.onTargetVolume })
 
@@ -26,12 +28,19 @@ fun <T> planAlbumTransfer(sources: List<AlbumTransferFile<T>>, target: List<Albu
         return hashes[file.key]
     }
     val entries = mutableListOf<AlbumTransferEntry<T>>()
-    var duplicates = 0
+    var alreadyInAlbum = 0
+    var repeatedInSelection = 0
     for (source in sources) {
         val candidates = bySize.getOrPut(source.size) { mutableListOf() }
-        if (source.key in targetKeys || (candidates.isNotEmpty() &&
-                digest(source)?.let { value -> candidates.any { digest(it) == value } } == true)) {
-            duplicates++
+        if (source.key in targetKeys) {
+            alreadyInAlbum++
+            continue
+        }
+        val duplicate = if (candidates.isEmpty()) null else digest(source)?.let { value ->
+            candidates.firstOrNull { digest(it) == value }
+        }
+        if (duplicate != null) {
+            if (duplicate.key in targetKeys) alreadyInAlbum++ else repeatedInSelection++
             continue
         }
         var name = source.name
@@ -42,7 +51,7 @@ fun <T> planAlbumTransfer(sources: List<AlbumTransferFile<T>>, target: List<Albu
         entries += AlbumTransferEntry(source, name)
         candidates += source
     }
-    return AlbumTransferPlan(entries, duplicates)
+    return AlbumTransferPlan(entries, alreadyInAlbum, repeatedInSelection)
 }
 
 fun numberedFileName(name: String, number: Int): String {

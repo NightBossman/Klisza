@@ -59,9 +59,9 @@ class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRe
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0),
         AddToAlbumTargets())
 
-    internal suspend fun rememberFavoriteTarget() {
+    internal suspend fun rememberAlbumTarget(albumId: String) {
         try {
-            preferences.rememberAlbumTarget(FAVORITES_TARGET_ID)
+            preferences.rememberAlbumTarget(albumId)
         } catch (_: IOException) {
             Log.w("AlbumsViewModel", "Could not save recent album target")
         }

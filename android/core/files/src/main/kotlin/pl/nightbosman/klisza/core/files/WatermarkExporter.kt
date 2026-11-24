@@ -1,6 +1,5 @@
 package pl.nightbosman.klisza.core.files
 
-import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context

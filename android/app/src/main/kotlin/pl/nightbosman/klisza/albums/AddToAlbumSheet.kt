@@ -40,7 +40,7 @@ import pl.nightbosman.klisza.core.model.ThumbnailRequest
 @Composable
 internal fun AddToAlbumSheet(request: AddToAlbumRequest, targets: AddToAlbumTargets,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onDismiss: () -> Unit, onRetry: () -> Unit,
-    onFavorites: () -> Unit) {
+    onFolder: ((AlbumTargetCard, String) -> Unit)?, onFavorites: () -> Unit) {
     var showApps by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     val favorites = stringResource(R.string.favorites)
@@ -73,7 +73,7 @@ internal fun AddToAlbumSheet(request: AddToAlbumRequest, targets: AddToAlbumTarg
                                 if (id == FAVORITES_TARGET_ID) TargetTile(favorites, targets.favoritesCover,
                                     KliszaIcons.Heart, loadThumbnail, Modifier.width(72.dp), onClick = onFavorites)
                                 else foldersById[id]?.let {
-                                    FolderTarget(it, request, loadThumbnail, modifier = Modifier.width(72.dp))
+                                    FolderTarget(it, request, loadThumbnail, onFolder, modifier = Modifier.width(72.dp))
                                 }
                             }
                         }
@@ -91,15 +91,15 @@ internal fun AddToAlbumSheet(request: AddToAlbumRequest, targets: AddToAlbumTarg
                     TargetTile(favorites, targets.favoritesCover, KliszaIcons.Heart, loadThumbnail,
                         Modifier.fillMaxWidth().testTag("add_album_favorites"), onClick = onFavorites)
                 }
-                items(cameras, key = { it.albumId }) { FolderTarget(it, request, loadThumbnail) }
+                items(cameras, key = { it.albumId }) { FolderTarget(it, request, loadThumbnail, onFolder) }
                 if (showPrivate) item(key = "private") {
                     TargetTile(privateAlbum, null, KliszaIcons.Lock, loadThumbnail, Modifier.fillMaxWidth())
                 }
             }
             folderTargets(matching.filter { it.folderClass == FolderClass.OWN && !it.isCamera() },
-                R.string.albums_own, request, loadThumbnail)
+                R.string.albums_own, request, loadThumbnail, onFolder)
             folderTargets(matching.filter { it.folderClass != FolderClass.OWN && !it.isCamera() },
-                R.string.add_album_other, request, loadThumbnail)
+                R.string.add_album_other, request, loadThumbnail, onFolder)
             if (targets.loading) item(span = { GridItemSpan(maxLineSpan) }) {
                 KliszaLoadingIndicator(Modifier.fillMaxWidth().height(KliszaSpacing.touchTarget))
             }
@@ -122,10 +122,10 @@ internal fun AddToAlbumSheet(request: AddToAlbumRequest, targets: AddToAlbumTarg
 }
 
 private fun LazyGridScope.folderTargets(cards: List<AlbumTargetCard>, title: Int, request: AddToAlbumRequest,
-    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?) {
+    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onFolder: ((AlbumTargetCard, String) -> Unit)?) {
     if (cards.isEmpty()) return
     item(span = { GridItemSpan(maxLineSpan) }) { TargetHeading(stringResource(title)) }
-    items(cards, key = { it.albumId }) { FolderTarget(it, request, loadThumbnail) }
+    items(cards, key = { it.albumId }) { FolderTarget(it, request, loadThumbnail, onFolder) }
 }
 
 @Composable
@@ -164,10 +164,13 @@ private fun AlbumTargetCard.isCamera() = albumPath == "DCIM/Camera/"
 
 @Composable
 private fun FolderTarget(card: AlbumTargetCard, request: AddToAlbumRequest,
-    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, modifier: Modifier = Modifier.fillMaxWidth()) {
+    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onFolder: ((AlbumTargetCard, String) -> Unit)?,
+    modifier: Modifier = Modifier.fillMaxWidth()) {
     val name = if (card.isCamera()) stringResource(R.string.albums_camera) else card.albumName
+    val current = request.isCurrent(card)
     TargetTile(name, card.cover, KliszaIcons.FolderInput, loadThumbnail,
-        modifier.testTag("add_album_folder_${card.albumId}"), current = request.isCurrent(card))
+        modifier.testTag("add_album_folder_${card.albumId}"), current = current,
+        onClick = onFolder?.takeUnless { current }?.let { open -> { open(card, name) } })
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

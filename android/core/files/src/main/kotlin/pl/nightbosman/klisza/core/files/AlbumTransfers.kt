@@ -24,8 +24,10 @@ import pl.nightbosman.klisza.core.model.planAlbumTransfer
 
 data class AlbumTransferPreview internal constructor(internal val mediaIds: Set<String>, internal val albumId: String,
     internal val moveIds: List<String>,
-    val duplicates: Int, val unavailable: Int, val transferable: Int, val copyBytes: Long, val moveBytes: Long,
-    val availableBytes: Long)
+    val alreadyInAlbum: Int, val repeatedInSelection: Int, val unavailable: Int, val transferable: Int,
+    val copyBytes: Long, val moveBytes: Long, val availableBytes: Long) {
+    val duplicates get() = alreadyInAlbum + repeatedInSelection
+}
 
 data class AlbumTransferResult(val completed: Int, val duplicates: Int, val failed: Int, val noSpace: Boolean = false)
 
@@ -169,8 +171,8 @@ private data class TransferSource(val item: MediaItemEntity, val row: MediaRow)
 private data class TransferWork(val target: AlbumEntity, val sources: Map<Uri, TransferSource>,
     val plan: AlbumTransferPlan<Uri>, val folders: List<AlbumTransferFile<Uri>>, val availableBytes: Long) {
     fun preview(ids: Set<String>) = AlbumTransferPreview(ids, target.albumId,
-        plan.entries.map { sources.getValue(it.source.key).item.mediaId }, plan.duplicates, ids.size - sources.size,
-        plan.entries.size, plan.copyBytes, plan.moveBytes, availableBytes)
+        plan.entries.map { sources.getValue(it.source.key).item.mediaId }, plan.alreadyInAlbum,
+        plan.repeatedInSelection, ids.size - sources.size, plan.entries.size, plan.copyBytes, plan.moveBytes, availableBytes)
 }
 
 private inline fun <T> storageResult(action: () -> T): T? = try { action() }

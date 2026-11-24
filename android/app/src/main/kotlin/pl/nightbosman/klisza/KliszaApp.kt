@@ -35,6 +35,7 @@ import pl.nightbosman.klisza.core.model.Collection
 import pl.nightbosman.klisza.navigation.*
 import pl.nightbosman.klisza.photos.*
 import pl.nightbosman.klisza.core.media.ThumbnailLoader
+import pl.nightbosman.klisza.core.files.AlbumTransfers
 import pl.nightbosman.klisza.core.files.WatermarkSource
 import pl.nightbosman.klisza.core.model.MediaType
 import androidx.compose.ui.platform.LocalContext
@@ -53,6 +54,7 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
     foldersViewModel: ClaimFoldersViewModel? = null, onVisibleItems: (List<String>) -> Unit = {},
     navigation: NavigationViewModel = composeViewModel { NavigationViewModel(createSavedStateHandle()) },
     photosViewModel: PhotosViewModel? = null, thumbnails: ThumbnailLoader? = null, albumsViewModel: AlbumsViewModel? = null,
+    albumTransfers: AlbumTransfers? = null,
     systemBars: @Composable (ViewerChrome?) -> Unit = {}) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val haptics = rememberKliszaHaptics()
@@ -163,7 +165,7 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                 val settingsFailed = stringResource(R.string.onboarding_write_failed)
                 val loadThumbnail: suspend (ThumbnailRequest) -> Bitmap? = { thumbnails?.load(it) }
                 val openAddToAlbum = rememberAddToAlbum(photosViewModel.takeIf { state.access.canReadMedia },
-                    albumsViewModel, notice, loadThumbnail)
+                    albumsViewModel, albumTransfers, notice, loadThumbnail)
                 val selectionActions: @Composable () -> Unit = {
                     if (selectionSummary != null && toggleFavorites != null && state.access.canReadMedia) {
                         key(destination.selected) {

@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.catch
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.albums.AlbumsViewModel
 import pl.nightbosman.klisza.albums.rememberAddToAlbum
+import pl.nightbosman.klisza.core.files.AlbumTransfers
 import pl.nightbosman.klisza.core.data.MediaDao
 import pl.nightbosman.klisza.core.designsystem.KliszaLoadingIndicator
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
@@ -43,7 +44,7 @@ private data class ExternalViewerContent(val media: ExternalMedia?, val album: L
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun ExternalViewer(uri: Uri?, mime: String?, state: OnboardingUiState, dao: MediaDao,
-    photos: PhotosViewModel, albums: AlbumsViewModel, thumbnails: ThumbnailLoader,
+    photos: PhotosViewModel, albums: AlbumsViewModel, thumbnails: ThumbnailLoader, transfers: AlbumTransfers,
     setVideoMuted: (Boolean) -> Unit, onClose: () -> Unit,
     systemBars: @Composable (ViewerChrome?) -> Unit) {
     val context = LocalContext.current
@@ -89,7 +90,7 @@ internal fun ExternalViewer(uri: Uri?, mime: String?, state: OnboardingUiState, 
             val notice = remember { SnackbarHostState() }
             val openWatermark = rememberWatermarkFlow(notice)
             val favorite = rememberToggleFavorites(photos.takeIf { pages.indexed }, notice)
-            val addToAlbum = rememberAddToAlbum(photos.takeIf { pages.indexed }, albums, notice) { thumbnails.load(it) }
+            val addToAlbum = rememberAddToAlbum(photos.takeIf { pages.indexed }, albums, transfers, notice) { thumbnails.load(it) }
             val current = currentPage?.takeIf { id -> pages.items.any { it.mediaId == id } } ?: pages.startId
             Viewer(pages.items, ViewerState(current, chrome), opening = null, tile = { null },
                 onClose = onClose, onPage = { currentPage = it },

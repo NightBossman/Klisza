@@ -21,7 +21,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ⏳ · F ⏳ · G ⏳ ·
 - E2 · część 2/3: Przenoszenie i kopiowanie w obrębie wolumenu i między wolumenami, konflikty nazw, duplikaty i wolne miejsce.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- E2 · część 2/3: plan duplikatów i miejsca oraz operacje MediaStore z zachowaniem ID i dziennikiem przeniesień. Następne: okienko wyboru, podłączenie do arkusza i testy na POCO (D-292–293).
+- E2 · część 2/3: podłączono przenoszenie i kopiowanie w Dodaj do albumu (D-292–293). Przeszło 109 JVM, lint, buildy debug i podpisany release, 26 prób zakresu oraz 214 regresji na POCO. Próbę SD pominięto. Po CI zapisz wynik w planie i przejdź do części 3/3.
 
 ## Zadania właściciela (najwyżej 5)
 - E2 · część 1/3 i E1: odbierz Dodaj do albumu i Albumy na podpisanym APK. Sprawdź wejścia do arkusza, miniatury, sekcje, wyszukiwanie, Ulubione i Cofnij. W Albumach sprawdź foldery MIUI, okładki, sortowanie, siatkę i listę, filtr Zrzutów ekranu oraz powrót z Przeglądarki. Próby w obu motywach, z tekstem 200%, czytnikiem i animacjami 0 są w docs/TESTY-ZAKLADKI-ALBUMY.md.

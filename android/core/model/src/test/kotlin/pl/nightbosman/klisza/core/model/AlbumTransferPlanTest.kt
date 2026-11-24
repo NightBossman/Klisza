@@ -12,6 +12,7 @@ class AlbumTransferPlanTest {
         val plan = planAlbumTransfer(sources, target) { hashes[it.key] }
 
         assertEquals(1, plan.duplicates)
+        assertEquals(1, plan.alreadyInAlbum)
         assertEquals(listOf("img (3).jpg", "img (4).jpg"), plan.entries.map { it.name })
         assertEquals(10L, plan.copyBytes)
         assertEquals(6L, plan.moveBytes)
@@ -27,6 +28,8 @@ class AlbumTransferPlanTest {
         }
 
         assertEquals(2, plan.duplicates)
+        assertEquals(1, plan.alreadyInAlbum)
+        assertEquals(1, plan.repeatedInSelection)
         assertEquals(listOf("b.jpg"), plan.entries.map { it.name })
         assertEquals(listOf("second", "first"), read)
         assertEquals(0L, plan.moveBytes)

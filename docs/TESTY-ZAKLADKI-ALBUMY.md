@@ -17,7 +17,23 @@
 | KL-DODAJ-3 | Zaznacz element z Ulubionych oraz drugi bez znacznika. Wybierz Ulubione w arkuszu. Pasek podaje liczbę nowych znaczników. „Cofnij” usuwa znacznik drugiego elementu i zostawia pierwszy. Po ponownym otwarciu arkusza Ulubione pojawiają się w „Ostatnio używane”. |
 | DS-DOSTEP-1 do DS-DOSTEP-4, DS-RUCH-3 | Obejrzyj arkusz w obu motywach, z tekstem 200%, czytnikiem ekranu i wyłączonymi animacjami. Sprawdź widoczność liczby, odczyt nazwy i dopisku „bieżący”, wyszukiwanie oraz dostępność akcji „Cofnij”. |
 
-Przenoszenie i kopiowanie wchodzą w części 2/3, „Nowy album” w części 3/3, a zapis do Prywatnych w E5.
+„Nowy album” wchodzi w części 3/3, a zapis do Prywatnych w E5.
+
+## Przenoszenie i kopiowanie — E2 · część 2/3
+
+Do prób użyj zdjęć i filmów z `tools/demo-media` w dwóch osobnych folderach testowych. Na karcie SD użyj osobnego folderu.
+
+| Wymaganie | Próba |
+|---|---|
+| KL-DODAJ-4 | W zaznaczeniu i w Opcjach Przeglądarki wybierz „Dodaj do albumu” i inny folder. Sprawdź nazwę celu, liczbę elementów, akcje „Przenieś”, „Kopiuj” i „Anuluj”. Anuluj i sprawdź zawartość obu folderów. |
+| KL-DODAJ-4, KL-ORG-2 | W celu umieść duplikat pod inną nazwą i różny plik o nazwie wybranego elementu. Okienko ma policzyć duplikat. Kopiowanie ma pominąć duplikat, dodać pozostały element z sufiksem ` (2)` i zachować oba wcześniejsze pliki. Powtórz wybór i sprawdź ponowne wykrycie kopii. |
+| KL-DODAJ-4 | Sprawdź rozmiar kopii i wolne miejsce. Na karcie SD z wolnym miejscem mniejszym niż rozmiar wybranego filmu sprawdź nieaktywne przyciski kopiowania i przenoszenia oraz komunikat o braku miejsca. |
+| KL-DODAJ-6 | Dodaj testowy element do Ulubionych, przenieś go w pamięci telefonu, a potem między pamięcią telefonu i kartą SD. Sprawdź album, datę, otwarcie elementu i obecność w Ulubionych. Gdy Android wyświetli prośbę o zapis, sprawdź także odmowę. |
+| DS-EKRANY-7, DS-DOSTEP-1 do DS-DOSTEP-4, DS-RUCH-3 | Obejrzyj okienko w obu motywach, z tekstem 200%, czytnikiem ekranu i wyłączonymi animacjami. Sprawdź odczyt nazwy albumu, ilości miejsca, komunikatu o duplikatach i nieaktywnej akcji. |
+
+`AlbumTransferPlanTest` sprawdza numery nazw, duplikaty i obliczenia miejsca. `AlbumTransfersTest` zapisuje dane demonstracyjne przez MediaStore, sprawdza bajty, datę modyfikacji, identyfikator Kliszy i powiązania indeksu. Test drugiego wolumenu wymaga zamontowanej karty SD.
+
+Na POCO zakres E2 zaliczył 26 prób, a pełna regresja 214 prób. W obu seriach pominięto przypadek przeniesienia między wolumenami, ponieważ telefon widział tylko pamięć wewnętrzną. Usunięto dwa pakiety i puste foldery testowe. MediaStore zwrócił zero wpisów testowych.
 
 ## Przewijanie albumu na POCO
 
