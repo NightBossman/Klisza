@@ -1805,3 +1805,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** W obrębie wolumenu aktualizujemy lokalizację istniejącego wpisu MediaStore. Między wolumenami zapisujemy i sprawdzamy SHA-256 kopii, ustawiamy czas modyfikacji i publikujemy kopię przed usunięciem pierwotnego wpisu przez `DeleteCoordinator`. Przed publikacją zapisujemy atomowo jedno oczekujące przeniesienie. Synchronizacja czeka na tę samą blokadę co operacje na plikach i przed odczytem rozlicza zapis. Gdy po przerwaniu istnieją obie opublikowane wersje, zachowujemy obie. Nowy wpis MediaStore po ukończonym przeniesieniu dostaje dotychczasowy identyfikator Kliszy, więc Ulubione, kolejka i potwierdzenia odbioru zachowują powiązanie.
 - **Dlaczego:** Zmiana tożsamości w indeksie jest możliwa tylko po potwierdzeniu stanu obu stron i nie może być wyprzedzona przez obserwatora MediaStore.
+
+### D-294 · Zakres cofania operacji na plikach (etap E2 · część 3/3)
+
+- **Decyzja:** Cofnij obejmuje udane zapisy z danej operacji. Kopie usuwa koordynator usuwania po sprawdzeniu ścieżki i generacji MediaStore. Przeniesienie wraca przez ten sam mechanizm zapisu z zachowaniem identyfikatora Kliszy. Jeżeli pierwotną nazwę zajęto w międzyczasie, przywracany element dostaje kolejny numer, także gdy zawartość się zgadza.
+- **Dlaczego:** Cofnięcie zachowuje oba elementy i ich tożsamości, gdy od zapisu zmieniła się zawartość folderu.

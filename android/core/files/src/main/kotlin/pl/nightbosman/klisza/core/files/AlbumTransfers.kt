@@ -29,7 +29,15 @@ data class AlbumTransferPreview internal constructor(internal val mediaIds: Set<
     val duplicates get() = alreadyInAlbum + repeatedInSelection
 }
 
-data class AlbumTransferResult(val completed: Int, val duplicates: Int, val failed: Int, val noSpace: Boolean = false)
+data class AlbumTransferResult(val completed: Int, val duplicates: Int, val failed: Int,
+    val noSpace: Boolean = false, val undo: AlbumTransferUndo? = null)
+
+class AlbumTransferUndo internal constructor(internal val entries: List<AlbumUndoEntry>)
+
+internal data class AlbumUndoEntry(val uri: Uri, val row: MediaRow, val origin: AlbumMoveOrigin?)
+internal data class AlbumMoveOrigin(val mediaId: String, val album: AlbumEntity, val name: String)
+
+data class AlbumUndoResult(val completed: Int, val failed: Int)
 
 class AlbumTransfers(context: Context, private val database: MediaIndex, private val storageMutex: Mutex) {
     private val store = AlbumMediaStore(context.applicationContext)
@@ -53,7 +61,7 @@ class AlbumTransfers(context: Context, private val database: MediaIndex, private
                 val needed = if (move) work.plan.moveBytes else work.plan.copyBytes
                 if (needed > work.availableBytes) return@storageResult AlbumTransferResult(0, work.plan.duplicates,
                     preview.mediaIds.size - work.plan.duplicates, noSpace = true)
-                var completed = 0
+                val completed = mutableListOf<AlbumUndoEntry>()
                 for (entry in work.plan.entries) {
                     currentCoroutineContext().ensureActive()
                     val uri = entry.source.key
@@ -61,15 +69,56 @@ class AlbumTransfers(context: Context, private val database: MediaIndex, private
                     val result = storageResult {
                         val current = store.row(uri)?.takeIf { it.generation == source.row.generation &&
                             it.path == source.row.path } ?: throw IOException("Source changed")
-                        transfer(source.item, uri, current, work, entry.name, move)
-                        true
+                        val origin = if (move) {
+                            val album = dao.folder(source.item.volumeName, current.folder)
+                                ?: throw IOException("Source album unavailable")
+                            AlbumMoveOrigin(source.item.mediaId, album, current.name)
+                        } else null
+                        transfer(source.item, uri, current, work.target, work.folders, entry.name, origin)
                     }
-                    if (result == true) completed++
+                    if (result != null) completed += result
                     if (move && journal.read() != null) break
                 }
-                AlbumTransferResult(completed, work.plan.duplicates, preview.mediaIds.size - completed - work.plan.duplicates)
+                AlbumTransferResult(completed.size, work.plan.duplicates,
+                    preview.mediaIds.size - completed.size - work.plan.duplicates,
+                    undo = completed.takeIf { it.isNotEmpty() }?.let(::AlbumTransferUndo))
             } ?: AlbumTransferResult(0, 0, preview.mediaIds.size)
         }
+    }
+
+    suspend fun undo(undo: AlbumTransferUndo): AlbumUndoResult = storageMutex.withLock {
+        withContext(Dispatchers.IO) {
+            val completed = undo.entries.count { entry ->
+                currentCoroutineContext().ensureActive()
+                storageResult {
+                    val current = store.row(entry.uri)?.takeIf { !it.pending && it.path == entry.row.path &&
+                        it.generation == entry.row.generation } ?: return@storageResult false
+                    val origin = entry.origin
+                    if (origin == null) store.deletes.removeUnchangedMedia(entry.uri, current.generation)
+                    else restoreMove(entry.uri, current, origin)
+                } == true
+            }
+            AlbumUndoResult(completed, undo.entries.size - completed)
+        }
+    }
+
+    private suspend fun restoreMove(uri: Uri, current: MediaRow, origin: AlbumMoveOrigin): Boolean {
+        recoverInterruptedMove()
+        if (journal.read() != null || origin.album.volumeName !in store.volumes()) return false
+        val item = dao.item(origin.mediaId)?.takeIf { isAvailable(it) && store.sourceUri(it) == uri &&
+            it.path == current.path } ?: return false
+        if (database.metadata().trash(item.mediaId) != null) return false
+        val album = dao.folder(origin.album.volumeName, origin.album.path)
+            ?.takeIf { it.albumId == origin.album.albumId } ?: return false
+        val files = store.targetFiles(album)
+        val sameVolume = item.volumeName == album.volumeName
+        val original = AlbumTransferFile(uri, origin.name, current.size, sameVolume)
+        // Restoring an original must preserve its identity even if a same-content file arrived meanwhile.
+        val plan = planAlbumTransfer(listOf(original), files) { null }
+        val destination = plan.entries.singleOrNull() ?: return false
+        if (!sameVolume && plan.moveBytes > store.availableBytes(album.volumeName)) return false
+        transfer(item, uri, current, album, files, destination.name, origin)
+        return true
     }
 
     suspend fun recoverInterruptedMove(): String? {
@@ -113,23 +162,23 @@ class AlbumTransfers(context: Context, private val database: MediaIndex, private
         return TransferWork(target, sources, plan, folders, store.availableBytes(target.volumeName))
     }
 
-    private suspend fun transfer(item: MediaItemEntity, uri: Uri, source: MediaRow, work: TransferWork,
-        name: String, move: Boolean) {
-        val target = work.target
+    private suspend fun transfer(item: MediaItemEntity, uri: Uri, source: MediaRow, target: AlbumEntity,
+        files: List<AlbumTransferFile<Uri>>, name: String, origin: AlbumMoveOrigin?): AlbumUndoEntry {
+        val move = origin != null
         val collection = if (item.mediaType == MediaType.IMAGE) "images" else "video"
-        val related = work.folders.firstOrNull { collection in it.key.pathSegments }?.key
+        val related = files.firstOrNull { collection in it.key.pathSegments }?.key
             ?: uri.takeIf { source.folder == target.path }
         if (move && target.volumeName == item.volumeName) {
-            withContext(NonCancellable) {
+            return withContext(NonCancellable) {
                 val moved = store.move(uri, source, target, name, related)
                 recordMove(item.mediaId, target.albumId, uri, moved)
+                AlbumUndoEntry(uri, moved, origin)
             }
-            return
         }
         val coroutine = currentCoroutineContext()
         val pending = store.stageCopy(item, uri, source, target, name, related, coroutine::ensureActive)
         var published = false
-        try {
+        return try {
             coroutine.ensureActive()
             withContext(NonCancellable) {
                 if (move) {
@@ -139,12 +188,12 @@ class AlbumTransfers(context: Context, private val database: MediaIndex, private
                 published = true
                 if (move) {
                     try {
-                        if (!store.deletes.removeRelocatedOriginal(uri, source.generation)) {
+                        if (!store.deletes.removeUnchangedMedia(uri, source.generation)) {
                             throw IOException("Source changed before relocation")
                         }
                     } catch (error: Exception) {
                         if (store.row(uri)?.generation == source.generation) {
-                            store.deletes.removeRelocatedOriginal(pending, ready.generation)
+                            store.deletes.removeUnchangedMedia(pending, ready.generation)
                             journal.clear()
                         }
                         throw error
@@ -152,6 +201,7 @@ class AlbumTransfers(context: Context, private val database: MediaIndex, private
                     recordMove(item.mediaId, target.albumId, pending, ready)
                     journal.clear()
                 }
+                AlbumUndoEntry(pending, ready, origin)
             }
         } finally {
             if (!published) store.deletes.discardPendingCopy(pending)

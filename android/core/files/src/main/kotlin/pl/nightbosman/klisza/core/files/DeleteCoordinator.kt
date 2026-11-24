@@ -7,7 +7,7 @@ import android.provider.MediaStore.MediaColumns.IS_PENDING
 import android.provider.MediaStore.MediaColumns.IS_TRASHED
 
 internal class DeleteCoordinator(private val resolver: ContentResolver) {
-    fun removeRelocatedOriginal(uri: Uri, generation: Long): Boolean = resolver.delete(uri,
+    fun removeUnchangedMedia(uri: Uri, generation: Long): Boolean = resolver.delete(uri,
         "$GENERATION_MODIFIED = ? AND $IS_PENDING = 0 AND $IS_TRASHED = 0", arrayOf(generation.toString())) == 1
 
     fun discardPendingCopy(uri: Uri) {

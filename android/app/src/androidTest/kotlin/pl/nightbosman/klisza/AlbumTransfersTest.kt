@@ -17,6 +17,7 @@ import org.junit.Test
 import pl.nightbosman.klisza.core.data.*
 import pl.nightbosman.klisza.core.files.AlbumTransferResult
 import pl.nightbosman.klisza.core.files.AlbumTransfers
+import pl.nightbosman.klisza.core.files.AlbumUndoResult
 import pl.nightbosman.klisza.core.model.MediaType
 import pl.nightbosman.klisza.core.model.ReceiptVia
 
@@ -53,7 +54,8 @@ class AlbumTransfersTest {
         assertEquals(0L, preview.moveBytes)
         val existingBytes = bytes(existing)
 
-        assertEquals(AlbumTransferResult(1, 1, 0), transfers.execute(preview, move = false))
+        val result = transfers.execute(preview, move = false)
+        assertEquals(AlbumTransferResult(1, 1, 0), result.copy(undo = null))
 
         val copy = entries(target).getValue("media (2).webp")
         assertArrayEquals(bytes(uri), bytes(copy))
@@ -61,6 +63,21 @@ class AlbumTransfersTest {
         assertEquals(column(uri, DATE_MODIFIED), column(copy, DATE_MODIFIED))
         assertEquals(first.mediaStoreId, db.media().item(first.mediaId)?.mediaStoreId)
         assertEquals(2, transfers.preview(setOf(first.mediaId, second.mediaId), target.albumId)?.duplicates)
+        assertEquals(AlbumUndoResult(1, 0), transfers.undo(requireNotNull(result.undo)))
+        assertEquals(setOf("media.webp", "different-name.jpg"), entries(target).keys)
+        assertEquals(setOf("media.webp", "another.jpg"), entries(source).keys)
+    }
+
+    @Test fun undoLeavesACopyThatChangedAfterTheOperation() = runBlocking {
+        val first = index(source, add(source, "media.webp", "animated.webp"), "first")
+        db.media().putAlbum(target)
+        val preview = requireNotNull(transfers.preview(setOf(first.mediaId), target.albumId))
+        val result = transfers.execute(preview, move = false)
+        val copy = entries(target).getValue("media.webp")
+        assertEquals(1, resolver.update(copy, ContentValues().apply { put(DISPLAY_NAME, "changed.webp") }, null, null))
+
+        assertEquals(AlbumUndoResult(0, 1), transfers.undo(requireNotNull(result.undo)))
+        assertEquals(copy, entries(target).getValue("changed.webp"))
     }
 
     @Test fun movingOnOneVolumePreservesMediaStoreIdAndKliszaMetadata() = runBlocking {
@@ -93,7 +110,8 @@ class AlbumTransfersTest {
         val before = bytes(uri)
         val modified = column(uri, DATE_MODIFIED)
 
-        assertEquals(AlbumTransferResult(1, 0, 0), transfers.execute(preview, move = true))
+        val result = transfers.execute(preview, move = true)
+        assertEquals(AlbumTransferResult(1, 0, 0), result.copy(undo = null))
 
         val moved = entries(destination).getValue(original.displayName)
         assertTrue(entries(source).isEmpty())
@@ -105,6 +123,20 @@ class AlbumTransfersTest {
         assertEquals(destination.volumeName, indexed.volumeName)
         assertEquals(original.takenAt, indexed.takenAt)
         assertEquals(ContentUris.parseId(moved), indexed.mediaStoreId)
+        assertEquals(favorite, db.metadata().favorite(original.mediaId))
+        assertEquals(listOf(line), db.metadata().transfers(line.batchId))
+        assertEquals(listOf(receipt), db.metadata().receipts(original.mediaId))
+
+        val occupied = add(source, original.displayName, "large.jpg")
+        assertEquals(AlbumUndoResult(1, 0), transfers.undo(requireNotNull(result.undo)))
+        assertTrue(entries(destination).isEmpty())
+        assertEquals(occupied, entries(source).getValue(original.displayName))
+        val restored = entries(source).getValue("IMG_20200913_122602 (2).jpg")
+        assertArrayEquals(before, bytes(restored))
+        assertEquals(modified, column(restored, DATE_MODIFIED))
+        val returned = requireNotNull(db.media().item(original.mediaId))
+        assertEquals(source.albumId, returned.albumId)
+        assertEquals(ContentUris.parseId(restored), returned.mediaStoreId)
         assertEquals(favorite, db.metadata().favorite(original.mediaId))
         assertEquals(listOf(line), db.metadata().transfers(line.batchId))
         assertEquals(listOf(receipt), db.metadata().receipts(original.mediaId))
