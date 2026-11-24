@@ -83,7 +83,7 @@ class MainActivity : ComponentActivity() {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 @Suppress("UNCHECKED_CAST")
                 return AlbumsViewModel(dependencies.mediaIndex.media(), dependencies.albums,
-                    dependencies.settings.settings) as T
+                    dependencies.settings) as T
             }
         })[AlbumsViewModel::class.java]
     }
@@ -129,7 +129,8 @@ class MainActivity : ComponentActivity() {
             val screens = rememberSaveableStateHolder()
             KliszaTheme(settings.themeMode, settings.dynamicColors) {
                 if (mediaView != null) key(externalSequence) {
-                    ExternalViewer(mediaView.data, mediaView.type, state, dependencies.mediaIndex.media(), photos,
+                    ExternalViewer(mediaView.data, mediaView.type, state, dependencies.mediaIndex.media(), photos, albums,
+                        dependencies.thumbnails,
                         setVideoMuted = onboarding::setVideoMuted, onClose = ::closeExternalView) { chrome ->
                         LaunchedEffect(chrome) { applyViewerSystemBars(darkTheme = true, chrome = chrome) }
                     }

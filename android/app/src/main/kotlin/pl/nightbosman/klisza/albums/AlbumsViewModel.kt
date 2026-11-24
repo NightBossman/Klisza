@@ -1,9 +1,11 @@
 package pl.nightbosman.klisza.albums
 
 import android.database.sqlite.SQLiteException
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.text.Collator
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
@@ -26,7 +28,8 @@ data class AlbumContent(val grid: PhotosState = PhotosState(), val album: AlbumE
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRepository,
-    private val settings: Flow<AppSettings>) : ViewModel() {
+    private val preferences: SettingsRepository) : ViewModel() {
+    private val settings = preferences.settings
     private val reload = MutableStateFlow(0)
     private val defaultSort = settings.map { MediaSort(it.sortField, it.sortDirection) }.distinctUntilChanged()
     val state = reload.flatMapLatest {
@@ -39,6 +42,30 @@ class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRe
                 Collection.VIDEOS to videos, Collection.SCREENSHOTS to screenshots), loading = false)
         }.catch { emit(AlbumsState(loading = false, failed = true)) }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(), AlbumsState())
+
+    internal val addTargets = reload.flatMapLatest {
+        settings.map { it.showHidden }.distinctUntilChanged().flatMapLatest { showHidden ->
+            combine(dao.observeAlbumTargets(showHidden).distinctUntilChanged(),
+                dao.observeCollectionCover(Collection.FAVORITES).distinctUntilChanged(),
+                preferences.recentAlbumTargets) { folders, favorites, recent ->
+                val collator = Collator.getInstance(PolishFormats.locale)
+                val order = compareBy<AlbumTargetCard, String>(collator, { it.albumName }).thenBy { it.albumId }
+                AddToAlbumTargets(folders.sortedWith(order), favorites?.cover, recent, loading = false)
+            }.onStart { emit(AddToAlbumTargets()) }
+        }.catch { error ->
+            if (error !is SQLiteException && error !is IOException) throw error
+            emit(AddToAlbumTargets(loading = false, failed = true))
+        }
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0),
+        AddToAlbumTargets())
+
+    internal suspend fun rememberFavoriteTarget() {
+        try {
+            preferences.rememberAlbumTarget(FAVORITES_TARGET_ID)
+        } catch (_: IOException) {
+            Log.w("AlbumsViewModel", "Could not save recent album target")
+        }
+    }
 
     fun album(albumId: String): Flow<AlbumContent> = readContent {
         combine(dao.observeAlbum(albumId).distinctUntilChanged(), dao.observeAlbumGrid(albumId).gridUpdates(),

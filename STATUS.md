@@ -21,8 +21,8 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ⏳ · F ⏳ · G ⏳ ·
 - E2 · część 1/3: Arkusz Dodaj do albumu ze stosem miniatur, sekcjami, ostatnio używanymi i znacznikiem Ulubione.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- E2 · część 1/3: indeks udostępnia cele z okładkami, DataStore zapisuje ostatnie cele, a cofnięcie usuwa tylko znaczniki dodane przez daną operację.
-- Dalej: podłącz arkusz do zaznaczenia i Przeglądarki, zweryfikuj UI oraz buildy. GitHub zgłasza nieważne uwierzytelnienie.
+- E2 · część 1/3: arkusz działa z zaznaczenia i Opcji Przeglądarki, a Ulubione mają zapis ostatniego celu i cofnięcie.
+- Buildy debug i debugAndroidTest oraz 32 testy zakresu na POCO przeszły. Dalej: pełna regresja, build release, wpis wyniku i push. GitHub zgłasza nieważne uwierzytelnienie.
 
 ## Zadania właściciela (najwyżej 5)
 - E1: odbierz Albumy na podpisanym APK z bieżącego buildu. Sprawdź sekcje folderów MIUI, okładki, sortowanie, siatkę i listę, filtr Zrzutów ekranu oraz powrót z Przeglądarki. Powtórz wskazane próby w obu motywach, z tekstem 200%, czytnikiem i animacjami 0. Szczegóły w docs/TESTY-ZAKLADKI-ALBUMY.md.

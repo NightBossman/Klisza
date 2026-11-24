@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -20,6 +21,7 @@ import androidx.compose.ui.state.ToggleableState
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.designsystem.KliszaIconSizes
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
+import pl.nightbosman.klisza.core.designsystem.icons.FolderPlus
 import pl.nightbosman.klisza.core.designsystem.icons.KliszaIcons
 import pl.nightbosman.klisza.core.designsystem.icons.Stamp
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
@@ -27,7 +29,8 @@ import pl.nightbosman.klisza.core.model.SelectionSummary
 import pl.nightbosman.klisza.photos.FavoriteIcon
 
 @Composable
-internal fun SelectionActionBar(selection: SelectionSummary, onToggle: () -> Unit, onWatermark: () -> Unit) {
+internal fun SelectionActionBar(selection: SelectionSummary, onToggle: () -> Unit,
+    onAddToAlbum: (() -> Unit)? = null, onWatermark: () -> Unit) {
     val state = when (selection.favoriteCount) {
         0 -> ToggleableState.Off
         selection.count -> ToggleableState.On
@@ -43,6 +46,8 @@ internal fun SelectionActionBar(selection: SelectionSummary, onToggle: () -> Uni
         contentAlignment = Alignment.Center) {
         Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
             FlowRow(horizontalArrangement = Arrangement.Center) {
+                if (onAddToAlbum != null) SelectionAction(R.string.add_to_album, KliszaIcons.FolderPlus,
+                    "selection_add_album", onAddToAlbum)
                 Row(Modifier.testTag("selection_favorite")
                     .triStateToggleable(state, role = Role.Checkbox, onClick = onToggle)
                     .semantics { stateDescription = label }
@@ -52,14 +57,20 @@ internal fun SelectionActionBar(selection: SelectionSummary, onToggle: () -> Uni
                     FavoriteIcon(state == ToggleableState.On, null, Modifier.size(KliszaIconSizes.action), LocalContentColor.current)
                     Text(stringResource(R.string.favorites), style = MaterialTheme.typography.labelMedium)
                 }
-                Row(Modifier.testTag("selection_watermark").clickable(role = Role.Button, onClick = onWatermark)
-                    .sizeIn(minWidth = KliszaSpacing.touchTarget, minHeight = KliszaSpacing.touchTarget)
-                    .padding(horizontal = KliszaSpacing.screen, vertical = spacing),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing)) {
-                    Icon(KliszaIcons.Stamp, null, Modifier.size(KliszaIconSizes.action))
-                    Text(stringResource(R.string.watermark), style = MaterialTheme.typography.labelMedium)
-                }
+                SelectionAction(R.string.watermark, KliszaIcons.Stamp, "selection_watermark", onWatermark)
             }
         }
+    }
+}
+
+@Composable
+private fun SelectionAction(label: Int, icon: ImageVector, tag: String, onClick: () -> Unit) {
+    val spacing = KliszaSpacing.unit * 2
+    Row(Modifier.testTag(tag).clickable(role = Role.Button, onClick = onClick)
+        .sizeIn(minWidth = KliszaSpacing.touchTarget, minHeight = KliszaSpacing.touchTarget)
+        .padding(horizontal = KliszaSpacing.screen, vertical = spacing),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing)) {
+        Icon(icon, null, Modifier.size(KliszaIconSizes.action))
+        Text(stringResource(label), style = MaterialTheme.typography.labelMedium)
     }
 }

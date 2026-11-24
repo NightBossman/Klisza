@@ -56,6 +56,22 @@ class PhotosViewModel(private val dao: MediaDao, settings: Flow<AppSettings> = f
         }
     }
 
+    internal suspend fun addFavorites(mediaIds: Set<String>, addedAtMs: Long): List<String>? =
+        try {
+            metadata?.addFavorites(mediaIds, addedAtMs)
+        } catch (_: SQLiteException) {
+            Log.w("PhotosViewModel", "Could not add favorites")
+            null
+        }
+
+    internal suspend fun undoAddedFavorites(mediaIds: List<String>, addedAtMs: Long): Boolean =
+        try {
+            metadata?.undoAddedFavorites(mediaIds, addedAtMs) != null
+        } catch (_: SQLiteException) {
+            Log.w("PhotosViewModel", "Could not undo favorite additions")
+            false
+        }
+
     suspend fun videoPosition(item: GridMediaItem): Long = videoPositions.withLock {
         try {
             metadata?.videoPosition(item.mediaId, item.generationModified, item.modifiedAtMs, item.sizeBytes) ?: 0L

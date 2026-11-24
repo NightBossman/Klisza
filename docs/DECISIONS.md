@@ -1784,3 +1784,14 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 - **Decyzja:** Zadanie Android release buduje podpisane APK poleceniem `:app:assembleRelease`. Pięć zadań `verifyReleaseResources` bibliotek pracuje równolegle w zadaniu Android lint. Zadanie release zachowuje weryfikację podpisu i publikację APK jako artefaktu.
 - **Dlaczego:** Przekroczenie progu dało 8:12, w tym 7:26 na build i podpis. W grafie całego `assembleRelease` było 291 zadań. Zakres aplikacji ma 271, a pominięte przez niego kontrole zasobów przenieśliśmy do linta. Oddzielne AAR-y bibliotek nie były używane jako artefakty CI.
 - **Sprawdzenie:** Na gałęzi `ci/e1-android-release-20261123` w przebiegu 45234741068 release przeszedł w 7:25, a lint z kontrolami zasobów w 4:15. Przebieg 45236319147 na `main` zaliczył 6/6 zadań, w tym release w 7:25 i lint w 3:01. W ostatnich pięciu przebiegach przed zmianą najdłuższy lint trwał 5:01. Są to czasy wykonania poszczególnych przebiegów, przy różnym stanie cache.
+
+### D-290 · Katalog celów i bieżący album (etap E2 · część 1/3)
+
+- **Decyzja:** Arkusz otwiera się z zaznaczenia i z Opcji Przeglądarki dla elementów w indeksie. Bieżący jest otwarty album albo wspólny folder zaznaczenia na tym samym wolumenie. Pozostałe foldery obejmują klasy Nieznany i Systemowy poza Aparatem. Wszystkie sekcje stosują polską kolejność nazw, a wyszukiwarka pokazuje wyniki z odsłoniętych sekcji, gdy katalog ma ponad 20 albumów.
+- **Decyzja:** Folder może mieć pustą okładkę. Baza pomija niedostępne albumy, a ukryte udostępnia według ustawienia „Pokaż ukryte”. Okładki pomijają pliki prywatne, w koszu i ukryte regułą źródła. Cele folderowe i Prywatne są w tej części prezentowane bez akcji. Operacje na plikach dochodzą w części 2/3, „Nowy album” w 3/3, a zapis do Prywatnych w E5.
+- **Dlaczego:** Folder pozostaje celem także bez indeksowanej okładki. Identyfikacja wspólnego źródła działa również dla Przeglądarki otwartej ze Zdjęć lub innej aplikacji.
+
+### D-291 · Ostatnio używane i cofnięcie znaczników (etap E2 · część 1/3)
+
+- **Decyzja:** DataStore przechowuje do ośmiu unikatowych identyfikatorów celów w kolejności użycia. „Ulubione” mają własny identyfikator i trafiają na początek po wybraniu. Cofnij usuwa wyłącznie znaczniki zapisane w tej operacji, jeśli wciąż mają zapisany przez nią czas dodania.
+- **Dlaczego:** Zmiana nazwy albumu zachowuje jego miejsce, a zapis użycia nie zmienia się po cofnięciu. Sprawdzenie czasu znacznika chroni późniejsze zmiany Ulubionych.

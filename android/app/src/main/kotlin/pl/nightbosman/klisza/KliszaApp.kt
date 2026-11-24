@@ -162,10 +162,15 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                 val claimFailed = stringResource(R.string.claim_folders_failed)
                 val settingsFailed = stringResource(R.string.onboarding_write_failed)
                 val loadThumbnail: suspend (ThumbnailRequest) -> Bitmap? = { thumbnails?.load(it) }
+                val openAddToAlbum = rememberAddToAlbum(photosViewModel.takeIf { state.access.canReadMedia },
+                    albumsViewModel, notice, loadThumbnail)
                 val selectionActions: @Composable () -> Unit = {
                     if (selectionSummary != null && toggleFavorites != null && state.access.canReadMedia) {
                         key(destination.selected) {
-                            SelectionActionBar(selectionSummary, { toggleFavorites(destination.selected) }) {
+                            SelectionActionBar(selectionSummary, { toggleFavorites(destination.selected) },
+                                openAddToAlbum?.let { open ->
+                                    { open(currentGrid.items.filter { it.mediaId in destination.selected }, destination.albumId) }
+                                }) {
                                 val selected = currentGrid.items.filter { it.mediaId in destination.selected }
                                 val images = selected.filter { it.mediaType == MediaType.IMAGE && it.mediaStoreId != null }
                                 openWatermark(WatermarkRequest(
@@ -255,6 +260,7 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                     loadVideoPosition = photosViewModel?.let { it::videoPosition },
                     saveVideoPosition = photosViewModel?.let { it::saveVideoPosition },
                     onToggleFavorite = toggleFavorites?.let { toggle -> { toggle(setOf(it)) } }, notice = notice,
+                    onAddToAlbum = openAddToAlbum?.let { open -> { open(listOf(it), destination.albumId) } },
                     onWatermark = { item, uri -> openWatermark(WatermarkRequest(listOf(WatermarkSource(uri, item.takenAt)))) })
             }
         }

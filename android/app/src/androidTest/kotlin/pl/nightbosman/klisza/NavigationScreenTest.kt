@@ -41,6 +41,7 @@ import org.junit.Test
 import pl.nightbosman.klisza.core.data.SettingsRepository
 import pl.nightbosman.klisza.core.data.AlbumEntity
 import pl.nightbosman.klisza.core.data.AlbumRepository
+import pl.nightbosman.klisza.core.data.FavoriteEntity
 import pl.nightbosman.klisza.core.data.MediaIndex
 import pl.nightbosman.klisza.core.data.MediaItemEntity
 import pl.nightbosman.klisza.core.data.SourceAppEntity
@@ -102,7 +103,7 @@ class NavigationScreenTest {
                 PhotosViewModel(it, repository.settings, mediaIndex?.metadata()).also { model -> models.put("photos", model) }
             }
             val albumsModel = mediaIndex?.let {
-                AlbumsViewModel(it.media(), AlbumRepository(it), repository.settings).also { model -> models.put("albums", model) }
+                AlbumsViewModel(it.media(), AlbumRepository(it), repository).also { model -> models.put("albums", model) }
             }
             compose.activity.setContent {
                 val feedback = if (onHaptic == null) LocalHapticFeedback.current else remember {
@@ -172,6 +173,65 @@ class NavigationScreenTest {
         compose.onNodeWithTag("tile_unknown").assertDoesNotExist()
         compose.onNodeWithText(text(R.string.albums_sources_all)).performClick()
         waitForTag("tile_unknown")
+    }
+
+    @Test fun selectionAddsOnlyNewFavoritesAndUndoLeavesExistingOnesInPlace() {
+        val own = AlbumEntity("own", "demo", "Pictures/Own/", "Własny", FolderClass.OWN)
+        val app = AlbumEntity("app", "demo", "Pictures/Instagram/", "Instagram", FolderClass.APP)
+        fun item(id: String, storeId: Long) = MediaItemEntity(id, "demo", storeId,
+            "${own.path}$id.jpg", "$id.jpg", MediaType.IMAGE, "image/jpeg", own.albumId, 42, modifiedAtMs = 0)
+        renderApp(listOf(item("a", 1), item("b", 2)), animations = false, albums = listOf(own, app))
+        val metadata = checkNotNull(mediaIndex).metadata()
+        runBlocking { metadata.putFavorite(FavoriteEntity("a", 1)) }
+        compose.onNodeWithTag("tile_a").performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.onNodeWithTag("tile_b").performClick()
+        compose.onNodeWithTag("selection_add_album").performClick()
+        waitForTag("add_album_sheet")
+        val sheet = compose.onNodeWithTag("add_album_sheet")
+        sheet.performScrollToNode(hasTestTag("add_album_folder_own"))
+        compose.onNodeWithTag("add_album_folder_own").assert(hasText(text(R.string.add_album_current)))
+        compose.onNodeWithTag("add_album_folder_app").assertDoesNotExist()
+        compose.onNodeWithTag("add_album_search").assertDoesNotExist()
+        val showAll = text(R.string.add_album_show_folders)
+        sheet.performScrollToNode(hasText(showAll))
+        compose.onNodeWithText(showAll).performClick()
+        sheet.performScrollToNode(hasTestTag("add_album_folder_app"))
+        compose.onNodeWithTag("add_album_folder_app").assertIsDisplayed()
+        sheet.performScrollToNode(hasTestTag("add_album_favorites"))
+        compose.onNodeWithTag("add_album_favorites").performClick()
+        val undo = text(R.string.add_album_undo)
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(undo).fetchSemanticsNodes().isNotEmpty() }
+        assertNotNull(runBlocking { metadata.favorite("b") })
+        compose.onNodeWithText(undo).performClick()
+        compose.waitUntil(5_000) { runBlocking { metadata.favorite("b") == null } }
+        assertEquals(FavoriteEntity("a", 1), runBlocking { metadata.favorite("a") })
+        compose.onNodeWithTag("selection_add_album").performClick()
+        waitForTag("add_album_recent")
+        compose.onNodeWithTag("add_album_recent").assertIsDisplayed()
+    }
+
+    @Test fun viewerAlbumSheetSearchesByNameAndKeepsVirtualCollectionsOut() {
+        val camera = AlbumEntity("camera", "demo", "DCIM/Camera/", "Camera", FolderClass.SYSTEM)
+        val folders = List(20) {
+            AlbumEntity("demo-$it", "demo", "Pictures/Demo-$it/", "Folder $it", FolderClass.OWN)
+        }
+        val item = MediaItemEntity("a", "demo", 1, "${camera.path}a.jpg", "a.jpg", MediaType.IMAGE,
+            "image/jpeg", camera.albumId, 42, modifiedAtMs = 0)
+        renderApp(listOf(item), animations = false, albums = listOf(camera) + folders)
+        compose.onNodeWithTag("tile_a").performClick()
+        compose.onNodeWithContentDescription(text(R.string.viewer_options)).performClick()
+        compose.onNodeWithText(text(R.string.add_to_album)).performClick()
+        waitForTag("add_album_search")
+        val sheet = compose.onNodeWithTag("add_album_sheet")
+        sheet.performScrollToNode(hasTestTag("add_album_folder_camera"))
+        compose.onNodeWithTag("add_album_folder_camera").assert(hasText(text(R.string.add_album_current)))
+        compose.onNodeWithText(text(R.string.albums_videos)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.albums_screenshots)).assertDoesNotExist()
+        sheet.performScrollToNode(hasTestTag("add_album_search"))
+        compose.onNodeWithTag("add_album_search").performTextInput("Folder 19")
+        sheet.performScrollToNode(hasTestTag("add_album_folder_demo-19"))
+        compose.onNodeWithTag("add_album_folder_demo-19").assertIsDisplayed()
+        compose.onNodeWithTag("add_album_folder_demo-18").assertDoesNotExist()
     }
 
     private fun waitForTag(tag: String) = compose.waitUntil(10_000) {

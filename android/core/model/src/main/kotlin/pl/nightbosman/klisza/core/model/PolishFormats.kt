@@ -22,6 +22,13 @@ object PolishFormats {
         return number().apply { maximumFractionDigits = fractionDigits }.format(value) + "\u00a0" + unit
     }
 
+    fun bytes(value: Long): String = when {
+        value >= 1_000_000_000 -> quantity(value / 1_000_000_000.0, "GB")
+        value >= 1_000_000 -> quantity(value / 1_000_000.0, "MB")
+        value >= 1_000 -> quantity(value / 1_000.0, "KB")
+        else -> quantity(value, "B", 0)
+    }
+
     fun text(value: String): String = value.replace("...", "…")
         .replace(quotes, "„$1”")
         .replace(singleLetterWord, "$1\u00a0")

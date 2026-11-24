@@ -17,8 +17,8 @@ import pl.nightbosman.klisza.core.model.SortField
 private const val PENDING_ENRICHMENT = "FROM media_items WHERE enrichmentVersion < :version AND mediaStoreId IS NOT NULL AND isMissing = 0 AND isPrivate = 0 AND mediaId NOT IN (SELECT mediaId FROM trash)"
 private const val IS_FAVORITE = "EXISTS(SELECT 1 FROM favorites f WHERE f.mediaId = m.mediaId)"
 private const val IS_ON_PC = "EXISTS(SELECT 1 FROM receipts r WHERE r.mediaId = m.mediaId)"
-private const val GRID_COLUMNS = "m.mediaId, m.volumeName, m.mediaStoreId, m.path, m.displayName, m.mediaType, m.sizeBytes, m.generationModified, m.modifiedAtMs, m.takenAt, m.durationMs, m.width, m.height, m.thumbHash, m.mimeType, m.detectedFormat, m.isAnimated, m.isMotionPhoto, m.isHdr, " +
-    IS_FAVORITE + " AS isFavorite, " + IS_ON_PC + " AS isOnPc"
+private const val GRID_MEDIA_COLUMNS = "m.mediaId, m.volumeName, m.mediaStoreId, m.path, m.displayName, m.mediaType, m.sizeBytes, m.generationModified, m.modifiedAtMs, m.takenAt, m.durationMs, m.width, m.height, m.thumbHash, m.mimeType, m.detectedFormat, m.isAnimated, m.isMotionPhoto, m.isHdr"
+private const val GRID_COLUMNS = GRID_MEDIA_COLUMNS + ", " + IS_FAVORITE + " AS isFavorite, " + IS_ON_PC + " AS isOnPc"
 private const val AVAILABLE_MEDIA = "m.isMissing = 0 AND m.isPrivate = 0 AND m.mediaStoreId IS NOT NULL AND m.mediaId NOT IN (SELECT mediaId FROM trash)"
 private const val GRID_VISIBILITY = AVAILABLE_MEDIA + " AND NOT EXISTS (SELECT 1 FROM albums hidden WHERE hidden.albumId = m.albumId AND hidden.hideScope IS NOT NULL) AND NOT EXISTS (SELECT 1 FROM hide_rules h WHERE h.albumId = m.albumId OR h.sourceApp = m.sourceApp)"
 private const val GRID_FROM = " FROM media_items m WHERE " + GRID_VISIBILITY
@@ -126,7 +126,9 @@ abstract class MediaDao {
     @Transaction
     @Query("""
         SELECT a.albumId, a.name AS albumName, a.path AS albumPath, a.volumeName AS albumVolume,
-          a.folderClass, """ + GRID_COLUMNS + """
+          a.folderClass, """ + GRID_MEDIA_COLUMNS + """,
+          CASE WHEN m.mediaId IS NOT NULL THEN """ + IS_FAVORITE + """ END AS isFavorite,
+          CASE WHEN m.mediaId IS NOT NULL THEN """ + IS_ON_PC + """ END AS isOnPc
         FROM albums a LEFT JOIN media_items m ON m.mediaId = (
           SELECT m.mediaId FROM media_items m JOIN albums target ON target.albumId = m.albumId
           WHERE m.albumId = a.albumId AND """ + AVAILABLE_MEDIA + """

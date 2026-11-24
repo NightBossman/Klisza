@@ -24,6 +24,7 @@ import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.designsystem.KliszaIconSizes
 import pl.nightbosman.klisza.core.designsystem.KliszaShapes
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
+import pl.nightbosman.klisza.core.designsystem.icons.FolderPlus
 import pl.nightbosman.klisza.core.designsystem.icons.KliszaIcons
 import pl.nightbosman.klisza.core.designsystem.icons.Info
 import pl.nightbosman.klisza.core.designsystem.icons.Share2
@@ -42,8 +43,9 @@ internal enum class ViewerAction(val label: Int, val failure: Int) {
 
 @Composable
 internal fun ViewerOptionsSheet(type: MediaType, onDismiss: () -> Unit, onDetails: () -> Unit,
-    onWatermark: (() -> Unit)?, onAction: (ViewerAction) -> Unit) {
+    onWatermark: (() -> Unit)?, onAddToAlbum: (() -> Unit)? = null, onAction: (ViewerAction) -> Unit) {
     ViewerSheet(R.string.viewer_options, onDismiss) {
+        if (onAddToAlbum != null) ViewerOption(R.string.add_to_album, KliszaIcons.FolderPlus, onAddToAlbum)
         if (type == MediaType.IMAGE) ViewerOption(ViewerAction.WALLPAPER.label, KliszaIcons.Wallpaper) {
             onAction(ViewerAction.WALLPAPER)
         }

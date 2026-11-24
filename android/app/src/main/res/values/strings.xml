@@ -36,6 +36,23 @@
     <string name="albums_sources_all">Wszystkie aplikacje</string>
     <string name="albums_unsent">Nowe, niewysłane: %1$s</string>
     <string name="albums_archive_count">%1$s/%2$s</string>
+    <string name="add_to_album">Dodaj do albumu</string>
+    <string name="add_album_collections">Kolekcje</string>
+    <string name="add_album_other">Pozostałe foldery</string>
+    <string name="add_album_recent">Ostatnio używane</string>
+    <string name="add_album_current">bieżący</string>
+    <string name="add_album_search">Szukaj albumu</string>
+    <string name="add_album_show_folders">Pokaż wszystkie foldery</string>
+    <string name="add_album_no_results">Brak albumów o tej nazwie</string>
+    <string name="add_album_favorites_added">Dodano %1$s do ulubionych</string>
+    <string name="add_album_already_favorite">Wybrane elementy są już w ulubionych</string>
+    <string name="add_album_undo">Cofnij</string>
+    <plurals name="add_album_count">
+        <item quantity="one">%1$s element · %2$s</item>
+        <item quantity="few">%1$s elementy · %2$s</item>
+        <item quantity="many">%1$s elementów · %2$s</item>
+        <item quantity="other">%1$s elementów · %2$s</item>
+    </plurals>
     <string name="gallery_menu">Menu</string>
     <string name="ciemnia_unpaired_status">Ciemnia: niesparowana</string>
     <string name="ciemnia_hub_title">Centrum Ciemni</string>

@@ -32,6 +32,7 @@ import pl.nightbosman.klisza.core.data.CollectionCover
 import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.designsystem.icons.*
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
+import pl.nightbosman.klisza.core.media.ThumbHashPreview
 import pl.nightbosman.klisza.core.model.*
 import pl.nightbosman.klisza.core.model.Collection
 import pl.nightbosman.klisza.photos.request
@@ -157,14 +158,19 @@ private fun ArchiveProgress(card: AlbumCard) {
 }
 
 @Composable
-private fun CoverImage(cover: GridMediaItem?, modifier: Modifier, shape: Shape, fallback: ImageVector,
-    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, overlay: @Composable BoxScope.() -> Unit) {
+internal fun CoverImage(cover: GridMediaItem?, modifier: Modifier, shape: Shape, fallback: ImageVector,
+    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, overlay: @Composable BoxScope.() -> Unit = {}) {
     val context = LocalContext.current
     val request = remember(context, cover) { cover?.request(context, GridDensity.COLS_4) }
+    val hash = cover?.thumbHash
+    var preview by remember(hash) { mutableStateOf(hash?.let(ThumbHashPreview::cached)) }
     var image by remember(request) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(hash, image == null) {
+        if (image == null && preview == null && hash != null) preview = ThumbHashPreview.load(hash)
+    }
     LaunchedEffect(request) { image = request?.let { loadThumbnail(it) } }
     Box(modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
-        val bitmap = image
+        val bitmap = image ?: preview
         if (bitmap == null) Icon(fallback, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         else Image(bitmap.asImageBitmap(), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
         overlay()

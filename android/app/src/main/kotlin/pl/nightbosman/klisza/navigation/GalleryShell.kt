@@ -95,13 +95,7 @@ fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettings: () ->
 
 @Composable
 internal fun SelectionTopBar(selection: SelectionSummary, onClear: () -> Unit, modifier: Modifier = Modifier) {
-    val bytes = selection.sizeBytes
-    val size = when {
-        bytes >= 1_000_000_000 -> PolishFormats.quantity(bytes / 1_000_000_000.0, "GB")
-        bytes >= 1_000_000 -> PolishFormats.quantity(bytes / 1_000_000.0, "MB")
-        bytes >= 1_000 -> PolishFormats.quantity(bytes / 1_000.0, "KB")
-        else -> PolishFormats.quantity(bytes, "B", 0)
-    }
+    val size = PolishFormats.bytes(selection.sizeBytes)
     Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface) {
         Row(Modifier.heightIn(min = 64.dp).padding(horizontal = KliszaSpacing.screen), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.selection_count, PolishFormats.number().format(selection.count), size,

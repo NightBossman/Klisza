@@ -20,6 +20,8 @@ Menedżer plików i inne aplikacje mogą otworzyć zdjęcie lub film w Kliszy. P
 
 W bieżącym kodzie zakładka Albumy pokazuje kolekcje i grupuje foldery w sekcjach Aparat, Moje albumy i Pozostałe. Okładki można przeglądać w dwóch lub trzech kolumnach albo na liście. Wnętrze albumu ma własne sortowanie i korzysta z tej samej gęstości siatki co Zdjęcia. Zrzuty ekranu łączą zdjęcia i nagrania ekranu oraz pozwalają filtrować według aplikacji źródłowej.
 
+„Dodaj do albumu” w zaznaczeniu i Opcjach Przeglądarki pokazuje miniatury wybranych elementów, podgląd folderów i ostatnio używane cele. Wybranie Ulubionych dodaje znaczniki z opcją „Cofnij”.
+
 Najnowsze wydanie obu aplikacji jest na stronie [Wydania](https://github.com/NightBossman/Klisza/releases). Bieżący etap i zadania właściciela są w [STATUS.md](STATUS.md), a zmiany w wydaniach w [CHANGELOG.md](CHANGELOG.md).
 
 ## Instalacja Ciemni

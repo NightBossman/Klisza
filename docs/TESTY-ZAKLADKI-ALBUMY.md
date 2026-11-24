@@ -1,4 +1,4 @@
-# Zakładka Albumy — E1
+# Zakładka Albumy i arkusz Dodaj do albumu
 
 | Wymaganie | Sprawdzenie |
 |---|---|
@@ -7,6 +7,17 @@
 | KL-ALBUMY-3, D-060 | Testy sprawdzają trzy ścieżki zrzutów i nagrań, filtr źródła, zakres Ulubionych i Filmów oraz pomijanie prywatnych elementów. Kosz i Prywatne prowadzą do stanów pustych do F2 i E5. |
 | KL-ALBUMY-4 | Testy sprawdzają osobne sortowanie albumu i zakres stron Przeglądarki. W albumie ustaw sortowanie według daty i przełącz gęstość 4/8/12. Sprawdź nagłówki, Wstecz do siatki, a następnie do tej samej pozycji katalogu. W albumie klasy Nieznany sprawdź oznaczenie i cofnięcie. |
 | DS-DOSTEP-1 do DS-DOSTEP-4, DS-RUCH-3 | Powtórz przejścia w obu motywach, z tekstem 200%, czytnikiem ekranu i wyłączonymi animacjami. Sprawdź odczyt nazwy i liczby elementów, podpisy kolekcji, stan filtra źródła i cele dotyku. |
+
+## Dodaj do albumu — E2 · część 1/3
+
+| Wymaganie | Sprawdzenie |
+|---|---|
+| KL-DODAJ-1, DS-EKRANY-7 | Otwórz „Dodaj do albumu” z Opcji Przeglądarki i z zaznaczenia co najmniej czterech elementów. Sprawdź stos do trzech miniatur, plakietkę liczby i łączny rozmiar. Przytrzymaj długą nazwę folderu, żeby odczytać ją w całości. |
+| KL-DODAJ-1, KL-DODAJ-2 | Sprawdź Kolekcje, Moje albumy i Pozostałe foldery. „Pokaż wszystkie foldery” odsłania klasę Aplikacji. Wspólny folder zaznaczenia ma dopisek „bieżący”, także z Przeglądarki otwartej ze Zdjęć. Sprawdź wyszukiwanie po nazwie przy ponad 20 albumach i kłódkę Prywatnych. |
+| KL-DODAJ-3 | Zaznacz element z Ulubionych oraz drugi bez znacznika. Wybierz Ulubione w arkuszu. Pasek podaje liczbę nowych znaczników. „Cofnij” usuwa znacznik drugiego elementu i zostawia pierwszy. Po ponownym otwarciu arkusza Ulubione pojawiają się w „Ostatnio używane”. |
+| DS-DOSTEP-1 do DS-DOSTEP-4, DS-RUCH-3 | Obejrzyj arkusz w obu motywach, z tekstem 200%, czytnikiem ekranu i wyłączonymi animacjami. Sprawdź widoczność liczby, odczyt nazwy i dopisku „bieżący”, wyszukiwanie oraz dostępność akcji „Cofnij”. |
+
+Przenoszenie i kopiowanie wchodzą w części 2/3, „Nowy album” w części 3/3, a zapis do Prywatnych w E5.
 
 ## Przewijanie albumu na POCO
 
