@@ -21,7 +21,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ⏳ · F ⏳ · G ⏳ ·
 - E2 · część 2/3: Przenoszenie i kopiowanie w obrębie wolumenu i między wolumenami, konflikty nazw, duplikaty i wolne miejsce.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- E2 · część 2/3: zrobione planowanie duplikatów SHA-256, numeracji nazw i potrzebnego miejsca. Następne: operacje MediaStore z zachowaniem ID, okienko i testy na POCO.
 
 ## Zadania właściciela (najwyżej 5)
 - E2 · część 1/3 i E1: odbierz Dodaj do albumu i Albumy na podpisanym APK. Sprawdź wejścia do arkusza, miniatury, sekcje, wyszukiwanie, Ulubione i Cofnij. W Albumach sprawdź foldery MIUI, okładki, sortowanie, siatkę i listę, filtr Zrzutów ekranu oraz powrót z Przeglądarki. Próby w obu motywach, z tekstem 200%, czytnikiem i animacjami 0 są w docs/TESTY-ZAKLADKI-ALBUMY.md.
