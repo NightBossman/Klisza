@@ -165,6 +165,16 @@ class PhotosIndexTest {
         assertEquals(listOf("a"), db.media().observePhotos().first().map { it.mediaId })
     }
 
+    @Test fun smallImageFilterUsesLongerSideAndKeepsUnknownDimensionsAndVideos() = runBlocking {
+        val dao = db.media()
+        dao.putItems(listOf(item("a").copy(width = 199, height = 80),
+            item("b").copy(width = 80, height = 200), item("c").copy(width = 80),
+            item("d").copy(width = 120, height = 80, mediaType = MediaType.VIDEO)))
+        assertEquals(listOf("a", "b", "c", "d"), dao.observePhotos().first().map { it.mediaId })
+        assertEquals(listOf("b", "c", "d"), dao.observePhotos(200).first().map { it.mediaId })
+        assertEquals(4, dao.visibleCount())
+    }
+
     @Test fun projectionKeepsThumbHashByContentAndUpdatesAfterEnrichment() = runBlocking {
         val hash = ThumbHashCodec.encode(1, 1, byteArrayOf(30, 60, 90, -1))
         db.media().putItems(listOf(item("a").copy(thumbHash = hash)))

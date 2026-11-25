@@ -5,6 +5,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -13,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import pl.nightbosman.klisza.albums.AlbumsDisplayDialog
 import pl.nightbosman.klisza.albums.albumColumnsLabel
@@ -27,13 +29,15 @@ fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed: Boolean,
     onGridDensity: (GridDensity) -> Unit = {}, onSparseBadges: (Boolean) -> Unit = {},
     onSort: (MediaSort) -> Unit = {}, onViewerChrome: (ViewerChrome) -> Unit = {},
     onAlbumsDisplay: (Int, Boolean, AlbumSort) -> Unit = { _, _, _ -> },
-    onAddToAlbumAction: (AddToAlbumAction) -> Unit = {}) {
+    onAddToAlbumAction: (AddToAlbumAction) -> Unit = {},
+    onSmallImageFilter: (Boolean) -> Unit = {}, onSmallImageThreshold: (Int) -> Unit = {}) {
     var themePicker by rememberSaveable { mutableStateOf(false) }
     var densityPicker by rememberSaveable { mutableStateOf(false) }
     var viewerPicker by rememberSaveable { mutableStateOf(false) }
     var sortPicker by rememberSaveable { mutableStateOf(false) }
     var albumsPicker by rememberSaveable { mutableStateOf(false) }
     var addToAlbumPicker by rememberSaveable { mutableStateOf(false) }
+    var smallImagePicker by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(KliszaSpacing.screen),
         verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
         KliszaTextButton(onBack) { Text(stringResource(R.string.onboarding_back)) }
@@ -96,6 +100,11 @@ fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed: Boolean,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         Text(stringResource(R.string.settings_visibility), style = MaterialTheme.typography.titleSmall)
         KliszaTextButton(onClaimFolders) { Text(stringResource(R.string.claim_folders_title)) }
+        VisibilitySwitch(settings.smallImageFilter, saving, R.string.settings_small_image_filter, onSmallImageFilter)
+        if (settings.smallImageFilter) KliszaTextButton({ smallImagePicker = true }, enabled = !saving) {
+            Text(stringResource(R.string.settings_small_image_threshold_value,
+                PolishFormats.number().format(settings.smallImageThresholdPx)))
+        }
         Text(stringResource(R.string.settings_files), style = MaterialTheme.typography.titleSmall)
         KliszaTextButton({ addToAlbumPicker = true }, Modifier.testTag("settings_add_album_action"), enabled = !saving) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
@@ -109,6 +118,10 @@ fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed: Boolean,
     }
     if (sortPicker) MediaSortDialog(MediaSort(settings.sortField, settings.sortDirection),
         { sortPicker = false }, { onSort(it); sortPicker = false })
+    if (smallImagePicker) SmallImageThresholdDialog(settings.smallImageThresholdPx, saving, { smallImagePicker = false }) {
+        smallImagePicker = false
+        onSmallImageThreshold(it)
+    }
     if (albumsPicker) AlbumsDisplayDialog(settings, { albumsPicker = false }) { columns, list, sort ->
         albumsPicker = false
         onAlbumsDisplay(columns, list, sort)
@@ -169,6 +182,37 @@ fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed: Boolean,
         }, confirmButton = {
             KliszaTextButton({ densityPicker = false }) { Text(stringResource(R.string.claim_folders_cancel)) }
         })
+}
+
+@Composable
+private fun VisibilitySwitch(checked: Boolean, saving: Boolean, label: Int, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = KliszaSpacing.touchTarget)
+        .toggleable(checked, enabled = !saving, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Spacer(Modifier.width(16.dp))
+        Switch(checked, onCheckedChange = null, enabled = !saving)
+    }
+}
+
+@Composable
+private fun SmallImageThresholdDialog(current: Int, saving: Boolean, onDismiss: () -> Unit, onSave: (Int) -> Unit) {
+    var input by rememberSaveable { mutableStateOf(current.toString()) }
+    val pixels = input.toIntOrNull()?.takeIf { it > 0 }
+    AlertDialog(onDismiss, shape = KliszaShapes.dialog,
+        title = { Text(stringResource(R.string.settings_small_image_filter)) },
+        text = {
+            OutlinedTextField(input, { input = it }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                label = { Text(stringResource(R.string.settings_small_image_threshold)) },
+                supportingText = { Text(stringResource(R.string.settings_small_image_threshold_help)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), isError = pixels == null)
+        },
+        confirmButton = {
+            KliszaButton({ pixels?.let(onSave) }, enabled = pixels != null && !saving) {
+                Text(stringResource(R.string.album_hide_save))
+            }
+        },
+        dismissButton = { KliszaTextButton(onDismiss) { Text(stringResource(R.string.claim_folders_cancel)) } })
 }
 
 @Composable

@@ -30,7 +30,10 @@ class PhotosViewModel(private val dao: MediaDao, settings: Flow<AppSettings> = f
     private val reload = MutableStateFlow(0)
     private val videoPositions = Mutex()
     val state: StateFlow<PhotosState> = reload.flatMapLatest {
-        combine(dao.observePhotos().throttleLatest(INDEX_UPDATE_PERIOD_MS).distinctUntilChanged(),
+        val items = settings.map { if (it.smallImageFilter) it.smallImageThresholdPx else 0 }
+            .distinctUntilChanged().flatMapLatest { dao.observePhotos(it).throttleLatest(INDEX_UPDATE_PERIOD_MS) }
+            .distinctUntilChanged()
+        combine(items,
             settings.map { MediaSort(it.sortField, it.sortDirection) }.distinctUntilChanged()) { items, sort ->
             PhotosState(sort.sorted(items), loading = false, sort = sort)
         }

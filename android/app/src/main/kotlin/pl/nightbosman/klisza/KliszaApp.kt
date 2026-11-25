@@ -148,7 +148,8 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                     { foldersViewModel?.clearSelection(); navigation.open(GalleryScreen.CLAIM_FOLDERS) }, viewModel::review,
                     onGridDensity = viewModel::setGridDensity, onSparseBadges = viewModel::setSparseBadges,
                     onSort = viewModel::setSort, onViewerChrome = viewModel::setViewerChrome,
-                    onAlbumsDisplay = viewModel::setAlbumsDisplay, onAddToAlbumAction = viewModel::setAddToAlbumAction)
+                    onAlbumsDisplay = viewModel::setAlbumsDisplay, onAddToAlbumAction = viewModel::setAddToAlbumAction,
+                    onSmallImageFilter = viewModel::setSmallImageFilter, onSmallImageThreshold = viewModel::setSmallImageThreshold)
             }
             destination.screen == GalleryScreen.CIEMNIA -> {
                 BackHandler { navigation.back() }

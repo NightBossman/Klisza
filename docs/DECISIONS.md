@@ -1830,3 +1830,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Koordynator usuwania sprawdza rzeczywistą zawartość folderu Własnego przy pełnym dostępie do plików. Usuwa tylko pusty folder albo folder z samym plikiem `.nomedia`, bez schodzenia do podfolderów. Po usunięciu indeks zapisuje czas braku folderu i zdarzenie. Cofnij odtwarza folder i przywraca ustawienia po tym samym identyfikatorze.
 - **Dlaczego:** Indeks pomija część plików i może jeszcze nie uwzględniać ostatnich zmian w MediaStore. Fizyczny odczyt chroni pliki spoza indeksu, a zachowany wpis umożliwia cofnięcie.
+
+### D-299 · Granica filtra małych obrazków (etap E4)
+
+- **Decyzja:** Wstęga pomija obrazy z oboma znanymi wymiarami, gdy dłuższy bok jest krótszy od ustawionego progu. Zmiana ustawienia odświeża zapytanie indeksu, którego pozostałe odczyty nadal mają dostęp do plików.
+- **Dlaczego:** KL-ZDJECIA-1 przewiduje filtr na Wstędze, D-059 zachowuje obrazki dla Sprzątacza, a brak wymiaru nie potwierdza małego rozmiaru.

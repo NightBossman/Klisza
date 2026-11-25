@@ -94,8 +94,8 @@ abstract class MediaDao {
     abstract fun observeVisibleItems(): Flow<List<MediaItemEntity>>
     // A cursor refill must see the same rows even when index sync changes visibility.
     @Transaction
-    @Query(GRID_ITEMS + GRID_ORDER)
-    abstract fun observePhotos(): Flow<List<GridMediaItem>>
+    @Query(GRID_ITEMS + " AND (:minImagePx = 0 OR m.mediaType != 'IMAGE' OR m.width <= 0 OR m.height <= 0 OR MAX(m.width, m.height) >= :minImagePx)" + GRID_ORDER)
+    abstract fun observePhotos(minImagePx: Int = 0): Flow<List<GridMediaItem>>
     @Transaction
     @Query(GRID_ITEMS + " AND m.albumId = :albumId" + GRID_ORDER)
     abstract fun observeAlbumGrid(albumId: String): Flow<List<GridMediaItem>>

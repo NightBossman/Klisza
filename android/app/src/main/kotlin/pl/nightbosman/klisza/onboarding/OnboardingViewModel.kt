@@ -146,6 +146,8 @@ class OnboardingViewModel(
     fun setAlbumsDisplay(columns: Int, list: Boolean, sort: AlbumSort) =
         writeSettings({ it.copy(albumColumns = columns, albumList = list, albumSort = sort) })
     fun setSparseBadges(enabled: Boolean) = writeSettings({ it.copy(sparseBadges = enabled) })
+    fun setSmallImageFilter(enabled: Boolean) = writeSettings({ it.copy(smallImageFilter = enabled) })
+    fun setSmallImageThreshold(pixels: Int) = writeSettings({ it.copy(smallImageThresholdPx = pixels) })
     fun setViewerChrome(chrome: ViewerChrome) = writeSettings({ it.copy(viewerChrome = chrome) })
     fun setVideoMuted(muted: Boolean) = writeSettings({ it.copy(videoMuted = muted) })
     fun setSort(sort: MediaSort) = writeSettings({ it.copy(sortField = sort.field, sortDirection = sort.direction) }, sortChange = true)

@@ -205,6 +205,11 @@
     <string name="date_header_month_pattern" translatable="false">LLLL uuuu</string>
     <string name="photos_empty">Tu pojawią się twoje zdjęcia i filmy</string>
     <string name="settings_visibility">Widoczność</string>
+    <string name="settings_small_image_filter">Filtr małych obrazków</string>
+    <string name="settings_small_image_threshold">Dłuższy bok w pikselach</string>
+    <string name="settings_small_image_threshold_value">Próg filtra · %1$s px</string>
+    <string name="settings_small_image_threshold_help">Podaj liczbę całkowitą większą od zera.</string>
+    <string name="album_hide_save">Zapisz</string>
     <string name="claim_folders_title">Które foldery są twoje?</string>
     <string name="claim_folders_description">Zaznacz foldery utworzone przez ciebie, aby móc zmieniać ich nazwy i porządkować je w Kliszy.</string>
     <string name="claim_folders_empty">Nie ma folderów do oznaczenia. Możesz wrócić tutaj z Ustawień.</string>
