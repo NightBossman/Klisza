@@ -48,6 +48,8 @@ Na POCO zakres E2 zaliczył 26 prób, a pełna regresja 214 prób. W obu seriach
 
 `FolderNameTest` sprawdza walidację nazw. `AlbumTransfersTest` sprawdza pierwszą kopię do pustego albumu, cofanie kopiowania i przeniesienia, konflikt nazwy oraz ochronę zmienionej kopii. `AlbumRepositoryTest` sprawdza stan pustego albumu i jego identyfikator po pierwszym indeksowaniu. `MediaIndexTest` sprawdza migrację, a `SettingsScreenTest` zapis domyślnej akcji i ponowny odczyt przy tekście 200%.
 
+Na POCO pierwsza seria wykryła stary numer schematu w końcowej walidacji testu ponownego otwarcia bazy. Po korekcie APK testowego przeszło 51 prób zakresu i 218 prób pełnej regresji. W obu seriach pominięto jeden test między wolumenami z powodu braku karty SD.
+
 ## Przewijanie albumu na POCO
 
 `PhotosScrollBenchmark.albumScroll` przygotowuje izolowany indeks 10 000 elementów i gęstość czterech kolumn. W każdym z trzech powtórzeń przechodzi z Albumów do siatki folderu z zestawu demonstracyjnego. Okno pomiarowe obejmuje trzy przewinięcia i kontrolę, czy pierwszy kafelek opuścił ekran. `FrameTimingMetric` raportuje czas CPU i opóźnienie względem terminu klatki. JankStats działa w wariancie benchmarkRelease.
