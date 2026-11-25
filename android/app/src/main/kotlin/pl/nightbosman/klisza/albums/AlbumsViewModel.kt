@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import pl.nightbosman.klisza.INDEX_UPDATE_PERIOD_MS
 import pl.nightbosman.klisza.core.data.*
+import pl.nightbosman.klisza.core.files.SystemFolderHiding
 import pl.nightbosman.klisza.core.model.*
 import pl.nightbosman.klisza.core.model.Collection
 import pl.nightbosman.klisza.photos.PhotosState
@@ -28,7 +29,8 @@ data class AlbumContent(val grid: PhotosState = PhotosState(), val album: AlbumE
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRepository,
-    private val preferences: SettingsRepository, private val sourceApps: SourceAppRepository? = null) : ViewModel() {
+    private val preferences: SettingsRepository, private val sourceApps: SourceAppRepository? = null,
+    private val systemHiding: SystemFolderHiding? = null) : ViewModel() {
     private val settings = preferences.settings
     private val reload = MutableStateFlow(0)
     private val defaultSort = settings.map { MediaSort(it.sortField, it.sortDirection) }.distinctUntilChanged()
@@ -62,9 +64,14 @@ class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRe
     fun hideFolders(ids: Set<String>, result: (Boolean) -> Unit) = write(result) { repository.hideFolders(ids) }
     fun hideOwner(albumId: String, owner: String, result: (Boolean) -> Unit) =
         write(result) { repository.hideOwner(albumId, owner) }
+    suspend fun canHideInSystem(albumId: String) = systemHiding?.canHide(albumId) == true
+    fun hideInSystem(albumId: String, result: (Boolean) -> Unit) =
+        write(result) { systemHiding?.hide(albumId) == true }
     fun showFolder(albumId: String, result: (Boolean) -> Unit) = write(result) {
-        repository.showFolder(albumId)
-        true
+        if (systemHiding != null) systemHiding.show(albumId) else {
+            repository.showFolder(albumId)
+            true
+        }
     }
     fun removeOwnerRule(ruleId: String, result: (Boolean) -> Unit) = write(result) { repository.removeOwnerRule(ruleId) }
 

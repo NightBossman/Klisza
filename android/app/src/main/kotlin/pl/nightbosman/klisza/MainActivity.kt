@@ -85,7 +85,7 @@ class MainActivity : ComponentActivity() {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 @Suppress("UNCHECKED_CAST")
                 return AlbumsViewModel(dependencies.mediaIndex.media(), dependencies.albums,
-                    dependencies.settings, dependencies.sourceApps) as T
+                    dependencies.settings, dependencies.sourceApps, dependencies.albumTransfers.hiding) as T
             }
         })[AlbumsViewModel::class.java]
     }

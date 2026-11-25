@@ -35,8 +35,10 @@ internal data class HiddenFoldersState(val folders: List<AlbumCard> = emptyList(
 @Composable
 internal fun HideAlbumSheet(albumId: String, model: AlbumsViewModel, onDismiss: () -> Unit, onResult: (Boolean) -> Unit) {
     var owner by remember(albumId) { mutableStateOf<SourceAppEntity?>(null) }
+    var systemAvailable by remember(albumId) { mutableStateOf<Boolean?>(null) }
     var saving by remember { mutableStateOf(false) }
     LaunchedEffect(albumId, model) { owner = model.hideOptionOwner(albumId) }
+    LaunchedEffect(albumId, model) { systemAvailable = model.canHideInSystem(albumId) }
     ModalBottomSheet({ if (!saving) onDismiss() }, shape = KliszaShapes.sheet,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(KliszaSpacing.screen),
@@ -46,6 +48,14 @@ internal fun HideAlbumSheet(albumId: String, model: AlbumsViewModel, onDismiss: 
                 saving = true
                 model.hideFolders(setOf(albumId), onResult)
             }, Modifier.fillMaxWidth(), enabled = !saving) { Text(stringResource(R.string.album_hide_in_app)) }
+            KliszaTextButton({
+                saving = true
+                model.hideInSystem(albumId, onResult)
+            }, Modifier.fillMaxWidth(), enabled = !saving && systemAvailable == true) {
+                Text(stringResource(R.string.album_hide_in_system))
+            }
+            Text(stringResource(if (systemAvailable == false) R.string.album_hide_system_unavailable
+                else R.string.album_hide_system_help), style = MaterialTheme.typography.bodyMedium)
             owner?.let { app ->
                 KliszaTextButton({
                     saving = true

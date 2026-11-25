@@ -58,6 +58,7 @@ class AlbumTransfers(context: Context, private val database: MediaIndex, private
     private val dao = database.media()
     private val albums = AlbumRepository(database)
     val names = AlbumNames(context.applicationContext, store, database, storageMutex)
+    val hiding = SystemFolderHiding(context.applicationContext, store, database, storageMutex)
 
     suspend fun createAlbum(name: String): CreateAlbumResult = storageMutex.withLock {
         withContext(Dispatchers.IO) {

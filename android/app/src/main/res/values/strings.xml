@@ -208,6 +208,9 @@
     <string name="settings_show_hidden">Pokaż ukryte</string>
     <string name="album_hide">Ukryj</string>
     <string name="album_hide_in_app">Ukryj w Kliszy</string>
+    <string name="album_hide_in_system">Ukryj w całym telefonie</string>
+    <string name="album_hide_system_help">Folder i jego podfoldery znikną też z innych galerii.</string>
+    <string name="album_hide_system_unavailable">Ta opcja wymaga istniejącego folderu i dostępu do wszystkich plików.</string>
     <string name="album_hide_owner">Ukryj wszystko od tej aplikacji</string>
     <string name="album_hide_failed">Nie udało się ukryć albumu. Otwórz go ponownie i spróbuj jeszcze raz.</string>
     <string name="album_hidden">Ukryty album</string>

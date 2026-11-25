@@ -231,7 +231,7 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                                 hiding = false
                                 if (success) {
                                     haptics.play(KliszaHaptic.CONFIRM)
-                                    navigation.back()
+                                    if (navigation.state.value.albumId == albumId) navigation.back()
                                 } else scope.launch { notice.showSnackbar(hideFailed) }
                             }
                         }

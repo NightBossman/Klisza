@@ -23,6 +23,7 @@ import pl.nightbosman.klisza.core.files.AlbumUndoResult
 import pl.nightbosman.klisza.core.files.CreateAlbumResult
 import pl.nightbosman.klisza.core.files.RenameResult
 import pl.nightbosman.klisza.core.model.FolderClass
+import pl.nightbosman.klisza.core.model.HideScope
 import pl.nightbosman.klisza.core.model.MediaType
 import pl.nightbosman.klisza.core.model.ReceiptVia
 
@@ -196,6 +197,38 @@ class AlbumTransfersTest {
             assertTrue(db.metadata().events().isEmpty())
         } finally {
             sidecar.delete()
+        }
+    }
+
+    @Test fun systemHideRescansTheFolderAndItsChildrenWithoutDeletingMedia() = runBlocking {
+        assumeTrue("All-files access is required", Environment.isExternalStorageManager())
+        val name = "Klisza-E4-${UUID.randomUUID()}"
+        val album = source.copy(path = "Pictures/$name/", name = name)
+        val child = album.copy(albumId = "child", path = album.path + "Child/", name = "Child")
+        cleanups += listOf(album, child)
+        val photo = add(album, "photo.jpg", "large.jpg")
+        val nested = add(child, "nested.webp", "animated.webp")
+        val indexed = index(album, photo, "system-hide")
+        index(child, nested, "system-child")
+        val original = bytes(photo)
+        val folder = requireNotNull(File(column(photo, DATA)).parentFile)
+        val marker = File(folder, ".nomedia")
+        try {
+            assertTrue(transfers.hiding.canHide(album.albumId))
+            assertTrue(transfers.hiding.hide(album.albumId))
+            assertTrue(marker.isFile)
+            assertTrue(entries(album).isEmpty())
+            assertTrue(entries(child).isEmpty())
+            assertEquals(HideScope.SYSTEM, db.media().album(album.albumId)?.hideScope)
+            assertTrue(db.media().observePhotos().first().isEmpty())
+            assertTrue(transfers.hiding.show(album.albumId))
+            assertFalse(marker.exists())
+            assertEquals(photo, entries(album)["photo.jpg"])
+            assertEquals(nested, entries(child)["nested.webp"])
+            assertArrayEquals(original, bytes(photo))
+            assertEquals(indexed.mediaId, db.media().item(indexed.mediaId)?.mediaId)
+        } finally {
+            if (marker.exists()) transfers.hiding.show(album.albumId)
         }
     }
 

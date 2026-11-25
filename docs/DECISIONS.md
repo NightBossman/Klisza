@@ -1840,3 +1840,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Reguła według aplikacji porównuje pakiet właściciela z MediaStore. W albumie mieszanym zostają widoczne elementy pozostałych właścicieli. „Pokaż ukryte” pokazuje zakryte albumy w Albumach i pozwala wybrać je w „Dodaj do albumu” zgodnie z KL-DODAJ-2. Wstęga i kolekcje nadal pomijają ukryte elementy.
 - **Dlaczego:** Źródło z nazwy zrzutu wskazuje aplikację obecną na ekranie, więc może różnić się od właściciela. Niezależne reguły folderu i właściciela można przywracać osobno.
+
+### D-301 · Przywracanie skanu folderu (etap E4)
+
+- **Decyzja:** Zakres systemowy zapisuje stan folderu w indeksie, tworzy pusty plik `.nomedia` i zleca skan katalogu wraz z jego podfolderami. Przywrócenie usuwa znacznik programu i skanuje ten sam katalog. Klisza nie przejmuje zastanego znacznika. Po niepotwierdzonym skanie zachowuje wpis, żeby można było powtórzyć przywrócenie.
+- **Dlaczego:** MediaProvider uzgadnia typ plików według katalogu, a zachowany wpis umożliwia pokazanie ukrycia po zniknięciu jego elementów z kolekcji Androida. [Skan folderu w MediaProvider](https://android.googlesource.com/platform/packages/providers/MediaProvider/+/c5418e2471717b9f42760a3f7a628118c661d6dc/src/com/android/providers/media/scan/ModernMediaScanner.java#313).
