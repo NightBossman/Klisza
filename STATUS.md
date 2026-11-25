@@ -21,7 +21,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ⏳ · F ⏳ · G ⏳ ·
 - E4: ukrywanie w Kliszy i w systemie oraz sugestie ukrycia folderów.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- E4: w kodzie są filtr Wstęgi, reguły ukrywania, skan po zmianie .nomedia i sugestie pamięci podręcznej. Do zamknięcia weryfikacja na POCO, odbiór i CI.
+- E4: na POCO przeszła próba folderów z demo-media. Po skanie MediaProvider zapisał ścieżkę w .nomedia, co blokowało Pokaż. Poprawiono obsługę znacznika. Zostały ponowna próba, regresja i CI.
 
 ## Zadania właściciela (najwyżej 5)
 - E1–E3: na podpisanym APK odbierz zmianę nazw, okładki, sprzątanie pustych własnych folderów i Cofnij. Odbierz też zakładkę Albumy, Dodaj do albumu, osiem sekund na Cofnij i Przejdź, ustawienie domyślnej akcji, Nowy album i próbę między pamięcią telefonu a kartą SD. Lista z próbami obu motywów, tekstu 200%, czytnika i animacji 0 jest w docs/TESTY-ZAKLADKI-ALBUMY.md.

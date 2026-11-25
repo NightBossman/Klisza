@@ -26,7 +26,12 @@ internal class DeleteCoordinator(private val resolver: ContentResolver) {
     fun removeMediaScanMarker(folder: Path): Boolean {
         val marker = folder.resolve(".nomedia")
         if (Files.notExists(marker, NOFOLLOW_LINKS)) return true
-        if (!Files.isRegularFile(marker, NOFOLLOW_LINKS) || Files.size(marker) != 0L) return false
+        if (!Files.isRegularFile(marker, NOFOLLOW_LINKS)) return false
+        val scannedPath = folder.toString().encodeToByteArray()
+        val size = Files.size(marker)
+        // MediaProvider records the folder path in the marker after a completed scan.
+        if (size != 0L && (size != scannedPath.size.toLong() ||
+                !Files.readAllBytes(marker).contentEquals(scannedPath))) return false
         Files.deleteIfExists(marker)
         return true
     }
