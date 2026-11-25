@@ -40,7 +40,7 @@ import pl.nightbosman.klisza.photos.request
 @Composable
 internal fun AlbumsTab(state: AlbumsState = AlbumsState(loading = false), columns: Int = 3, list: Boolean = false,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap? = { null }, onRetry: () -> Unit = {},
-    onAlbum: (String) -> Unit = {}, onCollection: (Collection) -> Unit = {}) {
+    onAlbum: (String) -> Unit = {}, onCollection: (Collection) -> Unit = {}, onNewAlbum: (() -> Unit)? = null) {
     val sections = remember(state.cards) { state.cards.groupBy { card ->
         when {
             card.isCamera() -> R.string.albums_camera
@@ -57,6 +57,13 @@ internal fun AlbumsTab(state: AlbumsState = AlbumsState(loading = false), column
                 items(Collection.entries, key = { it.name }) { collection ->
                     CollectionTile(collection, state.covers[collection], loadThumbnail) { onCollection(collection) }
                 }
+            }
+        }
+        if (onNewAlbum != null) item(span = { GridItemSpan(maxLineSpan) }) {
+            KliszaTextButton(onNewAlbum, Modifier.testTag("albums_new")) {
+                Icon(KliszaIcons.FolderPlus, null)
+                Spacer(Modifier.width(KliszaSpacing.unit))
+                Text(stringResource(R.string.new_album))
             }
         }
         when {
@@ -112,16 +119,25 @@ private fun AlbumTile(card: AlbumCard, list: Boolean, loadThumbnail: suspend (Th
         CoverImage(card.cover, Modifier.size(72.dp), KliszaShapes.albumCover, KliszaIcons.Image, loadThumbnail) {}
         Column {
             AlbumName(name)
-            AlbumCount(card.itemCount)
-            if (card.archiveToCiemnia) ArchiveProgress(card)
+            AlbumTileCount(card.itemCount)
+            if (card.archiveToCiemnia && card.itemCount > 0) ArchiveProgress(card)
         }
     } else Column(tile, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         CoverImage(card.cover, Modifier.fillMaxWidth().aspectRatio(1f), KliszaShapes.albumCover, KliszaIcons.Image, loadThumbnail) {
-            if (card.archiveToCiemnia) Box(Modifier.align(Alignment.BottomStart).padding(4.dp)) { ArchiveProgress(card) }
+            if (card.archiveToCiemnia && card.itemCount > 0) {
+                Box(Modifier.align(Alignment.BottomStart).padding(4.dp)) { ArchiveProgress(card) }
+            }
         }
         AlbumName(name)
-        AlbumCount(card.itemCount)
+        AlbumTileCount(card.itemCount)
     }
+}
+
+@Composable
+private fun AlbumTileCount(count: Int) {
+    if (count == 0) Text(stringResource(R.string.album_empty_card), style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
+    else AlbumCount(count)
 }
 
 @Composable

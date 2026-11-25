@@ -1810,3 +1810,13 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Cofnij obejmuje udane zapisy z danej operacji. Kopie usuwa koordynator usuwania po sprawdzeniu ścieżki i generacji MediaStore. Przeniesienie wraca przez ten sam mechanizm zapisu z zachowaniem identyfikatora Kliszy. Jeżeli pierwotną nazwę zajęto w międzyczasie, przywracany element dostaje kolejny numer, także gdy zawartość się zgadza.
 - **Dlaczego:** Cofnięcie zachowuje oba elementy i ich tożsamości, gdy od zapisu zmieniła się zawartość folderu.
+
+### D-295 · Pusty album i wybór elementów (etap E2 · część 3/3)
+
+- **Decyzja:** Nazwę pustego albumu rezerwuje wpis Room. Z zakładki Albumy po zapisie nazwy otwiera się siatka wyboru. Pominięcie wyboru pozostawia kafelek „Pusty”. Pierwszy element rozpoznany przez indeks kończy stan pustego albumu i zachowuje jego identyfikator.
+- **Dlaczego:** Synchronizacja umie odróżnić oczekujący album od folderu, który wcześniej istniał i zniknął.
+
+### D-296 · Widoczna nazwa zaczynająca się od kropki (etap E2 · część 3/3)
+
+- **Decyzja:** Gdy nazwa zaczyna się od kropki, okienko pokazuje ostrzeżenie i widoczną nazwę z prefiksem podkreślenia, np. „_.Album”. Ta nazwa obowiązuje w Kliszy i w ścieżce folderu.
+- **Dlaczego:** MediaProvider dopisuje podkreślenie podczas normalizacji ścieżki. Pokazanie wyniku przed utworzeniem pozwala utrzymać zgodność indeksu z rzeczywistym folderem. [Normalizacja w MediaProvider](https://android.googlesource.com/platform/packages/providers/MediaProvider/+/c5418e2471717b9f42760a3f7a628118c661d6dc/src/com/android/providers/media/MediaProvider.java#2846).

@@ -121,9 +121,14 @@ abstract class MediaDao {
           WHERE a.missingSinceMs IS NULL AND """ + GRID_VISIBILITY + """
         )
         SELECT a.albumId, a.name AS albumName, a.path AS albumPath, a.folderClass, a.archiveToCiemnia,
-          a.newItemsPolicy, ranked.itemCount, ranked.onPcCount, ranked.latest, """ + GRID_COLUMNS + """
-        FROM ranked JOIN media_items m ON m.mediaId = ranked.mediaId
-        JOIN albums a ON a.albumId = ranked.albumId WHERE ranked.coverPosition = 1
+          a.newItemsPolicy, COALESCE(ranked.itemCount, 0) AS itemCount, COALESCE(ranked.onPcCount, 0) AS onPcCount,
+          ranked.latest, """ + GRID_MEDIA_COLUMNS + """,
+          CASE WHEN m.mediaId IS NOT NULL THEN """ + IS_FAVORITE + """ END AS isFavorite,
+          CASE WHEN m.mediaId IS NOT NULL THEN """ + IS_ON_PC + """ END AS isOnPc
+        FROM albums a LEFT JOIN ranked ON ranked.albumId = a.albumId AND ranked.coverPosition = 1
+        LEFT JOIN media_items m ON m.mediaId = ranked.mediaId
+        WHERE m.mediaId IS NOT NULL OR (a.isDraft = 1 AND a.missingSinceMs IS NULL AND a.hideScope IS NULL
+          AND NOT EXISTS (SELECT 1 FROM hide_rules h WHERE h.albumId = a.albumId))
         """)
     abstract fun observeAlbumCards(): Flow<List<AlbumCard>>
     @Transaction
@@ -173,7 +178,7 @@ data class AlbumSummary(val albumId: String, val itemCount: Int, val coverMediaI
 data class AlbumCard(val albumId: String, val albumName: String, val albumPath: String,
     val folderClass: pl.nightbosman.klisza.core.model.FolderClass, val archiveToCiemnia: Boolean,
     val newItemsPolicy: pl.nightbosman.klisza.core.model.NewItemsPolicy, val itemCount: Int,
-    val onPcCount: Int, val latest: Long?, @Embedded val cover: GridMediaItem)
+    val onPcCount: Int, val latest: Long?, @Embedded val cover: GridMediaItem?)
 
 data class CollectionCover(@Embedded val cover: GridMediaItem, val itemCount: Int)
 

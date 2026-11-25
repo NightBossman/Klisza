@@ -34,10 +34,17 @@ internal class AlbumMediaStore(private val context: Context) {
     fun volumes(): Set<String> = MediaStore.getExternalVolumeNames(context)
 
     fun availableBytes(volume: String): Long {
-        val root = storage.storageVolumes.firstOrNull { it.mediaStoreVolumeName == volume }?.directory
-            ?: throw IOException("Storage volume unavailable")
-        return StatFs(root.absolutePath).availableBytes
+        return StatFs(volumeDirectory(volume).absolutePath).availableBytes
     }
+
+    fun pathExists(volume: String, directory: String, name: String): Boolean {
+        val parent = File(volumeDirectory(volume), directory)
+        return File(parent, name).exists() || parent.list().orEmpty().any { it.equals(name, ignoreCase = true) }
+    }
+
+    private fun volumeDirectory(volume: String) =
+        storage.storageVolumes.firstOrNull { it.mediaStoreVolumeName == volume }?.directory
+            ?: throw IOException("Storage volume unavailable")
 
     fun sourceUri(item: MediaItemEntity): Uri = ContentUris.withAppendedId(
         collection(item.volumeName, item.mediaType), requireNotNull(item.mediaStoreId))

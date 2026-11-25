@@ -20,7 +20,9 @@ Menedżer plików i inne aplikacje mogą otworzyć zdjęcie lub film w Kliszy. P
 
 W bieżącym kodzie zakładka Albumy pokazuje kolekcje i grupuje foldery w sekcjach Aparat, Moje albumy i Pozostałe. Okładki można przeglądać w dwóch lub trzech kolumnach albo na liście. Wnętrze albumu ma własne sortowanie i korzysta z tej samej gęstości siatki co Zdjęcia. Zrzuty ekranu łączą zdjęcia i nagrania ekranu oraz pozwalają filtrować według aplikacji źródłowej.
 
-„Dodaj do albumu” w zaznaczeniu i Opcjach Przeglądarki pokazuje miniatury wybranych elementów, podgląd folderów i ostatnio używane cele. Po wybraniu folderu można przenieść lub skopiować elementy. Okienko pokazuje liczbę pomijanych duplikatów i wolne miejsce. Wybranie Ulubionych dodaje znaczniki z opcją „Cofnij”.
+„Dodaj do albumu” w zaznaczeniu i Opcjach Przeglądarki pokazuje miniatury, foldery i ostatnio używane cele. W Ustawieniach można wybrać „Pytaj”, „Zawsze przenoś” albo „Zawsze kopiuj”. Okienko w trybie „Pytaj” pokazuje pomijane duplikaty i wolne miejsce. Po operacji przez osiem sekund można ją cofnąć lub przejść do albumu. Wybranie Ulubionych dodaje znaczniki z opcją „Cofnij”.
+
+„Nowy album” jest dostępny w Albumach i w arkuszu „Dodaj do albumu”. Można użyć zaznaczonych elementów, wybrać je z siatki lub zostawić album pusty. Folder w `Pictures` powstaje przy zapisie pierwszego elementu.
 
 Najnowsze wydanie obu aplikacji jest na stronie [Wydania](https://github.com/NightBossman/Klisza/releases). Bieżący etap i zadania właściciela są w [STATUS.md](STATUS.md), a zmiany w wydaniach w [CHANGELOG.md](CHANGELOG.md).
 

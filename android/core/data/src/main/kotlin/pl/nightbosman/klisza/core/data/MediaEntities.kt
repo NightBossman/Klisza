@@ -22,6 +22,7 @@ data class AlbumEntity(
     val archiveToCiemnia: Boolean = false,
     val newItemsPolicy: NewItemsPolicy = NewItemsPolicy.REMIND,
     val missingSinceMs: Long? = null,
+    @ColumnInfo(defaultValue = "0") val isDraft: Boolean = false,
 )
 
 @Entity(

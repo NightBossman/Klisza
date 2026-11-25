@@ -130,6 +130,8 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Dodaj do albumu | `AddToAlbumSheet` | Arkusz wyboru albumu docelowego. |
 | Ostatnio używane | `RecentTargets` | Albumy ostatnio wybierane jako cel dodawania. |
 | Domyślna akcja dodawania | `AddToAlbumAction` (`ASK`, `MOVE`, `COPY`) | Pytaj, Przenieś albo Kopiuj w ustawieniach „Dodaj do albumu”. (B2) |
+| Nowy album | `NewAlbumDialog`, `NewAlbumMediaPicker` | Nazwanie własnego albumu i wybór elementów, gdy nie ma zaznaczenia. (E2) |
+| Pusty album | `AlbumEntity.isDraft` | Nowy album zapisany w indeksie, oczekujący na pierwszy element. Kafelek pokazuje „Pusty”. (E2) |
 | Sortowanie albumów | `AlbumSort` (`LAST_ITEM`, `NAME`, `COUNT`) | Ostatni element, nazwa albo liczba elementów. (B2) |
 | Prywatne | `PrivateAlbum` | Album ukryty przed resztą Kliszy, otwierany odciskiem palca. |
 | Album archiwizowany | `Album.archiveToCiemnia` | Album objęty kopią zapasową w Ciemni. |
@@ -217,6 +219,8 @@ Te napisy mają brzmieć dokładnie tak w każdym miejscu interfejsu.
 | Dodaj do albumu | Opcje przeglądarki, pasek akcji zaznaczania |
 | Przenieś · Kopiuj · Anuluj | Okienko po wyborze albumu docelowego |
 | Cofnij | Pasek po operacjach na plikach |
+| Przejdź | Pasek po przeniesieniu albo skopiowaniu do albumu (E2) |
+| Nowy album | Albumy i arkusz Dodaj do albumu (E2) |
 | Usuń po potwierdzeniu odbioru | Ostrzeżenie przed usunięciem niewysłanych |
 | Usuń tylko te, które już dotarły | Ostrzeżenie przed usunięciem niewysłanych (grupa) |
 | Usuń wszystko mimo to | Ostrzeżenie przed usunięciem niewysłanych |

@@ -49,7 +49,9 @@ class AlbumRepository(private val database: MediaIndex, private val now: () -> L
     suspend fun reconcile(volume: String, presence: FolderPresence) = database.withTransaction {
         for (album in dao.albumsOnVolume(volume)) {
             val owners = owners(album.albumId)
-            val exists = if (owners.values.sum() > 0) true else presence.exists(volume, album.path)
+            val hasItems = owners.isNotEmpty()
+            if (album.isDraft && !hasItems) continue
+            val exists = if (hasItems) true else presence.exists(volume, album.path)
             val current = if (exists == true) restore(album) else expire(album)
             val folderClass = FolderPolicy.classify(current.path, current.folderClass, owners)
             val missing = when (exists) {
@@ -57,7 +59,7 @@ class AlbumRepository(private val database: MediaIndex, private val now: () -> L
                 false -> current.missingSinceMs ?: now()
                 null -> current.missingSinceMs
             }
-            val changed = current.copy(folderClass = folderClass, missingSinceMs = missing)
+            val changed = current.copy(folderClass = folderClass, missingSinceMs = missing, isDraft = false)
             if (changed != album) dao.putAlbum(changed)
         }
     }

@@ -8,6 +8,7 @@ import android.provider.MediaStore.MediaColumns.*
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.UUID
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import org.junit.After
@@ -18,6 +19,7 @@ import pl.nightbosman.klisza.core.data.*
 import pl.nightbosman.klisza.core.files.AlbumTransferResult
 import pl.nightbosman.klisza.core.files.AlbumTransfers
 import pl.nightbosman.klisza.core.files.AlbumUndoResult
+import pl.nightbosman.klisza.core.files.CreateAlbumResult
 import pl.nightbosman.klisza.core.model.MediaType
 import pl.nightbosman.klisza.core.model.ReceiptVia
 
@@ -78,6 +80,22 @@ class AlbumTransfersTest {
 
         assertEquals(AlbumUndoResult(0, 1), transfers.undo(requireNotNull(result.undo)))
         assertEquals(copy, entries(target).getValue("changed.webp"))
+    }
+
+    @Test fun newAlbumReservesItsNameAndAcceptsItsFirstCopy() = runBlocking {
+        val name = "Klisza-E2-${UUID.randomUUID()}"
+        val draft = (transfers.createAlbum(name) as CreateAlbumResult.Created).album
+        cleanups += draft
+        assertTrue(draft.isDraft)
+        assertEquals("Pictures/$name/", draft.path)
+        assertTrue(entries(draft).isEmpty())
+        assertNull(db.media().observeAlbumCards().first().single().cover)
+        assertEquals(CreateAlbumResult.NameTaken, transfers.createAlbum(name.lowercase()))
+
+        val first = index(source, add(source, "media.webp", "animated.webp"), "first")
+        val preview = requireNotNull(transfers.preview(setOf(first.mediaId), draft.albumId))
+        assertEquals(1, transfers.execute(preview, move = false).completed)
+        assertNotNull(entries(draft)["media.webp"])
     }
 
     @Test fun movingOnOneVolumePreservesMediaStoreIdAndKliszaMetadata() = runBlocking {

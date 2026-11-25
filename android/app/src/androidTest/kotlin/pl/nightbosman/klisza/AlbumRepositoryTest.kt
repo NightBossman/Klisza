@@ -34,16 +34,37 @@ class AlbumRepositoryTest {
         db.metadata().putHideRule(HideRuleEntity("source", HideRuleType.BY_APP, sourceApp = "demo.hidden"))
         dao.putAlbum(album.copy(coverMediaId = items[0].mediaId))
         val custom = dao.observeAlbumCards().first().single()
-        assertEquals(items[0].mediaId, custom.cover.mediaId)
+        assertEquals(items[0].mediaId, custom.cover?.mediaId)
         assertEquals(2, custom.itemCount)
         assertEquals(1L, custom.latest)
         dao.putAlbum(album.copy(coverMediaId = items[3].mediaId))
         val fallback = dao.observeAlbumCards().first().single()
-        assertEquals(items[1].mediaId, fallback.cover.mediaId)
+        assertEquals(items[1].mediaId, fallback.cover?.mediaId)
         assertEquals(listOf(items[1].mediaId, items[0].mediaId), dao.observeAlbumGrid(album.albumId).first().map { it.mediaId })
         assertEquals(1, dao.setAlbumSort(album.albumId, SortField.NAME, SortDirection.ASCENDING))
         assertEquals(SortField.NAME, dao.observeAlbum(album.albumId).first()?.sortField)
         assertEquals(SortDirection.ASCENDING, dao.observeAlbum(album.albumId).first()?.sortDirection)
+    }
+
+    @Test fun draftSurvivesMissingFolderAndKeepsItsIdentityWhenFirstIndexed() = runBlocking {
+        val draft = AlbumEntity("draft", "demo", "Pictures/Demo/", "Demo", FolderClass.OWN, isDraft = true)
+        dao.putAlbum(draft)
+        repository.reconcile("demo", FolderPresence { _, _ -> false })
+        val empty = dao.observeAlbumCards().first().single()
+        assertEquals(draft.albumId, empty.albumId)
+        assertEquals(0, empty.itemCount)
+        assertNull(empty.cover)
+        assertEquals(draft, dao.observeAlbum(draft.albumId).first())
+        assertNull(dao.observeAlbumTargets(false).first().single().cover)
+
+        store.apply("demo", listOf(record(1)))
+        val saved = requireNotNull(dao.album(draft.albumId))
+        assertFalse(saved.isDraft)
+        assertEquals(FolderClass.OWN, saved.folderClass)
+        val filled = dao.observeAlbumCards().first().single()
+        assertEquals(draft.albumId, filled.albumId)
+        assertEquals(1, filled.itemCount)
+        assertNotNull(filled.cover)
     }
 
     @Test fun screenshotCollectionUsesOnlyDesignatedFoldersAndFiltersBySource() = runBlocking {

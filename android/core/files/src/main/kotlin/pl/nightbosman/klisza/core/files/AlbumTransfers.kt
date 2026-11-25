@@ -5,8 +5,10 @@ import android.content.ContentUris
 import android.content.Context
 import android.database.sqlite.SQLiteException
 import android.net.Uri
+import android.os.Environment
 import android.provider.MediaStore
 import java.io.IOException
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -19,7 +21,10 @@ import pl.nightbosman.klisza.core.data.MediaIndex
 import pl.nightbosman.klisza.core.data.MediaItemEntity
 import pl.nightbosman.klisza.core.model.AlbumTransferFile
 import pl.nightbosman.klisza.core.model.AlbumTransferPlan
+import pl.nightbosman.klisza.core.model.FolderClass
 import pl.nightbosman.klisza.core.model.MediaType
+import pl.nightbosman.klisza.core.model.folderNameError
+import pl.nightbosman.klisza.core.model.visibleFolderName
 import pl.nightbosman.klisza.core.model.planAlbumTransfer
 
 data class AlbumTransferPreview internal constructor(internal val mediaIds: Set<String>, internal val albumId: String,
@@ -39,10 +44,33 @@ internal data class AlbumMoveOrigin(val mediaId: String, val album: AlbumEntity,
 
 data class AlbumUndoResult(val completed: Int, val failed: Int)
 
+sealed interface CreateAlbumResult {
+    data class Created(val album: AlbumEntity) : CreateAlbumResult
+    data object NameTaken : CreateAlbumResult
+    data object Failed : CreateAlbumResult
+}
+
 class AlbumTransfers(context: Context, private val database: MediaIndex, private val storageMutex: Mutex) {
     private val store = AlbumMediaStore(context.applicationContext)
     private val journal = AlbumMoveJournal(context.applicationContext)
     private val dao = database.media()
+
+    suspend fun createAlbum(name: String): CreateAlbumResult = storageMutex.withLock {
+        withContext(Dispatchers.IO) {
+            val folderName = visibleFolderName(name)
+            if (folderNameError(folderName) != null) return@withContext CreateAlbumResult.Failed
+            storageResult {
+                val volume = MediaStore.VOLUME_EXTERNAL_PRIMARY
+                val directory = Environment.DIRECTORY_PICTURES
+                val path = "$directory/$folderName/"
+                if (dao.albumsOnVolume(volume).any { it.path.equals(path, ignoreCase = true) } ||
+                    store.pathExists(volume, directory, folderName)) return@storageResult CreateAlbumResult.NameTaken
+                val album = AlbumEntity(UUID.randomUUID().toString(), volume, path, folderName, FolderClass.OWN, isDraft = true)
+                dao.putAlbum(album)
+                CreateAlbumResult.Created(album)
+            } ?: CreateAlbumResult.Failed
+        }
+    }
 
     suspend fun preview(ids: Set<String>, albumId: String): AlbumTransferPreview? = storageMutex.withLock {
         withContext(Dispatchers.IO) { storageResult { prepare(ids, albumId).preview(ids) } }

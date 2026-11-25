@@ -165,8 +165,9 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                 val claimFailed = stringResource(R.string.claim_folders_failed)
                 val settingsFailed = stringResource(R.string.onboarding_write_failed)
                 val loadThumbnail: suspend (ThumbnailRequest) -> Bitmap? = { thumbnails?.load(it) }
-                val openAddToAlbum = rememberAddToAlbum(photosViewModel.takeIf { state.access.canReadMedia },
-                    albumsViewModel, albumTransfers, notice, settings.addToAlbumAction, navigation::openAlbum, loadThumbnail)
+                val addToAlbum = rememberAddToAlbum(photosViewModel.takeIf { state.access.canReadMedia },
+                    albumsViewModel, albumTransfers, notice, settings, navigation::openAlbum, loadThumbnail)
+                val openAddToAlbum = addToAlbum?.open
                 val selectionActions: @Composable () -> Unit = {
                     if (selectionSummary != null && toggleFavorites != null && state.access.canReadMedia) {
                         key(destination.selected) {
@@ -246,7 +247,7 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                             albums = {
                                 val catalog = albumsViewModel?.state?.collectAsStateWithLifecycle()?.value ?: AlbumsState(loading = false)
                                 AlbumsTab(catalog, settings.albumColumns, settings.albumList, loadThumbnail,
-                                    { albumsViewModel?.retry() }, navigation::openAlbum, navigation::openCollection)
+                                    { albumsViewModel?.retry() }, navigation::openAlbum, navigation::openCollection, addToAlbum?.newAlbum)
                             },
                             indexProgress = { if (state.access.canReadMedia) PhotosIndexProgress(state.index) },
                             selection = selectionSummary, onClearSelection = { navigation.select(emptySet()) },

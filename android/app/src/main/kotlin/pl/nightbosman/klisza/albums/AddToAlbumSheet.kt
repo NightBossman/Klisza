@@ -40,7 +40,7 @@ import pl.nightbosman.klisza.core.model.ThumbnailRequest
 @Composable
 internal fun AddToAlbumSheet(request: AddToAlbumRequest, targets: AddToAlbumTargets,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onDismiss: () -> Unit, onRetry: () -> Unit,
-    onFolder: ((AlbumTargetCard, String) -> Unit)?, onFavorites: () -> Unit) {
+    onFolder: ((AlbumTargetCard, String) -> Unit)?, onNewAlbum: (() -> Unit)? = null, onFavorites: () -> Unit) {
     var showApps by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     val favorites = stringResource(R.string.favorites)
@@ -63,13 +63,17 @@ internal fun AddToAlbumSheet(request: AddToAlbumRequest, targets: AddToAlbumTarg
             horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid),
             verticalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid)) {
             item(span = { GridItemSpan(maxLineSpan) }) { AddToAlbumHeader(request, loadThumbnail) }
-            if (filter.isEmpty() && recent.isNotEmpty()) {
+            if (onNewAlbum != null || (filter.isEmpty() && recent.isNotEmpty())) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Column(verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
-                        TargetHeading(stringResource(R.string.add_album_recent))
+                        if (filter.isEmpty() && recent.isNotEmpty()) TargetHeading(stringResource(R.string.add_album_recent))
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid),
                             modifier = Modifier.testTag("add_album_recent")) {
-                            items(recent, key = { it }) { id ->
+                            if (onNewAlbum != null) item {
+                                TargetTile(stringResource(R.string.new_album), null, KliszaIcons.FolderPlus, loadThumbnail,
+                                    Modifier.width(72.dp).testTag("add_album_new"), onClick = onNewAlbum)
+                            }
+                            items(recent.takeIf { filter.isEmpty() }.orEmpty(), key = { it }) { id ->
                                 if (id == FAVORITES_TARGET_ID) TargetTile(favorites, targets.favoritesCover,
                                     KliszaIcons.Heart, loadThumbnail, Modifier.width(72.dp), onClick = onFavorites)
                                 else foldersById[id]?.let {

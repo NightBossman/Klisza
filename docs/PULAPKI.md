@@ -24,6 +24,10 @@ Zalicz `:app:lintDebug` na aktualnym kodzie przed umówieniem monitów MIUI. Prz
 
 ## Android
 
+### MediaStore może zmienić nazwę folderu zaczynającą się od kropki
+
+MediaProvider normalizuje segmenty `RELATIVE_PATH` i dopisuje podkreślenie przed początkową kropką. Przy tworzeniu albumu pokaż efektywną nazwę przed zapisem i użyj jej w indeksie oraz MediaStore. Zapis z rozbieżnymi ścieżkami utrudnia sprawdzenie, gdzie faktycznie znalazł się plik. [Normalizacja w MediaProvider](https://android.googlesource.com/platform/packages/providers/MediaProvider/+/c5418e2471717b9f42760a3f7a628118c661d6dc/src/com/android/providers/media/MediaProvider.java#2846).
+
 ### Pusta okładka z `LEFT JOIN` w Room
 
 Dla `@Embedded` o typie nullable Room uznaje obiekt za pusty, gdy wszystkie kolumny jego projekcji są `NULL`. W E2 kolumny obliczane przez `EXISTS` zwracały `0` także przy braku okładki. Owiń takie wyrażenia warunkiem `CASE WHEN m.mediaId IS NOT NULL THEN … END` i sprawdź testem album bez okładki. Wzorzec jest w `MediaDao.observeAlbumTargets`.

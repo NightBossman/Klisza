@@ -17,7 +17,7 @@
 | KL-DODAJ-3 | Zaznacz element z Ulubionych oraz drugi bez znacznika. Wybierz Ulubione w arkuszu. Pasek podaje liczbę nowych znaczników. „Cofnij” usuwa znacznik drugiego elementu i zostawia pierwszy. Po ponownym otwarciu arkusza Ulubione pojawiają się w „Ostatnio używane”. |
 | DS-DOSTEP-1 do DS-DOSTEP-4, DS-RUCH-3 | Obejrzyj arkusz w obu motywach, z tekstem 200%, czytnikiem ekranu i wyłączonymi animacjami. Sprawdź widoczność liczby, odczyt nazwy i dopisku „bieżący”, wyszukiwanie oraz dostępność akcji „Cofnij”. |
 
-„Nowy album” wchodzi w części 3/3, a zapis do Prywatnych w E5.
+Zapis do Prywatnych dochodzi w E5.
 
 ## Przenoszenie i kopiowanie — E2 · część 2/3
 
@@ -34,6 +34,19 @@ Do prób użyj zdjęć i filmów z `tools/demo-media` w dwóch osobnych folderac
 `AlbumTransferPlanTest` sprawdza numery nazw, duplikaty i obliczenia miejsca. `AlbumTransfersTest` zapisuje dane demonstracyjne przez MediaStore, sprawdza bajty, datę modyfikacji, identyfikator Kliszy i powiązania indeksu. Test drugiego wolumenu wymaga zamontowanej karty SD.
 
 Na POCO zakres E2 zaliczył 26 prób, a pełna regresja 214 prób. W obu seriach pominięto przypadek przeniesienia między wolumenami, ponieważ telefon widział tylko pamięć wewnętrzną. Usunięto dwa pakiety i puste foldery testowe. MediaStore zwrócił zero wpisów testowych.
+
+## Cofnij, Przejdź i Nowy album — E2 · część 3/3
+
+| Wymaganie | Próba |
+|---|---|
+| KL-DODAJ-5, KL-DODAJ-6 | Przenieś dwa elementy demonstracyjne z różnych albumów. Sprawdź „Cofnij” i „Przejdź” na jednym pasku. Cofnij i sprawdź wcześniejsze foldery, daty i Ulubione. Powtórz między pamięcią telefonu i kartą SD. |
+| KL-DODAJ-5, KL-ORG-2 | Skopiuj element do albumu z zajętą nazwą i cofnij. Sprawdź, że zniknęła tylko nowa kopia z sufiksem. Przenieś element ponownie i naciśnij „Przejdź”. Sprawdź siatkę albumu i Wstecz do Albumów. Powtórz i odczekaj osiem sekund. Pasek ma zniknąć. |
+| KL-DODAJ-4, KL-USTAWIENIA-1 | W Ustawieniach → Pliki sprawdź domyślne „Pytaj” oraz oba tryby automatyczne. Zamknij i otwórz Kliszę, po czym wybierz album. Okienko wyboru ma się pokazać tylko w trybie „Pytaj”. Sprawdź odmowę systemowego dostępu do zapisu i brak miejsca w trybie automatycznym. |
+| KL-DODAJ-1, KL-ORG-1, D-054 | Wybierz „Nowy album” z zaznaczenia. Sprawdź, że kafelek 72 dp poprzedza ostatnie cele i że po wpisaniu nazwy operacja używa zaznaczenia. Z Albumów utwórz drugi album i wybierz zdjęcie z siatki. Utwórz trzeci album i pomiń wybór. Kafelek „Pusty” ma przetrwać ponowne otwarcie aplikacji, a folder w `Pictures` ma się pojawić po dodaniu pierwszego elementu. |
+| KL-ORG-1, D-054 | Sprawdź pustą nazwę, nazwę zajętą z inną wielkością liter, ukośnik, `NUL.txt` i nazwę z kropką na początku. Dla początkowej kropki okienko pokazuje ostrzeżenie i nazwę z podkreśleniem. |
+| DS-EKRANY-7, DS-DOSTEP-1 do DS-DOSTEP-4, DS-RUCH-3 | Powtórz próbę paska, nazwy i wyboru z siatki w obu motywach, przy 200% tekstu, z czytnikiem i animacjami 0. Sprawdź zawijanie przycisków paska i dostępność obu akcji. |
+
+`FolderNameTest` sprawdza walidację nazw. `AlbumTransfersTest` sprawdza pierwszą kopię do pustego albumu, cofanie kopiowania i przeniesienia, konflikt nazwy oraz ochronę zmienionej kopii. `AlbumRepositoryTest` sprawdza stan pustego albumu i jego identyfikator po pierwszym indeksowaniu. `MediaIndexTest` sprawdza migrację, a `SettingsScreenTest` zapis domyślnej akcji i ponowny odczyt przy tekście 200%.
 
 ## Przewijanie albumu na POCO
 
