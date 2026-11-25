@@ -164,6 +164,7 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                 val sortFailed = stringResource(R.string.sort_write_failed)
                 val claimFailed = stringResource(R.string.claim_folders_failed)
                 val setCover = rememberSetAlbumCover(albumsViewModel, notice)
+                val rename = rememberAlbumRename(albumTransfers?.names, notice)
                 val settingsFailed = stringResource(R.string.onboarding_write_failed)
                 val loadThumbnail: suspend (ThumbnailRequest) -> Bitmap? = { thumbnails?.load(it) }
                 val addToAlbum = rememberAddToAlbum(photosViewModel.takeIf { state.access.canReadMedia },
@@ -235,6 +236,7 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                             }, screenshotSources, destination.screenshotSource, navigation::filterScreenshots,
                             notice.takeIf { viewer == null },
                             onPickCover = setCover?.takeIf { currentGrid.items.isNotEmpty() }?.let { { pickingCover = true } },
+                            onRename = rename?.folder?.let { open -> albumId?.let { id -> { open(id) } } },
                             selectionActions) {
                             if (unavailable || pending) PhotosEmptyState(collection?.icon ?: KliszaIcons.Image,
                                 stringResource(if (unavailable) R.string.album_unavailable else R.string.album_empty))
@@ -276,6 +278,7 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                     onToggleFavorite = toggleFavorites?.let { toggle -> { toggle(setOf(it)) } }, notice = notice,
                     onAddToAlbum = openAddToAlbum?.let { open -> { open(listOf(it), destination.albumId) } },
                     onSetCover = setCover?.let { save -> { save(it, null) } },
+                    onRename = rename?.file,
                     onWatermark = { item, uri -> openWatermark(WatermarkRequest(listOf(WatermarkSource(uri, item.takenAt)))) })
             }
         }

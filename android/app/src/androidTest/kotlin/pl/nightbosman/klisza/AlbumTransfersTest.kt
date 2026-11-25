@@ -3,6 +3,7 @@ package pl.nightbosman.klisza
 import android.content.ContentUris
 import android.content.ContentValues
 import android.net.Uri
+import android.os.Environment
 import android.provider.MediaStore
 import android.provider.MediaStore.MediaColumns.*
 import androidx.test.platform.app.InstrumentationRegistry
@@ -20,6 +21,8 @@ import pl.nightbosman.klisza.core.files.AlbumTransferResult
 import pl.nightbosman.klisza.core.files.AlbumTransfers
 import pl.nightbosman.klisza.core.files.AlbumUndoResult
 import pl.nightbosman.klisza.core.files.CreateAlbumResult
+import pl.nightbosman.klisza.core.files.RenameResult
+import pl.nightbosman.klisza.core.model.FolderClass
 import pl.nightbosman.klisza.core.model.MediaType
 import pl.nightbosman.klisza.core.model.ReceiptVia
 
@@ -100,6 +103,54 @@ class AlbumTransfersTest {
 
     @Test fun movingOnOneVolumePreservesMediaStoreIdAndKliszaMetadata() = runBlocking {
         moveAndCheck(target, sameVolume = true)
+    }
+
+    @Test fun fileRenameKeepsExtensionAndIdentityAndRejectsOccupiedNames() = runBlocking {
+        val uri = add(source, "original.jpg", "large.jpg")
+        val item = index(source, uri, "rename")
+        add(source, "Occupied.jpg", "large.jpg")
+        val favorite = FavoriteEntity(item.mediaId, date)
+        db.metadata().putFavorite(favorite)
+        val file = requireNotNull(transfers.names.file(item.mediaId))
+        assertEquals(RenameResult.NameTaken, transfers.names.check(file, "occupied"))
+        assertEquals(RenameResult.NameTaken, transfers.names.rename(file, "occupied"))
+        assertEquals(RenameResult.Renamed, transfers.names.rename(file, "new.name"))
+        assertEquals(uri, entries(source).getValue("new.name.jpg"))
+        assertEquals(source.path + "new.name.jpg", db.media().item(item.mediaId)?.path)
+        assertEquals(favorite, db.metadata().favorite(item.mediaId))
+    }
+
+    @Test fun folderRenameKeepsMediaStoreRowsAndMovesFilesOutsideTheIndex() = runBlocking {
+        assumeTrue("All-files access is required", Environment.isExternalStorageManager())
+        val label = "Klisza-E3-${UUID.randomUUID()}"
+        val origin = source.copy(path = "Pictures/$label/", name = label, folderClass = FolderClass.OWN)
+        val destination = origin.copy(path = "Pictures/$label-renamed/", name = "$label-renamed")
+        cleanups += listOf(origin, destination)
+        val uri = add(origin, "original.jpg", "large.jpg")
+        val original = index(origin, uri, "rename-folder")
+        assertEquals(1, db.media().setAlbumCover(original.mediaId))
+        val originalFolder = requireNotNull(File(column(uri, DATA)).parentFile)
+        val sidecar = File(originalFolder, "sidecar.txt")
+        val destinationFolder = File(originalFolder.parentFile, destination.name)
+        val movedSidecar = File(destinationFolder, sidecar.name)
+        try {
+            assertTrue(sidecar.createNewFile())
+            assertTrue(destinationFolder.mkdir())
+            val folder = requireNotNull(transfers.names.folder(origin.albumId))
+            assertEquals(RenameResult.NameTaken, transfers.names.check(folder, destination.name))
+            assertEquals(RenameResult.NameTaken, transfers.names.rename(folder, destination.name))
+            assertTrue(destinationFolder.delete())
+            assertEquals(RenameResult.Renamed, transfers.names.rename(folder, destination.name))
+            assertFalse(originalFolder.exists())
+            assertTrue(movedSidecar.isFile)
+            assertEquals(uri, entries(destination).getValue("original.jpg"))
+            assertEquals(destination.path + "original.jpg", db.media().item(original.mediaId)?.path)
+            assertEquals(destination.path, db.media().album(origin.albumId)?.path)
+            assertEquals(original.mediaId, db.media().album(origin.albumId)?.coverMediaId)
+        } finally {
+            sidecar.delete()
+            movedSidecar.delete()
+        }
     }
 
     @Test fun movingToRemovableStoragePreservesKliszaMetadataAndTheOriginalBytes() = runBlocking {

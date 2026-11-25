@@ -1820,3 +1820,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Gdy nazwa zaczyna się od kropki, okienko pokazuje ostrzeżenie i widoczną nazwę z prefiksem podkreślenia, np. „_.Album”. Ta nazwa obowiązuje w Kliszy i w ścieżce folderu.
 - **Dlaczego:** MediaProvider dopisuje podkreślenie podczas normalizacji ścieżki. Pokazanie wyniku przed utworzeniem pozwala utrzymać zgodność indeksu z rzeczywistym folderem. [Normalizacja w MediaProvider](https://android.googlesource.com/platform/packages/providers/MediaProvider/+/c5418e2471717b9f42760a3f7a628118c661d6dc/src/com/android/providers/media/MediaProvider.java#2846).
+
+### D-297 · Zmiana ścieżek z zachowaniem tożsamości (etap E3)
+
+- **Decyzja:** Z dostępem do wszystkich plików zmieniamy nazwę na tym samym wolumenie przez system plików obsługiwany przez MediaProvider. Zamiar zmiany nazwy folderu zapisujemy przed operacją, a indeks aktualizujemy w jednej transakcji także dla podfolderów. Synchronizacja rozlicza zamiar przed odczytem MediaStore. Pusty album oczekujący na pierwszy element zmienia samą rezerwację nazwy. Plik bez dostępu do wszystkich plików zmienia nazwę przez MediaStore, po systemowej zgodzie na zapis, jeśli jest potrzebna. Kropka na początku używa widocznego prefiksu z D-296 również przy zmianie nazwy.
+- **Dlaczego:** Fizyczny folder może zawierać pliki spoza indeksu, a ustawienia albumu i powiązania elementów muszą zachować identyfikatory także po przerwaniu. [Obsługa zmiany nazwy w MediaProvider](https://android.googlesource.com/platform/packages/providers/MediaProvider/+/c5418e2471717b9f42760a3f7a628118c661d6dc/src/com/android/providers/media/MediaProvider.java#2067).

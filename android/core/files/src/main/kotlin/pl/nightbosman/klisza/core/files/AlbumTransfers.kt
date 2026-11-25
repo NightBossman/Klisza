@@ -54,6 +54,7 @@ class AlbumTransfers(context: Context, private val database: MediaIndex, private
     private val store = AlbumMediaStore(context.applicationContext)
     private val journal = AlbumMoveJournal(context.applicationContext)
     private val dao = database.media()
+    val names = AlbumNames(context.applicationContext, store, database, storageMutex)
 
     suspend fun createAlbum(name: String): CreateAlbumResult = storageMutex.withLock {
         withContext(Dispatchers.IO) {
@@ -84,6 +85,7 @@ class AlbumTransfers(context: Context, private val database: MediaIndex, private
         withContext(Dispatchers.IO) {
             storageResult {
                 recoverInterruptedMove()
+                names.recoverInterruptedRename()
                 if (move && journal.read() != null) throw IOException("Previous relocation is waiting for a volume")
                 val work = prepare(preview.mediaIds, preview.albumId)
                 val needed = if (move) work.plan.moveBytes else work.plan.copyBytes
@@ -116,6 +118,7 @@ class AlbumTransfers(context: Context, private val database: MediaIndex, private
 
     suspend fun undo(undo: AlbumTransferUndo): AlbumUndoResult = storageMutex.withLock {
         withContext(Dispatchers.IO) {
+            names.recoverInterruptedRename()
             val completed = undo.entries.count { entry ->
                 currentCoroutineContext().ensureActive()
                 storageResult {
@@ -168,6 +171,9 @@ class AlbumTransfers(context: Context, private val database: MediaIndex, private
         journal.clear()
         return null
     }
+
+    suspend fun recoverInterruptedChanges(): Set<String> =
+        listOfNotNull(recoverInterruptedMove(), names.recoverInterruptedRename()).toSet()
 
     private suspend fun prepare(ids: Set<String>, albumId: String): TransferWork {
         val target = dao.album(albumId)?.takeIf { it.missingSinceMs == null && it.volumeName in store.volumes() }
@@ -253,7 +259,7 @@ private data class TransferWork(val target: AlbumEntity, val sources: Map<Uri, T
         plan.repeatedInSelection, ids.size - sources.size, plan.entries.size, plan.copyBytes, plan.moveBytes, availableBytes)
 }
 
-private inline fun <T> storageResult(action: () -> T): T? = try { action() }
+internal inline fun <T> storageResult(action: () -> T): T? = try { action() }
     catch (_: IOException) { null }
     catch (_: SecurityException) { null }
     catch (_: IllegalArgumentException) { null }

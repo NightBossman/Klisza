@@ -9,6 +9,21 @@ private val reservedFolderNames = setOf("CON", "PRN", "AUX", "NUL") +
 
 fun visibleFolderName(name: String): String = if (name.startsWith('.')) "_$name" else name
 
+data class FileNameParts(val base: String, val extension: String) {
+    fun renamed(base: String): String = visibleFolderName(base) + extension
+
+    fun error(base: String): FolderNameError? =
+        folderNameError(visibleFolderName(base)) ?: folderNameError(renamed(base))
+
+    companion object {
+        fun from(name: String): FileNameParts {
+            val dot = name.lastIndexOf('.')
+            return if (dot > 0 && dot < name.lastIndex) FileNameParts(name.take(dot), name.substring(dot))
+                else FileNameParts(name, "")
+        }
+    }
+}
+
 fun folderNameError(name: String): FolderNameError? = when {
     name.isBlank() -> FolderNameError.EMPTY
     name.any { it.code < 32 || it == '\u007f' || it in "<>:\"/\\|?*" } -> FolderNameError.INVALID_CHARACTERS

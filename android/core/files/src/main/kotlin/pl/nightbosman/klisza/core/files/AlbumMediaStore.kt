@@ -42,7 +42,7 @@ internal class AlbumMediaStore(private val context: Context) {
         return File(parent, name).exists() || parent.list().orEmpty().any { it.equals(name, ignoreCase = true) }
     }
 
-    private fun volumeDirectory(volume: String) =
+    fun volumeDirectory(volume: String) =
         storage.storageVolumes.firstOrNull { it.mediaStoreVolumeName == volume }?.directory
             ?: throw IOException("Storage volume unavailable")
 

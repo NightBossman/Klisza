@@ -35,7 +35,7 @@ class KliszaApplication : Application(), Configuration.Provider {
     val albumTransfers by lazy { AlbumTransfers(this, mediaIndex, storageMutex) }
     val indexSync: IndexSync by lazy {
         IndexSync(mediaIndex, BenchmarkMediaSetup.indexSource(this), AndroidFolderPresence(this), sourceApps,
-            storageMutex, albumTransfers::recoverInterruptedMove)
+            storageMutex, albumTransfers::recoverInterruptedChanges)
     }
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(EnrichmentWorkerFactory { enrichInBackground() }).build()

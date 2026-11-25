@@ -112,10 +112,10 @@ private fun NewAlbumMediaPicker(album: AlbumEntity, photos: PhotosViewModel, set
     }
 }
 
-private fun FolderNameError.label() = when (this) {
-    FolderNameError.EMPTY -> R.string.new_album_name_empty
-    FolderNameError.INVALID_CHARACTERS -> R.string.new_album_name_characters
+internal fun FolderNameError.label(file: Boolean = false) = when (this) {
+    FolderNameError.EMPTY -> if (file) R.string.rename_file_name_empty else R.string.new_album_name_empty
+    FolderNameError.INVALID_CHARACTERS -> if (file) R.string.rename_file_name_characters else R.string.new_album_name_characters
     FolderNameError.RESERVED -> R.string.new_album_name_reserved
     FolderNameError.INVALID_ENDING -> R.string.new_album_name_ending
-    FolderNameError.TOO_LONG -> R.string.new_album_name_long
+    FolderNameError.TOO_LONG -> if (file) R.string.rename_file_name_long else R.string.new_album_name_long
 }
