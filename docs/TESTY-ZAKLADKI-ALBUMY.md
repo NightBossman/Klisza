@@ -50,6 +50,14 @@ Na POCO zakres E2 zaliczył 26 prób, a pełna regresja 214 prób. W obu seriach
 
 Na POCO pierwsza seria wykryła stary numer schematu w końcowej walidacji testu ponownego otwarcia bazy. Po korekcie APK testowego przeszło 51 prób zakresu i 218 prób pełnej regresji. W obu seriach pominięto jeden test między wolumenami z powodu braku karty SD.
 
+## Menu albumu i nazwy — E3
+
+- **KL-ORG-3** Przenieś ostatni element z własnego folderu. Folder ma zniknąć także wtedy, gdy był w nim tylko plik `.nomedia`. Wybierz „Cofnij” i sprawdź powrót folderu, elementu, sortowania i okładki. Powtórz z dodatkowym plikiem, którego Klisza nie wyświetla, oraz z folderem Aplikacji lub Systemowym. W obu przypadkach folder ma zostać.
+- **KL-ORG-4** Otwórz menu własnego albumu i sprawdź bieżącą nazwę. Wpisz prawidłową nazwę, nazwę zajętego folderu, `NUL`, nazwę ze znakiem `?` oraz nazwę zaczynającą się od kropki. Sprawdź komunikaty na bieżąco i zgodność zapisanej nazwy z podglądem. Po zmianie otwórz album i potwierdź jego ustawienia, okładkę oraz zawartość, w tym pliki spoza indeksu w menedżerze plików. Powtórz w pustym albumie i sprawdź dostępność akcji w menu wszystkich klas folderów.
+- **KL-ORG-5** W Opcjach Przeglądarki zmień nazwę zdjęcia oraz filmu. Sprawdź nieedytowalne rozszerzenie, odrzucenie zajętej nazwy i ostrzeżenie w folderze Aplikacji. Przy ograniczonym Dostępie do wszystkich plików sprawdź również systemową zgodę na zapis pliku innej aplikacji oraz odmowę.
+- **KL-ORG-6** Wybierz starszy element przez „Ustaw okładkę”, a drugi przez „Ustaw jako okładkę albumu” z Przeglądarki. Po przeniesieniu wybranej okładki do innego albumu sprawdź, czy poprzedni album pokazuje najnowszy dostępny element. Powtórz wybór w widoku listy.
+- Sprawdź menu, okienko i siatkę wyboru okładki w obu motywach, z tekstem 200%, czytnikiem ekranu i wyłączonymi animacjami. Zweryfikuj odczyt błędu nazwy, oddzielnego rozszerzenia i zmienionej okładki.
+
 ## Przewijanie albumu na POCO
 
 `PhotosScrollBenchmark.albumScroll` przygotowuje izolowany indeks 10 000 elementów i gęstość czterech kolumn. W każdym z trzech powtórzeń przechodzi z Albumów do siatki folderu z zestawu demonstracyjnego. Okno pomiarowe obejmuje trzy przewinięcia i kontrolę, czy pierwszy kafelek opuścił ekran. `FrameTimingMetric` raportuje czas CPU i opóźnienie względem terminu klatki. JankStats działa w wariancie benchmarkRelease.

@@ -37,6 +37,20 @@ class AlbumRepository(private val database: MediaIndex, private val now: () -> L
         }
     }
 
+    suspend fun removeEmptyFolder(volume: String, path: String, remove: () -> Boolean) = database.withTransaction {
+        val album = dao.folder(volume, path) ?: return@withTransaction
+        if (path.isEmpty() || !FolderPolicy.operations(album.folderClass).removeWhenEmpty || !remove()) {
+            return@withTransaction
+        }
+        val removedAt = now()
+        dao.putAlbum(album.copy(missingSinceMs = removedAt, isDraft = false))
+        database.metadata().putEvent(EventLogEntity(occurredAtMs = removedAt, type = "EMPTY_FOLDER_REMOVED"))
+    }
+
+    suspend fun restoreAfterWrite(albumId: String) = database.withTransaction {
+        dao.album(albumId)?.let { restore(it) }
+    }
+
     internal suspend fun restore(album: AlbumEntity): AlbumEntity {
         if (album.missingSinceMs == null) return album
         val restored = expire(album).copy(missingSinceMs = null)

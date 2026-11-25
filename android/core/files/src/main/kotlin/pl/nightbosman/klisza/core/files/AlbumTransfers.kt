@@ -17,11 +17,13 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import pl.nightbosman.klisza.core.data.AlbumEntity
+import pl.nightbosman.klisza.core.data.AlbumRepository
 import pl.nightbosman.klisza.core.data.MediaIndex
 import pl.nightbosman.klisza.core.data.MediaItemEntity
 import pl.nightbosman.klisza.core.model.AlbumTransferFile
 import pl.nightbosman.klisza.core.model.AlbumTransferPlan
 import pl.nightbosman.klisza.core.model.FolderClass
+import pl.nightbosman.klisza.core.model.FolderPolicy
 import pl.nightbosman.klisza.core.model.MediaType
 import pl.nightbosman.klisza.core.model.folderNameError
 import pl.nightbosman.klisza.core.model.visibleFolderName
@@ -54,6 +56,7 @@ class AlbumTransfers(context: Context, private val database: MediaIndex, private
     private val store = AlbumMediaStore(context.applicationContext)
     private val journal = AlbumMoveJournal(context.applicationContext)
     private val dao = database.media()
+    private val albums = AlbumRepository(database)
     val names = AlbumNames(context.applicationContext, store, database, storageMutex)
 
     suspend fun createAlbum(name: String): CreateAlbumResult = storageMutex.withLock {
@@ -85,9 +88,12 @@ class AlbumTransfers(context: Context, private val database: MediaIndex, private
         withContext(Dispatchers.IO) {
             storageResult {
                 recoverInterruptedMove()
-                names.recoverInterruptedRename()
+                val pendingRename = names.recoverInterruptedRename()
                 if (move && journal.read() != null) throw IOException("Previous relocation is waiting for a volume")
                 val work = prepare(preview.mediaIds, preview.albumId)
+                if (work.target.volumeName == pendingRename || work.sources.values.any { it.item.volumeName == pendingRename }) {
+                    throw IOException("Previous rename is waiting for a volume")
+                }
                 val needed = if (move) work.plan.moveBytes else work.plan.copyBytes
                 if (needed > work.availableBytes) return@storageResult AlbumTransferResult(0, work.plan.duplicates,
                     preview.mediaIds.size - work.plan.duplicates, noSpace = true)
@@ -118,15 +124,21 @@ class AlbumTransfers(context: Context, private val database: MediaIndex, private
 
     suspend fun undo(undo: AlbumTransferUndo): AlbumUndoResult = storageMutex.withLock {
         withContext(Dispatchers.IO) {
-            names.recoverInterruptedRename()
+            val blocked = storageResult { listOfNotNull(names.recoverInterruptedRename()) }
+                ?: return@withContext AlbumUndoResult(0, undo.entries.size)
             val completed = undo.entries.count { entry ->
                 currentCoroutineContext().ensureActive()
+                if (MediaStore.getVolumeName(entry.uri) in blocked || entry.origin?.album?.volumeName in blocked) return@count false
                 storageResult {
                     val current = store.row(entry.uri)?.takeIf { !it.pending && it.path == entry.row.path &&
                         it.generation == entry.row.generation } ?: return@storageResult false
                     val origin = entry.origin
-                    if (origin == null) store.deletes.removeUnchangedMedia(entry.uri, current.generation)
-                    else restoreMove(entry.uri, current, origin)
+                    if (origin != null) restoreMove(entry.uri, current, origin)
+                    else withContext(NonCancellable) {
+                        val removed = store.deletes.removeUnchangedMedia(entry.uri, current.generation)
+                        if (removed) removeEmptyFolder(MediaStore.getVolumeName(entry.uri), current.folder)
+                        removed
+                    }
                 } == true
             }
             AlbumUndoResult(completed, undo.entries.size - completed)
@@ -149,6 +161,7 @@ class AlbumTransfers(context: Context, private val database: MediaIndex, private
         val destination = plan.entries.singleOrNull() ?: return false
         if (!sameVolume && plan.moveBytes > store.availableBytes(album.volumeName)) return false
         transfer(item, uri, current, album, files, destination.name, origin)
+        albums.restoreAfterWrite(album.albumId)
         return true
     }
 
@@ -166,7 +179,14 @@ class AlbumTransfers(context: Context, private val database: MediaIndex, private
             store.deletes.discardPendingCopy(move.destination)
         } else {
             if (MediaStore.getVolumeName(move.source) !in volumes) return volume
-            if (store.row(move.source) == null) recordMove(move.mediaId, move.albumId, move.destination, destination)
+            if (store.row(move.source) == null) {
+                val original = dao.item(move.mediaId)
+                recordMove(move.mediaId, move.albumId, move.destination, destination)
+                original?.takeIf { it.albumId != move.albumId }?.let {
+                    val folder = it.path.removeSuffix(it.displayName)
+                    removeEmptyFolder(it.volumeName, folder)
+                }
+            }
         }
         journal.clear()
         return null
@@ -206,6 +226,7 @@ class AlbumTransfers(context: Context, private val database: MediaIndex, private
             return withContext(NonCancellable) {
                 val moved = store.move(uri, source, target, name, related)
                 recordMove(item.mediaId, target.albumId, uri, moved)
+                if (item.albumId != target.albumId) removeEmptyFolder(item.volumeName, source.folder)
                 AlbumUndoEntry(uri, moved, origin)
             }
         }
@@ -233,6 +254,7 @@ class AlbumTransfers(context: Context, private val database: MediaIndex, private
                         throw error
                     }
                     recordMove(item.mediaId, target.albumId, pending, ready)
+                    if (item.albumId != target.albumId) removeEmptyFolder(item.volumeName, source.folder)
                     journal.clear()
                 }
                 AlbumUndoEntry(pending, ready, origin)
@@ -245,6 +267,16 @@ class AlbumTransfers(context: Context, private val database: MediaIndex, private
     private suspend fun recordMove(mediaId: String, albumId: String, uri: Uri, row: MediaRow) {
         if (dao.relocateItem(mediaId, albumId, MediaStore.getVolumeName(uri), ContentUris.parseId(uri),
                 row.path, row.name, row.generation) != 1) throw IOException("Move could not be recorded")
+    }
+
+    private suspend fun removeEmptyFolder(volume: String, path: String) {
+        if (!Environment.isExternalStorageManager()) return
+        storageResult {
+            val normalized = FolderPolicy.normalize(path)
+            albums.removeEmptyFolder(volume, normalized) {
+                store.deletes.removeEmptyFolder(store.volumeDirectory(volume).toPath().resolve(normalized.trimEnd('/')))
+            }
+        }
     }
 
     private fun isAvailable(item: MediaItemEntity) = !item.isMissing && !item.isPrivate && item.mediaStoreId != null

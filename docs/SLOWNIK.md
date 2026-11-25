@@ -221,6 +221,9 @@ Te napisy mają brzmieć dokładnie tak w każdym miejscu interfejsu.
 | Cofnij | Pasek po operacjach na plikach |
 | Przejdź | Pasek po przeniesieniu albo skopiowaniu do albumu (E2) |
 | Nowy album | Albumy i arkusz Dodaj do albumu (E2) |
+| Zmień nazwę | Menu własnego albumu i Opcje Przeglądarki (E3) |
+| Ustaw okładkę | Menu albumu (E3) |
+| Ustaw jako okładkę albumu | Opcje Przeglądarki (E3) |
 | Usuń po potwierdzeniu odbioru | Ostrzeżenie przed usunięciem niewysłanych |
 | Usuń tylko te, które już dotarły | Ostrzeżenie przed usunięciem niewysłanych (grupa) |
 | Usuń wszystko mimo to | Ostrzeżenie przed usunięciem niewysłanych |

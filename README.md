@@ -24,6 +24,8 @@ W bieżącym kodzie zakładka Albumy pokazuje kolekcje i grupuje foldery w sekcj
 
 „Nowy album” jest dostępny w Albumach i w arkuszu „Dodaj do albumu”. Można użyć zaznaczonych elementów, wybrać je z siatki lub zostawić album pusty. Folder w `Pictures` powstaje przy zapisie pierwszego elementu.
 
+Własny folder można przemianować z menu albumu. Opcje Przeglądarki pozwalają zmienić nazwę pliku z zachowaniem rozszerzenia. Okładkę można wybrać z siatki albumu albo ustawić z Przeglądarki. Klisza usuwa pusty własny folder po przeniesieniu ostatniego elementu, a „Cofnij” odtwarza folder razem z ustawieniami albumu.
+
 Najnowsze wydanie obu aplikacji jest na stronie [Wydania](https://github.com/NightBossman/Klisza/releases). Bieżący etap i zadania właściciela są w [STATUS.md](STATUS.md), a zmiany w wydaniach w [CHANGELOG.md](CHANGELOG.md).
 
 ## Instalacja Ciemni

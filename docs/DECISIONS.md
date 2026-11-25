@@ -1825,3 +1825,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Z dostępem do wszystkich plików zmieniamy nazwę na tym samym wolumenie przez system plików obsługiwany przez MediaProvider. Zamiar zmiany nazwy folderu zapisujemy przed operacją, a indeks aktualizujemy w jednej transakcji także dla podfolderów. Synchronizacja rozlicza zamiar przed odczytem MediaStore. Pusty album oczekujący na pierwszy element zmienia samą rezerwację nazwy. Plik bez dostępu do wszystkich plików zmienia nazwę przez MediaStore, po systemowej zgodzie na zapis, jeśli jest potrzebna. Kropka na początku używa widocznego prefiksu z D-296 również przy zmianie nazwy.
 - **Dlaczego:** Fizyczny folder może zawierać pliki spoza indeksu, a ustawienia albumu i powiązania elementów muszą zachować identyfikatory także po przerwaniu. [Obsługa zmiany nazwy w MediaProvider](https://android.googlesource.com/platform/packages/providers/MediaProvider/+/c5418e2471717b9f42760a3f7a628118c661d6dc/src/com/android/providers/media/MediaProvider.java#2067).
+
+### D-298 · Sprzątanie folderu po usunięciu ostatniego pliku (etap E3)
+
+- **Decyzja:** Koordynator usuwania sprawdza rzeczywistą zawartość folderu Własnego przy pełnym dostępie do plików. Usuwa tylko pusty folder albo folder z samym plikiem `.nomedia`, bez schodzenia do podfolderów. Po usunięciu indeks zapisuje czas braku folderu i zdarzenie. Cofnij odtwarza folder i przywraca ustawienia po tym samym identyfikatorze.
+- **Dlaczego:** Indeks pomija część plików i może jeszcze nie uwzględniać ostatnich zmian w MediaStore. Fizyczny odczyt chroni pliki spoza indeksu, a zachowany wpis umożliwia cofnięcie.

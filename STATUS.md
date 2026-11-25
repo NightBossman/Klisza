@@ -21,7 +21,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ⏳ · F ⏳ · G ⏳ ·
 - E3: menu albumu, zmiana nazw, okładka i usuwanie pustych folderów.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- E3: działają okładki oraz zmiana nazw folderów i plików. D-297 opisuje dziennik zmiany ścieżki. Następne są sprzątanie pustych własnych folderów i końcowa weryfikacja.
+- E3: menu albumu, zmiana nazw, okładki i sprzątanie pustych własnych folderów są sprawdzone. Przeszło 112 JVM, 30 prób zakresu, 222 próby regresji, buildy i podpis, lint, granice modułów, repo-guard i Lucide. Próbę SD pominięto. Usunięto pakiety i dane testowe. Pozostały CI i zamknięcie etapu.
 
 ## Zadania właściciela (najwyżej 5)
 - E2 i E1: odbierz Dodaj do albumu i Albumy na podpisanym APK. Sprawdź osiem sekund na Cofnij i Przejdź, wszystkie ustawienia domyślnej akcji oraz Nowy album z zaznaczenia, siatki i bez elementów. Sprawdź też wcześniejsze próby, w tym cofanie między pamięcią telefonu i kartą SD. Pełna lista z próbami obu motywów, tekstu 200%, czytnika i animacji 0 jest w docs/TESTY-ZAKLADKI-ALBUMY.md.

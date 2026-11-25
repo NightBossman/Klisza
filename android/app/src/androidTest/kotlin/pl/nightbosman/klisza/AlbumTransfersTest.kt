@@ -153,6 +153,52 @@ class AlbumTransfersTest {
         }
     }
 
+    @Test fun movingLastItemRemovesAnEmptyOwnFolderAndUndoRestoresItsSettings() = runBlocking {
+        assumeTrue("All-files access is required", Environment.isExternalStorageManager())
+        val name = "Klisza-E3-empty-${UUID.randomUUID()}"
+        val origin = source.copy(path = "Pictures/$name/", name = name, folderClass = FolderClass.OWN)
+        cleanups += origin
+        val uri = add(origin, "original.jpg", "large.jpg")
+        val item = index(origin, uri, "empty")
+        val originalFolder = requireNotNull(File(column(uri, DATA)).parentFile)
+        assertEquals(1, db.media().setAlbumCover(item.mediaId))
+        db.media().putAlbum(target)
+        val preview = requireNotNull(transfers.preview(setOf(item.mediaId), target.albumId))
+
+        val moved = transfers.execute(preview, move = true)
+        assertEquals(1, moved.completed)
+        assertFalse(originalFolder.exists())
+        assertNotNull(db.media().album(origin.albumId)?.missingSinceMs)
+        assertEquals(listOf("EMPTY_FOLDER_REMOVED"), db.metadata().events().map { it.type })
+
+        assertEquals(AlbumUndoResult(1, 0), transfers.undo(requireNotNull(moved.undo)))
+        assertEquals(uri, entries(origin).getValue("original.jpg"))
+        assertNull(db.media().album(origin.albumId)?.missingSinceMs)
+        assertEquals(item.mediaId, db.media().album(origin.albumId)?.coverMediaId)
+    }
+
+    @Test fun movingLastIndexedItemLeavesOtherFilesInAnOwnFolder() = runBlocking {
+        assumeTrue("All-files access is required", Environment.isExternalStorageManager())
+        val name = "Klisza-E3-sidecar-${UUID.randomUUID()}"
+        val origin = source.copy(path = "Pictures/$name/", name = name, folderClass = FolderClass.OWN)
+        cleanups += origin
+        val uri = add(origin, "original.jpg", "large.jpg")
+        val item = index(origin, uri, "sidecar")
+        val originalFolder = requireNotNull(File(column(uri, DATA)).parentFile)
+        val sidecar = File(originalFolder, "sidecar.txt")
+        db.media().putAlbum(target)
+        try {
+            assertTrue(sidecar.createNewFile())
+            val preview = requireNotNull(transfers.preview(setOf(item.mediaId), target.albumId))
+            assertEquals(1, transfers.execute(preview, move = true).completed)
+            assertTrue(sidecar.isFile)
+            assertNull(db.media().album(origin.albumId)?.missingSinceMs)
+            assertTrue(db.metadata().events().isEmpty())
+        } finally {
+            sidecar.delete()
+        }
+    }
+
     @Test fun movingToRemovableStoragePreservesKliszaMetadataAndTheOriginalBytes() = runBlocking {
         val removable = MediaStore.getExternalVolumeNames(context).firstOrNull { it != primary }
         assumeTrue("Removable shared storage is required", removable != null)
