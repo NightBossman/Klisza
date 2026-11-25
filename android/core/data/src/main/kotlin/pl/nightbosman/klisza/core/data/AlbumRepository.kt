@@ -1,11 +1,37 @@
 package pl.nightbosman.klisza.core.data
 
 import androidx.room.withTransaction
+import java.util.UUID
 import pl.nightbosman.klisza.core.model.*
 
 class AlbumRepository(private val database: MediaIndex, private val now: () -> Long = System::currentTimeMillis) {
     private val dao = database.media()
     val folders = dao.observeClaimFolders()
+
+    suspend fun folderOwner(albumId: String): String? = dao.folderOwners(albumId).singleOrNull()?.ownerPackageName
+        ?.takeIf(SourceAppPolicy::isPackageName)
+
+    suspend fun hideFolders(albumIds: Set<String>) = database.withTransaction {
+        val albums = albumIds.mapNotNull { dao.album(it) }.filter { it.missingSinceMs == null && it.hideScope != HideScope.SYSTEM }
+        albums.forEach { if (it.hideScope != HideScope.APP) dao.setFolderHideScope(it.albumId, HideScope.APP) }
+        albums.isNotEmpty()
+    }
+
+    suspend fun hideOwner(albumId: String, ownerPackage: String) = database.withTransaction {
+        if (folderOwner(albumId) != ownerPackage) return@withTransaction false
+        val metadata = database.metadata()
+        if (metadata.hideRules().none { it.type == HideRuleType.BY_APP && it.sourceApp == ownerPackage }) {
+            metadata.putHideRule(HideRuleEntity(UUID.randomUUID().toString(), HideRuleType.BY_APP, sourceApp = ownerPackage))
+        }
+        true
+    }
+
+    suspend fun showFolder(albumId: String) = database.withTransaction {
+        dao.setFolderHideScope(albumId, null)
+        dao.clearFolderHideRules(albumId)
+    }
+
+    suspend fun removeOwnerRule(ruleId: String) = database.metadata().removeAppHideRule(ruleId) == 1
 
     suspend fun claimFolders(albumIds: Set<String>) = database.withTransaction {
         val albums = albumIds.map { checkNotNull(dao.album(it)) }

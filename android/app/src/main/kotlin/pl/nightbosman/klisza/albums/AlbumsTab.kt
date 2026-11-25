@@ -116,7 +116,9 @@ private fun AlbumTile(card: AlbumCard, list: Boolean, loadThumbnail: suspend (Th
         .clickable(role = Role.Button, onClick = onClick)
     val name = if (card.isCamera()) stringResource(R.string.albums_camera) else card.albumName
     if (list) Row(tile, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        CoverImage(card.cover, Modifier.size(72.dp), KliszaShapes.albumCover, KliszaIcons.Image, loadThumbnail) {}
+        CoverImage(card.cover, Modifier.size(72.dp), KliszaShapes.albumCover, KliszaIcons.Image, loadThumbnail) {
+            if (card.hiddenScope != null) HiddenBadge(Modifier.align(Alignment.TopEnd))
+        }
         Column {
             AlbumName(name)
             AlbumTileCount(card.itemCount)
@@ -124,12 +126,20 @@ private fun AlbumTile(card: AlbumCard, list: Boolean, loadThumbnail: suspend (Th
         }
     } else Column(tile, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         CoverImage(card.cover, Modifier.fillMaxWidth().aspectRatio(1f), KliszaShapes.albumCover, KliszaIcons.Image, loadThumbnail) {
+            if (card.hiddenScope != null) HiddenBadge(Modifier.align(Alignment.TopEnd))
             if (card.archiveToCiemnia && card.itemCount > 0) {
                 Box(Modifier.align(Alignment.BottomStart).padding(4.dp)) { ArchiveProgress(card) }
             }
         }
         AlbumName(name)
         AlbumTileCount(card.itemCount)
+    }
+}
+
+@Composable
+private fun HiddenBadge(modifier: Modifier) {
+    Surface(modifier.padding(4.dp), shape = KliszaShapes.button, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Icon(KliszaIcons.EyeOff, stringResource(R.string.album_hidden), Modifier.padding(4.dp).size(16.dp))
     }
 }
 

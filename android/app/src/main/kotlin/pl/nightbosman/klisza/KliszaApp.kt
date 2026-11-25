@@ -149,7 +149,14 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                     onGridDensity = viewModel::setGridDensity, onSparseBadges = viewModel::setSparseBadges,
                     onSort = viewModel::setSort, onViewerChrome = viewModel::setViewerChrome,
                     onAlbumsDisplay = viewModel::setAlbumsDisplay, onAddToAlbumAction = viewModel::setAddToAlbumAction,
-                    onSmallImageFilter = viewModel::setSmallImageFilter, onSmallImageThreshold = viewModel::setSmallImageThreshold)
+                    onSmallImageFilter = viewModel::setSmallImageFilter, onSmallImageThreshold = viewModel::setSmallImageThreshold,
+                    onShowHidden = viewModel::setShowHidden, onHiddenFolders = albumsViewModel?.let {
+                        { navigation.open(GalleryScreen.HIDDEN_FOLDERS) }
+                    })
+            }
+            destination.screen == GalleryScreen.HIDDEN_FOLDERS && albumsViewModel != null -> {
+                BackHandler { navigation.back() }
+                HiddenFoldersScreen(albumsViewModel, { navigation.back() }, { thumbnails?.load(it) })
             }
             destination.screen == GalleryScreen.CIEMNIA -> {
                 BackHandler { navigation.back() }
@@ -164,6 +171,7 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                 val scope = rememberCoroutineScope()
                 val sortFailed = stringResource(R.string.sort_write_failed)
                 val claimFailed = stringResource(R.string.claim_folders_failed)
+                val hideFailed = stringResource(R.string.album_hide_failed)
                 val setCover = rememberSetAlbumCover(albumsViewModel, notice)
                 val rename = rememberAlbumRename(albumTransfers?.names, notice)
                 val settingsFailed = stringResource(R.string.onboarding_write_failed)
@@ -217,6 +225,16 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                         val unavailable = albumId != null && !currentGrid.loading && !currentGrid.failed && albumContent.album == null
                         val pending = collection == Collection.TRASH || collection == Collection.PRIVATE
                         var pickingCover by rememberSaveable { mutableStateOf(false) }
+                        var hiding by rememberSaveable { mutableStateOf(false) }
+                        if (hiding && albumId != null && albumContent.album != null && albumsViewModel != null) {
+                            HideAlbumSheet(albumId, albumsViewModel, { hiding = false }) { success ->
+                                hiding = false
+                                if (success) {
+                                    haptics.play(KliszaHaptic.CONFIRM)
+                                    navigation.back()
+                                } else scope.launch { notice.showSnackbar(hideFailed) }
+                            }
+                        }
                         if (pickingCover && albumContent.album != null && setCover != null) {
                             AlbumCoverPicker(currentGrid, settings, loadThumbnail, { pickingCover = false }) {
                                 pickingCover = false
@@ -238,7 +256,7 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                             notice.takeIf { viewer == null },
                             onPickCover = setCover?.takeIf { currentGrid.items.isNotEmpty() }?.let { { pickingCover = true } },
                             onRename = rename?.folder?.let { open -> albumId?.let { id -> { open(id) } } },
-                            selectionActions) {
+                            selectionActions, onHide = if (albumsViewModel != null) ({ hiding = true }) else null) {
                             if (unavailable || pending) PhotosEmptyState(collection?.icon ?: KliszaIcons.Image,
                                 stringResource(if (unavailable) R.string.album_unavailable else R.string.album_empty))
                             else key(destination.screenshotSource) { showGrid(true) }

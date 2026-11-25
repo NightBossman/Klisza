@@ -21,7 +21,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ⏳ · F ⏳ · G ⏳ ·
 - E4: ukrywanie w Kliszy i w systemie oraz sugestie ukrycia folderów.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- E4: filtr małych obrazków działa na Wstędze i ma ustawienie progu. Następnie ukrywanie albumów, reguły właściciela, systemowy skan i sugestie.
+- E4: filtr Wstęgi oraz ukrywanie folderów i właścicieli w Kliszy z przywracaniem w Ustawieniach. Następnie plik .nomedia i skan systemowy, sugestie oraz regresja na POCO.
 
 ## Zadania właściciela (najwyżej 5)
 - E1–E3: na podpisanym APK odbierz zmianę nazw, okładki, sprzątanie pustych własnych folderów i Cofnij. Odbierz też zakładkę Albumy, Dodaj do albumu, osiem sekund na Cofnij i Przejdź, ustawienie domyślnej akcji, Nowy album i próbę między pamięcią telefonu a kartą SD. Lista z próbami obu motywów, tekstu 200%, czytnika i animacji 0 jest w docs/TESTY-ZAKLADKI-ALBUMY.md.

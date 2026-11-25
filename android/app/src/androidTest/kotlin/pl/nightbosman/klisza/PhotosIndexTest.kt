@@ -82,7 +82,7 @@ class PhotosIndexTest {
         dao.putAlbum(AlbumEntity("rule", volume, "Pictures/Rule/", "Rule"))
         dao.putAlbum(AlbumEntity("missing", volume, "Pictures/Missing/", "Missing", missingSinceMs = 1))
         dao.putItems(listOf(item("a", 10, "own"), item("b", 20, "own"), item("c", 30, "hidden").copy(isPrivate = true),
-            item("d", 30, "rule").copy(sourceApp = "demo.hidden")))
+            item("d", 30, "rule").copy(ownerPackageName = "demo.hidden")))
         db.metadata().putHideRule(HideRuleEntity("folder", HideRuleType.BY_FOLDER, albumId = "rule"))
         db.metadata().putHideRule(HideRuleEntity("source", HideRuleType.BY_APP, sourceApp = "demo.hidden"))
         assertEquals("a", dao.observeAlbumTargets(false).first().single().cover?.mediaId)
@@ -158,11 +158,33 @@ class PhotosIndexTest {
         db.media().putAlbum(AlbumEntity("rule", "external_primary", "Pictures/Rule/", "Demo"))
         db.media().putItems(listOf(item("a"), item("b").copy(isPrivate = true), item("c").copy(isMissing = true),
             item("d").copy(mediaStoreId = null), item("e"), item("f", album = "hidden"), item("g", album = "rule"),
-            item("h").copy(sourceApp = "demo.hidden")))
+            item("h").copy(ownerPackageName = "demo.hidden"), item("i").copy(sourceApp = "demo.hidden")))
         db.metadata().putTrash(TrashEntity("e", null, "Pictures/Demo/e.png", "e.png", ".Klisza/Kosz/e.png", 1, null))
         db.metadata().putHideRule(HideRuleEntity("folder", HideRuleType.BY_FOLDER, albumId = "rule"))
         db.metadata().putHideRule(HideRuleEntity("source", HideRuleType.BY_APP, sourceApp = "demo.hidden"))
-        assertEquals(listOf("a"), db.media().observePhotos().first().map { it.mediaId })
+        assertEquals(listOf("a", "i"), db.media().observePhotos().first().map { it.mediaId })
+    }
+
+    @Test fun rulesFollowNewFoldersAndCanBeRemovedIndependently() = runBlocking {
+        val dao = db.media()
+        val albums = AlbumRepository(db)
+        val volume = "external_primary"
+        dao.putAlbum(AlbumEntity("first", volume, "Pictures/First/", "First"))
+        dao.putItems(listOf(item("a", album = "first").copy(ownerPackageName = "demo.game")))
+        assertTrue(albums.hideOwner("first", "demo.game"))
+        dao.putAlbum(AlbumEntity("new", volume, "Pictures/New/", "New"))
+        dao.putItems(listOf(item("b", album = "new").copy(ownerPackageName = "demo.game")))
+        assertTrue(dao.observeAlbumCards().first().isEmpty())
+        assertTrue(dao.observeAlbumTargets(false).first().isEmpty())
+        assertEquals(setOf("first", "new"), dao.observeAlbumCards(true).first()
+            .filter { it.hiddenScope == HideScope.APP }.map { it.albumId }.toSet())
+        assertEquals("b", dao.observeAlbumGrid("new", true).first().single().mediaId)
+        assertTrue(dao.observePhotos().first().isEmpty())
+        assertTrue(albums.hideFolders(setOf("first")))
+        assertTrue(albums.removeOwnerRule(dao.observeHiddenOwners().first().single().ruleId))
+        assertEquals("new", dao.observeAlbumCards().first().single().albumId)
+        albums.showFolder("first")
+        assertEquals(2, dao.observePhotos().first().size)
     }
 
     @Test fun smallImageFilterUsesLongerSideAndKeepsUnknownDimensionsAndVideos() = runBlocking {

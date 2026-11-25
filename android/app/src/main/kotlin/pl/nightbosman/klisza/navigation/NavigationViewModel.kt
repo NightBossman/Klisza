@@ -8,7 +8,7 @@ import pl.nightbosman.klisza.core.model.Collection
 import pl.nightbosman.klisza.core.model.ViewerChrome
 
 enum class GalleryTab { PHOTOS, ALBUMS }
-enum class GalleryScreen { GALLERY, SETTINGS, CLAIM_FOLDERS, CIEMNIA }
+enum class GalleryScreen { GALLERY, SETTINGS, CLAIM_FOLDERS, HIDDEN_FOLDERS, CIEMNIA }
 
 data class ViewerState(val mediaId: String, val chrome: ViewerChrome)
 
@@ -80,7 +80,8 @@ class NavigationViewModel(private val saved: SavedStateHandle) : ViewModel() {
         val current = state.value
         val next = when {
             current.viewer != null -> current.copy(viewer = null)
-            current.screen == GalleryScreen.CLAIM_FOLDERS -> current.copy(screen = GalleryScreen.SETTINGS)
+            current.screen in setOf(GalleryScreen.CLAIM_FOLDERS, GalleryScreen.HIDDEN_FOLDERS) ->
+                current.copy(screen = GalleryScreen.SETTINGS)
             current.screen != GalleryScreen.GALLERY -> current.copy(screen = GalleryScreen.GALLERY)
             current.selected.isNotEmpty() -> current.copy(selected = emptySet())
             current.inAlbum -> current.copy(tab = GalleryTab.ALBUMS, albumId = null, collection = null, screenshotSource = null)

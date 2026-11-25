@@ -28,12 +28,13 @@ data class AlbumContent(val grid: PhotosState = PhotosState(), val album: AlbumE
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRepository,
-    private val preferences: SettingsRepository) : ViewModel() {
+    private val preferences: SettingsRepository, private val sourceApps: SourceAppRepository? = null) : ViewModel() {
     private val settings = preferences.settings
     private val reload = MutableStateFlow(0)
     private val defaultSort = settings.map { MediaSort(it.sortField, it.sortDirection) }.distinctUntilChanged()
+    private val showHidden = settings.map { it.showHidden }.distinctUntilChanged()
     val state = reload.flatMapLatest {
-        combine(dao.observeAlbumCards().throttleLatest(INDEX_UPDATE_PERIOD_MS).distinctUntilChanged(),
+        combine(showHidden.flatMapLatest { dao.observeAlbumCards(it).throttleLatest(INDEX_UPDATE_PERIOD_MS) }.distinctUntilChanged(),
             settings.map { it.albumSort }.distinctUntilChanged(),
             dao.observeCollectionCover(Collection.FAVORITES).distinctUntilChanged(),
             dao.observeCollectionCover(Collection.VIDEOS).distinctUntilChanged(),
@@ -43,8 +44,32 @@ class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRe
         }.catch { emit(AlbumsState(loading = false, failed = true)) }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(), AlbumsState())
 
+    internal val hiddenFolders = reload.flatMapLatest {
+        combine(dao.observeAlbumCards(true), dao.observeHiddenOwners()) { cards, owners ->
+            HiddenFoldersState(sortAlbums(cards.filter { it.restorableScope != null }, AlbumSort.NAME), owners, loading = false)
+        }.catch { error ->
+            if (error !is SQLiteException) throw error
+            emit(HiddenFoldersState(loading = false, failed = true))
+        }
+    }.flowOn(Dispatchers.Default)
+
+    internal suspend fun hideOptionOwner(albumId: String): SourceAppEntity? = try {
+        repository.folderOwner(albumId)?.let { sourceApps?.resolve(it) }?.takeIf { it.icon != null }
+    } catch (_: SQLiteException) {
+        null
+    }
+
+    fun hideFolders(ids: Set<String>, result: (Boolean) -> Unit) = write(result) { repository.hideFolders(ids) }
+    fun hideOwner(albumId: String, owner: String, result: (Boolean) -> Unit) =
+        write(result) { repository.hideOwner(albumId, owner) }
+    fun showFolder(albumId: String, result: (Boolean) -> Unit) = write(result) {
+        repository.showFolder(albumId)
+        true
+    }
+    fun removeOwnerRule(ruleId: String, result: (Boolean) -> Unit) = write(result) { repository.removeOwnerRule(ruleId) }
+
     internal val addTargets = reload.flatMapLatest {
-        settings.map { it.showHidden }.distinctUntilChanged().flatMapLatest { showHidden ->
+        showHidden.flatMapLatest { showHidden ->
             combine(dao.observeAlbumTargets(showHidden).distinctUntilChanged(),
                 dao.observeCollectionCover(Collection.FAVORITES).distinctUntilChanged(),
                 preferences.recentAlbumTargets) { folders, favorites, recent ->
@@ -68,10 +93,12 @@ class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRe
     }
 
     fun album(albumId: String): Flow<AlbumContent> = readContent {
-        combine(dao.observeAlbum(albumId).distinctUntilChanged(), dao.observeAlbumGrid(albumId).gridUpdates(),
-            defaultSort) { album, items, fallback ->
-            val sort = MediaSort(album?.sortField ?: fallback.field, album?.sortDirection ?: fallback.direction)
-            AlbumContent(PhotosState(sort.sorted(items.takeIf { album != null }.orEmpty()), loading = false, sort = sort), album)
+        showHidden.flatMapLatest { include ->
+            combine(dao.observeAlbum(albumId, include).distinctUntilChanged(), dao.observeAlbumGrid(albumId, include).gridUpdates(),
+                defaultSort) { album, items, fallback ->
+                val sort = MediaSort(album?.sortField ?: fallback.field, album?.sortDirection ?: fallback.direction)
+                AlbumContent(PhotosState(sort.sorted(items.takeIf { album != null }.orEmpty()), loading = false, sort = sort), album)
+            }
         }
     }
 

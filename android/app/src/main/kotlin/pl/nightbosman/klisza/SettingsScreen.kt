@@ -30,7 +30,8 @@ fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed: Boolean,
     onSort: (MediaSort) -> Unit = {}, onViewerChrome: (ViewerChrome) -> Unit = {},
     onAlbumsDisplay: (Int, Boolean, AlbumSort) -> Unit = { _, _, _ -> },
     onAddToAlbumAction: (AddToAlbumAction) -> Unit = {},
-    onSmallImageFilter: (Boolean) -> Unit = {}, onSmallImageThreshold: (Int) -> Unit = {}) {
+    onSmallImageFilter: (Boolean) -> Unit = {}, onSmallImageThreshold: (Int) -> Unit = {},
+    onShowHidden: (Boolean) -> Unit = {}, onHiddenFolders: (() -> Unit)? = null) {
     var themePicker by rememberSaveable { mutableStateOf(false) }
     var densityPicker by rememberSaveable { mutableStateOf(false) }
     var viewerPicker by rememberSaveable { mutableStateOf(false) }
@@ -99,6 +100,8 @@ fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed: Boolean,
         if (writeFailed) Text(stringResource(R.string.onboarding_write_failed), color = MaterialTheme.colorScheme.error,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         Text(stringResource(R.string.settings_visibility), style = MaterialTheme.typography.titleSmall)
+        VisibilitySwitch(settings.showHidden, saving, R.string.settings_show_hidden, onShowHidden)
+        if (onHiddenFolders != null) KliszaTextButton(onHiddenFolders) { Text(stringResource(R.string.hidden_folders)) }
         KliszaTextButton(onClaimFolders) { Text(stringResource(R.string.claim_folders_title)) }
         VisibilitySwitch(settings.smallImageFilter, saving, R.string.settings_small_image_filter, onSmallImageFilter)
         if (settings.smallImageFilter) KliszaTextButton({ smallImagePicker = true }, enabled = !saving) {

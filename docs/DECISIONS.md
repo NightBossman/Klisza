@@ -1835,3 +1835,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Wstęga pomija obrazy z oboma znanymi wymiarami, gdy dłuższy bok jest krótszy od ustawionego progu. Zmiana ustawienia odświeża zapytanie indeksu, którego pozostałe odczyty nadal mają dostęp do plików.
 - **Dlaczego:** KL-ZDJECIA-1 przewiduje filtr na Wstędze, D-059 zachowuje obrazki dla Sprzątacza, a brak wymiaru nie potwierdza małego rozmiaru.
+
+### D-300 · Widoczność według właściciela plików (etap E4)
+
+- **Decyzja:** Reguła według aplikacji porównuje pakiet właściciela z MediaStore. W albumie mieszanym zostają widoczne elementy pozostałych właścicieli. „Pokaż ukryte” pokazuje zakryte albumy w Albumach i pozwala wybrać je w „Dodaj do albumu” zgodnie z KL-DODAJ-2. Wstęga i kolekcje nadal pomijają ukryte elementy.
+- **Dlaczego:** Źródło z nazwy zrzutu wskazuje aplikację obecną na ekranie, więc może różnić się od właściciela. Niezależne reguły folderu i właściciela można przywracać osobno.

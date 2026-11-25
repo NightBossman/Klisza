@@ -29,7 +29,7 @@ class AlbumRepositoryTest {
         val album = dao.observeAlbums().first().single()
         val items = (1L..4L).map { dao.storeItem("demo", it)!! }
         dao.putItems(items.mapIndexed { index, item ->
-            item.copy(takenAt = index.toLong(), isPrivate = index == 3, sourceApp = "demo.hidden".takeIf { index == 2 })
+            item.copy(takenAt = index.toLong(), isPrivate = index == 3, ownerPackageName = "demo.hidden".takeIf { index == 2 })
         })
         db.metadata().putHideRule(HideRuleEntity("source", HideRuleType.BY_APP, sourceApp = "demo.hidden"))
         assertEquals(0, dao.setAlbumCover(items[0].mediaId, "another-album"))

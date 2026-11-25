@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.Flow
 import pl.nightbosman.klisza.core.model.Collection
 import pl.nightbosman.klisza.core.model.FolderClass
 import pl.nightbosman.klisza.core.model.GridMediaItem
+import pl.nightbosman.klisza.core.model.HideScope
 import pl.nightbosman.klisza.core.model.SortDirection
 import pl.nightbosman.klisza.core.model.SortField
 
@@ -20,7 +21,13 @@ private const val IS_ON_PC = "EXISTS(SELECT 1 FROM receipts r WHERE r.mediaId = 
 private const val GRID_MEDIA_COLUMNS = "m.mediaId, m.volumeName, m.mediaStoreId, m.path, m.displayName, m.mediaType, m.sizeBytes, m.generationModified, m.modifiedAtMs, m.takenAt, m.durationMs, m.width, m.height, m.thumbHash, m.mimeType, m.detectedFormat, m.isAnimated, m.isMotionPhoto, m.isHdr"
 private const val GRID_COLUMNS = GRID_MEDIA_COLUMNS + ", " + IS_FAVORITE + " AS isFavorite, " + IS_ON_PC + " AS isOnPc"
 private const val AVAILABLE_MEDIA = "m.isMissing = 0 AND m.isPrivate = 0 AND m.mediaStoreId IS NOT NULL AND m.mediaId NOT IN (SELECT mediaId FROM trash)"
-private const val GRID_VISIBILITY = AVAILABLE_MEDIA + " AND NOT EXISTS (SELECT 1 FROM albums hidden WHERE hidden.albumId = m.albumId AND hidden.hideScope IS NOT NULL) AND NOT EXISTS (SELECT 1 FROM hide_rules h WHERE h.albumId = m.albumId OR h.sourceApp = m.sourceApp)"
+private const val APP_HIDDEN = "EXISTS (SELECT 1 FROM hide_rules h WHERE h.type = 'BY_APP' AND h.sourceApp = m.ownerPackageName)"
+private const val DIRECT_HIDE_SCOPE = "COALESCE(a.hideScope, (SELECT h.scope FROM hide_rules h WHERE h.albumId = a.albumId))"
+private const val FOLDER_HIDE_SCOPE = "COALESCE(" + DIRECT_HIDE_SCOPE + ", CASE WHEN EXISTS (" +
+    "SELECT 1 FROM albums parent WHERE parent.volumeName = a.volumeName AND parent.hideScope = 'SYSTEM' " +
+    "AND parent.path != '' AND substr(a.path, 1, length(parent.path)) = parent.path) THEN 'SYSTEM' END)"
+private const val GRID_VISIBILITY = AVAILABLE_MEDIA + " AND NOT " + APP_HIDDEN +
+    " AND NOT EXISTS (SELECT 1 FROM albums a WHERE a.albumId = m.albumId AND " + FOLDER_HIDE_SCOPE + " IS NOT NULL)"
 private const val GRID_FROM = " FROM media_items m WHERE " + GRID_VISIBILITY
 private const val GRID_ITEMS = "SELECT " + GRID_COLUMNS + GRID_FROM
 private const val GRID_ORDER = " ORDER BY m.takenAt DESC, m.mediaId"
@@ -97,10 +104,13 @@ abstract class MediaDao {
     @Query(GRID_ITEMS + " AND (:minImagePx = 0 OR m.mediaType != 'IMAGE' OR m.width <= 0 OR m.height <= 0 OR MAX(m.width, m.height) >= :minImagePx)" + GRID_ORDER)
     abstract fun observePhotos(minImagePx: Int = 0): Flow<List<GridMediaItem>>
     @Transaction
-    @Query(GRID_ITEMS + " AND m.albumId = :albumId" + GRID_ORDER)
-    abstract fun observeAlbumGrid(albumId: String): Flow<List<GridMediaItem>>
-    @Query("SELECT * FROM albums WHERE albumId = :albumId AND missingSinceMs IS NULL AND hideScope IS NULL AND NOT EXISTS (SELECT 1 FROM hide_rules h WHERE h.albumId = :albumId)")
-    abstract fun observeAlbum(albumId: String): Flow<AlbumEntity?>
+    @Query("SELECT " + GRID_COLUMNS + " FROM media_items m WHERE m.albumId = :albumId AND " + AVAILABLE_MEDIA +
+        " AND (" + GRID_VISIBILITY + " OR (:showHidden AND NOT EXISTS (" +
+        "SELECT 1 FROM media_items m WHERE m.albumId = :albumId AND " + GRID_VISIBILITY + ")))" + GRID_ORDER)
+    abstract fun observeAlbumGrid(albumId: String, showHidden: Boolean = false): Flow<List<GridMediaItem>>
+    @Query("SELECT a.* FROM albums a WHERE a.albumId = :albumId AND a.missingSinceMs IS NULL AND " +
+        "(:showHidden OR " + FOLDER_HIDE_SCOPE + " IS NULL)")
+    abstract fun observeAlbum(albumId: String, showHidden: Boolean = false): Flow<AlbumEntity?>
     @Query("UPDATE albums SET sortField = :field, sortDirection = :direction WHERE albumId = :albumId")
     abstract suspend fun setAlbumSort(albumId: String, field: SortField, direction: SortDirection): Int
     @Query("UPDATE albums SET coverMediaId = :mediaId WHERE missingSinceMs IS NULL AND " +
@@ -119,27 +129,38 @@ abstract class MediaDao {
     abstract fun observeScreenshotSources(): Flow<List<ScreenshotSource>>
     @Transaction
     @Query("""
-        WITH ranked AS (
+        WITH album_visibility AS (
+          SELECT a.*, """ + FOLDER_HIDE_SCOPE + """ AS folderScope,
+            """ + DIRECT_HIDE_SCOPE + """ AS directScope FROM albums a
+        ), item_visibility AS (
+          SELECT m.mediaId, m.albumId, m.takenAt, a.coverMediaId, """ + APP_HIDDEN + """ AS ownerHidden
+          FROM media_items m JOIN album_visibility a ON a.albumId = m.albumId
+          WHERE (a.missingSinceMs IS NULL AND """ + AVAILABLE_MEDIA + """)
+            OR (:showHidden AND a.folderScope = 'SYSTEM' AND m.isPrivate = 0
+              AND m.mediaId NOT IN (SELECT mediaId FROM trash))
+        ), ranked AS (
           SELECT m.mediaId, m.albumId,
-            COUNT(*) OVER (PARTITION BY m.albumId) AS itemCount,
-            SUM(""" + IS_ON_PC + """) OVER (PARTITION BY m.albumId) AS onPcCount,
-            MAX(m.takenAt) OVER (PARTITION BY m.albumId) AS latest,
-            ROW_NUMBER() OVER (PARTITION BY m.albumId ORDER BY
-              CASE WHEN m.mediaId = a.coverMediaId THEN 0 ELSE 1 END, m.takenAt DESC, m.mediaId) AS coverPosition
-          FROM media_items m JOIN albums a ON a.albumId = m.albumId
-          WHERE a.missingSinceMs IS NULL AND """ + GRID_VISIBILITY + """
+            m.ownerHidden,
+            COUNT(*) OVER (PARTITION BY m.albumId, m.ownerHidden) AS itemCount,
+            SUM(""" + IS_ON_PC + """) OVER (PARTITION BY m.albumId, m.ownerHidden) AS onPcCount,
+            MAX(m.takenAt) OVER (PARTITION BY m.albumId, m.ownerHidden) AS latest,
+            ROW_NUMBER() OVER (PARTITION BY m.albumId ORDER BY m.ownerHidden,
+              CASE WHEN m.mediaId = m.coverMediaId THEN 0 ELSE 1 END, m.takenAt DESC, m.mediaId) AS coverPosition
+          FROM item_visibility m
         )
         SELECT a.albumId, a.name AS albumName, a.path AS albumPath, a.folderClass, a.archiveToCiemnia,
           a.newItemsPolicy, COALESCE(ranked.itemCount, 0) AS itemCount, COALESCE(ranked.onPcCount, 0) AS onPcCount,
-          ranked.latest, """ + GRID_MEDIA_COLUMNS + """,
+          ranked.latest, COALESCE(a.folderScope, CASE WHEN ranked.ownerHidden THEN 'APP' END) AS hiddenScope,
+          a.directScope AS restorableScope, """ + GRID_MEDIA_COLUMNS + """,
           CASE WHEN m.mediaId IS NOT NULL THEN """ + IS_FAVORITE + """ END AS isFavorite,
           CASE WHEN m.mediaId IS NOT NULL THEN """ + IS_ON_PC + """ END AS isOnPc
-        FROM albums a LEFT JOIN ranked ON ranked.albumId = a.albumId AND ranked.coverPosition = 1
+        FROM album_visibility a LEFT JOIN ranked ON ranked.albumId = a.albumId AND ranked.coverPosition = 1
         LEFT JOIN media_items m ON m.mediaId = ranked.mediaId
-        WHERE m.mediaId IS NOT NULL OR (a.isDraft = 1 AND a.missingSinceMs IS NULL AND a.hideScope IS NULL
-          AND NOT EXISTS (SELECT 1 FROM hide_rules h WHERE h.albumId = a.albumId))
+        WHERE (:showHidden OR (a.folderScope IS NULL AND COALESCE(ranked.ownerHidden, 0) = 0))
+          AND (m.mediaId IS NOT NULL OR (a.isDraft = 1 AND a.missingSinceMs IS NULL)
+            OR (:showHidden AND a.directScope IS NOT NULL))
         """)
-    abstract fun observeAlbumCards(): Flow<List<AlbumCard>>
+    abstract fun observeAlbumCards(showHidden: Boolean = false): Flow<List<AlbumCard>>
     @Transaction
     @Query("""
         SELECT a.albumId, a.name AS albumName, a.path AS albumPath, a.volumeName AS albumVolume,
@@ -149,15 +170,30 @@ abstract class MediaDao {
         FROM albums a LEFT JOIN media_items m ON m.mediaId = (
           SELECT m.mediaId FROM media_items m JOIN albums target ON target.albumId = m.albumId
           WHERE m.albumId = a.albumId AND """ + AVAILABLE_MEDIA + """
-            AND NOT EXISTS (SELECT 1 FROM hide_rules h WHERE h.sourceApp = m.sourceApp)
+            AND NOT """ + APP_HIDDEN + """
           ORDER BY CASE WHEN m.mediaId = target.coverMediaId THEN 0 ELSE 1 END, m.takenAt DESC, m.mediaId
           LIMIT 1
         )
         WHERE a.missingSinceMs IS NULL AND (:showHidden OR (
-          a.hideScope IS NULL AND NOT EXISTS (SELECT 1 FROM hide_rules h WHERE h.albumId = a.albumId)
+          """ + FOLDER_HIDE_SCOPE + """ IS NULL AND (m.mediaId IS NOT NULL OR NOT EXISTS (
+            SELECT 1 FROM media_items m WHERE m.albumId = a.albumId AND """ + AVAILABLE_MEDIA + """
+          ))
         ))
         """)
     abstract fun observeAlbumTargets(showHidden: Boolean): Flow<List<AlbumTargetCard>>
+    @Transaction
+    @Query("""
+        SELECT h.ruleId, h.sourceApp AS ownerPackage, COALESCE(s.label, h.sourceApp) AS ownerLabel, s.icon AS ownerIcon,
+          """ + GRID_MEDIA_COLUMNS + """,
+          CASE WHEN m.mediaId IS NOT NULL THEN """ + IS_FAVORITE + """ END AS isFavorite,
+          CASE WHEN m.mediaId IS NOT NULL THEN """ + IS_ON_PC + """ END AS isOnPc
+        FROM hide_rules h LEFT JOIN source_apps s ON s.sourceApp = h.sourceApp
+        LEFT JOIN media_items m ON m.mediaId = (
+          SELECT m.mediaId FROM media_items m WHERE m.ownerPackageName = h.sourceApp AND """ + AVAILABLE_MEDIA + """
+          ORDER BY m.takenAt DESC, m.mediaId LIMIT 1
+        ) WHERE h.type = 'BY_APP' AND h.sourceApp IS NOT NULL ORDER BY ownerLabel, h.ruleId
+        """)
+    abstract fun observeHiddenOwners(): Flow<List<HiddenOwnerCard>>
     @Transaction
     @Query(GRID_ITEMS + " AND ((m.volumeName = :volume AND m.mediaStoreId = :id) OR m.albumId = (SELECT albumId FROM media_items WHERE volumeName = :volume AND mediaStoreId = :id))" + GRID_ORDER)
     abstract fun observeExternalAlbum(volume: String, id: Long): Flow<List<GridMediaItem>>
@@ -176,6 +212,8 @@ abstract class MediaDao {
     abstract suspend fun folderOwners(albumId: String): List<FolderOwnerCount>
     @Query("UPDATE albums SET folderClass = :folderClass WHERE albumId = :albumId")
     abstract suspend fun setFolderClass(albumId: String, folderClass: pl.nightbosman.klisza.core.model.FolderClass)
+    @Query("UPDATE albums SET hideScope = :scope WHERE albumId = :albumId")
+    abstract suspend fun setFolderHideScope(albumId: String, scope: HideScope?)
     @Query("DELETE FROM hide_rules WHERE albumId = :albumId")
     abstract suspend fun clearFolderHideRules(albumId: String)
     @Query("SELECT a.*, (SELECT COUNT(*) FROM media_items m WHERE m.albumId = a.albumId AND m.isMissing = 0 AND m.isPrivate = 0 AND m.mediaId NOT IN (SELECT mediaId FROM trash)) AS itemCount, COALESCE((SELECT c.mediaId FROM media_items c WHERE c.albumId = a.albumId AND c.mediaId = a.coverMediaId AND c.isMissing = 0 AND c.isPrivate = 0 AND c.mediaId NOT IN (SELECT mediaId FROM trash) LIMIT 1), (SELECT c.mediaId FROM media_items c WHERE c.albumId = a.albumId AND c.isMissing = 0 AND c.isPrivate = 0 AND c.mediaId NOT IN (SELECT mediaId FROM trash) ORDER BY c.takenAt DESC, c.mediaId LIMIT 1)) AS visibleCoverId FROM albums a WHERE a.missingSinceMs IS NULL AND a.hideScope IS NULL AND a.albumId NOT IN (SELECT albumId FROM hide_rules WHERE albumId IS NOT NULL) ORDER BY a.name COLLATE NOCASE, a.albumId")
@@ -187,7 +225,11 @@ data class AlbumSummary(val albumId: String, val itemCount: Int, val coverMediaI
 data class AlbumCard(val albumId: String, val albumName: String, val albumPath: String,
     val folderClass: pl.nightbosman.klisza.core.model.FolderClass, val archiveToCiemnia: Boolean,
     val newItemsPolicy: pl.nightbosman.klisza.core.model.NewItemsPolicy, val itemCount: Int,
-    val onPcCount: Int, val latest: Long?, @Embedded val cover: GridMediaItem?)
+    val onPcCount: Int, val latest: Long?, @Embedded val cover: GridMediaItem?,
+    val hiddenScope: HideScope? = null, val restorableScope: HideScope? = null)
+
+data class HiddenOwnerCard(val ruleId: String, val ownerPackage: String, val ownerLabel: String,
+    val ownerIcon: ByteArray?, @Embedded val cover: GridMediaItem?)
 
 data class CollectionCover(@Embedded val cover: GridMediaItem, val itemCount: Int)
 

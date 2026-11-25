@@ -205,6 +205,21 @@
     <string name="date_header_month_pattern" translatable="false">LLLL uuuu</string>
     <string name="photos_empty">Tu pojawią się twoje zdjęcia i filmy</string>
     <string name="settings_visibility">Widoczność</string>
+    <string name="settings_show_hidden">Pokaż ukryte</string>
+    <string name="album_hide">Ukryj</string>
+    <string name="album_hide_in_app">Ukryj w Kliszy</string>
+    <string name="album_hide_owner">Ukryj wszystko od tej aplikacji</string>
+    <string name="album_hide_failed">Nie udało się ukryć albumu. Otwórz go ponownie i spróbuj jeszcze raz.</string>
+    <string name="album_hidden">Ukryty album</string>
+    <string name="hidden_folders">Ukryte foldery</string>
+    <string name="hidden_folders_empty">Tu pojawią się ukryte foldery i reguły.</string>
+    <string name="hidden_folders_read_failed">Nie udało się odczytać ukrytych folderów.</string>
+    <string name="hidden_folders_restore_failed">Nie udało się przywrócić widoczności. Sprawdź dostęp do plików i spróbuj ponownie.</string>
+    <string name="hidden_scope_app">Ukryty w Kliszy</string>
+    <string name="hidden_scope_system">Ukryty w systemie</string>
+    <string name="hidden_scope_owner">Reguła według aplikacji</string>
+    <string name="hidden_show_folder">Pokaż</string>
+    <string name="hidden_remove_rule">Usuń regułę</string>
     <string name="settings_small_image_filter">Filtr małych obrazków</string>
     <string name="settings_small_image_threshold">Dłuższy bok w pikselach</string>
     <string name="settings_small_image_threshold_value">Próg filtra · %1$s px</string>
