@@ -143,7 +143,7 @@ class MainActivity : ComponentActivity() {
                 } else screens.SaveableStateProvider("galleryEntry") {
                     KliszaApp(onboarding, ::grantAccess, claimFolders, dependencies.enrichmentQueue::setVisible,
                         navigation = navigation, photosViewModel = photos, thumbnails = dependencies.thumbnails, albumsViewModel = albums,
-                        albumTransfers = dependencies.albumTransfers) { chrome ->
+                        albumTransfers = dependencies.albumTransfers, cacheSuggestions = dependencies.cacheFolderSuggestions) { chrome ->
                         LaunchedEffect(darkTheme, chrome) { applyViewerSystemBars(darkTheme, chrome) }
                     }
                 }

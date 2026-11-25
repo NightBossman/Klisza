@@ -210,7 +210,7 @@
     <string name="album_hide_in_app">Ukryj w Kliszy</string>
     <string name="album_hide_in_system">Ukryj w całym telefonie</string>
     <string name="album_hide_system_help">Folder i jego podfoldery znikną też z innych galerii.</string>
-    <string name="album_hide_system_unavailable">Ta opcja wymaga istniejącego folderu i dostępu do wszystkich plików.</string>
+    <string name="album_hide_system_unavailable">Systemowe ukrycie jest tu niedostępne. Sprawdź dostęp do wszystkich plików.</string>
     <string name="album_hide_owner">Ukryj wszystko od tej aplikacji</string>
     <string name="album_hide_failed">Nie udało się ukryć albumu. Otwórz go ponownie i spróbuj jeszcze raz.</string>
     <string name="album_hidden">Ukryty album</string>
@@ -223,6 +223,11 @@
     <string name="hidden_scope_owner">Reguła według aplikacji</string>
     <string name="hidden_show_folder">Pokaż</string>
     <string name="hidden_remove_rule">Usuń regułę</string>
+    <string name="cache_suggestion_title">Możliwa pamięć podręczna aplikacji</string>
+    <string name="cache_suggestion_hide_all">Ukryj wszystkie</string>
+    <string name="cache_suggestion_review">Przejrzyj</string>
+    <string name="cache_suggestion_dismiss">Nie pokazuj ponownie</string>
+    <string name="cache_suggestion_write_failed">Nie udało się zapisać wyboru. Spróbuj ponownie.</string>
     <string name="settings_small_image_filter">Filtr małych obrazków</string>
     <string name="settings_small_image_threshold">Dłuższy bok w pikselach</string>
     <string name="settings_small_image_threshold_value">Próg filtra · %1$s px</string>

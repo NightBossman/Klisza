@@ -13,6 +13,13 @@ import pl.nightbosman.klisza.core.model.SourceAppPolicy
 class AndroidSourceApps(context: Context) {
     private val context = context.applicationContext
 
+    fun isGame(ownerPackage: String): Boolean = try {
+        context.packageManager.getApplicationInfo(ownerPackage, PackageManager.ApplicationInfoFlags.of(0))
+            .category == android.content.pm.ApplicationInfo.CATEGORY_GAME
+    } catch (_: PackageManager.NameNotFoundException) {
+        false
+    }
+
     suspend fun lookup(sourceApp: String): SourceAppInfo? = withContext(Dispatchers.IO) {
         require(SourceAppPolicy.isPackageName(sourceApp))
         val manager = context.packageManager

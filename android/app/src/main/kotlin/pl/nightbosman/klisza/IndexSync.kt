@@ -15,7 +15,8 @@ import pl.nightbosman.klisza.core.model.*
 class IndexSync(private val database: MediaIndex, private val source: MediaStoreSource,
     private val folderPresence: FolderPresence = FolderPresence { _, _ -> null },
     private val sourceApps: SourceAppRepository? = null, private val mutex: Mutex = Mutex(),
-    private val recoverAlbumChanges: suspend () -> Set<String> = { emptySet() }) {
+    private val recoverAlbumChanges: suspend () -> Set<String> = { emptySet() },
+    private val refreshCacheSuggestions: suspend () -> Unit = {}) {
     private val store = IndexSyncStore(database)
     private val mutableState = MutableStateFlow<InitialIndexState>(InitialIndexState.Idle)
     val state = mutableState.asStateFlow()
@@ -56,6 +57,7 @@ class IndexSync(private val database: MediaIndex, private val source: MediaStore
                     AlbumRepository(database).reconcile(volume, folderPresence)
                 }
                 mutableState.value = InitialIndexState.Ready(database.media().visibleCount())
+                refreshCacheSuggestions()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {

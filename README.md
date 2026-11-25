@@ -26,6 +26,8 @@ W bieżącym kodzie zakładka Albumy pokazuje kolekcje i grupuje foldery w sekcj
 
 Własny folder można przemianować z menu albumu. Opcje Przeglądarki pozwalają zmienić nazwę pliku z zachowaniem rozszerzenia. Okładkę można wybrać z siatki albumu albo ustawić z Przeglądarki. Klisza usuwa pusty własny folder po przeniesieniu ostatniego elementu, a „Cofnij” odtwarza folder razem z ustawieniami albumu.
 
+W bieżącym kodzie menu albumu pozwala ukryć folder w Kliszy lub w całym telefonie. Przy jednym rozpoznanym właścicielu można też ukryć pliki tej aplikacji. Widoczność przywraca się w Ustawieniach w „Ukrytych folderach”. Albumy proponują ukrycie wykrytych folderów pamięci podręcznej, a opcjonalny filtr małych obrazków oczyszcza Wstęgę według wybranego progu.
+
 Najnowsze wydanie obu aplikacji jest na stronie [Wydania](https://github.com/NightBossman/Klisza/releases). Bieżący etap i zadania właściciela są w [STATUS.md](STATUS.md), a zmiany w wydaniach w [CHANGELOG.md](CHANGELOG.md).
 
 ## Instalacja Ciemni

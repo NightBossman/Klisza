@@ -194,6 +194,21 @@ abstract class MediaDao {
         ) WHERE h.type = 'BY_APP' AND h.sourceApp IS NOT NULL ORDER BY ownerLabel, h.ruleId
         """)
     abstract fun observeHiddenOwners(): Flow<List<HiddenOwnerCard>>
+    @Query("""
+        SELECT a.albumId, a.volumeName, a.path, COUNT(*) AS fileCount, MAX(m.generationModified) AS latestGeneration,
+          CASE WHEN COUNT(m.ownerPackageName) = COUNT(*) AND MIN(m.ownerPackageName) = MAX(m.ownerPackageName)
+            THEN MIN(m.ownerPackageName) END AS ownerPackage
+        FROM albums a JOIN media_items m ON m.albumId = a.albumId
+        WHERE a.missingSinceMs IS NULL AND """ + GRID_VISIBILITY + """
+        GROUP BY a.albumId ORDER BY a.albumId
+        """)
+    abstract suspend fun cacheFolderCandidates(): List<CacheFolderCandidate>
+    @Query("""
+        SELECT m.displayName, m.width, m.height, m.sizeBytes, m.mimeType, m.mediaStoreId
+        FROM media_items m WHERE m.albumId = :albumId AND """ + GRID_VISIBILITY + """
+        ORDER BY m.mediaStoreId LIMIT :limit
+        """)
+    abstract suspend fun cacheFolderSamples(albumId: String, limit: Int): List<CacheFolderMedia>
     @Transaction
     @Query(GRID_ITEMS + " AND ((m.volumeName = :volume AND m.mediaStoreId = :id) OR m.albumId = (SELECT albumId FROM media_items WHERE volumeName = :volume AND mediaStoreId = :id))" + GRID_ORDER)
     abstract fun observeExternalAlbum(volume: String, id: Long): Flow<List<GridMediaItem>>
@@ -230,6 +245,14 @@ data class AlbumCard(val albumId: String, val albumName: String, val albumPath: 
 
 data class HiddenOwnerCard(val ruleId: String, val ownerPackage: String, val ownerLabel: String,
     val ownerIcon: ByteArray?, @Embedded val cover: GridMediaItem?)
+
+data class CacheFolderCandidate(val albumId: String, val volumeName: String, val path: String,
+    val fileCount: Int, val latestGeneration: Long, val ownerPackage: String?) {
+    val dismissalKey get() = "$volumeName/$path"
+}
+
+data class CacheFolderMedia(val displayName: String, val width: Int, val height: Int, val sizeBytes: Long,
+    val mimeType: String, val mediaStoreId: Long?)
 
 data class CollectionCover(@Embedded val cover: GridMediaItem, val itemCount: Int)
 

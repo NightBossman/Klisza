@@ -55,6 +55,7 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
     navigation: NavigationViewModel = composeViewModel { NavigationViewModel(createSavedStateHandle()) },
     photosViewModel: PhotosViewModel? = null, thumbnails: ThumbnailLoader? = null, albumsViewModel: AlbumsViewModel? = null,
     albumTransfers: AlbumTransfers? = null,
+    cacheSuggestions: CacheFolderSuggestions? = null,
     systemBars: @Composable (ViewerChrome?) -> Unit = {}) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val haptics = rememberKliszaHaptics()
@@ -172,6 +173,15 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                 val sortFailed = stringResource(R.string.sort_write_failed)
                 val claimFailed = stringResource(R.string.claim_folders_failed)
                 val hideFailed = stringResource(R.string.album_hide_failed)
+                val cacheFailure = stringResource(R.string.cache_suggestion_write_failed)
+                val candidates = cacheSuggestions?.suggestions?.collectAsStateWithLifecycle(emptyList())?.value.orEmpty()
+                val suggestions = if (candidates.isEmpty() || albumsViewModel == null) emptyList() else {
+                    val cards = albumsViewModel.state.collectAsStateWithLifecycle().value.cards
+                    remember(candidates, cards) {
+                        val visible = cards.filter { it.hiddenScope == null }.mapTo(mutableSetOf()) { it.albumId }
+                        candidates.filter { it.albumId in visible }
+                    }
+                }
                 val setCover = rememberSetAlbumCover(albumsViewModel, notice)
                 val rename = rememberAlbumRename(albumTransfers?.names, notice)
                 val settingsFailed = stringResource(R.string.onboarding_write_failed)
@@ -263,6 +273,11 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                         }
                     } else screens.SaveableStateProvider("gallery") {
                         var displayPicker by rememberSaveable { mutableStateOf(false) }
+                        var reviewCache by rememberSaveable { mutableStateOf(false) }
+                        fun reviewSuggestions() {
+                            reviewCache = true
+                            navigation.selectTab(GalleryTab.ALBUMS)
+                        }
                         val displayWriteFailed = state.problem == OnboardingProblem.WRITE_SETTINGS && !state.sortWriteFailed &&
                             destination.tab == GalleryTab.ALBUMS
                         LaunchedEffect(displayWriteFailed) {
@@ -277,10 +292,41 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                             photos = { showGrid(destination.tab == GalleryTab.PHOTOS) },
                             albums = {
                                 val catalog = albumsViewModel?.state?.collectAsStateWithLifecycle()?.value ?: AlbumsState(loading = false)
+                                val suggestedIds = remember(suggestions) { suggestions.mapTo(mutableSetOf()) { it.albumId } }
+                                val suggestedCards = remember(catalog.cards, suggestedIds) {
+                                    catalog.cards.filter { it.hiddenScope == null && it.albumId in suggestedIds }
+                                }
+                                var writingSuggestions by remember { mutableStateOf(false) }
                                 AlbumsTab(catalog, settings.albumColumns, settings.albumList, loadThumbnail,
-                                    { albumsViewModel?.retry() }, navigation::openAlbum, navigation::openCollection, addToAlbum?.newAlbum)
+                                    { albumsViewModel?.retry() }, navigation::openAlbum, navigation::openCollection, addToAlbum?.newAlbum,
+                                    suggestion = if (cacheSuggestions != null && suggestedCards.isNotEmpty()) ({
+                                        CacheSuggestionCard(suggestedCards, loadThumbnail, writingSuggestions, ::reviewSuggestions,
+                                            onHide = {
+                                                writingSuggestions = true
+                                                scope.launch {
+                                                    if (!cacheSuggestions.hide(suggestions)) notice.showSnackbar(cacheFailure)
+                                                    writingSuggestions = false
+                                                }
+                                            }, onDismiss = {
+                                                writingSuggestions = true
+                                                scope.launch {
+                                                    if (!cacheSuggestions.dismiss(suggestions)) notice.showSnackbar(cacheFailure)
+                                                    writingSuggestions = false
+                                                }
+                                            })
+                                    }) else null)
+                                if (reviewCache && destination.tab == GalleryTab.ALBUMS && suggestedCards.isNotEmpty()) {
+                                    CacheSuggestionReview(suggestedCards, loadThumbnail, { reviewCache = false }) {
+                                        reviewCache = false
+                                        navigation.openAlbum(it)
+                                    }
+                                }
                             },
-                            indexProgress = { if (state.access.canReadMedia) PhotosIndexProgress(state.index) },
+                            indexProgress = {
+                                if (state.access.canReadMedia) PhotosIndexProgress(state.index)
+                                if (state.access.canReadMedia && suggestions.isNotEmpty() && destination.tab == GalleryTab.PHOTOS &&
+                                    selectionSummary == null && viewer == null) CacheSuggestionBanner(::reviewSuggestions)
+                            },
                             selection = selectionSummary, onClearSelection = { navigation.select(emptySet()) },
                             sort = photosState.sort, onSort = if (state.saving) null else viewModel::setSort,
                             selectionActions = selectionActions, notice = notice.takeIf { viewer == null },

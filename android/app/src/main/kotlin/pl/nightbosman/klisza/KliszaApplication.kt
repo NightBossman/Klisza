@@ -11,6 +11,7 @@ import pl.nightbosman.klisza.core.media.AndroidSourceApps
 import pl.nightbosman.klisza.core.media.FilmstripLoader
 import pl.nightbosman.klisza.core.data.SourceAppRepository
 import pl.nightbosman.klisza.core.files.AlbumTransfers
+import pl.nightbosman.klisza.albums.CacheFolderSuggestions
 
 class KliszaApplication : Application(), Configuration.Provider {
     private val thumbnailLoader = lazy { pl.nightbosman.klisza.core.media.ThumbnailLoader(this) }
@@ -33,9 +34,13 @@ class KliszaApplication : Application(), Configuration.Provider {
     }
     private val storageMutex = Mutex()
     val albumTransfers by lazy { AlbumTransfers(this, mediaIndex, storageMutex) }
+    val cacheFolderSuggestions by lazy {
+        CacheFolderSuggestions(mediaIndex.media(), albums, settings, contentResolver, androidSourceApps::isGame)
+    }
     val indexSync: IndexSync by lazy {
         IndexSync(mediaIndex, BenchmarkMediaSetup.indexSource(this), AndroidFolderPresence(this), sourceApps,
-            storageMutex, albumTransfers::recoverInterruptedChanges)
+            storageMutex, albumTransfers::recoverInterruptedChanges,
+            { if (!BenchmarkMediaSetup.isolated) cacheFolderSuggestions.refresh() })
     }
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(EnrichmentWorkerFactory { enrichInBackground() }).build()

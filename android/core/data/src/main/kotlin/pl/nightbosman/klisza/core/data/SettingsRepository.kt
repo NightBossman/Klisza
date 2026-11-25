@@ -12,11 +12,18 @@ private val Context.settingsDataStore by preferencesDataStore(name = "settings")
 
 class SettingsRepository(private val store: DataStore<Preferences>) {
     val settings = store.data.map(::decode).distinctUntilChanged()
+    val cacheSuggestionDismissals = store.data.map { it.read(Keys.cacheSuggestionDismissals).orEmpty() }.distinctUntilChanged()
     val recentAlbumTargets = store.data.map { it.read(Keys.recentTargets).orEmpty().lineSequence()
         .filter(String::isNotEmpty).distinct().take(8).toList() }.distinctUntilChanged()
 
     suspend fun update(transform: (AppSettings) -> AppSettings) {
         store.edit { preferences -> encode(transform(decode(preferences)), preferences) }
+    }
+
+    suspend fun dismissCacheSuggestions(paths: Set<String>) {
+        store.edit { preferences ->
+            preferences[Keys.cacheSuggestionDismissals] = preferences.read(Keys.cacheSuggestionDismissals).orEmpty() + paths
+        }
     }
 
     suspend fun rememberAlbumTarget(targetId: String) {
@@ -33,6 +40,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
 }
 
 private object Keys {
+    val cacheSuggestionDismissals = stringSetPreferencesKey("cache_suggestion_dismissals")
     val theme = stringPreferencesKey("theme_mode")
     val grid = stringPreferencesKey("grid_density")
     val albumColumns = intPreferencesKey("album_columns")

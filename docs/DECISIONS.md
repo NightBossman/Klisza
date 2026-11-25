@@ -1845,3 +1845,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Zakres systemowy zapisuje stan folderu w indeksie, tworzy pusty plik `.nomedia` i zleca skan katalogu wraz z jego podfolderami. Przywrócenie usuwa znacznik programu i skanuje ten sam katalog. Klisza nie przejmuje zastanego znacznika. Po niepotwierdzonym skanie zachowuje wpis, żeby można było powtórzyć przywrócenie.
 - **Dlaczego:** MediaProvider uzgadnia typ plików według katalogu, a zachowany wpis umożliwia pokazanie ukrycia po zniknięciu jego elementów z kolekcji Androida. [Skan folderu w MediaProvider](https://android.googlesource.com/platform/packages/providers/MediaProvider/+/c5418e2471717b9f42760a3f7a628118c661d6dc/src/com/android/providers/media/scan/ModernMediaScanner.java#313).
+
+### D-302 · Próba folderu i zapamiętanie odrzucenia sugestii (etap E4)
+
+- **Decyzja:** Synchronizacja ocenia do 24 stabilnie uporządkowanych rekordów na folder. Cechy formatu, wymiarów i nazw wymagają większości w próbie. Sygnał rozmiaru wymaga co najmniej 12 plików, mediany do 256 KiB i trzech czwartych próby w zakresie od połowy do dwukrotności mediany. EXIF sprawdzamy w kontenerze PNG lub WebP, gdy wynik może zmienić decyzję. „Nie pokazuj ponownie” zapamiętuje wolumen i ścieżkę w DataStore.
+- **Dlaczego:** Próba ogranicza pracę przy synchronizacji. Warunek położenia albo właściciela-gry chroni typowe foldery zdjęć, a odrzucenie pozostaje ważne po ponownym utworzeniu folderu pod tą samą ścieżką. [Kontener WebP](https://developers.google.com/speed/webp/docs/riff_container).

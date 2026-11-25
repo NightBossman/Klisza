@@ -40,7 +40,8 @@ import pl.nightbosman.klisza.photos.request
 @Composable
 internal fun AlbumsTab(state: AlbumsState = AlbumsState(loading = false), columns: Int = 3, list: Boolean = false,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap? = { null }, onRetry: () -> Unit = {},
-    onAlbum: (String) -> Unit = {}, onCollection: (Collection) -> Unit = {}, onNewAlbum: (() -> Unit)? = null) {
+    onAlbum: (String) -> Unit = {}, onCollection: (Collection) -> Unit = {}, onNewAlbum: (() -> Unit)? = null,
+    suggestion: (@Composable () -> Unit)? = null) {
     val sections = remember(state.cards) { state.cards.groupBy { card ->
         when {
             card.isCamera() -> R.string.albums_camera
@@ -59,6 +60,7 @@ internal fun AlbumsTab(state: AlbumsState = AlbumsState(loading = false), column
                 }
             }
         }
+        if (suggestion != null) item(key = "cache_suggestion", span = { GridItemSpan(maxLineSpan) }) { suggestion() }
         if (onNewAlbum != null) item(span = { GridItemSpan(maxLineSpan) }) {
             KliszaTextButton(onNewAlbum, Modifier.testTag("albums_new")) {
                 Icon(KliszaIcons.FolderPlus, null)

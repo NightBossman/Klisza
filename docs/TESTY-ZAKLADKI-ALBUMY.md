@@ -58,6 +58,14 @@ Na POCO pierwsza seria wykryła stary numer schematu w końcowej walidacji testu
 - **KL-ORG-6** Wybierz starszy element przez „Ustaw okładkę”, a drugi przez „Ustaw jako okładkę albumu” z Przeglądarki. Po przeniesieniu wybranej okładki do innego albumu sprawdź, czy poprzedni album pokazuje najnowszy dostępny element. Powtórz wybór w widoku listy.
 - Sprawdź menu, okienko i siatkę wyboru okładki w obu motywach, z tekstem 200%, czytnikiem ekranu i wyłączonymi animacjami. Zweryfikuj odczyt błędu nazwy, oddzielnego rozszerzenia i zmienionej okładki.
 
+## Ukrywanie — E4
+
+- **KL-UKRYJ-1.** Użyj folderu demonstracyjnego z podfolderem. Wybierz kolejno „Ukryj w Kliszy” i po przywróceniu „Ukryj w całym telefonie”. Sprawdź Wstęgę, kolekcje, podfolder i inną galerię. Dla folderu z jednym właścicielem sprawdź nazwę i ikonę aplikacji oraz działanie reguły dla nowego folderu. Sprawdź również folder z różnymi właścicielami.
+- **KL-UKRYJ-2.** Włącz „Pokaż ukryte”. Sprawdź przekreślone oko w zakładce Albumy i brak tych elementów na Wstędze. W „Ukrytych folderach” sprawdź okładki, opisy zakresów oraz osobne akcje „Pokaż” i „Usuń regułę”. Przywróć widoczność i potwierdź powrót mediów w drugiej galerii po ukryciu systemowym.
+- **KL-UKRYJ-3.** Zaimportuj folder pamięci podręcznej gry i folder aparatu z `demo-media`. Sprawdź baner, miniatury i „Przejrzyj” oraz brak sugestii aparatu. Sprawdź „Nie pokazuj ponownie” po ponownym uruchomieniu i odtworzeniu folderu pod tą samą ścieżką. Dla innej ścieżki sprawdź „Ukryj wszystkie” oraz przywrócenie w Ustawieniach.
+- **KL-UKRYJ-4.** W Widoczności sprawdź domyślnie wyłączony przełącznik, próg 200 px i jego zapis po ponownym otwarciu. Na Wstędze porównaj obrazki tuż poniżej progu i równe progowi oraz film o tej samej rozdzielczości.
+- Sprawdź arkusz ukrycia, kartę sugestii oraz ekran przywracania w obu motywach, z tekstem 200%, czytnikiem ekranu i wyłączonymi animacjami.
+
 ## Przewijanie albumu na POCO
 
 `PhotosScrollBenchmark.albumScroll` przygotowuje izolowany indeks 10 000 elementów i gęstość czterech kolumn. W każdym z trzech powtórzeń przechodzi z Albumów do siatki folderu z zestawu demonstracyjnego. Okno pomiarowe obejmuje trzy przewinięcia i kontrolę, czy pierwszy kafelek opuścił ekran. `FrameTimingMetric` raportuje czas CPU i opóźnienie względem terminu klatki. JankStats działa w wariancie benchmarkRelease.
