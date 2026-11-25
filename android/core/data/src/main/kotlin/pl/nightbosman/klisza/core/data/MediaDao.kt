@@ -98,6 +98,10 @@ abstract class MediaDao {
     abstract fun observeAlbum(albumId: String): Flow<AlbumEntity?>
     @Query("UPDATE albums SET sortField = :field, sortDirection = :direction WHERE albumId = :albumId")
     abstract suspend fun setAlbumSort(albumId: String, field: SortField, direction: SortDirection): Int
+    @Query("UPDATE albums SET coverMediaId = :mediaId WHERE missingSinceMs IS NULL AND " +
+        "(:expectedAlbumId IS NULL OR albumId = :expectedAlbumId) AND albumId = " +
+        "(SELECT m.albumId FROM media_items m WHERE m.mediaId = :mediaId AND " + GRID_VISIBILITY + ")")
+    abstract suspend fun setAlbumCover(mediaId: String, expectedAlbumId: String? = null): Int
     @Transaction
     @Query(GRID_ITEMS + COLLECTION_FILTER + " AND (:filterSource = 0 OR m.sourceApp = :sourceApp)" + GRID_ORDER)
     abstract fun observeCollectionGrid(collection: Collection, sourceApp: String?, filterSource: Boolean): Flow<List<GridMediaItem>>

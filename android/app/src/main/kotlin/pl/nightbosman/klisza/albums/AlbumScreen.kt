@@ -32,7 +32,8 @@ import pl.nightbosman.klisza.navigation.SelectionTopBar
 internal fun AlbumScreen(album: AlbumEntity?, collection: Collection?, selection: SelectionSummary?,
     onBack: () -> Unit, onClearSelection: () -> Unit, sort: MediaSort, onSort: (MediaSort) -> Unit,
     onClaim: (Boolean) -> Unit, sources: List<ScreenshotSource>, source: String?, onSource: (String?) -> Unit,
-    notice: SnackbarHostState?, selectionActions: @Composable () -> Unit, grid: @Composable () -> Unit) {
+    notice: SnackbarHostState?, onPickCover: (() -> Unit)?, selectionActions: @Composable () -> Unit,
+    grid: @Composable () -> Unit) {
     val title = when {
         collection != null -> stringResource(collection.label)
         album?.path == "DCIM/Camera/" -> stringResource(R.string.albums_camera)
@@ -46,7 +47,7 @@ internal fun AlbumScreen(album: AlbumEntity?, collection: Collection?, selection
                 KliszaTextButton(onBack) { Text(stringResource(R.string.onboarding_back)) }
                 Text(title, Modifier.weight(1f).padding(horizontal = 8.dp).semantics { heading() },
                     maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-                if (album != null) AlbumMenu(album.folderClass, title, sort, onSort, onClaim)
+                if (album != null) AlbumMenu(album.folderClass, title, sort, onSort, onClaim, onPickCover)
             }
             if (collection == Collection.SCREENSHOTS && (sources.isNotEmpty() || source != null))
                 SourceFilters(sources, source, onSource)
@@ -61,7 +62,7 @@ internal fun AlbumScreen(album: AlbumEntity?, collection: Collection?, selection
 
 @Composable
 private fun AlbumMenu(folderClass: FolderClass, name: String, sort: MediaSort, onSort: (MediaSort) -> Unit,
-    onClaim: (Boolean) -> Unit) {
+    onClaim: (Boolean) -> Unit, onPickCover: (() -> Unit)?) {
     var expanded by remember { mutableStateOf(false) }
     var sorting by rememberSaveable { mutableStateOf(false) }
     var confirming by rememberSaveable { mutableStateOf(false) }
@@ -72,6 +73,8 @@ private fun AlbumMenu(folderClass: FolderClass, name: String, sort: MediaSort, o
         DropdownMenu(expanded, { expanded = false }) {
             DropdownMenuItem(text = { Text(stringResource(R.string.sort_title)) },
                 onClick = { expanded = false; sorting = true })
+            DropdownMenuItem(text = { Text(stringResource(R.string.album_set_cover)) }, enabled = onPickCover != null,
+                onClick = { expanded = false; onPickCover?.invoke() })
             when (folderClass) {
                 FolderClass.UNKNOWN -> DropdownMenuItem(text = { Text(stringResource(R.string.claim_folder_action)) },
                     onClick = { expanded = false; confirming = true })

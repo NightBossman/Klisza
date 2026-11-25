@@ -94,6 +94,10 @@ class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRe
         dao.setAlbumSort(albumId, sort.field, sort.direction) == 1
     }
 
+    fun setCover(mediaId: String, expectedAlbumId: String?, result: (Boolean) -> Unit) = write(result) {
+        dao.setAlbumCover(mediaId, expectedAlbumId) == 1
+    }
+
     fun setClaimed(albumId: String, claimed: Boolean, result: (Boolean) -> Unit) = write(result) {
         if (claimed) repository.claimFolder(albumId) else repository.unclaimFolder(albumId)
         true

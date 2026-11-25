@@ -163,6 +163,7 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                 val scope = rememberCoroutineScope()
                 val sortFailed = stringResource(R.string.sort_write_failed)
                 val claimFailed = stringResource(R.string.claim_folders_failed)
+                val setCover = rememberSetAlbumCover(albumsViewModel, notice)
                 val settingsFailed = stringResource(R.string.onboarding_write_failed)
                 val loadThumbnail: suspend (ThumbnailRequest) -> Bitmap? = { thumbnails?.load(it) }
                 val addToAlbum = rememberAddToAlbum(photosViewModel.takeIf { state.access.canReadMedia },
@@ -213,6 +214,13 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                         val collection = destination.collection
                         val unavailable = albumId != null && !currentGrid.loading && !currentGrid.failed && albumContent.album == null
                         val pending = collection == Collection.TRASH || collection == Collection.PRIVATE
+                        var pickingCover by rememberSaveable { mutableStateOf(false) }
+                        if (pickingCover && albumContent.album != null && setCover != null) {
+                            AlbumCoverPicker(currentGrid, settings, loadThumbnail, { pickingCover = false }) {
+                                pickingCover = false
+                                setCover(it, albumId)
+                            }
+                        }
                         AlbumScreen(albumContent.album, collection, selectionSummary,
                             { navigation.back() }, { navigation.select(emptySet()) },
                             currentGrid.sort, { sort ->
@@ -225,7 +233,9 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                                     else scope.launch { notice.showSnackbar(claimFailed) }
                                 }
                             }, screenshotSources, destination.screenshotSource, navigation::filterScreenshots,
-                            notice.takeIf { viewer == null }, selectionActions) {
+                            notice.takeIf { viewer == null },
+                            onPickCover = setCover?.takeIf { currentGrid.items.isNotEmpty() }?.let { { pickingCover = true } },
+                            selectionActions) {
                             if (unavailable || pending) PhotosEmptyState(collection?.icon ?: KliszaIcons.Image,
                                 stringResource(if (unavailable) R.string.album_unavailable else R.string.album_empty))
                             else key(destination.screenshotSource) { showGrid(true) }
@@ -265,6 +275,7 @@ fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
                     saveVideoPosition = photosViewModel?.let { it::saveVideoPosition },
                     onToggleFavorite = toggleFavorites?.let { toggle -> { toggle(setOf(it)) } }, notice = notice,
                     onAddToAlbum = openAddToAlbum?.let { open -> { open(listOf(it), destination.albumId) } },
+                    onSetCover = setCover?.let { save -> { save(it, null) } },
                     onWatermark = { item, uri -> openWatermark(WatermarkRequest(listOf(WatermarkSource(uri, item.takenAt)))) })
             }
         }

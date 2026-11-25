@@ -26,6 +26,10 @@
     <string name="albums_empty">Tu pojawią się twoje albumy</string>
     <string name="album_empty">Brak elementów</string>
     <string name="album_empty_card">Pusty</string>
+    <string name="album_set_cover">Ustaw okładkę</string>
+    <string name="viewer_set_album_cover">Ustaw jako okładkę albumu</string>
+    <string name="album_cover_saved">Ustawiono okładkę</string>
+    <string name="album_cover_failed">Nie udało się ustawić okładki. Wybierz dostępny element.</string>
     <string name="new_album">Nowy album</string>
     <string name="new_album_name">Nazwa albumu</string>
     <string name="new_album_create">Utwórz</string>

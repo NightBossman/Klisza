@@ -92,7 +92,7 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
     saveVideoPosition: ((GridMediaItem, Long) -> Unit)? = null,
     onToggleFavorite: ((String) -> Unit)? = null, notice: SnackbarHostState = remember { SnackbarHostState() },
     originalUri: Pair<String, Uri>? = null, onWatermark: ((GridMediaItem, Uri) -> Unit)? = null,
-    onAddToAlbum: ((GridMediaItem) -> Unit)? = null) {
+    onAddToAlbum: ((GridMediaItem) -> Unit)? = null, onSetCover: ((String) -> Unit)? = null) {
     val animations = LocalKliszaAnimationsEnabled.current
     val scheme = MaterialTheme.motionScheme
     val tileBackground = MaterialTheme.colorScheme.surfaceContainer
@@ -217,6 +217,8 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                 val failures = ViewerAction.entries.associateWith { stringResource(it.failure) }
                 ViewerOptionsSheet(sheetItem.mediaType, onDismiss = { sheetFor = null }, onDetails = { showDetails = true },
                     onAddToAlbum = onAddToAlbum?.let { open -> { sheetFor = null; open(sheetItem) } },
+                    onSetCover = onSetCover?.takeIf { sheetItem.mediaStoreId != null }
+                        ?.let { save -> { sheetFor = null; save(sheetItem.mediaId) } },
                     onWatermark = onWatermark?.let { open -> { sheetFor = null; open(sheetItem, uriFor(sheetItem)) } }) { action ->
                     sheetFor = null
                     if (!launchViewerAction(context, sheetItem, uriFor(sheetItem), action)) {

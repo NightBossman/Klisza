@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.catch
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.albums.AlbumsViewModel
 import pl.nightbosman.klisza.albums.rememberAddToAlbum
+import pl.nightbosman.klisza.albums.rememberSetAlbumCover
 import pl.nightbosman.klisza.core.files.AlbumTransfers
 import pl.nightbosman.klisza.core.data.MediaDao
 import pl.nightbosman.klisza.core.designsystem.KliszaLoadingIndicator
@@ -93,6 +94,7 @@ internal fun ExternalViewer(uri: Uri?, mime: String?, state: OnboardingUiState, 
         } else key(pages.startId) {
             val openWatermark = rememberWatermarkFlow(notice)
             val favorite = rememberToggleFavorites(photos.takeIf { pages.indexed }, notice)
+            val setCover = rememberSetAlbumCover(albums.takeIf { pages.indexed }, notice)
             val current = currentPage?.takeIf { id -> pages.items.any { it.mediaId == id } } ?: pages.startId
             Viewer(pages.items, ViewerState(current, chrome), opening = null, tile = { null },
                 onClose = onClose, onPage = { currentPage = it },
@@ -104,6 +106,7 @@ internal fun ExternalViewer(uri: Uri?, mime: String?, state: OnboardingUiState, 
                 saveVideoPosition = photos::saveVideoPosition.takeIf { pages.indexed },
                 onToggleFavorite = favorite?.let { toggle -> { toggle(setOf(it)) } }, notice = notice,
                 onAddToAlbum = addToAlbum?.takeIf { pages.indexed }?.let { open -> { open(listOf(it), null) } },
+                onSetCover = setCover?.let { save -> { save(it, null) } },
                 originalUri = pages.startId to requireNotNull(content?.media).uri,
                 onWatermark = { item, uri -> openWatermark(WatermarkRequest(listOf(WatermarkSource(uri, item.takenAt)))) })
         }

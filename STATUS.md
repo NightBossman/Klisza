@@ -21,7 +21,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ⏳ · F ⏳ · G ⏳ ·
 - E3: menu albumu, zmiana nazw, okładka i usuwanie pustych folderów.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- E3: ustawianie okładki z siatki albumu i Przeglądarki zapisuje identyfikator elementu w indeksie. Następne są zmiana nazw i sprzątanie pustych własnych folderów.
 
 ## Zadania właściciela (najwyżej 5)
 - E2 i E1: odbierz Dodaj do albumu i Albumy na podpisanym APK. Sprawdź osiem sekund na Cofnij i Przejdź, wszystkie ustawienia domyślnej akcji oraz Nowy album z zaznaczenia, siatki i bez elementów. Sprawdź też wcześniejsze próby, w tym cofanie między pamięcią telefonu i kartą SD. Pełna lista z próbami obu motywów, tekstu 200%, czytnika i animacji 0 jest w docs/TESTY-ZAKLADKI-ALBUMY.md.
