@@ -148,8 +148,9 @@ class MediaIndexTest {
             assertArrayEquals(source.icon, restoredSource.icon)
             assertEquals("E-N5", events().single().errorCode)
         }
+        val schemaVersion = reopened.openHelper.readableDatabase.version
         reopened.close()
-        migrations.runMigrationsAndValidate(databaseName, 5, true).close()
+        migrations.runMigrationsAndValidate(databaseName, schemaVersion, true).close()
     }
 
     @Test

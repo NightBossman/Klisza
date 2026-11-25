@@ -25,7 +25,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ⏳ · F ⏳ · G ⏳ ·
 - Pasek pokazuje Cofnij i Przejdź przez osiem sekund. Ustawienie domyślnej akcji omija okienko wyboru przy Przenieś i Kopiuj.
 - Nowy album rezerwuje nazwę w indeksie i przyjmuje zaznaczenie lub otwiera siatkę wyboru (D-295–296).
 - Przeszły buildy debug, testowy, release i benchmark, 111 testów JVM, podpis, lint, granice modułów, repo-guard oraz Lucide.
-- Na POCO zainstalowano oba APK testowe. Zostały próby urządzenia, rozliczenie ich wyników i wysłanie zmian.
+- Po korekcie walidacji Room przeszły próby zakresu na POCO (52 zgłoszone, jedna próba bez karty SD pominięta). Zostały pełna regresja, sprzątanie i wysłanie zmian.
 
 ## Zadania właściciela (najwyżej 5)
 - E2 · części 1–2 i E1: odbierz Dodaj do albumu i Albumy na podpisanym APK. Sprawdź przenoszenie, kopiowanie, duplikaty, konflikty nazw i brak miejsca oraz próbę z kartą SD. Sprawdź też wejścia do arkusza, miniatury, Cofnij w Ulubionych, sekcje, wyszukiwanie, okładki, sortowanie, układy i filtr Zrzutów ekranu. Próby obu motywów, tekstu 200%, czytnika i animacji 0 są w docs/TESTY-ZAKLADKI-ALBUMY.md.

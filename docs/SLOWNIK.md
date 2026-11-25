@@ -129,7 +129,7 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Filtr małych obrazków | `smallImageFilter`, `smallImageThresholdPx` | Opcjonalne ukrycie małych obrazów z progiem w pikselach, domyślnie wyłączone. (B2) |
 | Dodaj do albumu | `AddToAlbumSheet` | Arkusz wyboru albumu docelowego. |
 | Ostatnio używane | `RecentTargets` | Albumy ostatnio wybierane jako cel dodawania. |
-| Domyślna akcja dodawania | `AddToAlbumAction` (`ASK`, `MOVE`, `COPY`) | Pytaj, Przenieś albo Kopiuj w ustawieniach „Dodaj do albumu”. (B2) |
+| Domyślna akcja dodawania | `AddToAlbumAction` (`ASK`, `MOVE`, `COPY`) | Pytaj, Zawsze przenoś albo Zawsze kopiuj w ustawieniach „Dodaj do albumu”. (B2, E2) |
 | Nowy album | `NewAlbumDialog`, `NewAlbumMediaPicker` | Nazwanie własnego albumu i wybór elementów, gdy nie ma zaznaczenia. (E2) |
 | Pusty album | `AlbumEntity.isDraft` | Nowy album zapisany w indeksie, oczekujący na pierwszy element. Kafelek pokazuje „Pusty”. (E2) |
 | Sortowanie albumów | `AlbumSort` (`LAST_ITEM`, `NAME`, `COUNT`) | Ostatni element, nazwa albo liczba elementów. (B2) |

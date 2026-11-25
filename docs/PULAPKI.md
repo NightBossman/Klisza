@@ -24,6 +24,10 @@ Zalicz `:app:lintDebug` na aktualnym kodzie przed umówieniem monitów MIUI. Prz
 
 ## Android
 
+### Test ponownego otwarcia Room może żądać cofnięcia migracji
+
+Po zwiększeniu wersji indeksu `MediaIndexTest` otworzył bazę w wersji 6, a końcowa walidacja testu próbowała otworzyć ją w wersji 5. Błąd „A migration from 6 to 5 was required” oznaczał w tym przypadku starą wersję podaną przez test. W teście ponownego otwarcia odczytaj wersję otwartej bazy. W testach konkretnej migracji wskaż jej wersję docelową wprost.
+
 ### MediaStore może zmienić nazwę folderu zaczynającą się od kropki
 
 MediaProvider normalizuje segmenty `RELATIVE_PATH` i dopisuje podkreślenie przed początkową kropką. Przy tworzeniu albumu pokaż efektywną nazwę przed zapisem i użyj jej w indeksie oraz MediaStore. Zapis z rozbieżnymi ścieżkami utrudnia sprawdzenie, gdzie faktycznie znalazł się plik. [Normalizacja w MediaProvider](https://android.googlesource.com/platform/packages/providers/MediaProvider/+/c5418e2471717b9f42760a3f7a628118c661d6dc/src/com/android/providers/media/MediaProvider.java#2846).
