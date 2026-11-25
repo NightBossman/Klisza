@@ -1,13 +1,14 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.6.0 · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: E4 — Ukrywanie
+Bieżący etap: E5 — Prywatne
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ⏳ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
 
 ## Ostatnie etapy (najwyżej 8, najnowsze na górze)
 
+- E4 (2026-11-25): Ukrywanie folderu w Kliszy i w całym telefonie, reguły właścicieli, przywracanie, sugestie pamięci podręcznej i filtr Wstęgi (D-299–302). Przeszło 115 testów JVM, 49 prób zakresu i 226 regresji na POCO, podpis, lint, granice modułów, repo-guard i Lucide. Próbę SD pominięto.
 - E3 (2026-11-25): Menu albumu pozwala zmienić nazwę własnego folderu i wybrać okładkę. Przeglądarka zmienia nazwę pliku i ustawia okładkę. Klisza sprząta puste własne foldery, a Cofnij przywraca je z ustawieniami (D-297–298). Przeszło 112 JVM, 30 prób zakresu i 222 próby regresji na POCO, buildy, podpis, lint, granice modułów, repo-guard, Lucide i CI 6/6. Próbę SD pominięto.
 - E2 · część 3/3 (2026-11-25): Przenoszenie i kopiowanie mają Cofnij i Przejdź, zapamiętaną domyślną akcję oraz Nowy album z zaznaczenia albo siatki (D-294–296). Przeszło 111 JVM, 51 prób zakresu i 218 prób regresji na POCO. Próbę SD pominięto. Buildy Androida, podpis, lint, granice modułów, repo-guard, Lucide i CI 6/6 przeszły.
 - E2 · część 2/3 (2026-11-24): Dodaj do albumu przenosi i kopiuje, liczy duplikaty i miejsce oraz rozwiązuje konflikty nazw. Przeniesienie zachowuje powiązania indeksu (D-292–293). Przeszło 109 JVM, 26 prób zakresu i 214 regresji na POCO, buildy Androida, podpis, lint, granice modułów, repo-guard i Lucide. Próbę SD pominięto. CI 6/6.
@@ -15,16 +16,15 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ⏳ · F ⏳ · G ⏳ ·
 - E1 (2026-11-23): Albumy pokazują kolekcje, okładki i liczniki w siatce lub na liście. Wnętrze albumu ma osobne sortowanie, a Zrzuty ekranu filtrują źródła (D-286–287). Przeszło 106 JVM i 207 testów na POCO łącznie: 206 w pełnej serii i pozostały po doprecyzowaniu przewijania w teście. Buildy Androida, podpis, lint, granice modułów, repo-guard i Lucide OK. Odstępstwo przewijania D-288. CI 6/6.
 - D7 (2026-11-23): Macrobenchmark zmierzył po trzy otwarcia i zamknięcia Przeglądarki na POCO. Ruch w trzeciej klatce, mediana 62,90/53,79 ms od akcji. W zwykłej galerii wszystkie próby wróciły do tego samego kafelka. Cel D-034 ma zmierzone odstępstwo D-285. Przeszło 106 JVM, buildy Androida, lint, granice modułów, CI 6/6 i Release 8/8. Wydanie wstępne v0.6.0 opublikowane, pobieranie i wersje obu plików sprawdzone.
 - D6 (2026-11-22): Znak wodny ma edytor z podglądem i presetami w Opcjach zdjęcia oraz w zaznaczeniu. Kopie zachowują datę i mają normalną orientację EXIF (D-282–283). Przeszło 27 testów zakresu i wszystkie 202 na POCO. Po korekcie odczytu komunikatu przeszły 106 JVM, buildy Androida, lint, granice modułów, repo-guard, Lucide i CI 6/6.
-- D5 (2026-11-22): Klisza otwiera zdjęcia i filmy z innych aplikacji. Przeglądarka pokazuje widoczne strony albumu rozpoznanego elementu lub pojedynczy plik (D-281). Przeszło 106 testów JVM, 196 testów na POCO i dodatkowa seria 21 testów zakresu. Próba ACTION_VIEW z ADB otworzyła film i zamknęła podgląd po Wstecz. Buildy debug, release i benchmark, lint, granice modułów, repo-guard oraz Lucide przeszły. CI 6/6, najdłuższe zadanie 5:29.
 
 ## Następne
-- E4: ukrywanie w Kliszy i w systemie oraz sugestie ukrycia folderów.
+- E5: Prywatne, otwieranie biometrią lub kodem PIN i test izolacji.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- E4: na POCO przeszła próba folderów z demo-media. Po skanie MediaProvider zapisał ścieżkę w .nomedia, co blokowało Pokaż. Poprawiono obsługę znacznika. Zostały ponowna próba, regresja i CI.
+- brak
 
 ## Zadania właściciela (najwyżej 5)
-- E1–E3: na podpisanym APK odbierz zmianę nazw, okładki, sprzątanie pustych własnych folderów i Cofnij. Odbierz też zakładkę Albumy, Dodaj do albumu, osiem sekund na Cofnij i Przejdź, ustawienie domyślnej akcji, Nowy album i próbę między pamięcią telefonu a kartą SD. Lista z próbami obu motywów, tekstu 200%, czytnika i animacji 0 jest w docs/TESTY-ZAKLADKI-ALBUMY.md.
+- E1–E4: na podpisanym APK odbierz zmianę nazw, okładki, sprzątanie pustych własnych folderów i Cofnij. Odbierz też zakładkę Albumy, Dodaj do albumu, osiem sekund na Cofnij i Przejdź, ustawienie domyślnej akcji, Nowy album i próbę między pamięcią telefonu a kartą SD. Lista z próbami obu motywów, tekstu 200%, czytnika i animacji 0 jest w docs/TESTY-ZAKLADKI-ALBUMY.md. Odbierz też ukrywanie i przywracanie, sugestie dla folderu z grafikami gry i opcjonalny filtr małych obrazków.
 - Lista D (0.6.0): sprawdź na podpisanym APK kolejność i powrót do kafelka, tryb immersyjny, czarne tło, skalę animacji 0, zdjęcie ≥50 MP, GIF/WebP i zdjęcie ruchome. Sprawdź Pasek klatek z pamięcią i haptyką, dźwięk, prędkość, pętlę i pozycję filmu, nagłówek zrzutu, Opcje i Szczegóły, Ulubione, Znak wodny oraz otwieranie z menedżera plików. Powtórz wskazane próby w obu motywach, z czytnikiem i tekstem 200%. Pełna lista D w docs/plans/LOOP-1.md. Na POCO zainstalowano podpisaną Kliszę 0.5.0 z Przeglądarką D1–D6.
 - Lista C (0.5.0): płynność Wstęgi i uchwyt przez kilka lat, szczypanie 4/8/12 z zachowaniem miejsca, polskie nagłówki dni/miesięcy, trzy motywy, czytelność znaczków na jasnych zdjęciach i zaznaczanie przeciąganiem z haptyką. Sortowanie, dymki, 200%, czytnik i animacje 0 według docs/TESTY-SORTOWANIA.md, TESTY-ZNACZKOW-I-ZAZNACZANIA.md, TESTY-WSTEGI.md i TESTY-SIATKI.md. Na POCO jest sprawdzony kod z metadanymi 0.4.0, wspólna wersja do pobrania to v0.5.0.
 - Lista B (0.4.0): pierwszy start prowadzi przez uprawnienia i przyciski MIUI otwierają właściwe ekrany; „Które foldery są twoje?” pokazuje albumy z Galerii MIUI; „Gotowe” podaje zbliżoną liczbę elementów. Pełna lista: docs/plans/LOOP-1.md. B3–B5 także z Ustawień: trzy potwierdzenia MIUI, oznaczanie/cofnięcie folderów, okładki, tekst 200%, czytnik i animacje; docs/TESTY-PIERWSZEGO-URUCHOMIENIA.md, TESTY-ALBUMOW.md, TESTY-SYNCHRONIZACJI.md. B6: opcjonalnie podaj prawdziwą nazwę pliku Screenrecorder (docs/TESTY-DAT.md); przy odbiorze C3/D3 obejrzyj metadane po zamknięciu/powrocie, przerwie MIUI lub zmianie zasilania (docs/TESTY-WZBOGACANIA.md). Dialog części zdjęć wymaga Androida 14+.
@@ -32,12 +32,12 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ⏳ · F ⏳ · G ⏳ ·
 
 ## Pomiary (najwyżej 6 linii)
 
+- E4 (2026-11-25): podpisany APK 5116968 B, profil startowy i 0 zasobów demonstracyjnych. Z POCO usunięto 2 pakiety i 27 pustych katalogów po zaliczonych próbach oraz dane pierwszej próby. MediaStore zwrócił 0 wpisów testowych. target/ 545120869 B.
 - E3 (2026-11-25): podpisany APK 5 032 448 B, profil startowy, 0 zasobów demonstracyjnych. Usunięto 2 pakiety i 23 puste foldery testowe z POCO. MediaStore zwrócił 0 wpisów testowych. target/ 147 918 698 B. CI na main 45524312288: najdłuższe zadanie android-release 7:08.
 - E2 · część 3/3 (2026-11-25): podpisany APK 4 981 408 B, profil startowy, 0 zasobów demonstracyjnych. Usunięto 2 pakiety i 14 pustych katalogów testowych z POCO. MediaStore zwrócił 0 wpisów testowych. target/ 147 918 698 B. CI na main 45517793137: najdłuższy lint 5:18, release 4:31.
 - E2 · część 2/3 (2026-11-24): podpisany APK 4 946 512 B, profil startowy, 0 zasobów demonstracyjnych. Usunięto 2 pakiety i puste foldery testowe z POCO. MediaStore zwrócił 0 wpisów testowych. target/ 147 918 698 B. CI na main 45455463677: najdłuższe zadanie android-release 7:46.
 - E2 · część 1/3 (2026-11-24): podpisany APK 4 911 236 B, profil startowy, 0 zasobów demonstracyjnych. Z POCO usunięto 2 pakiety i 9 pustych katalogów testowych. MediaStore zwrócił 0 wpisów testowych. target/ 147 918 698 B. CI na main 45444675942: release 7:23, lint 5:18. Historyczne 8:12 było z przebiegu sprzed D-289.
 - E1 (2026-11-23): POCO, album Demo-0 (500 elementów), 120 Hz i speed-profile. Trzy próby, 1737 klatek, P95 CPU 10,44 ms, CPU >8,3 ms w 11,11%, po terminie 4,03%. Przywrócono 60 Hz i usunięto cztery pakiety testowe oraz dziewięć pustych folderów. MediaStore: 0 wpisów testowych. Podpisany APK 4 860 952 B, profil startowy, bez danych demonstracyjnych. target/ 147 918 698 B. CI na main: release 7:25, lint 3:01 (D-289).
-- D7 (2026-11-23): POCO, dane demonstracyjne i speed-profile, 3+3 próby. P95 CPU otwarcia/zamknięcia 35,28/18,73 ms, klatki po terminie 100%/10,45%. Podpisana 0.5.0 na rzeczywistej galerii: P95 do FrameCompleted 71,48/95,15 ms. Usunięto dwa pakiety testowe i ślady. Podpisany APK 0.6.0: 4 777 648 B z profilem startowym. target/ 135823541 B. Android release w D7: 5:39 przy trafieniu w cache i 7:31 po wersjonowaniu, wobec 8:12 po zmianie klucza w D6. Szczegóły w docs/TESTY-WYDAJNOSCI-PRZEGLADARKI.md.
 
 ## Znane odstępstwa od planu (najwyżej 8)
 

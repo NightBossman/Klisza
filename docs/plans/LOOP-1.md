@@ -440,6 +440,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
   Wynik (2026-11-25): Klisza zmienia nazwy własnych folderów i plików, ustawia okładkę z albumu lub Przeglądarki oraz sprząta puste własne foldery z możliwością odtworzenia po wybraniu Cofnij (D-297–298). Przeszło 112 testów JVM, 30 prób zakresu i 222 próby regresji na POCO, podpisany build, lint, granice modułów, repo-guard, Lucide i CI 6/6. Próbę między wolumenami pominięto z powodu braku karty SD.
 - **E4 · Ukrywanie** (KL-UKRYJ-1 do KL-UKRYJ-4, D-057 do D-059).
   - Gotowe, gdy test na folderze z `demo-media` wykrywa pamięć podręczną gry, a test na folderze aparatu nie zgłasza fałszywego alarmu.
+  Wynik (2026-11-25): Klisza ukrywa foldery w aplikacji lub w systemie oraz według właściciela, przywraca ukrycia, filtruje Wstęgę i z danymi demo-media sugeruje ukrycie grafik gry bez zgłaszania aparatu (D-299–302). Po poprawce znacznika .nomedia przeszło 115 testów JVM, 49 prób zakresu i 226 prób regresji na POCO, podpis, lint, granice modułów, repo-guard i Lucide. Próbę SD pominięto.
 - **E5 · Prywatne** (KL-PRYWATNE-1 do KL-PRYWATNE-6, D-061, D-106). Ostrzeżenie przy wysyłce dochodzi w T3.
   - Gotowe, gdy test instrumentacyjny potwierdza izolację na wszystkich ekranach z KL-PRYWATNE-5.
 

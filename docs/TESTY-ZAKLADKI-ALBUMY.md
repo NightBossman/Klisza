@@ -66,6 +66,8 @@ Na POCO pierwsza seria wykryła stary numer schematu w końcowej walidacji testu
 - **KL-UKRYJ-4.** W Widoczności sprawdź domyślnie wyłączony przełącznik, próg 200 px i jego zapis po ponownym otwarciu. Na Wstędze porównaj obrazki tuż poniżej progu i równe progowi oraz film o tej samej rozdzielczości.
 - Sprawdź arkusz ukrycia, kartę sugestii oraz ekran przywracania w obu motywach, z tekstem 200%, czytnikiem ekranu i wyłączonymi animacjami.
 
+`AlbumTransfersTest` sprawdza skan folderu i podfolderu, powrót ich identyfikatorów w MediaStore oraz zgodność bajtów zdjęcia. `CacheFolderCorpusTest` odczytuje grafiki i zdjęcie z `demo-media`. `PhotosIndexTest` sprawdza regułę właściciela dla nowego folderu, zachowanie zrzutów ekranu i próg dłuższego boku.
+
 ## Przewijanie albumu na POCO
 
 `PhotosScrollBenchmark.albumScroll` przygotowuje izolowany indeks 10 000 elementów i gęstość czterech kolumn. W każdym z trzech powtórzeń przechodzi z Albumów do siatki folderu z zestawu demonstracyjnego. Okno pomiarowe obejmuje trzy przewinięcia i kontrolę, czy pierwszy kafelek opuścił ekran. `FrameTimingMetric` raportuje czas CPU i opóźnienie względem terminu klatki. JankStats działa w wariancie benchmarkRelease.

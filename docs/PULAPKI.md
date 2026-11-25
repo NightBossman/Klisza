@@ -28,6 +28,8 @@ Zalicz `:app:lintDebug` na aktualnym kodzie przed umówieniem monitów MIUI. Prz
 
 W E4 na POCO skan ukrył folder i podfolder w MediaStore, ale przywracanie odrzuciło znacznik za niepustą zawartość. Porównanie na urządzeniu potwierdziło, że MediaProvider zapisał w nim pełną ścieżkę skanowanego folderu. Przywracanie znacznika utworzonego przez Kliszę może zaakceptować pusty plik albo dokładną ścieżkę tego folderu. [Stan skanowania w MediaProvider](https://android.googlesource.com/platform/packages/providers/media/+/d0e453c2306eef75044326edf3dcfac202d55b98/src/com/android/providers/media/util/FileUtils.java).
 
+Po usunięciu pustych folderów testowych mogą zostać wpisy podfolderów w tabeli `file`. Sprawdź typ 0 i format 12289, ścieżkę testową oraz brak katalogu na dysku. Usuń wyłącznie potwierdzone identyfikatory testowych katalogów i ponów odczyt.
+
 ### Test ponownego otwarcia Room może żądać cofnięcia migracji
 
 Po zwiększeniu wersji indeksu `MediaIndexTest` otworzył bazę w wersji 6, a końcowa walidacja testu próbowała otworzyć ją w wersji 5. Błąd „A migration from 6 to 5 was required” oznaczał w tym przypadku starą wersję podaną przez test. W teście ponownego otwarcia odczytaj wersję otwartej bazy. W testach konkretnej migracji wskaż jej wersję docelową wprost.
