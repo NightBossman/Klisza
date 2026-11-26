@@ -34,6 +34,7 @@ import pl.nightbosman.klisza.core.media.mediaStoreChanges
 import pl.nightbosman.klisza.core.designsystem.KliszaTheme
 import pl.nightbosman.klisza.core.designsystem.isDark
 import pl.nightbosman.klisza.core.model.AppSettings
+import pl.nightbosman.klisza.core.model.Collection
 import pl.nightbosman.klisza.core.model.OnboardingStep
 import pl.nightbosman.klisza.core.model.ViewerChrome
 import pl.nightbosman.klisza.onboarding.*
@@ -50,6 +51,8 @@ class MainActivity : ComponentActivity() {
     private var externalSequence = 0
     private var startedForView = false
     private val dependencies get() = application as KliszaApplication
+    private var pendingTrashAction by mutableStateOf<TrashNotificationAction?>(null)
+    private var restoreTrashRequested by mutableStateOf(false)
     private val privateAccess by lazy { PrivateAlbumAccess(this, lifecycleScope) }
     private val access by lazy { AndroidPermissionAccess(this) }
     private val onboarding by lazy {
@@ -96,9 +99,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) {
+            pendingTrashAction = intent.trashNotificationAction()
             externalView = intent.asMediaView()
             startedForView = externalView != null
         } else {
+            pendingTrashAction = savedInstanceState.getString("trashAction")?.let(TrashNotificationAction::valueOf)
+            restoreTrashRequested = savedInstanceState.getBoolean("restoreTrashRequested")
             externalView = savedInstanceState.getParcelable("externalView", Intent::class.java)
             externalSequence = savedInstanceState.getInt("externalSequence")
             startedForView = savedInstanceState.getBoolean("startedForView")
@@ -110,6 +116,9 @@ class MainActivity : ComponentActivity() {
         window.attributes = window.attributes.apply { preferredRefreshRate = 120f }
         if (BenchmarkMediaSetup.prepare(this)) return
         lifecycle.addObserver(privateAccess)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) { dependencies.trashMaintenance.observeWhileOpen() }
+        }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 onboarding.state.map { it.access.canReadMedia || BenchmarkMediaSetup.isolated }
@@ -135,6 +144,14 @@ class MainActivity : ComponentActivity() {
             val screens = rememberSaveableStateHolder()
             KliszaTheme(settings.themeMode, settings.dynamicColors) {
                 val navigation: NavigationViewModel = viewModel { NavigationViewModel(createSavedStateHandle()) }
+                LaunchedEffect(pendingTrashAction, settings.onboardingCompleted, state.reviewing) {
+                    val action = pendingTrashAction ?: return@LaunchedEffect
+                    if (settings.onboardingCompleted && !state.reviewing) {
+                        navigation.openCollection(Collection.TRASH)
+                        restoreTrashRequested = action == TrashNotificationAction.RESTORE
+                        pendingTrashAction = null
+                    }
+                }
                 LaunchedEffect(navigation) {
                     navigation.state.map { it.inPrivate }.distinctUntilChanged().collectLatest { private ->
                         if (!private) {
@@ -157,7 +174,9 @@ class MainActivity : ComponentActivity() {
                     KliszaApp(onboarding, ::grantAccess, claimFolders, dependencies.enrichmentQueue::setVisible,
                         navigation = navigation, photosViewModel = photos, thumbnails = dependencies.thumbnails, albumsViewModel = albums,
                         albumTransfers = dependencies.albumTransfers, cacheSuggestions = dependencies.cacheFolderSuggestions,
-                        privateAccess = privateAccess) { chrome ->
+                        privateAccess = privateAccess, trashMaintenance = dependencies.trashMaintenance,
+                        restoreTrashRequested = restoreTrashRequested,
+                        consumeTrashRestore = { restoreTrashRequested = false }) { chrome ->
                         LaunchedEffect(darkTheme, chrome) { applyViewerSystemBars(darkTheme, chrome) }
                     }
                 }
@@ -168,6 +187,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        intent.trashNotificationAction()?.let {
+            privateAccess.lock()
+            externalView = null
+            startedForView = false
+            pendingTrashAction = it
+        }
         intent.asMediaView()?.let {
             privateAccess.lock()
             externalSequence++
@@ -177,6 +202,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        outState.putString("trashAction", pendingTrashAction?.name)
+        outState.putBoolean("restoreTrashRequested", restoreTrashRequested)
         outState.putParcelable("externalView", externalView)
         outState.putInt("externalSequence", externalSequence)
         outState.putBoolean("startedForView", startedForView)

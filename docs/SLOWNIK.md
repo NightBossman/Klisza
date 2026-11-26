@@ -222,6 +222,9 @@ Te napisy mają brzmieć dokładnie tak w każdym miejscu interfejsu.
 | Cofnij | Pasek po operacjach na plikach |
 | Usuń | Przeglądarka i pasek akcji zaznaczania (F1) |
 | Przywróć | Pasek akcji zaznaczania w Koszu (F2) |
+| Otwórz kosz · Przywróć wszystkie | Akcje powiadomienia Kosza (F3) |
+| Kosz: przechowuj przez | Pliki w Ustawieniach (F3) |
+| Powiadomienia Kosza | Powiadomienia w Ustawieniach (F3) |
 | Przejdź | Pasek po przeniesieniu albo skopiowaniu do albumu (E2) |
 | Nowy album | Albumy i arkusz Dodaj do albumu (E2) |
 | Zmień nazwę | Menu własnego albumu i Opcje Przeglądarki (E3) |

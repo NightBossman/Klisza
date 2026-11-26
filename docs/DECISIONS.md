@@ -1891,3 +1891,13 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Wariant debug zapisuje i odzyskuje swój manifest w osobnym folderze na tym samym wolumenie. Wcześniejsze wpisy zapisane w indeksie debug pozostają dostępne do ręcznego przywrócenia. Koordynator usuwa plik, aktualizuje manifest wolumenu, potem w jednej transakcji odkłada zdarzenie i oznacza rekord jako brakujący, zachowując powiązania.
 - **Dlaczego:** Przyspieszony zegar wymaga izolacji plików od wersji podpisanej. Po przerwaniu kolejna próba rozlicza brak pliku w zamontowanym Koszu, bez ponownego usuwania. Brakujący rekord zachowuje referencje odbiorów.
+
+### D-311 · Terminy Kosza i nadrabianie pracy (etap F3)
+
+- **Decyzja:** Obowiązują terminy wyliczone z dat przeniesienia do Kosza i bieżącego ustawienia. Przed zapisem skrócenia Klisza ponownie liczy nowo wygasające wpisy. Oprócz dobowego zadania WorkManagera planuje jednorazowe sprawdzenie najbliższego progu ostrzeżenia lub usunięcia, a na pierwszym planie odświeża stan przy osiągnięciu progu. W debug doba trwa cztery minuty.
+- **Dlaczego:** Zakres 12 godzin przed wygaśnięciem przy retencji jednodniowej może wypaść między dwoma przebiegami dobowymi. Wersja testowa mieści się w kilku minutach mimo ograniczenia minimalnego okresu zadania cyklicznego do 15 minut. [Okres pracy WorkManagera](https://developer.android.com/reference/androidx/work/PeriodicWorkRequest).
+
+### D-312 · Akcje i prywatność powiadomienia Kosza (etap F3)
+
+- **Decyzja:** Jedno powiadomienie łączy elementy z okna ostrzegania. Przywróć wszystkie przywraca elementy z tego okna, z dodatkowym odblokowaniem dla Prywatnych. Akcje przechodzą przez nieeksportowany alias aktywności. Systemowa zgoda i kanał są dostępne w ustawieniach Kliszy, w sekcji Powiadomienia.
+- **Dlaczego:** Akcja działa także przy zimnym starcie, a elementy prywatne są reprezentowane publicznie wyłącznie w liczniku i sumie rozmiaru.

@@ -6,6 +6,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.*
 import kotlinx.coroutines.launch
 import pl.nightbosman.klisza.R
+import pl.nightbosman.klisza.trashDayMs
 import pl.nightbosman.klisza.core.designsystem.KliszaHaptic
 import pl.nightbosman.klisza.core.designsystem.rememberKliszaHaptics
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
@@ -33,7 +34,7 @@ internal fun rememberMoveToTrash(coordinator: DeleteCoordinator?, notice: Snackb
                 }
                 writing = true
                 val result = try {
-                    coordinator.moveToTrash(ids, retentionDays, privateUnlocked = privateUnlocked)
+                    coordinator.moveToTrash(ids, retentionDays, trashDayMs, privateUnlocked)
                 } finally { writing = false }
                 val undo = result.undo
                 if (undo == null) {

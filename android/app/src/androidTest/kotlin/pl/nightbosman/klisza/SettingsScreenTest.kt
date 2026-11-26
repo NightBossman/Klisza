@@ -66,7 +66,8 @@ class SettingsScreenTest {
         compose.waitUntil(10_000) { model.state.value.settings != null }
     }
 
-    private fun render(scale: Float = 1f, dynamicAvailable: Boolean = true, failed: Boolean = false) {
+    private fun render(scale: Float = 1f, dynamicAvailable: Boolean = true, failed: Boolean = false,
+        onTrashRetention: (suspend (Int?, Int) -> Int)? = null) {
         compose.runOnUiThread {
             compose.activity.setContent {
                 val state by model.state.collectAsStateWithLifecycle()
@@ -84,7 +85,7 @@ class SettingsScreenTest {
                             SettingsScreen(settings, state.saving, failed, {}, model::setThemeMode, model::setDynamicColors,
                                 {}, {}, dynamicColorsAvailable = dynamicAvailable, onGridDensity = model::setGridDensity,
                                 onSort = model::setSort, onViewerChrome = model::setViewerChrome,
-                                onAddToAlbumAction = model::setAddToAlbumAction)
+                                onAddToAlbumAction = model::setAddToAlbumAction, onTrashRetention = onTrashRetention)
                         }
                     }
                 }
@@ -102,6 +103,29 @@ class SettingsScreenTest {
         assertEquals(ViewerChrome.HIDDEN, runBlocking { repository.settings.first().viewerChrome })
         compose.onNodeWithText(text(R.string.settings_viewer_chrome)).performScrollTo().performClick()
         hidden.assertIsSelected()
+    }
+
+    @Test fun shorteningRetentionRequiresConfirmationAtDoubleTextSize() {
+        setup()
+        render(scale = 2f, onTrashRetention = { days, acceptedCount ->
+            if (days == 1 && acceptedCount < 2) 2 else {
+                repository.update { it.copy(trashRetention = days) }
+                0
+            }
+        })
+        val setting = compose.onNodeWithTag("settings_trash_retention")
+        val oneDay = compose.onNodeWithText(text(R.string.trash_retention_one_day))
+        val confirm = compose.onNodeWithText(text(R.string.trash_retention_confirm))
+        setting.performScrollTo().performClick()
+        oneDay.performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+        confirm.assertIsDisplayed()
+        assertEquals(30, runBlocking { repository.settings.first().trashRetention })
+        compose.onNodeWithText(text(R.string.claim_folders_cancel)).performClick()
+        setting.performScrollTo().performClick()
+        oneDay.performScrollTo().performClick()
+        confirm.performClick()
+        compose.waitUntil(5_000) { model.state.value.settings?.trashRetention == 1 }
+        setting.assert(hasText(text(R.string.trash_retention_one_day)))
     }
 
     @Test fun albumActionPersistsAtDoubleTextSize() {

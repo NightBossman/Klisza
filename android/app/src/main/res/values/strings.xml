@@ -111,6 +111,37 @@
     <string name="trash_transfer_failed">Błąd wysyłki</string>
     <string name="trash_transfer_unknown">Brak potwierdzenia odbioru</string>
     <string name="settings_files">Pliki</string>
+    <string name="settings_notifications">Powiadomienia</string>
+    <string name="settings_trash_retention">Kosz: przechowuj przez</string>
+    <string name="trash_retention_one_day">1 dzień</string>
+    <string name="trash_retention_days">%1$s dni</string>
+    <string name="trash_retention_never">Nigdy (tylko ręcznie)</string>
+    <string name="trash_retention_custom">Własna…</string>
+    <string name="trash_retention_custom_days">Liczba dni</string>
+    <string name="trash_retention_confirm">Zmień i usuń</string>
+    <string name="trash_retention_failed">Zapis retencji się nie powiódł. Spróbuj ponownie.</string>
+    <plurals name="trash_retention_warning">
+        <item quantity="one">Zmiana retencji spowoduje trwałe usunięcie %1$s elementu z kosza.</item>
+        <item quantity="few">Zmiana retencji spowoduje trwałe usunięcie %1$s elementów z kosza.</item>
+        <item quantity="many">Zmiana retencji spowoduje trwałe usunięcie %1$s elementów z kosza.</item>
+        <item quantity="other">Zmiana retencji spowoduje trwałe usunięcie %1$s elementów z kosza.</item>
+    </plurals>
+    <plurals name="trash_expiry_banner">
+        <item quantity="one">Jutro zostanie usunięty %1$s element.</item>
+        <item quantity="few">Jutro zostaną usunięte %1$s elementy.</item>
+        <item quantity="many">Jutro zostanie usuniętych %1$s elementów.</item>
+        <item quantity="other">Jutro zostanie usuniętych %1$s elementów.</item>
+    </plurals>
+    <plurals name="trash_expiry_notification">
+        <item quantity="one">Jutro zostanie trwale usunięty %1$s element (%2$s)</item>
+        <item quantity="few">Jutro zostaną trwale usunięte %1$s elementy (%2$s)</item>
+        <item quantity="many">Jutro zostanie trwale usuniętych %1$s elementów (%2$s)</item>
+        <item quantity="other">Jutro zostanie trwale usuniętych %1$s elementów (%2$s)</item>
+    </plurals>
+    <string name="trash_expiry_held_count">%1$s wstrzymano, bo nie dotarły do Ciemni.</string>
+    <string name="trash_open">Otwórz kosz</string>
+    <string name="trash_restore_all">Przywróć wszystkie</string>
+    <string name="trash_notification_settings">Powiadomienia Kosza</string>
     <string name="settings_add_album_action">Dodaj do albumu: domyślna akcja</string>
     <string name="settings_add_album_ask">Pytaj</string>
     <string name="settings_add_album_move">Zawsze przenoś</string>

@@ -21,7 +21,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ⏳ · G ⏳ ·
 - F3: Ustawienie retencji, automatyczne wygasanie oraz baner i powiadomienie przed upływem terminu.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- F3: Koordynator usuwa wygasłe pliki, aktualizuje manifest i indeks, zachowuje wstrzymane. Debug ma osobny folder Kosza. Następne: przeliczenie w UI, zapis z potwierdzeniem, zadanie i powiadomienie, odbiór.
+- F3: Retencja, wygasanie, baner i powiadomienie gotowe. Przeszło 119 testów JVM, lint i 45 prób zakresu na POCO, jedna próba SD pominięta. Na POCO są oba zgodne APK debug. Pozostała pełna regresja, końcowy build podpisanego APK, sprzątanie i zamknięcie etapu.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista E (0.7.0): sprawdź sekcje Albumów z Galerii MIUI, przenoszenie, kopiowanie, Cofnij i ostatnie cele w Dodaj do albumu, Nowy album, zmianę nazwy i okładkę oraz sugestię ukrycia grafik gry. Odbierz Prywatne odciskiem palca i PIN-em, blokadę po powrocie oraz izolację. Szczegóły w docs/TESTY-ZAKLADKI-ALBUMY.md i docs/TESTY-PRYWATNYCH.md, w tym próba SD, oba motywy, tekst 200%, czytnik i skala animacji 0.

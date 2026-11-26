@@ -31,7 +31,8 @@ fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed: Boolean,
     onAlbumsDisplay: (Int, Boolean, AlbumSort) -> Unit = { _, _, _ -> },
     onAddToAlbumAction: (AddToAlbumAction) -> Unit = {},
     onSmallImageFilter: (Boolean) -> Unit = {}, onSmallImageThreshold: (Int) -> Unit = {},
-    onShowHidden: (Boolean) -> Unit = {}, onHiddenFolders: (() -> Unit)? = null) {
+    onShowHidden: (Boolean) -> Unit = {}, onHiddenFolders: (() -> Unit)? = null,
+    onTrashRetention: (suspend (Int?, Int) -> Int)? = null) {
     var themePicker by rememberSaveable { mutableStateOf(false) }
     var densityPicker by rememberSaveable { mutableStateOf(false) }
     var viewerPicker by rememberSaveable { mutableStateOf(false) }
@@ -109,12 +110,17 @@ fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed: Boolean,
                 PolishFormats.number().format(settings.smallImageThresholdPx)))
         }
         Text(stringResource(R.string.settings_files), style = MaterialTheme.typography.titleSmall)
+        if (onTrashRetention != null) TrashRetentionSetting(settings.trashRetention, !saving, onTrashRetention)
         KliszaTextButton({ addToAlbumPicker = true }, Modifier.testTag("settings_add_album_action"), enabled = !saving) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
                 Text(stringResource(R.string.settings_add_album_action), style = MaterialTheme.typography.bodyLarge)
                 Text(stringResource(addToAlbumActionLabel(settings.addToAlbumAction)),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
+        if (onTrashRetention != null) {
+            Text(stringResource(R.string.settings_notifications), style = MaterialTheme.typography.titleSmall)
+            TrashNotificationSettingsButton()
         }
         Text(stringResource(R.string.settings_system), style = MaterialTheme.typography.titleSmall)
         KliszaTextButton(onReviewAccess) { Text(stringResource(R.string.settings_check_access)) }

@@ -59,6 +59,8 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
     albumTransfers: AlbumTransfers? = null,
     cacheSuggestions: CacheFolderSuggestions? = null,
     privateAccess: PrivateAlbumAccess? = null,
+    trashMaintenance: TrashMaintenance? = null,
+    restoreTrashRequested: Boolean = false, consumeTrashRestore: () -> Unit = {},
     systemBars: @Composable (ViewerChrome?) -> Unit = {}) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val haptics = rememberKliszaHaptics()
@@ -172,7 +174,7 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                     onSmallImageFilter = viewModel::setSmallImageFilter, onSmallImageThreshold = viewModel::setSmallImageThreshold,
                     onShowHidden = viewModel::setShowHidden, onHiddenFolders = albumsViewModel?.let {
                         { navigation.open(GalleryScreen.HIDDEN_FOLDERS) }
-                    })
+                    }, onTrashRetention = trashMaintenance?.let { it::changeRetention })
             }
             destination.screen == GalleryScreen.HIDDEN_FOLDERS && albumsViewModel != null -> {
                 BackHandler { navigation.back() }
@@ -185,7 +187,8 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
             destination.collection == Collection.TRASH -> key(destination.screen) {
                 TrashRoute(albumTransfers?.deleteCoordinator, privateAccess, destination.screen == GalleryScreen.PRIVATE_TRASH,
                     state.access.allFiles, { navigation.back() }, { navigation.open(GalleryScreen.PRIVATE_TRASH) },
-                    { onGrant(OnboardingStep.ALL_FILES) })
+                    { onGrant(OnboardingStep.ALL_FILES) }, state.settings!!.trashRetention,
+                    restoreTrashRequested, consumeTrashRestore)
             }
             else -> Box(Modifier.fillMaxSize()) {
                 val notice = remember(inPrivate, privateThumbnails) { SnackbarHostState() }

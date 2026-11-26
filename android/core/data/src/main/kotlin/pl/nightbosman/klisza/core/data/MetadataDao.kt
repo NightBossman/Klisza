@@ -111,6 +111,12 @@ abstract class MetadataDao {
     @Query("SELECT * FROM trash WHERE mediaId = :mediaId") abstract suspend fun trash(mediaId: String): TrashEntity?
     @Query("DELETE FROM trash WHERE mediaId = :mediaId") abstract suspend fun removeTrash(mediaId: String)
 
+    @Query("""
+        SELECT t.mediaId, t.trashedPath, t.trashedAtMs, t.isExpiryHeld, m.isPrivate, m.sizeBytes
+        FROM trash t JOIN media_items m ON m.mediaId = t.mediaId ORDER BY t.mediaId
+    """)
+    abstract fun observeTrashExpiry(): Flow<List<TrashExpiryItem>>
+
     @Query("SELECT t.* FROM trash t JOIN media_items m ON m.mediaId = t.mediaId WHERE m.volumeName = :volume")
     abstract suspend fun trashOnVolume(volume: String): List<TrashEntity>
 

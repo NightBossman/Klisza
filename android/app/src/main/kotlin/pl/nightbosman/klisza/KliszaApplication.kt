@@ -34,6 +34,7 @@ class KliszaApplication : Application(), Configuration.Provider {
     }
     private val storageMutex = Mutex()
     val albumTransfers by lazy { AlbumTransfers(this, mediaIndex, storageMutex) }
+    internal val trashMaintenance by lazy { TrashMaintenance(this, settings, albumTransfers.deleteCoordinator) }
     val cacheFolderSuggestions by lazy {
         CacheFolderSuggestions(mediaIndex.media(), albums, settings, contentResolver, androidSourceApps::isGame)
     }

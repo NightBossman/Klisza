@@ -55,6 +55,7 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
     private val trashPath = trashPathFor(context.packageName)
 
     fun observeTrash() = trash.observe()
+    fun observeExpiry() = trash.observeExpiry()
 
     suspend fun thumbnail(entry: TrashTile, privateUnlocked: () -> Boolean): ThumbnailRequest? = withContext(Dispatchers.IO) {
         if (indexedTrashDirectory(entry.trashedPath) == null || entry.isPrivate && !privateUnlocked())

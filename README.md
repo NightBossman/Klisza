@@ -34,6 +34,8 @@ W bieżącym kodzie Kliszy akcja „Usuń” w Przeglądarce i na pasku zaznacze
 
 Kosz w Albumach pokazuje pozostałe dni i stan Ciemni. „Przywróć” odtwarza oryginalny folder i zachowuje datę pliku. Elementy z Prywatnych są zebrane pod jednym kafelkiem z blokadą. Manifest na każdym wolumenie pozwala odtworzyć wpisy Kosza po ponownej instalacji Kliszy.
 
+W bieżącym kodzie w Ustawieniach → Pliki można zmienić retencję Kosza. Klisza ostrzega, jeśli skrócenie terminu od razu usunie część elementów. Przed upływem retencji pokazuje baner i, po uzyskaniu zgody, powiadomienie z akcjami „Otwórz kosz” i „Przywróć wszystkie”. Automatyczne wygasanie pomija elementy czekające na wysyłkę do Ciemni.
+
 Najnowsze wydanie obu aplikacji jest na stronie [Wydania](https://github.com/NightBossman/Klisza/releases). Bieżący etap i zadania właściciela są w [STATUS.md](STATUS.md), a zmiany w wydaniach w [CHANGELOG.md](CHANGELOG.md).
 
 ## Instalacja Ciemni

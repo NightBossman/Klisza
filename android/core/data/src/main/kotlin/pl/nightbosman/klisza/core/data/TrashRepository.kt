@@ -12,6 +12,7 @@ class TrashRepository(private val database: MediaIndex) {
     private val albums = AlbumRepository(database)
 
     fun observe() = metadata.observeTrash()
+    fun observeExpiry() = metadata.observeTrashExpiry()
 
     suspend fun snapshot(entry: TrashEntity): TrashSnapshot? = database.withTransaction {
         val item = dao.item(entry.mediaId) ?: return@withTransaction null
@@ -79,3 +80,6 @@ data class TrashTile(val mediaId: String, val volumeName: String, val originalDi
     val trashedPath: String, val trashedAtMs: Long, val expiresAtMs: Long?, val isExpiryHeld: Boolean,
     val isPrivate: Boolean, val mediaType: MediaType, val sizeBytes: Long, val modifiedAtMs: Long,
     val thumbHash: ByteArray?, val transferState: TransferState?)
+
+data class TrashExpiryItem(val mediaId: String, val trashedPath: String, val trashedAtMs: Long,
+    val isExpiryHeld: Boolean, val isPrivate: Boolean, val sizeBytes: Long)

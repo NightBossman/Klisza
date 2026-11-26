@@ -470,7 +470,8 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 
 **Lista kontrolna właściciela (F):**
 - [ ] Usunięcie i przywrócenie zwraca element na swoje miejsce z dawną datą.
-- [ ] Zmiana retencji działa, a w buildzie debug z przyspieszonym zegarem przychodzi powiadomienie „Jutro zostaną trwale usunięte…”.
+- [ ] Na plikach demonstracyjnych ustaw w debug retencję 1 dzień i przenieś elementy do kosza. Po około 2 minutach sprawdź baner i powiadomienie kanału Kosz. Sprawdź „Otwórz kosz”, a przy kolejnej próbie „Przywróć wszystkie”, także po odblokowaniu Prywatnych. Próbę bez przywracania zostaw do wygaśnięcia po około 4 minutach.
+- [ ] Skrócenie retencji ostrzega z liczbą elementów przed zapisem. Anuluj pozostawia dotychczasowy termin. Po odmowie zgody na powiadomienia baner nadal działa.
 - [ ] Usunięcie albumu pokazuje konkretne ostrzeżenie, a album systemowy zachowuje folder.
 
 ---

@@ -211,11 +211,13 @@ class NavigationScreenTest {
         runBlocking {
             val metadata = checkNotNull(mediaIndex).metadata()
             for (item in listOf(held, secret, soon)) metadata.putTrash(TrashEntity(item.mediaId, null, item.path,
-                item.displayName, "$TRASH_PATH${UUID.randomUUID()}.jpg", now,
+                item.displayName, "${trashPathFor(compose.activity.packageName)}${UUID.randomUUID()}.jpg",
+                now - (if (item == soon) 27 else 29) * trashDayMs + 10_000 - trashDayMs / 2,
                 now + (if (item == soon) 3 else 1) * day, isExpiryHeld = item == held))
         }
         openTrash()
         waitForTag("trash_private")
+        compose.onNodeWithTag("trash_expiry_banner").assertIsDisplayed()
         compose.onNodeWithTag("trash_private").assert(hasText(compose.activity.getString(R.string.trash_private_count, "1")))
         compose.onNodeWithText(secret.displayName).assertDoesNotExist()
         compose.onNodeWithTag("trash_tile_secret").assertDoesNotExist()
