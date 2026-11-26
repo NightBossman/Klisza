@@ -463,6 +463,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
   - Gotowe, gdy:
     - test instrumentacyjny pokazuje przywrócenie z zachowaniem daty i folderu;
     - kosz odtwarza się z manifestu po wyczyszczeniu bazy.
+  - Wynik (2026-11-26): Kosz pokazuje terminy i stan Ciemni, a dla Prywatnych licznik i blokadę. Przywróć zachowuje datę i folder po odtworzeniu z manifestu w pustym indeksie (D-308–309). Przeszło 116 JVM, 30 prób zakresu i 232 próby regresji na POCO z pominięciem próby SD. Zaliczone buildy, podpis, lint, granice modułów, kontrola zasobów, repo-guard i Lucide.
 - **F3 · Retencja i powiadomienie** (KL-KOSZ-3 do KL-KOSZ-5, D-063, D-064, kanał `trash` z KL-POWIAD-1).
   - Build debug ma przyspieszony zegar (jedna doba trwa kilka minut), żeby właściciel i testy mogły sprawdzić powiadomienie i usunięcie bez czekania.
 - **F4 · Usuwanie albumu i trwałe usuwanie** (KL-ORG-7, KL-KOSZ-8, D-055).

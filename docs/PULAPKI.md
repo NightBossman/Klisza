@@ -63,3 +63,5 @@ W E5 limit 340 s zatrzymał serię po 204 zaliczonych próbach i jednej pominię
 ### Przeniesienie w teście zostawia pusty podfolder
 
 Po zaliczeniu `MediaStoreSyncTest` i usunięciu pakietów `rmdir` może zwrócić „Directory not empty” dla `Movies/KliszaTest-<UUID>`. Próba przeniesienia zostawia w nim pusty katalog `Moved`. Sprawdź zawartość wyłącznie znanych folderów testowych. Usuń najpierw `Moved`, potem rodzica przez `rmdir` i potwierdź brak wpisów testowych w MediaStore.
+
+Próby tworzenia albumów mogą też zostawić pusty `Pictures/Klisza-E2-<UUID>`. Sprawdź, czy katalog powstał w bieżącej serii, usuń go przez `rmdir`, a dopiero potem usuń jego osierocony wpis typu 0 i formatu 12289.
