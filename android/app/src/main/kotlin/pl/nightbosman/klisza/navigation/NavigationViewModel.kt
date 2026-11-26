@@ -8,7 +8,7 @@ import pl.nightbosman.klisza.core.model.Collection
 import pl.nightbosman.klisza.core.model.ViewerChrome
 
 enum class GalleryTab { PHOTOS, ALBUMS }
-enum class GalleryScreen { GALLERY, SETTINGS, CLAIM_FOLDERS, HIDDEN_FOLDERS, CIEMNIA }
+enum class GalleryScreen { GALLERY, SETTINGS, CLAIM_FOLDERS, HIDDEN_FOLDERS, CIEMNIA, PRIVATE_TRASH }
 
 data class ViewerState(val mediaId: String, val chrome: ViewerChrome)
 
@@ -22,6 +22,7 @@ data class NavigationState(
     val screenshotSource: String? = null,
 ) {
     val inAlbum: Boolean get() = albumId != null || collection != null
+    val inPrivate: Boolean get() = collection == Collection.PRIVATE || screen == GalleryScreen.PRIVATE_TRASH
     val handlesBack: Boolean get() = screen != GalleryScreen.GALLERY || selected.isNotEmpty() ||
         viewer != null || inAlbum || tab == GalleryTab.ALBUMS
 }
@@ -103,7 +104,7 @@ class NavigationViewModel(private val saved: SavedStateHandle) : ViewModel() {
         saved["galleryAlbum"] = value.albumId
         saved["galleryCollection"] = value.collection?.name
         saved["screenshotSource"] = value.screenshotSource
-        val private = value.collection == Collection.PRIVATE
+        val private = value.inPrivate
         saved["gallerySelection"] = ArrayList(if (private) emptySet() else value.selected)
         saved["viewerMedia"] = value.viewer?.mediaId.takeUnless { private }
         saved["viewerChrome"] = value.viewer?.chrome?.name.takeUnless { private }

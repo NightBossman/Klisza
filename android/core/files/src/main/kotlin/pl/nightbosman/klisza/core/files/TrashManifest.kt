@@ -50,8 +50,7 @@ internal class TrashManifest(private val store: AlbumMediaStore, private val vol
     }
 
     fun hasFile(trashedPath: String, sizeBytes: Long? = null): Boolean = storageResult {
-        if (!trashedPath.startsWith(TRASH_PATH) || !trashedPath.removePrefix(TRASH_PATH).matches(trashName))
-            return@storageResult false
+        if (!isTrashMediaPath(trashedPath)) return@storageResult false
         val source = store.resolvePath(volume, trashedPath)
         Files.isRegularFile(source, NOFOLLOW_LINKS) && (sizeBytes == null || Files.size(source) == sizeBytes)
     } == true
@@ -94,6 +93,8 @@ internal class TrashManifest(private val store: AlbumMediaStore, private val vol
 
     companion object {
         private val trashName = Regex("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\\.[\\p{L}\\p{N}]{1,12})?")
+
+        fun isTrashMediaPath(path: String) = path.startsWith(TRASH_PATH) && path.removePrefix(TRASH_PATH).matches(trashName)
 
         fun encode(snapshot: TrashSnapshot): JSONObject {
             val (entry, item, album, favorite) = snapshot

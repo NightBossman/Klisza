@@ -117,6 +117,7 @@ abstract class MetadataDao {
     @Query("""
         SELECT t.mediaId, m.volumeName, t.originalDisplayName, t.trashedPath, t.trashedAtMs, t.expiresAtMs,
             t.isExpiryHeld, m.isPrivate, m.mediaType, m.sizeBytes, m.modifiedAtMs,
+            CASE WHEN m.isPrivate = 0 THEN m.thumbHash END AS thumbHash,
             CASE
                 WHEN EXISTS (SELECT 1 FROM receipts r WHERE r.mediaId = m.mediaId) THEN 'RECEIVED'
                 WHEN EXISTS (SELECT 1 FROM transfer_queue q WHERE q.mediaId = m.mediaId

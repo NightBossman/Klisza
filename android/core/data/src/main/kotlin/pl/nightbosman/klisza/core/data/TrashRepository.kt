@@ -68,4 +68,4 @@ data class TrashSnapshot(val entry: TrashEntity, val item: MediaItemEntity, val 
 data class TrashTile(val mediaId: String, val volumeName: String, val originalDisplayName: String,
     val trashedPath: String, val trashedAtMs: Long, val expiresAtMs: Long?, val isExpiryHeld: Boolean,
     val isPrivate: Boolean, val mediaType: MediaType, val sizeBytes: Long, val modifiedAtMs: Long,
-    val transferState: TransferState?)
+    val thumbHash: ByteArray?, val transferState: TransferState?)

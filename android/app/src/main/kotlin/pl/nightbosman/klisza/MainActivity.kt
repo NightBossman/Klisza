@@ -40,7 +40,6 @@ import pl.nightbosman.klisza.onboarding.*
 import pl.nightbosman.klisza.albums.ClaimFoldersViewModel
 import pl.nightbosman.klisza.albums.AlbumsViewModel
 import pl.nightbosman.klisza.albums.PrivateAlbumAccess
-import pl.nightbosman.klisza.core.model.Collection
 import pl.nightbosman.klisza.navigation.NavigationViewModel
 import pl.nightbosman.klisza.photos.PhotosViewModel
 import pl.nightbosman.klisza.viewer.ExternalViewer
@@ -137,7 +136,7 @@ class MainActivity : ComponentActivity() {
             KliszaTheme(settings.themeMode, settings.dynamicColors) {
                 val navigation: NavigationViewModel = viewModel { NavigationViewModel(createSavedStateHandle()) }
                 LaunchedEffect(navigation) {
-                    navigation.state.map { it.collection == Collection.PRIVATE }.distinctUntilChanged().collectLatest { private ->
+                    navigation.state.map { it.inPrivate }.distinctUntilChanged().collectLatest { private ->
                         if (!private) {
                             withFrameNanos { }
                             withFrameNanos { }

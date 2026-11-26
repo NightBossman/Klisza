@@ -182,6 +182,11 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                 BackHandler { navigation.back() }
                 UnpairedCiemniaScreen { navigation.back() }
             }
+            destination.collection == Collection.TRASH -> key(destination.screen) {
+                TrashRoute(albumTransfers?.deleteCoordinator, privateAccess, destination.screen == GalleryScreen.PRIVATE_TRASH,
+                    state.access.allFiles, { navigation.back() }, { navigation.open(GalleryScreen.PRIVATE_TRASH) },
+                    { onGrant(OnboardingStep.ALL_FILES) })
+            }
             else -> Box(Modifier.fillMaxSize()) {
                 val notice = remember(inPrivate, privateThumbnails) { SnackbarHostState() }
                 val toggleFavorites = rememberToggleFavorites(photosViewModel, notice)
@@ -272,7 +277,6 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                         val albumId = destination.albumId
                         val collection = destination.collection
                         val unavailable = albumId != null && !currentGrid.loading && !currentGrid.failed && albumContent.album == null
-                        val pending = collection == Collection.TRASH
                         var pickingCover by rememberSaveable { mutableStateOf(false) }
                         var hiding by rememberSaveable { mutableStateOf(false) }
                         if (hiding && albumId != null && albumContent.album != null && albumsViewModel != null) {
@@ -311,8 +315,7 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                                 PhotosEmptyState(KliszaIcons.Lock, stringResource(error ?: R.string.private_locked),
                                     stringResource(R.string.private_unlock).takeIf { privateAccess != null },
                                     onAction = { privateAccess?.unlock() })
-                            } else if (unavailable || pending) PhotosEmptyState(collection?.icon ?: KliszaIcons.Image,
-                                stringResource(if (unavailable) R.string.album_unavailable else R.string.album_empty))
+                            } else if (unavailable) PhotosEmptyState(KliszaIcons.Image, stringResource(R.string.album_unavailable))
                             else key(destination.screenshotSource, privateThumbnails) { showGrid(true) }
                         }
                     } else screens.SaveableStateProvider("gallery") {

@@ -54,7 +54,7 @@ internal fun AlbumsTab(state: AlbumsState = AlbumsState(loading = false), column
         horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid),
         verticalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid)) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid)) {
+            LazyRow(Modifier.testTag("album_collections"), horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid)) {
                 items(Collection.entries, key = { it.name }) { collection ->
                     CollectionTile(collection, state.covers[collection], loadThumbnail) { onCollection(collection) }
                 }

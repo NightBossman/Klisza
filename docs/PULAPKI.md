@@ -26,6 +26,8 @@ W D6 i E2 odczyt tekstu komunikatu przez `LocalContext.current` i `Context.getSt
 
 Zalicz `:app:lintDebug` na aktualnym kodzie przed umówieniem monitów MIUI. Przed pushem sprawdź lokalnie kod, który rzeczywiście wyślesz. Wynik Gradle po edycji źródła w trakcie zadania może dotyczyć poprzedniej wersji kodu.
 
+Gradle zgłasza brak zadania dla `:app:verifyReleaseResources`. Uruchom `verifyReleaseResources` bez prefiksu modułu, tak jak w CI, żeby sprawdzić zasoby release w modułach bibliotecznych.
+
 ## Android
 
 ### Pasek po zmianie pliku może wyprzedzić stan siatki

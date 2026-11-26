@@ -32,6 +32,8 @@ Menu albumu pozwala ukryć folder w Kliszy lub w całym telefonie. Przy jednym r
 
 W bieżącym kodzie Kliszy akcja „Usuń” w Przeglądarce i na pasku zaznaczenia przenosi elementy do kosza. Pasek „Przeniesiono do kosza” pozwala wybrać „Cofnij”. Przenoszenie wymaga dostępu do wszystkich plików, a w Prywatnych także odblokowania albumu.
 
+Kosz w Albumach pokazuje pozostałe dni i stan Ciemni. „Przywróć” odtwarza oryginalny folder i zachowuje datę pliku. Elementy z Prywatnych są zebrane pod jednym kafelkiem z blokadą. Manifest na każdym wolumenie pozwala odtworzyć wpisy Kosza po ponownej instalacji Kliszy.
+
 Najnowsze wydanie obu aplikacji jest na stronie [Wydania](https://github.com/NightBossman/Klisza/releases). Bieżący etap i zadania właściciela są w [STATUS.md](STATUS.md), a zmiany w wydaniach w [CHANGELOG.md](CHANGELOG.md).
 
 ## Instalacja Ciemni

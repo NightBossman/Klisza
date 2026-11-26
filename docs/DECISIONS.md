@@ -1881,3 +1881,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Koordynator zapisuje atomowo wpis manifestu przed przeniesieniem, a po przywróceniu usuwa wpis. Synchronizacja zakłada brakujące rekordy tylko dla wpisów z pasującym plikiem i uzupełnia manifest o istniejące wpisy F1. Manifest zawiera identyfikator, daty, oryginalną ścieżkę, rozmiar, znacznik Ulubione oraz klasę, sortowanie i okładkę albumu.
 - **Dlaczego:** Dziennik procesu pozwala dokończyć zapis w Room, a plik na wolumenie rozstrzyga, czy wpis przetrwał reinstalację. Potwierdzenie odbioru zachowuje się przy przywracaniu w tej samej bazie. Po utracie bazy stan Ciemni pozostaje nieustalony, ponieważ manifest z pamięci współdzielonej nie jest potwierdzeniem z komputera.
+
+### D-309 · Akcje i izolacja widoku Kosza (etap F2)
+
+- **Decyzja:** Siatka sortuje od najbliższego terminu, a elementy wstrzymane pokazuje po pozostałych. Prywatne mają własny widok, tę samą blokadę co album i osobną pamięć miniatur w RAM. W F2 dostępna jest akcja Przywróć. Automatyczne wygasanie należy do F3, a Usuń na zawsze i Opróżnij kosz do F4.
+- **Dlaczego:** Rozdzielenie widoków ogranicza widoczność Prywatnych do licznika bez odblokowania. Kolejność zachowuje priorytet najbliższego usunięcia, a zakres akcji wynika z etapów planu.

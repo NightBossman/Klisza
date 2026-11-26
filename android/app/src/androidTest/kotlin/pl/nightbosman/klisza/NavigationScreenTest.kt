@@ -48,6 +48,7 @@ import pl.nightbosman.klisza.core.data.FavoriteEntity
 import pl.nightbosman.klisza.core.data.MediaIndex
 import pl.nightbosman.klisza.core.data.MediaItemEntity
 import pl.nightbosman.klisza.core.data.SourceAppEntity
+import pl.nightbosman.klisza.core.data.TrashEntity
 import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.files.AlbumTransfers
 import pl.nightbosman.klisza.core.model.*
@@ -169,6 +170,23 @@ class NavigationScreenTest {
             waitForTag("selection_trash")
             compose.onNodeWithTag("selection_trash").performClick()
             undoTrashInGallery()
+
+            compose.onNodeWithTag("tile_trash-photo").performTouchInput { longClick() }
+            compose.onNodeWithTag("selection_trash").performClick()
+            compose.waitUntil(10_000) {
+                navigation.state.value.selected.isEmpty() &&
+                    compose.onAllNodesWithTag("tile_trash-photo").fetchSemanticsNodes().isEmpty()
+            }
+            openTrash()
+            waitForTag("trash_tile_trash-photo")
+            compose.onNodeWithTag("trash_tile_trash-photo").performClick().assertIsOn()
+            compose.onNodeWithTag("trash_restore").performClick()
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithText(text(R.string.trash_restored)).fetchSemanticsNodes().isNotEmpty() &&
+                    compose.onAllNodesWithTag("trash_tile_trash-photo").fetchSemanticsNodes().isEmpty()
+            }
+            compose.onNodeWithText(text(R.string.trash_empty)).assertIsDisplayed()
+            assertEquals(item.path, runBlocking { mediaIndex?.media()?.item(item.mediaId)?.path })
         } finally {
             val entry = mediaIndex?.let { runBlocking { it.metadata().trash("trash-photo") } }
             val root = requireNotNull(context.getSystemService(android.os.storage.StorageManager::class.java)
@@ -178,6 +196,48 @@ class NavigationScreenTest {
                 arrayOf(folder, filename))
             File(root, folder).delete()
         }
+    }
+
+    @Test fun trashShowsOneLockedPrivateTileAndOrdersTheRestByExpiry() {
+        val now = System.currentTimeMillis()
+        val day = 86_400_000L
+        fun item(id: String, path: String, private: Boolean = false) = MediaItemEntity(id, "demo", null,
+            path, path.substringAfterLast('/'), MediaType.IMAGE, "image/jpeg", null, 42,
+            modifiedAtMs = 0, isPrivate = private)
+        val soon = item("soon", "Pictures/Demo/soon.jpg")
+        val held = item("held", "Pictures/Demo/held.jpg")
+        val secret = item("secret", "${PRIVATE_ALBUM_PATH}secret/secret.jpg", private = true)
+        renderApp(listOf(held, secret, soon), animations = false, enableTrash = true)
+        runBlocking {
+            val metadata = checkNotNull(mediaIndex).metadata()
+            for (item in listOf(held, secret, soon)) metadata.putTrash(TrashEntity(item.mediaId, null, item.path,
+                item.displayName, "$TRASH_PATH${UUID.randomUUID()}.jpg", now,
+                now + (if (item == soon) 3 else 1) * day, isExpiryHeld = item == held))
+        }
+        openTrash()
+        waitForTag("trash_private")
+        compose.onNodeWithTag("trash_private").assert(hasText(compose.activity.getString(R.string.trash_private_count, "1")))
+        compose.onNodeWithText(secret.displayName).assertDoesNotExist()
+        compose.onNodeWithTag("trash_tile_secret").assertDoesNotExist()
+        val first = compose.onNodeWithTag("trash_tile_soon")
+        first.assert(hasText(compose.activity.getString(R.string.trash_expiry_days, "3")))
+        val second = compose.onNodeWithTag("trash_tile_held")
+        second.assert(hasText(text(R.string.trash_expiry_held)))
+        val firstBounds = first.fetchSemanticsNode().boundsInRoot
+        val secondBounds = second.fetchSemanticsNode().boundsInRoot
+        assertTrue(firstBounds.top < secondBounds.top || firstBounds.top == secondBounds.top && firstBounds.left < secondBounds.left)
+        compose.runOnUiThread { navigation.open(GalleryScreen.PRIVATE_TRASH) }
+        compose.onNodeWithText(text(R.string.private_locked)).assertIsDisplayed()
+        compose.onNodeWithText(secret.displayName).assertDoesNotExist()
+        back()
+        compose.onNodeWithTag("trash_private").assertIsDisplayed()
+    }
+
+    private fun openTrash() {
+        compose.onNodeWithTag("tab_ALBUMS").performClick()
+        compose.onNodeWithTag("album_collections").performScrollToNode(hasTestTag("collection_TRASH"))
+        compose.onNodeWithTag("collection_TRASH").performClick()
+        waitForTag("trash_screen")
     }
 
     private fun undoTrashInGallery() {

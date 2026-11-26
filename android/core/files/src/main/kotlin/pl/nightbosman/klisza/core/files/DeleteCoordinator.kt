@@ -32,9 +32,11 @@ import pl.nightbosman.klisza.core.data.MediaItemEntity
 import pl.nightbosman.klisza.core.data.MediaStoreAddress
 import pl.nightbosman.klisza.core.data.TrashEntity
 import pl.nightbosman.klisza.core.data.TrashRepository
+import pl.nightbosman.klisza.core.data.TrashTile
 import pl.nightbosman.klisza.core.model.FolderPolicy
 import pl.nightbosman.klisza.core.model.PRIVATE_ALBUM_PATH
 import pl.nightbosman.klisza.core.model.TRASH_PATH
+import pl.nightbosman.klisza.core.model.ThumbnailRequest
 import pl.nightbosman.klisza.core.model.numberedFileName
 
 data class TrashMoveResult(val moved: Int, val failed: Int, val undo: TrashUndo? = null)
@@ -50,6 +52,16 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
     private val journal = AtomicFile(File(context.noBackupFilesDir, "trash-move.json"))
 
     fun observeTrash() = trash.observe()
+
+    suspend fun thumbnail(entry: TrashTile, privateUnlocked: () -> Boolean): ThumbnailRequest? = withContext(Dispatchers.IO) {
+        if (!TrashManifest.isTrashMediaPath(entry.trashedPath) || entry.isPrivate && !privateUnlocked()) return@withContext null
+        storageResult {
+            val file = store.resolvePath(entry.volumeName, entry.trashedPath)
+            if (!Files.isRegularFile(file, NOFOLLOW_LINKS)) return@storageResult null
+            ThumbnailRequest(Uri.fromFile(file.toFile()).toString(), entry.mediaId, entry.trashedAtMs,
+                entry.modifiedAtMs, entry.sizeBytes, mediaType = entry.mediaType)
+        }
+    }
 
     suspend fun moveToTrash(ids: Set<String>, retentionDays: Int?, privateUnlocked: () -> Boolean = { false }): TrashMoveResult =
         storageMutex.withLock {
