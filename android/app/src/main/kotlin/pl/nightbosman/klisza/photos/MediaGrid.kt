@@ -28,7 +28,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import java.time.LocalDate
 import java.time.ZoneId
-import pl.nightbosman.klisza.BenchmarkMediaSetup
+import pl.nightbosman.klisza.albums.galleryUri
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.designsystem.icons.*
@@ -226,5 +226,5 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
 }
 
 internal fun GridMediaItem.request(context: android.content.Context, density: GridDensity) =
-    ThumbnailRequest(BenchmarkMediaSetup.thumbnailUri(context, this).toString(), mediaId,
+    ThumbnailRequest(galleryUri(context).toString(), mediaId,
         generationModified, modifiedAtMs, sizeBytes, density, mediaType)

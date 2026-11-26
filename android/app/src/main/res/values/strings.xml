@@ -23,6 +23,10 @@
     <string name="albums_screenshots">Zrzuty ekranu</string>
     <string name="albums_trash">Kosz</string>
     <string name="albums_private">Prywatne</string>
+    <string name="private_unlock">Odblokuj Prywatne</string>
+    <string name="private_locked">Odblokuj odciskiem palca lub blokadą ekranu telefonu</string>
+    <string name="private_auth_unavailable">Ustaw blokadę ekranu w ustawieniach telefonu i spróbuj ponownie.</string>
+    <string name="private_auth_failed">Nie udało się odblokować albumu. Spróbuj ponownie.</string>
     <string name="albums_empty">Tu pojawią się twoje albumy</string>
     <string name="album_empty">Brak elementów</string>
     <string name="album_empty_card">Pusty</string>

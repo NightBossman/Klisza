@@ -59,6 +59,8 @@ import kotlinx.coroutines.launch
 import pl.nightbosman.klisza.BenchmarkMediaSetup
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.albums.AlbumSnackbarHost
+import pl.nightbosman.klisza.albums.galleryUri
+import pl.nightbosman.klisza.albums.inPrivateAlbum
 import pl.nightbosman.klisza.core.data.IndexedViewerDetails
 import pl.nightbosman.klisza.core.data.ViewerMetadata
 import pl.nightbosman.klisza.core.designsystem.KliszaIconSizes
@@ -102,7 +104,7 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val context = LocalContext.current
     fun uriFor(item: GridMediaItem): Uri =
-        originalUri?.takeIf { item.mediaId == it.first }?.second ?: BenchmarkMediaSetup.thumbnailUri(context, item)
+        originalUri?.takeIf { item.mediaId == it.first }?.second ?: item.galleryUri(context)
     val currentClose by rememberUpdatedState(onClose)
     LaunchedEffect(motion.exit, animations) {
         motion.animate(animations, scheme)
@@ -141,8 +143,11 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
             val visible = state.chrome == ViewerChrome.VISIBLE
             val toggleLabel = stringResource(if (visible) R.string.viewer_hide_chrome else R.string.viewer_show_chrome)
             val settledItem = items.getOrNull(pager.settledPage)
-            var sheetFor by rememberSaveable { mutableStateOf<String?>(null) }
-            var showDetails by rememberSaveable { mutableStateOf(false) }
+            val privateAlbum = items.first().inPrivateAlbum
+            var sheetFor by if (privateAlbum) remember { mutableStateOf<String?>(null) }
+                else rememberSaveable { mutableStateOf<String?>(null) }
+            var showDetails by if (privateAlbum) remember { mutableStateOf(false) }
+                else rememberSaveable { mutableStateOf(false) }
             val active = !pager.isScrollInProgress && lifecycle == Lifecycle.State.RESUMED && motion.interactive
             val videoItem = settledItem?.takeIf { active && it.mediaType == MediaType.VIDEO }
             val videoUri = videoItem?.let {

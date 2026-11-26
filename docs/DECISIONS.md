@@ -1855,3 +1855,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** W Prywatnych każdy identyfikator Kliszy ma osobny podkatalog z oryginalną nazwą pliku. Klisza zakłada znaczniki skanowania przed zapisem. Przenosi na pamięci telefonu przez system plików, a z karty SD przez sprawdzoną kopię z datą modyfikacji i usunięcie źródła przez koordynator. Zamiar przeniesienia jest rozliczany przed synchronizacją. W Prywatnych rekord zachowuje identyfikator i metadane, odłączając album folderowy i identyfikator MediaStore.
 - **Dlaczego:** Osobne katalogi pozwalają zachować jednakowe nazwy różnych plików. Wspólna blokada zapisu i synchronizacji chroni tożsamość. Filtr ścieżki uzupełnia znacznik skanowania, gdy dostawca jeszcze zwraca poprzedni wpis.
+
+### D-304 · Blokada i podgląd Prywatnych (etap E5)
+
+- **Decyzja:** Systemowy monit Androida przyjmuje biometrię klasy silnej lub blokadę ekranu telefonu. Odblokowanie pozostaje w aktywności i nie przechodzi do zapisanego stanu. Miniatury mają osobną pamięć RAM na czas odblokowania. Podgląd w ostatnich aplikacjach jest wyłączony na trasie Prywatnych. Jawne udostępnienie używa tymczasowej zgody odczytu dla jednego pliku z ograniczonego dostawcy.
+- **Dlaczego:** Systemowy monit obsługuje zapasowy PIN bez nowej zależności ani własnego poświadczenia. Po blokadzie siatka, Przeglądarka i ich pamięć przestają być dostępne, a źródła plików wewnątrz Kliszy nie potrzebują wystawiać ich przez MediaStore. [BiometricPrompt](https://developer.android.com/reference/android/hardware/biometrics/BiometricPrompt.Builder) · [Podgląd ostatnich aplikacji](https://developer.android.com/reference/android/app/Activity#setRecentsScreenshotEnabled(boolean)).

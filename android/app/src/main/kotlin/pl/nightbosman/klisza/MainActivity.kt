@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -38,6 +39,8 @@ import pl.nightbosman.klisza.core.model.ViewerChrome
 import pl.nightbosman.klisza.onboarding.*
 import pl.nightbosman.klisza.albums.ClaimFoldersViewModel
 import pl.nightbosman.klisza.albums.AlbumsViewModel
+import pl.nightbosman.klisza.albums.PrivateAlbumAccess
+import pl.nightbosman.klisza.core.model.Collection
 import pl.nightbosman.klisza.navigation.NavigationViewModel
 import pl.nightbosman.klisza.photos.PhotosViewModel
 import pl.nightbosman.klisza.viewer.ExternalViewer
@@ -48,6 +51,7 @@ class MainActivity : ComponentActivity() {
     private var externalSequence = 0
     private var startedForView = false
     private val dependencies get() = application as KliszaApplication
+    private val privateAccess by lazy { PrivateAlbumAccess(this, lifecycleScope) }
     private val access by lazy { AndroidPermissionAccess(this) }
     private val onboarding by lazy {
         ViewModelProvider(this, object : ViewModelProvider.Factory {
@@ -106,6 +110,7 @@ class MainActivity : ComponentActivity() {
         )
         window.attributes = window.attributes.apply { preferredRefreshRate = 120f }
         if (BenchmarkMediaSetup.prepare(this)) return
+        lifecycle.addObserver(privateAccess)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 onboarding.state.map { it.access.canReadMedia || BenchmarkMediaSetup.isolated }
@@ -131,6 +136,15 @@ class MainActivity : ComponentActivity() {
             val screens = rememberSaveableStateHolder()
             KliszaTheme(settings.themeMode, settings.dynamicColors) {
                 val navigation: NavigationViewModel = viewModel { NavigationViewModel(createSavedStateHandle()) }
+                LaunchedEffect(navigation) {
+                    navigation.state.map { it.collection == Collection.PRIVATE }.distinctUntilChanged().collectLatest { private ->
+                        if (!private) {
+                            withFrameNanos { }
+                            withFrameNanos { }
+                        }
+                        setRecentsScreenshotEnabled(!private)
+                    }
+                }
                 if (mediaView != null) key(externalSequence) {
                     ExternalViewer(mediaView.data, mediaView.type, state, dependencies.mediaIndex.media(), photos, albums,
                         dependencies.thumbnails, dependencies.albumTransfers,
@@ -143,7 +157,8 @@ class MainActivity : ComponentActivity() {
                 } else screens.SaveableStateProvider("galleryEntry") {
                     KliszaApp(onboarding, ::grantAccess, claimFolders, dependencies.enrichmentQueue::setVisible,
                         navigation = navigation, photosViewModel = photos, thumbnails = dependencies.thumbnails, albumsViewModel = albums,
-                        albumTransfers = dependencies.albumTransfers, cacheSuggestions = dependencies.cacheFolderSuggestions) { chrome ->
+                        albumTransfers = dependencies.albumTransfers, cacheSuggestions = dependencies.cacheFolderSuggestions,
+                        privateAccess = privateAccess) { chrome ->
                         LaunchedEffect(darkTheme, chrome) { applyViewerSystemBars(darkTheme, chrome) }
                     }
                 }
@@ -155,6 +170,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         intent.asMediaView()?.let {
+            privateAccess.lock()
             externalSequence++
             externalView = it
         }

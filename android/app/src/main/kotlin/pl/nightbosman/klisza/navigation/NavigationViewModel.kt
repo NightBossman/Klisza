@@ -50,6 +50,11 @@ class NavigationViewModel(private val saved: SavedStateHandle) : ViewModel() {
     fun open(screen: GalleryScreen) = update(state.value.copy(screen = screen, viewer = null))
     fun openAlbum(albumId: String) = update(NavigationState(tab = GalleryTab.ALBUMS, albumId = albumId))
     fun openCollection(collection: Collection) = update(NavigationState(tab = GalleryTab.ALBUMS, collection = collection))
+    fun clearPrivateSelection() {
+        val current = state.value
+        if (current.collection == Collection.PRIVATE && (current.viewer != null || current.selected.isNotEmpty()))
+            update(current.copy(viewer = null, selected = emptySet()))
+    }
     fun filterScreenshots(source: String?) {
         val current = state.value
         if (current.collection == Collection.SCREENSHOTS && current.selected.isEmpty() && current.viewer == null)
@@ -98,9 +103,10 @@ class NavigationViewModel(private val saved: SavedStateHandle) : ViewModel() {
         saved["galleryAlbum"] = value.albumId
         saved["galleryCollection"] = value.collection?.name
         saved["screenshotSource"] = value.screenshotSource
-        saved["gallerySelection"] = ArrayList(value.selected)
-        saved["viewerMedia"] = value.viewer?.mediaId
-        saved["viewerChrome"] = value.viewer?.chrome?.name
+        val private = value.collection == Collection.PRIVATE
+        saved["gallerySelection"] = ArrayList(if (private) emptySet() else value.selected)
+        saved["viewerMedia"] = value.viewer?.mediaId.takeUnless { private }
+        saved["viewerChrome"] = value.viewer?.chrome?.name.takeUnless { private }
         mutableState.value = value
     }
 }

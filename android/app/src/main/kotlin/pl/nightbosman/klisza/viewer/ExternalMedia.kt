@@ -13,6 +13,7 @@ import pl.nightbosman.klisza.core.model.GridMediaItem
 import pl.nightbosman.klisza.core.model.MediaAccess
 import pl.nightbosman.klisza.core.model.MediaSort
 import pl.nightbosman.klisza.core.model.MediaType
+import pl.nightbosman.klisza.core.model.PRIVATE_ALBUM_PATH
 
 internal data class ExternalMediaKey(val volume: String, val id: Long)
 
@@ -37,6 +38,10 @@ internal data class ExternalViewerPages(val items: List<GridMediaItem>, val star
 internal suspend fun readExternalMedia(context: Context, uri: Uri?, requestedMime: String?, unnamed: String): ExternalMedia? =
     withContext(Dispatchers.IO) {
         if (uri?.scheme != ContentResolver.SCHEME_CONTENT || uri.authority.isNullOrBlank()) return@withContext null
+        if (uri.authority == "${context.packageName}.private-media") return@withContext null
+        if (uri.authority == "com.android.externalstorage.documents" && providerValue {
+                DocumentsContract.getDocumentId(uri).substringAfter(':', "").startsWith(PRIVATE_ALBUM_PATH, ignoreCase = true)
+            } == true) return@withContext null
         val resolver = context.contentResolver
         val reported = providerValue { resolver.getType(uri) }
         val mime = reported?.takeUnless { it == "application/octet-stream" } ?: requestedMime
@@ -65,6 +70,11 @@ internal suspend fun readExternalMedia(context: Context, uri: Uri?, requestedMim
                 else -> null
             }
         }
+        if (mediaUri != null && providerValue {
+                resolver.query(mediaUri, arrayOf(MediaStore.MediaColumns.RELATIVE_PATH), null, null, null)?.use { row ->
+                    row.moveToFirst() && row.getString(0).orEmpty().startsWith(PRIVATE_ALBUM_PATH, ignoreCase = true)
+                }
+            } == true) return@withContext null
         ExternalMedia(uri, item, mediaUri?.let { resolver.indexKey(it) })
     }
 

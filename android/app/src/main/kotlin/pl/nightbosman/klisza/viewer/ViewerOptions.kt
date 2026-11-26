@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import pl.nightbosman.klisza.MainActivity
 import pl.nightbosman.klisza.R
+import pl.nightbosman.klisza.albums.privateShareUri
 import pl.nightbosman.klisza.core.designsystem.KliszaIconSizes
 import pl.nightbosman.klisza.core.designsystem.KliszaShapes
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
@@ -97,8 +98,9 @@ internal fun viewerMediaIntent(action: ViewerAction, uri: Uri, mime: String): In
 private fun Intent.withMediaReadAccess(uri: Uri): Intent =
     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = ClipData.newRawUri(null, uri) }
 
-internal fun launchViewerAction(context: Context, item: GridMediaItem, uri: Uri, action: ViewerAction): Boolean {
+internal fun launchViewerAction(context: Context, item: GridMediaItem, sourceUri: Uri, action: ViewerAction): Boolean {
     return try {
+        val uri = item.privateShareUri(context) ?: sourceUri
         if (uri.scheme != "content") return false
         val intent = when (action) {
             ViewerAction.WALLPAPER -> WallpaperManager.getInstance(context).getCropAndSetWallpaperIntent(uri)

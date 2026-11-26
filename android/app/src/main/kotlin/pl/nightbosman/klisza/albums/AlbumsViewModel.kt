@@ -115,6 +115,12 @@ class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRe
         }
     }
 
+    internal fun privateAlbum(): Flow<AlbumContent> = readContent {
+        combine(dao.observePrivateGrid().distinctUntilChanged(), defaultSort) { items, sort ->
+            AlbumContent(PhotosState(sort.sorted(items), loading = false, sort = sort))
+        }
+    }
+
     val screenshotSources = reload.flatMapLatest {
         dao.observeScreenshotSources().throttleLatest(INDEX_UPDATE_PERIOD_MS).map { sources ->
             val collator = Collator.getInstance(PolishFormats.locale)

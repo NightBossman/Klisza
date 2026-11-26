@@ -25,7 +25,7 @@ import pl.nightbosman.klisza.core.model.ThumbnailRequest
 import pl.nightbosman.klisza.core.model.MediaType
 
 class ThumbnailLoader(context: Context, memoryBytes: Int = defaultMemoryBytes(context),
-    private val disk: ThumbnailDiskCache = ThumbnailDiskCache(File(context.cacheDir, "thumbnails-v1")),
+    private val disk: ThumbnailDiskCache? = ThumbnailDiskCache(File(context.cacheDir, "thumbnails-v1")),
     private val fetch: (ThumbnailRequest, CancellationSignal) -> Bitmap = { request, cancellation ->
         fetchThumbnail(context.applicationContext, request, cancellation)
     }) {
@@ -44,6 +44,7 @@ class ThumbnailLoader(context: Context, memoryBytes: Int = defaultMemoryBytes(co
             currentCoroutineContext().ensureActive()
             memory.get(key)?.let { return@withPermit it }
             try {
+                if (disk == null) return@withPermit publish(key, fetchCancellable(request))
                 val cached = try { disk.read(key) } catch (_: IOException) { null }
                 if (cached != null) {
                     try { return@withPermit publish(key, decode(cached, request.edgePx)) }
