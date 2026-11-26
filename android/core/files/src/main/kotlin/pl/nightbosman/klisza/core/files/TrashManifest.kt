@@ -18,10 +18,10 @@ import pl.nightbosman.klisza.core.model.MediaType
 import pl.nightbosman.klisza.core.model.PRIVATE_ALBUM_PATH
 import pl.nightbosman.klisza.core.model.SortDirection
 import pl.nightbosman.klisza.core.model.SortField
-import pl.nightbosman.klisza.core.model.TRASH_PATH
+import pl.nightbosman.klisza.core.model.isTrashPath
 
-internal class TrashManifest(private val store: AlbumMediaStore, private val volume: String) {
-    private val path = store.resolvePath(volume, "${TRASH_PATH}trash-manifest.json")
+internal class TrashManifest(private val store: AlbumMediaStore, private val volume: String, private val trashPath: String) {
+    private val path = store.resolvePath(volume, "${trashPath}trash-manifest.json")
     private val file = AtomicFile(path.toFile())
 
     fun read(): JSONObject = try {
@@ -50,7 +50,7 @@ internal class TrashManifest(private val store: AlbumMediaStore, private val vol
     }
 
     fun hasFile(trashedPath: String, sizeBytes: Long? = null): Boolean = storageResult {
-        if (!isTrashMediaPath(trashedPath)) return@storageResult false
+        if (!isTrashMediaPath(trashedPath, trashPath)) return@storageResult false
         val source = store.resolvePath(volume, trashedPath)
         Files.isRegularFile(source, NOFOLLOW_LINKS) && (sizeBytes == null || Files.size(source) == sizeBytes)
     } == true
@@ -64,7 +64,7 @@ internal class TrashManifest(private val store: AlbumMediaStore, private val vol
             val private = data.getBoolean("private")
             val privatePath = original.startsWith(PRIVATE_ALBUM_PATH, ignoreCase = true)
             if (private != privatePath || (private && !original.startsWith("$PRIVATE_ALBUM_PATH$id/")) ||
-                original.startsWith(TRASH_PATH, ignoreCase = true)) return@storageResult null
+                isTrashPath(original)) return@storageResult null
             val name = original.substringAfterLast('/')
             val size = data.getLong("sizeBytes")
             if (size < 0 || !hasFile(trashedPath, size)) return@storageResult null
@@ -94,7 +94,8 @@ internal class TrashManifest(private val store: AlbumMediaStore, private val vol
     companion object {
         private val trashName = Regex("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\\.[\\p{L}\\p{N}]{1,12})?")
 
-        fun isTrashMediaPath(path: String) = path.startsWith(TRASH_PATH) && path.removePrefix(TRASH_PATH).matches(trashName)
+        fun isTrashMediaPath(path: String, directory: String) = path.startsWith(directory) &&
+            path.removePrefix(directory).matches(trashName)
 
         fun encode(snapshot: TrashSnapshot): JSONObject {
             val (entry, item, album, favorite) = snapshot

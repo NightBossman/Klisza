@@ -14,7 +14,7 @@ import pl.nightbosman.klisza.core.model.MediaAccess
 import pl.nightbosman.klisza.core.model.MediaSort
 import pl.nightbosman.klisza.core.model.MediaType
 import pl.nightbosman.klisza.core.model.PRIVATE_ALBUM_PATH
-import pl.nightbosman.klisza.core.model.TRASH_PATH
+import pl.nightbosman.klisza.core.model.isTrashPath
 
 internal data class ExternalMediaKey(val volume: String, val id: Long)
 
@@ -80,7 +80,7 @@ internal suspend fun readExternalMedia(context: Context, uri: Uri?, requestedMim
     }
 
 private fun isHiddenStoragePath(path: String) =
-    path.startsWith(PRIVATE_ALBUM_PATH, ignoreCase = true) || path.startsWith(TRASH_PATH, ignoreCase = true)
+    path.startsWith(PRIVATE_ALBUM_PATH, ignoreCase = true) || isTrashPath(path)
 
 private fun ContentResolver.indexKey(uri: Uri): ExternalMediaKey? {
     if (uri.authority != MediaStore.AUTHORITY) return null

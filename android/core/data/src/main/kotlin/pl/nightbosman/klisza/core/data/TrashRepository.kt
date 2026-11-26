@@ -20,6 +20,16 @@ class TrashRepository(private val database: MediaIndex) {
 
     suspend fun entries(volume: String) = metadata.trashOnVolume(volume)
 
+    suspend fun recordExpiry(entries: List<TrashEntity>, now: Long) = database.withTransaction {
+        for (entry in entries) {
+            if (metadata.trash(entry.mediaId) != entry) continue
+            val item = dao.item(entry.mediaId) ?: continue
+            dao.putItems(listOf(item.copy(isMissing = true, mediaStoreId = null)))
+            metadata.removeTrash(entry.mediaId)
+            metadata.putEvent(EventLogEntity(occurredAtMs = now, type = "TRASH_EXPIRED"))
+        }
+    }
+
     suspend fun importMissing(snapshots: List<TrashSnapshot>) = database.withTransaction {
         for ((entry, item, album, favorite) in snapshots) {
             if (dao.item(item.mediaId) != null) continue

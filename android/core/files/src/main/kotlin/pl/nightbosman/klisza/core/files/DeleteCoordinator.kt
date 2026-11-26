@@ -36,6 +36,8 @@ import pl.nightbosman.klisza.core.data.TrashTile
 import pl.nightbosman.klisza.core.model.FolderPolicy
 import pl.nightbosman.klisza.core.model.PRIVATE_ALBUM_PATH
 import pl.nightbosman.klisza.core.model.TRASH_PATH
+import pl.nightbosman.klisza.core.model.isTrashPath
+import pl.nightbosman.klisza.core.model.trashPathFor
 import pl.nightbosman.klisza.core.model.ThumbnailRequest
 import pl.nightbosman.klisza.core.model.numberedFileName
 
@@ -50,11 +52,13 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
     private val trash = TrashRepository(database)
     private val albums = AlbumRepository(database)
     private val journal = AtomicFile(File(context.noBackupFilesDir, "trash-move.json"))
+    private val trashPath = trashPathFor(context.packageName)
 
     fun observeTrash() = trash.observe()
 
     suspend fun thumbnail(entry: TrashTile, privateUnlocked: () -> Boolean): ThumbnailRequest? = withContext(Dispatchers.IO) {
-        if (!TrashManifest.isTrashMediaPath(entry.trashedPath) || entry.isPrivate && !privateUnlocked()) return@withContext null
+        if (indexedTrashDirectory(entry.trashedPath) == null || entry.isPrivate && !privateUnlocked())
+            return@withContext null
         storageResult {
             val file = store.resolvePath(entry.volumeName, entry.trashedPath)
             if (!Files.isRegularFile(file, NOFOLLOW_LINKS)) return@storageResult null
@@ -63,13 +67,14 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
         }
     }
 
-    suspend fun moveToTrash(ids: Set<String>, retentionDays: Int?, privateUnlocked: () -> Boolean = { false }): TrashMoveResult =
+    suspend fun moveToTrash(ids: Set<String>, retentionDays: Int?, dayMs: Long = TimeUnit.DAYS.toMillis(1),
+        privateUnlocked: () -> Boolean = { false }): TrashMoveResult =
         storageMutex.withLock {
             withContext(Dispatchers.IO) {
                 if (!ready()) return@withContext TrashMoveResult(0, ids.size)
                 val completed = mutableMapOf<String, String>()
                 val now = System.currentTimeMillis()
-                val expiresAt = retentionDays?.let { now + TimeUnit.DAYS.toMillis(it.toLong()) }
+                val expiresAt = retentionDays?.let { now + dayMs * it }
                 for (id in ids) {
                     currentCoroutineContext().ensureActive()
                     val destination = storageResult { trashItem(id, now, expiresAt, privateUnlocked) }
@@ -85,6 +90,47 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
 
     suspend fun restore(ids: Set<String>, privateUnlocked: () -> Boolean = { false }): TrashUndoResult =
         restore(ids.associateWith { null }, privateUnlocked)
+
+    suspend fun expire(trashedBy: Long, now: Long): Boolean = storageMutex.withLock {
+        withContext(Dispatchers.IO) {
+            if (!ready()) return@withContext false
+            var complete = true
+            for (volume in store.volumes()) {
+                val due = trash.entries(volume).filter {
+                    !it.isExpiryHeld && it.trashedAtMs <= trashedBy && TrashManifest.isTrashMediaPath(it.trashedPath, trashPath)
+                }
+                if (due.isNotEmpty() && storageResult { expireOnVolume(volume, due, now) } != true) complete = false
+            }
+            complete
+        }
+    }
+
+    private suspend fun expireOnVolume(volume: String, due: List<TrashEntity>, now: Long): Boolean {
+        val manifest = TrashManifest(store, volume, trashPath)
+        val entries = manifest.read()
+        val folder = store.resolvePath(volume, trashPath.trimEnd('/'))
+        if (!Files.isDirectory(folder, NOFOLLOW_LINKS)) return false
+        val removed = mutableListOf<TrashEntity>()
+        var manifestChanged = false
+        for (entry in due) {
+            currentCoroutineContext().ensureActive()
+            val gone = storageResult {
+                val path = store.resolvePath(volume, entry.trashedPath)
+                val item = dao.item(entry.mediaId) ?: return@storageResult false
+                if (metadata.trash(entry.mediaId) != entry) return@storageResult false
+                Files.notExists(path, NOFOLLOW_LINKS) ||
+                    (Files.isRegularFile(path, NOFOLLOW_LINKS) && Files.size(path) == item.sizeBytes &&
+                        store.deletes.removePrivateFile(path))
+            }
+            if (gone == true) {
+                removed += entry
+                if (entries.remove(entry.trashedPath) != null) manifestChanged = true
+            }
+        }
+        if (manifestChanged) manifest.write(entries)
+        trash.recordExpiry(removed, now)
+        return removed.size == due.size
+    }
 
     private suspend fun restore(paths: Map<String, String?>, privateUnlocked: () -> Boolean): TrashUndoResult = storageMutex.withLock {
         withContext(Dispatchers.IO) {
@@ -102,9 +148,15 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
 
     private suspend fun ready() = Environment.isExternalStorageManager() && storageResult { recover() == null } == true
 
+    private fun indexedTrashDirectory(path: String): String? = when {
+        TrashManifest.isTrashMediaPath(path, trashPath) -> trashPath
+        TrashManifest.isTrashMediaPath(path, TRASH_PATH) -> TRASH_PATH
+        else -> null
+    }
+
     private suspend fun trashItem(id: String, now: Long, expiresAt: Long?, privateUnlocked: () -> Boolean): String? {
         val item = dao.item(id)?.takeUnless { it.isMissing } ?: return null
-        if (metadata.trash(id) != null || item.path.startsWith(TRASH_PATH, ignoreCase = true)) return null
+        if (metadata.trash(id) != null || isTrashPath(item.path)) return null
         val source = store.resolvePath(item.volumeName, item.path)
         if (!Files.isRegularFile(source, NOFOLLOW_LINKS)) return null
         if (item.isPrivate) {
@@ -116,7 +168,7 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
                 row.diskPath?.let { File(it).canonicalFile.toPath() } != source || row.size != Files.size(source)) return null
         }
         val extension = item.displayName.substringAfterLast('.', "").takeIf { it.length in 1..12 && it.all(Char::isLetterOrDigit) }
-        val targetPath = TRASH_PATH + UUID.randomUUID() + extension?.let { ".$it" }.orEmpty()
+        val targetPath = trashPath + UUID.randomUUID() + extension?.let { ".$it" }.orEmpty()
         val target = store.resolvePath(item.volumeName, targetPath)
         store.markHidden(target.parent)
         val move = TrashMove(id, item.volumeName, item.path, targetPath, now, expiresAt)
@@ -127,11 +179,12 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
 
     private suspend fun restoreItem(entry: TrashEntity, privateUnlocked: () -> Boolean): Boolean {
         val item = dao.item(entry.mediaId) ?: return false
-        if (!entry.trashedPath.startsWith(TRASH_PATH) || item.isPrivate &&
+        val directory = indexedTrashDirectory(entry.trashedPath) ?: return false
+        if (item.isPrivate &&
             (!entry.originalPath.startsWith(PRIVATE_ALBUM_PATH) || !privateUnlocked())) return false
         val source = store.resolvePath(item.volumeName, entry.trashedPath)
         if (!Files.isRegularFile(source, NOFOLLOW_LINKS)) return false
-        TrashManifest(store, item.volumeName).read()
+        TrashManifest(store, item.volumeName, directory).read()
         val original = store.resolvePath(item.volumeName, entry.originalPath)
         val folder = original.parent
         if (item.isPrivate) store.markHidden(folder) else Files.createDirectories(folder)
@@ -190,7 +243,7 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
     internal suspend fun recoverManifests(blockedVolume: String?) {
         if (!Environment.isExternalStorageManager()) return
         for (volume in store.volumes().filterNot { it == blockedVolume }) storageResult {
-            val manifest = TrashManifest(store, volume)
+            val manifest = TrashManifest(store, volume, trashPath)
             val entries = manifest.read()
             val indexed = trash.entries(volume)
             val indexedPaths = indexed.mapTo(hashSetOf()) { it.trashedPath }
@@ -223,15 +276,17 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
     }
 
     private suspend fun writeManifestEntry(move: TrashMove, item: MediaItemEntity): TrashEntity {
+        val directory = indexedTrashDirectory(move.target) ?: throw IOException("Invalid trash path")
         val entry = TrashEntity(item.mediaId, item.albumId, move.source, item.displayName, move.target,
             requireNotNull(move.trashedAt), move.expiresAt)
         val snapshot = trash.snapshot(entry) ?: throw IOException("Trash media is no longer indexed")
-        TrashManifest(store, move.volume).put(snapshot)
+        TrashManifest(store, move.volume, directory).put(snapshot)
         return entry
     }
 
     private suspend fun finishRestore(move: TrashMove, item: MediaItemEntity, target: Path): Boolean {
-        val manifest = TrashManifest(store, move.volume)
+        val directory = indexedTrashDirectory(move.source) ?: return false
+        val manifest = TrashManifest(store, move.volume, directory)
         val entry = metadata.trash(item.mediaId)
         if (entry == null) {
             if (item.path != move.target) return false

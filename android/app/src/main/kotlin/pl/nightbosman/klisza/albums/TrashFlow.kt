@@ -32,7 +32,9 @@ internal fun rememberMoveToTrash(coordinator: DeleteCoordinator?, notice: Snackb
                     return@launch
                 }
                 writing = true
-                val result = try { coordinator.moveToTrash(ids, retentionDays, privateUnlocked) } finally { writing = false }
+                val result = try {
+                    coordinator.moveToTrash(ids, retentionDays, privateUnlocked = privateUnlocked)
+                } finally { writing = false }
                 val undo = result.undo
                 if (undo == null) {
                     haptics.play(KliszaHaptic.REJECT)

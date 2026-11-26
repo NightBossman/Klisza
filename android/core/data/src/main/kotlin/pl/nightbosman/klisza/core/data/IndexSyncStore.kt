@@ -11,7 +11,7 @@ import pl.nightbosman.klisza.core.model.FolderPolicy
 import pl.nightbosman.klisza.core.model.FolderPresence
 import pl.nightbosman.klisza.core.model.SourceAppPolicy
 import pl.nightbosman.klisza.core.model.PRIVATE_ALBUM_PATH
-import pl.nightbosman.klisza.core.model.TRASH_PATH
+import pl.nightbosman.klisza.core.model.isTrashPath
 
 class IndexSyncStore(private val database: MediaIndex,
     private val datePolicy: () -> DatePolicy = { DatePolicy(Instant.now(), ZoneId.systemDefault()) }) {
@@ -27,7 +27,7 @@ class IndexSyncStore(private val database: MediaIndex,
         val policy = datePolicy()
         val items = records.mapNotNull { record ->
             if (record.path.startsWith(PRIVATE_ALBUM_PATH, ignoreCase = true) ||
-                record.path.startsWith(TRASH_PATH, ignoreCase = true)) return@mapNotNull null
+                isTrashPath(record.path)) return@mapNotNull null
             val old = dao.storeItem(volume, record.id)
             if (old?.isPrivate == true || old?.let { database.metadata().trash(it.mediaId) } != null) {
                 return@mapNotNull old

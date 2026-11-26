@@ -32,7 +32,7 @@ import pl.nightbosman.klisza.core.model.HideScope
 import pl.nightbosman.klisza.core.model.MediaType
 import pl.nightbosman.klisza.core.model.MediaStoreRecord
 import pl.nightbosman.klisza.core.model.PRIVATE_ALBUM_PATH
-import pl.nightbosman.klisza.core.model.TRASH_PATH
+import pl.nightbosman.klisza.core.model.trashPathFor
 import pl.nightbosman.klisza.core.model.ReceiptVia
 import pl.nightbosman.klisza.viewer.readExternalMedia
 
@@ -72,7 +72,7 @@ class AlbumTransfersTest {
             assertEquals(1, first.failed)
             val entry = requireNotNull(db.metadata().trash(original.mediaId))
             val trashed = File(root, entry.trashedPath).also { trashFiles += it }
-            assertTrue(entry.trashedPath.startsWith(TRASH_PATH))
+            assertTrue(entry.trashedPath.startsWith(trashPathFor(context.packageName)))
             assertTrue(File(trashed.parentFile, ".nomedia").isFile)
             assertArrayEquals(expected, trashed.readBytes())
             assertEquals(original.modifiedAtMs, trashed.lastModified())
@@ -104,6 +104,43 @@ class AlbumTransfersTest {
         }
     }
 
+    @Test fun automaticExpiryRemovesFilesAndManifestButKeepsHeldItems() = runBlocking {
+        assumeTrue("All-files access is required", Environment.isExternalStorageManager())
+        val folder = source.copy(path = "Pictures/KliszaTest-${UUID.randomUUID()}/")
+        cleanups += folder
+        val items = listOf("expired", "held").map { id ->
+            val uri = add(folder, "$id.webp", "animated.webp")
+            index(folder, uri, id).copy(generationModified = column(uri, GENERATION_MODIFIED).toLong())
+        }
+        db.media().putItems(items)
+        val deletes = transfers.deleteCoordinator
+        val metadata = db.metadata()
+        val root = requireNotNull(context.getSystemService(StorageManager::class.java).primaryStorageVolume.directory)
+        val manifest = File(root, "${trashPathFor(context.packageName)}trash-manifest.json")
+        val move = deletes.moveToTrash(items.mapTo(linkedSetOf()) { it.mediaId }, 30)
+        assertEquals(2, move.moved)
+        val expired = requireNotNull(metadata.trash("expired"))
+        val held = requireNotNull(metadata.trash("held")).copy(isExpiryHeld = true)
+        metadata.putTrash(held)
+        try {
+            assertTrue(deletes.expire(expired.trashedAtMs - 1, expired.trashedAtMs))
+            assertTrue(File(root, expired.trashedPath).isFile)
+            assertTrue(deletes.expire(expired.trashedAtMs, expired.trashedAtMs + 1))
+            assertTrue(deletes.expire(expired.trashedAtMs, expired.trashedAtMs + 2))
+            assertFalse(File(root, expired.trashedPath).exists())
+            assertNull(metadata.trash("expired"))
+            assertTrue(requireNotNull(db.media().item("expired")).isMissing)
+            assertTrue(File(root, held.trashedPath).isFile)
+            assertEquals(held, metadata.trash("held"))
+            val manifestEntries = JSONObject(manifest.readText()).getJSONObject("entries")
+            assertFalse(manifestEntries.has(expired.trashedPath))
+            assertTrue(manifestEntries.has(held.trashedPath))
+            assertEquals(1, metadata.events().count { it.type == "TRASH_EXPIRED" })
+        } finally {
+            deletes.restore(setOf("expired", "held"))
+        }
+    }
+
     @Test fun trashManifestRecoversTheOriginalFolderDateAndIdentityInAnEmptyIndex() = runBlocking {
         assumeTrue("All-files access is required", Environment.isExternalStorageManager())
         val id = UUID.randomUUID().toString()
@@ -116,7 +153,7 @@ class AlbumTransfersTest {
         val favorite = FavoriteEntity(id, date)
         db.metadata().putFavorite(favorite)
         val root = requireNotNull(context.getSystemService(StorageManager::class.java).primaryStorageVolume.directory)
-        val manifest = File(root, "${TRASH_PATH}trash-manifest.json")
+        val manifest = File(root, "${trashPathFor(context.packageName)}trash-manifest.json")
         val move = transfers.deleteCoordinator.moveToTrash(setOf(id), 30)
         assertEquals(1, move.moved)
         val entry = requireNotNull(db.metadata().trash(id))

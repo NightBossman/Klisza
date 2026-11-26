@@ -1886,3 +1886,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Siatka sortuje od najbliższego terminu, a elementy wstrzymane pokazuje po pozostałych. Prywatne mają własny widok, tę samą blokadę co album i osobną pamięć miniatur w RAM. W F2 dostępna jest akcja Przywróć. Automatyczne wygasanie należy do F3, a Usuń na zawsze i Opróżnij kosz do F4.
 - **Dlaczego:** Rozdzielenie widoków ogranicza widoczność Prywatnych do licznika bez odblokowania. Kolejność zachowuje priorytet najbliższego usunięcia, a zakres akcji wynika z etapów planu.
+
+### D-310 · Izolacja Kosza debug i kolejność wygasania (etap F3)
+
+- **Decyzja:** Wariant debug zapisuje i odzyskuje swój manifest w osobnym folderze na tym samym wolumenie. Wcześniejsze wpisy zapisane w indeksie debug pozostają dostępne do ręcznego przywrócenia. Koordynator usuwa plik, aktualizuje manifest wolumenu, potem w jednej transakcji odkłada zdarzenie i oznacza rekord jako brakujący, zachowując powiązania.
+- **Dlaczego:** Przyspieszony zegar wymaga izolacji plików od wersji podpisanej. Po przerwaniu kolejna próba rozlicza brak pliku w zamontowanym Koszu, bez ponownego usuwania. Brakujący rekord zachowuje referencje odbiorów.
