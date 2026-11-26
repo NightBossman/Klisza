@@ -1866,3 +1866,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 - **Decyzja:** „Wyjmij z Prywatnych” używa arkusza „Dodaj do albumu” z celami folderowymi. Po wyborze folderu Klisza przenosi pliki, przy kolizji zachowując oba pod osobnymi nazwami. Na pamięci telefonu zwykły folder przyjmuje plik przez zmianę ścieżki i skan. Na karcie SD lub w folderze ze znacznikiem skanowania Klisza publikuje sprawdzoną kopię, a koordynator usuwa źródło. Każdy przenoszony element ma osobny zapis zamiaru.
 - **Odstępstwo:** Bezpośrednie przeniesienia dotyczące Prywatnych mają komunikat wyniku. Powrót wymaga ponownego wyboru albumu docelowego, a wyjęcie także odblokowania.
 - **Dlaczego:** Rekord połączony z tym samym identyfikatorem pozwala zachować Ulubione i dane Kliszy. Operację rozpoczętą przy odblokowanym albumie można dokończyć po przerwaniu procesu. Kolejne elementy można przenieść, dopóki album pozostaje odblokowany.
+
+### D-306 · Granica operacji usuwania (etap F1)
+
+- **Decyzja:** Test JVM przegląda produkcyjne zestawy źródeł aplikacji i modułów Androida. Operacje systemu plików oraz MediaStore, które usuwają elementy, są dostępne w pliku Koordynatora usuwania. Wyjątki w teście wskazują konkretne wywołania dotyczące dzienników, plików tymczasowych, miniatur i danych syntetycznych.
+- **Dlaczego:** Kontrola obejmuje także warianty inne niż debug i ogranicza wyjątki do wskazanych operacji porządkowych.
