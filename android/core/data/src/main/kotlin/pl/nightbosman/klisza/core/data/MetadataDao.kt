@@ -109,6 +109,7 @@ abstract class MetadataDao {
     @Query("DELETE FROM hide_rules WHERE type = 'BY_APP' AND ruleId = :ruleId")
     abstract suspend fun removeAppHideRule(ruleId: String): Int
     @Query("SELECT * FROM trash WHERE mediaId = :mediaId") abstract suspend fun trash(mediaId: String): TrashEntity?
+    @Query("DELETE FROM trash WHERE mediaId = :mediaId") abstract suspend fun removeTrash(mediaId: String)
     @Query("SELECT * FROM batches WHERE batchId = :batchId") abstract suspend fun batch(batchId: String): BatchEntity?
     @Query("SELECT * FROM transfer_queue WHERE batchId = :batchId ORDER BY position")
     abstract suspend fun transfers(batchId: String): List<TransferQueueEntity>

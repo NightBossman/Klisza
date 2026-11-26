@@ -34,7 +34,7 @@ private val exportLock = Mutex()
 class WatermarkExporter(context: Context) {
     private val app = context.applicationContext
     private val resolver = app.contentResolver
-    private val deletes = DeleteCoordinator(resolver)
+    private val deletes = DeleteCoordinator.Storage(resolver)
 
     suspend fun save(source: WatermarkSource, watermark: Watermark, shouldStop: () -> Boolean = { false }): WatermarkResult =
         withContext(Dispatchers.IO) {

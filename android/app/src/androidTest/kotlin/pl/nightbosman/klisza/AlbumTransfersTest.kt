@@ -24,12 +24,14 @@ import pl.nightbosman.klisza.core.files.AlbumTransfers
 import pl.nightbosman.klisza.core.files.AlbumUndoResult
 import pl.nightbosman.klisza.core.files.CreateAlbumResult
 import pl.nightbosman.klisza.core.files.RenameResult
+import pl.nightbosman.klisza.core.files.TrashUndoResult
 import pl.nightbosman.klisza.core.model.FolderClass
 import pl.nightbosman.klisza.core.model.Collection
 import pl.nightbosman.klisza.core.model.HideScope
 import pl.nightbosman.klisza.core.model.MediaType
 import pl.nightbosman.klisza.core.model.MediaStoreRecord
 import pl.nightbosman.klisza.core.model.PRIVATE_ALBUM_PATH
+import pl.nightbosman.klisza.core.model.TRASH_PATH
 import pl.nightbosman.klisza.core.model.ReceiptVia
 import pl.nightbosman.klisza.viewer.readExternalMedia
 
@@ -45,6 +47,61 @@ class AlbumTransfersTest {
     private val target = AlbumEntity("target", primary, "Pictures/Klisza-E2-target/", "Target")
     private val cleanups = linkedSetOf(source, target)
     private val date = 1_600_000_042_000L
+
+    @Test fun trashUpdatesCoverAndEventAndUndoRecreatesTheOwnAlbum() = runBlocking {
+        assumeTrue("All-files access is required", Environment.isExternalStorageManager())
+        val folder = source.copy(path = "Pictures/KliszaTest-${UUID.randomUUID()}/", folderClass = FolderClass.OWN)
+        cleanups += folder
+        val originalUri = add(folder, "photo.webp", "animated.webp")
+        val otherUri = add(folder, "other.jpg", "large.jpg")
+        val expected = bytes(originalUri)
+        val original = index(folder, originalUri, "first").copy(generationModified = column(originalUri, GENERATION_MODIFIED).toLong())
+        val other = index(folder, otherUri, "second").copy(generationModified = column(otherUri, GENERATION_MODIFIED).toLong())
+        val root = requireNotNull(context.getSystemService(StorageManager::class.java).primaryStorageVolume.directory)
+        val coordinator = transfers.deleteCoordinator
+        val dao = db.media()
+        val favorite = FavoriteEntity(original.mediaId, date)
+        dao.putItems(listOf(original, other))
+        db.metadata().putFavorite(favorite)
+        assertEquals(1, dao.setAlbumCover(original.mediaId))
+        val trashFiles = mutableListOf<File>()
+        try {
+            val first = coordinator.moveToTrash(setOf(original.mediaId, "missing"), 30)
+            assertEquals(1, first.moved)
+            assertEquals(1, first.failed)
+            val entry = requireNotNull(db.metadata().trash(original.mediaId))
+            val trashed = File(root, entry.trashedPath).also { trashFiles += it }
+            assertTrue(entry.trashedPath.startsWith(TRASH_PATH))
+            assertTrue(File(trashed.parentFile, ".nomedia").isFile)
+            assertArrayEquals(expected, trashed.readBytes())
+            assertEquals(original.modifiedAtMs, trashed.lastModified())
+            assertFalse(File(root, original.path).exists())
+            val card = dao.observeAlbumCards(false).first().single()
+            assertEquals(other.mediaId, card.cover?.mediaId)
+            assertEquals(listOf("MEDIA_TRASHED"), db.metadata().events().map { it.type })
+
+            val second = coordinator.moveToTrash(setOf(other.mediaId), null)
+            assertEquals(1, second.moved)
+            trashFiles += File(root, requireNotNull(db.metadata().trash(other.mediaId)).trashedPath)
+            assertFalse(File(root, folder.path).exists())
+            assertNotNull(dao.album(folder.albumId)?.missingSinceMs)
+            assertTrue(dao.observePhotos().first().isEmpty())
+
+            assertEquals(TrashUndoResult(1, 0), coordinator.undo(requireNotNull(first.undo)))
+            val restored = requireNotNull(dao.item(original.mediaId))
+            assertEquals(original.path, restored.path)
+            assertEquals(original.takenAt, restored.takenAt)
+            assertEquals(original.albumId, restored.albumId)
+            assertEquals(original.modifiedAtMs, File(root, restored.path).lastModified())
+            assertArrayEquals(expected, bytes(entries(folder).getValue(original.displayName)))
+            assertEquals(favorite, db.metadata().favorite(original.mediaId))
+            assertNull(dao.album(folder.albumId)?.missingSinceMs)
+            assertFalse(trashed.exists())
+            assertEquals(TrashUndoResult(1, 0), coordinator.undo(requireNotNull(second.undo)))
+        } finally {
+            trashFiles.forEach { it.delete() }
+        }
+    }
 
     @Test fun privateMoveKeepsBytesAndMetadataAndIsolatesEveryGalleryEntryPoint() = runBlocking {
         assumeTrue("All-files access is required", Environment.isExternalStorageManager())
@@ -98,6 +155,21 @@ class AlbumTransfersTest {
             assertTrue(dao.observeExternalAlbum(primary, original.mediaStoreId!!).first().isEmpty())
             val document = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:$privatePath")
             assertNull(readExternalMedia(context, document, original.mimeType, "demo"))
+
+            val deletes = transfers.deleteCoordinator
+            assertEquals(0, deletes.moveToTrash(setOf(id), 30).moved)
+            val deletion = deletes.moveToTrash(setOf(id), 30) { true }
+            assertEquals(1, deletion.moved)
+            val trashed = File(root, requireNotNull(db.metadata().trash(id)).trashedPath)
+            try {
+                assertTrue(dao.observePrivateGrid().first().isEmpty())
+                assertArrayEquals(expected, trashed.readBytes())
+                assertEquals(TrashUndoResult(0, 1), deletes.undo(requireNotNull(deletion.undo)))
+                assertEquals(TrashUndoResult(1, 0), deletes.undo(requireNotNull(deletion.undo)) { true })
+                assertEquals(id, dao.observePrivateGrid().first().single().mediaId)
+            } finally {
+                trashed.delete()
+            }
 
             assertEquals(0, transfers.privateAlbum.takeOut(setOf(id), destination.albumId) { false }.completed)
             assertTrue(file.exists())

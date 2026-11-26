@@ -6,6 +6,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
@@ -20,7 +21,13 @@ import android.provider.MediaStore.MediaColumns.*
 import android.util.Base64
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import java.nio.file.Path
 import java.security.MessageDigest
+import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import pl.nightbosman.klisza.core.data.AlbumEntity
 import pl.nightbosman.klisza.core.data.MediaItemEntity
 import pl.nightbosman.klisza.core.model.AlbumTransferFile
@@ -29,7 +36,7 @@ import pl.nightbosman.klisza.core.model.MediaType
 internal class AlbumMediaStore(private val context: Context) {
     private val resolver = context.contentResolver
     private val storage = context.getSystemService(StorageManager::class.java)
-    val deletes = DeleteCoordinator(resolver)
+    val deletes = DeleteCoordinator.Storage(resolver)
 
     fun volumes(): Set<String> = MediaStore.getExternalVolumeNames(context)
 
@@ -45,6 +52,28 @@ internal class AlbumMediaStore(private val context: Context) {
     fun volumeDirectory(volume: String) =
         storage.storageVolumes.firstOrNull { it.mediaStoreVolumeName == volume }?.directory
             ?: throw IOException("Storage volume unavailable")
+
+    fun resolvePath(volume: String, path: String): Path {
+        val root = volumeDirectory(volume).canonicalFile.toPath()
+        val resolved = path.split('/').fold(root) { parent, name -> parent.resolve(storageSegment(name)) }
+        if (resolved.toFile().canonicalFile.toPath() != resolved) throw IOException("Unexpected storage path")
+        return resolved
+    }
+
+    fun markHidden(folder: Path) {
+        Files.createDirectories(folder)
+        val marker = folder.resolve(".nomedia")
+        if (Files.notExists(marker, NOFOLLOW_LINKS)) Files.createFile(marker)
+        if (!Files.isRegularFile(marker, NOFOLLOW_LINKS)) throw IOException("Scan marker unavailable")
+    }
+
+    suspend fun scan(path: Path, mime: String? = null): Uri? = withTimeoutOrNull(5_000L) {
+        suspendCancellableCoroutine { continuation ->
+            MediaScannerConnection.scanFile(context, arrayOf(path.toString()), mime?.let { arrayOf(it) }) { _, uri ->
+                continuation.resume(uri)
+            }
+        }
+    }
 
     fun sourceUri(item: MediaItemEntity): Uri = ContentUris.withAppendedId(
         collection(item.volumeName, item.mediaType), requireNotNull(item.mediaStoreId))
@@ -185,4 +214,11 @@ internal class AlbumMediaStore(private val context: Context) {
 internal data class MediaRow(val folder: String, val name: String, val size: Long, val generation: Long,
     val modifiedAtMs: Long, val takenAtMs: Long?, val diskPath: String?, val pending: Boolean) {
     val path get() = folder + name
+}
+
+internal fun storageSegment(value: String): String {
+    if (value.isEmpty() || value == "." || value == ".." || '/' in value || '\\' in value) {
+        throw IOException("Invalid path segment")
+    }
+    return value
 }

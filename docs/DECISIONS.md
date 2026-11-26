@@ -1871,3 +1871,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Test JVM przegląda produkcyjne zestawy źródeł aplikacji i modułów Androida. Operacje systemu plików oraz MediaStore, które usuwają elementy, są dostępne w pliku Koordynatora usuwania. Wyjątki w teście wskazują konkretne wywołania dotyczące dzienników, plików tymczasowych, miniatur i danych syntetycznych.
 - **Dlaczego:** Kontrola obejmuje także warianty inne niż debug i ogranicza wyjątki do wskazanych operacji porządkowych.
+
+### D-307 · Zapis przeniesienia do kosza i Cofnij (etap F1)
+
+- **Decyzja:** Koordynator po sprawdzeniu bieżącego wpisu i pliku zmienia ścieżkę na tym samym wolumenie. Zapisuje zamiar przed ruchem, a wpis kosza i zdarzenie zatwierdza wspólnie w Room. Synchronizacja rozlicza zamiar przed odczytem danego wolumenu. Istniejące zapytania okładek sięgają po najnowszy dostępny element. Cofnij przywraca element z zachowaniem jego identyfikatora, sprawdza konflikt nazwy i wymaga aktywnego odblokowania w Prywatnych.
+- **Dlaczego:** Przeniesienie zachowuje dane, datę i metadane. Indeks może dokończyć zapis po przerwaniu procesu i nie wczyta ponownie pliku trzymanego w koszu.

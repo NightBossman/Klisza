@@ -1,69 +1,255 @@
 package pl.nightbosman.klisza.core.files
 
 import android.content.ContentResolver
+import android.content.ContentUris
+import android.content.Context
 import android.net.Uri
+import android.os.Environment
 import android.provider.MediaStore.MediaColumns.GENERATION_MODIFIED
 import android.provider.MediaStore.MediaColumns.IS_PENDING
 import android.provider.MediaStore.MediaColumns.IS_TRASHED
+import android.util.AtomicFile
+import java.io.File
+import java.io.IOException
 import java.nio.file.DirectoryNotEmptyException
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import pl.nightbosman.klisza.core.data.AlbumRepository
+import pl.nightbosman.klisza.core.data.MediaIndex
+import pl.nightbosman.klisza.core.data.MediaItemEntity
+import pl.nightbosman.klisza.core.data.MediaStoreAddress
+import pl.nightbosman.klisza.core.data.TrashEntity
+import pl.nightbosman.klisza.core.data.TrashRepository
+import pl.nightbosman.klisza.core.model.FolderPolicy
+import pl.nightbosman.klisza.core.model.PRIVATE_ALBUM_PATH
+import pl.nightbosman.klisza.core.model.TRASH_PATH
+import pl.nightbosman.klisza.core.model.numberedFileName
 
-internal class DeleteCoordinator(private val resolver: ContentResolver) {
-    fun removeUnchangedMedia(uri: Uri, generation: Long): Boolean = resolver.delete(uri,
-        "$GENERATION_MODIFIED = ? AND $IS_PENDING = 0 AND $IS_TRASHED = 0", arrayOf(generation.toString())) == 1
+data class TrashMoveResult(val moved: Int, val failed: Int, val undo: TrashUndo? = null)
+class TrashUndo internal constructor(internal val paths: Map<String, String>)
+data class TrashUndoResult(val restored: Int, val failed: Int)
 
-    fun removePrivateFile(path: Path): Boolean =
-        Files.isRegularFile(path, NOFOLLOW_LINKS) && Files.deleteIfExists(path)
+class DeleteCoordinator internal constructor(context: Context, database: MediaIndex, private val storageMutex: Mutex,
+    private val store: AlbumMediaStore) {
+    private val dao = database.media()
+    private val metadata = database.metadata()
+    private val trash = TrashRepository(database)
+    private val albums = AlbumRepository(database)
+    private val journal = AtomicFile(File(context.noBackupFilesDir, "trash-move.json"))
 
-    fun discardPendingCopy(uri: Uri) {
-        try {
-            resolver.delete(uri, "$IS_PENDING = 1", null)
-        } catch (_: SecurityException) {
-            // MediaStore expires abandoned pending rows even if write access was lost.
+    suspend fun moveToTrash(ids: Set<String>, retentionDays: Int?, privateUnlocked: () -> Boolean = { false }): TrashMoveResult =
+        storageMutex.withLock {
+            withContext(Dispatchers.IO) {
+                if (!ready()) return@withContext TrashMoveResult(0, ids.size)
+                val completed = mutableMapOf<String, String>()
+                val now = System.currentTimeMillis()
+                val expiresAt = retentionDays?.let { now + TimeUnit.DAYS.toMillis(it.toLong()) }
+                for (id in ids) {
+                    currentCoroutineContext().ensureActive()
+                    val destination = storageResult { trashItem(id, now, expiresAt, privateUnlocked) }
+                    if (destination != null) completed[id] = destination
+                    if (journal.readRecord() != null) break
+                }
+                TrashMoveResult(completed.size, ids.size - completed.size, completed.takeIf { it.isNotEmpty() }?.let(::TrashUndo))
+            }
+        }
+
+    suspend fun undo(undo: TrashUndo, privateUnlocked: () -> Boolean = { false }): TrashUndoResult = storageMutex.withLock {
+        withContext(Dispatchers.IO) {
+            if (!ready()) return@withContext TrashUndoResult(0, undo.paths.size)
+            var restored = 0
+            for ((id, path) in undo.paths) {
+                currentCoroutineContext().ensureActive()
+                val entry = metadata.trash(id)?.takeIf { it.trashedPath == path } ?: continue
+                if (storageResult { restoreItem(entry, privateUnlocked) } == true) restored++
+                if (journal.readRecord() != null) break
+            }
+            TrashUndoResult(restored, undo.paths.size - restored)
         }
     }
 
-    fun removeMediaScanMarker(folder: Path): Boolean {
-        val marker = folder.resolve(".nomedia")
-        if (Files.notExists(marker, NOFOLLOW_LINKS)) return true
-        if (!Files.isRegularFile(marker, NOFOLLOW_LINKS)) return false
-        val scannedPath = folder.toString().encodeToByteArray()
-        val size = Files.size(marker)
-        // MediaProvider records the folder path in the marker after a completed scan.
-        if (size != 0L && (size != scannedPath.size.toLong() ||
-                !Files.readAllBytes(marker).contentEquals(scannedPath))) return false
-        Files.deleteIfExists(marker)
+    private suspend fun ready() = Environment.isExternalStorageManager() && storageResult { recover() == null } == true
+
+    private suspend fun trashItem(id: String, now: Long, expiresAt: Long?, privateUnlocked: () -> Boolean): String? {
+        val item = dao.item(id)?.takeUnless { it.isMissing } ?: return null
+        if (metadata.trash(id) != null || item.path.startsWith(TRASH_PATH, ignoreCase = true)) return null
+        val source = store.resolvePath(item.volumeName, item.path)
+        if (!Files.isRegularFile(source, NOFOLLOW_LINKS)) return null
+        if (item.isPrivate) {
+            if (!item.path.startsWith(PRIVATE_ALBUM_PATH) || !privateUnlocked()) return null
+        } else {
+            if (item.mediaStoreId == null) return null
+            val row = store.row(store.sourceUri(item)) ?: return null
+            if (row.pending || row.path != item.path || row.generation != item.generationModified ||
+                row.diskPath?.let { File(it).canonicalFile.toPath() } != source || row.size != Files.size(source)) return null
+        }
+        val extension = item.displayName.substringAfterLast('.', "").takeIf { it.length in 1..12 && it.all(Char::isLetterOrDigit) }
+        val targetPath = TRASH_PATH + UUID.randomUUID() + extension?.let { ".$it" }.orEmpty()
+        val target = store.resolvePath(item.volumeName, targetPath)
+        store.markHidden(target.parent)
+        if (item.isPrivate && !privateUnlocked()) return null
+        val move = TrashMove(id, item.volumeName, item.path, targetPath, now, expiresAt)
+        return targetPath.takeIf { relocate(move, source, target) && metadata.trash(id)?.trashedPath == targetPath }
+    }
+
+    private suspend fun restoreItem(entry: TrashEntity, privateUnlocked: () -> Boolean): Boolean {
+        val item = dao.item(entry.mediaId) ?: return false
+        if (!entry.trashedPath.startsWith(TRASH_PATH) || item.isPrivate &&
+            (!entry.originalPath.startsWith(PRIVATE_ALBUM_PATH) || !privateUnlocked())) return false
+        val source = store.resolvePath(item.volumeName, entry.trashedPath)
+        if (!Files.isRegularFile(source, NOFOLLOW_LINKS)) return false
+        val original = store.resolvePath(item.volumeName, entry.originalPath)
+        val folder = original.parent
+        if (item.isPrivate) store.markHidden(folder) else Files.createDirectories(folder)
+        val target = restoreTarget(source, original) ?: return false
+        val targetPath = entry.originalPath.removeSuffix(original.fileName.toString()) + target.fileName
+        if (item.isPrivate && !privateUnlocked()) return false
+        return relocate(TrashMove(item.mediaId, item.volumeName, entry.trashedPath, targetPath), source, target) &&
+            metadata.trash(item.mediaId) == null
+    }
+
+    private suspend fun restoreTarget(source: Path, original: Path): Path? {
+        val names = Files.newDirectoryStream(original.parent).use { entries ->
+            entries.associateBy { it.fileName.toString().lowercase() }
+        }
+        val name = original.fileName.toString()
+        val occupied = names[name.lowercase()] ?: return original
+        if (Files.isRegularFile(occupied, NOFOLLOW_LINKS) && Files.size(occupied) == Files.size(source)) {
+            val coroutine = currentCoroutineContext()
+            val existing = store.hash(Uri.fromFile(occupied.toFile()), coroutine::ensureActive)
+            if (existing != null && existing == store.hash(Uri.fromFile(source.toFile()), coroutine::ensureActive)) return null
+        }
+        var suffix = 2
+        var candidate = numberedFileName(name, suffix++)
+        while (candidate.lowercase() in names) candidate = numberedFileName(name, suffix++)
+        return original.resolveSibling(candidate)
+    }
+
+    private suspend fun relocate(move: TrashMove, source: Path, target: Path): Boolean = withContext(NonCancellable) {
+        journal.writeRecord(move.toJson())
+        try {
+            Files.move(source, target)
+        } catch (error: IOException) {
+            if (Files.isRegularFile(source, NOFOLLOW_LINKS) &&
+                (error is FileAlreadyExistsException || Files.notExists(target, NOFOLLOW_LINKS))) journal.delete()
+            throw error
+        }
+        recover() == null
+    }
+
+    internal suspend fun recover(): String? {
+        val move = journal.readRecord()?.let(::TrashMove) ?: return null
+        val complete = storageResult {
+            if (!Environment.isExternalStorageManager() || move.volume !in store.volumes()) return@storageResult false
+            val source = store.resolvePath(move.volume, move.source)
+            val target = store.resolvePath(move.volume, move.target)
+            if (Files.isRegularFile(source, NOFOLLOW_LINKS)) return@storageResult Files.notExists(target, NOFOLLOW_LINKS)
+            if (!Files.notExists(source, NOFOLLOW_LINKS) || !Files.isRegularFile(target, NOFOLLOW_LINKS)) return@storageResult false
+            val item = dao.item(move.mediaId) ?: return@storageResult false
+            if (move.trashedAt != null) finishTrashMove(move, item, source) else finishRestore(move, item, target)
+        }
+        if (complete != true) return move.volume
+        journal.delete()
+        return null
+    }
+
+    private suspend fun finishTrashMove(move: TrashMove, item: MediaItemEntity, source: Path): Boolean {
+        val entry = TrashEntity(item.mediaId, item.albumId, move.source, item.displayName, move.target,
+            requireNotNull(move.trashedAt), move.expiresAt)
+        if (!trash.recordMove(entry)) return false
+        if (!item.isPrivate) {
+            store.scan(source)
+            storageResult {
+                val folder = FolderPolicy.normalize(move.source.substringBeforeLast('/', ""))
+                albums.removeEmptyFolder(move.volume, folder) { store.deletes.removeEmptyFolder(source.parent) }
+            }
+        }
         return true
     }
 
-    fun removeEmptyFolder(folder: Path): Boolean {
-        if (!Files.isDirectory(folder, NOFOLLOW_LINKS)) return false
-        val marker = folder.resolve(".nomedia")
-        val hasMarker = Files.newDirectoryStream(folder).use { entries ->
-            val iterator = entries.iterator()
-            if (!iterator.hasNext()) false else {
-                if (iterator.next() != marker || iterator.hasNext() || !Files.isRegularFile(marker, NOFOLLOW_LINKS)) return false
-                true
+    private suspend fun finishRestore(move: TrashMove, item: MediaItemEntity, target: Path): Boolean {
+        val entry = metadata.trash(item.mediaId) ?: return item.path == move.target
+        if (entry.trashedPath != move.source) return false
+        val address = if (item.isPrivate) null else {
+            val uri = store.scan(target, item.mimeType) ?: return false
+            val row = store.row(uri)?.takeIf { !it.pending && it.path == move.target } ?: return false
+            MediaStoreAddress(ContentUris.parseId(uri), row.generation)
+        }
+        return trash.recordRestore(entry, move.target, address)
+    }
+
+    private data class TrashMove(val mediaId: String, val volume: String, val source: String, val target: String,
+        val trashedAt: Long? = null, val expiresAt: Long? = null) {
+        constructor(data: JSONObject) : this(data.getString("id"), data.getString("volume"), data.getString("source"),
+            data.getString("target"), data.getLong("trashedAt").takeUnless { it == 0L },
+            data.getLong("expiresAt").takeUnless { it == 0L })
+
+        fun toJson(): JSONObject = JSONObject().put("id", mediaId).put("volume", volume)
+            .put("source", source).put("target", target).put("trashedAt", trashedAt ?: 0L).put("expiresAt", expiresAt ?: 0L)
+    }
+
+    internal class Storage(private val resolver: ContentResolver) {
+        fun removeUnchangedMedia(uri: Uri, generation: Long): Boolean = resolver.delete(uri,
+            "$GENERATION_MODIFIED = ? AND $IS_PENDING = 0 AND $IS_TRASHED = 0", arrayOf(generation.toString())) == 1
+        fun removePrivateFile(path: Path): Boolean =
+            Files.isRegularFile(path, NOFOLLOW_LINKS) && Files.deleteIfExists(path)
+        fun discardPendingCopy(uri: Uri) {
+            try {
+                resolver.delete(uri, "$IS_PENDING = 1", null)
+            } catch (_: SecurityException) {
+                // MediaStore expires abandoned pending rows even if write access was lost.
             }
         }
-        if (hasMarker) Files.delete(marker)
-        var removed = false
-        try {
-            if (!Files.isDirectory(folder, NOFOLLOW_LINKS)) return false
-            Files.delete(folder)
-            removed = true
+        fun removeMediaScanMarker(folder: Path): Boolean {
+            val marker = folder.resolve(".nomedia")
+            if (Files.notExists(marker, NOFOLLOW_LINKS)) return true
+            if (!Files.isRegularFile(marker, NOFOLLOW_LINKS)) return false
+            val scannedPath = folder.toString().encodeToByteArray()
+            val size = Files.size(marker)
+            // MediaProvider records the folder path in the marker after a completed scan.
+            if (size != 0L && (size != scannedPath.size.toLong() ||
+                    !Files.readAllBytes(marker).contentEquals(scannedPath))) return false
+            Files.deleteIfExists(marker)
             return true
-        } catch (_: DirectoryNotEmptyException) {
-            return false
-        } finally {
-            if (hasMarker && !removed && Files.isDirectory(folder, NOFOLLOW_LINKS)) {
-                try {
-                    Files.createFile(marker)
-                } catch (_: FileAlreadyExistsException) {
-                    // A concurrent writer may have restored the marker.
+        }
+        fun removeEmptyFolder(folder: Path): Boolean {
+            if (!Files.isDirectory(folder, NOFOLLOW_LINKS)) return false
+            val marker = folder.resolve(".nomedia")
+            val hasMarker = Files.newDirectoryStream(folder).use { entries ->
+                val iterator = entries.iterator()
+                if (!iterator.hasNext()) false else {
+                    if (iterator.next() != marker || iterator.hasNext() || !Files.isRegularFile(marker, NOFOLLOW_LINKS)) return false
+                    true
+                }
+            }
+            if (hasMarker) Files.delete(marker)
+            var removed = false
+            try {
+                if (!Files.isDirectory(folder, NOFOLLOW_LINKS)) return false
+                Files.delete(folder)
+                removed = true
+                return true
+            } catch (_: DirectoryNotEmptyException) {
+                return false
+            } finally {
+                if (hasMarker && !removed && Files.isDirectory(folder, NOFOLLOW_LINKS)) {
+                    try {
+                        Files.createFile(marker)
+                    } catch (_: FileAlreadyExistsException) {
+                        // A concurrent writer may have restored the marker.
+                    }
                 }
             }
         }

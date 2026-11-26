@@ -60,6 +60,7 @@ class AlbumTransfers(context: Context, private val database: MediaIndex, private
     val names = AlbumNames(context.applicationContext, store, database, storageMutex)
     val hiding = SystemFolderHiding(context.applicationContext, store, database, storageMutex)
     val privateAlbum = PrivateAlbum(context.applicationContext, database, storageMutex, store)
+    val deleteCoordinator = DeleteCoordinator(context.applicationContext, database, storageMutex, store)
 
     suspend fun createAlbum(name: String): CreateAlbumResult = storageMutex.withLock {
         withContext(Dispatchers.IO) {
@@ -195,7 +196,7 @@ class AlbumTransfers(context: Context, private val database: MediaIndex, private
     }
 
     suspend fun recoverInterruptedChanges(): Set<String> =
-        privateAlbum.recover() + listOfNotNull(recoverInterruptedMove(), names.recoverInterruptedRename())
+        privateAlbum.recover() + listOfNotNull(recoverInterruptedMove(), names.recoverInterruptedRename(), deleteCoordinator.recover())
 
     private suspend fun prepare(ids: Set<String>, albumId: String): TransferWork {
         val target = dao.album(albumId)?.takeIf { it.missingSinceMs == null && it.volumeName in store.volumes() }
