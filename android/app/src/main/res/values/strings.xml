@@ -27,6 +27,11 @@
     <string name="private_locked">Odblokuj odciskiem palca lub blokadą ekranu telefonu</string>
     <string name="private_auth_unavailable">Ustaw blokadę ekranu w ustawieniach telefonu i spróbuj ponownie.</string>
     <string name="private_auth_failed">Nie udało się odblokować albumu. Spróbuj ponownie.</string>
+    <string name="private_take_out">Wyjmij z Prywatnych</string>
+    <string name="private_added">Przeniesiono do Prywatnych: %1$s</string>
+    <string name="private_take_out_result">Przeniesiono do „%1$s”: %2$s</string>
+    <string name="private_move_failed">Nie przeniesiono: %1$s. Sprawdź dostęp do plików i wolne miejsce.</string>
+    <string name="private_move_access">Zezwól Kliszy na dostęp do wszystkich plików w ustawieniach telefonu.</string>
     <string name="albums_empty">Tu pojawią się twoje albumy</string>
     <string name="album_empty">Brak elementów</string>
     <string name="album_empty_card">Pusty</string>

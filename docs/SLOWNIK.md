@@ -133,7 +133,7 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Nowy album | `NewAlbumDialog`, `NewAlbumMediaPicker` | Nazwanie własnego albumu i wybór elementów, gdy nie ma zaznaczenia. (E2) |
 | Pusty album | `AlbumEntity.isDraft` | Nowy album zapisany w indeksie, oczekujący na pierwszy element. Kafelek pokazuje „Pusty”. (E2) |
 | Sortowanie albumów | `AlbumSort` (`LAST_ITEM`, `NAME`, `COUNT`) | Ostatni element, nazwa albo liczba elementów. (B2) |
-| Prywatne | `PrivateAlbum` | Album ukryty przed resztą Kliszy, otwierany odciskiem palca. |
+| Prywatne | `PrivateAlbum` | Album ukryty przed resztą Kliszy, otwierany odciskiem palca lub blokadą ekranu telefonu. |
 | Album archiwizowany | `Album.archiveToCiemnia` | Album objęty kopią zapasową w Ciemni. |
 | Zachowanie przy nowych plikach | `NewItemsPolicy` (`NONE`, `REMIND`, `AUTO`) | Brak / Przypominaj / Wysyłaj automatycznie. |
 | Archiwizuj album | `ArchiveFlow` | Prowadzony przepływ: sprzątanie → wysyłka brakujących → zwolnienie miejsca. |
@@ -217,6 +217,7 @@ Te napisy mają brzmieć dokładnie tak w każdym miejscu interfejsu.
 |---|---|
 | Wyślij do Ciemni | Dolny pasek przeglądarki, pasek akcji zaznaczania |
 | Dodaj do albumu | Opcje przeglądarki, pasek akcji zaznaczania |
+| Wyjmij z Prywatnych | Opcje Przeglądarki i pasek akcji zaznaczania w Prywatnych (E5) |
 | Przenieś · Kopiuj · Anuluj | Okienko po wyborze albumu docelowego |
 | Cofnij | Pasek po operacjach na plikach |
 | Przejdź | Pasek po przeniesieniu albo skopiowaniu do albumu (E2) |

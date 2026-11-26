@@ -8,6 +8,20 @@ import pl.nightbosman.klisza.core.model.Collection
 import pl.nightbosman.klisza.navigation.*
 
 class NavigationStateTest {
+    @Test fun privateAlbumRestoresWithoutThePrivateViewerOrSelection() {
+        val saved = SavedStateHandle()
+        val model = NavigationViewModel(saved)
+        model.openCollection(Collection.PRIVATE)
+        model.openViewer("private-item", ViewerChrome.HIDDEN)
+        model.select(setOf("private-item"))
+        val restored = NavigationViewModel(SavedStateHandle(saved.keys().associateWith { saved.get<Any?>(it) }))
+        assertEquals(Collection.PRIVATE, restored.state.value.collection)
+        assertNull(restored.state.value.viewer)
+        assertTrue(restored.state.value.selected.isEmpty())
+        model.clearPrivateSelection()
+        assertEquals(restored.state.value, model.state.value)
+    }
+
     @Test fun collectionAndItsSourceSurviveViewerAndInstanceState() {
         val saved = SavedStateHandle()
         val model = NavigationViewModel(saved)

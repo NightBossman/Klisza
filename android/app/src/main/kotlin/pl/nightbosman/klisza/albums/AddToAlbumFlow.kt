@@ -48,16 +48,54 @@ internal class AddToAlbumActions(val open: (List<GridMediaItem>, String?) -> Uni
 
 @Composable
 internal fun rememberAddToAlbum(photos: PhotosViewModel?, albums: AlbumsViewModel?, transfers: AlbumTransfers?, notice: SnackbarHostState,
-    settings: AppSettings, onOpenAlbum: (String) -> Unit, loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?): AddToAlbumActions? {
+    settings: AppSettings, onOpenAlbum: (String) -> Unit, loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?,
+    fromPrivate: Boolean = false, privateAccess: PrivateAlbumAccess? = null, allFiles: Boolean = false,
+    onPrivateMove: () -> Unit = {}): AddToAlbumActions? {
     if (photos == null || albums == null) return null
-    var request by remember { mutableStateOf<AddToAlbumRequest?>(null) }
+    var request by remember(fromPrivate, privateAccess?.unlocked) { mutableStateOf<AddToAlbumRequest?>(null) }
     val scope = rememberCoroutineScope()
     val haptics = rememberKliszaHaptics()
     val resources = LocalResources.current
     val failed = stringResource(R.string.favorite_write_failed)
     val alreadyFavorite = stringResource(R.string.add_album_already_favorite)
     val undo = stringResource(R.string.add_album_undo)
-    val startFolderTransfer = rememberFolderTransfer(transfers, albums, notice, settings.addToAlbumAction, onOpenAlbum)
+    val ordinaryTransfer = rememberFolderTransfer(transfers, albums, notice, settings.addToAlbumAction, onOpenAlbum)
+    val needsAccess = stringResource(R.string.private_move_access)
+    var movingPrivate by remember { mutableStateOf(false) }
+    fun movePrivate(ids: Set<String>, targetId: String?, targetName: String = "") {
+        val album = transfers?.privateAlbum ?: return
+        if (movingPrivate) return
+        movingPrivate = true
+        scope.launch {
+            try {
+                if (!allFiles) {
+                    notice.showSnackbar(needsAccess)
+                    return@launch
+                }
+                val result = if (targetId == null) album.add(ids)
+                    else album.takeOut(ids, targetId) { privateAccess?.unlocked == true }
+                if (result.completed > 0) {
+                    if (targetId != null) albums.rememberAlbumTarget(targetId)
+                    onPrivateMove()
+                    haptics.play(KliszaHaptic.CONFIRM)
+                }
+                if (result.failed > 0) haptics.play(KliszaHaptic.REJECT)
+                val count = PolishFormats.number()
+                val message = buildList {
+                    if (result.completed > 0) add(if (targetId == null) {
+                        resources.getString(R.string.private_added, count.format(result.completed))
+                    } else resources.getString(R.string.private_take_out_result, targetName, count.format(result.completed)))
+                    if (result.failed > 0) add(resources.getString(R.string.private_move_failed, count.format(result.failed)))
+                }.joinToString(" ")
+                if (message.isNotEmpty()) notice.showSnackbar(PolishFormats.text(message))
+            } finally {
+                movingPrivate = false
+            }
+        }
+    }
+    val startFolderTransfer = if (fromPrivate && transfers != null) {
+        { ids: Set<String>, id: String, name: String -> movePrivate(ids, id, name) }
+    } else ordinaryTransfer
     val newAlbum = if (transfers != null && startFolderTransfer != null)
         rememberNewAlbum(transfers, photos, settings, loadThumbnail, startFolderTransfer) else null
     request?.let { current ->
@@ -66,7 +104,11 @@ internal fun rememberAddToAlbum(photos: PhotosViewModel?, albums: AlbumsViewMode
             onFolder = startFolderTransfer?.let { start -> { folder, name ->
                 request = null
                 start(current.mediaIds, folder.albumId, name)
-            } }, onNewAlbum = newAlbum?.let { open -> { request = null; open(current.mediaIds) } }) {
+            } }, onNewAlbum = newAlbum?.let { open -> { request = null; open(current.mediaIds) } },
+            onPrivate = if (transfers != null && !fromPrivate) ({
+                request = null
+                movePrivate(current.mediaIds, null)
+            }) else null, fromPrivate = fromPrivate) {
             request = null
             scope.launch {
                 val addedAt = System.currentTimeMillis()
@@ -94,6 +136,6 @@ internal fun rememberAddToAlbum(photos: PhotosViewModel?, albums: AlbumsViewMode
         }
     }
     return AddToAlbumActions(open = { items, albumId ->
-        if (items.isNotEmpty()) request = AddToAlbumRequest(items, albumId)
+        if (items.isNotEmpty() && !movingPrivate) request = AddToAlbumRequest(items, albumId)
     }, newAlbum = newAlbum?.let { open -> { open(emptySet()) } })
 }

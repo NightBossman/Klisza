@@ -50,6 +50,7 @@ internal class PrivateAlbumAccess(private val activity: Activity, private val sc
     }
 
     override fun onStop(owner: LifecycleOwner) {
+        if (!unlocked) return
         backgroundSince = SystemClock.elapsedRealtime()
         timeout = scope.launch {
             delay(PRIVATE_TIMEOUT_MS)

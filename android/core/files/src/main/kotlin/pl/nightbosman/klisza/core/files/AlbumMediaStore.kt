@@ -49,6 +49,14 @@ internal class AlbumMediaStore(private val context: Context) {
     fun sourceUri(item: MediaItemEntity): Uri = ContentUris.withAppendedId(
         collection(item.volumeName, item.mediaType), requireNotNull(item.mediaStoreId))
 
+    fun publishedUri(volume: String, mediaType: MediaType, folder: String, name: String): Uri? {
+        val uri = collection(volume, mediaType)
+        return resolver.query(uri, arrayOf(_ID), "$RELATIVE_PATH = ? AND $DISPLAY_NAME = ? AND $IS_PENDING = 0 AND $IS_TRASHED = 0",
+            arrayOf(folder, name), null)?.use { rows ->
+            if (rows.moveToFirst()) ContentUris.withAppendedId(uri, rows.getLong(0)) else null
+        }
+    }
+
     fun row(uri: Uri): MediaRow? = (resolver.query(uri,
         arrayOf(RELATIVE_PATH, DISPLAY_NAME, SIZE, GENERATION_MODIFIED, DATE_MODIFIED, DATE_TAKEN, DATA, IS_PENDING),
         null, null, null) ?: throw IOException("MediaStore unavailable")).use { rows ->
@@ -165,7 +173,7 @@ internal class AlbumMediaStore(private val context: Context) {
         return digest.digest()
     }
 
-    private fun originalStream(uri: Uri) = resolver.openInputStream(MediaStore.setRequireOriginal(uri))
+    private fun originalStream(uri: Uri) = resolver.openInputStream(if (uri.scheme == "file") uri else MediaStore.setRequireOriginal(uri))
         ?: throw IOException("Original stream unavailable")
 
     private fun collection(volume: String, mediaType: MediaType) = when (mediaType) {

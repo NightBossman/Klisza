@@ -68,6 +68,14 @@ abstract class MediaDao {
     """)
     abstract suspend fun moveToPrivate(mediaId: String, volume: String, path: String): Int
     @Query("""
+        UPDATE media_items SET albumId = :albumId, volumeName = :volume, mediaStoreId = :storeId, path = :path,
+            displayName = :name, generationModified = :generation, isPrivate = 0, isMissing = 0
+        WHERE mediaId = :mediaId AND (isPrivate = 1 OR (volumeName = :volume AND mediaStoreId = :storeId AND path = :path))
+          AND mediaId NOT IN (SELECT mediaId FROM trash)
+    """)
+    abstract suspend fun moveFromPrivate(mediaId: String, albumId: String, volume: String, storeId: Long,
+        path: String, name: String, generation: Long): Int
+    @Query("""
         UPDATE media_items SET path = :target || substr(path, length(:source) + 1)
         WHERE volumeName = :volume AND isPrivate = 0 AND substr(path, 1, length(:source)) = :source
     """)

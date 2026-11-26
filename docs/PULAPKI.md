@@ -46,6 +46,10 @@ Dla `@Embedded` o typie nullable Room uznaje obiekt za pusty, gdy wszystkie kolu
 
 Po pierwszej uzgodnionej instalacji uruchamiaj kolejne serie poleceniem `tools/test-android-device.ps1` bez przełącznika `-InstallApks`. Skrypt porównuje APK z telefonem i uruchamia instrumentację. Jeśli pakiety się różnią, przygotuj oba APK i uzgodnij nowe monity zgodnie z D-258.
 
+### Limit czasu instrumentacji może przerwać poprawną serię
+
+W E5 limit 340 s zatrzymał serię po 204 zaliczonych próbach i jednej pominiętej przez brak karty SD. Zapisz log przed kolejnym uruchomieniem. Flaga `-e log true` AndroidJUnitRunnera wylicza klasy i metody z tego samego APK. Porównaj je z zakończonymi próbami i uruchom brakujące klasy na już zainstalowanych pakietach. Przy pełnych seriach tej wielkości daj urządzeniu zapas w limicie skryptu.
+
 ### Przeniesienie w teście zostawia pusty podfolder
 
 Po zaliczeniu `MediaStoreSyncTest` i usunięciu pakietów `rmdir` może zwrócić „Directory not empty” dla `Movies/KliszaTest-<UUID>`. Próba przeniesienia zostawia w nim pusty katalog `Moved`. Sprawdź zawartość wyłącznie znanych folderów testowych. Usuń najpierw `Moved`, potem rodzica przez `rmdir` i potwierdź brak wpisów testowych w MediaStore.

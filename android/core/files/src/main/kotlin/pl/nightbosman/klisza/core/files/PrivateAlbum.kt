@@ -1,6 +1,7 @@
 package pl.nightbosman.klisza.core.files
 
 import android.content.Context
+import android.content.ContentUris
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Environment
@@ -17,14 +18,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
 import org.json.JSONObject
+import pl.nightbosman.klisza.core.data.AlbumEntity
 import pl.nightbosman.klisza.core.data.AlbumRepository
 import pl.nightbosman.klisza.core.data.MediaIndex
 import pl.nightbosman.klisza.core.data.MediaItemEntity
 import pl.nightbosman.klisza.core.model.PRIVATE_ALBUM_PATH
+import pl.nightbosman.klisza.core.model.numberedFileName
 
 class PrivateAlbum internal constructor(private val context: Context, database: MediaIndex,
     private val storageMutex: Mutex, private val store: AlbumMediaStore) {
@@ -32,12 +38,13 @@ class PrivateAlbum internal constructor(private val context: Context, database: 
     private val metadata = database.metadata()
     private val albums = AlbumRepository(database)
     private val imports = AtomicFile(File(context.noBackupFilesDir, "private-import.json"))
+    private val exports = AtomicFile(File(context.noBackupFilesDir, "private-export.json"))
 
     suspend fun add(ids: Set<String>): AlbumTransferResult = storageMutex.withLock {
         withContext(Dispatchers.IO) {
             if (!Environment.isExternalStorageManager()) return@withContext AlbumTransferResult(0, 0, ids.size)
             var completed = 0
-            if (storageResult { recoverImports().isEmpty() } != true) return@withContext AlbumTransferResult(0, 0, ids.size)
+            if (storageResult { recover().isEmpty() } != true) return@withContext AlbumTransferResult(0, 0, ids.size)
             for (id in ids) {
                 currentCoroutineContext().ensureActive()
                 val item = dao.item(id)?.takeIf { !it.isPrivate && !it.isMissing && it.mediaStoreId != null } ?: continue
@@ -47,6 +54,132 @@ class PrivateAlbum internal constructor(private val context: Context, database: 
                 if (imports.readRecord() != null) break
             }
             AlbumTransferResult(completed, 0, ids.size - completed)
+        }
+    }
+
+    suspend fun takeOut(ids: Set<String>, albumId: String, unlocked: () -> Boolean): AlbumTransferResult =
+        storageMutex.withLock {
+            withContext(Dispatchers.IO) {
+                val failed = AlbumTransferResult(0, 0, ids.size)
+                if (!unlocked() || !Environment.isExternalStorageManager()) return@withContext failed
+                if (storageResult { recover().isEmpty() } != true) return@withContext failed
+                val target = dao.album(albumId)?.takeIf {
+                    it.missingSinceMs == null && it.volumeName in store.volumes() &&
+                        !it.path.startsWith(PRIVATE_ALBUM_PATH, ignoreCase = true)
+                } ?: return@withContext failed
+                var completed = 0
+                for (id in ids) {
+                    currentCoroutineContext().ensureActive()
+                    if (!unlocked()) break
+                    val item = dao.item(id)?.takeIf { it.isPrivate && !it.isMissing && it.path.startsWith(PRIVATE_ALBUM_PATH) }
+                        ?: continue
+                    if (metadata.trash(id) != null) continue
+                    if (storageResult { exportItem(item, target, unlocked) } == true) completed++
+                    if (exports.readRecord() != null) break
+                }
+                AlbumTransferResult(completed, 0, ids.size - completed)
+            }
+        }
+
+    private suspend fun exportItem(item: MediaItemEntity, target: AlbumEntity, unlocked: () -> Boolean): Boolean {
+        val origin = resolveOnVolume(PRIMARY, item.path)
+        if (!Files.isRegularFile(origin, NOFOLLOW_LINKS)) return false
+        val folder = if (target.path.isEmpty()) store.volumeDirectory(target.volumeName).canonicalFile.toPath()
+            else resolveOnVolume(target.volumeName, target.path.trimEnd('/'))
+        Files.createDirectories(folder)
+        val takenNames = store.targetFiles(target).mapTo(mutableSetOf()) { it.name.lowercase() }
+        Files.newDirectoryStream(folder).use { entries -> entries.forEach { takenNames += it.fileName.toString().lowercase() } }
+        var name = segment(item.displayName)
+        var suffix = 2
+        while (name.lowercase() in takenNames) name = numberedFileName(item.displayName, suffix++)
+        val destination = folder.resolve(name)
+        val size = Files.size(origin)
+        val modified = Files.getLastModifiedTime(origin, NOFOLLOW_LINKS).toMillis()
+        val row = MediaRow(item.path.substringBeforeLast('/') + '/', item.displayName, size, 0, modified,
+            item.mediaStoreTakenAtMs ?: item.takenAt, origin.toString(), false)
+        val root = store.volumeDirectory(target.volumeName).canonicalFile.toPath()
+        val indexedFolder = generateSequence(folder) { it.parent }.takeWhile { it != root }
+            .none { Files.exists(it.resolve(".nomedia"), NOFOLLOW_LINKS) }
+        val moveOnVolume = target.volumeName == PRIMARY && indexedFolder
+        val coroutine = currentCoroutineContext()
+        val pending = if (moveOnVolume) null else {
+            if (size > store.availableBytes(target.volumeName) || !unlocked()) return false
+            store.stageCopy(item, Uri.fromFile(origin.toFile()), row, target, name, null, coroutine::ensureActive)
+        }
+        return withContext(NonCancellable) {
+            var recorded = false
+            try {
+                if (!unlocked() || Files.size(origin) != size ||
+                    Files.getLastModifiedTime(origin, NOFOLLOW_LINKS).toMillis() != modified) return@withContext false
+                val record = JSONObject().put("mediaId", item.mediaId).put("albumId", target.albumId)
+                    .put("volume", target.volumeName).put("source", item.path).put("target", target.path + name)
+                    .put("size", size).put("modified", modified)
+                pending?.let { record.put("uri", it.toString()) }
+                exports.writeRecord(record)
+                recorded = true
+                if (pending == null) Files.move(origin, destination) else store.publish(pending, row)
+                if (recoverExports().isNotEmpty() && pending == null && Files.notExists(origin, NOFOLLOW_LINKS) &&
+                    Files.isRegularFile(destination, NOFOLLOW_LINKS) && dao.item(item.mediaId)?.isPrivate == true) {
+                    Files.move(destination, origin)
+                    MediaScannerConnection.scanFile(context, arrayOf(destination.toString()), null, null)
+                    exports.delete()
+                }
+                dao.item(item.mediaId)?.isPrivate == false
+            } finally {
+                if (!recorded && pending != null) store.deletes.discardPendingCopy(pending)
+            }
+        }
+    }
+
+    internal suspend fun recover(): Set<String> = recoverImports() + recoverExports()
+
+    private suspend fun recoverExports(): Set<String> {
+        val record = exports.readRecord() ?: return emptySet()
+        val volume = record.getString("volume")
+        val blocked = setOf(PRIMARY, volume)
+        if (!Environment.isExternalStorageManager() || !store.volumes().containsAll(blocked)) return blocked
+        val item = dao.item(record.getString("mediaId")) ?: return blocked
+        val source = resolveOnVolume(PRIMARY, record.getString("source"))
+        val target = resolveOnVolume(volume, record.getString("target"))
+        val targetPath = record.getString("target")
+        val name = target.fileName.toString()
+        val folder = targetPath.removeSuffix(name)
+        val uri = if (record.has("uri")) Uri.parse(record.getString("uri")) else {
+            if (Files.exists(source, NOFOLLOW_LINKS) || !Files.isRegularFile(target, NOFOLLOW_LINKS)) {
+                exports.delete()
+                return emptySet()
+            }
+            store.publishedUri(volume, item.mediaType, folder, name) ?: scan(target, item.mimeType) ?: return blocked
+        }
+        val row = store.row(uri)
+        if (row == null || row.pending || row.path != targetPath) {
+            if (Files.notExists(source, NOFOLLOW_LINKS)) return blocked
+            if (row?.pending == true && row.path == targetPath) store.deletes.discardPendingCopy(uri)
+            exports.delete()
+            return emptySet()
+        }
+        if (Files.exists(source, NOFOLLOW_LINKS)) {
+            if (!Files.isRegularFile(source, NOFOLLOW_LINKS) || Files.size(source) != record.getLong("size") ||
+                Files.getLastModifiedTime(source, NOFOLLOW_LINKS).toMillis() != record.getLong("modified")) {
+                exports.delete()
+                return emptySet()
+            }
+            if (!store.deletes.removePrivateFile(source)) return blocked
+        }
+        val albumId = record.getString("albumId")
+        if (dao.moveFromPrivate(item.mediaId, albumId, volume, ContentUris.parseId(uri), row.path, row.name,
+                row.generation) != 1) return blocked
+        albums.restoreAfterWrite(albumId)
+        storageResult { store.deletes.removeEmptyFolder(source.parent) }
+        exports.delete()
+        return emptySet()
+    }
+
+    private suspend fun scan(path: Path, mime: String): Uri? = withTimeoutOrNull(5_000L) {
+        suspendCancellableCoroutine { continuation ->
+            MediaScannerConnection.scanFile(context, arrayOf(path.toString()), arrayOf(mime)) { _, uri ->
+                continuation.resume(uri)
+            }
         }
     }
 

@@ -75,9 +75,8 @@ internal fun ExternalViewer(uri: Uri?, mime: String?, state: OnboardingUiState, 
     Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
         color = KliszaSpecialColors.viewerBackground, contentColor = KliszaSpecialColors.viewerContent) {
         val notice = remember { SnackbarHostState() }
-        val addToAlbum = rememberAddToAlbum(photos, albums, transfers, notice, settings, onOpenAlbum) {
-            thumbnails.load(it)
-        }?.open
+        val addToAlbum = rememberAddToAlbum(photos, albums, transfers, notice, settings, onOpenAlbum, thumbnails::load,
+            allFiles = state.access.allFiles, onPrivateMove = onClose)?.open
         if (pages == null) {
             BackHandler(onBack = onClose)
             Column(Modifier.fillMaxSize().systemBarsPadding().padding(KliszaSpacing.screen),

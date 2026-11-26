@@ -39,6 +39,7 @@ import pl.nightbosman.klisza.core.media.ThumbnailLoader
 import pl.nightbosman.klisza.core.files.AlbumTransfers
 import pl.nightbosman.klisza.core.files.WatermarkSource
 import pl.nightbosman.klisza.core.model.MediaType
+import pl.nightbosman.klisza.core.model.PRIVATE_ALBUM_PATH
 import androidx.compose.ui.platform.LocalContext
 import pl.nightbosman.klisza.viewer.Viewer
 import pl.nightbosman.klisza.viewer.ViewerOpening
@@ -204,10 +205,21 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                 val rename = rememberAlbumRename(albumTransfers?.names, notice)
                 val settingsFailed = stringResource(R.string.onboarding_write_failed)
                 val loadThumbnail: suspend (ThumbnailRequest) -> Bitmap? = { request ->
-                    (if (inPrivate) privateThumbnails else thumbnails)?.load(request)
+                    (if (request.uri.startsWith("file:") && android.net.Uri.parse(request.uri).path.orEmpty()
+                            .contains("/$PRIVATE_ALBUM_PATH")) privateThumbnails
+                        else thumbnails)?.load(request)
                 }
-                val addToAlbum = rememberAddToAlbum(photosViewModel.takeIf { state.access.canReadMedia && !inPrivate },
-                    albumsViewModel, albumTransfers, notice, settings, navigation::openAlbum, loadThumbnail)
+                val addToAlbum = rememberAddToAlbum(photosViewModel.takeIf { state.access.canReadMedia && !privateLocked },
+                    albumsViewModel, albumTransfers, notice, settings, navigation::openAlbum, loadThumbnail,
+                    fromPrivate = inPrivate, privateAccess = privateAccess, allFiles = state.access.allFiles,
+                    onPrivateMove = {
+                        val current = navigation.state.value
+                        if (destination.collection == current.collection && destination.albumId == current.albumId &&
+                            destination.tab == current.tab) {
+                            if (current.viewer != null) navigation.back()
+                            else if (current.selected.isNotEmpty()) navigation.select(emptySet())
+                        }
+                    })
                 val openAddToAlbum = addToAlbum?.open
                 val selectionActions: @Composable () -> Unit = {
                     if (selectionSummary != null && toggleFavorites != null && state.access.canReadMedia) {
@@ -215,7 +227,7 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                             SelectionActionBar(selectionSummary, { toggleFavorites(destination.selected) },
                                 openAddToAlbum?.let { open ->
                                     { open(currentGrid.items.filter { it.mediaId in destination.selected }, destination.albumId) }
-                                }, onWatermark = if (inPrivate) null else ({
+                                }, fromPrivate = inPrivate, onWatermark = if (inPrivate) null else ({
                                 val selected = currentGrid.items.filter { it.mediaId in destination.selected }
                                 val images = selected.filter { it.mediaType == MediaType.IMAGE && it.mediaStoreId != null }
                                 openWatermark(WatermarkRequest(

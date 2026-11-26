@@ -1860,3 +1860,9 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Systemowy monit Androida przyjmuje biometrię klasy silnej lub blokadę ekranu telefonu. Odblokowanie pozostaje w aktywności i nie przechodzi do zapisanego stanu. Miniatury mają osobną pamięć RAM na czas odblokowania. Podgląd w ostatnich aplikacjach jest wyłączony na trasie Prywatnych. Jawne udostępnienie używa tymczasowej zgody odczytu dla jednego pliku z ograniczonego dostawcy.
 - **Dlaczego:** Systemowy monit obsługuje zapasowy PIN bez nowej zależności ani własnego poświadczenia. Po blokadzie siatka, Przeglądarka i ich pamięć przestają być dostępne, a źródła plików wewnątrz Kliszy nie potrzebują wystawiać ich przez MediaStore. [BiometricPrompt](https://developer.android.com/reference/android/hardware/biometrics/BiometricPrompt.Builder) · [Podgląd ostatnich aplikacji](https://developer.android.com/reference/android/app/Activity#setRecentsScreenshotEnabled(boolean)).
+
+### D-305 · Przeniesienie z Prywatnych do folderu (etap E5)
+
+- **Decyzja:** „Wyjmij z Prywatnych” używa arkusza „Dodaj do albumu” z celami folderowymi. Po wyborze folderu Klisza przenosi pliki, przy kolizji zachowując oba pod osobnymi nazwami. Na pamięci telefonu zwykły folder przyjmuje plik przez zmianę ścieżki i skan. Na karcie SD lub w folderze ze znacznikiem skanowania Klisza publikuje sprawdzoną kopię, a koordynator usuwa źródło. Każdy przenoszony element ma osobny zapis zamiaru.
+- **Odstępstwo:** Bezpośrednie przeniesienia dotyczące Prywatnych mają komunikat wyniku. Powrót wymaga ponownego wyboru albumu docelowego, a wyjęcie także odblokowania.
+- **Dlaczego:** Rekord połączony z tym samym identyfikatorem pozwala zachować Ulubione i dane Kliszy. Operację rozpoczętą przy odblokowanym albumie można dokończyć po przerwaniu procesu. Kolejne elementy można przenieść, dopóki album pozostaje odblokowany.

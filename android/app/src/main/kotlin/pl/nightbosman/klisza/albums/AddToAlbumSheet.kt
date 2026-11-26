@@ -40,7 +40,8 @@ import pl.nightbosman.klisza.core.model.ThumbnailRequest
 @Composable
 internal fun AddToAlbumSheet(request: AddToAlbumRequest, targets: AddToAlbumTargets,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onDismiss: () -> Unit, onRetry: () -> Unit,
-    onFolder: ((AlbumTargetCard, String) -> Unit)?, onNewAlbum: (() -> Unit)? = null, onFavorites: () -> Unit) {
+    onFolder: ((AlbumTargetCard, String) -> Unit)?, onNewAlbum: (() -> Unit)? = null,
+    onPrivate: (() -> Unit)? = null, fromPrivate: Boolean = false, onFavorites: () -> Unit) {
     var showApps by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     val favorites = stringResource(R.string.favorites)
@@ -51,9 +52,9 @@ internal fun AddToAlbumSheet(request: AddToAlbumRequest, targets: AddToAlbumTarg
     val folders = targets.folders.filter { showApps || FolderPolicy.operations(it.folderClass).defaultTarget }
     val matching = folders.filter { (if (it.isCamera()) camera else it.albumName).contains(filter, ignoreCase = true) }
     val foldersById = folders.associateBy { it.albumId }
-    val recent = targets.recent.filter { it == FAVORITES_TARGET_ID || it in foldersById }
-    val showFavorites = favorites.contains(filter, ignoreCase = true)
-    val showPrivate = privateAlbum.contains(filter, ignoreCase = true)
+    val recent = targets.recent.filter { (!fromPrivate && it == FAVORITES_TARGET_ID) || it in foldersById }
+    val showFavorites = !fromPrivate && favorites.contains(filter, ignoreCase = true)
+    val showPrivate = !fromPrivate && privateAlbum.contains(filter, ignoreCase = true)
     val columns = GridCells.Adaptive(if (LocalDensity.current.fontScale >= 1.5f) 136.dp else 96.dp)
     ModalBottomSheet(onDismissRequest = onDismiss, shape = KliszaShapes.sheet,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -97,7 +98,8 @@ internal fun AddToAlbumSheet(request: AddToAlbumRequest, targets: AddToAlbumTarg
                 }
                 items(cameras, key = { it.albumId }) { FolderTarget(it, request, loadThumbnail, onFolder) }
                 if (showPrivate) item(key = "private") {
-                    TargetTile(privateAlbum, null, KliszaIcons.Lock, loadThumbnail, Modifier.fillMaxWidth())
+                    TargetTile(privateAlbum, null, KliszaIcons.Lock, loadThumbnail,
+                        Modifier.fillMaxWidth().testTag("add_album_private"), onClick = onPrivate)
                 }
             }
             folderTargets(matching.filter { it.folderClass == FolderClass.OWN && !it.isCamera() },

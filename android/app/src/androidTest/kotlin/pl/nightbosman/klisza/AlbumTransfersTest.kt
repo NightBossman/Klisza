@@ -4,7 +4,9 @@ import android.content.ContentUris
 import android.content.ContentValues
 import android.net.Uri
 import android.os.Environment
+import android.os.storage.StorageManager
 import android.provider.MediaStore
+import android.provider.DocumentsContract
 import android.provider.MediaStore.MediaColumns.*
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
@@ -23,9 +25,13 @@ import pl.nightbosman.klisza.core.files.AlbumUndoResult
 import pl.nightbosman.klisza.core.files.CreateAlbumResult
 import pl.nightbosman.klisza.core.files.RenameResult
 import pl.nightbosman.klisza.core.model.FolderClass
+import pl.nightbosman.klisza.core.model.Collection
 import pl.nightbosman.klisza.core.model.HideScope
 import pl.nightbosman.klisza.core.model.MediaType
+import pl.nightbosman.klisza.core.model.MediaStoreRecord
+import pl.nightbosman.klisza.core.model.PRIVATE_ALBUM_PATH
 import pl.nightbosman.klisza.core.model.ReceiptVia
+import pl.nightbosman.klisza.viewer.readExternalMedia
 
 class AlbumTransfersTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -39,6 +45,81 @@ class AlbumTransfersTest {
     private val target = AlbumEntity("target", primary, "Pictures/Klisza-E2-target/", "Target")
     private val cleanups = linkedSetOf(source, target)
     private val date = 1_600_000_042_000L
+
+    @Test fun privateMoveKeepsBytesAndMetadataAndIsolatesEveryGalleryEntryPoint() = runBlocking {
+        assumeTrue("All-files access is required", Environment.isExternalStorageManager())
+        val id = UUID.randomUUID().toString()
+        val source = source.copy(path = "Pictures/Screenshots/", folderClass = FolderClass.SYSTEM)
+        val destination = target.copy(path = "Pictures/KliszaTest-$id/")
+        val originalUri = add(source, "KliszaTest-$id.webp", "animated.webp")
+        val original = index(source, originalUri, id).copy(
+            generationModified = column(originalUri, GENERATION_MODIFIED).toLong())
+        val expected = bytes(originalUri)
+        val dao = db.media()
+        dao.putItems(listOf(original))
+        dao.putAlbum(destination)
+        db.metadata().putFavorite(FavoriteEntity(id, date))
+        val root = requireNotNull(context.getSystemService(StorageManager::class.java).primaryStorageVolume.directory)
+        val privatePath = "$PRIVATE_ALBUM_PATH$id/${original.displayName}"
+        val file = File(root, privatePath)
+        val locker = file.parentFile!!
+        val privateRoot = locker.parentFile!!
+        val appRoot = privateRoot.parentFile!!
+        try {
+            assertEquals(1, transfers.privateAlbum.add(setOf(id)).completed)
+            assertFalse(File(root, original.path).exists())
+            assertArrayEquals(expected, file.readBytes())
+            for (folder in listOf(locker, privateRoot, appRoot)) assertTrue(File(folder, ".nomedia").isFile)
+            val privateItem = requireNotNull(dao.item(id))
+            assertEquals(original.takenAt, privateItem.takenAt)
+            assertTrue(privateItem.isPrivate)
+            assertNull(privateItem.mediaStoreId)
+            assertNull(privateItem.albumId)
+            assertEquals(id, dao.observePrivateGrid().first().single().mediaId)
+            assertTrue(dao.observePrivateGrid().first().single().isFavorite)
+
+            val leakedStoreId = requireNotNull(original.mediaStoreId) + 500_000L
+            IndexSyncStore(db).apply(primary, listOf(MediaStoreRecord(leakedStoreId, privatePath,
+                original.displayName, MediaType.VIDEO, "video/mp4", original.sizeBytes,
+                modifiedAtMs = date, generation = 1)))
+            assertNull(dao.storeItem(primary, leakedStoreId))
+            assertTrue(dao.observePhotos().first().isEmpty())
+            for (collection in Collection.entries) {
+                assertTrue(dao.observeCollectionGrid(collection, null, false).first().isEmpty())
+                assertNull(dao.observeCollectionCover(collection).first())
+            }
+            assertTrue(dao.observeAlbumGrid(source.albumId, true).first().isEmpty())
+            assertTrue(dao.observeAlbumCards(true).first().none { it.cover != null })
+            assertTrue(dao.observeAlbumTargets(true).first().none { it.cover != null || it.albumPath.startsWith(PRIVATE_ALBUM_PATH) })
+            assertTrue(dao.observeScreenshotSources().first().isEmpty())
+            assertTrue(dao.observeVisibleItems().first().isEmpty())
+            assertEquals(0, dao.visibleCount())
+            assertTrue(dao.cacheFolderCandidates().isEmpty())
+            assertTrue(dao.observeExternalAlbum(primary, original.mediaStoreId!!).first().isEmpty())
+            val document = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:$privatePath")
+            assertNull(readExternalMedia(context, document, original.mimeType, "demo"))
+
+            assertEquals(0, transfers.privateAlbum.takeOut(setOf(id), destination.albumId) { false }.completed)
+            assertTrue(file.exists())
+            add(destination, original.displayName, "animated.webp")
+            assertEquals(1, transfers.privateAlbum.takeOut(setOf(id), destination.albumId) { true }.completed)
+            assertFalse(file.exists())
+            val moved = requireNotNull(dao.item(id))
+            assertFalse(moved.isPrivate)
+            assertEquals(original.takenAt, moved.takenAt)
+            assertEquals(destination.albumId, moved.albumId)
+            assertArrayEquals(expected, bytes(entries(destination).getValue(moved.displayName)))
+            assertTrue(dao.observePrivateGrid().first().isEmpty())
+            assertEquals(id, dao.observePhotos().first().single().mediaId)
+        } finally {
+            entries(destination).values.forEach { resolver.delete(it, null, null) }
+            entries(source)[original.displayName]?.let { resolver.delete(it, null, null) }
+            file.delete()
+            File(locker, ".nomedia").delete()
+            locker.delete()
+            File(root, destination.path).delete()
+        }
+    }
 
     @After fun clean() {
         for (album in cleanups) entries(album).values.forEach { resolver.delete(it, null, null) }

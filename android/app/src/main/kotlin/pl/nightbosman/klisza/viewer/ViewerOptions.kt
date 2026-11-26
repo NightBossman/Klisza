@@ -26,6 +26,7 @@ import pl.nightbosman.klisza.core.designsystem.KliszaIconSizes
 import pl.nightbosman.klisza.core.designsystem.KliszaShapes
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
 import pl.nightbosman.klisza.core.designsystem.icons.FolderPlus
+import pl.nightbosman.klisza.core.designsystem.icons.FolderInput
 import pl.nightbosman.klisza.core.designsystem.icons.Image
 import pl.nightbosman.klisza.core.designsystem.icons.KliszaIcons
 import pl.nightbosman.klisza.core.designsystem.icons.Info
@@ -47,9 +48,10 @@ internal enum class ViewerAction(val label: Int, val failure: Int) {
 @Composable
 internal fun ViewerOptionsSheet(type: MediaType, onDismiss: () -> Unit, onDetails: () -> Unit,
     onWatermark: (() -> Unit)?, onAddToAlbum: (() -> Unit)? = null, onSetCover: (() -> Unit)? = null,
-    onRename: (() -> Unit)? = null, onAction: (ViewerAction) -> Unit) {
+    onRename: (() -> Unit)? = null, fromPrivate: Boolean = false, onAction: (ViewerAction) -> Unit) {
     ViewerSheet(R.string.viewer_options, onDismiss) {
-        if (onAddToAlbum != null) ViewerOption(R.string.add_to_album, KliszaIcons.FolderPlus, onAddToAlbum)
+        if (onAddToAlbum != null) ViewerOption(if (fromPrivate) R.string.private_take_out else R.string.add_to_album,
+            if (fromPrivate) KliszaIcons.FolderInput else KliszaIcons.FolderPlus, onAddToAlbum)
         if (onSetCover != null) ViewerOption(R.string.viewer_set_album_cover, KliszaIcons.Image, onSetCover)
         if (onRename != null) ViewerOption(R.string.rename_action, KliszaIcons.Pencil, onRename)
         if (type == MediaType.IMAGE) ViewerOption(ViewerAction.WALLPAPER.label, KliszaIcons.Wallpaper) {

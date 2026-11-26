@@ -222,6 +222,7 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
             } else if (sheetItem != null) {
                 val failures = ViewerAction.entries.associateWith { stringResource(it.failure) }
                 ViewerOptionsSheet(sheetItem.mediaType, onDismiss = { sheetFor = null }, onDetails = { showDetails = true },
+                    fromPrivate = privateAlbum,
                     onAddToAlbum = onAddToAlbum?.let { open -> { sheetFor = null; open(sheetItem) } },
                     onSetCover = onSetCover?.takeIf { sheetItem.mediaStoreId != null }
                         ?.let { save -> { sheetFor = null; save(sheetItem.mediaId) } },
