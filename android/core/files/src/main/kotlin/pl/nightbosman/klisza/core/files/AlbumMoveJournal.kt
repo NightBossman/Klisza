@@ -46,12 +46,12 @@ internal class AlbumRenameJournal(context: Context) {
     fun clear() = file.delete()
 }
 
-private fun AtomicFile.readRecord(): JSONObject? {
+internal fun AtomicFile.readRecord(): JSONObject? {
     val bytes = try { readFully() } catch (_: FileNotFoundException) { return null }
     return JSONObject(bytes.decodeToString())
 }
 
-private fun AtomicFile.writeRecord(data: JSONObject) {
+internal fun AtomicFile.writeRecord(data: JSONObject) {
     val output = startWrite()
     try {
         output.write(data.toString().encodeToByteArray())

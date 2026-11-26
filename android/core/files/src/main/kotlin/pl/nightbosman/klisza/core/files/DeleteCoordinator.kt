@@ -15,6 +15,9 @@ internal class DeleteCoordinator(private val resolver: ContentResolver) {
     fun removeUnchangedMedia(uri: Uri, generation: Long): Boolean = resolver.delete(uri,
         "$GENERATION_MODIFIED = ? AND $IS_PENDING = 0 AND $IS_TRASHED = 0", arrayOf(generation.toString())) == 1
 
+    fun removePrivateFile(path: Path): Boolean =
+        Files.isRegularFile(path, NOFOLLOW_LINKS) && Files.deleteIfExists(path)
+
     fun discardPendingCopy(uri: Uri) {
         try {
             resolver.delete(uri, "$IS_PENDING = 1", null)

@@ -1850,3 +1850,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Synchronizacja ocenia do 24 stabilnie uporządkowanych rekordów na folder. Cechy formatu, wymiarów i nazw wymagają większości w próbie. Sygnał rozmiaru wymaga co najmniej 12 plików, mediany do 256 KiB i trzech czwartych próby w zakresie od połowy do dwukrotności mediany. EXIF sprawdzamy w kontenerze PNG lub WebP, gdy wynik może zmienić decyzję. „Nie pokazuj ponownie” zapamiętuje wolumen i ścieżkę w DataStore.
 - **Dlaczego:** Próba ogranicza pracę przy synchronizacji. Warunek położenia albo właściciela-gry chroni typowe foldery zdjęć, a odrzucenie pozostaje ważne po ponownym utworzeniu folderu pod tą samą ścieżką. [Kontener WebP](https://developers.google.com/speed/webp/docs/riff_container).
+
+### D-303 · Pliki i tożsamość w Prywatnych (etap E5)
+
+- **Decyzja:** W Prywatnych każdy identyfikator Kliszy ma osobny podkatalog z oryginalną nazwą pliku. Klisza zakłada znaczniki skanowania przed zapisem. Przenosi na pamięci telefonu przez system plików, a z karty SD przez sprawdzoną kopię z datą modyfikacji i usunięcie źródła przez koordynator. Zamiar przeniesienia jest rozliczany przed synchronizacją. W Prywatnych rekord zachowuje identyfikator i metadane, odłączając album folderowy i identyfikator MediaStore.
+- **Dlaczego:** Osobne katalogi pozwalają zachować jednakowe nazwy różnych plików. Wspólna blokada zapisu i synchronizacji chroni tożsamość. Filtr ścieżki uzupełnia znacznik skanowania, gdy dostawca jeszcze zwraca poprzedni wpis.

@@ -100,7 +100,8 @@ class AndroidMediaStoreSource(context: Context) : MediaStoreSource {
     }
 
     companion object {
-        private const val VISIBLE = "media_type IN (1, 3) AND is_pending = 0 AND is_trashed = 0"
+        private const val VISIBLE = "media_type IN (1, 3) AND is_pending = 0 AND is_trashed = 0 " +
+            "AND LOWER(COALESCE(relative_path, '')) NOT LIKE '.klisza/prywatne/%'"
         private val PROJECTION = arrayOf("_id", "relative_path", "_display_name", "media_type", "mime_type",
             "_size", "width", "height", "orientation", "duration", "datetaken", "date_modified", "date_added",
             "generation_modified", "owner_package_name")

@@ -21,7 +21,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ⏳ · F ⏳ · G ⏳ ·
 - E5: Prywatne, otwieranie biometrią lub kodem PIN i test izolacji.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- E5: zapis do katalogu Prywatne i izolacja w indeksie. Do podłączenia blokada, siatka z miniaturami w RAM, Przeglądarka i wyjmowanie przez Dodaj do albumu.
 
 ## Zadania właściciela (najwyżej 5)
 - E1–E4: na podpisanym APK odbierz zmianę nazw, okładki, sprzątanie pustych własnych folderów i Cofnij. Odbierz też zakładkę Albumy, Dodaj do albumu, osiem sekund na Cofnij i Przejdź, ustawienie domyślnej akcji, Nowy album i próbę między pamięcią telefonu a kartą SD. Lista z próbami obu motywów, tekstu 200%, czytnika i animacji 0 jest w docs/TESTY-ZAKLADKI-ALBUMY.md. Odbierz też ukrywanie i przywracanie, sugestie dla folderu z grafikami gry i opcjonalny filtr małych obrazków.

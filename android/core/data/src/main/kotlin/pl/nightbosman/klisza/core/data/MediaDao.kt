@@ -62,6 +62,12 @@ abstract class MediaDao {
     abstract suspend fun relocateItem(mediaId: String, albumId: String, volume: String, storeId: Long,
         path: String, name: String, generation: Long): Int
     @Query("""
+        UPDATE media_items SET albumId = NULL, volumeName = :volume, mediaStoreId = NULL, path = :path,
+            isPrivate = 1, isMissing = 0
+        WHERE mediaId = :mediaId AND mediaId NOT IN (SELECT mediaId FROM trash)
+    """)
+    abstract suspend fun moveToPrivate(mediaId: String, volume: String, path: String): Int
+    @Query("""
         UPDATE media_items SET path = :target || substr(path, length(:source) + 1)
         WHERE volumeName = :volume AND isPrivate = 0 AND substr(path, 1, length(:source)) = :source
     """)
@@ -120,6 +126,10 @@ abstract class MediaDao {
     @Transaction
     @Query(GRID_ITEMS + COLLECTION_FILTER + " AND (:filterSource = 0 OR m.sourceApp = :sourceApp)" + GRID_ORDER)
     abstract fun observeCollectionGrid(collection: Collection, sourceApp: String?, filterSource: Boolean): Flow<List<GridMediaItem>>
+    @Transaction
+    @Query("SELECT " + GRID_COLUMNS + " FROM media_items m WHERE m.isPrivate = 1 AND m.isMissing = 0 " +
+        "AND m.mediaId NOT IN (SELECT mediaId FROM trash)" + GRID_ORDER)
+    abstract fun observePrivateGrid(): Flow<List<GridMediaItem>>
     @Transaction
     @Query("SELECT " + GRID_COLUMNS + ", COUNT(*) OVER () AS itemCount" + GRID_FROM + COLLECTION_FILTER + GRID_ORDER + " LIMIT 1")
     abstract fun observeCollectionCover(collection: Collection): Flow<CollectionCover?>

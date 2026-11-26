@@ -10,6 +10,7 @@ import pl.nightbosman.klisza.core.model.MediaStoreRecord
 import pl.nightbosman.klisza.core.model.FolderPolicy
 import pl.nightbosman.klisza.core.model.FolderPresence
 import pl.nightbosman.klisza.core.model.SourceAppPolicy
+import pl.nightbosman.klisza.core.model.PRIVATE_ALBUM_PATH
 
 class IndexSyncStore(private val database: MediaIndex,
     private val datePolicy: () -> DatePolicy = { DatePolicy(Instant.now(), ZoneId.systemDefault()) }) {
@@ -23,10 +24,11 @@ class IndexSyncStore(private val database: MediaIndex,
 
     suspend fun apply(volume: String, records: List<MediaStoreRecord>) = database.withTransaction {
         val policy = datePolicy()
-        val items = records.map { record ->
+        val items = records.mapNotNull { record ->
+            if (record.path.startsWith(PRIVATE_ALBUM_PATH, ignoreCase = true)) return@mapNotNull null
             val old = dao.storeItem(volume, record.id)
             if (old?.isPrivate == true || old?.let { database.metadata().trash(it.mediaId) } != null) {
-                return@map old!!
+                return@mapNotNull old
             }
             val path = record.path.substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }
             val album = dao.folder(volume, path)?.let { albums.restore(it) } ?: AlbumEntity(UUID.randomUUID().toString(), volume,
