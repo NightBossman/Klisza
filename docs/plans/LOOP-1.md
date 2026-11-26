@@ -458,6 +458,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 
 - **F1 · Koordynator usuwania** (KL-USUWANIE-1, KL-USUWANIE-3, KL-USUWANIE-7, D-095), z testem architektonicznym.
   - Na tym etapie reguła elementów zagrożonych ma pustą listę stanów transferu. Pełna reguła powstaje w T5.
+  - Wynik (2026-11-26): Przeglądarka i zaznaczenie przenoszą elementy do kosza z Cofnij, także w odblokowanych Prywatnych. Koordynator zapisuje zdarzenie i sprząta puste własne foldery, a indeks zapewnia okładkę zastępczą (D-306–307). Zaliczone buildy, podpis, lint, granice modułów, repo-guard, Lucide, 116 testów JVM (w tym architektoniczny), 28 prób zakresu i 230 prób regresji na POCO, z pominięciem próby SD.
 - **F2 · Kosz** (KL-KOSZ-1, KL-KOSZ-2, KL-KOSZ-6, KL-KOSZ-7, D-062, D-065, D-106).
   - Gotowe, gdy:
     - test instrumentacyjny pokazuje przywrócenie z zachowaniem daty i folderu;

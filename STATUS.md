@@ -1,13 +1,14 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.7.0 · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: F1 — Koordynator usuwania
+Bieżący etap: F2 — Kosz
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
 
 ## Ostatnie etapy (najwyżej 8, najnowsze na górze)
 
+- F1 (2026-11-26): Przeglądarka i zaznaczenie przenoszą elementy do kosza przez Koordynator usuwania. Cofnij odtwarza plik i zachowuje jego tożsamość. Okładki, puste foldery, dziennik i Prywatne sprawdzone (D-306–307). Przeszło 116 JVM, 28 prób zakresu i 230 prób regresji na POCO. Próbę SD pominięto. Buildy Androida, podpis, lint, granice modułów, repo-guard i Lucide zaliczone.
 - E5 (2026-11-26): Prywatne mają systemowe odblokowanie, siatkę z miniaturami w RAM, Przeglądarkę i przenoszenie w obie strony (D-303–305). Przeszło 115 JVM, 20 prób zakresu i 228 regresji na POCO, w tym izolacja i przywrócenie pliku. Próbę SD pominięto. Buildy Androida, podpis, lint, granice modułów, repo-guard i Lucide zaliczone. CI 6/6 i Release 8/8. Wydanie wstępne v0.7.0 opublikowane, oba pliki pobrane i sprawdzone.
 - E4 (2026-11-25): Ukrywanie folderu w Kliszy i w całym telefonie, reguły właścicieli, przywracanie, sugestie pamięci podręcznej i filtr Wstęgi (D-299–302). Przeszło 115 testów JVM, 49 prób zakresu i 226 regresji na POCO, podpis, lint, granice modułów, repo-guard i Lucide. Próbę SD pominięto.
 - E3 (2026-11-25): Menu albumu pozwala zmienić nazwę własnego folderu i wybrać okładkę. Przeglądarka zmienia nazwę pliku i ustawia okładkę. Klisza sprząta puste własne foldery, a Cofnij przywraca je z ustawieniami (D-297–298). Przeszło 112 JVM, 30 prób zakresu i 222 próby regresji na POCO, buildy, podpis, lint, granice modułów, repo-guard, Lucide i CI 6/6. Próbę SD pominięto.
@@ -15,15 +16,12 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ⏳ · G ⏳ ·
 - E2 · część 2/3 (2026-11-24): Dodaj do albumu przenosi i kopiuje, liczy duplikaty i miejsce oraz rozwiązuje konflikty nazw. Przeniesienie zachowuje powiązania indeksu (D-292–293). Przeszło 109 JVM, 26 prób zakresu i 214 regresji na POCO, buildy Androida, podpis, lint, granice modułów, repo-guard i Lucide. Próbę SD pominięto. CI 6/6.
 - E2 · część 1/3 (2026-11-24): Dodaj do albumu otwiera się z zaznaczenia i Opcji Przeglądarki. Pokazuje stos miniatur, sekcje folderów, bieżący album i ostatnie cele. Ulubione dodają znaczniki z opcją Cofnij (D-290–291). Przed korektą odczytu tekstu komunikatu przeszły 32 testy zakresu i 212 pełnej regresji na POCO. Po korekcie przeszły 106 JVM, buildy Androida, podpis, lint, granice modułów, repo-guard, Lucide i CI 6/6.
 - E1 (2026-11-23): Albumy pokazują kolekcje, okładki i liczniki w siatce lub na liście. Wnętrze albumu ma osobne sortowanie, a Zrzuty ekranu filtrują źródła (D-286–287). Przeszło 106 JVM i 207 testów na POCO łącznie: 206 w pełnej serii i pozostały po doprecyzowaniu przewijania w teście. Buildy Androida, podpis, lint, granice modułów, repo-guard i Lucide OK. Odstępstwo przewijania D-288. CI 6/6.
-- D7 (2026-11-23): Macrobenchmark zmierzył po trzy otwarcia i zamknięcia Przeglądarki na POCO. Ruch w trzeciej klatce, mediana 62,90/53,79 ms od akcji. W zwykłej galerii wszystkie próby wróciły do tego samego kafelka. Cel D-034 ma zmierzone odstępstwo D-285. Przeszło 106 JVM, buildy Androida, lint, granice modułów, CI 6/6 i Release 8/8. Wydanie wstępne v0.6.0 opublikowane, pobieranie i wersje obu plików sprawdzone.
 
 ## Następne
-- F1: Koordynator usuwania z testem architektonicznym.
+- F2: Widok Kosza, przywracanie i odtwarzanie wpisów z manifestu.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- F1: test architektoniczny obejmuje produkcyjne zestawy źródeł Androida (D-306). Koordynator ma przenoszenie i cofanie na wolumenie, zapis zdarzeń i odzyskiwanie rozpoczętej zmiany ścieżki (D-307).
-- Przeglądarka i zaznaczenie mają Usuń oraz Cofnij. Buildy, podpis, 116 JVM i lint zaliczone. Na aktualnych APK na POCO przeszło 28 prób zakresu, jedną próbę SD pominięto. Pozostała pełna regresja na tych samych APK.
-- Po testach usuń pakiety debug i testowy oraz potwierdzone dane demonstracyjne. Przywróć `stay_on_while_plugged_in` z 2 do 0. Folder Kosza przed próbami nie istniał.
+- brak
 
 ## Zadania właściciela (najwyżej 5)
 - Lista E (0.7.0): sprawdź sekcje Albumów z Galerii MIUI, przenoszenie, kopiowanie, Cofnij i ostatnie cele w Dodaj do albumu, Nowy album, zmianę nazwy i okładkę oraz sugestię ukrycia grafik gry. Odbierz Prywatne odciskiem palca i PIN-em, blokadę po powrocie oraz izolację. Szczegóły w docs/TESTY-ZAKLADKI-ALBUMY.md i docs/TESTY-PRYWATNYCH.md, w tym próba SD, oba motywy, tekst 200%, czytnik i skala animacji 0.
@@ -34,12 +32,12 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ⏳ · G ⏳ ·
 
 ## Pomiary (najwyżej 6 linii)
 
+- F1 (2026-11-26): podpisany APK 5 184 692 B ma profil startowy. Po testach z POCO usunięto 2 pakiety, 14 pustych folderów i 18 osieroconych wpisów MediaStore. Pozostało 0 wpisów testowych. Przywrócono ustawienie podtrzymania ekranu. target/ 567 130 721 B.
 - E5 (2026-11-26): opublikowany APK ma 5 151 324 B, ważny podpis i profil startowy, Ciemnia ma 2 805 760 B. Po próbach usunięto 2 pakiety, 21 pustych katalogów i 22 osierocone wpisy testowe w MediaStore. Pozostało 0 wpisów testowych. target/ 567 130 721 B. Najdłuższe zadanie CI 45730933469 trwało 6:22.
 - E4 (2026-11-25): podpisany APK 5116968 B, profil startowy i 0 zasobów demonstracyjnych. Z POCO usunięto 2 pakiety i 27 pustych katalogów po zaliczonych próbach oraz dane pierwszej próby. MediaStore zwrócił 0 wpisów testowych. target/ 545120869 B.
 - E3 (2026-11-25): podpisany APK 5 032 448 B, profil startowy, 0 zasobów demonstracyjnych. Usunięto 2 pakiety i 23 puste foldery testowe z POCO. MediaStore zwrócił 0 wpisów testowych. target/ 147 918 698 B. CI na main 45524312288: najdłuższe zadanie android-release 7:08.
 - E2 · część 3/3 (2026-11-25): podpisany APK 4 981 408 B, profil startowy, 0 zasobów demonstracyjnych. Usunięto 2 pakiety i 14 pustych katalogów testowych z POCO. MediaStore zwrócił 0 wpisów testowych. target/ 147 918 698 B. CI na main 45517793137: najdłuższy lint 5:18, release 4:31.
 - E2 · część 2/3 (2026-11-24): podpisany APK 4 946 512 B, profil startowy, 0 zasobów demonstracyjnych. Usunięto 2 pakiety i puste foldery testowe z POCO. MediaStore zwrócił 0 wpisów testowych. target/ 147 918 698 B. CI na main 45455463677: najdłuższe zadanie android-release 7:46.
-- E2 · część 1/3 (2026-11-24): podpisany APK 4 911 236 B, profil startowy, 0 zasobów demonstracyjnych. Z POCO usunięto 2 pakiety i 9 pustych katalogów testowych. MediaStore zwrócił 0 wpisów testowych. target/ 147 918 698 B. CI na main 45444675942: release 7:23, lint 5:18. Historyczne 8:12 było z przebiegu sprzed D-289.
 
 ## Znane odstępstwa od planu (najwyżej 8)
 
