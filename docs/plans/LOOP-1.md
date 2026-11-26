@@ -443,7 +443,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
   Wynik (2026-11-25): Klisza ukrywa foldery w aplikacji lub w systemie oraz według właściciela, przywraca ukrycia, filtruje Wstęgę i z danymi demo-media sugeruje ukrycie grafik gry bez zgłaszania aparatu (D-299–302). Po poprawce znacznika .nomedia przeszło 115 testów JVM, 49 prób zakresu i 226 prób regresji na POCO, podpis, lint, granice modułów, repo-guard i Lucide. Próbę SD pominięto.
 - **E5 · Prywatne** (KL-PRYWATNE-1 do KL-PRYWATNE-6, D-061, D-106). Ostrzeżenie przy wysyłce dochodzi w T3.
   - Gotowe, gdy test instrumentacyjny potwierdza izolację na wszystkich ekranach z KL-PRYWATNE-5.
-  Wynik (2026-11-26): Prywatne mają systemowe odblokowanie, blokadę po opuszczeniu, wygaszeniu albo 15 s w tle, siatkę z miniaturami w RAM, Przeglądarkę i przenoszenie przez „Dodaj do albumu” (D-303–305). Na POCO zaliczono izolację w dostępnych widokach, wyjęcie i zachowanie pliku oraz 228 prób regresji w dwóch przebiegach. Próbę SD pominięto. Przeszło 115 testów JVM, kompilacje, podpis, lint i granice modułów. Kategorię E zamyka v0.7.0.
+  Wynik (2026-11-26): Prywatne mają systemowe odblokowanie, blokadę po opuszczeniu, wygaszeniu albo 15 s w tle, siatkę z miniaturami w RAM, Przeglądarkę i przenoszenie przez „Dodaj do albumu” (D-303–305). Na POCO zaliczono izolację w dostępnych widokach, wyjęcie i zachowanie pliku oraz 228 prób regresji w dwóch przebiegach. Próbę SD pominięto. Przeszło 115 testów JVM, kompilacje, podpis, lint, granice modułów, CI 6/6 i Release 8/8. Pobrano oba pliki wydania wstępnego v0.7.0 i sprawdzono ich wersje oraz podpis APK.
 
 **Lista kontrolna właściciela (E):**
 - [ ] Albumy z Galerii MIUI są w odpowiednich sekcjach.
