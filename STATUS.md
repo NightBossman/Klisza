@@ -22,7 +22,8 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ⏳ · G ⏳ ·
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
 - F1: test architektoniczny obejmuje produkcyjne zestawy źródeł Androida (D-306). Koordynator ma przenoszenie i cofanie na wolumenie, zapis zdarzeń i odzyskiwanie rozpoczętej zmiany ścieżki (D-307).
-- Pozostały przyciski w Przeglądarce i pasku zaznaczenia, pasek Cofnij, buildy i testy na danych demonstracyjnych.
+- Przeglądarka i zaznaczenie mają Usuń oraz Cofnij. Buildy, podpis, 116 JVM i lint zaliczone. Na aktualnych APK na POCO przeszło 28 prób zakresu, jedną próbę SD pominięto. Pozostała pełna regresja na tych samych APK.
+- Po testach usuń pakiety debug i testowy oraz potwierdzone dane demonstracyjne. Przywróć `stay_on_while_plugged_in` z 2 do 0. Folder Kosza przed próbami nie istniał.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista E (0.7.0): sprawdź sekcje Albumów z Galerii MIUI, przenoszenie, kopiowanie, Cofnij i ostatnie cele w Dodaj do albumu, Nowy album, zmianę nazwy i okładkę oraz sugestię ukrycia grafik gry. Odbierz Prywatne odciskiem palca i PIN-em, blokadę po powrocie oraz izolację. Szczegóły w docs/TESTY-ZAKLADKI-ALBUMY.md i docs/TESTY-PRYWATNYCH.md, w tym próba SD, oba motywy, tekst 200%, czytnik i skala animacji 0.

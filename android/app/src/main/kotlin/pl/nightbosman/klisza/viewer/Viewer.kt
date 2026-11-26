@@ -70,6 +70,7 @@ import pl.nightbosman.klisza.core.designsystem.LocalKliszaAnimationsEnabled
 import pl.nightbosman.klisza.core.designsystem.icons.EyeOff
 import pl.nightbosman.klisza.core.designsystem.icons.Ellipsis
 import pl.nightbosman.klisza.core.designsystem.icons.KliszaIcons
+import pl.nightbosman.klisza.core.designsystem.icons.Trash2
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.media.ThumbHashPreview
 import pl.nightbosman.klisza.core.media.MotionPhoto
@@ -95,7 +96,7 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
     onToggleFavorite: ((String) -> Unit)? = null, notice: SnackbarHostState = remember { SnackbarHostState() },
     originalUri: Pair<String, Uri>? = null, onWatermark: ((GridMediaItem, Uri) -> Unit)? = null,
     onAddToAlbum: ((GridMediaItem) -> Unit)? = null, onSetCover: ((String) -> Unit)? = null,
-    onRename: ((String) -> Unit)? = null) {
+    onRename: ((String) -> Unit)? = null, onTrash: ((String) -> Unit)? = null) {
     val animations = LocalKliszaAnimationsEnabled.current
     val scheme = MaterialTheme.motionScheme
     val tileBackground = MaterialTheme.colorScheme.surfaceContainer
@@ -201,7 +202,8 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                     Modifier.align(Alignment.BottomCenter).then(chrome).onSizeChanged { bottomHeight = it.height },
                     enabled = motion.interactive, optionsEnabled = active,
                     favoriteItem = settledItem.takeIf { onToggleFavorite != null },
-                    onToggleFavorite = { onToggleFavorite?.invoke(it) }) {
+                    onToggleFavorite = { onToggleFavorite?.invoke(it) },
+                    onTrash = settledItem?.let { item -> onTrash?.let { move -> { move(item.mediaId) } } }) {
                     if (playableVideo != null && videoItem != null && videoUri != null) {
                         Filmstrip(playableVideo, videoUri, videoItem)
                     }
@@ -368,7 +370,7 @@ private fun Modifier.viewerPlaybackLayer(zoom: ViewerZoom?, motion: ViewerMotion
 @Composable
 private fun ViewerBottomBar(label: String, onHide: () -> Unit, onOptions: () -> Unit, modifier: Modifier = Modifier,
     enabled: Boolean, optionsEnabled: Boolean, favoriteItem: GridMediaItem?, onToggleFavorite: (String) -> Unit,
-    aboveActions: @Composable () -> Unit) {
+    onTrash: (() -> Unit)?, aboveActions: @Composable () -> Unit) {
     Column(modifier.fillMaxWidth()
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
         .padding(horizontal = KliszaSpacing.screen)) {
@@ -386,6 +388,13 @@ private fun ViewerBottomBar(label: String, onHide: () -> Unit, onOptions: () -> 
                         .testTag("viewer_favorite").semantics { stateDescription = state }) {
                     FavoriteIcon(favorite, stringResource(R.string.favorites), Modifier.size(KliszaIconSizes.action),
                         KliszaSpecialColors.viewerContent)
+                }
+            }
+            if (onTrash != null) {
+                IconButton(onTrash, enabled = optionsEnabled, modifier = Modifier.size(KliszaSpacing.touchTarget)
+                    .testTag("viewer_trash")) {
+                    Icon(KliszaIcons.Trash2, stringResource(R.string.trash_action), Modifier.size(KliszaIconSizes.action),
+                        tint = KliszaSpecialColors.viewerContent)
                 }
             }
             IconButton(onOptions, enabled = optionsEnabled, modifier = Modifier.size(KliszaSpacing.touchTarget)) {

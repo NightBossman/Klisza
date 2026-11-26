@@ -14,6 +14,7 @@ import pl.nightbosman.klisza.core.model.MediaAccess
 import pl.nightbosman.klisza.core.model.MediaSort
 import pl.nightbosman.klisza.core.model.MediaType
 import pl.nightbosman.klisza.core.model.PRIVATE_ALBUM_PATH
+import pl.nightbosman.klisza.core.model.TRASH_PATH
 
 internal data class ExternalMediaKey(val volume: String, val id: Long)
 
@@ -40,7 +41,7 @@ internal suspend fun readExternalMedia(context: Context, uri: Uri?, requestedMim
         if (uri?.scheme != ContentResolver.SCHEME_CONTENT || uri.authority.isNullOrBlank()) return@withContext null
         if (uri.authority == "${context.packageName}.private-media") return@withContext null
         if (uri.authority == "com.android.externalstorage.documents" && providerValue {
-                DocumentsContract.getDocumentId(uri).substringAfter(':', "").startsWith(PRIVATE_ALBUM_PATH, ignoreCase = true)
+                isHiddenStoragePath(DocumentsContract.getDocumentId(uri).substringAfter(':', ""))
             } == true) return@withContext null
         val resolver = context.contentResolver
         val reported = providerValue { resolver.getType(uri) }
@@ -72,11 +73,14 @@ internal suspend fun readExternalMedia(context: Context, uri: Uri?, requestedMim
         }
         if (mediaUri != null && providerValue {
                 resolver.query(mediaUri, arrayOf(MediaStore.MediaColumns.RELATIVE_PATH), null, null, null)?.use { row ->
-                    row.moveToFirst() && row.getString(0).orEmpty().startsWith(PRIVATE_ALBUM_PATH, ignoreCase = true)
+                    row.moveToFirst() && isHiddenStoragePath(row.getString(0).orEmpty())
                 }
             } == true) return@withContext null
         ExternalMedia(uri, item, mediaUri?.let { resolver.indexKey(it) })
     }
+
+private fun isHiddenStoragePath(path: String) =
+    path.startsWith(PRIVATE_ALBUM_PATH, ignoreCase = true) || path.startsWith(TRASH_PATH, ignoreCase = true)
 
 private fun ContentResolver.indexKey(uri: Uri): ExternalMediaKey? {
     if (uri.authority != MediaStore.AUTHORITY) return null

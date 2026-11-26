@@ -28,6 +28,10 @@ Zalicz `:app:lintDebug` na aktualnym kodzie przed umówieniem monitów MIUI. Prz
 
 ## Android
 
+### Pasek po zmianie pliku może wyprzedzić stan siatki
+
+W F1 test Compose zobaczył pasek „Przeniesiono do kosza”, zanim siatka odebrała wynik zapytania Room. Przy sprawdzaniu obu skutków poczekaj na pasek i zmianę widoczności kafelka. Przed następną akcją poczekaj także na zniknięcie poprzedniego paska po Cofnij.
+
 ### MediaProvider zapisuje ścieżkę w pliku .nomedia
 
 W E4 na POCO skan ukrył folder i podfolder w MediaStore, ale przywracanie odrzuciło znacznik za niepustą zawartość. Porównanie na urządzeniu potwierdziło, że MediaProvider zapisał w nim pełną ścieżkę skanowanego folderu. Przywracanie znacznika utworzonego przez Kliszę może zaakceptować pusty plik albo dokładną ścieżkę tego folderu. [Stan skanowania w MediaProvider](https://android.googlesource.com/platform/packages/providers/media/+/d0e453c2306eef75044326edf3dcfac202d55b98/src/com/android/providers/media/util/FileUtils.java).

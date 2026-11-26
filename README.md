@@ -30,6 +30,8 @@ Menu albumu pozwala ukryć folder w Kliszy lub w całym telefonie. Przy jednym r
 
 „Dodaj do albumu” przenosi pliki do Prywatnych na pamięci telefonu. Album otwiera się odciskiem palca lub blokadą ekranu telefonu i zamyka się po wyjściu, wygaszeniu ekranu albo 15 sekundach w tle. „Wyjmij z Prywatnych” pozwala wskazać album docelowy po odblokowaniu. Blokada chroni widok albumu w Kliszy. Pliki są przechowywane bez szyfrowania. Przed przesiadką z Galerii MIUI wyjmij pliki z jej albumu prywatnego, aby Klisza mogła je zobaczyć.
 
+W bieżącym kodzie Kliszy akcja „Usuń” w Przeglądarce i na pasku zaznaczenia przenosi elementy do kosza. Pasek „Przeniesiono do kosza” pozwala wybrać „Cofnij”. Przenoszenie wymaga dostępu do wszystkich plików, a w Prywatnych także odblokowania albumu.
+
 Najnowsze wydanie obu aplikacji jest na stronie [Wydania](https://github.com/NightBossman/Klisza/releases). Bieżący etap i zadania właściciela są w [STATUS.md](STATUS.md), a zmiany w wydaniach w [CHANGELOG.md](CHANGELOG.md).
 
 ## Instalacja Ciemni

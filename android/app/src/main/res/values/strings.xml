@@ -88,6 +88,12 @@
     <string name="add_album_favorites_added">Dodano %1$s do ulubionych</string>
     <string name="add_album_already_favorite">Wybrane elementy są już w ulubionych</string>
     <string name="add_album_undo">Cofnij</string>
+    <string name="trash_action">Usuń</string>
+    <string name="trash_moved">Przeniesiono do kosza</string>
+    <string name="trash_moved_partial">Część elementów przeniesiono do kosza.</string>
+    <string name="trash_move_failed">Nie udało się przenieść elementów do kosza.</string>
+    <string name="trash_access_required">Zezwól Kliszy na dostęp do wszystkich plików, aby przenosić elementy do kosza.</string>
+    <string name="trash_undo_failed">Nie udało się przywrócić wszystkich elementów.</string>
     <string name="settings_files">Pliki</string>
     <string name="settings_add_album_action">Dodaj do albumu: domyślna akcja</string>
     <string name="settings_add_album_ask">Pytaj</string>

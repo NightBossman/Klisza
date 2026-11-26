@@ -221,13 +221,20 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                         }
                     })
                 val openAddToAlbum = addToAlbum?.open
+                val moveToTrash = rememberMoveToTrash(albumTransfers?.deleteCoordinator
+                    .takeIf { !BenchmarkMediaSetup.isolated && state.access.canReadMedia && !privateLocked },
+                    notice, settings.trashRetention, state.access.allFiles,
+                    privateUnlocked = { inPrivate && privateAccess?.unlocked == true }) { ids ->
+                    if (navigation.state.value.selected == ids) navigation.select(emptySet())
+                }
                 val selectionActions: @Composable () -> Unit = {
                     if (selectionSummary != null && toggleFavorites != null && state.access.canReadMedia) {
                         key(destination.selected) {
                             SelectionActionBar(selectionSummary, { toggleFavorites(destination.selected) },
                                 openAddToAlbum?.let { open ->
                                     { open(currentGrid.items.filter { it.mediaId in destination.selected }, destination.albumId) }
-                                }, fromPrivate = inPrivate, onWatermark = if (inPrivate) null else ({
+                                }, fromPrivate = inPrivate, onTrash = moveToTrash?.let { move -> { move(destination.selected) } },
+                                onWatermark = if (inPrivate) null else ({
                                 val selected = currentGrid.items.filter { it.mediaId in destination.selected }
                                 val images = selected.filter { it.mediaType == MediaType.IMAGE && it.mediaStoreId != null }
                                 openWatermark(WatermarkRequest(
@@ -384,6 +391,7 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                     onAddToAlbum = openAddToAlbum?.let { open -> { open(listOf(it), destination.albumId) } },
                     onSetCover = setCover?.let { save -> { save(it, null) } },
                     onRename = rename?.file,
+                    onTrash = moveToTrash?.let { move -> { move(setOf(it)) } },
                     onWatermark = if (inPrivate) null else { item, uri ->
                         openWatermark(WatermarkRequest(listOf(WatermarkSource(uri, item.takenAt))))
                     })

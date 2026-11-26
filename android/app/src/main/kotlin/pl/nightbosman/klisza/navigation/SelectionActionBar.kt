@@ -25,13 +25,15 @@ import pl.nightbosman.klisza.core.designsystem.icons.FolderPlus
 import pl.nightbosman.klisza.core.designsystem.icons.FolderInput
 import pl.nightbosman.klisza.core.designsystem.icons.KliszaIcons
 import pl.nightbosman.klisza.core.designsystem.icons.Stamp
+import pl.nightbosman.klisza.core.designsystem.icons.Trash2
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.model.SelectionSummary
 import pl.nightbosman.klisza.photos.FavoriteIcon
 
 @Composable
 internal fun SelectionActionBar(selection: SelectionSummary, onToggle: () -> Unit,
-    onAddToAlbum: (() -> Unit)? = null, fromPrivate: Boolean = false, onWatermark: (() -> Unit)?) {
+    onAddToAlbum: (() -> Unit)? = null, fromPrivate: Boolean = false, onWatermark: (() -> Unit)?,
+    onTrash: (() -> Unit)? = null) {
     val state = when (selection.favoriteCount) {
         0 -> ToggleableState.Off
         selection.count -> ToggleableState.On
@@ -60,6 +62,7 @@ internal fun SelectionActionBar(selection: SelectionSummary, onToggle: () -> Uni
                     Text(stringResource(R.string.favorites), style = MaterialTheme.typography.labelMedium)
                 }
                 if (onWatermark != null) SelectionAction(R.string.watermark, KliszaIcons.Stamp, "selection_watermark", onWatermark)
+                if (onTrash != null) SelectionAction(R.string.trash_action, KliszaIcons.Trash2, "selection_trash", onTrash)
             }
         }
     }

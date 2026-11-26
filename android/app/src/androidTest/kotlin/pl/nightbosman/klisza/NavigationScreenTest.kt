@@ -2,6 +2,7 @@ package pl.nightbosman.klisza
 
 import android.content.ContentUris
 import android.content.ContentValues
+import android.os.Environment
 import android.provider.MediaStore
 import android.view.KeyEvent
 import androidx.activity.OnBackPressedCallback
@@ -34,8 +35,10 @@ import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.sync.Mutex
 import org.junit.After
 import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import pl.nightbosman.klisza.core.data.SettingsRepository
@@ -46,6 +49,7 @@ import pl.nightbosman.klisza.core.data.MediaIndex
 import pl.nightbosman.klisza.core.data.MediaItemEntity
 import pl.nightbosman.klisza.core.data.SourceAppEntity
 import pl.nightbosman.klisza.core.designsystem.*
+import pl.nightbosman.klisza.core.files.AlbumTransfers
 import pl.nightbosman.klisza.core.model.*
 import pl.nightbosman.klisza.navigation.*
 import pl.nightbosman.klisza.albums.AlbumsTab
@@ -74,7 +78,8 @@ class NavigationScreenTest {
     }
 
     private fun renderApp(items: List<MediaItemEntity> = emptyList(), animations: Boolean = true,
-        onHaptic: ((HapticFeedbackType) -> Unit)? = null, albums: List<AlbumEntity> = emptyList(), onSystemBack: () -> Unit = {}) {
+        onHaptic: ((HapticFeedbackType) -> Unit)? = null, albums: List<AlbumEntity> = emptyList(), enableTrash: Boolean = false,
+        onSystemBack: () -> Unit = {}) {
         val preferences = File(compose.activity.cacheDir, "navigation-${UUID.randomUUID()}.preferences_pb")
         file = preferences
         val repository = SettingsRepository(PreferenceDataStoreFactory.create(scope = CoroutineScope(job + Dispatchers.IO)) { preferences })
@@ -92,7 +97,7 @@ class NavigationScreenTest {
         lateinit var onboarding: OnboardingViewModel
         compose.runOnUiThread {
             onboarding = OnboardingViewModel(repository, object : PermissionAccess {
-                override fun snapshot() = MediaAccess(true, true)
+                override fun snapshot() = MediaAccess(true, true, allFiles = enableTrash)
                 override fun open(target: AccessTarget) = false
             }, SavedStateHandle(), flowOf(InitialIndexState.Ready(0)))
             models.put("onboarding", onboarding)
@@ -105,6 +110,7 @@ class NavigationScreenTest {
             val albumsModel = mediaIndex?.let {
                 AlbumsViewModel(it.media(), AlbumRepository(it), repository).also { model -> models.put("albums", model) }
             }
+            val transfers = mediaIndex?.takeIf { enableTrash }?.let { AlbumTransfers(compose.activity, it, Mutex()) }
             compose.activity.setContent {
                 val feedback = if (onHaptic == null) LocalHapticFeedback.current else remember {
                     object : HapticFeedback {
@@ -114,13 +120,77 @@ class NavigationScreenTest {
                 KliszaTheme {
                     CompositionLocalProvider(LocalKliszaAnimationsEnabled provides animations,
                         LocalHapticFeedback provides feedback) {
-                        KliszaApp(onboarding, {}, navigation = navigation, photosViewModel = photos, albumsViewModel = albumsModel)
+                        KliszaApp(onboarding, {}, navigation = navigation, photosViewModel = photos,
+                            albumsViewModel = albumsModel, albumTransfers = transfers)
                     }
                 }
             }
         }
         compose.waitUntil(10_000) { !onboarding.state.value.visible }
         compose.onNodeWithTag("tab_PHOTOS").assertIsSelected()
+    }
+
+    @Test fun viewerAndSelectionMoveToTrashImmediatelyWithUndo() {
+        assumeTrue("All-files access is required", Environment.isExternalStorageManager())
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val resolver = context.contentResolver
+        val volume = MediaStore.VOLUME_EXTERNAL_PRIMARY
+        val images = MediaStore.Images.Media.getContentUri(volume)
+        val folder = "Pictures/KliszaTest-${UUID.randomUUID()}/"
+        val filename = "photo.webp"
+        val album = AlbumEntity("trash-source", volume, folder, "Źródło", FolderClass.OWN)
+        val uri = requireNotNull(resolver.insert(images, ContentValues().apply {
+            put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
+            put(MediaStore.MediaColumns.DISPLAY_NAME, filename)
+            put(MediaStore.MediaColumns.MIME_TYPE, "image/webp")
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }))
+        try {
+            requireNotNull(resolver.openOutputStream(uri)).use { output ->
+                instrumentation.context.assets.open("animated.webp").use { it.copyTo(output) }
+            }
+            assertEquals(1, resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null))
+            val columns = arrayOf(MediaStore.MediaColumns.GENERATION_MODIFIED, MediaStore.MediaColumns.SIZE)
+            val item = requireNotNull(resolver.query(uri, columns, null, null, null)).use { row ->
+                check(row.moveToFirst())
+                MediaItemEntity("trash-photo", volume, ContentUris.parseId(uri), folder + filename, filename, MediaType.IMAGE,
+                    "image/webp", album.albumId, row.getLong(1), modifiedAtMs = 0, generationModified = row.getLong(0))
+            }
+            renderApp(listOf(item), animations = false, albums = listOf(album), enableTrash = true)
+            waitForTag("tile_trash-photo")
+            compose.onNodeWithTag("tile_trash-photo").performClick()
+            waitForTag("viewer_trash")
+            compose.onNodeWithTag("viewer_trash").performClick()
+            compose.waitUntil(8_000) { navigation.state.value.viewer == null }
+            undoTrashInGallery()
+
+            compose.onNodeWithTag("tile_trash-photo").performTouchInput { longClick() }
+            waitForTag("selection_trash")
+            compose.onNodeWithTag("selection_trash").performClick()
+            undoTrashInGallery()
+        } finally {
+            val entry = mediaIndex?.let { runBlocking { it.metadata().trash("trash-photo") } }
+            val root = requireNotNull(context.getSystemService(android.os.storage.StorageManager::class.java)
+                .primaryStorageVolume.directory)
+            entry?.let { File(root, it.trashedPath).delete() }
+            resolver.delete(images, "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND ${MediaStore.MediaColumns.DISPLAY_NAME} = ?",
+                arrayOf(folder, filename))
+            File(root, folder).delete()
+        }
+    }
+
+    private fun undoTrashInGallery() {
+        val moved = hasText(text(R.string.trash_moved))
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(moved).fetchSemanticsNodes().isNotEmpty() &&
+                compose.onAllNodesWithTag("tile_trash-photo").fetchSemanticsNodes().isEmpty()
+        }
+        compose.onNodeWithText(text(R.string.trash_moved)).assertIsDisplayed()
+        compose.onNodeWithTag("tile_trash-photo").assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.add_album_undo)).performClick()
+        waitForTag("tile_trash-photo")
+        compose.waitUntil(5_000) { compose.onAllNodes(moved).fetchSemanticsNodes().isEmpty() }
     }
 
     @Test fun albumSortAndViewerUseOnlyTheOpenAlbumAndBackReturnsToItsCard() {

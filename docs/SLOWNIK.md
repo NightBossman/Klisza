@@ -220,6 +220,7 @@ Te napisy mają brzmieć dokładnie tak w każdym miejscu interfejsu.
 | Wyjmij z Prywatnych | Opcje Przeglądarki i pasek akcji zaznaczania w Prywatnych (E5) |
 | Przenieś · Kopiuj · Anuluj | Okienko po wyborze albumu docelowego |
 | Cofnij | Pasek po operacjach na plikach |
+| Usuń | Przeglądarka i pasek akcji zaznaczania (F1) |
 | Przejdź | Pasek po przeniesieniu albo skopiowaniu do albumu (E2) |
 | Nowy album | Albumy i arkusz Dodaj do albumu (E2) |
 | Zmień nazwę | Menu własnego albumu i Opcje Przeglądarki (E3) |
