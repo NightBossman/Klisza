@@ -466,6 +466,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
   - Wynik (2026-11-26): Kosz pokazuje terminy i stan Ciemni, a dla Prywatnych licznik i blokadę. Przywróć zachowuje datę i folder po odtworzeniu z manifestu w pustym indeksie (D-308–309). Przeszło 116 JVM, 30 prób zakresu i 232 próby regresji na POCO z pominięciem próby SD. Zaliczone buildy, podpis, lint, granice modułów, kontrola zasobów, repo-guard i Lucide.
 - **F3 · Retencja i powiadomienie** (KL-KOSZ-3 do KL-KOSZ-5, D-063, D-064, kanał `trash` z KL-POWIAD-1).
   - Build debug ma przyspieszony zegar (jedna doba trwa kilka minut), żeby właściciel i testy mogły sprawdzić powiadomienie i usunięcie bez czekania.
+  - Wynik (2026-11-26): Retencja przelicza terminy od daty przeniesienia do Kosza, a skrócenie skutkujące usunięciem wymaga potwierdzenia. Klisza ostrzega banerem i powiadomieniem, a Koordynator usuwa wygasłe pliki z pominięciem wstrzymanych (D-310–312). Zaliczone buildy Androida, podpis, lint, granice modułów, zasoby, repo-guard, Lucide, 119 testów JVM oraz 44 próby zakresu i 235 prób regresji na POCO, z pominiętą próbą SD w każdej serii.
 - **F4 · Usuwanie albumu i trwałe usuwanie** (KL-ORG-7, KL-KOSZ-8, D-055).
 
 **Lista kontrolna właściciela (F):**
