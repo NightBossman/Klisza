@@ -1876,3 +1876,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Koordynator po sprawdzeniu bieżącego wpisu i pliku zmienia ścieżkę na tym samym wolumenie. Zapisuje zamiar przed ruchem, a wpis kosza i zdarzenie zatwierdza wspólnie w Room. Synchronizacja rozlicza zamiar przed odczytem danego wolumenu. Istniejące zapytania okładek sięgają po najnowszy dostępny element. Cofnij przywraca element z zachowaniem jego identyfikatora, sprawdza konflikt nazwy i wymaga aktywnego odblokowania w Prywatnych.
 - **Dlaczego:** Przeniesienie zachowuje dane, datę i metadane. Indeks może dokończyć zapis po przerwaniu procesu i nie wczyta ponownie pliku trzymanego w koszu.
+
+### D-308 · Odzyskiwanie kosza z wolumenu (etap F2)
+
+- **Decyzja:** Koordynator zapisuje atomowo wpis manifestu przed przeniesieniem, a po przywróceniu usuwa wpis. Synchronizacja zakłada brakujące rekordy tylko dla wpisów z pasującym plikiem i uzupełnia manifest o istniejące wpisy F1. Manifest zawiera identyfikator, daty, oryginalną ścieżkę, rozmiar, znacznik Ulubione oraz klasę, sortowanie i okładkę albumu.
+- **Dlaczego:** Dziennik procesu pozwala dokończyć zapis w Room, a plik na wolumenie rozstrzyga, czy wpis przetrwał reinstalację. Potwierdzenie odbioru zachowuje się przy przywracaniu w tej samej bazie. Po utracie bazy stan Ciemni pozostaje nieustalony, ponieważ manifest z pamięci współdzielonej nie jest potwierdzeniem z komputera.

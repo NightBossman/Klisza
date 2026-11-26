@@ -2,12 +2,36 @@ package pl.nightbosman.klisza.core.data
 
 import androidx.room.withTransaction
 import java.util.UUID
+import pl.nightbosman.klisza.core.model.MediaType
 import pl.nightbosman.klisza.core.model.FolderPolicy
+import pl.nightbosman.klisza.core.model.TransferState
 
 class TrashRepository(private val database: MediaIndex) {
     private val dao = database.media()
     private val metadata = database.metadata()
     private val albums = AlbumRepository(database)
+
+    fun observe() = metadata.observeTrash()
+
+    suspend fun snapshot(entry: TrashEntity): TrashSnapshot? = database.withTransaction {
+        val item = dao.item(entry.mediaId) ?: return@withTransaction null
+        TrashSnapshot(entry, item, entry.originalAlbumId?.let { dao.album(it) }, metadata.favorite(entry.mediaId))
+    }
+
+    suspend fun entries(volume: String) = metadata.trashOnVolume(volume)
+
+    suspend fun importMissing(snapshots: List<TrashSnapshot>) = database.withTransaction {
+        for ((entry, item, album, favorite) in snapshots) {
+            if (dao.item(item.mediaId) != null) continue
+            val originalAlbum = album?.let { saved ->
+                dao.folder(saved.volumeName, saved.path) ?: saved.takeIf { dao.album(it.albumId) == null }
+                    ?.also { dao.putAlbum(it) }
+            }
+            dao.putItems(listOf(item.copy(albumId = originalAlbum?.albumId)))
+            metadata.putTrash(entry.copy(originalAlbumId = originalAlbum?.albumId))
+            favorite?.let { metadata.putFavorite(it) }
+        }
+    }
 
     suspend fun recordMove(entry: TrashEntity): Boolean = database.withTransaction {
         val previous = metadata.trash(entry.mediaId)
@@ -37,3 +61,11 @@ class TrashRepository(private val database: MediaIndex) {
 }
 
 data class MediaStoreAddress(val id: Long, val generation: Long)
+
+data class TrashSnapshot(val entry: TrashEntity, val item: MediaItemEntity, val album: AlbumEntity?,
+    val favorite: FavoriteEntity?)
+
+data class TrashTile(val mediaId: String, val volumeName: String, val originalDisplayName: String,
+    val trashedPath: String, val trashedAtMs: Long, val expiresAtMs: Long?, val isExpiryHeld: Boolean,
+    val isPrivate: Boolean, val mediaType: MediaType, val sizeBytes: Long, val modifiedAtMs: Long,
+    val transferState: TransferState?)

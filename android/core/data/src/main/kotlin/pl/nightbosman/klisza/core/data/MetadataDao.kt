@@ -110,6 +110,24 @@ abstract class MetadataDao {
     abstract suspend fun removeAppHideRule(ruleId: String): Int
     @Query("SELECT * FROM trash WHERE mediaId = :mediaId") abstract suspend fun trash(mediaId: String): TrashEntity?
     @Query("DELETE FROM trash WHERE mediaId = :mediaId") abstract suspend fun removeTrash(mediaId: String)
+
+    @Query("SELECT t.* FROM trash t JOIN media_items m ON m.mediaId = t.mediaId WHERE m.volumeName = :volume")
+    abstract suspend fun trashOnVolume(volume: String): List<TrashEntity>
+
+    @Query("""
+        SELECT t.mediaId, m.volumeName, t.originalDisplayName, t.trashedPath, t.trashedAtMs, t.expiresAtMs,
+            t.isExpiryHeld, m.isPrivate, m.mediaType, m.sizeBytes, m.modifiedAtMs,
+            CASE
+                WHEN EXISTS (SELECT 1 FROM receipts r WHERE r.mediaId = m.mediaId) THEN 'RECEIVED'
+                WHEN EXISTS (SELECT 1 FROM transfer_queue q WHERE q.mediaId = m.mediaId
+                    AND q.state IN ('QUEUED', 'SENDING', 'VERIFYING')) THEN 'QUEUED'
+                WHEN EXISTS (SELECT 1 FROM transfer_queue q WHERE q.mediaId = m.mediaId
+                    AND q.state = 'FAILED') THEN 'FAILED'
+            END AS transferState
+        FROM trash t JOIN media_items m ON m.mediaId = t.mediaId
+        ORDER BY t.isExpiryHeld, t.expiresAtMs IS NULL, t.expiresAtMs, t.trashedAtMs, t.mediaId
+    """)
+    abstract fun observeTrash(): Flow<List<TrashTile>>
     @Query("SELECT * FROM batches WHERE batchId = :batchId") abstract suspend fun batch(batchId: String): BatchEntity?
     @Query("SELECT * FROM transfer_queue WHERE batchId = :batchId ORDER BY position")
     abstract suspend fun transfers(batchId: String): List<TransferQueueEntity>

@@ -21,7 +21,8 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ⏳ · G ⏳ ·
 - F2: Widok Kosza, przywracanie i odtwarzanie wpisów z manifestu.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- F2: Koordynator zapisuje manifest na wolumenie, odtwarza wpisy w pustym indeksie i udostępnia Przywróć (D-308). Dodano próby instrumentacyjne.
+- Dalej: podłącz siatkę Kosza i blokadę Prywatnych. Zbuduj APK, zalicz lint, sprawdź autoryzację USB i uzgodnij dwa monity MIUI przed próbami zakresu oraz regresją.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista E (0.7.0): sprawdź sekcje Albumów z Galerii MIUI, przenoszenie, kopiowanie, Cofnij i ostatnie cele w Dodaj do albumu, Nowy album, zmianę nazwy i okładkę oraz sugestię ukrycia grafik gry. Odbierz Prywatne odciskiem palca i PIN-em, blokadę po powrocie oraz izolację. Szczegóły w docs/TESTY-ZAKLADKI-ALBUMY.md i docs/TESTY-PRYWATNYCH.md, w tym próba SD, oba motywy, tekst 200%, czytnik i skala animacji 0.

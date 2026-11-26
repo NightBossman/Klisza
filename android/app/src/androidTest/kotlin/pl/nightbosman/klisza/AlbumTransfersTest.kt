@@ -14,6 +14,7 @@ import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
@@ -103,6 +104,56 @@ class AlbumTransfersTest {
         }
     }
 
+    @Test fun trashManifestRecoversTheOriginalFolderDateAndIdentityInAnEmptyIndex() = runBlocking {
+        assumeTrue("All-files access is required", Environment.isExternalStorageManager())
+        val id = UUID.randomUUID().toString()
+        val folder = source.copy(albumId = id, path = "Pictures/KliszaTest-$id/", folderClass = FolderClass.OWN)
+        cleanups += folder
+        val uri = add(folder, "photo.webp", "animated.webp")
+        val item = index(folder, uri, id).copy(generationModified = column(uri, GENERATION_MODIFIED).toLong())
+        db.media().putItems(listOf(item))
+        val expected = bytes(uri)
+        val favorite = FavoriteEntity(id, date)
+        db.metadata().putFavorite(favorite)
+        val root = requireNotNull(context.getSystemService(StorageManager::class.java).primaryStorageVolume.directory)
+        val manifest = File(root, "${TRASH_PATH}trash-manifest.json")
+        val move = transfers.deleteCoordinator.moveToTrash(setOf(id), 30)
+        assertEquals(1, move.moved)
+        val entry = requireNotNull(db.metadata().trash(id))
+        val trashed = File(root, entry.trashedPath)
+        val recoveryName = "trash-recovery-$id.db"
+        try {
+            assertTrue(JSONObject(manifest.readText()).getJSONObject("entries").has(entry.trashedPath))
+            assertFalse(File(root, folder.path).exists())
+            val fresh = MediaIndex.open(context, recoveryName)
+            try {
+                val recovery = AlbumTransfers(context, fresh, Mutex())
+                assertNull(fresh.media().item(id))
+                assertTrue(recovery.recoverInterruptedChanges().isEmpty())
+                assertTrue(recovery.recoverInterruptedChanges().isEmpty())
+                val tile = recovery.deleteCoordinator.observeTrash().first().single { it.mediaId == id }
+                assertEquals(entry.expiresAtMs, tile.expiresAtMs)
+                assertTrue(fresh.media().observePhotos().first().none { it.mediaId == id })
+                assertEquals(TrashUndoResult(1, 0), recovery.deleteCoordinator.restore(setOf(id)))
+                val restored = requireNotNull(fresh.media().item(id))
+                assertEquals(id, restored.mediaId)
+                assertEquals(item.path, restored.path)
+                assertEquals(item.takenAt, restored.takenAt)
+                assertEquals(item.modifiedAtMs, File(root, restored.path).lastModified())
+                assertEquals(folder.albumId, restored.albumId)
+                assertEquals(FolderClass.OWN, fresh.media().album(folder.albumId)?.folderClass)
+                assertEquals(favorite, fresh.metadata().favorite(id))
+                assertArrayEquals(expected, bytes(entries(folder).getValue(item.displayName)))
+                assertFalse(JSONObject(manifest.readText()).getJSONObject("entries").has(entry.trashedPath))
+            } finally {
+                fresh.close()
+            }
+        } finally {
+            if (trashed.isFile) transfers.deleteCoordinator.undo(requireNotNull(move.undo))
+            context.deleteDatabase(recoveryName)
+        }
+    }
+
     @Test fun privateMoveKeepsBytesAndMetadataAndIsolatesEveryGalleryEntryPoint() = runBlocking {
         assumeTrue("All-files access is required", Environment.isExternalStorageManager())
         val id = UUID.randomUUID().toString()
@@ -164,8 +215,9 @@ class AlbumTransfersTest {
             try {
                 assertTrue(dao.observePrivateGrid().first().isEmpty())
                 assertArrayEquals(expected, trashed.readBytes())
-                assertEquals(TrashUndoResult(0, 1), deletes.undo(requireNotNull(deletion.undo)))
-                assertEquals(TrashUndoResult(1, 0), deletes.undo(requireNotNull(deletion.undo)) { true })
+                assertTrue(deletes.observeTrash().first().single { it.mediaId == id }.isPrivate)
+                assertEquals(TrashUndoResult(0, 1), deletes.restore(setOf(id)))
+                assertEquals(TrashUndoResult(1, 0), deletes.restore(setOf(id)) { true })
                 assertEquals(id, dao.observePrivateGrid().first().single().mediaId)
             } finally {
                 trashed.delete()
