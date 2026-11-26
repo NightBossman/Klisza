@@ -4,9 +4,9 @@
 
 ## Stan prac
 
-**Klisza 0.6.0** prowadzi przez pierwszy start i wybór własnych folderów. W zakładce Zdjęcia można przeglądać Wstęgę z nagłówkami dat i uchwytem szybkiego przewijania, zmieniać gęstość siatki gestem szczypania (4, 8 lub 12 kolumn), sortować elementy i zaznaczać je przeciąganiem. Galeria uzupełnia daty, wymiary, formaty i źródła elementów w tle. Podpisany `klisza.apk` wymaga Androida 13 lub nowszego.
+**Klisza 0.7.0** prowadzi przez pierwszy start i wybór własnych folderów. W zakładce Zdjęcia można przeglądać Wstęgę z nagłówkami dat i uchwytem szybkiego przewijania, zmieniać gęstość siatki gestem szczypania (4, 8 lub 12 kolumn), sortować elementy i zaznaczać je przeciąganiem. Galeria uzupełnia daty, wymiary, formaty i źródła elementów w tle. Podpisany `klisza.apk` wymaga Androida 13 lub nowszego.
 
-**Ciemnia 0.6.0** działa w zasobniku Windows, paruje się kodem QR i odbiera pliki przez TLS 1.3 z wznowieniem i deduplikacją. Ogłasza się w sieci przez mDNS, prowadzi dziennik odbiorów i pokazuje powiadomienia. Wysyłanie z Kliszy jest zaplanowane w kategorii T. Na obecnym etapie transfer można sprawdzić narzędziem [`mock-phone`](tools/mock-phone/README.md).
+**Ciemnia 0.7.0** działa w zasobniku Windows, paruje się kodem QR i odbiera pliki przez TLS 1.3 z wznowieniem i deduplikacją. Ogłasza się w sieci przez mDNS, prowadzi dziennik odbiorów i pokazuje powiadomienia. Wysyłanie z Kliszy jest zaplanowane w kategorii T. Na obecnym etapie transfer można sprawdzić narzędziem [`mock-phone`](tools/mock-phone/README.md).
 
 Przeglądarka otwiera element z kafelka, pozwala przesuwać między sąsiadami w kolejności siatki i zamyka się gestem w dół. Zdjęcia można powiększać podwójnym tapnięciem i szczypaniem. GIF i animowany WebP odtwarzają się w pętli, a przytrzymanie zdjęcia ruchomego uruchamia osadzony klip. Filmy czekają na przycisk Odtwórz. Pasek klatek pozwala podejrzeć dowolny moment filmu bez odtwarzania. Można też wyciszyć film i zmienić prędkość, a Przeglądarka zapętla filmy do 30 s i pamięta pozycję w dłuższych.
 
@@ -18,7 +18,7 @@ Znak wodny w Opcjach Przeglądarki i w trybie zaznaczania otwiera edytor tekstu 
 
 Menedżer plików i inne aplikacje mogą otworzyć zdjęcie lub film w Kliszy. Przeglądarka pozwala przesuwać między elementami tego samego albumu, gdy rozpozna otwarty element w indeksie i ma dostęp do sąsiadów. Plik spoza indeksu otwiera się samodzielnie.
 
-W bieżącym kodzie zakładka Albumy pokazuje kolekcje i grupuje foldery w sekcjach Aparat, Moje albumy i Pozostałe. Okładki można przeglądać w dwóch lub trzech kolumnach albo na liście. Wnętrze albumu ma własne sortowanie i korzysta z tej samej gęstości siatki co Zdjęcia. Zrzuty ekranu łączą zdjęcia i nagrania ekranu oraz pozwalają filtrować według aplikacji źródłowej.
+Zakładka Albumy pokazuje kolekcje i grupuje foldery w sekcjach Aparat, Moje albumy i Pozostałe. Okładki można przeglądać w dwóch lub trzech kolumnach albo na liście. Wnętrze albumu ma własne sortowanie i korzysta z tej samej gęstości siatki co Zdjęcia. Zrzuty ekranu łączą zdjęcia i nagrania ekranu oraz pozwalają filtrować według aplikacji źródłowej.
 
 „Dodaj do albumu” w zaznaczeniu i Opcjach Przeglądarki pokazuje miniatury, foldery i ostatnio używane cele. W Ustawieniach można wybrać „Pytaj”, „Zawsze przenoś” albo „Zawsze kopiuj”. Okienko w trybie „Pytaj” pokazuje pomijane duplikaty i wolne miejsce. Po operacji przez osiem sekund można ją cofnąć lub przejść do albumu. Wybranie Ulubionych dodaje znaczniki z opcją „Cofnij”.
 
@@ -26,7 +26,7 @@ W bieżącym kodzie zakładka Albumy pokazuje kolekcje i grupuje foldery w sekcj
 
 Własny folder można przemianować z menu albumu. Opcje Przeglądarki pozwalają zmienić nazwę pliku z zachowaniem rozszerzenia. Okładkę można wybrać z siatki albumu albo ustawić z Przeglądarki. Klisza usuwa pusty własny folder po przeniesieniu ostatniego elementu, a „Cofnij” odtwarza folder razem z ustawieniami albumu.
 
-W bieżącym kodzie menu albumu pozwala ukryć folder w Kliszy lub w całym telefonie. Przy jednym rozpoznanym właścicielu można też ukryć pliki tej aplikacji. Widoczność przywraca się w Ustawieniach w „Ukrytych folderach”. Albumy proponują ukrycie wykrytych folderów pamięci podręcznej, a opcjonalny filtr małych obrazków oczyszcza Wstęgę według wybranego progu.
+Menu albumu pozwala ukryć folder w Kliszy lub w całym telefonie. Przy jednym rozpoznanym właścicielu można też ukryć pliki tej aplikacji. Widoczność przywraca się w Ustawieniach w „Ukrytych folderach”. Albumy proponują ukrycie wykrytych folderów pamięci podręcznej, a opcjonalny filtr małych obrazków oczyszcza Wstęgę według wybranego progu.
 
 „Dodaj do albumu” przenosi pliki do Prywatnych na pamięci telefonu. Album otwiera się odciskiem palca lub blokadą ekranu telefonu i zamyka się po wyjściu, wygaszeniu ekranu albo 15 sekundach w tle. „Wyjmij z Prywatnych” pozwala wskazać album docelowy po odblokowaniu. Blokada chroni widok albumu w Kliszy. Pliki są przechowywane bez szyfrowania. Przed przesiadką z Galerii MIUI wyjmij pliki z jej albumu prywatnego, aby Klisza mogła je zobaczyć.
 

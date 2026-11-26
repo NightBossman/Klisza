@@ -4,6 +4,14 @@ Zmiany w Kliszy i Ciemni widoczne dla użytkownika. Format według [Keep a Chang
 
 ## [Nieopublikowane]
 
+## [0.7.0] - 2026-11-26
+
+### Dodano
+- Dodano zakładkę Albumy z kolekcjami, okładkami i widokiem listy lub siatki.
+- Umożliwiono tworzenie albumów, przenoszenie i kopiowanie plików z cofnięciem, zmianę nazw i wybór okładek.
+- Dodano ukrywanie folderów, sugestie ukrywania pamięci podręcznej i filtr małych obrazków na Wstędze.
+- Dodano album Prywatne otwierany odciskiem palca lub blokadą ekranu telefonu.
+
 ## [0.6.0] - 2026-11-23
 
 ### Dodano
