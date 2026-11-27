@@ -198,8 +198,9 @@ class AlbumTransfers(context: Context, private val database: MediaIndex, private
     suspend fun recoverInterruptedChanges(): Set<String> {
         val albumChanges = privateAlbum.recover() + listOfNotNull(recoverInterruptedMove(), names.recoverInterruptedRename())
         val blocked = deleteCoordinator.recover()
-        deleteCoordinator.recoverManifests(blocked)
-        return if (blocked == null) albumChanges else albumChanges + blocked
+        val albumDeletion = if (blocked == null) deleteCoordinator.recoverAlbumDeletion() else null
+        deleteCoordinator.recoverManifests(blocked ?: albumDeletion)
+        return albumChanges + listOfNotNull(blocked, albumDeletion)
     }
 
     private suspend fun prepare(ids: Set<String>, albumId: String): TransferWork {

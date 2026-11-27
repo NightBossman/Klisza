@@ -22,11 +22,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import pl.nightbosman.klisza.core.data.AlbumRepository
+import pl.nightbosman.klisza.core.data.AlbumEntity
 import pl.nightbosman.klisza.core.data.MediaIndex
 import pl.nightbosman.klisza.core.data.MediaItemEntity
 import pl.nightbosman.klisza.core.data.MediaStoreAddress
@@ -46,6 +48,14 @@ class TrashUndo internal constructor(internal val paths: Map<String, String>)
 data class TrashUndoResult(val restored: Int, val failed: Int)
 data class TrashDeleteResult(val deleted: Int, val failed: Int)
 
+@ConsistentCopyVisibility
+data class AlbumDeletionPreview internal constructor(val album: AlbumEntity, val count: Int, val bytes: Long,
+    val unreceived: Int, val hasOtherFiles: Boolean, val removesFolder: Boolean, val showHidden: Boolean,
+    internal val targets: List<AlbumDeletionTarget>)
+
+data class AlbumDeletionResult(val moved: Int, val failed: Int, val stopped: Boolean, val resumable: Boolean,
+    val keptFolder: Boolean, val undo: TrashUndo?)
+
 class DeleteCoordinator internal constructor(context: Context, database: MediaIndex, private val storageMutex: Mutex,
     private val store: AlbumMediaStore) {
     private val dao = database.media()
@@ -53,6 +63,7 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
     private val trash = TrashRepository(database)
     private val albums = AlbumRepository(database)
     private val journal = AtomicFile(File(context.noBackupFilesDir, "trash-move.json"))
+    private val albumJournal = AtomicFile(File(context.noBackupFilesDir, "album-delete.json"))
     private val trashPath = trashPathFor(context.packageName)
 
     fun observeTrash() = trash.observe()
@@ -86,6 +97,106 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
                 TrashMoveResult(completed.size, ids.size - completed.size, completed.takeIf { it.isNotEmpty() }?.let(::TrashUndo))
             }
         }
+
+    suspend fun previewAlbumDeletion(albumId: String, showHidden: Boolean): AlbumDeletionPreview? =
+        storageMutex.withLock { withContext(Dispatchers.IO) { storageResult { albumDeletionPreview(albumId, showHidden) } } }
+
+    private suspend fun albumDeletionPreview(albumId: String, showHidden: Boolean): AlbumDeletionPreview? {
+        if (!Environment.isExternalStorageManager()) return null
+        val album = dao.observeAlbum(albumId, showHidden).first() ?: return null
+        val items = dao.observeAlbumGrid(albumId, showHidden).first()
+        val targets = items.map { AlbumDeletionTarget(it.mediaId, it.path, requireNotNull(it.mediaStoreId), it.generationModified) }
+            .sortedBy { it.mediaId }
+        val names = targets.mapTo(hashSetOf()) { it.path.substringAfterLast('/') }
+        val hasOtherFiles = if (album.path.isEmpty()) true else {
+            val folder = store.resolvePath(album.volumeName, album.path.trimEnd('/'))
+            if (Files.notExists(folder, NOFOLLOW_LINKS)) {
+                if (items.isNotEmpty() || !album.isDraft) return null
+                false
+            } else Files.newDirectoryStream(folder).use { entries ->
+                entries.any {
+                    val name = it.fileName.toString()
+                    name !in names && (name != ".nomedia" || !Files.isRegularFile(it, NOFOLLOW_LINKS))
+                }
+            }
+        }
+        val removesFolder = !FolderPolicy.operations(album.folderClass).contentsOnly && !hasOtherFiles
+        if (targets.isEmpty() && !removesFolder) return null
+        val bytes = items.fold(0L) { total, item -> total + item.sizeBytes.coerceIn(0, Long.MAX_VALUE - total) }
+        return AlbumDeletionPreview(album, items.size, bytes, items.count { !it.isOnPc }, hasOtherFiles, removesFolder,
+            showHidden, targets)
+    }
+
+    suspend fun deleteAlbum(preview: AlbumDeletionPreview, retentionDays: Int?, dayMs: Long,
+        stop: () -> Boolean, progress: (Int) -> Unit): AlbumDeletionResult? = storageMutex.withLock {
+        withContext(Dispatchers.IO) {
+            storageResult {
+                if (!ready() || albumJournal.readRecord() != null) return@storageResult null
+                val current = albumDeletionPreview(preview.album.albumId, preview.showHidden)
+                if (current != preview) return@storageResult null
+                val plan = PendingAlbumDeletion(preview.album.albumId, preview.album.volumeName, preview.album.path,
+                    preview.removesFolder, preview.targets, retentionDays?.let { it * dayMs })
+                albumJournal.writeRecord(plan.toJson())
+                runAlbumDeletion(plan, stop, progress)
+            }
+        }
+    }
+
+    internal suspend fun recoverAlbumDeletion(): String? {
+        val plan = albumJournal.readRecord()?.let(::PendingAlbumDeletion) ?: return null
+        if (!Environment.isExternalStorageManager() || plan.volume !in store.volumes()) return plan.volume
+        val result = storageResult { runAlbumDeletion(plan, stop = { false }, progress = {}) }
+        return plan.volume.takeIf { result == null || result.resumable }
+    }
+
+    private suspend fun runAlbumDeletion(plan: PendingAlbumDeletion, stop: () -> Boolean,
+        progress: (Int) -> Unit): AlbumDeletionResult {
+        val moved = mutableMapOf<String, String>()
+        var stopped = false
+        for ((index, target) in plan.targets.withIndex()) {
+            currentCoroutineContext().ensureActive()
+            if (stop()) {
+                stopped = true
+                break
+            }
+            val existing = metadata.trash(target.mediaId)
+            if (existing != null) {
+                if (existing.originalPath == target.path)
+                    moved[target.mediaId] = existing.trashedPath
+            } else {
+                val item = dao.item(target.mediaId)
+                if (item != null && !item.isPrivate && item.albumId == plan.albumId && item.volumeName == plan.volume &&
+                    item.path == target.path && item.mediaStoreId == target.storeId && item.generationModified == target.generation) {
+                    val now = System.currentTimeMillis()
+                    val destination = storageResult {
+                        trashItem(item.mediaId, now, plan.retentionMs?.let { now + it }, { false }, albumDeletion = true)
+                    }
+                    if (destination != null) moved[item.mediaId] = destination
+                }
+            }
+            progress(index + 1)
+            if (journal.readRecord() != null) break
+        }
+        currentCoroutineContext().ensureActive()
+        stopped = stopped || stop()
+        val resumable = !stopped && (journal.readRecord() != null || plan.volume !in store.volumes())
+        val failed = plan.targets.size - moved.size
+        var keptFolder = false
+        if (!resumable) {
+            if (!stopped && failed == 0 && plan.removeFolder) {
+                keptFolder = storageResult {
+                    if (dao.album(plan.albumId)?.path != plan.path) return@storageResult false
+                    val folder = store.resolvePath(plan.volume, plan.path.trimEnd('/'))
+                    albums.removeEmptyFolder(plan.volume, plan.path, explicit = true) {
+                        Files.notExists(folder, NOFOLLOW_LINKS) || store.deletes.removeEmptyFolder(folder)
+                    }
+                } != true
+            }
+            albumJournal.delete()
+        }
+        return AlbumDeletionResult(moved.size, failed, stopped, resumable, keptFolder,
+            moved.takeIf { it.isNotEmpty() }?.let(::TrashUndo))
+    }
 
     suspend fun undo(undo: TrashUndo, privateUnlocked: () -> Boolean = { false }): TrashUndoResult =
         restore(undo.paths, privateUnlocked)
@@ -189,8 +300,10 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
         else -> null
     }
 
-    private suspend fun trashItem(id: String, now: Long, expiresAt: Long?, privateUnlocked: () -> Boolean): String? {
-        val item = dao.item(id)?.takeUnless { it.isMissing } ?: return null
+    private suspend fun trashItem(id: String, now: Long, expiresAt: Long?, privateUnlocked: () -> Boolean,
+        albumDeletion: Boolean = false): String? {
+        // A detached volume marks its index rows missing before it can be mounted and checked again.
+        val item = dao.item(id)?.takeUnless { it.isMissing && !albumDeletion } ?: return null
         if (metadata.trash(id) != null || isTrashPath(item.path)) return null
         val source = store.resolvePath(item.volumeName, item.path)
         if (!Files.isRegularFile(source, NOFOLLOW_LINKS)) return null
@@ -206,7 +319,7 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
         val targetPath = trashPath + UUID.randomUUID() + extension?.let { ".$it" }.orEmpty()
         val target = store.resolvePath(item.volumeName, targetPath)
         store.markHidden(target.parent)
-        val move = TrashMove(id, item.volumeName, item.path, targetPath, now, expiresAt)
+        val move = TrashMove(id, item.volumeName, item.path, targetPath, now, expiresAt, removeEmptyFolder = !albumDeletion)
         writeManifestEntry(move, item)
         if (item.isPrivate && !privateUnlocked()) return null
         return targetPath.takeIf { relocate(move, source, target) && metadata.trash(id)?.trashedPath == targetPath }
@@ -302,7 +415,7 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
         if (!trash.recordMove(entry)) return false
         if (!item.isPrivate) {
             store.scan(source)
-            storageResult {
+            if (move.removeEmptyFolder) storageResult {
                 val folder = FolderPolicy.normalize(move.source.substringBeforeLast('/', ""))
                 albums.removeEmptyFolder(move.volume, folder) { store.deletes.removeEmptyFolder(source.parent) }
             }
@@ -340,13 +453,14 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
     }
 
     private data class TrashMove(val mediaId: String, val volume: String, val source: String, val target: String,
-        val trashedAt: Long? = null, val expiresAt: Long? = null) {
+        val trashedAt: Long? = null, val expiresAt: Long? = null, val removeEmptyFolder: Boolean = true) {
         constructor(data: JSONObject) : this(data.getString("id"), data.getString("volume"), data.getString("source"),
             data.getString("target"), data.getLong("trashedAt").takeUnless { it == 0L },
-            data.getLong("expiresAt").takeUnless { it == 0L })
+            data.getLong("expiresAt").takeUnless { it == 0L }, data.optBoolean("removeEmptyFolder", true))
 
         fun toJson(): JSONObject = JSONObject().put("id", mediaId).put("volume", volume)
             .put("source", source).put("target", target).put("trashedAt", trashedAt ?: 0L).put("expiresAt", expiresAt ?: 0L)
+            .put("removeEmptyFolder", removeEmptyFolder)
     }
 
     internal class Storage(private val resolver: ContentResolver) {

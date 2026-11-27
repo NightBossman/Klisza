@@ -10,6 +10,8 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -227,7 +229,7 @@ private fun ConfirmTrashDeletion(targets: List<TrashTile>, privateRemain: Boolea
     AlertDialog(onDismiss, shape = KliszaShapes.dialog, modifier = Modifier.testTag("trash_delete_dialog"),
         title = { Text(stringResource(R.string.trash_delete)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(PolishFormats.text(pluralStringResource(R.plurals.trash_delete_summary, targets.size,
                     PolishFormats.number().format(targets.size))))
                 if (unreceived > 0) Text(PolishFormats.text(pluralStringResource(R.plurals.trash_delete_unreceived,

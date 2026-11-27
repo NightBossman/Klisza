@@ -1906,3 +1906,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Opróżnij kosz działa na aktualnym widoku. Prywatne można opróżnić po wejściu przez kafelek z blokadą. Każda ręczna operacja potwierdza liczbę wybranych elementów i podaje liczbę bez odbioru. Potwierdzenie obejmuje konkretne wpisy Kosza, także wstrzymane, jeśli użytkownik je wybrał.
 - **Dlaczego:** Blokada Prywatnych obowiązuje także przy usuwaniu. Plik przywrócony i ponownie przeniesiony do Kosza lub dodany w trakcie potwierdzania wymaga osobnej decyzji.
+
+### D-314 · Zakres i wznowienie usuwania albumu (etap F4)
+
+- **Decyzja:** Koordynator przed potwierdzeniem sprawdza bieżącą siatkę albumu i pliki w katalogu. Klisza zapisuje konkretny zestaw wpisów wraz z ich wersjami w prywatnym dzienniku operacji. Po przerwaniu przez system wznawia go przed synchronizacją danego wolumenu. Ręczne Przerwij kończy operację po bieżącym elemencie. Trwałe usunięcie pustego folderu klasy Nieznany jest dostępne tylko przy świadomym usunięciu albumu zgodnie z D-032.
+- **Dlaczego:** Nowe lub podmienione pliki i pliki spoza siatki pozostają na miejscu. Decyzja o folderze jest sprawdzana ponownie po przeniesieniu zawartości.

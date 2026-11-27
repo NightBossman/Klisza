@@ -287,6 +287,37 @@
     <string name="settings_visibility">Widoczność</string>
     <string name="settings_show_hidden">Pokaż ukryte</string>
     <string name="album_hide">Ukryj</string>
+    <string name="album_delete_action">Usuń album</string>
+    <string name="album_delete_title">Usunąć album „%1$s”?</string>
+    <plurals name="album_delete_summary">
+        <item quantity="one">%1$s element (%2$s) trafi do kosza.</item>
+        <item quantity="few">%1$s elementy (%2$s) trafią do kosza.</item>
+        <item quantity="many">%1$s elementów (%2$s) trafi do kosza.</item>
+        <item quantity="other">%1$s elementu (%2$s) trafi do kosza.</item>
+    </plurals>
+    <plurals name="album_delete_unreceived">
+        <item quantity="one">%1$s z nich nie dotarł do Ciemni.</item>
+        <item quantity="few">%1$s z nich nie dotarły do Ciemni.</item>
+        <item quantity="many">%1$s z nich nie dotarło do Ciemni.</item>
+        <item quantity="other">%1$s z nich nie dotarło do Ciemni.</item>
+    </plurals>
+    <string name="album_delete_retention_never">W koszu do ręcznego usunięcia.</string>
+    <string name="album_delete_retention_one">W koszu przez 1 dzień.</string>
+    <string name="album_delete_retention_days">W koszu przez %1$s dni.</string>
+    <string name="album_delete_keep_managed">Zawartość trafi do kosza, folder zostanie.</string>
+    <string name="album_delete_keep_other">Folder zostanie, bo zawiera inne pliki.</string>
+    <string name="album_delete_remove_folder">Folder zostanie usunięty.</string>
+    <string name="album_delete_hide">Ukryj zamiast usuwać</string>
+    <string name="album_delete_changed">Nie udało się usunąć albumu. Sprawdź jego zawartość i dostęp do plików, potem spróbuj ponownie.</string>
+    <string name="album_delete_interrupted">Przenoszenie przerwano. Klisza spróbuje je wznowić, gdy pliki będą dostępne.</string>
+    <string name="album_delete_stopped">Przerwano usuwanie albumu. Przeniesione elementy są w koszu.</string>
+    <string name="album_delete_kept_after_change">Przeniesiono do kosza. Sprawdź folder, który pozostał w telefonie.</string>
+    <string name="album_delete_contents_moved">Przeniesiono zawartość albumu do kosza.</string>
+    <string name="album_delete_done">Usunięto album.</string>
+    <string name="album_delete_progress">Przenoszenie do kosza</string>
+    <string name="album_delete_progress_count">%1$s z %2$s elementów</string>
+    <string name="album_delete_stop">Przerwij</string>
+    <string name="album_delete_stopping">Przerywanie…</string>
     <string name="album_hide_in_app">Ukryj w Kliszy</string>
     <string name="album_hide_in_system">Ukryj w całym telefonie</string>
     <string name="album_hide_system_help">Folder i jego podfoldery znikną też z innych galerii.</string>

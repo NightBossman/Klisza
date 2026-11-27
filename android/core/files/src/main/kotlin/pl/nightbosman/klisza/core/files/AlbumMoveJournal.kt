@@ -5,6 +5,7 @@ import android.net.Uri
 import android.util.AtomicFile
 import java.io.File
 import java.io.FileNotFoundException
+import org.json.JSONArray
 import org.json.JSONObject
 
 internal data class PendingAlbumMove(val mediaId: String, val albumId: String, val source: Uri,
@@ -44,6 +45,25 @@ internal class AlbumRenameJournal(context: Context) {
         .put("volume", rename.volume).put("source", rename.source).put("target", rename.target))
 
     fun clear() = file.delete()
+}
+
+internal data class AlbumDeletionTarget(val mediaId: String, val path: String, val storeId: Long, val generation: Long) {
+    constructor(data: JSONObject) : this(data.getString("id"), data.getString("path"), data.getLong("storeId"),
+        data.getLong("generation"))
+
+    fun toJson() = JSONObject().put("id", mediaId).put("path", path).put("storeId", storeId).put("generation", generation)
+}
+
+internal data class PendingAlbumDeletion(val albumId: String, val volume: String, val path: String,
+    val removeFolder: Boolean, val targets: List<AlbumDeletionTarget>, val retentionMs: Long?) {
+    constructor(data: JSONObject) : this(data.getString("albumId"), data.getString("volume"), data.getString("path"),
+        data.getBoolean("removeFolder"), data.getJSONArray("targets").let { targets ->
+            List(targets.length()) { AlbumDeletionTarget(targets.getJSONObject(it)) }
+        }, data.optLong("retentionMs").takeIf { it > 0 })
+
+    fun toJson() = JSONObject().put("albumId", albumId).put("volume", volume).put("path", path)
+        .put("removeFolder", removeFolder).put("targets", JSONArray(targets.map { it.toJson() }))
+        .put("retentionMs", retentionMs)
 }
 
 internal fun AtomicFile.readRecord(): JSONObject? {

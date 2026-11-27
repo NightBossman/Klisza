@@ -222,6 +222,9 @@ Te napisy mają brzmieć dokładnie tak w każdym miejscu interfejsu.
 | Cofnij | Pasek po operacjach na plikach |
 | Usuń | Przeglądarka i pasek akcji zaznaczania (F1) |
 | Przywróć | Pasek akcji zaznaczania w Koszu (F2) |
+| Usuń album | Menu i potwierdzenie usunięcia albumu (F4) |
+| Usuń na zawsze | Pasek akcji zaznaczenia i potwierdzenie w Koszu (F4) |
+| Opróżnij kosz | Akcja widoku Kosza (F4) |
 | Otwórz kosz · Przywróć wszystkie | Akcje powiadomienia Kosza (F3) |
 | Kosz: przechowuj przez | Pliki w Ustawieniach (F3) |
 | Powiadomienia Kosza | Powiadomienia w Ustawieniach (F3) |

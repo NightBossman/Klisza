@@ -187,6 +187,27 @@ class NavigationScreenTest {
             }
             compose.onNodeWithText(text(R.string.trash_empty)).assertIsDisplayed()
             assertEquals(item.path, runBlocking { mediaIndex?.media()?.item(item.mediaId)?.path })
+
+            back()
+            compose.runOnUiThread { navigation.openAlbum(album.albumId) }
+            waitForTag("album_detail")
+            val menu = compose.activity.getString(R.string.claim_folder_menu, album.name)
+            compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription(menu).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithContentDescription(menu).performClick()
+            compose.onNodeWithTag("album_delete").performClick()
+            waitForTag("album_delete_dialog")
+            compose.onNodeWithText(text(R.string.album_delete_remove_folder)).assertIsDisplayed()
+            compose.onNodeWithTag("album_delete_confirm").performClick()
+            compose.waitUntil(10_000) { navigation.state.value.albumId == null }
+            openTrash()
+            waitForTag("trash_tile_trash-photo")
+            compose.onNodeWithTag("trash_empty_action").performClick()
+            compose.onNodeWithTag("trash_delete_confirm").performClick()
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithText(text(R.string.trash_deleted)).fetchSemanticsNodes().isNotEmpty() &&
+                    compose.onAllNodesWithTag("trash_tile_trash-photo").fetchSemanticsNodes().isEmpty()
+            }
+            compose.onNodeWithText(text(R.string.trash_empty)).assertIsDisplayed()
         } finally {
             val entry = mediaIndex?.let { runBlocking { it.metadata().trash("trash-photo") } }
             val root = requireNotNull(context.getSystemService(android.os.storage.StorageManager::class.java)

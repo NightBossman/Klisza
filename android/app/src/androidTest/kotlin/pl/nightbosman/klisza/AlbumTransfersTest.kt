@@ -11,6 +11,7 @@ import android.provider.MediaStore.MediaColumns.*
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.UUID
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
@@ -180,6 +181,79 @@ class AlbumTransfersTest {
             File(privateFile.parentFile, ".nomedia").delete()
             privateFile.parentFile?.delete()
         }
+    }
+
+    @Test fun albumDeletionKeepsSystemFoldersAndUnlistedFilesAndAllowsUndo() = runBlocking {
+        assumeTrue("All-files access is required", Environment.isExternalStorageManager())
+        val deletes = transfers.deleteCoordinator
+        val root = requireNotNull(context.getSystemService(StorageManager::class.java).primaryStorageVolume.directory)
+        for (folderClass in listOf(FolderClass.SYSTEM, FolderClass.APP, FolderClass.OWN, FolderClass.UNKNOWN)) {
+            val folder = source.copy(albumId = folderClass.name, path = "Pictures/KliszaTest-${UUID.randomUUID()}/", folderClass = folderClass)
+            cleanups += folder
+            val item = albumDeletionItem(folder, folder.albumId)
+            val directory = File(root, folder.path)
+            val extra = File(directory, "notes.txt")
+            if (folderClass == FolderClass.OWN) extra.writeText("Klisza test")
+            try {
+                val plan = requireNotNull(deletes.previewAlbumDeletion(folder.albumId, false))
+                assertEquals(1, plan.count)
+                assertEquals(item.sizeBytes, plan.bytes)
+                assertEquals(1, plan.unreceived)
+                assertEquals(folderClass == FolderClass.OWN, plan.hasOtherFiles)
+                assertEquals(folderClass == FolderClass.UNKNOWN, plan.removesFolder)
+                val result = requireNotNull(deletes.deleteAlbum(plan, 30, 86_400_000, { false }) {})
+                assertEquals(1, result.moved)
+                assertEquals(plan.removesFolder, !directory.exists())
+                if (folderClass == FolderClass.OWN) assertEquals("Klisza test", extra.readText())
+                assertEquals(TrashUndoResult(1, 0), deletes.undo(requireNotNull(result.undo)))
+                assertTrue(File(root, item.path).isFile)
+            } finally {
+                deletes.restore(setOf(item.mediaId))
+                extra.delete()
+            }
+        }
+    }
+
+    @Test fun albumDeletionResumesTheConfirmedFilesAfterInterruptionButRespectsStop() = runBlocking {
+        assumeTrue("All-files access is required", Environment.isExternalStorageManager())
+        val deletes = transfers.deleteCoordinator
+        val folder = source.copy(path = "Pictures/KliszaTest-${UUID.randomUUID()}/", folderClass = FolderClass.OWN)
+        cleanups += folder
+        albumDeletionItem(folder, "first")
+        albumDeletionItem(folder, "second")
+        try {
+            val plan = requireNotNull(deletes.previewAlbumDeletion(folder.albumId, false))
+            var stop = false
+            val result = requireNotNull(deletes.deleteAlbum(plan, null, 86_400_000, { stop }) { stop = true })
+            assertTrue(result.stopped)
+            assertEquals(1, result.moved)
+            transfers.recoverInterruptedChanges()
+            assertEquals(listOf("first"), deletes.observeTrash().first().map { it.mediaId })
+            assertEquals(TrashUndoResult(1, 0), deletes.undo(requireNotNull(result.undo)))
+
+            val again = requireNotNull(deletes.previewAlbumDeletion(folder.albumId, false))
+            launch {
+                deletes.deleteAlbum(again, null, 86_400_000, { false }) {
+                    if (it == 1) coroutineContext[kotlinx.coroutines.Job]?.cancel()
+                }
+            }.join()
+            assertEquals(listOf("first"), deletes.observeTrash().first().map { it.mediaId })
+            albumDeletionItem(folder, "new")
+            val reopened = AlbumTransfers(context, db, Mutex())
+            assertTrue(reopened.recoverInterruptedChanges().isEmpty())
+            assertEquals(setOf("first", "second"), deletes.observeTrash().first().map { it.mediaId }.toSet())
+            assertEquals(listOf("new"), db.media().observeAlbumGrid(folder.albumId).first().map { it.mediaId })
+        } finally {
+            transfers.recoverInterruptedChanges()
+            deletes.restore(setOf("first", "second"))
+        }
+    }
+
+    private suspend fun albumDeletionItem(folder: AlbumEntity, id: String): MediaItemEntity {
+        val uri = add(folder, "$id.webp", "animated.webp")
+        val item = index(folder, uri, id).copy(generationModified = column(uri, GENERATION_MODIFIED).toLong())
+        db.media().putItems(listOf(item))
+        return item
     }
 
     @Test fun trashManifestRecoversTheOriginalFolderDateAndIdentityInAnEmptyIndex() = runBlocking {

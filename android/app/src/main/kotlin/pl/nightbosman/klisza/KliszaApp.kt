@@ -282,6 +282,12 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                         val unavailable = albumId != null && !currentGrid.loading && !currentGrid.failed && albumContent.album == null
                         var pickingCover by rememberSaveable { mutableStateOf(false) }
                         var hiding by rememberSaveable { mutableStateOf(false) }
+                        val deleteAlbum = rememberDeleteAlbum(albumTransfers?.deleteCoordinator
+                            .takeUnless { BenchmarkMediaSetup.isolated || !state.access.canReadMedia },
+                            albumId, settings.showHidden, settings.trashRetention, state.access.allFiles, scope, notice,
+                            onHide = { hiding = true }, onCompleted = {
+                                if (navigation.state.value.albumId == albumId) navigation.back()
+                            })
                         if (hiding && albumId != null && albumContent.album != null && albumsViewModel != null) {
                             HideAlbumSheet(albumId, albumsViewModel, { hiding = false }) { success ->
                                 hiding = false
@@ -312,7 +318,8 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                             notice.takeIf { viewer == null },
                             onPickCover = setCover?.takeIf { currentGrid.items.isNotEmpty() }?.let { { pickingCover = true } },
                             onRename = rename?.folder?.let { open -> albumId?.let { id -> { open(id) } } },
-                            selectionActions, onHide = if (albumsViewModel != null) ({ hiding = true }) else null) {
+                            selectionActions, onHide = if (albumsViewModel != null) ({ hiding = true }) else null,
+                            onDeleteAlbum = deleteAlbum) {
                             if (privateLocked) {
                                 val error = privateAccess?.error?.collectAsState()?.value
                                 PhotosEmptyState(KliszaIcons.Lock, stringResource(error ?: R.string.private_locked),

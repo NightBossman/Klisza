@@ -34,6 +34,10 @@ Gradle zgłasza brak zadania dla `:app:verifyReleaseResources`. Uruchom `verifyR
 
 W F1 test Compose zobaczył pasek „Przeniesiono do kosza”, zanim siatka odebrała wynik zapytania Room. Przy sprawdzaniu obu skutków poczekaj na pasek i zmianę widoczności kafelka. Przed następną akcją poczekaj także na zniknięcie poprzedniego paska po Cofnij.
 
+### Nazwa delegata może pasować do testu granicy usuwania
+
+W F4 test architektoniczny wykrył wywołanie delegata Compose o nazwie `delete`, mimo że operację plikową wykonywał Koordynator. Sprawdź wskazaną linię. Jeżeli to delegat żądania, nazwij go zgodnie z jego zakresem, np. `deleteConfirmed`. Bezpośrednie usuwanie nadal należy do Koordynatora.
+
 ### MediaProvider zapisuje ścieżkę w pliku .nomedia
 
 W E4 na POCO skan ukrył folder i podfolder w MediaStore, ale przywracanie odrzuciło znacznik za niepustą zawartość. Porównanie na urządzeniu potwierdziło, że MediaProvider zapisał w nim pełną ścieżkę skanowanego folderu. Przywracanie znacznika utworzonego przez Kliszę może zaakceptować pusty plik albo dokładną ścieżkę tego folderu. [Stan skanowania w MediaProvider](https://android.googlesource.com/platform/packages/providers/media/+/d0e453c2306eef75044326edf3dcfac202d55b98/src/com/android/providers/media/util/FileUtils.java).

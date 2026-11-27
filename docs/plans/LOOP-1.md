@@ -474,6 +474,8 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 - [ ] Na plikach demonstracyjnych ustaw w debug retencję 1 dzień i przenieś elementy do kosza. Po około 2 minutach sprawdź baner i powiadomienie kanału Kosz. Sprawdź „Otwórz kosz”, a przy kolejnej próbie „Przywróć wszystkie”, także po odblokowaniu Prywatnych. Próbę bez przywracania zostaw do wygaśnięcia po około 4 minutach.
 - [ ] Skrócenie retencji ostrzega z liczbą elementów przed zapisem. Anuluj pozostawia dotychczasowy termin. Po odmowie zgody na powiadomienia baner nadal działa.
 - [ ] Usunięcie albumu pokazuje konkretne ostrzeżenie, a album systemowy zachowuje folder.
+- [ ] Sprawdź liczbę elementów, rozmiar, retencję i liczbę niewysłanych w ostrzeżeniu albumu. Dla albumu klasy Aplikacji wybierz „Ukryj zamiast usuwać”. Sprawdź, że inne pliki w folderze zostają, i przerwij przenoszenie dużego albumu po kilku elementach.
+- [ ] W Koszu anuluj trwałe usunięcie, potem usuń zaznaczenie i opróżnij resztę po potwierdzeniu. Kafelek Prywatne nadal ma blokadę. Sprawdź ostrzeżenie o braku odbioru w Ciemni, oba motywy, czytnik ekranu i tekst 200%.
 
 ---
 
