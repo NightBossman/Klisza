@@ -468,6 +468,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
   - Build debug ma przyspieszony zegar (jedna doba trwa kilka minut), żeby właściciel i testy mogły sprawdzić powiadomienie i usunięcie bez czekania.
   - Wynik (2026-11-26): Retencja przelicza terminy od daty przeniesienia do Kosza, a skrócenie skutkujące usunięciem wymaga potwierdzenia. Klisza ostrzega banerem i powiadomieniem, a Koordynator usuwa wygasłe pliki z pominięciem wstrzymanych (D-310–312). Zaliczone buildy Androida, podpis, lint, granice modułów, zasoby, repo-guard, Lucide, 119 testów JVM oraz 44 próby zakresu i 235 prób regresji na POCO, z pominiętą próbą SD w każdej serii.
 - **F4 · Usuwanie albumu i trwałe usuwanie** (KL-ORG-7, KL-KOSZ-8, D-055).
+  - Wynik (2026-11-27): Usunięcie albumu pokazuje konkretne ostrzeżenie i postęp, da się przerwać i wznawia po przerwaniu przez system. Koordynator zachowuje folder systemowy, folder aplikacji i pliki spoza siatki, a Kosz pozwala po potwierdzeniu usunąć zaznaczenie lub opróżnić bieżący widok (D-313–314). Zaliczone buildy, lint, podpis, granice modułów, zasoby, repo-guard, generatory, testy Rust oraz 119 JVM, 47 prób zakresu i 238 regresji na POCO, z jedną pominiętą próbą SD w każdej serii.
 
 **Lista kontrolna właściciela (F):**
 - [ ] Usunięcie i przywrócenie zwraca element na swoje miejsce z dawną datą.

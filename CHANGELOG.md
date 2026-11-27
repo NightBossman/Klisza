@@ -4,6 +4,12 @@ Zmiany w Kliszy i Ciemni widoczne dla użytkownika. Format według [Keep a Chang
 
 ## [Nieopublikowane]
 
+## [0.8.0] - 2026-11-27
+
+### Dodano
+- Dodano Kosz z przywracaniem do oryginalnego folderu, ustawianą retencją oraz ostrzeżeniem przed automatycznym usunięciem.
+- Dodano usuwanie albumów z podsumowaniem i postępem oraz trwałe usuwanie zaznaczenia i opróżnianie Kosza po potwierdzeniu.
+
 ## [0.7.0] - 2026-11-26
 
 ### Dodano

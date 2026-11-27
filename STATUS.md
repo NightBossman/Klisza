@@ -1,13 +1,14 @@
 # STATUS — Klisza / Ciemnia
 
-Wersja: 0.7.0 · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: F4 — Usuwanie albumu i trwałe usuwanie
+Wersja: 0.8.0 · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
+Bieżący etap: G1 — Liczby i rekordy
 
 ## Kategorie
-A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ⏳ · G ⏳ · H ⏳ · T ⏳ · W ⏳
+A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ⏳ · H ⏳ · T ⏳ · W ⏳
 
 ## Ostatnie etapy (najwyżej 8, najnowsze na górze)
 
+- F4 (2026-11-27): Usuwanie albumu pokazuje podsumowanie i postęp, pozwala przerwać i wznawia zatwierdzony zestaw po zamknięciu przez system. Kosz trwale usuwa zaznaczenie lub opróżnia bieżący widok po potwierdzeniu (D-313–314). Zaliczone buildy i testy obu aplikacji, 119 JVM, 47 prób zakresu i 238 regresji na POCO, lint, granice modułów, zasoby i repo-guard. W każdej serii POCO pominięto jedną próbę SD.
 - F3 (2026-11-26): Retencja Kosza ma wybór dni, opcję Nigdy i potwierdzenie skrócenia. Baner i powiadomienie ostrzegają przed automatycznym wygasaniem. Wstrzymane elementy pozostają w Koszu. Doba debug trwa 4 minuty (D-310–312). Zaliczone 119 JVM, 44 próby zakresu i 235 prób regresji na POCO, podpis, lint, granice modułów, zasoby, repo-guard i Lucide. Próbę SD pominięto w obu seriach.
 - F2 (2026-11-26): Kosz pokazuje terminy i stan Ciemni oraz przywraca do oryginalnego folderu. Prywatne są za blokadą. Manifest odtwarza wpisy w pustym indeksie (D-308–309). Zaliczone 116 JVM, 30 prób zakresu i 232 próby regresji na POCO, buildy, podpis, lint, granice modułów, kontrola zasobów, repo-guard i Lucide. Próbę SD pominięto.
 - F1 (2026-11-26): Przeglądarka i zaznaczenie przenoszą elementy do kosza przez Koordynator usuwania. Cofnij odtwarza plik i zachowuje jego tożsamość. Okładki, puste foldery, dziennik i Prywatne sprawdzone (D-306–307). Przeszło 116 JVM, 28 prób zakresu i 230 prób regresji na POCO. Próbę SD pominięto. Buildy Androida, podpis, lint, granice modułów, repo-guard i Lucide zaliczone.
@@ -15,29 +16,28 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ⏳ · G ⏳ ·
 - E4 (2026-11-25): Ukrywanie folderu w Kliszy i w całym telefonie, reguły właścicieli, przywracanie, sugestie pamięci podręcznej i filtr Wstęgi (D-299–302). Przeszło 115 testów JVM, 49 prób zakresu i 226 regresji na POCO, podpis, lint, granice modułów, repo-guard i Lucide. Próbę SD pominięto.
 - E3 (2026-11-25): Menu albumu pozwala zmienić nazwę własnego folderu i wybrać okładkę. Przeglądarka zmienia nazwę pliku i ustawia okładkę. Klisza sprząta puste własne foldery, a Cofnij przywraca je z ustawieniami (D-297–298). Przeszło 112 JVM, 30 prób zakresu i 222 próby regresji na POCO, buildy, podpis, lint, granice modułów, repo-guard, Lucide i CI 6/6. Próbę SD pominięto.
 - E2 · część 3/3 (2026-11-25): Przenoszenie i kopiowanie mają Cofnij i Przejdź, zapamiętaną domyślną akcję oraz Nowy album z zaznaczenia albo siatki (D-294–296). Przeszło 111 JVM, 51 prób zakresu i 218 prób regresji na POCO. Próbę SD pominięto. Buildy Androida, podpis, lint, granice modułów, repo-guard, Lucide i CI 6/6 przeszły.
-- E2 · część 2/3 (2026-11-24): Dodaj do albumu przenosi i kopiuje, liczy duplikaty i miejsce oraz rozwiązuje konflikty nazw. Przeniesienie zachowuje powiązania indeksu (D-292–293). Przeszło 109 JVM, 26 prób zakresu i 214 regresji na POCO, buildy Androida, podpis, lint, granice modułów, repo-guard i Lucide. Próbę SD pominięto. CI 6/6.
 
 ## Następne
-- F4: Usunięcie albumu, trwałe usuwanie z Kosza i zamknięcie kategorii F.
+- G1: Liczby i rekordy Statystyk oraz akcja „Pokaż w siatce”.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- F4: Gotowe trwałe usuwanie z Kosza oraz usuwanie albumu z ostrzeżeniem, postępem, przerwaniem i wznowieniem (D-313–314). Pozostały pełne kontrole, próby na POCO i wydanie 0.8.0.
+- brak
 
 ## Zadania właściciela (najwyżej 5)
+- Lista F (0.8.0): przywróć element na jego miejsce i sprawdź datę, skrócenie retencji i ostrzeżenia w debug, działanie albumów systemowych i klasy Aplikacji, przerwanie, opróżnianie Kosza i blokadę Prywatnych. Szczegóły i dostępność w docs/plans/LOOP-1.md, próba karty SD nadal do wykonania.
 - Lista E (0.7.0): sprawdź sekcje Albumów z Galerii MIUI, przenoszenie, kopiowanie, Cofnij i ostatnie cele w Dodaj do albumu, Nowy album, zmianę nazwy i okładkę oraz sugestię ukrycia grafik gry. Odbierz Prywatne odciskiem palca i PIN-em, blokadę po powrocie oraz izolację. Szczegóły w docs/TESTY-ZAKLADKI-ALBUMY.md i docs/TESTY-PRYWATNYCH.md, w tym próba SD, oba motywy, tekst 200%, czytnik i skala animacji 0.
 - Lista D (0.6.0): sprawdź na podpisanym APK kolejność i powrót do kafelka, tryb immersyjny, czarne tło, skalę animacji 0, zdjęcie ≥50 MP, GIF/WebP i zdjęcie ruchome. Sprawdź Pasek klatek z pamięcią i haptyką, dźwięk, prędkość, pętlę i pozycję filmu, nagłówek zrzutu, Opcje i Szczegóły, Ulubione, Znak wodny oraz otwieranie z menedżera plików. Powtórz wskazane próby w obu motywach, z czytnikiem i tekstem 200%. Pełna lista D w docs/plans/LOOP-1.md. Na POCO zainstalowano podpisaną Kliszę 0.5.0 z Przeglądarką D1–D6.
 - Lista C (0.5.0): płynność Wstęgi i uchwyt przez kilka lat, szczypanie 4/8/12 z zachowaniem miejsca, polskie nagłówki dni/miesięcy, trzy motywy, czytelność znaczków na jasnych zdjęciach i zaznaczanie przeciąganiem z haptyką. Sortowanie, dymki, 200%, czytnik i animacje 0 według docs/TESTY-SORTOWANIA.md, TESTY-ZNACZKOW-I-ZAZNACZANIA.md, TESTY-WSTEGI.md i TESTY-SIATKI.md. Na POCO jest sprawdzony kod z metadanymi 0.4.0, wspólna wersja do pobrania to v0.5.0.
-- Lista B (0.4.0): pierwszy start prowadzi przez uprawnienia i przyciski MIUI otwierają właściwe ekrany; „Które foldery są twoje?” pokazuje albumy z Galerii MIUI; „Gotowe” podaje zbliżoną liczbę elementów. Pełna lista: docs/plans/LOOP-1.md. B3–B5 także z Ustawień: trzy potwierdzenia MIUI, oznaczanie/cofnięcie folderów, okładki, tekst 200%, czytnik i animacje; docs/TESTY-PIERWSZEGO-URUCHOMIENIA.md, TESTY-ALBUMOW.md, TESTY-SYNCHRONIZACJI.md. B6: opcjonalnie podaj prawdziwą nazwę pliku Screenrecorder (docs/TESTY-DAT.md); przy odbiorze C3/D3 obejrzyj metadane po zamknięciu/powrocie, przerwie MIUI lub zmianie zasilania (docs/TESTY-WZBOGACANIA.md). Dialog części zdjęć wymaga Androida 14+.
-- Listy R i A pozostają w docs/plans/LOOP-1.md. Uruchom EXE v0.3.3 i sprawdź menu oraz dwuklik według docs/TESTY-ZASOBNIKA.md. Odbierz prywatne repozytorium, CI i wydanie v0.2.0. Zabezpiecz stały keystore i hasła w menedżerze haseł.
+- Lista B (0.4.0): pierwszy start prowadzi przez uprawnienia i przyciski MIUI otwierają właściwe ekrany; „Które foldery są twoje?” pokazuje albumy z Galerii MIUI; „Gotowe” podaje zbliżoną liczbę elementów. Pełna lista: docs/plans/LOOP-1.md. B3–B5 także z Ustawień: trzy potwierdzenia MIUI, oznaczanie/cofnięcie folderów, okładki, tekst 200%, czytnik i animacje; docs/TESTY-PIERWSZEGO-URUCHOMIENIA.md, TESTY-ALBUMOW.md, TESTY-SYNCHRONIZACJI.md. B6: opcjonalnie podaj prawdziwą nazwę pliku Screenrecorder (docs/TESTY-DAT.md); przy odbiorze C3/D3 obejrzyj metadane po zamknięciu/powrocie, przerwie MIUI lub zmianie zasilania (docs/TESTY-WZBOGACANIA.md). Dialog części zdjęć wymaga Androida 14+. Listy R i A są w docs/plans/LOOP-1.md. Odbiór EXE v0.3.3 według docs/TESTY-ZASOBNIKA.md, odbiór repozytorium, CI i wydania v0.2.0 oraz zabezpieczenie keystore i haseł pozostają do wykonania.
 
 ## Pomiary (najwyżej 6 linii)
 
+- F4 (2026-11-27): lokalny APK 5 290 860 B ma ważny podpis i profil startowy, Ciemnia 2 805 760 B. Z POCO usunięto 2 pakiety, Kosz debug, 34 puste foldery i osierocone wpisy MediaStore. W zakresie sprzątania zostało 0 nowych folderów i wpisów katalogów. Przywrócono ustawienie ekranu. target/ miał 5 200 014 395 B przed `cargo clean`.
 - F3 (2026-11-26): podpisany APK 5 254 364 B ma profil startowy i 0 zasobów demonstracyjnych. Z POCO usunięto 2 pakiety, osobny Kosz debug, 25 pustych folderów i 24 osierocone wpisy MediaStore. Pozostało 0 nowych wpisów i folderów. Przywrócono ustawienie ekranu. target/ 567 130 721 B.
 - F2 (2026-11-26): podpisany APK 5 218 892 B ma profil startowy i 0 zasobów demonstracyjnych. Z POCO usunięto 2 pakiety, pusty manifest, 13 pustych folderów i 16 osieroconych wpisów MediaStore. Pozostało 0 nowych wpisów testowych. Przywrócono ustawienie ekranu. target/ 567 130 721 B.
 - F1 (2026-11-26): podpisany APK 5 184 692 B ma profil startowy. Po testach z POCO usunięto 2 pakiety, 14 pustych folderów i 18 osieroconych wpisów MediaStore. Pozostało 0 wpisów testowych. Przywrócono ustawienie podtrzymania ekranu. target/ 567 130 721 B.
 - E5 (2026-11-26): opublikowany APK ma 5 151 324 B, ważny podpis i profil startowy, Ciemnia ma 2 805 760 B. Po próbach usunięto 2 pakiety, 21 pustych katalogów i 22 osierocone wpisy testowe w MediaStore. Pozostało 0 wpisów testowych. target/ 567 130 721 B. Najdłuższe zadanie CI 45730933469 trwało 6:22.
 - E4 (2026-11-25): podpisany APK 5116968 B, profil startowy i 0 zasobów demonstracyjnych. Z POCO usunięto 2 pakiety i 27 pustych katalogów po zaliczonych próbach oraz dane pierwszej próby. MediaStore zwrócił 0 wpisów testowych. target/ 545120869 B.
-- E3 (2026-11-25): podpisany APK 5 032 448 B, profil startowy, 0 zasobów demonstracyjnych. Usunięto 2 pakiety i 23 puste foldery testowe z POCO. MediaStore zwrócił 0 wpisów testowych. target/ 147 918 698 B. CI na main 45524312288: najdłuższe zadanie android-release 7:08.
 
 ## Znane odstępstwa od planu (najwyżej 8)
 

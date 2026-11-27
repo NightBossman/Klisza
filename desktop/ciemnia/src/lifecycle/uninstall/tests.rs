@@ -147,9 +147,9 @@ fn installed_executable_is_removed_after_its_process_exits() {
     );
     let text = String::from_utf8(result.stdout).unwrap();
     let pid = text
-        .lines()
-        .find_map(|line| line.strip_prefix("cleanup_pid="))
-        .unwrap()
+        .split_whitespace()
+        .find_map(|token| token.strip_prefix("cleanup_pid="))
+        .unwrap_or_else(|| panic!("cleanup helper did not print its PID: {text}"))
         .parse()
         .unwrap();
     let helper = unsafe { OpenProcess(0x00100000, 0, pid) };

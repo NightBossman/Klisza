@@ -20,6 +20,12 @@ Przed pierwszym buildem podpisanego release uruchom `pwsh -NoProfile -File tools
 
 W F1 `:app:compileDebugJavaWithJavac` zgłosił `AccessDeniedException` na `core/media/build/intermediates/.../classes.jar`. Ten sam test przez `tools/run-local.ps1` w zatwierdzonym profilu właściciela przeszedł bez czyszczenia katalogów builda.
 
+### Testy natywne Ciemni potrzebują dostępu do testowych kluczy rejestru
+
+W F4 testy autostartu, instalacji, odinstalowania i motywu Windows dostały kod 5 przy dostępie do izolowanych kluczy w HKCU. Po sprawdzeniu, że odmowa dotyczy testowego klucza, uruchom istniejący zestaw przez `tools/run-local.ps1` w zatwierdzonym profilu właściciela.
+
+Przy `RUST_TEST_THREADS=1` libtest może wypisać nazwę testu i jego komunikat w tym samym wierszu. W teście usunięcia działającego EXE odczytuj `cleanup_pid=` jako token, a nie początek wiersza.
+
 ### Build debug przepuszcza błędy linta Compose
 
 W D6 i E2 odczyt tekstu komunikatu przez `LocalContext.current` i `Context.getString()` przeszedł kompilację, a lint zgłosił `LocalContextGetResourceValueCall`. Do odczytu w kompozycji użyj `polishStringResource`. Dla komunikatu formatowanego dopiero po operacji przechwyć `LocalResources.current` w kompozycji i użyj jego `getString()` w obsłudze wyniku.
@@ -71,3 +77,5 @@ Po zaliczeniu `MediaStoreSyncTest` i usunięciu pakietów `rmdir` może zwróci�
 Próby tworzenia albumów mogą też zostawić pusty `Pictures/Klisza-E2-<UUID>`. Sprawdź, czy katalog powstał w bieżącej serii, usuń go przez `rmdir`, a dopiero potem usuń jego osierocony wpis typu 0 i formatu 12289.
 
 Próba ukrywania systemowego w `AlbumTransfersTest` zostawia podfolder `Child` w `Pictures/Klisza-E4-<UUID>`. Po porównaniu z listą katalogów sprzed testów usuń pusty `Child`, a potem rodzica. W MediaStore wpis katalogu najwyższego poziomu może mieć `relative_path = Pictures/`. Szukaj po pełnej ścieżce już usuniętego katalogu, typie 0 i formacie 12289.
+
+Na POCO `adb shell content delete` może usunąć wpis katalogu bez wypisania liczby wierszy. Po usunięciu porównaj ponowne zapytanie z migawką sprzed testów. Brak tekstu „Deleted 1 rows” nie potwierdza problemu.
