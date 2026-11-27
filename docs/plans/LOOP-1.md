@@ -483,6 +483,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 ## G · Statystyki
 
 - **G1 · Liczby i rekordy** (KL-STATY-1, KL-STATY-2, KL-STATY-5, D-066). Sekcja „Kopia zapasowa” dochodzi w T6.
+  - Wynik (2026-11-27): Statystyki pokazują liczby, rekordy z miniaturami, Kosz i podejrzane daty, a wspólny przełącznik ukryć respektuje blokadę Prywatnych (D-315–316). „Otwórz” pokazuje rekord w Przeglądarce, a „Pokaż w siatce” przewija album i podświetla kafelek. Przeszły 122 testy JVM, 7 sprawdzeń SQL, 242 próby POCO, buildy, podpis, lint, granice modułów, zasoby i repo-guard, z jedną pominiętą próbą karty SD.
 - **G2 · Podziały i wykresy** (KL-STATY-3, KL-STATY-4, DS-EKRANY-10).
 
 **Lista kontrolna właściciela (G):**
