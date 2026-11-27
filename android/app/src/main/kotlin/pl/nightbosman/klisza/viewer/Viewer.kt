@@ -96,7 +96,8 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
     onToggleFavorite: ((String) -> Unit)? = null, notice: SnackbarHostState = remember { SnackbarHostState() },
     originalUri: Pair<String, Uri>? = null, onWatermark: ((GridMediaItem, Uri) -> Unit)? = null,
     onAddToAlbum: ((GridMediaItem) -> Unit)? = null, onSetCover: ((String) -> Unit)? = null,
-    onRename: ((String) -> Unit)? = null, onTrash: ((String) -> Unit)? = null) {
+    onRename: ((String) -> Unit)? = null, onTrash: ((String) -> Unit)? = null,
+    localUris: Map<String, Uri> = emptyMap()) {
     val animations = LocalKliszaAnimationsEnabled.current
     val scheme = MaterialTheme.motionScheme
     val tileBackground = MaterialTheme.colorScheme.surfaceContainer
@@ -105,7 +106,7 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val context = LocalContext.current
     fun uriFor(item: GridMediaItem): Uri =
-        originalUri?.takeIf { item.mediaId == it.first }?.second ?: item.galleryUri(context)
+        originalUri?.takeIf { item.mediaId == it.first }?.second ?: localUris[item.mediaId] ?: item.galleryUri(context)
     val currentClose by rememberUpdatedState(onClose)
     LaunchedEffect(motion.exit, animations) {
         motion.animate(animations, scheme)
@@ -152,7 +153,7 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
             val active = !pager.isScrollInProgress && lifecycle == Lifecycle.State.RESUMED && motion.interactive
             val videoItem = settledItem?.takeIf { active && it.mediaType == MediaType.VIDEO }
             val videoUri = videoItem?.let {
-                remember(it.volumeName, it.mediaStoreId, it.path, originalUri) { uriFor(it) }
+                remember(it.volumeName, it.mediaStoreId, it.path, originalUri, localUris[it.mediaId]) { uriFor(it) }
             }
             val video = if (videoItem != null && videoUri != null) {
                 key(videoUri, videoItem.mediaId, videoItem.generationModified, videoItem.modifiedAtMs, videoItem.sizeBytes) {
@@ -172,7 +173,9 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                 userScrollEnabled = motion.interactive && zoom?.zoomed != true) {
                 val item = items[it]
                 val settled = item.mediaId == settledItem?.mediaId
-                val uri = remember(item.volumeName, item.mediaStoreId, item.path, item.mediaType, originalUri) { uriFor(item) }
+                val uri = remember(item.volumeName, item.mediaStoreId, item.path, item.mediaType, originalUri, localUris[item.mediaId]) {
+                    uriFor(item)
+                }
                 ViewerPage(item, uri, size, opening?.takeIf { it.mediaId == item.mediaId }?.bitmap, motion,
                     zoom.takeIf { settled }, toggleLabel, onToggleChrome,
                     active = settled && active, video = video.takeIf { settled }, external = originalUri?.first == item.mediaId)
@@ -224,7 +227,7 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
             } else if (sheetItem != null) {
                 val failures = ViewerAction.entries.associateWith { stringResource(it.failure) }
                 ViewerOptionsSheet(sheetItem.mediaType, onDismiss = { sheetFor = null }, onDetails = { showDetails = true },
-                    fromPrivate = privateAlbum,
+                    fromPrivate = privateAlbum, systemActions = sheetItem.mediaId !in localUris,
                     onAddToAlbum = onAddToAlbum?.let { open -> { sheetFor = null; open(sheetItem) } },
                     onSetCover = onSetCover?.takeIf { sheetItem.mediaStoreId != null }
                         ?.let { save -> { sheetFor = null; save(sheetItem.mediaId) } },

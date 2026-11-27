@@ -38,6 +38,7 @@ import pl.nightbosman.klisza.core.model.Collection
 import pl.nightbosman.klisza.core.model.OnboardingStep
 import pl.nightbosman.klisza.core.model.ViewerChrome
 import pl.nightbosman.klisza.onboarding.*
+import pl.nightbosman.klisza.stats.StatsRepository
 import pl.nightbosman.klisza.albums.ClaimFoldersViewModel
 import pl.nightbosman.klisza.albums.AlbumsViewModel
 import pl.nightbosman.klisza.albums.PrivateAlbumAccess
@@ -86,6 +87,7 @@ class MainActivity : ComponentActivity() {
             }
         })[PhotosViewModel::class.java]
     }
+    private val stats by lazy { StatsRepository(dependencies.mediaIndex, dependencies.albumTransfers.hiding) }
     private val albums by lazy {
         ViewModelProvider(this, object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -175,6 +177,7 @@ class MainActivity : ComponentActivity() {
                         navigation = navigation, photosViewModel = photos, thumbnails = dependencies.thumbnails, albumsViewModel = albums,
                         albumTransfers = dependencies.albumTransfers, cacheSuggestions = dependencies.cacheFolderSuggestions,
                         privateAccess = privateAccess, trashMaintenance = dependencies.trashMaintenance,
+                        stats = stats,
                         restoreTrashRequested = restoreTrashRequested,
                         consumeTrashRestore = { restoreTrashRequested = false }) { chrome ->
                         LaunchedEffect(darkTheme, chrome) { applyViewerSystemBars(darkTheme, chrome) }

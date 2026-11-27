@@ -187,9 +187,10 @@ private fun ArchiveProgress(card: AlbumCard) {
 
 @Composable
 internal fun CoverImage(cover: GridMediaItem?, modifier: Modifier, shape: Shape, fallback: ImageVector,
-    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, overlay: @Composable BoxScope.() -> Unit = {}) {
+    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, uri: android.net.Uri? = null,
+    overlay: @Composable BoxScope.() -> Unit = {}) {
     val context = LocalContext.current
-    val request = remember(context, cover) { cover?.request(context, GridDensity.COLS_4) }
+    val request = remember(context, cover, uri) { cover?.request(context, GridDensity.COLS_4, uri) }
     val hash = cover?.thumbHash
     var preview by remember(hash) { mutableStateOf(hash?.let(ThumbHashPreview::cached)) }
     var image by remember(request) { mutableStateOf<Bitmap?>(null) }

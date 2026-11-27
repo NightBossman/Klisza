@@ -38,6 +38,8 @@ W Ustawieniach → Pliki można zmienić retencję Kosza. Klisza ostrzega, jeśl
 
 „Usuń album” pokazuje liczbę i rozmiar elementów, okres retencji i stan odbioru w Ciemni. Klisza zachowuje folder systemowy lub folder aplikacji oraz pliki spoza siatki. Zaznaczenie w Koszu można usunąć na zawsze albo opróżnić bieżący widok po potwierdzeniu. Usunięcie elementów Prywatnych wymaga odblokowania ich części Kosza.
 
+W bieżącym kodzie Kliszy Statystyki z menu galerii pokazują liczbę zdjęć i filmów, zajmowane miejsce, rekordy z miniaturami oraz informacje o Koszu i podejrzanych datach. Rekord można otworzyć w Przeglądarce albo wskazać w siatce jego albumu. Przełącznik „Uwzględnij ukryte” ma wspólną wartość ze swoim odpowiednikiem w Ustawieniach.
+
 Najnowsze wydanie obu aplikacji jest na stronie [Wydania](https://github.com/NightBossman/Klisza/releases). Bieżący etap i zadania właściciela są w [STATUS.md](STATUS.md), a zmiany w wydaniach w [CHANGELOG.md](CHANGELOG.md).
 
 ## Instalacja Ciemni

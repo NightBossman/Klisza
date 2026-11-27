@@ -8,7 +8,7 @@ import pl.nightbosman.klisza.core.model.Collection
 import pl.nightbosman.klisza.core.model.ViewerChrome
 
 enum class GalleryTab { PHOTOS, ALBUMS }
-enum class GalleryScreen { GALLERY, SETTINGS, CLAIM_FOLDERS, HIDDEN_FOLDERS, CIEMNIA, PRIVATE_TRASH }
+enum class GalleryScreen { GALLERY, SETTINGS, CLAIM_FOLDERS, HIDDEN_FOLDERS, CIEMNIA, PRIVATE_TRASH, STATS }
 
 data class ViewerState(val mediaId: String, val chrome: ViewerChrome)
 
@@ -20,6 +20,8 @@ data class NavigationState(
     val viewer: ViewerState? = null,
     val collection: Collection? = null,
     val screenshotSource: String? = null,
+    val gridTarget: String? = null,
+    val includeHiddenAlbum: Boolean = false,
 ) {
     val inAlbum: Boolean get() = albumId != null || collection != null
     val inPrivate: Boolean get() = collection == Collection.PRIVATE || screen == GalleryScreen.PRIVATE_TRASH
@@ -39,6 +41,8 @@ class NavigationViewModel(private val saved: SavedStateHandle) : ViewModel() {
         },
         collection = Collection.entries.firstOrNull { it.name == saved.get<String>("galleryCollection") },
         screenshotSource = saved["screenshotSource"],
+        gridTarget = saved["gridTarget"],
+        includeHiddenAlbum = saved["includeHiddenAlbum"] ?: false,
     ))
     val state = mutableState.asStateFlow()
 
@@ -50,6 +54,16 @@ class NavigationViewModel(private val saved: SavedStateHandle) : ViewModel() {
 
     fun open(screen: GalleryScreen) = update(state.value.copy(screen = screen, viewer = null))
     fun openAlbum(albumId: String) = update(NavigationState(tab = GalleryTab.ALBUMS, albumId = albumId))
+
+    fun revealInGrid(mediaId: String, albumId: String?, includeHidden: Boolean = false) {
+        update(NavigationState(tab = if (albumId == null) GalleryTab.PHOTOS else GalleryTab.ALBUMS,
+            albumId = albumId, gridTarget = mediaId, includeHiddenAlbum = albumId != null && includeHidden))
+    }
+
+    fun consumeGridTarget(mediaId: String) {
+        val current = state.value
+        if (current.gridTarget == mediaId) update(current.copy(gridTarget = null))
+    }
     fun openCollection(collection: Collection) = update(NavigationState(tab = GalleryTab.ALBUMS, collection = collection))
     fun clearPrivateSelection() {
         val current = state.value
@@ -65,7 +79,7 @@ class NavigationViewModel(private val saved: SavedStateHandle) : ViewModel() {
 
     fun openViewer(mediaId: String, chrome: ViewerChrome) {
         val current = state.value
-        if (current.screen == GalleryScreen.GALLERY && current.selected.isEmpty() && current.viewer == null)
+        if (current.screen in setOf(GalleryScreen.GALLERY, GalleryScreen.STATS) && current.selected.isEmpty() && current.viewer == null)
             update(current.copy(viewer = ViewerState(mediaId, chrome)))
     }
 
@@ -90,7 +104,8 @@ class NavigationViewModel(private val saved: SavedStateHandle) : ViewModel() {
                 current.copy(screen = GalleryScreen.SETTINGS)
             current.screen != GalleryScreen.GALLERY -> current.copy(screen = GalleryScreen.GALLERY)
             current.selected.isNotEmpty() -> current.copy(selected = emptySet())
-            current.inAlbum -> current.copy(tab = GalleryTab.ALBUMS, albumId = null, collection = null, screenshotSource = null)
+            current.inAlbum -> current.copy(tab = GalleryTab.ALBUMS, albumId = null, collection = null, screenshotSource = null,
+                gridTarget = null, includeHiddenAlbum = false)
             current.tab == GalleryTab.ALBUMS -> current.copy(tab = GalleryTab.PHOTOS)
             else -> return false
         }
@@ -104,6 +119,8 @@ class NavigationViewModel(private val saved: SavedStateHandle) : ViewModel() {
         saved["galleryAlbum"] = value.albumId
         saved["galleryCollection"] = value.collection?.name
         saved["screenshotSource"] = value.screenshotSource
+        saved["gridTarget"] = value.gridTarget
+        saved["includeHiddenAlbum"] = value.includeHiddenAlbum
         val private = value.inPrivate
         saved["gallerySelection"] = ArrayList(if (private) emptySet() else value.selected)
         saved["viewerMedia"] = value.viewer?.mediaId.takeUnless { private }

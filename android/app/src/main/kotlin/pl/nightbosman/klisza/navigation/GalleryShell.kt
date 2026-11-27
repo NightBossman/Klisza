@@ -44,7 +44,7 @@ fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettings: () ->
     indexProgress: @Composable () -> Unit = {}, selection: SelectionSummary? = null,
     onClearSelection: () -> Unit = {}, sort: MediaSort = MediaSort(), onSort: ((MediaSort) -> Unit)? = null,
     selectionActions: @Composable () -> Unit = {}, notice: SnackbarHostState? = null,
-    onAlbumsDisplay: (() -> Unit)? = null) {
+    onAlbumsDisplay: (() -> Unit)? = null, onStats: (() -> Unit)? = null) {
     val selecting = selection != null
     val currentSelecting by rememberUpdatedState(selecting)
     BackHandler(enabled = selecting, onBack = onClearSelection)
@@ -80,7 +80,7 @@ fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettings: () ->
                 layout(placeable.width, placeable.height + offset) { placeable.placeRelative(0, offset) }
             }.onSizeChanged { barHeight = it.height }
         if (selection == null) GalleryTopBar(tab, onTab, onSettings, onCiemnia, barModifier, sort,
-            onSort.takeIf { tab == GalleryTab.PHOTOS }, onAlbumsDisplay.takeIf { tab == GalleryTab.ALBUMS })
+            onSort.takeIf { tab == GalleryTab.PHOTOS }, onAlbumsDisplay.takeIf { tab == GalleryTab.ALBUMS }, onStats)
         else SelectionTopBar(selection, onClearSelection, barModifier)
         indexProgress()
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -113,19 +113,19 @@ internal fun SelectionTopBar(selection: SelectionSummary, onClear: () -> Unit, m
 @Composable
 private fun GalleryTopBar(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettings: () -> Unit,
     onCiemnia: () -> Unit, modifier: Modifier, sort: MediaSort, onSort: ((MediaSort) -> Unit)?,
-    onAlbumsDisplay: (() -> Unit)?) {
+    onAlbumsDisplay: (() -> Unit)?, onStats: (() -> Unit)?) {
     val largeText = LocalDensity.current.fontScale > 1.3f
     Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface) {
         if (largeText) Column(Modifier.padding(horizontal = KliszaSpacing.screen, vertical = 8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                GalleryActions(onSettings, onCiemnia, sort, onSort, onAlbumsDisplay)
+                GalleryActions(onSettings, onCiemnia, sort, onSort, onAlbumsDisplay, onStats)
             }
             GalleryTabs(tab, onTab, Modifier.fillMaxWidth())
         } else Row(Modifier.heightIn(min = 64.dp).padding(horizontal = KliszaSpacing.screen),
             verticalAlignment = Alignment.CenterVertically) {
             GalleryTabs(tab, onTab, Modifier.weight(1f))
             Spacer(Modifier.width(8.dp))
-            GalleryActions(onSettings, onCiemnia, sort, onSort, onAlbumsDisplay)
+            GalleryActions(onSettings, onCiemnia, sort, onSort, onAlbumsDisplay, onStats)
         }
     }
 }
@@ -168,7 +168,7 @@ private fun GalleryTabs(tab: GalleryTab, onTab: (GalleryTab) -> Unit, modifier: 
 
 @Composable
 private fun GalleryActions(onSettings: () -> Unit, onCiemnia: () -> Unit, sort: MediaSort, onSort: ((MediaSort) -> Unit)?,
-    onAlbumsDisplay: (() -> Unit)?) {
+    onAlbumsDisplay: (() -> Unit)?, onStats: (() -> Unit)?) {
     var menu by rememberSaveable { mutableStateOf(false) }
     var sortPicker by rememberSaveable { mutableStateOf(false) }
     if (sortPicker && onSort != null) MediaSortDialog(sort, { sortPicker = false }, { onSort(it); sortPicker = false })
@@ -184,6 +184,9 @@ private fun GalleryActions(onSettings: () -> Unit, onCiemnia: () -> Unit, sort: 
                 leadingIcon = { Icon(KliszaIcons.ArrowUpDown, null, Modifier.size(KliszaIconSizes.action)) })
             if (onAlbumsDisplay != null) DropdownMenuItem(text = { Text(stringResource(R.string.albums_display)) },
                 onClick = { menu = false; onAlbumsDisplay() }, modifier = Modifier.heightIn(min = KliszaSpacing.touchTarget))
+            if (onStats != null) DropdownMenuItem(text = { Text(stringResource(R.string.stats_title)) },
+                onClick = { menu = false; onStats() }, modifier = Modifier.heightIn(min = KliszaSpacing.touchTarget),
+                leadingIcon = { Icon(KliszaIcons.ChartColumn, null, Modifier.size(KliszaIconSizes.action)) })
             DropdownMenuItem(text = { Text(stringResource(R.string.settings_title)) },
                 onClick = { menu = false; onSettings() }, modifier = Modifier.heightIn(min = KliszaSpacing.touchTarget),
                 leadingIcon = { Icon(KliszaIcons.Settings, null, Modifier.size(KliszaIconSizes.action)) })

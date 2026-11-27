@@ -148,6 +148,7 @@ class OnboardingViewModel(
     fun setSparseBadges(enabled: Boolean) = writeSettings({ it.copy(sparseBadges = enabled) })
     fun setSmallImageFilter(enabled: Boolean) = writeSettings({ it.copy(smallImageFilter = enabled) })
     fun setShowHidden(enabled: Boolean) = writeSettings({ it.copy(showHidden = enabled) })
+    fun setIncludeHiddenInStats(enabled: Boolean) = writeSettings({ it.copy(includeHiddenInStats = enabled) })
     fun setSmallImageThreshold(pixels: Int) = writeSettings({ it.copy(smallImageThresholdPx = pixels) })
     fun setViewerChrome(chrome: ViewerChrome) = writeSettings({ it.copy(viewerChrome = chrome) })
     fun setVideoMuted(muted: Boolean) = writeSettings({ it.copy(videoMuted = muted) })

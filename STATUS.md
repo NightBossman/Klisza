@@ -21,8 +21,8 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ⏳ ·
 - G1: Liczby i rekordy Statystyk oraz akcja „Pokaż w siatce”.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- G1: projekcje Room i obliczenia liczb oraz rekordów są gotowe. Pozostały ekran, wspólny przełącznik i akcje rekordów.
-- Ukrycia systemowe mogą zostawić wpis bez aktualnego URI MediaStore. Przy podłączaniu ekranu sprawdzaj plik na zamontowanym wolumenie.
+- G1: gotowe są liczby i rekordy, ekran Statystyk, wspólny przełącznik i przejście do kafelka. Do domknięcia pozostała weryfikacja Androida i POCO.
+- POCO wymaga dwóch uzgodnionych monitów MIUI. Przed instalacją sprawdź oba APK i lint, potem uruchom zakres oraz regresję na tych samych pakietach.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista F (0.8.0): przywróć element na jego miejsce i sprawdź datę, skrócenie retencji i ostrzeżenia w debug, działanie albumów systemowych i klasy Aplikacji, przerwanie, opróżnianie Kosza i blokadę Prywatnych. Szczegóły i dostępność w docs/plans/LOOP-1.md, próba karty SD nadal do wykonania.

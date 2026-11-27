@@ -160,6 +160,7 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Do zachowania | `keeper` | Egzemplarz w grupie, który Sprzątacz proponuje zostawić. |
 | Ignoruj | `CleanerIgnore` | Element wykluczony z przyszłych sugestii. |
 | Statystyki | `Stats` | Ekran z liczbami, rekordami i podziałami galerii. |
+| Rekord | `StatsRecord` | Element o skrajnej wartości danej miary, pokazywany z miniaturą i dwiema akcjami. (G1) |
 
 ## Ciemnia i transfer
 

@@ -59,6 +59,7 @@ import pl.nightbosman.klisza.photos.PhotosTab
 import pl.nightbosman.klisza.photos.PhotosViewModel
 import pl.nightbosman.klisza.photos.TileBadgeDescription
 import pl.nightbosman.klisza.onboarding.*
+import pl.nightbosman.klisza.stats.StatsRepository
 
 class NavigationScreenTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
@@ -122,13 +123,62 @@ class NavigationScreenTest {
                     CompositionLocalProvider(LocalKliszaAnimationsEnabled provides animations,
                         LocalHapticFeedback provides feedback) {
                         KliszaApp(onboarding, {}, navigation = navigation, photosViewModel = photos,
-                            albumsViewModel = albumsModel, albumTransfers = transfers)
+                            albumsViewModel = albumsModel, albumTransfers = transfers,
+                            stats = remember { mediaIndex?.let { StatsRepository(it, transfers?.hiding) } })
                     }
                 }
             }
         }
         compose.waitUntil(10_000) { !onboarding.state.value.visible }
         compose.onNodeWithTag("tab_PHOTOS").assertIsSelected()
+    }
+
+    @Test fun statsRecordsOpenAndRevealAnOffscreenTileInItsAlbum() {
+        val album = AlbumEntity("stats-demo", "external_primary", "Pictures/Demo/", "Demo")
+        val items = (1..90).map { number ->
+            val name = "Demo_%03d.jpg".format(number)
+            MediaItemEntity("stats-$number", album.volumeName, number.toLong(), album.path + name, name,
+                MediaType.IMAGE, "image/jpeg", album.albumId, 1_000, width = 800, height = 600,
+                modifiedAtMs = 1_700_000_000_000, takenAt = 1_700_000_000_000 - number * 86_400_000L)
+        }
+        renderApp(items, animations = false, albums = listOf(album))
+        compose.onNodeWithContentDescription(text(R.string.gallery_menu)).performClick()
+        compose.onNodeWithText(text(R.string.stats_title)).performClick()
+        waitForTag("stats_scroll")
+        val open = "stats_IMAGE_OLDEST_open"
+        compose.onNodeWithTag("stats_scroll").performScrollToNode(hasTestTag(open))
+        compose.onNodeWithTag(open).performClick()
+        waitForTag("viewer_page_stats-90")
+        compose.onNodeWithTag("viewer_page_stats-90").assertIsDisplayed()
+        back()
+        val reveal = "stats_IMAGE_OLDEST_reveal"
+        compose.onNodeWithTag("stats_scroll").performScrollToNode(hasTestTag(reveal))
+        compose.onNodeWithTag(reveal).performClick()
+        compose.waitUntil(10_000) { navigation.state.value.albumId == album.albumId && navigation.state.value.gridTarget == null }
+        compose.onNodeWithTag("album_detail").assertIsDisplayed()
+        compose.onNodeWithTag("tile_stats-90").assertIsDisplayed()
+    }
+
+    @Test fun statsAndSettingsShareTheHiddenMediaPreference() {
+        val album = AlbumEntity("stats-hidden", "external_primary", "Pictures/Demo/", "Demo", hideScope = HideScope.APP)
+        val item = MediaItemEntity("record", album.volumeName, 1, album.path + "demo.jpg", "demo.jpg",
+            MediaType.IMAGE, "image/jpeg", album.albumId, 1_000, modifiedAtMs = 1_700_000_000_000)
+        renderApp(listOf(item), albums = listOf(album), animations = false)
+        compose.onNodeWithContentDescription(text(R.string.gallery_menu)).performClick()
+        compose.onNodeWithText(text(R.string.stats_title)).performClick()
+        waitForTag("stats_scroll")
+        val toggle = compose.onNodeWithText(text(R.string.stats_include_hidden))
+        toggle.assertIsOff().performClick()
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasText(text(R.string.stats_include_hidden)) and
+                SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText(text(R.string.stats_all_items) + " · 1").assertIsDisplayed()
+        back()
+        compose.onNodeWithContentDescription(text(R.string.gallery_menu)).performClick()
+        compose.onNodeWithText(text(R.string.settings_title)).performClick()
+        compose.onNodeWithText(text(R.string.settings_stats_include_hidden)).performScrollTo().assertIsOn()
     }
 
     @Test fun viewerAndSelectionMoveToTrashImmediatelyWithUndo() {

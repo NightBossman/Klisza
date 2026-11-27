@@ -25,11 +25,15 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.SemanticsModifierNode
@@ -142,7 +146,8 @@ internal class TileLabels(resources: Resources) {
 @Composable
 internal fun GridTile(item: GridMediaItem, images: TileImages, paused: Boolean, background: Color, labels: TileLabels,
     badges: TileBadges, sparse: Boolean = false, selectionMode: Boolean = false, selected: Boolean = false,
-    onSelect: ((String) -> Unit)? = null, onOpen: ((GridMediaItem, Bitmap?) -> Unit)? = null) {
+    onSelect: ((String) -> Unit)? = null, onOpen: ((GridMediaItem, Bitmap?) -> Unit)? = null,
+    highlighted: Boolean = false) {
     val slot = remember(item.mediaId, item.volumeName, item.mediaStoreId, item.path, item.generationModified,
         item.modifiedAtMs, item.sizeBytes, item.mediaType) { TileSlot(images, item) }
     val thumbnail = if (paused) null else slot.thumbnail
@@ -201,7 +206,14 @@ internal fun GridTile(item: GridMediaItem, images: TileImages, paused: Boolean, 
         }
         else -> Modifier
     }
-    Spacer(Modifier.fillMaxWidth().aspectRatio(1f).then(selectionLayer).then(interaction)
+    val highlight = if (highlighted) Modifier.drawWithContent {
+        drawContent()
+        val inset = 2.dp.toPx()
+        drawRect(Color.Black, style = Stroke(6.dp.toPx()))
+        drawRect(Color.White, Offset(inset, inset), Size(size.width - 2 * inset, size.height - 2 * inset),
+            style = Stroke(2.dp.toPx()))
+    } else Modifier
+    Spacer(Modifier.fillMaxWidth().aspectRatio(1f).then(selectionLayer).then(interaction).then(highlight)
         .then(TileElement(item, image, kind, background, labels, appearance, onSelect, open)))
 }
 

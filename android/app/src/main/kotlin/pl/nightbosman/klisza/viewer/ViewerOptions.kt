@@ -48,19 +48,22 @@ internal enum class ViewerAction(val label: Int, val failure: Int) {
 @Composable
 internal fun ViewerOptionsSheet(type: MediaType, onDismiss: () -> Unit, onDetails: () -> Unit,
     onWatermark: (() -> Unit)?, onAddToAlbum: (() -> Unit)? = null, onSetCover: (() -> Unit)? = null,
-    onRename: (() -> Unit)? = null, fromPrivate: Boolean = false, onAction: (ViewerAction) -> Unit) {
+    onRename: (() -> Unit)? = null, fromPrivate: Boolean = false, systemActions: Boolean = true,
+    onAction: (ViewerAction) -> Unit) {
     ViewerSheet(R.string.viewer_options, onDismiss) {
         if (onAddToAlbum != null) ViewerOption(if (fromPrivate) R.string.private_take_out else R.string.add_to_album,
             if (fromPrivate) KliszaIcons.FolderInput else KliszaIcons.FolderPlus, onAddToAlbum)
         if (onSetCover != null) ViewerOption(R.string.viewer_set_album_cover, KliszaIcons.Image, onSetCover)
         if (onRename != null) ViewerOption(R.string.rename_action, KliszaIcons.Pencil, onRename)
-        if (type == MediaType.IMAGE) ViewerOption(ViewerAction.WALLPAPER.label, KliszaIcons.Wallpaper) {
+        if (systemActions && type == MediaType.IMAGE) ViewerOption(ViewerAction.WALLPAPER.label, KliszaIcons.Wallpaper) {
             onAction(ViewerAction.WALLPAPER)
         }
         ViewerOption(R.string.viewer_details, KliszaIcons.Info, onDetails)
         if (type == MediaType.IMAGE && onWatermark != null) ViewerOption(R.string.watermark, KliszaIcons.Stamp, onWatermark)
-        ViewerOption(ViewerAction.SHARE.label, KliszaIcons.Share2) { onAction(ViewerAction.SHARE) }
-        ViewerOption(ViewerAction.OPEN_WITH.label, KliszaIcons.SquareArrowOutUpRight) { onAction(ViewerAction.OPEN_WITH) }
+        if (systemActions) {
+            ViewerOption(ViewerAction.SHARE.label, KliszaIcons.Share2) { onAction(ViewerAction.SHARE) }
+            ViewerOption(ViewerAction.OPEN_WITH.label, KliszaIcons.SquareArrowOutUpRight) { onAction(ViewerAction.OPEN_WITH) }
+        }
     }
 }
 

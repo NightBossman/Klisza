@@ -8,6 +8,26 @@ import pl.nightbosman.klisza.core.model.Collection
 import pl.nightbosman.klisza.navigation.*
 
 class NavigationStateTest {
+    @Test fun statsViewerReturnsToStatsAndGridTargetIsConsumedOnce() {
+        val saved = SavedStateHandle()
+        val model = NavigationViewModel(saved)
+        model.open(GalleryScreen.STATS)
+        model.openViewer("record", ViewerChrome.VISIBLE)
+        assertTrue(model.back())
+        assertEquals(GalleryScreen.STATS, model.state.value.screen)
+        model.revealInGrid("record", "album", includeHidden = true)
+        val restored = NavigationViewModel(saved)
+        assertEquals("album", restored.state.value.albumId)
+        assertEquals("record", restored.state.value.gridTarget)
+        assertTrue(restored.state.value.includeHiddenAlbum)
+        restored.consumeGridTarget("another")
+        assertEquals("record", restored.state.value.gridTarget)
+        restored.consumeGridTarget("record")
+        assertNull(restored.state.value.gridTarget)
+        assertTrue(restored.back())
+        assertFalse(restored.state.value.includeHiddenAlbum)
+    }
+
     @Test fun privateAlbumRestoresWithoutThePrivateViewerOrSelection() {
         val saved = SavedStateHandle()
         val model = NavigationViewModel(saved)

@@ -1,6 +1,7 @@
 package pl.nightbosman.klisza.photos
 
 import android.graphics.Bitmap
+import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.material3.MaterialTheme
@@ -45,7 +46,8 @@ internal fun PhotosTab(state: PhotosState = PhotosState(loading = false), active
     selected: Set<String> = emptySet(), onSelection: ((Set<String>) -> Unit)? = null,
     sortWriteFailed: Boolean = false, onGridPlaced: () -> Unit = {},
     onOpen: ((GridMediaItem, Bitmap?) -> Unit)? = null, viewerAnchor: GridViewerAnchor? = null,
-    emptyMessage: Int = R.string.photos_empty) {
+    emptyMessage: Int = R.string.photos_empty, gridTarget: String? = null,
+    onGridTargetReached: (String) -> Unit = {}, localUris: Map<String, Uri> = emptyMap()) {
     val calendar = rememberPhotosCalendar(active)
     when {
         !canReadMedia -> PhotosEmptyState(KliszaIcons.Lock, stringResource(
@@ -73,7 +75,8 @@ internal fun PhotosTab(state: PhotosState = PhotosState(loading = false), active
                 dateHeaders = dateHeaders && state.sort.field == SortField.DATE,
                 today = calendar.first, zone = calendar.second, sparseBadges = sparseBadges,
                 selected = selected, onSelection = onSelection, sort = state.sort, onGridPlaced = onGridPlaced,
-                onOpen = onOpen, viewerAnchor = viewerAnchor)
+                onOpen = onOpen, viewerAnchor = viewerAnchor, gridTarget = gridTarget,
+                onGridTargetReached = onGridTargetReached, localUris = localUris)
         }
     }
 }
@@ -86,7 +89,8 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
     today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault(), sparseBadges: Boolean = false,
     selected: Set<String> = emptySet(), onSelection: ((Set<String>) -> Unit)? = null, sort: MediaSort = MediaSort(),
     onGridPlaced: () -> Unit = {}, onOpen: ((GridMediaItem, Bitmap?) -> Unit)? = null,
-    viewerAnchor: GridViewerAnchor? = null) {
+    viewerAnchor: GridViewerAnchor? = null, gridTarget: String? = null,
+    onGridTargetReached: (String) -> Unit = {}, localUris: Map<String, Uri> = emptyMap()) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val labels = remember(resources) { TileLabels(resources) }
@@ -116,6 +120,22 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
         if (dateHeaders) PhotosTimeline.create(items, zoom.density, zone) else null
     }
     val positions = remember(ids) { ids.mapIndexed { index, id -> id to index }.toMap() }
+    var highlighted by remember { mutableStateOf<String?>(null) }
+    val reportTargetReached by rememberUpdatedState(onGridTargetReached)
+    LaunchedEffect(running, gridTarget, positions, timeline, zoom.leadingSlots) {
+        val index = gridTarget?.let(positions::get)
+        if (running && gridTarget != null && index != null) {
+            grid.scrollToItem(timeline?.gridIndex(index) ?: index + zoom.leadingSlots)
+            highlighted = gridTarget
+            reportTargetReached(gridTarget)
+        }
+    }
+    LaunchedEffect(highlighted) {
+        if (highlighted != null) {
+            kotlinx.coroutines.delay(1_200)
+            highlighted = null
+        }
+    }
     var headerHeights by remember(timeline, androidx.compose.ui.platform.LocalDensity.current) { mutableStateOf(emptyMap<Long, Int>()) }
     val headerStyle = if (zoom.density == GridDensity.COLS_4) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium
     val defaultHeaderHeight = with(androidx.compose.ui.platform.LocalDensity.current) { (headerStyle.lineHeight.toDp() + 24.dp).roundToPx() }
@@ -134,6 +154,7 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
         GridThumbnails(scope, images::publish) { load(it) }.also { images.thumbnails = it }
     }
     val currentItems by rememberUpdatedState(items)
+    val currentLocalUris by rememberUpdatedState(localUris)
     val currentPositions by rememberUpdatedState(positions)
     val currentTimeline by rememberUpdatedState(timeline)
     val currentMotion by rememberUpdatedState(motion)
@@ -146,8 +167,11 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
                 val grouped = currentTimeline
                 val ahead = grouped?.prefetch(indices.map { grouped.gridIndex(it) }, observedMotion.direction)
                     ?: gridPrefetch(indices, currentItems.size, zoom.density.columns, observedMotion.direction)
-                indices.map { currentItems[it].request(context, zoom.density) } to
-                    ahead.map { currentItems[it].request(context, zoom.density) }
+                fun request(index: Int): ThumbnailRequest {
+                    val item = currentItems[index]
+                    return item.request(context, zoom.density, currentLocalUris[item.mediaId])
+                }
+                indices.map(::request) to ahead.map(::request)
             }.distinctUntilChanged().collect { (foreground, ahead) -> thumbnails.update(foreground, ahead) }
         } finally { thumbnails.close() }
     }
@@ -195,7 +219,7 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
                 }
                 itemsIndexed(items, key = { _, item -> item.mediaId }, contentType = { index, _ -> index % reusePools }) { _, item ->
                     GridTile(item, images, motion.paused || fastScrolling, tileBackground, labels, badges, sparseBadges,
-                        selected.isNotEmpty(), item.mediaId in selected, onSelect, onOpen)
+                        selected.isNotEmpty(), item.mediaId in selected, onSelect, onOpen, highlighted == item.mediaId)
                 }
             } else {
                 items(timeline.entries.size, key = { index ->
@@ -214,7 +238,7 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
                         if (height != defaultHeaderHeight && headerHeights[key] != height) headerHeights = headerHeights + (key to height)
                         else if (height == defaultHeaderHeight && key in headerHeights) headerHeights = headerHeights - key
                     } else GridTile(item, images, motion.paused || fastScrolling, tileBackground, labels, badges, sparseBadges,
-                        selected.isNotEmpty(), item.mediaId in selected, onSelect, onOpen)
+                        selected.isNotEmpty(), item.mediaId in selected, onSelect, onOpen, highlighted == item.mediaId)
                 }
             }
         }
@@ -225,6 +249,6 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
     }
 }
 
-internal fun GridMediaItem.request(context: android.content.Context, density: GridDensity) =
-    ThumbnailRequest(galleryUri(context).toString(), mediaId,
+internal fun GridMediaItem.request(context: android.content.Context, density: GridDensity, uri: Uri? = null) =
+    ThumbnailRequest((uri ?: galleryUri(context)).toString(), mediaId,
         generationModified, modifiedAtMs, sizeBytes, density, mediaType)

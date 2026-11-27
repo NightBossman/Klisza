@@ -30,7 +30,8 @@ private const val GRID_VISIBILITY = AVAILABLE_MEDIA + " AND NOT " + APP_HIDDEN +
     " AND NOT EXISTS (SELECT 1 FROM albums a WHERE a.albumId = m.albumId AND " + FOLDER_HIDE_SCOPE + " IS NOT NULL)"
 private const val GRID_FROM = " FROM media_items m WHERE " + GRID_VISIBILITY
 private const val SYSTEM_HIDDEN = "EXISTS (SELECT 1 FROM albums a WHERE a.albumId = m.albumId AND " + FOLDER_HIDE_SCOPE + " = 'SYSTEM')"
-private const val STATS_COLUMNS = GRID_COLUMNS + ", m.albumId, m.rotationDegrees, m.isSuspiciousDate, " + SYSTEM_HIDDEN + " AS systemHidden"
+private const val STATS_COLUMNS = GRID_COLUMNS + ", m.albumId, m.rotationDegrees, m.isSuspiciousDate, " +
+    SYSTEM_HIDDEN + " AS systemHidden, NOT (" + GRID_VISIBILITY + ") AS hidden"
 private const val STATS_VISIBILITY = "(" + GRID_VISIBILITY + " OR (:includeHidden AND (" + AVAILABLE_MEDIA +
     " OR (m.isPrivate = 0 AND m.mediaId NOT IN (SELECT mediaId FROM trash) AND " + SYSTEM_HIDDEN + "))))"
 private const val GRID_ITEMS = "SELECT " + GRID_COLUMNS + GRID_FROM
@@ -125,14 +126,21 @@ abstract class MediaDao {
     @Transaction
     @Query("SELECT " + STATS_COLUMNS + " FROM media_items m WHERE " + STATS_VISIBILITY)
     abstract fun observeStatsMedia(includeHidden: Boolean): Flow<List<StatsMedia>>
+
+    @Transaction
+    @Query("SELECT " + STATS_COLUMNS + " FROM media_items m WHERE m.albumId = :albumId AND " + STATS_VISIBILITY)
+    abstract fun observeStatsAlbum(albumId: String, includeHidden: Boolean = true): Flow<List<StatsMedia>>
+
+    @Query("SELECT " + STATS_COLUMNS + " FROM media_items m WHERE m.mediaId = :mediaId AND " + STATS_VISIBILITY)
+    abstract fun observeStatsItem(mediaId: String, includeHidden: Boolean): Flow<StatsMedia?>
     @Transaction
     @Query("SELECT " + GRID_COLUMNS + " FROM media_items m WHERE m.albumId = :albumId AND " + AVAILABLE_MEDIA +
         " AND (" + GRID_VISIBILITY + " OR (:showHidden AND NOT EXISTS (" +
         "SELECT 1 FROM media_items m WHERE m.albumId = :albumId AND " + GRID_VISIBILITY + ")))" + GRID_ORDER)
     abstract fun observeAlbumGrid(albumId: String, showHidden: Boolean = false): Flow<List<GridMediaItem>>
-    @Query("SELECT a.* FROM albums a WHERE a.albumId = :albumId AND a.missingSinceMs IS NULL AND " +
+    @Query("SELECT a.* FROM albums a WHERE a.albumId = :albumId AND (:includeMissing OR a.missingSinceMs IS NULL) AND " +
         "(:showHidden OR " + FOLDER_HIDE_SCOPE + " IS NULL)")
-    abstract fun observeAlbum(albumId: String, showHidden: Boolean = false): Flow<AlbumEntity?>
+    abstract fun observeAlbum(albumId: String, showHidden: Boolean = false, includeMissing: Boolean = false): Flow<AlbumEntity?>
     @Query("UPDATE albums SET sortField = :field, sortDirection = :direction WHERE albumId = :albumId")
     abstract suspend fun setAlbumSort(albumId: String, field: SortField, direction: SortDirection): Int
     @Query("UPDATE albums SET coverMediaId = :mediaId WHERE missingSinceMs IS NULL AND " +
@@ -264,7 +272,7 @@ abstract class MediaDao {
 data class AlbumSummary(val albumId: String, val itemCount: Int, val coverMediaId: String?)
 
 data class StatsMedia(@Embedded val item: GridMediaItem, val albumId: String?,
-    val rotationDegrees: Int, val isSuspiciousDate: Boolean, val systemHidden: Boolean = false)
+    val rotationDegrees: Int, val isSuspiciousDate: Boolean, val systemHidden: Boolean = false, val hidden: Boolean = false)
 
 data class AlbumCard(val albumId: String, val albumName: String, val albumPath: String,
     val folderClass: pl.nightbosman.klisza.core.model.FolderClass, val archiveToCiemnia: Boolean,

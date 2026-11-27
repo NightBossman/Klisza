@@ -1916,3 +1916,9 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Rekordy dat pomijają elementy Bez daty i podejrzane daty. Rozmiar, wymiary i czas nagrania muszą mieć dodatnie wartości. Dla wymiarów porządek wyznaczają pole i szerokość według D-027, potem nowsza poprawna data według KL-STATY-2. Przy dalszym remisie rozstrzyga stałe ID. Liczby i suma obejmują także elementy z niepełnymi metadanymi.
 - **Dlaczego:** Brak metadanych nie tworzy fałszywego rekordu. Stały porządek zapobiega zmianie zwycięzcy po ponownym odczycie tego samego indeksu.
+
+### D-316 · Rekordy ukryte i przejście do albumu (etap G1)
+
+- **Decyzja:** Przełącznik Statystyk obejmuje ukrycia według folderu i właściciela. Jeśli system usunął wpis z MediaStore po skanie, Klisza uwzględnia zachowany wpis indeksu, gdy ma dostęp do wszystkich plików i znajduje plik o zapisanym rozmiarze na danym wolumenie. Ukryte otwierają się w podglądzie albumu do odczytu. Powrót z Przeglądarki otwartej wprost z rekordu zachowuje miejsce w Statystykach.
+- **Decyzja:** Żądanie „Pokaż w siatce” ustawia album i ID celu w nawigacji. Siatka zużywa żądanie po przewinięciu i przez 1,2 s oznacza kafelek nieruchomą, kontrastową ramką.
+- **Dlaczego:** Odczyt zachowuje reguły ukrywania i aktualną dostępność pliku. Przejście do rekordu zachowuje globalną widoczność albumów, a ramka jest widoczna także przy wyłączonych animacjach.

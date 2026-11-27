@@ -2,6 +2,7 @@ package pl.nightbosman.klisza.core.files
 
 import android.content.Context
 import android.media.MediaScannerConnection
+import android.net.Uri
 import android.os.Environment
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
@@ -27,6 +28,13 @@ class SystemFolderHiding internal constructor(private val context: Context, priv
 
     suspend fun canHide(albumId: String): Boolean = withContext(Dispatchers.IO) {
         storageResult { dao.album(albumId)?.let(::candidate) != null } ?: false
+    }
+
+    fun indexedMediaUri(volume: String, path: String, sizeBytes: Long): Uri? = storageResult {
+        if (!Environment.isExternalStorageManager()) return@storageResult null
+        val file = store.resolvePath(volume, path)
+        if (!Files.isRegularFile(file, NOFOLLOW_LINKS) || Files.size(file) != sizeBytes) return@storageResult null
+        Uri.fromFile(file.toFile())
     }
 
     suspend fun hide(albumId: String): Boolean = change {

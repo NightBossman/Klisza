@@ -33,7 +33,8 @@ internal fun AlbumScreen(album: AlbumEntity?, collection: Collection?, selection
     onBack: () -> Unit, onClearSelection: () -> Unit, sort: MediaSort, onSort: (MediaSort) -> Unit,
     onClaim: (Boolean) -> Unit, sources: List<ScreenshotSource>, source: String?, onSource: (String?) -> Unit,
     notice: SnackbarHostState?, onPickCover: (() -> Unit)?, onRename: (() -> Unit)?, selectionActions: @Composable () -> Unit,
-    onHide: (() -> Unit)? = null, onDeleteAlbum: (() -> Unit)? = null, grid: @Composable () -> Unit) {
+    onHide: (() -> Unit)? = null, onDeleteAlbum: (() -> Unit)? = null, showAlbumMenu: Boolean = true,
+    grid: @Composable () -> Unit) {
     val title = when {
         collection != null -> stringResource(collection.label)
         album != null -> albumTitle(album)
@@ -47,7 +48,8 @@ internal fun AlbumScreen(album: AlbumEntity?, collection: Collection?, selection
                 KliszaTextButton(onBack) { Text(stringResource(R.string.onboarding_back)) }
                 Text(title, Modifier.weight(1f).padding(horizontal = 8.dp).semantics { heading() },
                     maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-                if (album != null) AlbumMenu(album, title, sort, onSort, onClaim, onPickCover, onRename, onHide, onDeleteAlbum)
+                if (album != null && showAlbumMenu)
+                    AlbumMenu(album, title, sort, onSort, onClaim, onPickCover, onRename, onHide, onDeleteAlbum)
             }
             if (collection == Collection.SCREENSHOTS && (sources.isNotEmpty() || source != null))
                 SourceFilters(sources, source, onSource)

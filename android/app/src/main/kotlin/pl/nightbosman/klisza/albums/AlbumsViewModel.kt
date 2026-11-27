@@ -1,6 +1,7 @@
 package pl.nightbosman.klisza.albums
 
 import android.database.sqlite.SQLiteException
+import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -16,6 +17,7 @@ import pl.nightbosman.klisza.core.files.SystemFolderHiding
 import pl.nightbosman.klisza.core.model.*
 import pl.nightbosman.klisza.core.model.Collection
 import pl.nightbosman.klisza.photos.PhotosState
+import pl.nightbosman.klisza.stats.resolveStatsMedia
 import pl.nightbosman.klisza.throttleLatest
 
 data class AlbumsState(
@@ -25,7 +27,8 @@ data class AlbumsState(
     val failed: Boolean = false,
 )
 
-data class AlbumContent(val grid: PhotosState = PhotosState(), val album: AlbumEntity? = null)
+data class AlbumContent(val grid: PhotosState = PhotosState(), val album: AlbumEntity? = null,
+    val localUris: Map<String, Uri> = emptyMap())
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRepository,
@@ -106,6 +109,17 @@ class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRe
                 val sort = MediaSort(album?.sortField ?: fallback.field, album?.sortDirection ?: fallback.direction)
                 AlbumContent(PhotosState(sort.sorted(items.takeIf { album != null }.orEmpty()), loading = false, sort = sort), album)
             }
+        }
+    }
+
+    internal fun albumIncludingHidden(albumId: String, allFiles: Boolean): Flow<AlbumContent> = readContent {
+        val media = dao.observeStatsAlbum(albumId).map { rows ->
+            rows.mapNotNull { it.resolveStatsMedia(systemHiding.takeIf { allFiles }) }
+        }.flowOn(Dispatchers.IO)
+        combine(dao.observeAlbum(albumId, true, includeMissing = true).distinctUntilChanged(), media, defaultSort) { album, items, fallback ->
+            val sort = MediaSort(album?.sortField ?: fallback.field, album?.sortDirection ?: fallback.direction)
+            AlbumContent(PhotosState(sort.sorted(items.map { it.media.item }), loading = false, sort = sort), album,
+                items.mapNotNull { row -> row.localUri?.let { row.media.item.mediaId to it } }.toMap())
         }
     }
 
