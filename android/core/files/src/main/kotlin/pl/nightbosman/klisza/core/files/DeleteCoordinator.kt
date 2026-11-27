@@ -44,6 +44,7 @@ import pl.nightbosman.klisza.core.model.numberedFileName
 data class TrashMoveResult(val moved: Int, val failed: Int, val undo: TrashUndo? = null)
 class TrashUndo internal constructor(internal val paths: Map<String, String>)
 data class TrashUndoResult(val restored: Int, val failed: Int)
+data class TrashDeleteResult(val deleted: Int, val failed: Int)
 
 class DeleteCoordinator internal constructor(context: Context, database: MediaIndex, private val storageMutex: Mutex,
     private val store: AlbumMediaStore) {
@@ -92,6 +93,30 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
     suspend fun restore(ids: Set<String>, privateUnlocked: () -> Boolean = { false }): TrashUndoResult =
         restore(ids.associateWith { null }, privateUnlocked)
 
+    suspend fun deletePermanently(confirmed: List<TrashTile>, privateUnlocked: () -> Boolean = { false }): TrashDeleteResult =
+        storageMutex.withLock {
+            withContext(Dispatchers.IO) {
+                val targets = confirmed.distinctBy { it.mediaId }
+                if (!ready()) return@withContext TrashDeleteResult(0, targets.size)
+                val byFolder = targets.mapNotNull { tile ->
+                    val directory = indexedTrashDirectory(tile.trashedPath) ?: return@mapNotNull null
+                    val entry = metadata.trash(tile.mediaId)?.takeIf { it.trashedPath == tile.trashedPath }
+                        ?: return@mapNotNull null
+                    val item = dao.item(tile.mediaId) ?: return@mapNotNull null
+                    if (item.volumeName != tile.volumeName || item.isPrivate != tile.isPrivate) return@mapNotNull null
+                    (item.volumeName to directory) to entry
+                }.groupBy({ it.first }, { it.second })
+                val now = System.currentTimeMillis()
+                var deleted = 0
+                for ((folder, entries) in byFolder) {
+                    deleted += storageResult {
+                        purgeOnVolume(folder.first, folder.second, entries, now, automatic = false, privateUnlocked)
+                    } ?: 0
+                }
+                TrashDeleteResult(deleted, targets.size - deleted)
+            }
+        }
+
     suspend fun expire(trashedBy: Long, now: Long): Boolean = storageMutex.withLock {
         withContext(Dispatchers.IO) {
             if (!ready()) return@withContext false
@@ -100,37 +125,46 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
                 val due = trash.entries(volume).filter {
                     !it.isExpiryHeld && it.trashedAtMs <= trashedBy && TrashManifest.isTrashMediaPath(it.trashedPath, trashPath)
                 }
-                if (due.isNotEmpty() && storageResult { expireOnVolume(volume, due, now) } != true) complete = false
+                if (due.isNotEmpty() && storageResult {
+                        purgeOnVolume(volume, trashPath, due, now, automatic = true) } != due.size) complete = false
             }
             complete
         }
     }
 
-    private suspend fun expireOnVolume(volume: String, due: List<TrashEntity>, now: Long): Boolean {
-        val manifest = TrashManifest(store, volume, trashPath)
+    private suspend fun purgeOnVolume(volume: String, directory: String, targets: List<TrashEntity>, now: Long,
+        automatic: Boolean, privateUnlocked: () -> Boolean = { false }): Int {
+        if (volume !in store.volumes()) return 0
+        val manifest = TrashManifest(store, volume, directory)
         val entries = manifest.read()
-        val folder = store.resolvePath(volume, trashPath.trimEnd('/'))
-        if (!Files.isDirectory(folder, NOFOLLOW_LINKS)) return false
+        val folder = store.resolvePath(volume, directory.trimEnd('/'))
+        if (!Files.isDirectory(folder, NOFOLLOW_LINKS)) return 0
         val removed = mutableListOf<TrashEntity>()
         var manifestChanged = false
-        for (entry in due) {
-            currentCoroutineContext().ensureActive()
-            val gone = storageResult {
-                val path = store.resolvePath(volume, entry.trashedPath)
-                val item = dao.item(entry.mediaId) ?: return@storageResult false
-                if (metadata.trash(entry.mediaId) != entry) return@storageResult false
-                Files.notExists(path, NOFOLLOW_LINKS) ||
-                    (Files.isRegularFile(path, NOFOLLOW_LINKS) && Files.size(path) == item.sizeBytes &&
-                        store.deletes.removePrivateFile(path))
+        try {
+            for (entry in targets) {
+                currentCoroutineContext().ensureActive()
+                val gone = storageResult {
+                    val path = store.resolvePath(volume, entry.trashedPath)
+                    val item = dao.item(entry.mediaId) ?: return@storageResult false
+                    if (metadata.trash(entry.mediaId) != entry || (automatic && entry.isExpiryHeld)) return@storageResult false
+                    if (!automatic && item.isPrivate && !privateUnlocked()) return@storageResult false
+                    Files.notExists(path, NOFOLLOW_LINKS) ||
+                        (Files.isRegularFile(path, NOFOLLOW_LINKS) && Files.size(path) == item.sizeBytes &&
+                            store.deletes.removePrivateFile(path))
+                }
+                if (gone == true) {
+                    removed += entry
+                    if (entries.remove(entry.trashedPath) != null) manifestChanged = true
+                }
             }
-            if (gone == true) {
-                removed += entry
-                if (entries.remove(entry.trashedPath) != null) manifestChanged = true
+        } finally {
+            withContext(NonCancellable) {
+                if (manifestChanged) manifest.write(entries)
+                trash.recordPermanentDeletion(removed, now, automatic)
             }
         }
-        if (manifestChanged) manifest.write(entries)
-        trash.recordExpiry(removed, now)
-        return removed.size == due.size
+        return removed.size
     }
 
     private suspend fun restore(paths: Map<String, String?>, privateUnlocked: () -> Boolean): TrashUndoResult = storageMutex.withLock {

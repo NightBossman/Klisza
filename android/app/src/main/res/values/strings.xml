@@ -98,6 +98,24 @@
     <string name="trash_read_access">Zezwól Kliszy na dostęp do wszystkich plików, aby otworzyć Kosz.</string>
     <string name="trash_private_count">Prywatne · %1$s</string>
     <string name="trash_restore">Przywróć</string>
+    <string name="trash_delete">Usuń na zawsze</string>
+    <string name="trash_empty_action">Opróżnij kosz</string>
+    <string name="trash_delete_private_remain">Elementy Prywatne pozostaną w koszu. Możesz je usunąć po odblokowaniu.</string>
+    <string name="trash_deleted">Usunięto na zawsze</string>
+    <string name="trash_delete_partial">Usunięto część elementów.</string>
+    <string name="trash_delete_failed">Nie udało się usunąć elementów. Sprawdź dostęp do plików i spróbuj ponownie.</string>
+    <plurals name="trash_delete_summary">
+        <item quantity="one">Czy usunąć na zawsze %1$s element?</item>
+        <item quantity="few">Czy usunąć na zawsze %1$s elementy?</item>
+        <item quantity="many">Czy usunąć na zawsze %1$s elementów?</item>
+        <item quantity="other">Czy usunąć na zawsze %1$s elementu?</item>
+    </plurals>
+    <plurals name="trash_delete_unreceived">
+        <item quantity="one">%1$s element nigdy nie dotarł do Ciemni. Po usunięciu nie będzie go nigdzie.</item>
+        <item quantity="few">%1$s elementy nigdy nie dotarły do Ciemni. Po usunięciu nie będzie ich nigdzie.</item>
+        <item quantity="many">%1$s elementów nigdy nie dotarło do Ciemni. Po usunięciu nie będzie ich nigdzie.</item>
+        <item quantity="other">%1$s elementu nigdy nie dotarło do Ciemni. Po usunięciu nie będzie go nigdzie.</item>
+    </plurals>
     <string name="trash_restored">Przywrócono z kosza</string>
     <string name="trash_restore_partial">Przywrócono część elementów. Sprawdź dostęp do folderów i czy pliki już w nich są.</string>
     <string name="trash_restore_failed">Nie udało się przywrócić plików. Sprawdź dostęp do folderów i czy pliki już w nich są.</string>

@@ -228,6 +228,15 @@ class NavigationScreenTest {
         val firstBounds = first.fetchSemanticsNode().boundsInRoot
         val secondBounds = second.fetchSemanticsNode().boundsInRoot
         assertTrue(firstBounds.top < secondBounds.top || firstBounds.top == secondBounds.top && firstBounds.left < secondBounds.left)
+        compose.onNodeWithTag("trash_empty_action").performClick()
+        compose.onNodeWithTag("trash_delete_dialog").assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.trash_delete_private_remain)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.add_album_cancel)).performClick()
+        first.performClick()
+        compose.onNodeWithTag("trash_delete").performClick()
+        compose.onNodeWithTag("trash_delete_confirm").assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.add_album_cancel)).performClick()
+        back()
         compose.runOnUiThread { navigation.open(GalleryScreen.PRIVATE_TRASH) }
         compose.onNodeWithText(text(R.string.private_locked)).assertIsDisplayed()
         compose.onNodeWithText(secret.displayName).assertDoesNotExist()

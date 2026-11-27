@@ -25,6 +25,7 @@ import pl.nightbosman.klisza.core.files.AlbumTransfers
 import pl.nightbosman.klisza.core.files.AlbumUndoResult
 import pl.nightbosman.klisza.core.files.CreateAlbumResult
 import pl.nightbosman.klisza.core.files.RenameResult
+import pl.nightbosman.klisza.core.files.TrashDeleteResult
 import pl.nightbosman.klisza.core.files.TrashUndoResult
 import pl.nightbosman.klisza.core.model.FolderClass
 import pl.nightbosman.klisza.core.model.Collection
@@ -138,6 +139,46 @@ class AlbumTransfersTest {
             assertEquals(1, metadata.events().count { it.type == "TRASH_EXPIRED" })
         } finally {
             deletes.restore(setOf("expired", "held"))
+        }
+    }
+
+    @Test fun manualDeletionRequiresTheConfirmedTrashEntryAndPrivateUnlock() = runBlocking {
+        assumeTrue("All-files access is required", Environment.isExternalStorageManager())
+        val folder = source.copy(path = "Pictures/KliszaTest-${UUID.randomUUID()}/")
+        cleanups += folder
+        val uri = add(folder, "private.webp", "animated.webp")
+        val item = index(folder, uri, "permanent").copy(generationModified = column(uri, GENERATION_MODIFIED).toLong())
+        db.media().putItems(listOf(item))
+        assertEquals(1, transfers.privateAlbum.add(setOf(item.mediaId)).completed)
+        val deletes = transfers.deleteCoordinator
+        try {
+            assertEquals(1, deletes.moveToTrash(setOf(item.mediaId), null) { true }.moved)
+            val first = deletes.observeTrash().first().single()
+            assertEquals(TrashDeleteResult(0, 1), deletes.deletePermanently(listOf(first)))
+            assertEquals(TrashUndoResult(1, 0), deletes.restore(setOf(item.mediaId)) { true })
+            assertEquals(1, deletes.moveToTrash(setOf(item.mediaId), null) { true }.moved)
+            val current = deletes.observeTrash().first().single()
+            val metadata = db.metadata()
+            metadata.putTrash(requireNotNull(metadata.trash(item.mediaId)).copy(isExpiryHeld = true))
+            assertEquals(TrashDeleteResult(0, 1), deletes.deletePermanently(listOf(first)) { true })
+            val root = requireNotNull(context.getSystemService(StorageManager::class.java).primaryStorageVolume.directory)
+            val file = File(root, current.trashedPath)
+            val manifest = File(file.parentFile, "trash-manifest.json")
+            assertTrue(file.isFile)
+            assertEquals(TrashDeleteResult(1, 0), deletes.deletePermanently(listOf(current)) { true })
+            assertFalse(file.exists())
+            assertFalse(JSONObject(manifest.readText()).getJSONObject("entries").has(current.trashedPath))
+            assertTrue(deletes.observeTrash().first().isEmpty())
+            assertTrue(requireNotNull(db.media().item(item.mediaId)).isMissing)
+            assertEquals(1, metadata.events().count { it.type == "TRASH_DELETED" })
+        } finally {
+            deletes.restore(setOf(item.mediaId)) { true }
+            val remaining = requireNotNull(db.media().item(item.mediaId))
+            val root = requireNotNull(context.getSystemService(StorageManager::class.java).primaryStorageVolume.directory)
+            val privateFile = File(root, remaining.path)
+            privateFile.delete()
+            File(privateFile.parentFile, ".nomedia").delete()
+            privateFile.parentFile?.delete()
         }
     }
 

@@ -1901,3 +1901,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Jedno powiadomienie łączy elementy z okna ostrzegania. Przywróć wszystkie przywraca elementy z tego okna, z dodatkowym odblokowaniem dla Prywatnych. Akcje przechodzą przez nieeksportowany alias aktywności. Systemowa zgoda i kanał są dostępne w ustawieniach Kliszy, w sekcji Powiadomienia.
 - **Dlaczego:** Akcja działa także przy zimnym starcie, a elementy prywatne są reprezentowane publicznie wyłącznie w liczniku i sumie rozmiaru.
+
+### D-313 · Ręczne opróżnianie Kosza (etap F4)
+
+- **Decyzja:** Opróżnij kosz działa na aktualnym widoku. Prywatne można opróżnić po wejściu przez kafelek z blokadą. Każda ręczna operacja potwierdza liczbę wybranych elementów i podaje liczbę bez odbioru. Potwierdzenie obejmuje konkretne wpisy Kosza, także wstrzymane, jeśli użytkownik je wybrał.
+- **Dlaczego:** Blokada Prywatnych obowiązuje także przy usuwaniu. Plik przywrócony i ponownie przeniesiony do Kosza lub dodany w trakcie potwierdzania wymaga osobnej decyzji.

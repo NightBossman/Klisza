@@ -38,6 +38,7 @@ import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.designsystem.icons.*
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.files.DeleteCoordinator
+import pl.nightbosman.klisza.core.files.TrashDeleteResult
 import pl.nightbosman.klisza.core.files.TrashUndoResult
 import pl.nightbosman.klisza.core.media.ThumbnailLoader
 import pl.nightbosman.klisza.core.media.ThumbHashPreview
@@ -72,7 +73,8 @@ internal fun TrashRoute(coordinator: DeleteCoordinator?, privateAccess: PrivateA
         TrashScreen(entries, showPrivate, onBack, retentionDays, restoreRequested, consumeRestore,
             openPrivate = privateAccess?.let { { openPrivate(); it.unlock() } },
             load = { entry -> coordinator?.thumbnail(entry, unlocked)?.let { loader?.load(it) } },
-            restore = { ids -> coordinator?.restore(ids, unlocked) ?: TrashUndoResult(0, ids.size) }) {
+            restore = { ids -> coordinator?.restore(ids, unlocked) ?: TrashUndoResult(0, ids.size) },
+            deleteConfirmed = { tiles -> coordinator?.deletePermanently(tiles, unlocked) ?: TrashDeleteResult(0, tiles.size) }) {
             when {
                 !allFiles -> PhotosEmptyState(KliszaIcons.Trash2, stringResource(R.string.trash_read_access),
                     stringResource(R.string.onboarding_grant), grantFiles)
@@ -91,7 +93,7 @@ internal fun TrashRoute(coordinator: DeleteCoordinator?, privateAccess: PrivateA
 private fun TrashScreen(entries: List<TrashTile>?, showPrivate: Boolean, onBack: () -> Unit,
     retentionDays: Int?, restoreRequested: Boolean, consumeRestore: () -> Unit,
     openPrivate: (() -> Unit)?, load: suspend (TrashTile) -> Bitmap?, restore: suspend (Set<String>) -> TrashUndoResult,
-    unavailable: @Composable () -> Unit) {
+    deleteConfirmed: suspend (List<TrashTile>) -> TrashDeleteResult, unavailable: @Composable () -> Unit) {
     val retention = remember { TrashRetention() }
     val visible = remember(entries, showPrivate, retentionDays) {
         entries.orEmpty().filter { it.isPrivate == showPrivate }.map {
@@ -115,12 +117,16 @@ private fun TrashScreen(entries: List<TrashTile>?, showPrivate: Boolean, onBack:
     var selection by remember { mutableStateOf(emptySet<String>()) }
     val chosen = remember(selection, visible) { visible.filter { it.mediaId in selection } }
     var writing by remember { mutableStateOf(false) }
+    var confirmation by remember { mutableStateOf<List<TrashTile>?>(null) }
     val notice = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val haptics = rememberKliszaHaptics()
     val restored = stringResource(R.string.trash_restored)
     val partial = stringResource(R.string.trash_restore_partial)
     val failed = stringResource(R.string.trash_restore_failed)
+    val deleted = stringResource(R.string.trash_deleted)
+    val deletePartial = stringResource(R.string.trash_delete_partial)
+    val deleteFailed = stringResource(R.string.trash_delete_failed)
     suspend fun restoreItems(ids: Set<String>) {
         writing = true
         val result = try { restore(ids) } finally { writing = false }
@@ -153,6 +159,23 @@ private fun TrashScreen(entries: List<TrashTile>?, showPrivate: Boolean, onBack:
         }
     }
     BackHandler(onBack = back)
+    confirmation?.let { targets ->
+        ConfirmTrashDeletion(targets, privateCount > 0, onDismiss = { confirmation = null }) {
+            confirmation = null
+            writing = true
+            scope.launch {
+                val result = try { deleteConfirmed(targets) } finally { writing = false }
+                if (result.deleted > 0) selection = emptySet()
+                haptics.play(if (result.deleted == 0) KliszaHaptic.REJECT else KliszaHaptic.CONFIRM)
+                notice.currentSnackbarData?.dismiss()
+                notice.showSnackbar(when {
+                    result.deleted == 0 -> deleteFailed
+                    result.failed > 0 -> deletePartial
+                    else -> deleted
+                })
+            }
+        }
+    }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).testTag("trash_screen")) {
         if (chosen.isEmpty()) {
             Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -177,15 +200,47 @@ private fun TrashScreen(entries: List<TrashTile>?, showPrivate: Boolean, onBack:
             AlbumSnackbarHost(notice, Modifier.align(Alignment.BottomCenter))
         }
         if (chosen.isNotEmpty()) {
-            KliszaButton(onClick = {
-                scope.launch {
-                    restoreItems(chosen.mapTo(linkedSetOf()) { it.mediaId })
+            Column(Modifier.fillMaxWidth().padding(horizontal = KliszaSpacing.screen)) {
+                KliszaButton(onClick = {
+                    val ids = chosen.mapTo(linkedSetOf()) { it.mediaId }
+                    writing = true
+                    scope.launch { restoreItems(ids) }
+                }, modifier = Modifier.fillMaxWidth().testTag("trash_restore"), enabled = !writing) {
+                    Text(stringResource(R.string.trash_restore))
                 }
-            }, modifier = Modifier.fillMaxWidth().padding(KliszaSpacing.screen).testTag("trash_restore"), enabled = !writing) {
-                Text(stringResource(R.string.trash_restore))
+                KliszaTextButton({ confirmation = chosen }, Modifier.fillMaxWidth().testTag("trash_delete"), enabled = !writing) {
+                    Text(stringResource(R.string.trash_delete), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        } else if (visible.isNotEmpty()) {
+            KliszaTextButton({ confirmation = visible }, Modifier.fillMaxWidth().testTag("trash_empty_action"), enabled = !writing) {
+                Text(stringResource(R.string.trash_empty_action), color = MaterialTheme.colorScheme.error)
             }
         }
     }
+}
+
+@Composable
+private fun ConfirmTrashDeletion(targets: List<TrashTile>, privateRemain: Boolean, onDismiss: () -> Unit,
+    onConfirm: () -> Unit) {
+    val unreceived = targets.count { it.transferState != TransferState.RECEIVED }
+    AlertDialog(onDismiss, shape = KliszaShapes.dialog, modifier = Modifier.testTag("trash_delete_dialog"),
+        title = { Text(stringResource(R.string.trash_delete)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(PolishFormats.text(pluralStringResource(R.plurals.trash_delete_summary, targets.size,
+                    PolishFormats.number().format(targets.size))))
+                if (unreceived > 0) Text(PolishFormats.text(pluralStringResource(R.plurals.trash_delete_unreceived,
+                    unreceived, PolishFormats.number().format(unreceived))))
+                if (privateRemain) Text(stringResource(R.string.trash_delete_private_remain))
+            }
+        },
+        confirmButton = {
+            KliszaTextButton(onConfirm, Modifier.testTag("trash_delete_confirm")) {
+                Text(stringResource(R.string.trash_delete), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = { KliszaTextButton(onDismiss) { Text(stringResource(R.string.add_album_cancel)) } })
 }
 
 @Composable
