@@ -37,7 +37,7 @@ class MediaIndexTest {
         val visible = album().copy(hideScope = null, missingSinceMs = null)
         val hidden = visible.copy(albumId = "hidden", path = "Pictures/Hidden/", hideScope = HideScope.APP)
         val system = visible.copy(albumId = "system", path = "Pictures/System/", hideScope = HideScope.SYSTEM)
-        val child = visible.copy(albumId = "child", path = "Pictures/System/Child/", missingSinceMs = 1)
+        val child = visible.copy(albumId = "child", path = "Pictures/System/Child/", hideScope = HideScope.APP, missingSinceMs = 1)
         for (folder in listOf(visible, hidden, system, child)) dao.putAlbum(folder)
         db.metadata().putHideRule(HideRuleEntity("owner-rule", HideRuleType.BY_APP, sourceApp = "demo.hidden"))
         fun row(id: String, storeId: Long?, folder: AlbumEntity = visible) = item().copy(mediaId = id,

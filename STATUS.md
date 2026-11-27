@@ -21,8 +21,8 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ⏳ ·
 - G1: Liczby i rekordy Statystyk oraz akcja „Pokaż w siatce”.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- G1: gotowe są liczby i rekordy, ekran Statystyk, wspólny przełącznik i przejście do kafelka. Do domknięcia pozostała weryfikacja Androida i POCO.
-- POCO wymaga dwóch uzgodnionych monitów MIUI. Przed instalacją sprawdź oba APK i lint, potem uruchom zakres oraz regresję na tych samych pakietach.
+- G1: liczby, rekordy i nawigacja gotowe. Oba APK, lint i 7 sprawdzeń SQL zaliczone. POCO przyjął oba APK, zakres 50/51 z czterema próbami Statystyk. Starsza próba Kosza pominięta z powodu uprawnienia do plików.
+- Zostały pełna regresja Androida i POCO, build podpisany oraz sprzątanie i push. Dalsze próby uruchamiaj na zainstalowanych APK. Do regresji nadaj dostęp do wszystkich plików wyłącznie Kliszy debug.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista F (0.8.0): przywróć element na jego miejsce i sprawdź datę, skrócenie retencji i ostrzeżenia w debug, działanie albumów systemowych i klasy Aplikacji, przerwanie, opróżnianie Kosza i blokadę Prywatnych. Szczegóły i dostępność w docs/plans/LOOP-1.md, próba karty SD nadal do wykonania.

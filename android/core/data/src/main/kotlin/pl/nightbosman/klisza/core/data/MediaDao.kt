@@ -23,13 +23,16 @@ private const val GRID_COLUMNS = GRID_MEDIA_COLUMNS + ", " + IS_FAVORITE + " AS 
 private const val AVAILABLE_MEDIA = "m.isMissing = 0 AND m.isPrivate = 0 AND m.mediaStoreId IS NOT NULL AND m.mediaId NOT IN (SELECT mediaId FROM trash)"
 private const val APP_HIDDEN = "EXISTS (SELECT 1 FROM hide_rules h WHERE h.type = 'BY_APP' AND h.sourceApp = m.ownerPackageName)"
 private const val DIRECT_HIDE_SCOPE = "COALESCE(a.hideScope, (SELECT h.scope FROM hide_rules h WHERE h.albumId = a.albumId))"
-private const val FOLDER_HIDE_SCOPE = "COALESCE(" + DIRECT_HIDE_SCOPE + ", CASE WHEN EXISTS (" +
+private const val SYSTEM_HIDE_PARENT = "EXISTS (" +
     "SELECT 1 FROM albums parent WHERE parent.volumeName = a.volumeName AND parent.hideScope = 'SYSTEM' " +
-    "AND parent.path != '' AND substr(a.path, 1, length(parent.path)) = parent.path) THEN 'SYSTEM' END)"
+    "AND parent.path != '' AND substr(a.path, 1, length(parent.path)) = parent.path)"
+private const val FOLDER_HIDE_SCOPE = "COALESCE(" + DIRECT_HIDE_SCOPE +
+    ", CASE WHEN " + SYSTEM_HIDE_PARENT + " THEN 'SYSTEM' END)"
 private const val GRID_VISIBILITY = AVAILABLE_MEDIA + " AND NOT " + APP_HIDDEN +
     " AND NOT EXISTS (SELECT 1 FROM albums a WHERE a.albumId = m.albumId AND " + FOLDER_HIDE_SCOPE + " IS NOT NULL)"
 private const val GRID_FROM = " FROM media_items m WHERE " + GRID_VISIBILITY
-private const val SYSTEM_HIDDEN = "EXISTS (SELECT 1 FROM albums a WHERE a.albumId = m.albumId AND " + FOLDER_HIDE_SCOPE + " = 'SYSTEM')"
+private const val SYSTEM_HIDDEN = "EXISTS (SELECT 1 FROM albums a WHERE a.albumId = m.albumId AND (" +
+    DIRECT_HIDE_SCOPE + " = 'SYSTEM' OR " + SYSTEM_HIDE_PARENT + "))"
 private const val STATS_COLUMNS = GRID_COLUMNS + ", m.albumId, m.rotationDegrees, m.isSuspiciousDate, " +
     SYSTEM_HIDDEN + " AS systemHidden, NOT (" + GRID_VISIBILITY + ") AS hidden"
 private const val STATS_VISIBILITY = "(" + GRID_VISIBILITY + " OR (:includeHidden AND (" + AVAILABLE_MEDIA +

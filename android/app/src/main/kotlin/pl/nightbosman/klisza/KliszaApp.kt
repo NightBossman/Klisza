@@ -196,7 +196,8 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                     onGrantMedia = { onGrant(OnboardingStep.MEDIA) }, saving = state.saving,
                     writeFailed = state.problem == OnboardingProblem.WRITE_SETTINGS,
                     setIncludeHidden = viewModel::setIncludeHiddenInStats, navigation = navigation,
-                    viewer = viewer, photos = photosViewModel, loadThumbnail = { thumbnails?.load(it) })
+                    viewer = viewer, photos = photosViewModel, loadThumbnail = { thumbnails?.load(it) },
+                    setVideoMuted = viewModel::setVideoMuted.takeUnless { state.saving })
             }
             destination.collection == Collection.TRASH -> key(destination.screen) {
                 TrashRoute(albumTransfers?.deleteCoordinator, privateAccess, destination.screen == GalleryScreen.PRIVATE_TRASH,

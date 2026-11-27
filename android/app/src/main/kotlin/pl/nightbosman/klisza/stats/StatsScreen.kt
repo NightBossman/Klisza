@@ -46,7 +46,7 @@ private sealed interface StatsRead {
 internal fun StatsRoute(repository: StatsRepository, settings: AppSettings, allFiles: Boolean, canReadMedia: Boolean, onGrantMedia: () -> Unit,
     saving: Boolean, writeFailed: Boolean, setIncludeHidden: (Boolean) -> Unit,
     navigation: NavigationViewModel, viewer: ViewerState?, photos: PhotosViewModel?,
-    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?) {
+    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, setVideoMuted: ((Boolean) -> Unit)?) {
     var attempt by rememberSaveable { mutableIntStateOf(0) }
     val readFlow = remember(repository, settings.includeHiddenInStats, allFiles, settings.trashRetention, attempt) {
         repository.observe(settings.includeHiddenInStats, allFiles, settings.trashRetention)
@@ -120,7 +120,7 @@ internal fun StatsRoute(repository: StatsRepository, settings: AppSettings, allF
                 val mediaId = opened.media.item.mediaId
                 Viewer(listOf(opened.media.item), viewer, null, { null }, onBack, navigation::viewMedia,
                     navigation::toggleViewerChrome, observeMetadata = photos?.let { it::viewerMetadata },
-                    observeDetails = photos?.let { it::viewerDetails }, videoMuted = settings.videoMuted,
+                    observeDetails = photos?.let { it::viewerDetails }, videoMuted = settings.videoMuted, onVideoMuted = setVideoMuted,
                     loadVideoPosition = photos?.let { it::videoPosition }, saveVideoPosition = photos?.let { it::saveVideoPosition },
                     localUris = opened.localUri?.let { mapOf(mediaId to it) }.orEmpty())
             }
