@@ -1911,3 +1911,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Koordynator przed potwierdzeniem sprawdza bieżącą siatkę albumu i pliki w katalogu. Klisza zapisuje konkretny zestaw wpisów wraz z ich wersjami w prywatnym dzienniku operacji. Po przerwaniu przez system wznawia go przed synchronizacją danego wolumenu. Ręczne Przerwij kończy operację po bieżącym elemencie. Trwałe usunięcie pustego folderu klasy Nieznany jest dostępne tylko przy świadomym usunięciu albumu zgodnie z D-032.
 - **Dlaczego:** Nowe lub podmienione pliki i pliki spoza siatki pozostają na miejscu. Decyzja o folderze jest sprawdzana ponownie po przeniesieniu zawartości.
+
+### D-315 · Znane wartości i remisy w rekordach (etap G1)
+
+- **Decyzja:** Rekordy dat pomijają elementy Bez daty i podejrzane daty. Rozmiar, wymiary i czas nagrania muszą mieć dodatnie wartości. Dla wymiarów porządek wyznaczają pole i szerokość według D-027, potem nowsza poprawna data według KL-STATY-2. Przy dalszym remisie rozstrzyga stałe ID. Liczby i suma obejmują także elementy z niepełnymi metadanymi.
+- **Dlaczego:** Brak metadanych nie tworzy fałszywego rekordu. Stały porządek zapobiega zmianie zwycięzcy po ponownym odczycie tego samego indeksu.

@@ -31,6 +31,34 @@ class MediaIndexTest {
 
     private fun open(): MediaIndex = MediaIndex.open(context, databaseName).also { database = it }
 
+    @Test fun statsObserveVisibilityWithoutIncludingPrivateOrTrashedMedia() = runBlocking {
+        val db = open()
+        val dao = db.media()
+        val visible = album().copy(hideScope = null, missingSinceMs = null)
+        val hidden = visible.copy(albumId = "hidden", path = "Pictures/Hidden/", hideScope = HideScope.APP)
+        val system = visible.copy(albumId = "system", path = "Pictures/System/", hideScope = HideScope.SYSTEM)
+        val child = visible.copy(albumId = "child", path = "Pictures/System/Child/", missingSinceMs = 1)
+        for (folder in listOf(visible, hidden, system, child)) dao.putAlbum(folder)
+        db.metadata().putHideRule(HideRuleEntity("owner-rule", HideRuleType.BY_APP, sourceApp = "demo.hidden"))
+        fun row(id: String, storeId: Long?, folder: AlbumEntity = visible) = item().copy(mediaId = id,
+            mediaStoreId = storeId, albumId = folder.albumId, path = "${folder.path}$id.png", isPrivate = false)
+        val trash = row("trash", 1)
+        val privateTrash = row("private-trash", null).copy(isPrivate = true)
+        dao.putItems(listOf(trash, privateTrash, row("visible", 2), row("app-folder", 3, hidden),
+            row("app-owner", 4).copy(ownerPackageName = "demo.hidden"),
+            row("system-child", null, child).copy(isMissing = true),
+            row("missing", 5).copy(isMissing = true), row("private", null).copy(isPrivate = true)))
+        for (entry in listOf(trash, privateTrash)) db.metadata().putTrash(TrashEntity(entry.mediaId, entry.albumId,
+            entry.path, entry.displayName, "Trash/${entry.mediaId}.png", 100, 200))
+
+        assertEquals(setOf("visible"), dao.observeStatsMedia(false).first().map { it.item.mediaId }.toSet())
+        val all = dao.observeStatsMedia(true).first().associateBy { it.item.mediaId }
+        assertEquals(setOf("visible", "app-folder", "app-owner", "system-child"), all.keys)
+        assertTrue(all.getValue("system-child").systemHidden)
+        assertFalse(all.getValue("app-folder").systemHidden)
+        assertEquals(listOf("Trash/trash.png"), db.metadata().observeStatsTrash().first().map { it.trashedPath })
+    }
+
     @Test fun watermarkPresetsRestoreTheLastUsedAndUpdateTheSameName() = runBlocking {
         val initial = Watermark(text = "Klisza", x = .25f, y = .75f, color = WatermarkColor.LIGHT)
         val current = initial.copy(mode = WatermarkMode.TILED, transparency = 34)

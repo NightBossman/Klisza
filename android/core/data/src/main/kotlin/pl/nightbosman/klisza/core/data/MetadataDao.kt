@@ -135,6 +135,12 @@ abstract class MetadataDao {
         ORDER BY t.isExpiryHeld, t.expiresAtMs IS NULL, t.expiresAtMs, t.trashedAtMs, t.mediaId
     """)
     abstract fun observeTrash(): Flow<List<TrashTile>>
+
+    @Query("""
+        SELECT m.sizeBytes, t.trashedPath, t.trashedAtMs, t.isExpiryHeld
+        FROM trash t JOIN media_items m ON m.mediaId = t.mediaId WHERE m.isPrivate = 0
+    """)
+    abstract fun observeStatsTrash(): Flow<List<StatsTrashEntry>>
     @Query("SELECT * FROM batches WHERE batchId = :batchId") abstract suspend fun batch(batchId: String): BatchEntity?
     @Query("SELECT * FROM transfer_queue WHERE batchId = :batchId ORDER BY position")
     abstract suspend fun transfers(batchId: String): List<TransferQueueEntity>

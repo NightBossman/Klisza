@@ -29,6 +29,10 @@ private const val FOLDER_HIDE_SCOPE = "COALESCE(" + DIRECT_HIDE_SCOPE + ", CASE 
 private const val GRID_VISIBILITY = AVAILABLE_MEDIA + " AND NOT " + APP_HIDDEN +
     " AND NOT EXISTS (SELECT 1 FROM albums a WHERE a.albumId = m.albumId AND " + FOLDER_HIDE_SCOPE + " IS NOT NULL)"
 private const val GRID_FROM = " FROM media_items m WHERE " + GRID_VISIBILITY
+private const val SYSTEM_HIDDEN = "EXISTS (SELECT 1 FROM albums a WHERE a.albumId = m.albumId AND " + FOLDER_HIDE_SCOPE + " = 'SYSTEM')"
+private const val STATS_COLUMNS = GRID_COLUMNS + ", m.albumId, m.rotationDegrees, m.isSuspiciousDate, " + SYSTEM_HIDDEN + " AS systemHidden"
+private const val STATS_VISIBILITY = "(" + GRID_VISIBILITY + " OR (:includeHidden AND (" + AVAILABLE_MEDIA +
+    " OR (m.isPrivate = 0 AND m.mediaId NOT IN (SELECT mediaId FROM trash) AND " + SYSTEM_HIDDEN + "))))"
 private const val GRID_ITEMS = "SELECT " + GRID_COLUMNS + GRID_FROM
 private const val GRID_ORDER = " ORDER BY m.takenAt DESC, m.mediaId"
 private const val SCREENSHOTS = "m.albumId IN (SELECT albumId FROM albums WHERE path IN ('DCIM/Screenshots/', 'DCIM/ScreenRecorder/', 'Pictures/Screenshots/'))"
@@ -117,6 +121,10 @@ abstract class MediaDao {
     @Transaction
     @Query(GRID_ITEMS + " AND (:minImagePx = 0 OR m.mediaType != 'IMAGE' OR m.width <= 0 OR m.height <= 0 OR MAX(m.width, m.height) >= :minImagePx)" + GRID_ORDER)
     abstract fun observePhotos(minImagePx: Int = 0): Flow<List<GridMediaItem>>
+
+    @Transaction
+    @Query("SELECT " + STATS_COLUMNS + " FROM media_items m WHERE " + STATS_VISIBILITY)
+    abstract fun observeStatsMedia(includeHidden: Boolean): Flow<List<StatsMedia>>
     @Transaction
     @Query("SELECT " + GRID_COLUMNS + " FROM media_items m WHERE m.albumId = :albumId AND " + AVAILABLE_MEDIA +
         " AND (" + GRID_VISIBILITY + " OR (:showHidden AND NOT EXISTS (" +
@@ -254,6 +262,9 @@ abstract class MediaDao {
 }
 
 data class AlbumSummary(val albumId: String, val itemCount: Int, val coverMediaId: String?)
+
+data class StatsMedia(@Embedded val item: GridMediaItem, val albumId: String?,
+    val rotationDegrees: Int, val isSuspiciousDate: Boolean, val systemHidden: Boolean = false)
 
 data class AlbumCard(val albumId: String, val albumName: String, val albumPath: String,
     val folderClass: pl.nightbosman.klisza.core.model.FolderClass, val archiveToCiemnia: Boolean,

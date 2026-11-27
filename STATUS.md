@@ -21,7 +21,8 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ⏳ ·
 - G1: Liczby i rekordy Statystyk oraz akcja „Pokaż w siatce”.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- G1: projekcje Room i obliczenia liczb oraz rekordów są gotowe. Pozostały ekran, wspólny przełącznik i akcje rekordów.
+- Ukrycia systemowe mogą zostawić wpis bez aktualnego URI MediaStore. Przy podłączaniu ekranu sprawdzaj plik na zamontowanym wolumenie.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista F (0.8.0): przywróć element na jego miejsce i sprawdź datę, skrócenie retencji i ostrzeżenia w debug, działanie albumów systemowych i klasy Aplikacji, przerwanie, opróżnianie Kosza i blokadę Prywatnych. Szczegóły i dostępność w docs/plans/LOOP-1.md, próba karty SD nadal do wykonania.
