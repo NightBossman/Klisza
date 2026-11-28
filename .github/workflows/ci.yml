@@ -33,47 +33,69 @@ env:
   CARGO_PROFILE_DEV_DEBUG: '0'
 
 jobs:
-  android:
-    name: android-${{ matrix.part }}
+  android-release-inputs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - part: release
-            tasks: ':app:assembleRelease'
-          - part: test
-            tasks: test verifyModuleBoundaries assembleDebug
-          - part: lint
-            tasks: lintDebug verifyReleaseResources
+    env:
+      ANDROID_GRADLE_PART: release
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &android-checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+      - &android-java
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
         with:
           distribution: temurin
           java-version: '21'
-      # One cache per part: each resolves different tools. The prefix restore survives build file edits.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
+      - name: Restore Android dependencies
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: &android-dependency-cache
           path: |
             ~/.gradle/caches/
             ~/.gradle/wrapper/
-          key: gradle-${{ matrix.part }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/libs.versions.toml', 'android/gradle/wrapper/gradle-wrapper.properties') }}
-          restore-keys: gradle-${{ matrix.part }}-
-      - name: Install Android SDK packages
+          key: gradle-${{ env.ANDROID_GRADLE_PART }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/libs.versions.toml', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ env.ANDROID_GRADLE_PART }}-
+      - &android-sdk
+        name: Install Android SDK packages
         shell: bash
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" > "$RUNNER_TEMP/sdk.log" 2>&1 || { tail -n 40 "$RUNNER_TEMP/sdk.log"; exit 1; }
-      - name: Test and check Android
-        if: matrix.part != 'release'
+      - name: Cache prepared Android release inputs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: gradle-task-outputs-release-prepared-${{ runner.os }}-${{ github.sha }}
+          restore-keys: gradle-task-outputs-release-${{ runner.os }}-
+      - name: Compile Android release classes and run lintVital
         working-directory: android
         shell: bash
-        run: ./gradlew -q --console=plain --no-daemon --parallel ${{ matrix.tasks }}
+        run: |
+          ./gradlew -q --console=plain --no-daemon --parallel --build-cache -Pkotlin.compiler.execution.strategy=in-process \
+            :app:compileReleaseKotlin :app:compileReleaseJavaWithJavac :app:lintVitalRelease
+
+  android-release:
+    needs: android-release-inputs
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ANDROID_GRADLE_PART: release
+    steps:
+      - *android-checkout
+      - *android-java
+      - &android-dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: *android-dependency-cache
+      - *android-sdk
+      - name: Cache Android release task outputs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: gradle-task-outputs-release-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            gradle-task-outputs-release-prepared-${{ runner.os }}-${{ github.sha }}
+            gradle-task-outputs-release-${{ runner.os }}-
       - name: Build and sign Android release
-        if: matrix.part == 'release'
         working-directory: android
         shell: bash
         env:
@@ -92,16 +114,40 @@ jobs:
           umask 077
           printf '%s' "$KLISZA_KEYSTORE_BASE64" | base64 --decode > "$KLISZA_KEYSTORE_FILE"
           unset KLISZA_KEYSTORE_BASE64
-          ./gradlew -q --console=plain --no-daemon --parallel -Pkotlin.compiler.execution.strategy=in-process ${{ matrix.tasks }}
+          ./gradlew -q --console=plain --no-daemon --parallel --build-cache -Pkotlin.compiler.execution.strategy=in-process \
+            :app:assembleRelease -x :app:lintVitalRelease
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose app/build/outputs/apk/release/app-release.apk
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/klisza.apk"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: matrix.part == 'release'
         with:
           name: klisza
           path: ${{ runner.temp }}/klisza.apk
           if-no-files-found: error
           retention-days: 7
+
+  android:
+    name: android-${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: test
+            tasks: test verifyModuleBoundaries assembleDebug
+          - part: lint
+            tasks: lintDebug verifyReleaseResources
+    env:
+      ANDROID_GRADLE_PART: ${{ matrix.part }}
+    steps:
+      - *android-checkout
+      - *android-java
+      - *android-dependencies
+      - *android-sdk
+      - name: Test and check Android
+        working-directory: android
+        shell: bash
+        run: ./gradlew -q --console=plain --no-daemon --parallel ${{ matrix.tasks }}
 
   rust-linux:
     runs-on: ubuntu-latest

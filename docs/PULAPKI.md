@@ -36,6 +36,10 @@ Zalicz `:app:lintDebug` na aktualnym kodzie przed umówieniem monitów MIUI. Prz
 
 Gradle zgłasza brak zadania dla `:app:verifyReleaseResources`. Uruchom `verifyReleaseResources` bez prefiksu modułu, tak jak w CI, żeby sprawdzić zasoby release w modułach bibliotecznych.
 
+### Zapis pamięci zależności może trafić na zmieniający się katalog Gradle
+
+W próbie podziału wydania po zakończeniu Gradle `tar` zgłosił `transforms: file changed as we read it` przy zapisie całego `~/.gradle/caches`. Sprawdź w logu osobne klucze `gradle-release-` i `gradle-task-outputs-release-prepared-`. Zapis klas dla zadania podpisu i ich odtworzenie przeszły. Zadanie przygotowania tylko odtwarza wspólną pamięć zależności, a zapisuje ją zadanie podpisu (D-327).
+
 ## Android
 
 ### Świeża instalacja debug może pominąć próby operacji na plikach
