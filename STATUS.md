@@ -21,7 +21,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ ·
 - H1 · część 2/3: Hash percepcyjny, grupy Podobnych i wybór egzemplarza do zachowania.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- H1 · część 2/3: kolejka zapisuje hash percepcyjny i obecność EXIF w indeksie (D-322). Pozostały grupy Podobnych według D-068 i próby na POCO. Przed próbami operacji na plikach sprawdzić uprawnienie pakietu debug według docs/PULAPKI.md.
+- H1 · część 2/3: grupy Podobnych i egzemplarz do zachowania według D-068 (D-322–323). Zaliczone oba buildy debug, dwa testy grupowania, lint i granice modułów. Pozostały podpisany build, pełne testy JVM i POCO. Przed próbami operacji na plikach sprawdzić uprawnienie debug według docs/PULAPKI.md.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista G (0.9.0): sprawdź rekordy, przejścia „Otwórz” i „Pokaż w siatce”, wspólny przełącznik ukryć oraz izolację Prywatnych. Sprawdź podziały, aktualizację postępu i skok z miesiąca do Wstęgi. Wykresy i akcje odbierz w obu motywach, z tekstem 200%, czytnikiem ekranu i skalą animacji 0. Pełna lista w docs/plans/LOOP-1.md.

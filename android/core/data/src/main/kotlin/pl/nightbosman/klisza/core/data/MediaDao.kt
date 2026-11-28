@@ -31,7 +31,8 @@ private const val FOLDER_HIDE_SCOPE = "COALESCE(" + DIRECT_HIDE_SCOPE +
 private const val GRID_VISIBILITY = AVAILABLE_MEDIA + " AND NOT " + APP_HIDDEN +
     " AND NOT EXISTS (SELECT 1 FROM albums a WHERE a.albumId = m.albumId AND " + FOLDER_HIDE_SCOPE + " IS NOT NULL)"
 private const val GRID_FROM = " FROM media_items m WHERE " + GRID_VISIBILITY
-private const val DUPLICATE_SCOPE = GRID_VISIBILITY + " AND (:albumId IS NULL OR m.albumId = :albumId)" +
+private const val CLEANER_SCOPE = GRID_VISIBILITY + " AND (:albumId IS NULL OR m.albumId = :albumId)"
+private const val DUPLICATE_SCOPE = CLEANER_SCOPE +
     " AND NOT EXISTS (SELECT 1 FROM cleaner_ignores i WHERE i.mediaId = m.mediaId AND i.category = 'EXACT_DUPLICATES')"
 private const val SYSTEM_HIDDEN = "EXISTS (SELECT 1 FROM albums a WHERE a.albumId = m.albumId AND (" +
     DIRECT_HIDE_SCOPE + " = 'SYSTEM' OR " + SYSTEM_HIDE_PARENT + "))"
@@ -129,6 +130,16 @@ abstract class MediaDao {
             (m.addedAtMs IS NULL), m.addedAtMs, m.mediaId
     """)
     abstract fun observeExactDuplicates(albumId: String? = null): Flow<List<ExactDuplicate>>
+
+    @Query("SELECT " + GRID_COLUMNS + """, m.perceptualHash
+        FROM media_items m WHERE m.mediaType = 'IMAGE' AND m.perceptualHash IS NOT NULL AND
+    """ + CLEANER_SCOPE + """
+        AND NOT EXISTS (SELECT 1 FROM cleaner_ignores i WHERE i.mediaId = m.mediaId AND i.category = 'SIMILAR')
+        ORDER BY m.width * m.height DESC, m.hasExif DESC, (m.path LIKE 'DCIM/Camera/%') DESC,
+            COALESCE(m.takenAt, m.addedAtMs, m.modifiedAtMs), m.mediaId
+    """)
+    abstract fun observeSimilarCandidates(albumId: String? = null): Flow<List<SimilarCandidate>>
+
     @Query("SELECT * FROM index_sync WHERE volumeName = :volumeName")
     abstract suspend fun sync(volumeName: String): IndexSyncEntity?
     @Query("SELECT * FROM albums ORDER BY albumId")
@@ -311,6 +322,7 @@ abstract class MediaDao {
 data class ContentHashCandidate(val mediaId: String, val sizeBytes: Long)
 
 data class ExactDuplicate(@Embedded val item: GridMediaItem, val contentHash: String)
+data class SimilarCandidate(@Embedded val item: GridMediaItem, val perceptualHash: Long)
 
 data class AlbumSummary(val albumId: String, val itemCount: Int, val coverMediaId: String?)
 

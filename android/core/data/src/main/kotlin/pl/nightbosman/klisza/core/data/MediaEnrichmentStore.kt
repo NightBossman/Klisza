@@ -51,7 +51,8 @@ class MediaEnrichmentStore(private val database: MediaIndex,
 
     suspend fun applyCleanerImageMetadata(snapshot: MediaItemEntity, perceptualHash: Long?, hasExif: Boolean,
         cameraModel: String?): Boolean = update(snapshot) {
-        it.copy(perceptualHash = perceptualHash, hasExif = hasExif, cameraModel = cameraModel, enrichmentVersion = VERSION)
+        it.copy(perceptualHash = perceptualHash, hasExif = hasExif, enrichmentVersion = VERSION,
+            cameraModel = if (it.enrichmentVersion < STATS_VERSION) cameraModel else it.cameraModel)
     }
 
     suspend fun applyContentHash(snapshot: MediaItemEntity, contentHash: String): Boolean =
