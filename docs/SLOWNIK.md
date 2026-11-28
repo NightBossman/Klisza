@@ -65,6 +65,8 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Hash percepcyjny | `perceptualHash` | Odcisk wyglądu obrazu, używany do wykrywania podobnych zdjęć. |
 | Syntetyczne źródło danych | `SyntheticMediaSource` | Prywatne pliki i katalog 10 000 elementów dla testów oraz wariantu benchmark. (B1) |
 | Katalog syntetyczny | `SyntheticMediaCatalog`, `SyntheticMediaRecord` | Leniwa lista stabilnych rekordów testowych, niezależna od Room i MediaStore. (B1) |
+| Średnia jasność | `meanBrightness` | Średnia luminancja próbki zdjęcia w skali 0–1, używana w kategorii Bardzo ciemne. (H1) |
+| Wariancja laplasjanu | `laplacianVariance` | Miara ostrości próbki zdjęcia, używana w kategorii Rozmazane. (H1) |
 
 ## Nawigacja i ekrany
 

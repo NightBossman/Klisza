@@ -128,3 +128,4 @@ dependencies {
 
 android.sourceSets.getByName("androidTest").assets.srcDir("../core/data/schemas")
 android.sourceSets.getByName("androidTest").assets.srcDir(rootProject.file("../tools/demo-media/fixtures/cache-suggestions"))
+android.sourceSets.getByName("androidTest").assets.srcDir(rootProject.file("../tools/demo-media/fixtures/cleaner"))

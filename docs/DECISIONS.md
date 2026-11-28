@@ -1971,3 +1971,9 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 - **Decyzja:** Jasność i ostrość pochodzą z istniejącej próbki ThumbHash po orientacji EXIF, o dłuższym boku do 100 px. Używają tych samych współczynników luminancji i szarego tła dla przezroczystości co hash percepcyjny. Jasność to średnia w skali 0–1. Ostrość to wariancja odpowiedzi czterosąsiedniego laplasjanu z pominięciem krawędzi, przy luminancji w skali 0–255. Gdy próbka ma bok poniżej 3 px, ostrość pozostaje nieznana.
 - **Decyzja:** Migracja Room 8 → 9 dodaje dwa pola z dopuszczalnym brakiem wyniku. Wzbogacanie w wersji 5 uzupełnia pomiary zdjęć, zachowuje obliczony hash percepcyjny i pomija gotowe filmy. Zmiana pliku unieważnia oba pomiary.
 - **Dlaczego:** Wspólna próbka ogranicza koszt dekodowania. Rozróżnienie zera od braku pomiaru pozwala zachować poprawny wynik dla jednolitego obrazu i nie tworzyć sugestii dla niedostępnej zawartości.
+
+### D-326 · Progi sugestii jakości (etap H1 · część 3/3)
+
+- **Decyzja:** Bardzo ciemne mają jasność poniżej 0,08, a Rozmazane wariancję laplasjanu poniżej 16 na próbce z D-325. Malutkie obrazki mają oba wymiary znane i krótsze od ustawionego progu, domyślnie 200 px, zgodnie z D-299. Każdy próg jest ścisły.
+- **Decyzja:** Kategoria stosuje zakres i widoczność Sprzątacza oraz własne wpisy „Ignoruj”. To samo zdjęcie może pasować do kilku kategorii. Kolejność malejąca według rozmiaru pliku pokazuje najpierw elementy zajmujące najwięcej miejsca. Remis rozstrzyga stałe ID.
+- **Sprawdzenie:** Po dekodowaniu na POCO ciemny obraz miał 0,98% jasności, a oryginał 49,21%. Wariancja rozmazanej kopii wyniosła 1,72, ostrego oryginału 70,27, a obrazka 48 × 32 px 574,81. Brak wymiarów lub pomiaru nie tworzy sugestii w zależnej od niego kategorii.

@@ -8,6 +8,7 @@ import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
+import pl.nightbosman.klisza.core.model.CleanerCategory
 import pl.nightbosman.klisza.core.model.Collection
 import pl.nightbosman.klisza.core.model.FolderClass
 import pl.nightbosman.klisza.core.model.GridMediaItem
@@ -139,6 +140,21 @@ abstract class MediaDao {
             COALESCE(m.takenAt, m.addedAtMs, m.modifiedAtMs), m.mediaId
     """)
     abstract fun observeSimilarCandidates(albumId: String? = null): Flow<List<SimilarCandidate>>
+
+    @Query("SELECT " + GRID_COLUMNS + """
+        FROM media_items m WHERE m.mediaType = 'IMAGE' AND
+    """ + CLEANER_SCOPE + """
+        AND NOT EXISTS (SELECT 1 FROM cleaner_ignores i WHERE i.mediaId = m.mediaId AND i.category = :category)
+        AND CASE :category
+            WHEN 'DARK' THEN m.meanBrightness < :threshold
+            WHEN 'BLURRY' THEN m.laplacianVariance < :threshold
+            WHEN 'TINY' THEN m.width > 0 AND m.height > 0 AND MAX(m.width, m.height) < :threshold
+            ELSE 0
+        END
+        ORDER BY m.sizeBytes DESC, m.mediaId
+    """)
+    abstract fun observeImageQualityCandidates(category: CleanerCategory, threshold: Double,
+        albumId: String?): Flow<List<GridMediaItem>>
 
     @Query("SELECT * FROM index_sync WHERE volumeName = :volumeName")
     abstract suspend fun sync(volumeName: String): IndexSyncEntity?

@@ -143,6 +143,17 @@ fn generated_corpus_decodes_and_covers_the_specification() {
         .unwrap()
         .into_luma8();
     assert!(dark.pixels().map(|pixel| pixel[0] as u64).sum::<u64>() / (dark.len() as u64) < 10);
+    for name in ["dark.jpg", "blurry.jpg", "tiny.png"] {
+        let path = format!("Pictures/Cleaner/{name}");
+        let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("fixtures/cleaner")
+            .join(&path);
+        assert_eq!(
+            fs::read(root.0.join(&path)).unwrap(),
+            fs::read(fixture).unwrap(),
+            "{path}"
+        );
+    }
     let gif = fs::read(root.0.join("Pictures/Formats/animated.gif")).unwrap();
     let frames = image::codecs::gif::GifDecoder::new(Cursor::new(gif))
         .unwrap()
