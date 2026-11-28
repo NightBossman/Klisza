@@ -16,36 +16,49 @@ class MediaEnrichmentStore(private val database: MediaIndex,
     suspend fun apply(snapshot: MediaItemEntity, format: DetectedFormat?,
         dimensions: MediaDimensions?, thumbHash: ByteArray?, exifTakenAtMs: Long? = null,
         complete: Boolean = false, isAnimated: Boolean = false, isMotionPhoto: Boolean = false,
-        isHdr: Boolean = false): Boolean = database.withTransaction {
+        isHdr: Boolean = false, cameraModel: String? = null, videoFrameRate: Int? = null): Boolean =
+        update(snapshot) { current ->
+            val size = MediaDimensions(current.width, current.height).fillMissing(dimensions)
+            val policy = datePolicy()
+            val name = FileNameParser.parse(current.displayName)
+            val exif = if (complete) exifTakenAtMs else current.exifTakenAtMs
+            val date = policy.resolve(exif, current.mediaStoreTakenAtMs, name, current.modifiedAtMs)
+            current.copy(
+                width = size.width, height = size.height,
+                rotationDegrees = dimensions?.rotationDegrees ?: current.rotationDegrees,
+                detectedFormat = format?.name ?: current.detectedFormat,
+                sourceApp = SourceAppPolicy.sourceApp(current.displayName, current.ownerPackageName),
+                thumbHash = thumbHash ?: current.thumbHash,
+                exifTakenAtMs = exif,
+                fileNameTakenAtMs = if (complete) policy.fileNameTakenAtMs(name) else current.fileNameTakenAtMs,
+                takenAt = if (complete) date.takenAt else current.takenAt,
+                takenAtHasTime = if (complete) date.hasTime else current.takenAtHasTime,
+                isSuspiciousDate = if (complete) date.isSuspiciousDate else current.isSuspiciousDate,
+                enrichmentVersion = if (complete) VERSION else current.enrichmentVersion,
+                isAnimated = if (complete) isAnimated else current.isAnimated,
+                isMotionPhoto = if (complete) isMotionPhoto else current.isMotionPhoto,
+                isHdr = if (complete) isHdr else current.isHdr,
+                cameraModel = if (complete) cameraModel else current.cameraModel,
+                videoFrameRate = if (complete) videoFrameRate else current.videoFrameRate,
+            )
+        }
+
+    suspend fun applyStatsMetadata(snapshot: MediaItemEntity, cameraModel: String?, videoFrameRate: Int?): Boolean =
+        update(snapshot) { it.copy(cameraModel = cameraModel, videoFrameRate = videoFrameRate, enrichmentVersion = VERSION) }
+
+    private suspend fun update(snapshot: MediaItemEntity, change: (MediaItemEntity) -> MediaItemEntity): Boolean = database.withTransaction {
         currentCoroutineContext().ensureActive()
         val current = database.media().item(snapshot.mediaId) ?: return@withTransaction false
         if (!sameFile(current, snapshot) || current.isMissing || current.isPrivate ||
             database.metadata().trash(current.mediaId) != null) return@withTransaction false
-        val size = MediaDimensions(current.width, current.height).fillMissing(dimensions)
-        val policy = datePolicy()
-        val name = FileNameParser.parse(current.displayName)
-        val exif = if (complete) exifTakenAtMs else current.exifTakenAtMs
-        val date = policy.resolve(exif, current.mediaStoreTakenAtMs, name, current.modifiedAtMs)
-        database.media().putItems(listOf(current.copy(
-            width = size.width, height = size.height,
-            rotationDegrees = dimensions?.rotationDegrees ?: current.rotationDegrees,
-            detectedFormat = format?.name ?: current.detectedFormat,
-            sourceApp = SourceAppPolicy.sourceApp(current.displayName, current.ownerPackageName),
-            thumbHash = thumbHash ?: current.thumbHash,
-            exifTakenAtMs = exif,
-            fileNameTakenAtMs = if (complete) policy.fileNameTakenAtMs(name) else current.fileNameTakenAtMs,
-            takenAt = if (complete) date.takenAt else current.takenAt,
-            takenAtHasTime = if (complete) date.hasTime else current.takenAtHasTime,
-            isSuspiciousDate = if (complete) date.isSuspiciousDate else current.isSuspiciousDate,
-            enrichmentVersion = if (complete) VERSION else current.enrichmentVersion,
-            isAnimated = if (complete) isAnimated else current.isAnimated,
-            isMotionPhoto = if (complete) isMotionPhoto else current.isMotionPhoto,
-            isHdr = if (complete) isHdr else current.isHdr,
-        )))
+        database.media().putItems(listOf(change(current)))
         true
     }
 
-    companion object { const val VERSION = 2 }
+    companion object {
+        const val PREVIEW_VERSION = 2
+        const val VERSION = 3
+    }
 
     private fun sameFile(a: MediaItemEntity, b: MediaItemEntity) = a.volumeName == b.volumeName &&
         a.mediaStoreId == b.mediaStoreId && a.path == b.path && a.displayName == b.displayName &&

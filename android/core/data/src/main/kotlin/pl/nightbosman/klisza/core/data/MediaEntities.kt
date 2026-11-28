@@ -67,6 +67,8 @@ data class MediaItemEntity(
     @ColumnInfo(defaultValue = "0") val isAnimated: Boolean = false,
     @ColumnInfo(defaultValue = "0") val isMotionPhoto: Boolean = false,
     @ColumnInfo(defaultValue = "0") val isHdr: Boolean = false,
+    val cameraModel: String? = null,
+    val videoFrameRate: Int? = null,
 ) {
     @get:Ignore val pixelArea: Long get() = width.toLong() * height
     @get:Ignore val undated: Boolean get() = takenAt == null

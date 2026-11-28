@@ -76,10 +76,14 @@ class MediaContentReaderTest {
             setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, "2026:10:03 03:50:09")
             setAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL, "+02:00")
             setAttribute(ExifInterface.TAG_SUBSEC_TIME_ORIGINAL, "785")
+            setAttribute(ExifInterface.TAG_MODEL, "Demo")
             saveAttributes()
         }
-        assertEquals(java.time.Instant.parse("2026-10-03T01:50:09.785Z").toEpochMilli(),
-            reader.read(Uri.fromFile(file), MediaType.IMAGE).exifTakenAtMs)
+        val uri = Uri.fromFile(file)
+        val result = reader.read(uri, MediaType.IMAGE)
+        assertEquals(java.time.Instant.parse("2026-10-03T01:50:09.785Z").toEpochMilli(), result.exifTakenAtMs)
+        assertEquals("Demo", result.stats.cameraModel)
+        assertEquals(result.stats, reader.readStats(uri, MediaType.IMAGE))
     }
 
     @Test fun missingAndInvalidExifDatesRemainAbsentWithoutLosingOtherMetadata() = runBlocking {
@@ -103,6 +107,8 @@ class MediaContentReaderTest {
             assertEquals(if (format == DetectedFormat.MP4) MediaDimensions(320, 180) else MediaDimensions(180, 320), result.dimensions)
             assertNotNull(ThumbHashCodec.decode(requireNotNull(result.thumbHash)))
             if (format == DetectedFormat.MP4) {
+                assertEquals(10, result.stats.videoFrameRate)
+                assertEquals(result.stats, reader.readStats(Uri.fromFile(file), MediaType.VIDEO))
                 val bytes = file.readBytes()
                 val type = (4 until bytes.size - 80).first { String(bytes, it, 4, Charsets.US_ASCII) == "tkhd" }
                 val matrix = intArrayOf(0, 65536, 0, -65536, 0, 0, 0, 0, 1 shl 30)

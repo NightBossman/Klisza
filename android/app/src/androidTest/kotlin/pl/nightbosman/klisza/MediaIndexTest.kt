@@ -122,8 +122,8 @@ class MediaIndexTest {
             execSQL("INSERT INTO index_sync VALUES ('demo', 'v1', 42)")
             close()
         }
-        migrations.runMigrationsAndValidate(databaseName, 6, true, MediaIndex.MIGRATION_1_2, MediaIndex.MIGRATION_2_3,
-            MediaIndex.MIGRATION_3_4, MediaIndex.MIGRATION_4_5, MediaIndex.MIGRATION_5_6).close()
+        migrations.runMigrationsAndValidate(databaseName, 7, true, MediaIndex.MIGRATION_1_2, MediaIndex.MIGRATION_2_3,
+            MediaIndex.MIGRATION_3_4, MediaIndex.MIGRATION_4_5, MediaIndex.MIGRATION_5_6, MediaIndex.MIGRATION_6_7).close()
         val db = open()
         assertEquals(FolderClass.OWN, db.media().album("old")!!.folderClass)
         assertTrue(db.media().album("old")!!.archiveToCiemnia)

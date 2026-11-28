@@ -1922,3 +1922,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 - **Decyzja:** Przełącznik Statystyk obejmuje ukrycia według folderu i właściciela. Jeśli system usunął wpis z MediaStore po skanie, Klisza uwzględnia zachowany wpis indeksu, gdy ma dostęp do wszystkich plików i znajduje plik o zapisanym rozmiarze na danym wolumenie. Ukryte otwierają się w podglądzie albumu do odczytu. Powrót z Przeglądarki otwartej wprost z rekordu zachowuje miejsce w Statystykach.
 - **Decyzja:** Żądanie „Pokaż w siatce” ustawia album i ID celu w nawigacji. Siatka zużywa żądanie po przewinięciu i przez 1,2 s oznacza kafelek nieruchomą, kontrastową ramką.
 - **Dlaczego:** Odczyt zachowuje reguły ukrywania i aktualną dostępność pliku. Przejście do rekordu zachowuje globalną widoczność albumów, a ramka jest widoczna także przy wyłączonych animacjach.
+
+### D-317 · Model aparatu i średni klatkaż w indeksie (etap G2)
+
+- **Decyzja:** Schemat 7 zapisuje model EXIF oraz klatkaż jako liczbę klatek podzieloną przez czas nagrania i zaokrągloną do pełnych klatek na sekundę. Wzbogacanie w wersji 3 uzupełnia oba pola. Dla plików już wzbogaconych w wersji 2 odczytuje tylko potrzebne metadane. Zmiana generacji pliku unieważnia oba pola.
+- **Dlaczego:** Przy zmiennym klatkażu wynik opisuje średnią odtwarzania. Istniejące podglądy i daty zachowują się przy uzupełnianiu. [Metadane Androida](https://developer.android.com/reference/android/media/MediaMetadataRetriever#METADATA_KEY_VIDEO_FRAME_COUNT).

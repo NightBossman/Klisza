@@ -26,12 +26,19 @@ class MediaEnrichment(private val database: MediaIndex, resolver: ContentResolve
         if (snapshot.enrichmentVersion >= MediaEnrichmentStore.VERSION) return false
         if (snapshot.isMissing || snapshot.isPrivate || database.metadata().trash(mediaId) != null) return false
         requireAccess()
+        if (snapshot.enrichmentVersion >= MediaEnrichmentStore.PREVIEW_VERSION) {
+            val stats = reader.readStats(uri, snapshot.mediaType)
+            currentCoroutineContext().ensureActive()
+            requireAccess()
+            return store.applyStatsMetadata(snapshot, stats.cameraModel, stats.videoFrameRate)
+        }
         val result = reader.read(uri, snapshot.mediaType)
         SourceAppPolicy.sourceApp(snapshot.displayName, snapshot.ownerPackageName)?.let { sourceApps.resolve(it) }
         currentCoroutineContext().ensureActive()
         requireAccess()
         return store.apply(snapshot, result.detectedFormat, result.dimensions, result.thumbHash,
             result.exifTakenAtMs, complete = true, isAnimated = result.isAnimated,
-            isMotionPhoto = result.isMotionPhoto, isHdr = result.isHdr)
+            isMotionPhoto = result.isMotionPhoto, isHdr = result.isHdr,
+            cameraModel = result.stats.cameraModel, videoFrameRate = result.stats.videoFrameRate)
     }
 }

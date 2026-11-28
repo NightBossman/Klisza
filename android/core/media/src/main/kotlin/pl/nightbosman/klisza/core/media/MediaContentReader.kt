@@ -13,6 +13,7 @@ import android.os.Build
 import androidx.exifinterface.media.ExifInterface
 import java.io.IOException
 import java.time.ZoneId
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -28,7 +29,10 @@ data class MediaContentMetadata(
     val isAnimated: Boolean = false,
     val isMotionPhoto: Boolean = false,
     val isHdr: Boolean = false,
+    val stats: MediaStatsMetadata = MediaStatsMetadata(),
 )
+
+data class MediaStatsMetadata(val cameraModel: String? = null, val videoFrameRate: Int? = null)
 
 class MediaContentReader(private val resolver: ContentResolver,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -40,11 +44,17 @@ class MediaContentReader(private val resolver: ContentResolver,
         var motion = false
         var hdr = false
         var animated = false
+        var stats = MediaStatsMetadata()
         if (mediaType == MediaType.IMAGE) {
             val traits = imageTraits(uri)
             animated = traits.first; hdr = traits.second
         }
-        val (dimensions, preview) = if (mediaType == MediaType.VIDEO) readVideo(uri) { hdr = it } else readImage(uri) { exif ->
+        val (dimensions, preview) = if (mediaType == MediaType.VIDEO) readVideo(uri) { video ->
+            val transfer = video.extractMetadata(MediaMetadataRetriever.METADATA_KEY_COLOR_TRANSFER)?.toIntOrNull()
+            hdr = transfer == MediaFormat.COLOR_TRANSFER_ST2084 || transfer == MediaFormat.COLOR_TRANSFER_HLG
+            stats = MediaStatsMetadata(videoFrameRate = video.averageFrameRate())
+        } else readImage(uri) { exif ->
+            stats = MediaStatsMetadata(cameraModel = exif.cameraModel())
             exifTakenAtMs = ExifDateParser.parse(exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL),
                 exif.getAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL),
                 exif.getAttribute(ExifInterface.TAG_SUBSEC_TIME_ORIGINAL), zone())
@@ -55,13 +65,23 @@ class MediaContentReader(private val resolver: ContentResolver,
             try { currentCoroutineContext().ensureActive(); encode(bitmap) } finally { bitmap.recycle() }
         }
         currentCoroutineContext().ensureActive()
-        MediaContentMetadata(format, dimensions, hash, exifTakenAtMs, animated, motion, hdr)
+        MediaContentMetadata(format, dimensions, hash, exifTakenAtMs, animated, motion, hdr, stats)
     }
+
+    suspend fun readStats(uri: Uri, mediaType: MediaType): MediaStatsMetadata = withContext(dispatcher) {
+        when (mediaType) {
+            MediaType.IMAGE -> MediaStatsMetadata(cameraModel = readExif(uri)?.cameraModel())
+            MediaType.VIDEO -> MediaStatsMetadata(videoFrameRate = withVideo(uri) { it.averageFrameRate() })
+        }
+    }
+
+    private fun readExif(uri: Uri): ExifInterface? =
+        open(uri).use { try { ExifInterface(it) } catch (_: IOException) { null } }
 
     private fun readImage(uri: Uri, readExif: (ExifInterface) -> Unit): Pair<MediaDimensions?, Bitmap?> {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         open(uri).use { BitmapFactory.decodeStream(it, null, bounds) }
-        val exif = open(uri).use { try { ExifInterface(it) } catch (_: IOException) { null } }
+        val exif = readExif(uri)
         exif?.let(readExif)
         val rotation = exif?.rotationDegrees ?: 0
         val dimensions = if (bounds.outWidth > 0 && bounds.outHeight > 0) {
@@ -84,26 +104,38 @@ class MediaContentReader(private val resolver: ContentResolver,
         return dimensions to fitPreview(oriented)
     }
 
-    private fun readVideo(uri: Uri, onHdr: (Boolean) -> Unit): Pair<MediaDimensions?, Bitmap?> {
-        return try {
-            MediaMetadataRetriever().use { retriever ->
-                resolver.openAssetFileDescriptor(uri, "r")?.use { descriptor ->
-                    if (descriptor.declaredLength >= 0) retriever.setDataSource(descriptor.fileDescriptor, descriptor.startOffset, descriptor.declaredLength)
-                    else retriever.setDataSource(descriptor.fileDescriptor)
-                    val transfer = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_COLOR_TRANSFER)?.toIntOrNull()
-                    onHdr(transfer == MediaFormat.COLOR_TRANSFER_ST2084 || transfer == MediaFormat.COLOR_TRANSFER_HLG)
-                    val width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
-                    val height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
-                    val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
-                    val dimensions = if (width > 0 && height > 0 && rotation in listOf(0, 90, 180, 270)) MediaDimensions(width, height, rotation) else null
-                    // The platform returns a frame with the video's rotation already applied.
-                    val frame = try { retriever.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 100, 100) }
-                        catch (_: IllegalStateException) { null }
-                        catch (_: IllegalArgumentException) { null }
-                    dimensions to frame?.let(::fitPreview)
-                } ?: throw IOException("Media provider unavailable")
+    private fun readVideo(uri: Uri, readMetadata: (MediaMetadataRetriever) -> Unit): Pair<MediaDimensions?, Bitmap?> =
+        withVideo(uri) { retriever ->
+            readMetadata(retriever)
+            val width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+            val height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+            val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+            val dimensions = if (width > 0 && height > 0 && rotation in listOf(0, 90, 180, 270)) MediaDimensions(width, height, rotation) else null
+            // The platform returns a frame with the video's rotation already applied.
+            val frame = try { retriever.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 100, 100) }
+                catch (_: IllegalStateException) { null }
+                catch (_: IllegalArgumentException) { null }
+            dimensions to frame?.let(::fitPreview)
+        } ?: (null to null)
+
+    private fun <T> withVideo(uri: Uri, read: (MediaMetadataRetriever) -> T): T? = try {
+        MediaMetadataRetriever().use { retriever ->
+            val descriptor = resolver.openAssetFileDescriptor(uri, "r") ?: throw IOException("Media provider unavailable")
+            descriptor.use {
+                if (it.declaredLength >= 0) retriever.setDataSource(it.fileDescriptor, it.startOffset, it.declaredLength)
+                else retriever.setDataSource(it.fileDescriptor)
+                read(retriever)
             }
-        } catch (_: IllegalArgumentException) { null to null }
+        }
+    } catch (_: IllegalArgumentException) { null }
+
+    private fun ExifInterface.cameraModel() = getAttribute(ExifInterface.TAG_MODEL)?.trim()?.takeIf(String::isNotEmpty)
+
+    private fun MediaMetadataRetriever.averageFrameRate(): Int? {
+        val frames = extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)?.toLongOrNull()
+        val durationMs = extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+        if (frames == null || frames <= 0 || durationMs == null || durationMs <= 0) return null
+        return (frames * 1_000.0 / durationMs).roundToInt().takeIf { it > 0 }
     }
 
     private fun open(uri: Uri) = resolver.openInputStream(uri) ?: throw IOException("Media provider unavailable")

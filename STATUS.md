@@ -21,7 +21,8 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ⏳ ·
 - G2: Podziały i wykresy Statystyk, postęp wzbogacania i skok Wstęgi do miesiąca.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- G2: indeks zapisuje model aparatu i średni klatkaż. Starsze wpisy uzupełnia kolejka wzbogacania (D-317).
+- Dalej podziały, wykresy, przejście do Wstęgi, testy POCO i zamknięcie kategorii G.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista F (0.8.0): przywróć element na jego miejsce i sprawdź datę, skrócenie retencji i ostrzeżenia w debug, działanie albumów systemowych i klasy Aplikacji, przerwanie, opróżnianie Kosza i blokadę Prywatnych. Szczegóły i dostępność w docs/plans/LOOP-1.md, próba karty SD nadal do wykonania.

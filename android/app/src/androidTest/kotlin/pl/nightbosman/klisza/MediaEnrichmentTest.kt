@@ -143,11 +143,16 @@ class MediaEnrichmentTest {
         assertEquals(exif, enriched.takenAt)
         assertTrue(enriched.takenAtHasTime)
         assertEquals(MediaEnrichmentStore.VERSION, enriched.enrichmentVersion)
+        val previous = enriched.copy(enrichmentVersion = MediaEnrichmentStore.PREVIEW_VERSION)
+        db.media().putItems(listOf(previous))
+        assertTrue(store.applyStatsMetadata(previous, "Demo", null))
         sync.apply("demo", listOf(record()))
-        assertEquals(exif, db.media().item(original.mediaId)!!.takenAt)
+        val backfilled = db.media().item(original.mediaId)!!
+        assertEquals(enriched.copy(cameraModel = "Demo"), backfilled)
         sync.apply("demo", listOf(record(generation = 2)))
         val changed = db.media().item(original.mediaId)!!
         assertNull(changed.exifTakenAtMs)
+        assertNull(changed.cameraModel)
         assertEquals(0, changed.enrichmentVersion)
     }
 
