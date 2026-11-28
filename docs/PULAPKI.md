@@ -42,6 +42,12 @@ W próbie podziału wydania po zakończeniu Gradle `tar` zgłosił `transforms: 
 
 ## Android
 
+### Windows wykrywa POCO, ale ADB traci połączenie
+
+W H2 lista ADB była pusta albo pokazywała `offline`, choć w zatwierdzonym profilu właściciela Menedżer urządzeń widział POCO oraz jego interfejs ADB. Restart serwera i samego interfejsu nie ustabilizował sesji. Po restarcie wyłącznie kompozytowego urządzenia USB telefonu ADB na kilka sekund zgłosił `device`, po czym zapis USB zakończył się błędem Windows 31. Starszy tryb ADB (`ADB_USB_LEGACY=1` w Platform-Tools 37.0.1) też kończył się `offline`. [Informacje o wersji Platform-Tools](https://developer.android.com/tools/releases/platform-tools).
+
+Przed instalacją sprawdź kilka kolejnych prostych poleceń `adb shell`. Jeśli zanik powtarza się po resecie USB, poproś o zmianę portu lub kabla. Przywróć domyślny tryb serwera po diagnostyce. Zanik przed pierwszym poleceniem instalacji nie liczy się jako odrzucenie monitu MIUI.
+
 ### Świeża instalacja debug może pominąć próby operacji na plikach
 
 W H1 po instalacji obu APK instrumentacja zgłosiła `All-files access is required` w próbach Albumów i Kosza. Podsumowanie JUnit nadal mogło kończyć się `OK`. Sprawdź kody `-4` w logu oraz `adb shell appops get --uid pl.nightbosman.klisza.debug MANAGE_EXTERNAL_STORAGE` przed serią. Dla pakietu debug ustaw `adb shell appops set --uid pl.nightbosman.klisza.debug MANAGE_EXTERNAL_STORAGE allow`, sprawdź stan `allow` i powtórz pominięty zakres na już zainstalowanych APK. Przy sprzątaniu przywróć stan `default`. Osobne pominięcie `Removable shared storage is required` oznacza brak karty SD.
