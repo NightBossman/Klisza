@@ -508,6 +508,8 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
     - progi są w dzienniku decyzji.
 
   Wynik (2026-11-28): W części 1/3 Klisza grupuje Duplikaty po rozmiarze i SHA-256 oryginału, a Przeglądarka zapisuje otwarcie po sekundzie widoczności elementu (D-320–321). Przeszło 125 testów JVM, 69 prób zakresu i 247 różnych prób regresji na POCO po powtórzeniu zakresu z dostępem do plików. Pominięto próbę karty SD. Buildy Androida, podpis, lint, granice modułów, zasoby i repo-guard zaliczone.
+
+  Wynik (2026-11-28): W części 2/3 Klisza liczy hash percepcyjny, grupuje zdjęcia Podobne i wybiera egzemplarz do zachowania według D-068 (D-322–323). Przeszło 127 testów JVM, 65 prób zakresu i 250 prób regresji na POCO, w tym grupowanie zdjęć demonstracyjnych po kompresji i zmniejszeniu oraz migracja Room 7 → 8. Próbę karty SD pominięto w obu seriach. Zaliczone buildy Androida, podpis, lint, granice modułów, zasoby i repo-guard.
 - **H2 · Interfejs** (KL-SPRZATACZ-1 do KL-SPRZATACZ-4, KL-SPRZATACZ-6, D-071, DS-EKRANY-10).
 
 **Lista kontrolna właściciela (H):**
