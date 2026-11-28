@@ -511,7 +511,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 
   Wynik (2026-11-28): W części 2/3 Klisza liczy hash percepcyjny, grupuje zdjęcia Podobne i wybiera egzemplarz do zachowania według D-068 (D-322–323). Przeszło 127 testów JVM, 65 prób zakresu i 250 prób regresji na POCO, w tym grupowanie zdjęć demonstracyjnych po kompresji i zmniejszeniu oraz migracja Room 7 → 8. Próbę karty SD pominięto w obu seriach. Zaliczone buildy Androida, podpis, lint, granice modułów, zasoby i repo-guard.
 
-  Wynik (2026-11-28): W części 3/3 Klisza zapisuje jasność i wariancję laplasjanu, wykrywa Bardzo ciemne, Rozmazane i Malutkie obrazki oraz przenosi indeks do schematu 9 (D-325–326). Przeszło 129 testów JVM, trzy próby generatora, 67 prób zakresu i 252 próby regresji na POCO, z pominięciem próby karty SD w obu seriach. Zaliczone buildy Androida, podpis, profil startowy, lint, granice modułów, zasoby i repo-guard.
+  Wynik (2026-11-28): W części 3/3 Klisza zapisuje jasność i wariancję laplasjanu, wykrywa Bardzo ciemne, Rozmazane i Malutkie obrazki oraz przenosi indeks do schematu 9 (D-325–326). Przeszło 129 testów JVM, trzy próby generatora, 67 prób zakresu i 252 próby regresji na POCO, z pominięciem próby karty SD w obu seriach. Zaliczone buildy Androida, podpis, profil startowy, lint, granice modułów, zasoby, repo-guard i 7/7 zadań CI na `main` (D-327).
 - **H2 · Interfejs** (KL-SPRZATACZ-1 do KL-SPRZATACZ-4, KL-SPRZATACZ-6, D-071, DS-EKRANY-10).
 
 **Lista kontrolna właściciela (H):**
