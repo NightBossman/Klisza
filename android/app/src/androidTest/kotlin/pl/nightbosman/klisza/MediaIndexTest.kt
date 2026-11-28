@@ -137,13 +137,36 @@ class MediaIndexTest {
             execSQL("INSERT INTO index_sync VALUES ('demo', 'v1', 42)")
             close()
         }
-        migrations.runMigrationsAndValidate(databaseName, 7, true, MediaIndex.MIGRATION_1_2, MediaIndex.MIGRATION_2_3,
-            MediaIndex.MIGRATION_3_4, MediaIndex.MIGRATION_4_5, MediaIndex.MIGRATION_5_6, MediaIndex.MIGRATION_6_7).close()
+        migrations.runMigrationsAndValidate(databaseName, 8, true, MediaIndex.MIGRATION_1_2, MediaIndex.MIGRATION_2_3,
+            MediaIndex.MIGRATION_3_4, MediaIndex.MIGRATION_4_5, MediaIndex.MIGRATION_5_6, MediaIndex.MIGRATION_6_7,
+            MediaIndex.MIGRATION_7_8).close()
         val db = open()
         assertEquals(FolderClass.OWN, db.media().album("old")!!.folderClass)
         assertTrue(db.media().album("old")!!.archiveToCiemnia)
         assertFalse(db.media().album("old")!!.isDraft)
         assertEquals(-1L, db.media().sync("demo")!!.generation)
+    }
+
+    @Test fun migrationKeepsExistingStatsAndQueuesOnlyPhotosForTheNewAnalysis() = runBlocking {
+        migrations.createDatabase(databaseName, 7).apply {
+            for ((type, mime) in listOf("IMAGE" to "image/jpeg", "VIDEO" to "video/mp4")) {
+                execSQL("""INSERT INTO media_items (mediaId, volumeName, mediaStoreId, path, displayName, mediaType,
+                    mimeType, sizeBytes, width, height, rotationDegrees, modifiedAtMs, isSuspiciousDate,
+                    generationModified, isPrivate, isMissing, enrichmentVersion, cameraModel, videoFrameRate)
+                    VALUES (?, 'demo', ?, ?, ?, ?, ?, 512, 640, 480, 0, 0, 0, 1, 0, 0, 3, ?, ?)""",
+                    arrayOf(type, if (type == "IMAGE") 1 else 2, "Pictures/Demo/$type", type, type, mime,
+                        "Demo".takeIf { type == "IMAGE" }, 24.takeIf { type == "VIDEO" }))
+            }
+            close()
+        }
+        migrations.runMigrationsAndValidate(databaseName, 8, true, MediaIndex.MIGRATION_7_8).close()
+        val dao = open().media()
+        val image = requireNotNull(dao.item("IMAGE"))
+        assertEquals("Demo", image.cameraModel)
+        assertNull(image.perceptualHash)
+        assertFalse(image.hasExif)
+        assertEquals(24, dao.item("VIDEO")?.videoFrameRate)
+        assertEquals(listOf("IMAGE"), dao.pendingEnrichmentPage(MediaEnrichmentStore.VERSION, null, "").map { it.mediaId })
     }
 
     @Test

@@ -1948,3 +1948,9 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Klisza liczy jedno otwarcie po pełnej sekundzie widoczności podglądu lub klatki filmu na ustalonej stronie Przeglądarki na pierwszym planie. Przewinięcie, otwarcie Opcji lub przejście w tło przerywa bieżące odmierzanie. Powrót na tę samą stronę w trwającej wizycie zachowuje już zaliczone otwarcie. Ustalenie innej strony zaczyna nową wizytę. Zapis dotyczy elementów o trwałym ID z indeksu i atomowo zwiększa licznik oraz zachowuje najpóźniejszy czas.
 - **Dlaczego:** Wstępnie załadowany sąsiad, niedostępny podgląd i szybkie przewinięcie nie świadczą o obejrzeniu pliku. Atomowy zapis zachowuje wszystkie otwarcia także przy równoczesnych zapisach.
+
+### D-322 · Hash percepcyjny i obecność EXIF w indeksie (etap H1 · część 2/3)
+
+- **Decyzja:** Hash zdjęcia korzysta z tej samej próbki obrazu po orientacji EXIF co ThumbHash. Normalizuje ją do 32 × 32, traktuje przezroczystość jak szare tło i porównuje 63 niskoczęstotliwościowe współczynniki DCT z ich medianą. Przy wariancji luminancji poniżej 16 w skali 0–255 hash pozostaje pusty. Wskaźnik EXIF wymaga co najmniej jednego osadzonego znacznika opisu obrazu, orientacji, aparatu, ekspozycji, daty albo GPS z zakresem bajtów w pliku.
+- **Decyzja:** Migracja indeksu 7 → 8 dodaje `hasExif`. Wzbogacanie w wersji 4 ponownie odczytuje próbkę zdjęcia i EXIF, zachowując pozostałe metadane. Gotowe filmy zachowują wcześniejszy wynik. Zapis sprawdza wersję pliku w tej samej transakcji.
+- **Dlaczego:** Próbka pozwala porównywać kopie po zmianie rozmiaru i kompresji. Jednolite obrazy i drobny szum dają mało informacji o treści. AndroidX potrafi dopisać domyślne wartości podczas odczytu EXIF, a gotowy klatkaż nie wymaga ponownego dekodowania filmu.

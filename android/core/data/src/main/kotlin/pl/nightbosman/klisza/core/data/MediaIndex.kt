@@ -16,7 +16,7 @@ import pl.nightbosman.klisza.core.model.FileNameParser
         HideRuleEntity::class, TrashEntity::class, BatchEntity::class, TransferQueueEntity::class,
         ReceiptEntity::class, MediaOpenEntity::class, CleanerIgnoreEntity::class, WatermarkPresetEntity::class,
         SourceAppEntity::class, EventLogEntity::class, VideoPositionEntity::class],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 abstract class MediaIndex : RoomDatabase() {
@@ -72,8 +72,15 @@ abstract class MediaIndex : RoomDatabase() {
                 db.execSQL("ALTER TABLE media_items ADD COLUMN videoFrameRate INTEGER")
             }
         }
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE media_items ADD COLUMN hasExif INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE media_items SET enrichmentVersion = 4 WHERE mediaType = 'VIDEO' AND enrichmentVersion = 3")
+            }
+        }
         fun open(context: Context, name: String = "media-index.db"): MediaIndex =
             Room.databaseBuilder(context.applicationContext, MediaIndex::class.java, name)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build()
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
+                    MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8).build()
     }
 }

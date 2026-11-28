@@ -166,14 +166,17 @@ class MediaEnrichmentTest {
         assertEquals(MediaEnrichmentStore.VERSION, enriched.enrichmentVersion)
         val previous = enriched.copy(enrichmentVersion = MediaEnrichmentStore.PREVIEW_VERSION)
         db.media().putItems(listOf(previous))
-        assertTrue(store.applyStatsMetadata(previous, "Demo", null))
+        assertTrue(store.applyCleanerImageMetadata(previous, 123L, true, "Demo"))
         sync.apply("demo", listOf(record()))
         val backfilled = db.media().item(original.mediaId)!!
-        assertEquals(enriched.copy(cameraModel = "Demo"), backfilled)
+        assertEquals(enriched.copy(cameraModel = "Demo", perceptualHash = 123L, hasExif = true), backfilled)
         sync.apply("demo", listOf(record(generation = 2)))
         val changed = db.media().item(original.mediaId)!!
         assertNull(changed.exifTakenAtMs)
         assertNull(changed.cameraModel)
+        assertNull(changed.perceptualHash)
+        assertFalse(changed.hasExif)
+        assertFalse(store.applyCleanerImageMetadata(previous, 123L, true, "Demo"))
         assertEquals(0, changed.enrichmentVersion)
     }
 
@@ -201,12 +204,15 @@ class MediaEnrichmentTest {
         assertEquals("PNG", enriched.detectedFormat)
         assertEquals(MediaDimensions(asset.width, asset.height).pixelArea, enriched.pixelArea)
         assertNotNull(enriched.thumbHash)
+        assertNotNull(enriched.perceptualHash)
+        assertFalse(enriched.hasExif)
         assertNotNull(db.metadata().sourceApp("com.example.source"))
         sync.apply("demo", listOf(row))
         val unchanged = db.media().item(original.mediaId)!!
         assertEquals(enriched.width, unchanged.width)
         assertEquals(enriched.rotationDegrees, unchanged.rotationDegrees)
         assertArrayEquals(enriched.thumbHash, unchanged.thumbHash)
+        assertEquals(enriched.perceptualHash, unchanged.perceptualHash)
         sync.apply("demo", listOf(row.copy(generation = 2)))
         val changed = db.media().item(original.mediaId)!!
         assertEquals(0, changed.width)

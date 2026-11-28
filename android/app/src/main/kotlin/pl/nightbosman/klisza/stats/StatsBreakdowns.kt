@@ -66,7 +66,7 @@ private fun StatsGalleryMedia.videoResolution(): StatsResolution? {
 }
 
 private fun StatsGalleryMedia.canAnalyze() = record.item.mediaStoreId != null && !isMissing
-private fun StatsGalleryMedia.analysisPending() = canAnalyze() && enrichmentVersion < MediaEnrichmentStore.VERSION
+private fun StatsGalleryMedia.analysisPending() = canAnalyze() && enrichmentVersion < MediaEnrichmentStore.STATS_VERSION
 
 private fun List<StatsGalleryMedia>.analysis(): StatsAnalysis {
     val total = count { it.canAnalyze() }

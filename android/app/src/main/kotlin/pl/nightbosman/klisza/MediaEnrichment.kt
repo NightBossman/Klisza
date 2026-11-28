@@ -9,6 +9,7 @@ import pl.nightbosman.klisza.core.data.MediaIndex
 import pl.nightbosman.klisza.core.data.MediaItemEntity
 import pl.nightbosman.klisza.core.data.SourceAppRepository
 import pl.nightbosman.klisza.core.media.MediaContentReader
+import pl.nightbosman.klisza.core.model.MediaType
 import pl.nightbosman.klisza.core.model.SourceAppPolicy
 
 class MediaEnrichment(private val database: MediaIndex, resolver: ContentResolver,
@@ -27,10 +28,16 @@ class MediaEnrichment(private val database: MediaIndex, resolver: ContentResolve
         if (snapshot.isMissing || snapshot.isPrivate || database.metadata().trash(mediaId) != null) return false
         requireAccess()
         if (snapshot.enrichmentVersion >= MediaEnrichmentStore.PREVIEW_VERSION) {
+            if (snapshot.mediaType == MediaType.IMAGE) {
+                val image = reader.readCleanerImage(uri)
+                currentCoroutineContext().ensureActive()
+                requireAccess()
+                return store.applyCleanerImageMetadata(snapshot, image.perceptualHash, image.hasExif, image.cameraModel)
+            }
             val stats = reader.readStats(uri, snapshot.mediaType)
             currentCoroutineContext().ensureActive()
             requireAccess()
-            return store.applyStatsMetadata(snapshot, stats.cameraModel, stats.videoFrameRate)
+            return store.applyVideoStats(snapshot, stats.videoFrameRate)
         }
         val result = reader.read(uri, snapshot.mediaType)
         SourceAppPolicy.sourceApp(snapshot.displayName, snapshot.ownerPackageName)?.let { sourceApps.resolve(it) }
@@ -39,6 +46,7 @@ class MediaEnrichment(private val database: MediaIndex, resolver: ContentResolve
         return store.apply(snapshot, result.detectedFormat, result.dimensions, result.thumbHash,
             result.exifTakenAtMs, complete = true, isAnimated = result.isAnimated,
             isMotionPhoto = result.isMotionPhoto, isHdr = result.isHdr,
-            cameraModel = result.stats.cameraModel, videoFrameRate = result.stats.videoFrameRate)
+            cameraModel = result.stats.cameraModel, videoFrameRate = result.stats.videoFrameRate,
+            perceptualHash = result.cleanerImage?.perceptualHash, hasExif = result.cleanerImage?.hasExif == true)
     }
 }

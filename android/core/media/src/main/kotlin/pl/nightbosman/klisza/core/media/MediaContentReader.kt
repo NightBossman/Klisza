@@ -30,9 +30,11 @@ data class MediaContentMetadata(
     val isMotionPhoto: Boolean = false,
     val isHdr: Boolean = false,
     val stats: MediaStatsMetadata = MediaStatsMetadata(),
+    val cleanerImage: CleanerImageMetadata? = null,
 )
 
 data class MediaStatsMetadata(val cameraModel: String? = null, val videoFrameRate: Int? = null)
+data class CleanerImageMetadata(val perceptualHash: Long?, val hasExif: Boolean, val cameraModel: String?)
 
 class MediaContentReader(private val resolver: ContentResolver,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -45,6 +47,8 @@ class MediaContentReader(private val resolver: ContentResolver,
         var hdr = false
         var animated = false
         var stats = MediaStatsMetadata()
+        var hasExif = false
+        var perceptualHash: Long? = null
         if (mediaType == MediaType.IMAGE) {
             val traits = imageTraits(uri)
             animated = traits.first; hdr = traits.second
@@ -54,6 +58,7 @@ class MediaContentReader(private val resolver: ContentResolver,
             hdr = transfer == MediaFormat.COLOR_TRANSFER_ST2084 || transfer == MediaFormat.COLOR_TRANSFER_HLG
             stats = MediaStatsMetadata(videoFrameRate = video.averageFrameRate())
         } else readImage(uri) { exif ->
+            hasExif = exif.hasEmbeddedExif()
             stats = MediaStatsMetadata(cameraModel = exif.cameraModel())
             exifTakenAtMs = ExifDateParser.parse(exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL),
                 exif.getAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL),
@@ -62,10 +67,25 @@ class MediaContentReader(private val resolver: ContentResolver,
             motion = traits.motion; hdr = hdr || traits.hdr
         }
         val hash = preview?.let { bitmap ->
-            try { currentCoroutineContext().ensureActive(); encode(bitmap) } finally { bitmap.recycle() }
+            try {
+                currentCoroutineContext().ensureActive()
+                if (mediaType == MediaType.IMAGE) perceptualHash = PerceptualHash.encode(bitmap)
+                encode(bitmap)
+            } finally { bitmap.recycle() }
         }
         currentCoroutineContext().ensureActive()
-        MediaContentMetadata(format, dimensions, hash, exifTakenAtMs, animated, motion, hdr, stats)
+        val cleanerImage = if (mediaType == MediaType.IMAGE) CleanerImageMetadata(perceptualHash, hasExif, stats.cameraModel) else null
+        MediaContentMetadata(format, dimensions, hash, exifTakenAtMs, animated, motion, hdr, stats, cleanerImage)
+    }
+
+    suspend fun readCleanerImage(uri: Uri): CleanerImageMetadata = withContext(dispatcher) {
+        var exif: ExifInterface? = null
+        val (_, preview) = readImage(uri) { exif = it }
+        val hash = preview?.let { bitmap ->
+            try { currentCoroutineContext().ensureActive(); PerceptualHash.encode(bitmap) }
+            finally { bitmap.recycle() }
+        }
+        CleanerImageMetadata(hash, exif?.hasEmbeddedExif() == true, exif?.cameraModel())
     }
 
     suspend fun readStats(uri: Uri, mediaType: MediaType): MediaStatsMetadata = withContext(dispatcher) {
@@ -131,6 +151,11 @@ class MediaContentReader(private val resolver: ContentResolver,
 
     private fun ExifInterface.cameraModel() = getAttribute(ExifInterface.TAG_MODEL)?.trim()?.takeIf(String::isNotEmpty)
 
+    // ExifInterface can synthesize values without having read an embedded tag.
+    private fun ExifInterface.hasEmbeddedExif() = EMBEDDED_EXIF_TAGS.any { tag ->
+        getAttributeRange(tag)?.firstOrNull()?.let { it >= 0 } == true
+    }
+
     private fun MediaMetadataRetriever.averageFrameRate(): Int? {
         val frames = extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)?.toLongOrNull()
         val durationMs = extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
@@ -182,5 +207,13 @@ class MediaContentReader(private val resolver: ContentResolver,
             rgba[index * 4 + 3] = (argb ushr 24).toByte()
         }
         return ThumbHashCodec.encode(bitmap.width, bitmap.height, rgba)
+    }
+
+    private companion object {
+        val EMBEDDED_EXIF_TAGS = listOf(ExifInterface.TAG_EXIF_VERSION, ExifInterface.TAG_DATETIME_ORIGINAL,
+            ExifInterface.TAG_DATETIME, ExifInterface.TAG_ORIENTATION, ExifInterface.TAG_MAKE,
+            ExifInterface.TAG_MODEL, ExifInterface.TAG_LENS_MODEL, ExifInterface.TAG_EXPOSURE_TIME,
+            ExifInterface.TAG_F_NUMBER, ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY, ExifInterface.TAG_GPS_VERSION_ID,
+            ExifInterface.TAG_USER_COMMENT, ExifInterface.TAG_SOFTWARE)
     }
 }

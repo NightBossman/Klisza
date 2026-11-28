@@ -106,7 +106,7 @@ class StatsTest {
 
     private fun breakdown(id: String, instant: String?, duration: Long? = null, suspicious: Boolean = false) =
         StatsGalleryMedia(media(id, instant?.let { Instant.parse(it).toEpochMilli() }, 100, 320, 180, duration, suspicious),
-            takenAtHasTime = true, cameraModel = null, videoFrameRate = null, enrichmentVersion = MediaEnrichmentStore.VERSION,
+            takenAtHasTime = true, cameraModel = null, videoFrameRate = null, enrichmentVersion = MediaEnrichmentStore.STATS_VERSION,
             isMissing = false, folderName = "Demo", folderPath = "Pictures/Demo/", sourceApp = null,
             sourceLabel = null, screenshot = false)
 

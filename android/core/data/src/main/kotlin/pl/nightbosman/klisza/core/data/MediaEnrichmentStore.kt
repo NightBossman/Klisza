@@ -16,7 +16,8 @@ class MediaEnrichmentStore(private val database: MediaIndex,
     suspend fun apply(snapshot: MediaItemEntity, format: DetectedFormat?,
         dimensions: MediaDimensions?, thumbHash: ByteArray?, exifTakenAtMs: Long? = null,
         complete: Boolean = false, isAnimated: Boolean = false, isMotionPhoto: Boolean = false,
-        isHdr: Boolean = false, cameraModel: String? = null, videoFrameRate: Int? = null): Boolean =
+        isHdr: Boolean = false, cameraModel: String? = null, videoFrameRate: Int? = null,
+        perceptualHash: Long? = null, hasExif: Boolean = false): Boolean =
         update(snapshot) { current ->
             val size = MediaDimensions(current.width, current.height).fillMissing(dimensions)
             val policy = datePolicy()
@@ -40,11 +41,18 @@ class MediaEnrichmentStore(private val database: MediaIndex,
                 isHdr = if (complete) isHdr else current.isHdr,
                 cameraModel = if (complete) cameraModel else current.cameraModel,
                 videoFrameRate = if (complete) videoFrameRate else current.videoFrameRate,
+                perceptualHash = if (complete) perceptualHash else current.perceptualHash,
+                hasExif = if (complete) hasExif else current.hasExif,
             )
         }
 
-    suspend fun applyStatsMetadata(snapshot: MediaItemEntity, cameraModel: String?, videoFrameRate: Int?): Boolean =
-        update(snapshot) { it.copy(cameraModel = cameraModel, videoFrameRate = videoFrameRate, enrichmentVersion = VERSION) }
+    suspend fun applyVideoStats(snapshot: MediaItemEntity, videoFrameRate: Int?): Boolean =
+        update(snapshot) { it.copy(videoFrameRate = videoFrameRate, enrichmentVersion = VERSION) }
+
+    suspend fun applyCleanerImageMetadata(snapshot: MediaItemEntity, perceptualHash: Long?, hasExif: Boolean,
+        cameraModel: String?): Boolean = update(snapshot) {
+        it.copy(perceptualHash = perceptualHash, hasExif = hasExif, cameraModel = cameraModel, enrichmentVersion = VERSION)
+    }
 
     suspend fun applyContentHash(snapshot: MediaItemEntity, contentHash: String): Boolean =
         update(snapshot) { it.copy(contentHash = contentHash) }
@@ -60,7 +68,8 @@ class MediaEnrichmentStore(private val database: MediaIndex,
 
     companion object {
         const val PREVIEW_VERSION = 2
-        const val VERSION = 3
+        const val STATS_VERSION = 3
+        const val VERSION = 4
     }
 
     private fun sameFile(a: MediaItemEntity, b: MediaItemEntity) = a.volumeName == b.volumeName &&
