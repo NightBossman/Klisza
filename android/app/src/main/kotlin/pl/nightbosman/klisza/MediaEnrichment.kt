@@ -29,10 +29,11 @@ class MediaEnrichment(private val database: MediaIndex, resolver: ContentResolve
         requireAccess()
         if (snapshot.enrichmentVersion >= MediaEnrichmentStore.PREVIEW_VERSION) {
             if (snapshot.mediaType == MediaType.IMAGE) {
-                val image = reader.readCleanerImage(uri)
+                val image = reader.readCleanerImage(uri, snapshot.enrichmentVersion < MediaEnrichmentStore.SIMILARITY_VERSION)
                 currentCoroutineContext().ensureActive()
                 requireAccess()
-                return store.applyCleanerImageMetadata(snapshot, image.perceptualHash, image.hasExif, image.cameraModel)
+                return store.applyCleanerImageMetadata(snapshot, image.perceptualHash, image.hasExif, image.cameraModel,
+                    image.meanBrightness, image.laplacianVariance)
             }
             val stats = reader.readStats(uri, snapshot.mediaType)
             currentCoroutineContext().ensureActive()
@@ -47,6 +48,7 @@ class MediaEnrichment(private val database: MediaIndex, resolver: ContentResolve
             result.exifTakenAtMs, complete = true, isAnimated = result.isAnimated,
             isMotionPhoto = result.isMotionPhoto, isHdr = result.isHdr,
             cameraModel = result.stats.cameraModel, videoFrameRate = result.stats.videoFrameRate,
-            perceptualHash = result.cleanerImage?.perceptualHash, hasExif = result.cleanerImage?.hasExif == true)
+            perceptualHash = result.cleanerImage?.perceptualHash, hasExif = result.cleanerImage?.hasExif == true,
+            meanBrightness = result.cleanerImage?.meanBrightness, laplacianVariance = result.cleanerImage?.laplacianVariance)
     }
 }

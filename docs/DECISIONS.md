@@ -1965,3 +1965,9 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Zadanie `android-release` uruchamia kompilator Kotlin w procesie Gradle, tak jak lokalny `run-local.ps1`. Zachowuje graf zadań wydania, R8, podpis, weryfikację podpisu i przekazanie APK jako artefaktu.
 - **Dlaczego:** W przebiegu [46169784781](https://github.com/NightBossman/Klisza/actions/runs/46169784781) zadanie zajęło 8:14, w tym 7:40 na build i podpis przy trafieniu w cache. Próba tylko tego zadania na gałęzi `ci/…` zaliczyła 7:22, w tym 6:48 na build i podpis z włączonym profilowaniem Gradle. Najdłuższe zadanie Gradle w próbie to R8 (4:02), a kompilacja Kotlin aplikacji trwała 0:53. [Przebieg próby 46170747162](https://github.com/NightBossman/Klisza/actions/runs/46170747162).
+
+### D-325 · Pomiary obrazu w kolejce wzbogacania (etap H1 · część 3/3)
+
+- **Decyzja:** Jasność i ostrość pochodzą z istniejącej próbki ThumbHash po orientacji EXIF, o dłuższym boku do 100 px. Używają tych samych współczynników luminancji i szarego tła dla przezroczystości co hash percepcyjny. Jasność to średnia w skali 0–1. Ostrość to wariancja odpowiedzi czterosąsiedniego laplasjanu z pominięciem krawędzi, przy luminancji w skali 0–255. Gdy próbka ma bok poniżej 3 px, ostrość pozostaje nieznana.
+- **Decyzja:** Migracja Room 8 → 9 dodaje dwa pola z dopuszczalnym brakiem wyniku. Wzbogacanie w wersji 5 uzupełnia pomiary zdjęć, zachowuje obliczony hash percepcyjny i pomija gotowe filmy. Zmiana pliku unieważnia oba pomiary.
+- **Dlaczego:** Wspólna próbka ogranicza koszt dekodowania. Rozróżnienie zera od braku pomiaru pozwala zachować poprawny wynik dla jednolitego obrazu i nie tworzyć sugestii dla niedostępnej zawartości.

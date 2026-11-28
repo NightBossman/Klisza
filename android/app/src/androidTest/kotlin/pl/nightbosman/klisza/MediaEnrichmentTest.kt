@@ -166,17 +166,23 @@ class MediaEnrichmentTest {
         assertEquals(MediaEnrichmentStore.VERSION, enriched.enrichmentVersion)
         val previous = enriched.copy(enrichmentVersion = MediaEnrichmentStore.PREVIEW_VERSION)
         db.media().putItems(listOf(previous))
-        assertTrue(store.applyCleanerImageMetadata(previous, 123L, true, "Demo"))
+        assertTrue(store.applyCleanerImageMetadata(previous, 123L, true, "Demo", 0.03, 9.0))
+        val similarity = db.media().item(original.mediaId)!!.copy(enrichmentVersion = MediaEnrichmentStore.SIMILARITY_VERSION)
+        db.media().putItems(listOf(similarity))
+        assertTrue(store.applyCleanerImageMetadata(similarity, null, false, null, 0.04, 10.0))
         sync.apply("demo", listOf(record()))
         val backfilled = db.media().item(original.mediaId)!!
-        assertEquals(enriched.copy(cameraModel = "Demo", perceptualHash = 123L, hasExif = true), backfilled)
+        assertEquals(enriched.copy(cameraModel = "Demo", perceptualHash = 123L, hasExif = true,
+            meanBrightness = 0.04, laplacianVariance = 10.0), backfilled)
         sync.apply("demo", listOf(record(generation = 2)))
         val changed = db.media().item(original.mediaId)!!
         assertNull(changed.exifTakenAtMs)
         assertNull(changed.cameraModel)
         assertNull(changed.perceptualHash)
         assertFalse(changed.hasExif)
-        assertFalse(store.applyCleanerImageMetadata(previous, 123L, true, "Demo"))
+        assertNull(changed.meanBrightness)
+        assertNull(changed.laplacianVariance)
+        assertFalse(store.applyCleanerImageMetadata(previous, 123L, true, "Demo", 0.03, 9.0))
         assertEquals(0, changed.enrichmentVersion)
     }
 

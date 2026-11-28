@@ -17,7 +17,8 @@ class MediaEnrichmentStore(private val database: MediaIndex,
         dimensions: MediaDimensions?, thumbHash: ByteArray?, exifTakenAtMs: Long? = null,
         complete: Boolean = false, isAnimated: Boolean = false, isMotionPhoto: Boolean = false,
         isHdr: Boolean = false, cameraModel: String? = null, videoFrameRate: Int? = null,
-        perceptualHash: Long? = null, hasExif: Boolean = false): Boolean =
+        perceptualHash: Long? = null, hasExif: Boolean = false,
+        meanBrightness: Double? = null, laplacianVariance: Double? = null): Boolean =
         update(snapshot) { current ->
             val size = MediaDimensions(current.width, current.height).fillMissing(dimensions)
             val policy = datePolicy()
@@ -43,6 +44,8 @@ class MediaEnrichmentStore(private val database: MediaIndex,
                 videoFrameRate = if (complete) videoFrameRate else current.videoFrameRate,
                 perceptualHash = if (complete) perceptualHash else current.perceptualHash,
                 hasExif = if (complete) hasExif else current.hasExif,
+                meanBrightness = if (complete) meanBrightness else current.meanBrightness,
+                laplacianVariance = if (complete) laplacianVariance else current.laplacianVariance,
             )
         }
 
@@ -50,9 +53,12 @@ class MediaEnrichmentStore(private val database: MediaIndex,
         update(snapshot) { it.copy(videoFrameRate = videoFrameRate, enrichmentVersion = VERSION) }
 
     suspend fun applyCleanerImageMetadata(snapshot: MediaItemEntity, perceptualHash: Long?, hasExif: Boolean,
-        cameraModel: String?): Boolean = update(snapshot) {
-        it.copy(perceptualHash = perceptualHash, hasExif = hasExif, enrichmentVersion = VERSION,
-            cameraModel = if (it.enrichmentVersion < STATS_VERSION) cameraModel else it.cameraModel)
+        cameraModel: String?, meanBrightness: Double?, laplacianVariance: Double?): Boolean = update(snapshot) {
+        val hasSimilarity = it.enrichmentVersion >= SIMILARITY_VERSION
+        it.copy(perceptualHash = if (hasSimilarity) it.perceptualHash else perceptualHash,
+            hasExif = if (hasSimilarity) it.hasExif else hasExif, enrichmentVersion = VERSION,
+            cameraModel = if (it.enrichmentVersion < STATS_VERSION) cameraModel else it.cameraModel,
+            meanBrightness = meanBrightness, laplacianVariance = laplacianVariance)
     }
 
     suspend fun applyContentHash(snapshot: MediaItemEntity, contentHash: String): Boolean =
@@ -70,7 +76,8 @@ class MediaEnrichmentStore(private val database: MediaIndex,
     companion object {
         const val PREVIEW_VERSION = 2
         const val STATS_VERSION = 3
-        const val VERSION = 4
+        const val SIMILARITY_VERSION = 4
+        const val VERSION = 5
     }
 
     private fun sameFile(a: MediaItemEntity, b: MediaItemEntity) = a.volumeName == b.volumeName &&

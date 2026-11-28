@@ -20,12 +20,7 @@ internal object PerceptualHash {
         val pixels = IntArray(SAMPLE * SAMPLE)
         try { sample.getPixels(pixels, 0, SAMPLE, 0, 0, SAMPLE, SAMPLE) }
         finally { if (sample !== bitmap) sample.recycle() }
-        val luminance = DoubleArray(pixels.size) { index ->
-            val pixel = pixels[index]
-            val alpha = (pixel ushr 24) / 255.0
-            val rgb = (0.2126 * (pixel ushr 16 and 255) + 0.7152 * (pixel ushr 8 and 255) + 0.0722 * (pixel and 255))
-            rgb * alpha + 127.5 * (1 - alpha)
-        }
+        val luminance = DoubleArray(pixels.size) { previewLuma(pixels[it]) }
         val mean = luminance.average()
         if (luminance.sumOf { (it - mean) * (it - mean) } / luminance.size < MIN_VARIANCE) return null
 

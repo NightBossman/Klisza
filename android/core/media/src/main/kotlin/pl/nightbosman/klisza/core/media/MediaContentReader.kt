@@ -34,7 +34,13 @@ data class MediaContentMetadata(
 )
 
 data class MediaStatsMetadata(val cameraModel: String? = null, val videoFrameRate: Int? = null)
-data class CleanerImageMetadata(val perceptualHash: Long?, val hasExif: Boolean, val cameraModel: String?)
+data class CleanerImageMetadata(
+    val perceptualHash: Long?,
+    val hasExif: Boolean,
+    val cameraModel: String?,
+    val meanBrightness: Double?,
+    val laplacianVariance: Double?,
+)
 
 class MediaContentReader(private val resolver: ContentResolver,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -49,6 +55,7 @@ class MediaContentReader(private val resolver: ContentResolver,
         var stats = MediaStatsMetadata()
         var hasExif = false
         var perceptualHash: Long? = null
+        var quality: ImageQuality? = null
         if (mediaType == MediaType.IMAGE) {
             val traits = imageTraits(uri)
             animated = traits.first; hdr = traits.second
@@ -69,23 +76,34 @@ class MediaContentReader(private val resolver: ContentResolver,
         val hash = preview?.let { bitmap ->
             try {
                 currentCoroutineContext().ensureActive()
-                if (mediaType == MediaType.IMAGE) perceptualHash = PerceptualHash.encode(bitmap)
-                encode(bitmap)
+                val pixels = bitmap.readPixels()
+                if (mediaType == MediaType.IMAGE) {
+                    perceptualHash = PerceptualHash.encode(bitmap)
+                    quality = ImageQuality.measure(pixels, bitmap.width, bitmap.height)
+                }
+                encode(bitmap.width, bitmap.height, pixels)
             } finally { bitmap.recycle() }
         }
         currentCoroutineContext().ensureActive()
-        val cleanerImage = if (mediaType == MediaType.IMAGE) CleanerImageMetadata(perceptualHash, hasExif, stats.cameraModel) else null
+        val cleanerImage = if (mediaType == MediaType.IMAGE) {
+            CleanerImageMetadata(perceptualHash, hasExif, stats.cameraModel, quality?.meanBrightness, quality?.laplacianVariance)
+        } else null
         MediaContentMetadata(format, dimensions, hash, exifTakenAtMs, animated, motion, hdr, stats, cleanerImage)
     }
 
-    suspend fun readCleanerImage(uri: Uri): CleanerImageMetadata = withContext(dispatcher) {
+    suspend fun readCleanerImage(uri: Uri, includeSimilarity: Boolean): CleanerImageMetadata = withContext(dispatcher) {
         var exif: ExifInterface? = null
+        var hash: Long? = null
         val (_, preview) = readImage(uri) { exif = it }
-        val hash = preview?.let { bitmap ->
-            try { currentCoroutineContext().ensureActive(); PerceptualHash.encode(bitmap) }
-            finally { bitmap.recycle() }
+        val quality = preview?.let { bitmap ->
+            try {
+                currentCoroutineContext().ensureActive()
+                if (includeSimilarity) hash = PerceptualHash.encode(bitmap)
+                ImageQuality.measure(bitmap.readPixels(), bitmap.width, bitmap.height)
+            } finally { bitmap.recycle() }
         }
-        CleanerImageMetadata(hash, exif?.hasEmbeddedExif() == true, exif?.cameraModel())
+        CleanerImageMetadata(hash, includeSimilarity && exif?.hasEmbeddedExif() == true, exif?.cameraModel(),
+            quality?.meanBrightness, quality?.laplacianVariance)
     }
 
     suspend fun readStats(uri: Uri, mediaType: MediaType): MediaStatsMetadata = withContext(dispatcher) {
@@ -196,9 +214,10 @@ class MediaContentReader(private val resolver: ContentResolver,
         } finally { bitmap.recycle() }
     }
 
-    private fun encode(bitmap: Bitmap): ByteArray {
-        val pixels = IntArray(bitmap.width * bitmap.height)
-        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+    private fun Bitmap.readPixels(): IntArray =
+        IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }
+
+    private fun encode(width: Int, height: Int, pixels: IntArray): ByteArray {
         val rgba = ByteArray(pixels.size * 4)
         pixels.forEachIndexed { index, argb ->
             rgba[index * 4] = (argb ushr 16).toByte()
@@ -206,7 +225,7 @@ class MediaContentReader(private val resolver: ContentResolver,
             rgba[index * 4 + 2] = argb.toByte()
             rgba[index * 4 + 3] = (argb ushr 24).toByte()
         }
-        return ThumbHashCodec.encode(bitmap.width, bitmap.height, rgba)
+        return ThumbHashCodec.encode(width, height, rgba)
     }
 
     private companion object {

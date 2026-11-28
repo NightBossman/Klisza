@@ -25,6 +25,7 @@ dependencies {
     implementation(project(":core:model"))
     implementation(libs.coroutines)
     implementation(libs.exifinterface)
+    testImplementation(libs.junit)
 }
 
 abstract class SyntheticAssetsTask : DefaultTask() {

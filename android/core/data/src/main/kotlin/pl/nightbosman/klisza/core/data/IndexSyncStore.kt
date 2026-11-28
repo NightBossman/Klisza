@@ -68,6 +68,8 @@ class IndexSyncStore(private val database: MediaIndex,
                 contentHash = base.contentHash.takeUnless { changed },
                 perceptualHash = if (changed) null else base.perceptualHash,
                 hasExif = !changed && base.hasExif,
+                meanBrightness = base.meanBrightness.takeUnless { changed },
+                laplacianVariance = base.laplacianVariance.takeUnless { changed },
                 enrichmentVersion = if (changed) 0 else base.enrichmentVersion,
                 ownerPackageName = record.ownerPackageName)
         }

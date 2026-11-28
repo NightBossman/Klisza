@@ -137,9 +137,9 @@ class MediaIndexTest {
             execSQL("INSERT INTO index_sync VALUES ('demo', 'v1', 42)")
             close()
         }
-        migrations.runMigrationsAndValidate(databaseName, 8, true, MediaIndex.MIGRATION_1_2, MediaIndex.MIGRATION_2_3,
+        migrations.runMigrationsAndValidate(databaseName, 9, true, MediaIndex.MIGRATION_1_2, MediaIndex.MIGRATION_2_3,
             MediaIndex.MIGRATION_3_4, MediaIndex.MIGRATION_4_5, MediaIndex.MIGRATION_5_6, MediaIndex.MIGRATION_6_7,
-            MediaIndex.MIGRATION_7_8).close()
+            MediaIndex.MIGRATION_7_8, MediaIndex.MIGRATION_8_9).close()
         val db = open()
         assertEquals(FolderClass.OWN, db.media().album("old")!!.folderClass)
         assertTrue(db.media().album("old")!!.archiveToCiemnia)
@@ -159,13 +159,16 @@ class MediaIndexTest {
             }
             close()
         }
-        migrations.runMigrationsAndValidate(databaseName, 8, true, MediaIndex.MIGRATION_7_8).close()
+        migrations.runMigrationsAndValidate(databaseName, 9, true, MediaIndex.MIGRATION_7_8, MediaIndex.MIGRATION_8_9).close()
         val dao = open().media()
         val image = requireNotNull(dao.item("IMAGE"))
         assertEquals("Demo", image.cameraModel)
         assertNull(image.perceptualHash)
         assertFalse(image.hasExif)
+        assertNull(image.meanBrightness)
+        assertNull(image.laplacianVariance)
         assertEquals(24, dao.item("VIDEO")?.videoFrameRate)
+        assertEquals(MediaEnrichmentStore.VERSION, dao.item("VIDEO")?.enrichmentVersion)
         assertEquals(listOf("IMAGE"), dao.pendingEnrichmentPage(MediaEnrichmentStore.VERSION, null, "").map { it.mediaId })
     }
 

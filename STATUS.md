@@ -21,7 +21,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ ·
 - H1 · część 3/3: Jasność, wariancja laplasjanu i malutkie obrazki z progami sprawdzonymi na `demo-media`.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- H1 · część 2/3 ukończona. Kolejka wzbogacania ma próbkę obrazu po orientacji EXIF. W części 3/3 użyj próbki do pomiaru jasności i wariancji laplasjanu, sprawdź progi na `demo-media` i uzupełnij kategorię malutkich obrazków. Przed próbami operacji na plikach sprawdź uprawnienie debug według docs/PULAPKI.md.
+- H1 · część 3/3: Jasność i wariancja laplasjanu są zapisywane w indeksie, migracja Room 8 → 9 zachowuje Podobne. Pozostały próg rozmazania, zapytania trzech kategorii, testy na `demo-media` i regresja POCO. Przed próbami operacji na plikach sprawdź uprawnienie debug według docs/PULAPKI.md.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista G (0.9.0): sprawdź rekordy, przejścia „Otwórz” i „Pokaż w siatce”, wspólny przełącznik ukryć oraz izolację Prywatnych. Sprawdź podziały, aktualizację postępu i skok z miesiąca do Wstęgi. Wykresy i akcje odbierz w obu motywach, z tekstem 200%, czytnikiem ekranu i skalą animacji 0. Pełna lista w docs/plans/LOOP-1.md.
