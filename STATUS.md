@@ -21,7 +21,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ ·
 - H1 · część 3/3: Jasność, wariancja laplasjanu i malutkie obrazki z progami sprawdzonymi na `demo-media`.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- H1 · część 3/3: Kod, testy lokalne i na POCO, podpis, repo-guard oraz sprzątanie są zakończone. Wynik w planie, progi w D-325–326. Pozostał pomiar CI na gałęzi `ci/h1-release-cache-20261128` (pierwsza próba 46176146895), usunięcie gałęzi i jej cache, zamknięcie H1 oraz push.
+- H1 · część 3/3: Kod, testy lokalne i na POCO, podpis, repo-guard i sprzątanie zakończone. Wynik w planie, progi w D-325–326. Sam cache CI dał 11:23 bez wyników i 1:04 po trafieniu. Pierwszą gałąź usunięto z cache. Pozostał wynik próby podziału 46177332726 na `ci/h1-release-split-20261128`, usunięcie gałęzi i jej cache, zamknięcie H1 i push.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista G (0.9.0): sprawdź rekordy, przejścia „Otwórz” i „Pokaż w siatce”, wspólny przełącznik ukryć oraz izolację Prywatnych. Sprawdź podziały, aktualizację postępu i skok z miesiąca do Wstęgi. Wykresy i akcje odbierz w obu motywach, z tekstem 200%, czytnikiem ekranu i skalą animacji 0. Pełna lista w docs/plans/LOOP-1.md.
