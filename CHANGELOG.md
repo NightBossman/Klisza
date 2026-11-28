@@ -4,6 +4,11 @@ Zmiany w Kliszy i Ciemni widoczne dla użytkownika. Format według [Keep a Chang
 
 ## [Nieopublikowane]
 
+## [0.9.0] - 2026-11-28
+
+### Dodano
+- Dodano Statystyki galerii z rekordami, podziałami, wykresami czasu i przejściem z wybranego miesiąca do Wstęgi.
+
 ## [0.8.0] - 2026-11-27
 
 ### Dodano

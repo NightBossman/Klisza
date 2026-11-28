@@ -36,6 +36,10 @@ Gradle zgłasza brak zadania dla `:app:verifyReleaseResources`. Uruchom `verifyR
 
 ## Android
 
+### Próba wznowienia usuwania albumu może przejść dopiero w powtórce
+
+W G2 pełna regresja na POCO zakończyła próbę `albumDeletionResumesTheConfirmedFilesAfterInterruptionButRespectsStop` z jednym elementem w Koszu zamiast dwóch po wznowieniu. Osobne uruchomienie całej klasy `AlbumTransfersTest` na tych samych APK zaliczyło tę próbę. Zachowaj wynik obu przebiegów. Przy kolejnym wystąpieniu porównaj generację MediaStore, wpis indeksu i zapis zamiaru bezpośrednio przed wznowieniem.
+
 ### Pasek po zmianie pliku może wyprzedzić stan siatki
 
 W F1 test Compose zobaczył pasek „Przeniesiono do kosza”, zanim siatka odebrała wynik zapytania Room. Przy sprawdzaniu obu skutków poczekaj na pasek i zmianę widoczności kafelka. Przed następną akcją poczekaj także na zniknięcie poprzedniego paska po Cofnij.
