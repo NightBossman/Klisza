@@ -514,7 +514,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
   Wynik (2026-11-28): W części 3/3 Klisza zapisuje jasność i wariancję laplasjanu, wykrywa Bardzo ciemne, Rozmazane i Malutkie obrazki oraz przenosi indeks do schematu 9 (D-325–326). Przeszło 129 testów JVM, trzy próby generatora, 67 prób zakresu i 252 próby regresji na POCO, z pominięciem próby karty SD w obu seriach. Zaliczone buildy Androida, podpis, profil startowy, lint, granice modułów, zasoby, repo-guard i 7/7 zadań CI na `main` (D-327).
 - **H2 · Interfejs** (KL-SPRZATACZ-1 do KL-SPRZATACZ-4, KL-SPRZATACZ-6, D-071, DS-EKRANY-10).
 
-  Wynik (2026-11-29): Sprzątacz ma osiem kategorii, zakres albumu, grupy z Przeglądarką, „Ignoruj”, progi w Ustawieniach i przenoszenie do Kosza po potwierdzeniu (D-328–329). Zaliczone buildy 0.10.0, podpis, lint, granice modułów, zasoby, repo-guard, 131 testów JVM, 374 Rust, 64 próby zakresu i 254 próby regresji na POCO. Próbę karty SD pominięto w obu seriach.
+  Wynik (2026-11-29): Sprzątacz ma osiem kategorii, zakres albumu, grupy z Przeglądarką, „Ignoruj”, progi w Ustawieniach i przenoszenie do Kosza po potwierdzeniu (D-328–329). Zaliczone buildy 0.10.0, podpis, lint, granice modułów, zasoby, repo-guard, 131 testów JVM, 374 Rust, 64 próby zakresu i 254 próby regresji na POCO, z pominięciem próby karty SD w obu seriach. CI 7/7, Release 9/9, a oba pliki [wydania wstępnego v0.10.0](https://github.com/NightBossman/Klisza/releases/tag/v0.10.0) pobrano i zweryfikowano.
 
 **Lista kontrolna właściciela (H):**
 - [ ] Duplikaty są prawdziwymi duplikatami, a egzemplarz do zachowania jest sensowny.
