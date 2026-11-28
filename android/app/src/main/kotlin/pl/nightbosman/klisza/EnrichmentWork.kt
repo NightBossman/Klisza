@@ -53,5 +53,6 @@ suspend fun KliszaApplication.enrichInBackground(): Boolean {
     if (BenchmarkMediaSetup.isolated || !EnrichmentWork.canRead(this)) return true
     indexSync.synchronize()
     if (indexSync.state.value !is InitialIndexState.Ready) return false
-    return enrichmentQueue.drain().pending == 0
+    val pass = enrichmentQueue.drain()
+    return pass.pending == 0 && !pass.duplicatesPending
 }

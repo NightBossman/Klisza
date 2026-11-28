@@ -14,7 +14,9 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
+import pl.nightbosman.klisza.cleaner.DuplicateAnalysis
 import pl.nightbosman.klisza.core.data.*
+import pl.nightbosman.klisza.core.files.MediaContentHashReader
 import pl.nightbosman.klisza.core.media.*
 import pl.nightbosman.klisza.core.model.*
 
@@ -60,7 +62,7 @@ class MediaStoreSyncTest {
         owned.remove(uri)
     }
 
-    private fun insert(pending: Boolean = false): Uri {
+    private fun insert(pending: Boolean = false, bytes: ByteArray? = null): Uri {
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, "demo-${owned.size}.mp4")
             put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
@@ -69,7 +71,10 @@ class MediaStoreSyncTest {
         }
         val uri = checkNotNull(resolver.insert(MediaStore.Video.Media.getContentUri(volume), values))
         owned += uri
-        resolver.openOutputStream(uri)!!.use { output -> context.assets.open("demo-media/landscape.mp4").use { it.copyTo(output) } }
+        resolver.openOutputStream(uri)!!.use { output ->
+            if (bytes == null) context.assets.open("demo-media/landscape.mp4").use { it.copyTo(output) }
+            else output.write(bytes)
+        }
         if (!pending) update(uri, MediaStore.MediaColumns.IS_PENDING, 0)
         return uri
     }
@@ -87,6 +92,39 @@ class MediaStoreSyncTest {
         val cover = pl.nightbosman.klisza.albums.loadFolderCover(context, item)
         assertNotNull(cover)
         assertTrue(cover!!.width > 0 && cover.height > 0)
+    }
+
+    @Test fun exactDuplicatesReadOnlyRepeatedSizesAndMatchOriginalBytes() = runBlocking {
+        val original = context.assets.open("demo-media/landscape.mp4").use { it.readBytes() }
+        val first = ContentUris.parseId(insert())
+        val second = ContentUris.parseId(insert())
+        val different = ContentUris.parseId(insert(bytes = original.copyOf().apply {
+            this[lastIndex] = (last().toInt() xor 1).toByte()
+        }))
+        val unique = ContentUris.parseId(insert(bytes = original + 0.toByte()))
+        sync.synchronize()
+        val dao = db.media()
+        val reads = mutableListOf<Long>()
+        val reader = MediaContentHashReader(context, EnrichmentDispatcher.io)
+        val analysis = DuplicateAnalysis(db, { item ->
+            reads += requireNotNull(item.mediaStoreId)
+            reader.read(item)
+        }, {})
+
+        assertTrue(analysis.drain())
+        assertEquals(setOf(first, second, different), reads.toSet())
+        val group = analysis.observeGroups().first().single()
+        assertEquals(setOf(first, second), (listOf(group.keeper) + group.duplicates).map { it.mediaStoreId }.toSet())
+        val expected = java.security.MessageDigest.getInstance("SHA-256").digest(original).toHexString()
+        val copy = requireNotNull(dao.storeItem(volume, second))
+        assertEquals(expected, copy.contentHash)
+        assertNotEquals(expected, dao.storeItem(volume, different)?.contentHash)
+        assertNull(dao.storeItem(volume, unique)?.contentHash)
+        assertTrue(analysis.drain())
+        assertEquals(3, reads.size)
+
+        db.metadata().putIgnore(CleanerIgnoreEntity(copy.mediaId, CleanerCategory.EXACT_DUPLICATES, 1))
+        assertTrue(analysis.observeGroups().first().isEmpty())
     }
 
     @Test fun observerAddsMovesAndRemovesRealMediaWithoutAnotherFullRead() = runBlocking {

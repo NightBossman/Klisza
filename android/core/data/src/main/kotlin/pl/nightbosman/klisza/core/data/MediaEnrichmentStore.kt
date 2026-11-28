@@ -46,6 +46,9 @@ class MediaEnrichmentStore(private val database: MediaIndex,
     suspend fun applyStatsMetadata(snapshot: MediaItemEntity, cameraModel: String?, videoFrameRate: Int?): Boolean =
         update(snapshot) { it.copy(cameraModel = cameraModel, videoFrameRate = videoFrameRate, enrichmentVersion = VERSION) }
 
+    suspend fun applyContentHash(snapshot: MediaItemEntity, contentHash: String): Boolean =
+        update(snapshot) { it.copy(contentHash = contentHash) }
+
     private suspend fun update(snapshot: MediaItemEntity, change: (MediaItemEntity) -> MediaItemEntity): Boolean = database.withTransaction {
         currentCoroutineContext().ensureActive()
         val current = database.media().item(snapshot.mediaId) ?: return@withTransaction false

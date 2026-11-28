@@ -39,6 +39,7 @@ class IndexSyncStore(private val database: MediaIndex,
                 record.path, record.displayName, record.mediaType, record.mimeType, album.albumId,
                 record.sizeBytes, modifiedAtMs = record.modifiedAtMs)
             val changed = old != null && old.generationModified != record.generation
+            val contentChanged = changed || base.sizeBytes != record.sizeBytes || base.modifiedAtMs != record.modifiedAtMs
             val enriched = !changed && (base.enrichmentVersion > 0 || base.detectedFormat != null || base.thumbHash != null)
             val name = FileNameParser.parse(record.displayName)
             val exif = if (changed) null else base.exifTakenAtMs
@@ -63,7 +64,7 @@ class IndexSyncStore(private val database: MediaIndex,
                 sourceApp = SourceAppPolicy.sourceApp(record.displayName, record.ownerPackageName),
                 isSuspiciousDate = date.isSuspiciousDate,
                 thumbHash = if (changed) null else base.thumbHash,
-                contentHash = if (changed) null else base.contentHash,
+                contentHash = base.contentHash.takeUnless { contentChanged },
                 perceptualHash = if (changed) null else base.perceptualHash,
                 enrichmentVersion = if (changed) 0 else base.enrichmentVersion,
                 ownerPackageName = record.ownerPackageName)

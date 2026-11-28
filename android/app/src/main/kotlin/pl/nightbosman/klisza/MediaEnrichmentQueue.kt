@@ -7,28 +7,33 @@ import kotlinx.coroutines.sync.withLock
 import pl.nightbosman.klisza.core.data.*
 import pl.nightbosman.klisza.core.model.InitialIndexState
 
-data class EnrichmentPass(val completed: Int, val failed: Int, val pending: Int)
+data class EnrichmentPass(val completed: Int, val failed: Int, val pending: Int, val duplicatesPending: Boolean = false)
 
 class MediaEnrichmentQueue(private val database: MediaIndex,
     private val enrich: suspend (MediaItemEntity) -> Boolean,
     private val requireAccess: () -> Unit = {},
-    private val pause: suspend () -> Unit = { delay(10) }) {
+    private val pause: suspend () -> Unit = { delay(10) },
+    private val analyzeDuplicates: suspend () -> Boolean = { true }) {
     private val mutex = Mutex()
     private val visible = MutableStateFlow<List<String>>(emptyList())
     fun setVisible(mediaIds: List<String>) { visible.value = mediaIds.distinct().take(256) }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     suspend fun observe(index: StateFlow<InitialIndexState>) {
+        var lastScannedRevision = 0L
         try {
-            merge(index.filterIsInstance<InitialIndexState.Ready>().map { Unit },
-                visible.drop(1).map { Unit }).conflate().collect {
-                try { drain() } catch (cancelled: CancellationException) { throw cancelled }
+            merge(index.filterIsInstance<InitialIndexState.Ready>().map { 1L }, visible.drop(1).map { 0L })
+                .runningFold(0L, Long::plus).drop(1).conflate().collect { revision ->
+                try {
+                    drain(includeDuplicates = revision != lastScannedRevision)
+                    lastScannedRevision = revision
+                } catch (cancelled: CancellationException) { throw cancelled }
                     catch (_: Exception) { }
             }
         } finally { setVisible(emptyList()) }
     }
 
-    suspend fun drain(): EnrichmentPass = mutex.withLock {
+    suspend fun drain(includeDuplicates: Boolean = true): EnrichmentPass = mutex.withLock {
         val dao = database.media()
         val version = MediaEnrichmentStore.VERSION
         val attempted = HashSet<String>()
@@ -67,6 +72,7 @@ class MediaEnrichmentQueue(private val database: MediaIndex,
             } catch (_: Exception) { failed++ }
             pause()
         }
-        EnrichmentPass(completed, failed, dao.pendingEnrichmentCount(version))
+        val duplicatesPending = includeDuplicates && !analyzeDuplicates()
+        EnrichmentPass(completed, failed, dao.pendingEnrichmentCount(version), duplicatesPending)
     }
 }

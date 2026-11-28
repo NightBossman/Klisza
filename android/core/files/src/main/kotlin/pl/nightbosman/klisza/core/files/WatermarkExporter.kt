@@ -167,13 +167,18 @@ private fun copyName(original: String, format: WatermarkOutput, suffix: Int): St
     return "${original.take(dot)}_wm$number.$outputExtension"
 }
 
-internal fun InputStream.sha256(checkCancelled: () -> Unit): ByteArray {
+internal fun InputStream.sha256(checkCancelled: () -> Unit, expectedSize: Long? = null): ByteArray {
     val digest = MessageDigest.getInstance("SHA-256")
     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+    var readBytes = 0L
     while (true) {
         checkCancelled()
         val count = read(buffer)
-        if (count < 0) return digest.digest()
+        if (count < 0) break
+        readBytes += count
+        if (expectedSize != null && readBytes > expectedSize) throw IOException("Original media changed size")
         digest.update(buffer, 0, count)
     }
+    if (expectedSize != null && readBytes != expectedSize) throw IOException("Original media changed size")
+    return digest.digest()
 }

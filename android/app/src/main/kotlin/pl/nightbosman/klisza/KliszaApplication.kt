@@ -11,7 +11,9 @@ import pl.nightbosman.klisza.core.media.AndroidSourceApps
 import pl.nightbosman.klisza.core.media.FilmstripLoader
 import pl.nightbosman.klisza.core.data.SourceAppRepository
 import pl.nightbosman.klisza.core.files.AlbumTransfers
+import pl.nightbosman.klisza.core.files.MediaContentHashReader
 import pl.nightbosman.klisza.albums.CacheFolderSuggestions
+import pl.nightbosman.klisza.cleaner.DuplicateAnalysis
 
 class KliszaApplication : Application(), Configuration.Provider {
     private val thumbnailLoader = lazy { pl.nightbosman.klisza.core.media.ThumbnailLoader(this) }
@@ -27,10 +29,14 @@ class KliszaApplication : Application(), Configuration.Provider {
         if (!BenchmarkMediaSetup.isolated && !EnrichmentWork.canRead(this)) throw SecurityException("Full media access required")
     }
     val mediaEnrichment by lazy { MediaEnrichment(mediaIndex, contentResolver, sourceApps, ::requireMediaAccess) }
+    internal val duplicateAnalysis by lazy {
+        val reader = MediaContentHashReader(this, EnrichmentDispatcher.io)
+        DuplicateAnalysis(mediaIndex, reader::read, ::requireMediaAccess)
+    }
     val enrichmentQueue by lazy {
         MediaEnrichmentQueue(mediaIndex, { item ->
             mediaEnrichment.enrich(item, BenchmarkMediaSetup.enrichmentUri(this, item))
-        }, ::requireMediaAccess)
+        }, ::requireMediaAccess, analyzeDuplicates = { BenchmarkMediaSetup.isolated || duplicateAnalysis.drain() })
     }
     private val storageMutex = Mutex()
     val albumTransfers by lazy { AlbumTransfers(this, mediaIndex, storageMutex) }

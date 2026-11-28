@@ -27,6 +27,27 @@ class MediaEnrichmentTest {
         modifiedAtMs = 1_791_028_800_000, generation = generation, ownerPackageName = "com.example.source")
     @After fun close() { db.close(); context.deleteDatabase(cacheName) }
 
+    @Test fun contentHashTracksTheCurrentFileAndExcludesPrivateTrashAndMissingItems() = runBlocking {
+        val records = (1L..5L).map { record(it, name = "photo-$it.jpg") }
+        sync.apply("demo", records)
+        val dao = db.media()
+        val items = records.map { requireNotNull(dao.storeItem("demo", it.id)) }
+        val (current, copy, private, trashed, missing) = items
+        dao.putItems(listOf(private.copy(isPrivate = true), missing.copy(isMissing = true)))
+        db.metadata().putTrash(TrashEntity(trashed.mediaId, trashed.albumId, trashed.path, trashed.displayName,
+            "trash/4.jpg", 1, null))
+        assertEquals(setOf(current.mediaId, copy.mediaId), dao.pendingContentHashes().map { it.mediaId }.toSet())
+
+        val hash = "a".repeat(64)
+        assertTrue(store.applyContentHash(current, hash))
+        sync.apply("demo", listOf(records.first().copy(generation = 2)))
+        assertNull(dao.item(current.mediaId)?.contentHash)
+        assertFalse(store.applyContentHash(current, hash))
+        assertFalse(store.applyContentHash(private, hash))
+        assertFalse(store.applyContentHash(trashed, hash))
+        assertFalse(store.applyContentHash(missing, hash))
+    }
+
     @Test fun sourceNamesAndIconsSurviveReopeningAndAnUninstalledLookup() = runBlocking {
         val database = MediaIndex.open(context, cacheName)
         val bytes = byteArrayOf(1, 2, 3)

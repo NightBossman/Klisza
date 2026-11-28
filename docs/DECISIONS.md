@@ -1937,3 +1937,9 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Wykres lat przełącza miesiące wybranego roku. Tapnięcie niepustego miesiąca otwiera jego pierwszy widoczny nagłówek. Przy sortowaniu według innej cechy Wstęga przechodzi na datę do wyboru sortowania lub opuszczenia zakładki, bez zapisu preferencji. Gdy filtry Wstęgi wyłączają wszystkie elementy miesiąca, Klisza pokazuje komunikat i przewija do najbliższego widocznego miesiąca, jeśli taki istnieje.
 - **Dlaczego:** Przejście działa także z sortowania według nazwy i zachowuje trwałe ustawienia widoczności oraz sortowania.
+
+### D-320 · Skróty z oryginałów i wybór egzemplarza Duplikatów (etap H1 · część 1/3)
+
+- **Decyzja:** Po synchronizacji kolejka wzbogacania odczytuje oryginalne bajty plików tylko dla powtarzających się dodatnich rozmiarów. Rozmiar, datę modyfikacji i generację sprawdza przed i po odczycie. Zachowuje skrót w istniejącym polu indeksu po ponownym sprawdzeniu wersji rekordu. Gdy system odmawia dostępu do oryginalnych bajtów, plik czeka na następny przebieg z odpowiednim dostępem. [Odczyt oryginałów w Androidzie](https://developer.android.com/reference/android/provider/MediaStore#setRequireOriginal(android.net.Uri)).
+- **Decyzja:** Sugestie zachowują widoczność galerii i ograniczenie do albumu. Spośród Duplikatów Sprzątacz proponuje zostawić najpierw egzemplarz z folderu aparatu, potem najwcześniej dodany, a przy remisie rozstrzyga stałe ID.
+- **Dlaczego:** Skrót nie może zależeć od systemowego usuwania metadanych. Wybór egzemplarza jest powtarzalny, także gdy nazwa kopii różni się od nazwy oryginału.

@@ -31,6 +31,8 @@ private const val FOLDER_HIDE_SCOPE = "COALESCE(" + DIRECT_HIDE_SCOPE +
 private const val GRID_VISIBILITY = AVAILABLE_MEDIA + " AND NOT " + APP_HIDDEN +
     " AND NOT EXISTS (SELECT 1 FROM albums a WHERE a.albumId = m.albumId AND " + FOLDER_HIDE_SCOPE + " IS NOT NULL)"
 private const val GRID_FROM = " FROM media_items m WHERE " + GRID_VISIBILITY
+private const val DUPLICATE_SCOPE = GRID_VISIBILITY + " AND (:albumId IS NULL OR m.albumId = :albumId)" +
+    " AND NOT EXISTS (SELECT 1 FROM cleaner_ignores i WHERE i.mediaId = m.mediaId AND i.category = 'EXACT_DUPLICATES')"
 private const val SYSTEM_HIDDEN = "EXISTS (SELECT 1 FROM albums a WHERE a.albumId = m.albumId AND (" +
     DIRECT_HIDE_SCOPE + " = 'SYSTEM' OR " + SYSTEM_HIDE_PARENT + "))"
 private const val STATS_COLUMNS = GRID_COLUMNS + ", m.albumId, m.rotationDegrees, m.isSuspiciousDate, " +
@@ -97,6 +99,36 @@ abstract class MediaDao {
     abstract suspend fun pendingVisibleEnrichment(version: Int, ids: List<String>): List<String>
     @Query("SELECT COUNT(*) " + PENDING_ENRICHMENT)
     abstract suspend fun pendingEnrichmentCount(version: Int): Int
+
+    @Query("""
+        WITH repeated_sizes AS (
+            SELECT m.sizeBytes FROM media_items m WHERE m.sizeBytes > 0 AND
+    """ + AVAILABLE_MEDIA + """ GROUP BY m.sizeBytes HAVING COUNT(*) > 1)
+        SELECT m.mediaId, m.sizeBytes FROM media_items m JOIN repeated_sizes USING (sizeBytes)
+        WHERE m.contentHash IS NULL AND
+    """ + AVAILABLE_MEDIA + " ORDER BY COALESCE(m.takenAt, m.modifiedAtMs) DESC, m.mediaId")
+    abstract suspend fun pendingContentHashes(): List<ContentHashCandidate>
+
+    @Query("SELECT m.* FROM media_items m WHERE m.mediaId = :mediaId AND m.sizeBytes = :sizeBytes " +
+        "AND m.contentHash IS NULL AND " + AVAILABLE_MEDIA)
+    abstract suspend fun contentHashCandidate(mediaId: String, sizeBytes: Long): MediaItemEntity?
+
+    @Transaction
+    @Query("""
+        WITH exact_groups AS (
+            SELECT m.contentHash, m.sizeBytes FROM media_items m
+            WHERE m.contentHash IS NOT NULL AND
+    """ + DUPLICATE_SCOPE + """ GROUP BY m.contentHash, m.sizeBytes HAVING COUNT(*) > 1)
+        SELECT
+    """ + GRID_COLUMNS + """, m.contentHash
+        FROM media_items m JOIN exact_groups USING (contentHash, sizeBytes)
+        WHERE
+    """ + DUPLICATE_SCOPE + """
+        ORDER BY m.sizeBytes DESC, m.contentHash,
+            (m.path LIKE 'DCIM/Camera/%') DESC,
+            (m.addedAtMs IS NULL), m.addedAtMs, m.mediaId
+    """)
+    abstract fun observeExactDuplicates(albumId: String? = null): Flow<List<ExactDuplicate>>
     @Query("SELECT * FROM index_sync WHERE volumeName = :volumeName")
     abstract suspend fun sync(volumeName: String): IndexSyncEntity?
     @Query("SELECT * FROM albums ORDER BY albumId")
@@ -275,6 +307,10 @@ abstract class MediaDao {
     @Query("SELECT a.*, (SELECT COUNT(*) FROM media_items m WHERE m.albumId = a.albumId AND m.isMissing = 0 AND m.isPrivate = 0 AND m.mediaId NOT IN (SELECT mediaId FROM trash)) AS itemCount, COALESCE((SELECT c.mediaId FROM media_items c WHERE c.albumId = a.albumId AND c.mediaId = a.coverMediaId AND c.isMissing = 0 AND c.isPrivate = 0 AND c.mediaId NOT IN (SELECT mediaId FROM trash) LIMIT 1), (SELECT c.mediaId FROM media_items c WHERE c.albumId = a.albumId AND c.isMissing = 0 AND c.isPrivate = 0 AND c.mediaId NOT IN (SELECT mediaId FROM trash) ORDER BY c.takenAt DESC, c.mediaId LIMIT 1)) AS visibleCoverId FROM albums a WHERE a.missingSinceMs IS NULL AND a.hideScope IS NULL AND a.albumId NOT IN (SELECT albumId FROM hide_rules WHERE albumId IS NOT NULL) ORDER BY a.name COLLATE NOCASE, a.albumId")
     @Transaction abstract fun observeClaimFolders(): Flow<List<ClaimFolder>>
 }
+
+data class ContentHashCandidate(val mediaId: String, val sizeBytes: Long)
+
+data class ExactDuplicate(@Embedded val item: GridMediaItem, val contentHash: String)
 
 data class AlbumSummary(val albumId: String, val itemCount: Int, val coverMediaId: String?)
 

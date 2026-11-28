@@ -128,6 +128,22 @@ internal class AlbumMediaStore(private val context: Context) {
         null
     }
 
+    fun originalHash(item: MediaItemEntity, checkCancelled: () -> Unit): String {
+        val uri = sourceUri(item)
+        fun checkVersion() {
+            checkCancelled()
+            val row = row(uri)
+            if (row == null || row.pending || row.path != item.path || row.generation != item.generationModified ||
+                row.modifiedAtMs != item.modifiedAtMs || row.size != item.sizeBytes) {
+                throw IOException("Original media changed")
+            }
+        }
+        checkVersion()
+        val digest = originalStream(uri).use { it.sha256(checkCancelled, item.sizeBytes) }
+        checkVersion()
+        return digest.toHexString()
+    }
+
     fun move(uri: Uri, source: MediaRow, target: AlbumEntity, name: String, related: Uri?): MediaRow {
         val values = ContentValues().apply { put(RELATIVE_PATH, target.path); put(DISPLAY_NAME, name) }
         val extras = Bundle().apply {
