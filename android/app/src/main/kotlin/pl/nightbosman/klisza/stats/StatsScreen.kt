@@ -130,6 +130,7 @@ internal fun StatsRoute(repository: StatsRepository, settings: AppSettings, allF
                     navigation::toggleViewerChrome, observeMetadata = photos?.let { it::viewerMetadata },
                     observeDetails = photos?.let { it::viewerDetails }, videoMuted = settings.videoMuted, onVideoMuted = setVideoMuted,
                     loadVideoPosition = photos?.let { it::videoPosition }, saveVideoPosition = photos?.let { it::saveVideoPosition },
+                    onOpen = photos?.let { it::recordOpen },
                     localUris = opened.localUri?.let { mapOf(mediaId to it) }.orEmpty())
             }
         }

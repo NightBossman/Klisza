@@ -444,6 +444,7 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                     videoMuted = state.settings!!.videoMuted, onVideoMuted = viewModel::setVideoMuted.takeUnless { state.saving },
                     loadVideoPosition = photosViewModel?.let { it::videoPosition },
                     saveVideoPosition = photosViewModel?.let { it::saveVideoPosition },
+                    onOpen = photosViewModel?.let { it::recordOpen },
                     onToggleFavorite = toggleFavorites?.let { toggle -> { toggle(setOf(it)) } }, notice = notice,
                     onAddToAlbum = openAddToAlbum?.let { open -> { open(listOf(it), destination.albumId) } },
                     onSetCover = setCover?.let { save -> { save(it, null) } },

@@ -73,6 +73,13 @@ abstract class MetadataDao {
         if (updateReceipt(receipt) == 0) insertReceipt(receipt)
     }
     @Upsert abstract suspend fun putOpen(open: MediaOpenEntity)
+    @Query("""
+        INSERT OR REPLACE INTO media_opens (mediaId, openCount, lastOpenedAtMs)
+        SELECT m.mediaId, COALESCE(o.openCount, 0) + 1, MAX(COALESCE(o.lastOpenedAtMs, :openedAtMs), :openedAtMs)
+        FROM media_items m LEFT JOIN media_opens o ON o.mediaId = m.mediaId
+        WHERE m.mediaId = :mediaId AND NOT EXISTS (SELECT 1 FROM trash t WHERE t.mediaId = m.mediaId)
+    """)
+    abstract suspend fun recordOpen(mediaId: String, openedAtMs: Long)
     @Upsert abstract suspend fun putIgnore(ignore: CleanerIgnoreEntity)
     @Upsert abstract suspend fun putPreset(preset: WatermarkPresetEntity)
     @Query("SELECT * FROM watermark_presets ORDER BY lastUsedAtMs DESC, presetId")

@@ -5,6 +5,7 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -30,6 +31,19 @@ class MediaIndexTest {
     }
 
     private fun open(): MediaIndex = MediaIndex.open(context, databaseName).also { database = it }
+
+    @Test fun concurrentOpensPersistWithTheLatestTimestampAndSkipUnknownItems() = runBlocking {
+        val db = open()
+        val item = item()
+        db.media().putAlbum(album())
+        db.media().putItems(listOf(item))
+        val metadata = db.metadata()
+        (12L downTo 1L).map { time -> async { metadata.recordOpen(item.mediaId, time) } }.awaitAll()
+        metadata.recordOpen("unindexed-external-media", 99)
+        assertNull(metadata.opens("unindexed-external-media"))
+        db.close()
+        assertEquals(MediaOpenEntity(item.mediaId, 12, 12), open().metadata().opens(item.mediaId))
+    }
 
     @Test fun statsObserveVisibilityWithoutIncludingPrivateOrTrashedMedia() = runBlocking {
         val db = open()

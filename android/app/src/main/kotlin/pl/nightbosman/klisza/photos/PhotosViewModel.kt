@@ -75,6 +75,18 @@ class PhotosViewModel(private val dao: MediaDao, settings: Flow<AppSettings> = f
             false
         }
 
+    fun recordOpen(mediaId: String) {
+        val metadata = metadata ?: return
+        val openedAtMs = System.currentTimeMillis()
+        viewModelScope.launch {
+            try {
+                metadata.recordOpen(mediaId, openedAtMs)
+            } catch (_: SQLiteException) {
+                Log.w("PhotosViewModel", "Could not record media open")
+            }
+        }
+    }
+
     suspend fun videoPosition(item: GridMediaItem): Long = videoPositions.withLock {
         try {
             metadata?.videoPosition(item.mediaId, item.generationModified, item.modifiedAtMs, item.sizeBytes) ?: 0L

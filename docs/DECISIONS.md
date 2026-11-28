@@ -1943,3 +1943,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 - **Decyzja:** Po synchronizacji kolejka wzbogacania odczytuje oryginalne bajty plików tylko dla powtarzających się dodatnich rozmiarów. Rozmiar, datę modyfikacji i generację sprawdza przed i po odczycie. Zachowuje skrót w istniejącym polu indeksu po ponownym sprawdzeniu wersji rekordu. Gdy system odmawia dostępu do oryginalnych bajtów, plik czeka na następny przebieg z odpowiednim dostępem. [Odczyt oryginałów w Androidzie](https://developer.android.com/reference/android/provider/MediaStore#setRequireOriginal(android.net.Uri)).
 - **Decyzja:** Sugestie zachowują widoczność galerii i ograniczenie do albumu. Spośród Duplikatów Sprzątacz proponuje zostawić najpierw egzemplarz z folderu aparatu, potem najwcześniej dodany, a przy remisie rozstrzyga stałe ID.
 - **Dlaczego:** Skrót nie może zależeć od systemowego usuwania metadanych. Wybór egzemplarza jest powtarzalny, także gdy nazwa kopii różni się od nazwy oryginału.
+
+### D-321 · Kiedy liczy się otwarcie elementu (etap H1 · część 1/3)
+
+- **Decyzja:** Klisza liczy jedno otwarcie po pełnej sekundzie widoczności podglądu lub klatki filmu na ustalonej stronie Przeglądarki na pierwszym planie. Przewinięcie, otwarcie Opcji lub przejście w tło przerywa bieżące odmierzanie. Powrót na tę samą stronę w trwającej wizycie zachowuje już zaliczone otwarcie. Ustalenie innej strony zaczyna nową wizytę. Zapis dotyczy elementów o trwałym ID z indeksu i atomowo zwiększa licznik oraz zachowuje najpóźniejszy czas.
+- **Dlaczego:** Wstępnie załadowany sąsiad, niedostępny podgląd i szybkie przewinięcie nie świadczą o obejrzeniu pliku. Atomowy zapis zachowuje wszystkie otwarcia także przy równoczesnych zapisach.

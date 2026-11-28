@@ -21,7 +21,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ ·
 - H1 · część 1/3: Duplikaty według rozmiaru i SHA-256 oraz liczenie otwarć elementów.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- H1 · część 1/3: grupowanie Duplikatów i przyrostowy zapis SHA-256 są gotowe w kodzie. Zostało liczenie otwarć, testy na POCO i zamknięcie części.
+- H1 · część 1/3: Duplikaty i liczenie otwarć przeszły 70 prób zakresu na POCO. Zaliczone 125 JVM, buildy, podpis, lint, granice modułów i zasoby. Została pełna regresja na już zainstalowanych APK, sprzątanie POCO i zamknięcie części.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista G (0.9.0): sprawdź rekordy, przejścia „Otwórz” i „Pokaż w siatce”, wspólny przełącznik ukryć oraz izolację Prywatnych. Sprawdź podziały, aktualizację postępu i skok z miesiąca do Wstęgi. Wykresy i akcje odbierz w obu motywach, z tekstem 200%, czytnikiem ekranu i skalą animacji 0. Pełna lista w docs/plans/LOOP-1.md.

@@ -52,6 +52,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOf
@@ -97,7 +98,7 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
     originalUri: Pair<String, Uri>? = null, onWatermark: ((GridMediaItem, Uri) -> Unit)? = null,
     onAddToAlbum: ((GridMediaItem) -> Unit)? = null, onSetCover: ((String) -> Unit)? = null,
     onRename: ((String) -> Unit)? = null, onTrash: ((String) -> Unit)? = null,
-    localUris: Map<String, Uri> = emptyMap()) {
+    localUris: Map<String, Uri> = emptyMap(), onOpen: ((String) -> Unit)? = null) {
     val animations = LocalKliszaAnimationsEnabled.current
     val scheme = MaterialTheme.motionScheme
     val tileBackground = MaterialTheme.colorScheme.surfaceContainer
@@ -150,6 +151,9 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                 else rememberSaveable { mutableStateOf<String?>(null) }
             var showDetails by if (privateAlbum) remember { mutableStateOf(false) }
                 else rememberSaveable { mutableStateOf(false) }
+            val visitId = settledItem?.mediaId
+            var countedId by if (privateAlbum) remember(visitId) { mutableStateOf<String?>(null) }
+                else rememberSaveable(visitId) { mutableStateOf<String?>(null) }
             val active = !pager.isScrollInProgress && lifecycle == Lifecycle.State.RESUMED && motion.interactive
             val videoItem = settledItem?.takeIf { active && it.mediaType == MediaType.VIDEO }
             val videoUri = videoItem?.let {
@@ -176,9 +180,13 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                 val uri = remember(item.volumeName, item.mediaStoreId, item.path, item.mediaType, originalUri, localUris[item.mediaId]) {
                     uriFor(item)
                 }
+                val recordOpen = onOpen?.takeIf {
+                    settled && active && sheetFor == null && countedId != item.mediaId && !BenchmarkMediaSetup.isolated
+                }
                 ViewerPage(item, uri, size, opening?.takeIf { it.mediaId == item.mediaId }?.bitmap, motion,
                     zoom.takeIf { settled }, toggleLabel, onToggleChrome,
-                    active = settled && active, video = video.takeIf { settled }, external = originalUri?.first == item.mediaId)
+                    active = settled && active, video = video.takeIf { settled }, external = originalUri?.first == item.mediaId,
+                    onOpened = recordOpen?.let { open -> { countedId = item.mediaId; open(item.mediaId) } })
             }
             if (visible) {
                 val item = items.getOrNull(pager.currentPage)
@@ -248,7 +256,7 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private fun ViewerPage(item: GridMediaItem, uri: Uri, size: Size, openingPreview: Bitmap?, motion: ViewerMotion,
     zoom: ViewerZoom?, toggleLabel: String, onToggle: () -> Unit, active: Boolean,
-    video: ViewerVideoPlayback?, external: Boolean) {
+    video: ViewerVideoPlayback?, external: Boolean, onOpened: (() -> Unit)?) {
     val context = LocalContext.current
     val (displayed, failed) = key(uri, item.generationModified, item.modifiedAtMs, item.sizeBytes, size) {
         val result by produceState(openingPreview?.let { ViewerImage(it) } to false) {
@@ -262,6 +270,14 @@ private fun ViewerPage(item: GridMediaItem, uri: Uri, size: Size, openingPreview
     }
     val image = displayed?.bitmap
     val animated = displayed?.animated == true
+    val currentOpen by rememberUpdatedState(onOpened)
+    val visibleForOpen = onOpened != null && (image != null || video?.frameVisible == true)
+    LaunchedEffect(visibleForOpen) {
+        if (visibleForOpen) {
+            delay(1_000)
+            currentOpen?.invoke()
+        }
+    }
     LaunchedEffect(zoom, image) {
         if (!failed && image != null) zoom?.setImageSize(image.width, image.height)
     }

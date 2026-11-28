@@ -485,6 +485,38 @@ class NavigationScreenTest {
         compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     }
 
+    @Test fun viewerCountsOnlyDisplayedVisitsThatLastASecond() {
+        val preview = ThumbHashCodec.encode(1, 1, byteArrayOf(40, 80, 120, -1))
+        fun item(id: String, storeId: Long) = MediaItemEntity(id, "demo", storeId,
+            "Pictures/Demo/$id.jpg", "$id.jpg", MediaType.IMAGE, "image/jpeg", null, 42, modifiedAtMs = 0,
+            thumbHash = preview)
+        renderApp(listOf(item("first", 1), item("second", 2)), animations = false)
+        fun opens(id: String) = runBlocking { mediaIndex!!.metadata().opens(id)?.openCount ?: 0L }
+        val first = compose.onNodeWithTag("tile_first")
+        waitForTag("tile_first")
+        compose.mainClock.autoAdvance = false
+        try {
+            first.performClick()
+            compose.mainClock.advanceTimeBy(600)
+            compose.onNodeWithTag("viewer_page_first").assertIsDisplayed()
+            assertEquals(0L, opens("first"))
+            back()
+            compose.mainClock.advanceTimeBy(1_200)
+            assertEquals(0L, opens("first"))
+        } finally { compose.mainClock.autoAdvance = true }
+
+        first.performClick()
+        compose.waitUntil(5_000) { opens("first") == 1L }
+        assertEquals(0L, opens("second"))
+        compose.onNodeWithTag("viewer_page_first").performTouchInput { click() }
+        compose.mainClock.advanceTimeBy(1_200)
+        assertEquals(1L, opens("first"))
+        compose.onNodeWithTag("viewer_page_first").performTouchInput { swipeLeft() }
+        compose.waitUntil(5_000) { opens("second") == 1L }
+        compose.onNodeWithTag("viewer_page_second").performTouchInput { swipeRight() }
+        compose.waitUntil(5_000) { opens("first") == 2L }
+    }
+
     @Test fun viewerAndSelectionToggleTheSameFavoritesAndPlayHapticsForWrites() {
         fun item(id: String, storeId: Long) = MediaItemEntity(id, "demo", storeId,
             "Pictures/Demo/$id.jpg", "$id.jpg", MediaType.IMAGE, "image/jpeg", null, 42, modifiedAtMs = 0)
