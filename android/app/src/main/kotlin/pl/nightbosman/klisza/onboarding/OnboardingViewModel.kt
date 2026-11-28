@@ -7,6 +7,7 @@ import java.io.IOException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import pl.nightbosman.klisza.cleaner.CleanerThreshold
 import pl.nightbosman.klisza.core.data.SettingsRepository
 import pl.nightbosman.klisza.core.model.*
 
@@ -149,6 +150,8 @@ class OnboardingViewModel(
     fun setSmallImageFilter(enabled: Boolean) = writeSettings({ it.copy(smallImageFilter = enabled) })
     fun setShowHidden(enabled: Boolean) = writeSettings({ it.copy(showHidden = enabled) })
     fun setIncludeHiddenInStats(enabled: Boolean) = writeSettings({ it.copy(includeHiddenInStats = enabled) })
+    internal fun setCleanerThreshold(threshold: CleanerThreshold, value: Int) =
+        writeSettings({ threshold.apply(it, value) })
     fun setSmallImageThreshold(pixels: Int) = writeSettings({ it.copy(smallImageThresholdPx = pixels) })
     fun setViewerChrome(chrome: ViewerChrome) = writeSettings({ it.copy(viewerChrome = chrome) })
     fun setVideoMuted(muted: Boolean) = writeSettings({ it.copy(videoMuted = muted) })

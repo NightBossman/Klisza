@@ -11,10 +11,12 @@ import pl.nightbosman.klisza.core.designsystem.KliszaHaptic
 import pl.nightbosman.klisza.core.designsystem.rememberKliszaHaptics
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.files.DeleteCoordinator
+import pl.nightbosman.klisza.core.model.GridMediaItem
 
 @Composable
 internal fun rememberMoveToTrash(coordinator: DeleteCoordinator?, notice: SnackbarHostState, retentionDays: Int?,
-    allFiles: Boolean, privateUnlocked: () -> Boolean, onMoved: (Set<String>) -> Unit): ((Set<String>) -> Unit)? {
+    allFiles: Boolean, privateUnlocked: () -> Boolean, expectedItems: ((Set<String>) -> Map<String, GridMediaItem>)? = null,
+    onMoved: (Set<String>) -> Unit): ((Set<String>) -> Unit)? {
     if (coordinator == null) return null
     return key(notice) {
         val scope = rememberCoroutineScope()
@@ -34,7 +36,8 @@ internal fun rememberMoveToTrash(coordinator: DeleteCoordinator?, notice: Snackb
                 }
                 writing = true
                 val result = try {
-                    coordinator.moveToTrash(ids, retentionDays, trashDayMs, privateUnlocked)
+                    coordinator.moveToTrash(ids, retentionDays, trashDayMs,
+                        expectedItems = expectedItems?.invoke(ids), privateUnlocked = privateUnlocked)
                 } finally { writing = false }
                 val undo = result.undo
                 if (undo == null) {

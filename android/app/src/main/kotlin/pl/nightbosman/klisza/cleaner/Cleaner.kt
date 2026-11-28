@@ -104,7 +104,9 @@ internal class Cleaner(database: MediaIndex, private val duplicates: DuplicateAn
 
     suspend fun clearIgnores() = metadata.clearCleanerIgnores()
 
-    suspend fun albumFor(mediaId: String) = media.observeStatsItem(mediaId, includeHidden = false).first()
+    fun observeVisibleItem(mediaId: String) = media.observeStatsItem(mediaId, includeHidden = false)
+
+    suspend fun albumFor(mediaId: String) = observeVisibleItem(mediaId).first()
 }
 
 internal fun cleanerDaysRemaining(installedAtMs: Long, now: Long, days: Int): Int {
@@ -115,4 +117,5 @@ internal fun cleanerDaysRemaining(installedAtMs: Long, now: Long, days: Int): In
 private fun singles(category: CleanerCategory, items: List<GridMediaItem>) =
     CleanerCategoryResult(category, items.map { CleanerGroup(listOf(it)) })
 
-private fun Sequence<GridMediaItem>.totalBytes() = sumOf { it.sizeBytes.coerceAtLeast(0) }
+private fun Sequence<GridMediaItem>.totalBytes() =
+    fold(0L) { total, item -> total + item.sizeBytes.coerceIn(0, Long.MAX_VALUE - total) }

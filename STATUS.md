@@ -21,8 +21,8 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ ·
 - H2: Ekran Sprzątacza, karty kategorii, widok grup, „Ignoruj”, zakres albumu i usuwanie przez Koordynator usuwania.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- H2: Sprzątacz odczytuje osiem kategorii, oblicza pozostały czas zbierania danych i zapisuje „Ignoruj”.
-- Zostały ekran galerii i albumu, Przeglądarka grup, Ustawienia, próby na POCO i wydanie 0.10.0.
+- H2: Sprzątacz ma ekran galerii i albumu, karty ośmiu kategorii, Przeglądarkę grup, „Ignoruj”, progi w Ustawieniach i przenoszenie do Kosza.
+- Zostały końcowe kontrole, próby na POCO, aktualizacja README oraz zamknięcie kategorii H i wydanie 0.10.0.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista G (0.9.0): sprawdź rekordy, przejścia „Otwórz” i „Pokaż w siatce”, wspólny przełącznik ukryć oraz izolację Prywatnych. Sprawdź podziały, aktualizację postępu i skok z miesiąca do Wstęgi. Wykresy i akcje odbierz w obu motywach, z tekstem 200%, czytnikiem ekranu i skalą animacji 0. Pełna lista w docs/plans/LOOP-1.md.

@@ -18,12 +18,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import pl.nightbosman.klisza.albums.AlbumsDisplayDialog
 import pl.nightbosman.klisza.albums.albumColumnsLabel
+import pl.nightbosman.klisza.cleaner.CleanerSettings
+import pl.nightbosman.klisza.cleaner.CleanerThreshold
 import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.model.*
 
 @Composable
-fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed: Boolean,
+internal fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed: Boolean,
     onBack: () -> Unit, onTheme: (ThemeMode) -> Unit, onDynamicColors: (Boolean) -> Unit,
     onClaimFolders: () -> Unit, onReviewAccess: () -> Unit, dynamicColorsAvailable: Boolean = wallpaperColorsAvailable(),
     onGridDensity: (GridDensity) -> Unit = {}, onSparseBadges: (Boolean) -> Unit = {},
@@ -33,7 +35,8 @@ fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed: Boolean,
     onSmallImageFilter: (Boolean) -> Unit = {}, onSmallImageThreshold: (Int) -> Unit = {},
     onShowHidden: (Boolean) -> Unit = {}, onHiddenFolders: (() -> Unit)? = null,
     onTrashRetention: (suspend (Int?, Int) -> Int)? = null,
-    onIncludeHiddenInStats: (Boolean) -> Unit = {}) {
+    onIncludeHiddenInStats: (Boolean) -> Unit = {}, onCleanerThreshold: ((CleanerThreshold, Int) -> Unit)? = null,
+    onClearCleanerIgnores: (suspend () -> Unit)? = null) {
     var themePicker by rememberSaveable { mutableStateOf(false) }
     var densityPicker by rememberSaveable { mutableStateOf(false) }
     var viewerPicker by rememberSaveable { mutableStateOf(false) }
@@ -120,6 +123,7 @@ fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed: Boolean,
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        if (onCleanerThreshold != null) CleanerSettings(settings, saving, onCleanerThreshold, onClearCleanerIgnores)
         if (onTrashRetention != null) {
             Text(stringResource(R.string.settings_notifications), style = MaterialTheme.typography.titleSmall)
             TrashNotificationSettingsButton()

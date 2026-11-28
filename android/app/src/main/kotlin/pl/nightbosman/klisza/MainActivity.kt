@@ -177,7 +177,7 @@ class MainActivity : ComponentActivity() {
                         navigation = navigation, photosViewModel = photos, thumbnails = dependencies.thumbnails, albumsViewModel = albums,
                         albumTransfers = dependencies.albumTransfers, cacheSuggestions = dependencies.cacheFolderSuggestions,
                         privateAccess = privateAccess, trashMaintenance = dependencies.trashMaintenance,
-                        stats = stats,
+                        stats = stats, cleaner = dependencies.cleaner,
                         restoreTrashRequested = restoreTrashRequested,
                         consumeTrashRestore = { restoreTrashRequested = false }) { chrome ->
                         LaunchedEffect(darkTheme, chrome) { applyViewerSystemBars(darkTheme, chrome) }

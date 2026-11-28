@@ -36,6 +36,7 @@ import pl.nightbosman.klisza.core.data.TrashEntity
 import pl.nightbosman.klisza.core.data.TrashRepository
 import pl.nightbosman.klisza.core.data.TrashTile
 import pl.nightbosman.klisza.core.model.FolderPolicy
+import pl.nightbosman.klisza.core.model.GridMediaItem
 import pl.nightbosman.klisza.core.model.PRIVATE_ALBUM_PATH
 import pl.nightbosman.klisza.core.model.TRASH_PATH
 import pl.nightbosman.klisza.core.model.isTrashPath
@@ -81,7 +82,7 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
     }
 
     suspend fun moveToTrash(ids: Set<String>, retentionDays: Int?, dayMs: Long = TimeUnit.DAYS.toMillis(1),
-        privateUnlocked: () -> Boolean = { false }): TrashMoveResult =
+        expectedItems: Map<String, GridMediaItem>? = null, privateUnlocked: () -> Boolean = { false }): TrashMoveResult =
         storageMutex.withLock {
             withContext(Dispatchers.IO) {
                 if (!ready()) return@withContext TrashMoveResult(0, ids.size)
@@ -90,7 +91,9 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
                 val expiresAt = retentionDays?.let { now + dayMs * it }
                 for (id in ids) {
                     currentCoroutineContext().ensureActive()
-                    val destination = storageResult { trashItem(id, now, expiresAt, privateUnlocked) }
+                    val expected = expectedItems?.get(id)
+                    if (expectedItems != null && expected == null) continue
+                    val destination = storageResult { trashItem(id, now, expiresAt, privateUnlocked, expected = expected) }
                     if (destination != null) completed[id] = destination
                     if (journal.readRecord() != null) break
                 }
@@ -301,9 +304,12 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
     }
 
     private suspend fun trashItem(id: String, now: Long, expiresAt: Long?, privateUnlocked: () -> Boolean,
-        albumDeletion: Boolean = false): String? {
+        albumDeletion: Boolean = false, expected: GridMediaItem? = null): String? {
         // A detached volume marks its index rows missing before it can be mounted and checked again.
         val item = dao.item(id)?.takeUnless { it.isMissing && !albumDeletion } ?: return null
+        if (expected != null && (item.volumeName != expected.volumeName || item.mediaStoreId != expected.mediaStoreId ||
+                item.path != expected.path || item.generationModified != expected.generationModified ||
+                item.modifiedAtMs != expected.modifiedAtMs || item.sizeBytes != expected.sizeBytes)) return null
         if (metadata.trash(id) != null || isTrashPath(item.path)) return null
         val source = store.resolvePath(item.volumeName, item.path)
         if (!Files.isRegularFile(source, NOFOLLOW_LINKS)) return null

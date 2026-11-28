@@ -14,6 +14,7 @@ import pl.nightbosman.klisza.core.files.AlbumTransfers
 import pl.nightbosman.klisza.core.files.MediaContentHashReader
 import pl.nightbosman.klisza.albums.CacheFolderSuggestions
 import pl.nightbosman.klisza.cleaner.DuplicateAnalysis
+import pl.nightbosman.klisza.cleaner.Cleaner
 
 class KliszaApplication : Application(), Configuration.Provider {
     private val thumbnailLoader = lazy { pl.nightbosman.klisza.core.media.ThumbnailLoader(this) }
@@ -32,6 +33,9 @@ class KliszaApplication : Application(), Configuration.Provider {
     internal val duplicateAnalysis by lazy {
         val reader = MediaContentHashReader(this, EnrichmentDispatcher.io)
         DuplicateAnalysis(mediaIndex, reader::read, ::requireMediaAccess)
+    }
+    internal val cleaner by lazy {
+        Cleaner(mediaIndex, duplicateAnalysis, packageManager.getPackageInfo(packageName, 0).firstInstallTime)
     }
     val enrichmentQueue by lazy {
         MediaEnrichmentQueue(mediaIndex, { item ->

@@ -34,6 +34,7 @@ internal fun AlbumScreen(album: AlbumEntity?, collection: Collection?, selection
     onClaim: (Boolean) -> Unit, sources: List<ScreenshotSource>, source: String?, onSource: (String?) -> Unit,
     notice: SnackbarHostState?, onPickCover: (() -> Unit)?, onRename: (() -> Unit)?, selectionActions: @Composable () -> Unit,
     onHide: (() -> Unit)? = null, onDeleteAlbum: (() -> Unit)? = null, showAlbumMenu: Boolean = true,
+    onCleaner: (() -> Unit)? = null,
     grid: @Composable () -> Unit) {
     val title = when {
         collection != null -> stringResource(collection.label)
@@ -49,7 +50,7 @@ internal fun AlbumScreen(album: AlbumEntity?, collection: Collection?, selection
                 Text(title, Modifier.weight(1f).padding(horizontal = 8.dp).semantics { heading() },
                     maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
                 if (album != null && showAlbumMenu)
-                    AlbumMenu(album, title, sort, onSort, onClaim, onPickCover, onRename, onHide, onDeleteAlbum)
+                    AlbumMenu(album, title, sort, onSort, onClaim, onPickCover, onRename, onHide, onDeleteAlbum, onCleaner)
             }
             if (collection == Collection.SCREENSHOTS && (sources.isNotEmpty() || source != null))
                 SourceFilters(sources, source, onSource)
@@ -69,7 +70,7 @@ internal fun albumTitle(album: AlbumEntity): String =
 @Composable
 private fun AlbumMenu(album: AlbumEntity, name: String, sort: MediaSort, onSort: (MediaSort) -> Unit,
     onClaim: (Boolean) -> Unit, onPickCover: (() -> Unit)?, onRename: (() -> Unit)?, onHide: (() -> Unit)?,
-    onDeleteAlbum: (() -> Unit)?) {
+    onDeleteAlbum: (() -> Unit)?, onCleaner: (() -> Unit)?) {
     var expanded by remember { mutableStateOf(false) }
     var sorting by rememberSaveable { mutableStateOf(false) }
     var confirming by rememberSaveable { mutableStateOf(false) }
@@ -97,6 +98,10 @@ private fun AlbumMenu(album: AlbumEntity, name: String, sort: MediaSort, onSort:
                 DropdownMenuItem(text = { Text(stringResource(R.string.album_hide)) },
                     leadingIcon = { Icon(KliszaIcons.EyeOff, null) },
                     onClick = { expanded = false; onHide() })
+            }
+            if (onCleaner != null) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.cleaner_album_action)) },
+                    onClick = { expanded = false; onCleaner() })
             }
             if (onDeleteAlbum != null) {
                 DropdownMenuItem(text = { Text(stringResource(R.string.album_delete_action), color = MaterialTheme.colorScheme.error) },

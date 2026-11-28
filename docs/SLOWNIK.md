@@ -159,6 +159,12 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Kategoria Sprzątacza | `CleanerCategory` | `EXACT_DUPLICATES`, `SIMILAR`, `UNOPENED_LARGE`, `OLD_SCREENSHOTS`, `DARK`, `BLURRY`, `TINY`, `LARGE_VIDEOS`. |
 | Duplikaty | `EXACT_DUPLICATES` | Pliki o identycznym skrócie. |
 | Podobne | `SIMILAR` | Pliki o zbliżonym hashu percepcyjnym. |
+| Duże i nieotwierane | `UNOPENED_LARGE` | Elementy powyżej ustawionego rozmiaru z dostatecznie długą historią bez otwarcia. (H2) |
+| Stare zrzuty ekranu | `OLD_SCREENSHOTS` | Zrzuty ekranu starsze od ustawionego progu, pogrupowane według źródła. (H2) |
+| Bardzo ciemne | `DARK` | Zdjęcia o średniej jasności poniżej progu. (H2) |
+| Rozmazane | `BLURRY` | Zdjęcia o wariancji laplasjanu poniżej progu. (H2) |
+| Malutkie obrazki | `TINY` | Zdjęcia z oboma bokami krótszymi od ustawionego progu. (H2) |
+| Największe filmy | `LARGE_VIDEOS` | Filmy uporządkowane od największego pliku. (H2) |
 | Do zachowania | `keeper` | Egzemplarz w grupie, który Sprzątacz proponuje zostawić. |
 | Ignoruj | `CleanerIgnore` | Element wykluczony z przyszłych sugestii. |
 | Statystyki | `Stats` | Ekran z liczbami, rekordami i podziałami galerii. |
@@ -246,6 +252,11 @@ Te napisy mają brzmieć dokładnie tak w każdym miejscu interfejsu.
 | Wyślij brakujące | Menu albumu archiwizowanego |
 | Archiwizuj album | Menu albumu |
 | Pokaż w siatce | Statystyki, Sprzątacz |
+| Uprzątnij album | Menu albumu (H2) |
+| Zaznacz sugerowane | Widok kategorii Sprzątacza (H2) |
+| Zostaw | Plakietka egzemplarza do zachowania (H2) |
+| Ignoruj · Ignoruj grupę | Widok kategorii Sprzątacza (H2) |
+| Wyczyść listę ignorowanych | Ustawienia Sprzątacza (H2) |
 | Kopiuj dziennik | Centrum Ciemni |
 | O programie Ciemnia | Menu zasobnika i tytuł okna informacji Ciemni |
 | Powiększ · Oddal | Akcje czytnika ekranu na zdjęciu w Przeglądarce |

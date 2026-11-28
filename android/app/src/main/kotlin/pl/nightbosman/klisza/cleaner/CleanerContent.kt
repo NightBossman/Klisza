@@ -1,0 +1,232 @@
+package pl.nightbosman.klisza.cleaner
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import pl.nightbosman.klisza.R
+import pl.nightbosman.klisza.albums.CoverImage
+import pl.nightbosman.klisza.core.designsystem.*
+import pl.nightbosman.klisza.core.designsystem.icons.*
+import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
+import pl.nightbosman.klisza.core.model.*
+import pl.nightbosman.klisza.photos.MediaGrid
+
+internal val CleanerCategory.cleanerLabel: Int get() = when (this) {
+    CleanerCategory.EXACT_DUPLICATES -> R.string.cleaner_duplicates
+    CleanerCategory.SIMILAR -> R.string.cleaner_similar
+    CleanerCategory.UNOPENED_LARGE -> R.string.cleaner_unopened
+    CleanerCategory.OLD_SCREENSHOTS -> R.string.cleaner_screenshots
+    CleanerCategory.DARK -> R.string.cleaner_dark
+    CleanerCategory.BLURRY -> R.string.cleaner_blurry
+    CleanerCategory.TINY -> R.string.cleaner_tiny
+    CleanerCategory.LARGE_VIDEOS -> R.string.cleaner_videos
+}
+
+@Composable
+internal fun CleanerOverview(snapshot: CleanerSnapshot, scroll: LazyListState,
+    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, open: (CleanerCategory) -> Unit) {
+    LazyColumn(Modifier.fillMaxSize().testTag("cleaner_overview"), state = scroll,
+        contentPadding = PaddingValues(KliszaSpacing.screen), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item(key = "summary") {
+            Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                Text(PolishFormats.bytes(snapshot.bytes), style = MaterialTheme.typography.displayMedium)
+                Text(stringResource(R.string.cleaner_recover), style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+        items(snapshot.categories.sortedBy { it.count == 0 && it.daysRemaining == 0 }, key = { it.category.name }) { result ->
+            val tag = Modifier.fillMaxWidth().testTag("cleaner_category_" + result.category.name)
+            if (result.count > 0) Surface({ open(result.category) }, tag,
+                shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                CleanerSummary(result, loadThumbnail)
+            } else Surface(tag, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                CleanerSummary(result, loadThumbnail)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CleanerSummary(result: CleanerCategoryResult, loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?) {
+    Row(Modifier.padding(KliszaSpacing.screen).heightIn(min = KliszaSpacing.touchTarget),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (result.previews.isNotEmpty()) Box(Modifier.width(64.dp + 8.dp * (result.previews.size - 1)).height(80.dp)) {
+            result.previews.asReversed().forEachIndexed { index, item ->
+                val offset = 8.dp * (result.previews.lastIndex - index)
+                CoverImage(item, Modifier.offset(offset, offset).size(64.dp), MaterialTheme.shapes.medium,
+                    item.cleanerIcon, loadThumbnail)
+            }
+        }
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(result.category.cleanerLabel), style = MaterialTheme.typography.titleMedium)
+            val description = when {
+                result.daysRemaining == 1 -> stringResource(R.string.cleaner_collecting_one)
+                result.daysRemaining > 1 -> stringResource(R.string.cleaner_collecting, PolishFormats.number().format(result.daysRemaining))
+                result.count == 0 -> stringResource(R.string.cleaner_empty)
+                else -> stringResource(R.string.cleaner_category_summary, PolishFormats.number().format(result.count),
+                    PolishFormats.bytes(result.bytes))
+            }
+            Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun CleanerCategoryContent(result: CleanerCategoryResult, selected: Set<String>,
+    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, select: (Set<String>) -> Unit,
+    open: (GridMediaItem, CleanerGroup) -> Unit, ignore: (Set<String>) -> Unit, reveal: (String) -> Unit,
+    move: ((Set<String>) -> Unit)?, allFiles: Boolean, onGrantFiles: () -> Unit,
+    settings: AppSettings, onDensity: (GridDensity) -> Unit, active: Boolean) {
+    val category = result.category
+    var confirming by rememberSaveable(category) { mutableStateOf(false) }
+    val chosen = remember(result, selected) {
+        result.groups.flatMap { group -> group.items.filter { it.mediaId in selected } }
+    }
+    val summary = remember(chosen) { SelectionSummary.from(chosen, selected) }
+    val grouped = category in setOf(CleanerCategory.EXACT_DUPLICATES, CleanerCategory.SIMILAR, CleanerCategory.OLD_SCREENSHOTS)
+    Column(Modifier.fillMaxSize()) {
+        if (result.count == 0) {
+            Box(Modifier.weight(1f).fillMaxWidth().padding(KliszaSpacing.screen), contentAlignment = Alignment.Center) {
+                Text(stringResource(R.string.cleaner_empty), style = MaterialTheme.typography.bodyLarge)
+            }
+        } else key(category) {
+            if (grouped) LazyColumn(Modifier.weight(1f).testTag("cleaner_results"),
+                contentPadding = PaddingValues(KliszaSpacing.screen), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(result.groups, key = { it.items.first().mediaId }) { group ->
+                    CleanerGroupCard(group, category, selected, loadThumbnail, select, open, ignore, reveal)
+                }
+            } else Box(Modifier.weight(1f).testTag("cleaner_results")) {
+                val groups = remember(result) { result.groups.associateBy { it.items.single().mediaId } }
+                val items = remember(result) { result.groups.map { it.items.single() } }
+                MediaGrid(items, active, loadThumbnail, {}, density = settings.gridDensity, onDensityChange = onDensity,
+                    sparseBadges = settings.sparseBadges, selected = selected, onSelection = select,
+                    onOpen = { item, _ -> open(item, groups.getValue(item.mediaId)) })
+            }
+            HorizontalDivider()
+            FlowRow(Modifier.fillMaxWidth().padding(horizontal = KliszaSpacing.screen),
+                horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
+                KliszaTextButton({ select(selected + result.suggested.map { it.mediaId }) }, Modifier.testTag("cleaner_select_suggested")) {
+                    Text(stringResource(R.string.cleaner_select_suggested))
+                }
+                if (!grouped && chosen.size == 1) KliszaTextButton({ reveal(chosen.single().mediaId) }) {
+                    Text(stringResource(R.string.show_in_grid))
+                }
+                if (!grouped && chosen.isNotEmpty()) KliszaTextButton({ ignore(chosen.mapTo(linkedSetOf()) { it.mediaId }) }) {
+                    Text(stringResource(R.string.cleaner_ignore))
+                }
+                if (move != null && summary.count > 0) KliszaButton({ if (allFiles) confirming = true else onGrantFiles() },
+                    Modifier.testTag("cleaner_move")) {
+                    Text(stringResource(R.string.cleaner_delete_selected, PolishFormats.number().format(summary.count)))
+                }
+            }
+        }
+    }
+    if (confirming && summary.count > 0 && move != null) AlertDialog({ confirming = false },
+        shape = KliszaShapes.dialog, title = { Text(stringResource(R.string.cleaner_move_title)) },
+        text = { Text(stringResource(R.string.cleaner_move_message, PolishFormats.number().format(summary.count),
+            PolishFormats.bytes(summary.sizeBytes))) },
+        confirmButton = {
+            KliszaButton({
+                confirming = false
+                move(chosen.mapTo(linkedSetOf()) { it.mediaId })
+            }, Modifier.testTag("cleaner_confirm_move")) { Text(stringResource(R.string.trash_action)) }
+        },
+        dismissButton = { KliszaTextButton({ confirming = false }) { Text(stringResource(R.string.claim_folders_cancel)) } })
+    LaunchedEffect(summary.count) { if (summary.count == 0) confirming = false }
+}
+
+@Composable
+private fun CleanerGroupCard(group: CleanerGroup, category: CleanerCategory, selected: Set<String>,
+    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, select: (Set<String>) -> Unit,
+    open: (GridMediaItem, CleanerGroup) -> Unit, ignore: (Set<String>) -> Unit, reveal: (String) -> Unit) {
+    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag("cleaner_group"),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (category == CleanerCategory.OLD_SCREENSHOTS)
+                Text(group.source ?: stringResource(R.string.cleaner_unknown_source),
+                    Modifier.padding(horizontal = 12.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+            LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(group.items, key = { it.mediaId }) { item ->
+                    CleanerTile(item, group, selected, loadThumbnail, select, open, ignore, reveal, Modifier.width(144.dp))
+                }
+            }
+            KliszaTextButton({ ignore(group.items.mapTo(linkedSetOf()) { it.mediaId }) },
+                Modifier.padding(horizontal = 4.dp).testTag("cleaner_ignore_group")) {
+                Text(stringResource(R.string.cleaner_ignore_group))
+            }
+        }
+    }
+}
+
+@Composable
+private fun CleanerTile(item: GridMediaItem, group: CleanerGroup, selected: Set<String>,
+    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, select: (Set<String>) -> Unit,
+    open: (GridMediaItem, CleanerGroup) -> Unit, ignore: (Set<String>) -> Unit, reveal: (String) -> Unit,
+    modifier: Modifier = Modifier) {
+    val id = item.mediaId
+    val checked = id in selected
+    val photoLabel = stringResource(R.string.cleaner_open_item, item.displayName)
+    val selectLabel = stringResource(R.string.cleaner_select_item, item.displayName)
+    val haptics = rememberKliszaHaptics()
+    val toggle = {
+        select(if (checked) selected - id else selected + id)
+        haptics.play(if (selected.isEmpty()) KliszaHaptic.SELECTION_START else KliszaHaptic.SELECTION_TICK)
+    }
+    var menu by remember { mutableStateOf(false) }
+    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.padding(KliszaSpacing.unit)) {
+            CoverImage(item, Modifier.fillMaxWidth().aspectRatio(1f)
+                .combinedClickable(role = Role.Button, onLongClickLabel = selectLabel, onLongClick = toggle) { open(item, group) }
+                .semantics { contentDescription = photoLabel }.testTag("cleaner_open_" + id),
+                MaterialTheme.shapes.medium, item.cleanerIcon, loadThumbnail) {
+                if (id == group.keeper?.mediaId) Surface(Modifier.align(Alignment.TopStart).padding(4.dp),
+                    shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer) {
+                    Text(stringResource(R.string.cleaner_keep), Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.labelMedium)
+                }
+            }
+            Text(item.displayName, Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+            Text(PolishFormats.bytes(item.sizeBytes.coerceAtLeast(0)), Modifier.padding(horizontal = 4.dp),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Box(Modifier.size(KliszaSpacing.touchTarget).toggleable(checked, role = Role.Checkbox) {
+                    toggle()
+                }.semantics { contentDescription = selectLabel }.testTag("cleaner_select_" + id),
+                    contentAlignment = Alignment.Center) { Checkbox(checked, onCheckedChange = null) }
+                Box {
+                    IconButton({ menu = true }, Modifier.size(KliszaSpacing.touchTarget).testTag("cleaner_options_" + id)) {
+                        Icon(KliszaIcons.EllipsisVertical, stringResource(R.string.cleaner_item_options, item.displayName))
+                    }
+                    DropdownMenu(menu, { menu = false }) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.show_in_grid)) },
+                            onClick = { menu = false; reveal(id) })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.cleaner_ignore)) },
+                            onClick = { menu = false; ignore(setOf(id)) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val GridMediaItem.cleanerIcon get() =
+    if (mediaType == MediaType.VIDEO) KliszaIcons.Clapperboard else KliszaIcons.Image

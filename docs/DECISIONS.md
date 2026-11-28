@@ -1988,3 +1988,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Okres zbierania otwarć zaczyna się od pierwszej instalacji zapisanej przez Androida i używa pełnych dób. Wiek Zrzutów ekranu bierze poprawną datę wykonania, a w razie jej braku datę dodania lub modyfikacji. Grupowanie używa pakietu źródłowego. „Największe filmy” pokazują do 20 wyników według rozmiaru.
 - **Decyzja:** Suma odzyskiwanego miejsca liczy każdy sugerowany element raz, nawet gdy należy do kilku kategorii. Zapis „Ignoruj” obejmuje kategorię i stałe ID elementu. Akcja na grupie zapisuje jej bieżący skład wspólnie.
+
+### D-329 · Grupy i potwierdzenie w Sprzątaczu (etap H2)
+
+- **Decyzja:** Duplikaty, Podobne i źródła starych zrzutów mają poziome rzędy. Pozostałe kategorie korzystają ze wspólnej siatki galerii. W grupach miniatura otwiera Przeglądarkę, a pole obok nazwy pozwala zmienić zaznaczenie. „Zostaw” wyłącza egzemplarz z automatycznego zaznaczenia.
+- **Decyzja:** Każde przeniesienie sugestii do Kosza wymaga potwierdzenia. Koordynator usuwania porównuje wskazaną wersję elementu z indeksem i pomija element, jeżeli w międzyczasie zmienił się plik lub jego położenie.

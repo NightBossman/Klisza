@@ -39,6 +39,8 @@ import pl.nightbosman.klisza.navigation.*
 import pl.nightbosman.klisza.photos.*
 import pl.nightbosman.klisza.stats.StatsRepository
 import pl.nightbosman.klisza.stats.StatsRoute
+import pl.nightbosman.klisza.cleaner.Cleaner
+import pl.nightbosman.klisza.cleaner.CleanerRoute
 import pl.nightbosman.klisza.core.media.ThumbnailLoader
 import pl.nightbosman.klisza.core.files.AlbumTransfers
 import pl.nightbosman.klisza.core.files.WatermarkSource
@@ -67,6 +69,7 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
     privateAccess: PrivateAlbumAccess? = null,
     trashMaintenance: TrashMaintenance? = null,
     stats: StatsRepository? = null,
+    cleaner: Cleaner? = null,
     restoreTrashRequested: Boolean = false, consumeTrashRestore: () -> Unit = {},
     systemBars: @Composable (ViewerChrome?) -> Unit = {}) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -144,11 +147,12 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
     }
     LaunchedEffect(destination.viewer != null) { if (destination.viewer == null) viewerOpening = null }
     LaunchedEffect(viewer?.mediaId, currentGrid, destination.screen) {
-        if (viewer != null && destination.screen != GalleryScreen.STATS && !currentGrid.loading &&
+        if (viewer != null && destination.screen == GalleryScreen.GALLERY && !currentGrid.loading &&
             currentGrid.items.none { it.mediaId == viewer.mediaId }) navigation.back()
     }
     LaunchedEffect(destination.inAlbum, currentGrid, selectionSummary == null) {
-        if (destination.inAlbum && !privateLocked && !currentGrid.loading && !currentGrid.failed && selectionSummary == null &&
+        if (destination.screen == GalleryScreen.GALLERY && destination.inAlbum && !privateLocked &&
+            !currentGrid.loading && !currentGrid.failed && selectionSummary == null &&
             navigation.state.value.selected.isNotEmpty()) navigation.select(emptySet())
     }
     val foldersState = foldersViewModel?.state?.collectAsStateWithLifecycle()?.value ?: ClaimFoldersState()
@@ -197,7 +201,9 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                     onShowHidden = viewModel::setShowHidden, onHiddenFolders = albumsViewModel?.let {
                         { navigation.open(GalleryScreen.HIDDEN_FOLDERS) }
                     }, onTrashRetention = trashMaintenance?.let { it::changeRetention },
-                    onIncludeHiddenInStats = viewModel::setIncludeHiddenInStats)
+                    onIncludeHiddenInStats = viewModel::setIncludeHiddenInStats,
+                    onCleanerThreshold = cleaner?.let { viewModel::setCleanerThreshold },
+                    onClearCleanerIgnores = cleaner?.let { it::clearIgnores })
             }
             destination.screen == GalleryScreen.HIDDEN_FOLDERS && albumsViewModel != null -> {
                 BackHandler { navigation.back() }
@@ -214,6 +220,14 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                     setIncludeHidden = viewModel::setIncludeHiddenInStats, navigation = navigation,
                     viewer = viewer, photos = photosViewModel, loadThumbnail = { thumbnails?.load(it) },
                     setVideoMuted = viewModel::setVideoMuted.takeUnless { state.saving })
+            }
+            destination.screen == GalleryScreen.CLEANER && cleaner != null -> {
+                CleanerRoute(cleaner, state.settings!!, albumContent.album?.let { albumTitle(it) }, state.access.canReadMedia,
+                    onGrantMedia = { onGrant(OnboardingStep.MEDIA) }, coordinator = albumTransfers?.deleteCoordinator
+                        .takeUnless { BenchmarkMediaSetup.isolated }, allFiles = state.access.allFiles,
+                    onGrantFiles = { onGrant(OnboardingStep.ALL_FILES) }, navigation = navigation,
+                    destination = destination, viewer = viewer, photos = photosViewModel, loadThumbnail = { thumbnails?.load(it) },
+                    setVideoMuted = viewModel::setVideoMuted.takeUnless { state.saving }, onDensity = viewModel::setGridDensity)
             }
             destination.collection == Collection.TRASH -> key(destination.screen) {
                 TrashRoute(albumTransfers?.deleteCoordinator, privateAccess, destination.screen == GalleryScreen.PRIVATE_TRASH,
@@ -359,7 +373,8 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                             onPickCover = setCover?.takeIf { currentGrid.items.isNotEmpty() }?.let { { pickingCover = true } },
                             onRename = rename?.folder?.let { open -> albumId?.let { id -> { open(id) } } },
                             selectionActions, onHide = if (albumsViewModel != null) ({ hiding = true }) else null,
-                            onDeleteAlbum = deleteAlbum, showAlbumMenu = !readOnlyAlbum) {
+                            onDeleteAlbum = deleteAlbum, showAlbumMenu = !readOnlyAlbum,
+                            onCleaner = cleaner?.let { { navigation.open(GalleryScreen.CLEANER) } }) {
                             if (privateLocked) {
                                 val error = privateAccess?.error?.collectAsState()?.value
                                 PhotosEmptyState(KliszaIcons.Lock, stringResource(error ?: R.string.private_locked),
@@ -434,7 +449,8 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                             },
                             selectionActions = selectionActions, notice = notice.takeIf { viewer == null },
                             onAlbumsDisplay = if (state.saving) null else ({ displayPicker = true }),
-                            onStats = stats?.let { { navigation.open(GalleryScreen.STATS) } })
+                            onStats = stats?.let { { navigation.open(GalleryScreen.STATS) } },
+                            onCleaner = cleaner?.let { { navigation.open(GalleryScreen.CLEANER) } })
                     }
                 }
                 if (viewer != null) Viewer(currentGrid.items, viewer, viewerOpening, viewerAnchor::tile,

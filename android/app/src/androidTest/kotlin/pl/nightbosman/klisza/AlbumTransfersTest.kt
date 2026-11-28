@@ -69,7 +69,12 @@ class AlbumTransfersTest {
         assertEquals(1, dao.setAlbumCover(original.mediaId))
         val trashFiles = mutableListOf<File>()
         try {
-            val first = coordinator.moveToTrash(setOf(original.mediaId, "missing"), 30)
+            val suggestion = requireNotNull(db.media().observeStatsItem(original.mediaId, false).first()).item
+            val changed = suggestion.copy(generationModified = suggestion.generationModified + 1)
+            assertEquals(0, coordinator.moveToTrash(setOf(original.mediaId), 30,
+                expectedItems = mapOf(original.mediaId to changed)).moved)
+            val first = coordinator.moveToTrash(setOf(original.mediaId, "missing"), 30,
+                expectedItems = mapOf(original.mediaId to suggestion))
             assertEquals(1, first.moved)
             assertEquals(1, first.failed)
             val entry = requireNotNull(db.metadata().trash(original.mediaId))
