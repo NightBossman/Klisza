@@ -490,6 +490,8 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 - [ ] Rekordy mają sens: najstarsze zdjęcie nie pochodzi z 1970 roku, a najmniejsze nie jest ikonką z ukrytego folderu.
 - [ ] „Otwórz” pokazuje rekord w Przeglądarce. Wstecz wraca do tego samego miejsca w Statystykach. „Pokaż w siatce” przewija album do rekordu i podświetla kafelek, także przy skali animacji 0.
 - [ ] „Uwzględnij ukryte” zmienia liczby po dodaniu folderu ukrytego w Kliszy lub w systemie i ma tę samą wartość w Ustawieniach. Dodanie elementu do Prywatnych wyklucza go z obu wyników. W obu motywach sprawdź wiersze rekordów, przyciski i przełącznik z czytnikiem ekranu oraz tekstem 200%.
+- [ ] Sprawdź rzeczywiste formaty, modele aparatów, rozdzielczości i klatkaż filmów, ranking folderów oraz aplikacje w Zrzutach ekranu. Podczas wzbogacania nowych elementów wartości uzupełniają się, a postęp analizy znika po zakończeniu.
+- [ ] W Czasie wybierz rok i tapnij niepusty miesiąc przy sortowaniu Zdjęć według nazwy. Wstęga pokazuje właściwy miesiąc. Sprawdź też słupki dni tygodnia i godzin, zaokrąglone górne rogi i czytelne wartości w obu motywach, z tekstem 200%, czytnikiem ekranu i skalą animacji 0.
 
 ---
 

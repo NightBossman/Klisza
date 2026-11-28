@@ -66,5 +66,5 @@ private fun records(media: List<StatsMedia>, includeDuration: Boolean = false): 
 
 private fun validDate(media: StatsMedia) = media.item.takenAt.takeUnless { media.isSuspiciousDate }
 
-private inline fun <T> List<T>.sumNonNegative(value: (T) -> Long): Long =
+internal inline fun <T> List<T>.sumNonNegative(value: (T) -> Long): Long =
     fold(0L) { total, item -> total + value(item).coerceIn(0L, Long.MAX_VALUE - total) }

@@ -1927,3 +1927,13 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Schemat 7 zapisuje model EXIF oraz klatkaż jako liczbę klatek podzieloną przez czas nagrania i zaokrągloną do pełnych klatek na sekundę. Wzbogacanie w wersji 3 uzupełnia oba pola. Dla plików już wzbogaconych w wersji 2 odczytuje tylko potrzebne metadane. Zmiana generacji pliku unieważnia oba pola.
 - **Dlaczego:** Przy zmiennym klatkażu wynik opisuje średnią odtwarzania. Istniejące podglądy i daty zachowują się przy uzupełnianiu. [Metadane Androida](https://developer.android.com/reference/android/media/MediaMetadataRetriever#METADATA_KEY_VIDEO_FRAME_COUNT).
+
+### D-318 · Zakres podziałów i znana godzina (etap G2)
+
+- **Decyzja:** Podziały korzystają z tego samego wyboru elementów co rekordy. Rozdzielczości filmów uwzględniają obrót, Zrzuty ekranu odpowiadają kolekcji i grupują według pakietu, a rankingi pokazują po pięć folderów. Czas używa lokalnej daty wykonania. Godziny obejmują tylko wpisy ze znaną godziną, a w remisie najbardziej fotograficznego dnia wygrywa nowszy dzień. Analiza aparatów i klatkażu liczy osobno pliki dostępne dla kolejki.
+- **Dlaczego:** Wykres godzinowy zachowuje liczbę elementów faktycznie wykonanych o północy. Folder ukryty w systemie może nadal wnosić dane z indeksu, a wskaźnik odpowiada plikom z dostępnym wpisem MediaStore.
+
+### D-319 · Wybór miesiąca i widoczność Wstęgi (etap G2)
+
+- **Decyzja:** Wykres lat przełącza miesiące wybranego roku. Tapnięcie niepustego miesiąca otwiera jego pierwszy widoczny nagłówek. Przy sortowaniu według innej cechy Wstęga przechodzi na datę do wyboru sortowania lub opuszczenia zakładki, bez zapisu preferencji. Gdy filtry Wstęgi wyłączają wszystkie elementy miesiąca, Klisza pokazuje komunikat i przewija do najbliższego widocznego miesiąca, jeśli taki istnieje.
+- **Dlaczego:** Przejście działa także z sortowania według nazwy i zachowuje trwałe ustawienia widoczności oraz sortowania.

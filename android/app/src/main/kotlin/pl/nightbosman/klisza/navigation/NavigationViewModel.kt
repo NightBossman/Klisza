@@ -2,6 +2,7 @@ package pl.nightbosman.klisza.navigation
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import java.time.YearMonth
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import pl.nightbosman.klisza.core.model.Collection
@@ -22,6 +23,8 @@ data class NavigationState(
     val screenshotSource: String? = null,
     val gridTarget: String? = null,
     val includeHiddenAlbum: Boolean = false,
+    val statsTimeline: Boolean = false,
+    val monthTarget: YearMonth? = null,
 ) {
     val inAlbum: Boolean get() = albumId != null || collection != null
     val inPrivate: Boolean get() = collection == Collection.PRIVATE || screen == GalleryScreen.PRIVATE_TRASH
@@ -43,13 +46,16 @@ class NavigationViewModel(private val saved: SavedStateHandle) : ViewModel() {
         screenshotSource = saved["screenshotSource"],
         gridTarget = saved["gridTarget"],
         includeHiddenAlbum = saved["includeHiddenAlbum"] ?: false,
+        statsTimeline = saved["statsTimeline"] ?: false,
+        monthTarget = saved.get<String>("monthTarget")?.let(YearMonth::parse),
     ))
     val state = mutableState.asStateFlow()
 
     fun selectTab(tab: GalleryTab) {
         val current = state.value
         if (current.screen == GalleryScreen.GALLERY && !current.inAlbum && current.selected.isEmpty() && current.viewer == null)
-            update(current.copy(tab = tab))
+            update(if (tab == GalleryTab.PHOTOS) current.copy(tab = tab) else
+                current.copy(tab = tab, statsTimeline = false, monthTarget = null))
     }
 
     fun open(screen: GalleryScreen) = update(state.value.copy(screen = screen, viewer = null))
@@ -63,6 +69,18 @@ class NavigationViewModel(private val saved: SavedStateHandle) : ViewModel() {
     fun consumeGridTarget(mediaId: String) {
         val current = state.value
         if (current.gridTarget == mediaId) update(current.copy(gridTarget = null))
+    }
+
+    fun openStatsMonth(month: YearMonth) = update(NavigationState(statsTimeline = true, monthTarget = month))
+
+    fun consumeMonthTarget(month: YearMonth) {
+        val current = state.value
+        if (current.monthTarget == month) update(current.copy(monthTarget = null))
+    }
+
+    fun clearStatsTimeline() {
+        val current = state.value
+        if (current.statsTimeline) update(current.copy(statsTimeline = false, monthTarget = null))
     }
     fun openCollection(collection: Collection) = update(NavigationState(tab = GalleryTab.ALBUMS, collection = collection))
     fun clearPrivateSelection() {
@@ -121,6 +139,8 @@ class NavigationViewModel(private val saved: SavedStateHandle) : ViewModel() {
         saved["screenshotSource"] = value.screenshotSource
         saved["gridTarget"] = value.gridTarget
         saved["includeHiddenAlbum"] = value.includeHiddenAlbum
+        saved["statsTimeline"] = value.statsTimeline
+        saved["monthTarget"] = value.monthTarget?.toString()
         val private = value.inPrivate
         saved["gallerySelection"] = ArrayList(if (private) emptySet() else value.selected)
         saved["viewerMedia"] = value.viewer?.mediaId.takeUnless { private }

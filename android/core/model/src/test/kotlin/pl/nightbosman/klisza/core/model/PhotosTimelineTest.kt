@@ -1,6 +1,7 @@
 package pl.nightbosman.klisza.core.model
 
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import org.junit.Assert.*
 import org.junit.Test
@@ -65,6 +66,17 @@ class PhotosTimelineTest {
         val timeline = PhotosTimeline.create(items.takeLast(2), GridDensity.COLS_12, zone)
         assertNull(timeline.groups.single().date)
         assertEquals(3, timeline.entries.size)
+    }
+
+    @Test fun monthJumpFindsFirstHeaderOrNearestVisibleMonth() {
+        for (density in GridDensity.entries) {
+            val timeline = PhotosTimeline.create(items, density, zone)
+            assertEquals(0, timeline.groupForMonth(YearMonth.of(2026, 10))?.start)
+            val older = requireNotNull(timeline.groupForMonth(YearMonth.of(2025, 12)))
+            assertEquals(3, older.start)
+            assertNull(timeline.mediaIndex(timeline.gridIndex(older.start) - 1))
+        }
+        assertNull(PhotosTimeline.create(items.takeLast(2), GridDensity.COLS_4, zone).groupForMonth(YearMonth.of(2026, 10)))
     }
 
     @Test fun groupedReflowKeepsChronologicalColumnsWithoutLeadingSpaces() {

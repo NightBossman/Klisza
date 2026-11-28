@@ -40,6 +40,9 @@ private const val STATS_VISIBILITY = "(" + GRID_VISIBILITY + " OR (:includeHidde
 private const val GRID_ITEMS = "SELECT " + GRID_COLUMNS + GRID_FROM
 private const val GRID_ORDER = " ORDER BY m.takenAt DESC, m.mediaId"
 private const val SCREENSHOTS = "m.albumId IN (SELECT albumId FROM albums WHERE path IN ('DCIM/Screenshots/', 'DCIM/ScreenRecorder/', 'Pictures/Screenshots/'))"
+private const val STATS_BREAKDOWN_COLUMNS = ", m.takenAtHasTime, m.cameraModel, m.videoFrameRate, m.enrichmentVersion, m.isMissing, " +
+    "album.name AS folderName, album.path AS folderPath, m.sourceApp, s.label AS sourceLabel, " +
+    "COALESCE(" + SCREENSHOTS + ", 0) AS screenshot"
 private const val COLLECTION_FILTER = " AND CASE :collection WHEN 'FAVORITES' THEN " + IS_FAVORITE +
     " WHEN 'VIDEOS' THEN m.mediaType = 'VIDEO' WHEN 'SCREENSHOTS' THEN " + SCREENSHOTS + " ELSE 0 END"
 
@@ -127,8 +130,9 @@ abstract class MediaDao {
     abstract fun observePhotos(minImagePx: Int = 0): Flow<List<GridMediaItem>>
 
     @Transaction
-    @Query("SELECT " + STATS_COLUMNS + " FROM media_items m WHERE " + STATS_VISIBILITY)
-    abstract fun observeStatsMedia(includeHidden: Boolean): Flow<List<StatsMedia>>
+    @Query("SELECT " + STATS_COLUMNS + STATS_BREAKDOWN_COLUMNS + " FROM media_items m " +
+        "LEFT JOIN albums album ON album.albumId = m.albumId LEFT JOIN source_apps s ON s.sourceApp = m.sourceApp WHERE " + STATS_VISIBILITY)
+    abstract fun observeStatsMedia(includeHidden: Boolean): Flow<List<StatsGalleryMedia>>
 
     @Transaction
     @Query("SELECT " + STATS_COLUMNS + " FROM media_items m WHERE m.albumId = :albumId AND " + STATS_VISIBILITY)
@@ -276,6 +280,20 @@ data class AlbumSummary(val albumId: String, val itemCount: Int, val coverMediaI
 
 data class StatsMedia(@Embedded val item: GridMediaItem, val albumId: String?,
     val rotationDegrees: Int, val isSuspiciousDate: Boolean, val systemHidden: Boolean = false, val hidden: Boolean = false)
+
+data class StatsGalleryMedia(
+    @Embedded val record: StatsMedia,
+    val takenAtHasTime: Boolean,
+    val cameraModel: String?,
+    val videoFrameRate: Int?,
+    val enrichmentVersion: Int,
+    val isMissing: Boolean,
+    val folderName: String?,
+    val folderPath: String?,
+    val sourceApp: String?,
+    val sourceLabel: String?,
+    val screenshot: Boolean,
+)
 
 data class AlbumCard(val albumId: String, val albumName: String, val albumPath: String,
     val folderClass: pl.nightbosman.klisza.core.model.FolderClass, val archiveToCiemnia: Boolean,

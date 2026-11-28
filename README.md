@@ -40,6 +40,8 @@ W Ustawieniach → Pliki można zmienić retencję Kosza. Klisza ostrzega, jeśl
 
 W bieżącym kodzie Kliszy Statystyki z menu galerii pokazują liczbę zdjęć i filmów, zajmowane miejsce, rekordy z miniaturami oraz informacje o Koszu i podejrzanych datach. Rekord można otworzyć w Przeglądarce albo wskazać w siatce jego albumu. Przełącznik „Uwzględnij ukryte” ma wspólną wartość ze swoim odpowiednikiem w Ustawieniach.
 
+Statystyki pokazują też rzeczywiste formaty elementów, rozdzielczości i klatkaż filmów, modele aparatów, największe foldery oraz źródła zrzutów ekranu. Wykresy obejmują lata, miesiące, dni tygodnia i godziny. Tapnięcie miesiąca przenosi do Wstęgi, a modele aparatów i klatkaż uzupełniają się w tle z widocznym postępem.
+
 Najnowsze wydanie obu aplikacji jest na stronie [Wydania](https://github.com/NightBossman/Klisza/releases). Bieżący etap i zadania właściciela są w [STATUS.md](STATUS.md), a zmiany w wydaniach w [CHANGELOG.md](CHANGELOG.md).
 
 ## Instalacja Ciemni

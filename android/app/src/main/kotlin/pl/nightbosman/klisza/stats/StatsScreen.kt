@@ -30,6 +30,7 @@ import pl.nightbosman.klisza.navigation.NavigationViewModel
 import pl.nightbosman.klisza.navigation.ViewerState
 import pl.nightbosman.klisza.photos.PhotosEmptyState
 import pl.nightbosman.klisza.photos.PhotosViewModel
+import pl.nightbosman.klisza.photos.rememberPhotosCalendar
 import pl.nightbosman.klisza.viewer.Viewer
 import java.time.Instant
 import java.time.ZoneId
@@ -48,8 +49,9 @@ internal fun StatsRoute(repository: StatsRepository, settings: AppSettings, allF
     navigation: NavigationViewModel, viewer: ViewerState?, photos: PhotosViewModel?,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, setVideoMuted: ((Boolean) -> Unit)?) {
     var attempt by rememberSaveable { mutableIntStateOf(0) }
-    val readFlow = remember(repository, settings.includeHiddenInStats, allFiles, settings.trashRetention, attempt) {
-        repository.observe(settings.includeHiddenInStats, allFiles, settings.trashRetention)
+    val (_, zone) = rememberPhotosCalendar(active = true)
+    val readFlow = remember(repository, settings.includeHiddenInStats, allFiles, settings.trashRetention, zone, attempt) {
+        repository.observe(settings.includeHiddenInStats, allFiles, settings.trashRetention, zone)
             .map<StatsSnapshot, StatsRead> { StatsRead.Ready(it) }
             .catch { if (it !is android.database.sqlite.SQLiteException) throw it else emit(StatsRead.Failed) }
     }
@@ -97,6 +99,12 @@ internal fun StatsRoute(repository: StatsRepository, settings: AppSettings, allF
                             onGrid = { navigation.revealInGrid(it.item.mediaId, it.albumId, it.hidden) },
                             totalDuration = gallery.videoDurationMs)
                     }
+                    val breakdowns = snapshot.breakdowns
+                    item { StatsFormatsSection(breakdowns) }
+                    item { StatsCamerasSection(breakdowns) }
+                    item { StatsTimeSection(breakdowns.time, navigation::openStatsMonth) }
+                    item { StatsFoldersSection(breakdowns) }
+                    item { StatsScreenshotsSection(breakdowns.screenshotSources) }
                     item { StatsTrashSection(snapshot.trash) }
                     item {
                         StatsSection(R.string.stats_data_quality) {
@@ -187,7 +195,7 @@ private fun StatsRecordSection(title: Int, records: List<StatsRecord>, snapshot:
 }
 
 @Composable
-private fun StatsSection(title: Int, content: @Composable ColumnScope.() -> Unit) {
+internal fun StatsSection(title: Int, content: @Composable ColumnScope.() -> Unit) {
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.fillMaxWidth().padding(KliszaSpacing.screen), verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
             Text(stringResource(title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
@@ -197,8 +205,11 @@ private fun StatsSection(title: Int, content: @Composable ColumnScope.() -> Unit
 }
 
 @Composable
-private fun StatsValue(label: Int, value: String) {
-    Text(stringResource(R.string.stats_label_value, stringResource(label), value), style = MaterialTheme.typography.bodyLarge)
+internal fun StatsValue(label: Int, value: String) = StatsValue(stringResource(label), value)
+
+@Composable
+internal fun StatsValue(label: String, value: String) {
+    Text(stringResource(R.string.stats_label_value, label, value), style = MaterialTheme.typography.bodyLarge)
 }
 
 private fun StatsRecordKind.label(type: MediaType): Int {

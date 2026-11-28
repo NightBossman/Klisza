@@ -2,7 +2,10 @@ package pl.nightbosman.klisza.core.model
 
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+import kotlin.math.abs
 
 enum class DateHeader { DAY, MONTH }
 
@@ -17,6 +20,11 @@ class PhotosTimeline private constructor(val header: DateHeader, val groups: Lis
     fun mediaIndex(gridIndex: Int): Int? = entries.getOrNull(gridIndex)?.mediaIndex
     fun gridIndex(mediaIndex: Int): Int = positions[mediaIndex]
     fun groupStart(mediaIndex: Int): Int = groups[entries[gridIndex(mediaIndex)].groupIndex].start
+
+    fun groupForMonth(month: YearMonth): PhotosTimelineGroup? =
+        groups.asSequence().filter { it.date != null }.minByOrNull {
+            abs(ChronoUnit.MONTHS.between(month, YearMonth.from(it.date)))
+        }
 
     fun prefetch(visible: List<Int>, direction: Int): List<Int> {
         if (visible.isEmpty() || direction == 0) return emptyList()

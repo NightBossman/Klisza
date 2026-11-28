@@ -20,7 +20,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel as composeViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import pl.nightbosman.klisza.core.model.OnboardingStep
 import pl.nightbosman.klisza.core.model.SelectionSummary
 import pl.nightbosman.klisza.core.model.ThumbnailRequest
@@ -41,6 +43,8 @@ import pl.nightbosman.klisza.core.media.ThumbnailLoader
 import pl.nightbosman.klisza.core.files.AlbumTransfers
 import pl.nightbosman.klisza.core.files.WatermarkSource
 import pl.nightbosman.klisza.core.model.MediaType
+import pl.nightbosman.klisza.core.model.MediaSort
+import pl.nightbosman.klisza.core.model.SortField
 import pl.nightbosman.klisza.core.model.PRIVATE_ALBUM_PATH
 import androidx.compose.ui.platform.LocalContext
 import pl.nightbosman.klisza.viewer.Viewer
@@ -102,7 +106,19 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
         }
         flow?.collectAsStateWithLifecycle(initialValue = AlbumContent())?.value ?: AlbumContent(PhotosState(loading = false))
     }
-    val currentGrid = if (destination.inAlbum) albumContent.grid else photosState
+    val currentGrid = when {
+        destination.inAlbum -> albumContent.grid
+        destination.statsTimeline && photosState.sort.field != SortField.DATE && !photosState.loading && !photosState.failed -> {
+            val chronological by produceState(PhotosState(), photosState) {
+                value = withContext(Dispatchers.Default) {
+                    val sort = MediaSort()
+                    PhotosState(sort.sorted(photosState.items), loading = false, sort = sort)
+                }
+            }
+            chronological
+        }
+        else -> photosState
+    }
     val screenshotSources = if (destination.collection == Collection.SCREENSHOTS)
         albumsViewModel?.screenshotSources?.collectAsStateWithLifecycle(initialValue = emptyList())?.value.orEmpty()
     else emptyList()
@@ -214,6 +230,7 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                 val settings = state.settings!!
                 val scope = rememberCoroutineScope()
                 val sortFailed = stringResource(R.string.sort_write_failed)
+                val monthUnavailable = stringResource(R.string.stats_month_unavailable)
                 val claimFailed = stringResource(R.string.claim_folders_failed)
                 val hideFailed = stringResource(R.string.album_hide_failed)
                 val cacheFailure = stringResource(R.string.cache_suggestion_write_failed)
@@ -285,6 +302,10 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                         onSelection = navigation::select.takeUnless { readOnlyAlbum },
                         onGridPlaced = { gridPlaced = true }, viewerAnchor = viewerAnchor,
                         gridTarget = destination.gridTarget, onGridTargetReached = navigation::consumeGridTarget,
+                        monthTarget = destination.monthTarget, onMonthReached = { month, exact ->
+                            navigation.consumeMonthTarget(month)
+                            if (!exact) scope.launch { notice.showSnackbar(monthUnavailable) }
+                        },
                         localUris = albumContent.localUris,
                         emptyMessage = if (destination.inAlbum) R.string.album_empty else R.string.photos_empty,
                         onOpen = if (viewer != null) null else { item, preview ->
@@ -407,7 +428,10 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                                     selectionSummary == null && viewer == null) CacheSuggestionBanner(::reviewSuggestions)
                             },
                             selection = selectionSummary, onClearSelection = { navigation.select(emptySet()) },
-                            sort = photosState.sort, onSort = if (state.saving) null else viewModel::setSort,
+                            sort = currentGrid.sort, onSort = if (state.saving) null else { sort ->
+                                navigation.clearStatsTimeline()
+                                viewModel.setSort(sort)
+                            },
                             selectionActions = selectionActions, notice = notice.takeIf { viewer == null },
                             onAlbumsDisplay = if (state.saving) null else ({ displayPicker = true }),
                             onStats = stats?.let { { navigation.open(GalleryScreen.STATS) } })

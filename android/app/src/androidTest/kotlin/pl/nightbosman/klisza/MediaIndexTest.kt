@@ -51,11 +51,12 @@ class MediaIndexTest {
         for (entry in listOf(trash, privateTrash)) db.metadata().putTrash(TrashEntity(entry.mediaId, entry.albumId,
             entry.path, entry.displayName, "Trash/${entry.mediaId}.png", 100, 200))
 
-        assertEquals(setOf("visible"), dao.observeStatsMedia(false).first().map { it.item.mediaId }.toSet())
-        val all = dao.observeStatsMedia(true).first().associateBy { it.item.mediaId }
+        assertEquals(setOf("visible"), dao.observeStatsMedia(false).first().map { it.record.item.mediaId }.toSet())
+        val all = dao.observeStatsMedia(true).first().associateBy { it.record.item.mediaId }
         assertEquals(setOf("visible", "app-folder", "app-owner", "system-child"), all.keys)
-        assertTrue(all.getValue("system-child").systemHidden)
-        assertFalse(all.getValue("app-folder").systemHidden)
+        assertTrue(all.getValue("system-child").record.systemHidden)
+        assertFalse(all.getValue("app-folder").record.systemHidden)
+        assertEquals(hidden.path, all.getValue("app-folder").folderPath)
         assertEquals(listOf("Trash/trash.png"), db.metadata().observeStatsTrash().first().map { it.trashedPath })
     }
 

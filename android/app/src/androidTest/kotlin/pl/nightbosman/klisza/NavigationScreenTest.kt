@@ -32,6 +32,8 @@ import androidx.lifecycle.ViewModelStore
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.UUID
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.flowOf
@@ -46,6 +48,7 @@ import pl.nightbosman.klisza.core.data.AlbumEntity
 import pl.nightbosman.klisza.core.data.AlbumRepository
 import pl.nightbosman.klisza.core.data.FavoriteEntity
 import pl.nightbosman.klisza.core.data.MediaIndex
+import pl.nightbosman.klisza.core.data.MediaEnrichmentStore
 import pl.nightbosman.klisza.core.data.MediaItemEntity
 import pl.nightbosman.klisza.core.data.SourceAppEntity
 import pl.nightbosman.klisza.core.data.TrashEntity
@@ -179,6 +182,38 @@ class NavigationScreenTest {
         compose.onNodeWithContentDescription(text(R.string.gallery_menu)).performClick()
         compose.onNodeWithText(text(R.string.settings_title)).performClick()
         compose.onNodeWithText(text(R.string.settings_stats_include_hidden)).performScrollTo().assertIsOn()
+    }
+
+    @Test fun statsRefreshCameraAnalysisAndJumpToTheChosenMonthFromNameSort() {
+        val album = AlbumEntity("month-demo", "external_primary", "Pictures/Demo/", "Demo")
+        val january = LocalDate.of(2024, 1, 15)
+        val items = (0..36).map { index ->
+            val date = if (index == 0) january else LocalDate.of(2024, 2, 1).plusDays(index.toLong())
+            val name = "Demo_$index.jpg"
+            val time = date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            MediaItemEntity("month-$index", album.volumeName, index.toLong() + 1, album.path + name, name,
+                MediaType.IMAGE, "image/jpeg", album.albumId, 1_000, width = 800, height = 600,
+                modifiedAtMs = time, takenAt = time)
+        }
+        renderApp(items, animations = false, albums = listOf(album))
+        compose.onNodeWithContentDescription(text(R.string.gallery_menu)).performClick()
+        compose.onNodeWithText(text(R.string.stats_title)).performClick()
+        waitForTag("stats_scroll")
+        val progress = PolishFormats.text(compose.activity.getString(R.string.stats_analysis, 0))
+        compose.onNodeWithTag("stats_scroll").performScrollToNode(hasText(progress))
+        compose.onNodeWithText(progress).assertIsDisplayed()
+        runBlocking {
+            mediaIndex!!.media().putItems(items.map { it.copy(cameraModel = "Demo Camera", enrichmentVersion = MediaEnrichmentStore.VERSION) })
+        }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Demo Camera · 37")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(progress).assertDoesNotExist()
+        val month = "stats_month_2024-01"
+        compose.onNodeWithTag("stats_scroll").performScrollToNode(hasTestTag(month))
+        compose.onNodeWithTag(month).assertHasClickAction().performClick()
+        compose.waitUntil(10_000) { navigation.state.value.statsTimeline && navigation.state.value.monthTarget == null }
+        compose.onNodeWithTag("tab_PHOTOS").assertIsSelected()
+        compose.onNodeWithTag("date_header_${january.toEpochDay()}").assertIsDisplayed()
+        compose.onNodeWithTag("tile_month-0").assertIsDisplayed()
     }
 
     @Test fun viewerAndSelectionMoveToTrashImmediatelyWithUndo() {

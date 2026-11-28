@@ -6,22 +6,27 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import pl.nightbosman.klisza.INDEX_UPDATE_PERIOD_MS
 import pl.nightbosman.klisza.core.data.MediaIndex
 import pl.nightbosman.klisza.core.data.StatsMedia
 import pl.nightbosman.klisza.core.files.SystemFolderHiding
+import pl.nightbosman.klisza.throttleLatest
+import java.time.ZoneId
 
 internal class StatsRepository(private val index: MediaIndex, private val systemHiding: SystemFolderHiding? = null) {
-    fun observe(includeHidden: Boolean, allFiles: Boolean, retentionDays: Int?) =
-        combine(index.media().observeStatsMedia(includeHidden).map { rows ->
-            val available = rows.mapNotNull { it.resolveStatsMedia(systemHiding.takeIf { allFiles }) }
-            val counts = stats(available.map { it.media })
+    fun observe(includeHidden: Boolean, allFiles: Boolean, retentionDays: Int?, zone: ZoneId) =
+        combine(index.media().observeStatsMedia(includeHidden).throttleLatest(INDEX_UPDATE_PERIOD_MS).map { rows ->
+            val localUris = mutableMapOf<String, Uri>()
+            val available = rows.filter { row ->
+                val resolved = row.record.resolveStatsMedia(systemHiding.takeIf { allFiles }) ?: return@filter false
+                resolved.localUri?.let { localUris[row.record.item.mediaId] = it }
+                true
+            }
+            val counts = stats(available.map { it.record })
             val recordIds = (counts.photoRecords + counts.videoRecords).mapTo(HashSet()) { it.media.item.mediaId }
-            counts to available.mapNotNull { entry ->
-                entry.localUri?.takeIf { entry.media.item.mediaId in recordIds }
-                    ?.let { entry.media.item.mediaId to it }
-            }.toMap()
-        }, index.metadata().observeStatsTrash().map { statsTrash(it, retentionDays) }) { (gallery, localUris), trash ->
-            StatsSnapshot(gallery, trash, localUris)
+            StatsGallery(counts, statsBreakdowns(available, zone), localUris.filterKeys { it in recordIds })
+        }, index.metadata().observeStatsTrash().map { statsTrash(it, retentionDays) }) { gallery, trash ->
+            StatsSnapshot(gallery.counts, gallery.breakdowns, trash, gallery.localUris)
         }.distinctUntilChanged().flowOn(Dispatchers.IO)
 
     fun observeItem(mediaId: String, includeHidden: Boolean, allFiles: Boolean) =
@@ -29,7 +34,10 @@ internal class StatsRepository(private val index: MediaIndex, private val system
             .map { it?.resolveStatsMedia(systemHiding.takeIf { allFiles }) }.distinctUntilChanged().flowOn(Dispatchers.IO)
 }
 
-internal data class StatsSnapshot(val gallery: Stats, val trash: StatsTrash, val localUris: Map<String, Uri>)
+private data class StatsGallery(val counts: Stats, val breakdowns: StatsBreakdowns, val localUris: Map<String, Uri>)
+
+internal data class StatsSnapshot(val gallery: Stats, val breakdowns: StatsBreakdowns,
+    val trash: StatsTrash, val localUris: Map<String, Uri>)
 
 internal data class ResolvedStatsMedia(val media: StatsMedia, val localUri: Uri? = null)
 

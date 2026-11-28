@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.currentStateAsState
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import pl.nightbosman.klisza.albums.galleryUri
 import pl.nightbosman.klisza.R
@@ -47,8 +48,13 @@ internal fun PhotosTab(state: PhotosState = PhotosState(loading = false), active
     sortWriteFailed: Boolean = false, onGridPlaced: () -> Unit = {},
     onOpen: ((GridMediaItem, Bitmap?) -> Unit)? = null, viewerAnchor: GridViewerAnchor? = null,
     emptyMessage: Int = R.string.photos_empty, gridTarget: String? = null,
-    onGridTargetReached: (String) -> Unit = {}, localUris: Map<String, Uri> = emptyMap()) {
+    onGridTargetReached: (String) -> Unit = {}, localUris: Map<String, Uri> = emptyMap(),
+    monthTarget: YearMonth? = null, onMonthReached: (YearMonth, Boolean) -> Unit = { _, _ -> }) {
     val calendar = rememberPhotosCalendar(active)
+    LaunchedEffect(active, monthTarget, canReadMedia, state.failed, state.loading, state.items.isEmpty(), indexing) {
+        if (active && monthTarget != null && canReadMedia && !state.failed && !state.loading && state.items.isEmpty() && !indexing)
+            onMonthReached(monthTarget, false)
+    }
     when {
         !canReadMedia -> PhotosEmptyState(KliszaIcons.Lock, stringResource(
             if (accessActionFailed) R.string.photos_access_failed else R.string.onboarding_media_description),
@@ -76,7 +82,8 @@ internal fun PhotosTab(state: PhotosState = PhotosState(loading = false), active
                 today = calendar.first, zone = calendar.second, sparseBadges = sparseBadges,
                 selected = selected, onSelection = onSelection, sort = state.sort, onGridPlaced = onGridPlaced,
                 onOpen = onOpen, viewerAnchor = viewerAnchor, gridTarget = gridTarget,
-                onGridTargetReached = onGridTargetReached, localUris = localUris)
+                onGridTargetReached = onGridTargetReached, localUris = localUris,
+                monthTarget = monthTarget, onMonthReached = onMonthReached)
         }
     }
 }
@@ -90,7 +97,8 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
     selected: Set<String> = emptySet(), onSelection: ((Set<String>) -> Unit)? = null, sort: MediaSort = MediaSort(),
     onGridPlaced: () -> Unit = {}, onOpen: ((GridMediaItem, Bitmap?) -> Unit)? = null,
     viewerAnchor: GridViewerAnchor? = null, gridTarget: String? = null,
-    onGridTargetReached: (String) -> Unit = {}, localUris: Map<String, Uri> = emptyMap()) {
+    onGridTargetReached: (String) -> Unit = {}, localUris: Map<String, Uri> = emptyMap(),
+    monthTarget: YearMonth? = null, onMonthReached: (YearMonth, Boolean) -> Unit = { _, _ -> }) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val labels = remember(resources) { TileLabels(resources) }
@@ -128,6 +136,14 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
             grid.scrollToItem(timeline?.gridIndex(index) ?: index + zoom.leadingSlots)
             highlighted = gridTarget
             reportTargetReached(gridTarget)
+        }
+    }
+    val reportMonthReached by rememberUpdatedState(onMonthReached)
+    LaunchedEffect(running, monthTarget, timeline) {
+        if (running && monthTarget != null && timeline != null) {
+            val group = timeline.groupForMonth(monthTarget)
+            if (group != null) grid.scrollToItem(timeline.gridIndex(group.start) - 1)
+            reportMonthReached(monthTarget, group?.date?.let(YearMonth::from) == monthTarget)
         }
     }
     LaunchedEffect(highlighted) {
