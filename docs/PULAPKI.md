@@ -48,6 +48,12 @@ W H2 lista ADB była pusta albo pokazywała `offline`, choć w zatwierdzonym pro
 
 Przed instalacją sprawdź kilka kolejnych prostych poleceń `adb shell`. Jeśli zanik powtarza się po resecie USB, poproś o zmianę portu lub kabla. Przywróć domyślny tryb serwera po diagnostyce. Zanik przed pierwszym poleceniem instalacji nie liczy się jako odrzucenie monitu MIUI.
 
+W H2 odpięcie i ponowne podłączenie do tego samego portu ustabilizowało ADB. Obie instalacje przeszły.
+
+### Nowa klasa testów interfejsu może czekać na start aktywności w MIUI
+
+W H2 `CleanerScreenTest` wypisał start próby i czekał w `ActivityScenario`. Launcher pozostał na wierzchu, a `dumpsys trust` podał `deviceLocked=0`. Flaga `showingAndNotOccluded` z polityki okien sama nie rozstrzyga, czy telefon jest zablokowany. Dodaj klasę korzystającą z `MainActivity` do listy w `tools/test-android-device.ps1`, jeśli obserwujesz ten objaw. Skrypt uruchamia właściwy intent z powłoki bez zmiany asercji.
+
 ### Świeża instalacja debug może pominąć próby operacji na plikach
 
 W H1 po instalacji obu APK instrumentacja zgłosiła `All-files access is required` w próbach Albumów i Kosza. Podsumowanie JUnit nadal mogło kończyć się `OK`. Sprawdź kody `-4` w logu oraz `adb shell appops get --uid pl.nightbosman.klisza.debug MANAGE_EXTERNAL_STORAGE` przed serią. Dla pakietu debug ustaw `adb shell appops set --uid pl.nightbosman.klisza.debug MANAGE_EXTERNAL_STORAGE allow`, sprawdź stan `allow` i powtórz pominięty zakres na już zainstalowanych APK. Przy sprzątaniu przywróć stan `default`. Osobne pominięcie `Removable shared storage is required` oznacza brak karty SD.
