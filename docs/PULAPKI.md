@@ -38,6 +38,10 @@ Gradle zgłasza brak zadania dla `:app:verifyReleaseResources`. Uruchom `verifyR
 
 ## Android
 
+### Świeża instalacja debug może pominąć próby operacji na plikach
+
+W H1 po instalacji obu APK instrumentacja zgłosiła `All-files access is required` w próbach Albumów i Kosza. Podsumowanie JUnit nadal mogło kończyć się `OK`. Sprawdź kody `-4` w logu oraz `adb shell appops get --uid pl.nightbosman.klisza.debug MANAGE_EXTERNAL_STORAGE` przed serią. Dla pakietu debug ustaw `adb shell appops set --uid pl.nightbosman.klisza.debug MANAGE_EXTERNAL_STORAGE allow`, sprawdź stan `allow` i powtórz pominięty zakres na już zainstalowanych APK. Przy sprzątaniu przywróć stan `default`. Osobne pominięcie `Removable shared storage is required` oznacza brak karty SD.
+
 ### Próba wznowienia usuwania albumu może przejść dopiero w powtórce
 
 W G2 pełna regresja na POCO zakończyła próbę `albumDeletionResumesTheConfirmedFilesAfterInterruptionButRespectsStop` z jednym elementem w Koszu zamiast dwóch po wznowieniu. Osobne uruchomienie całej klasy `AlbumTransfersTest` na tych samych APK zaliczyło tę próbę. Zachowaj wynik obu przebiegów. Przy kolejnym wystąpieniu porównaj generację MediaStore, wpis indeksu i zapis zamiaru bezpośrednio przed wznowieniem.
