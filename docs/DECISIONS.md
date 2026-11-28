@@ -1960,3 +1960,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 - **Decyzja:** Sprzątacz porównuje zdjęcia po odległości Hamminga najwyżej 6 bitów. Każdy element grupy mieści się w tym progu względem egzemplarza do zachowania. Jeśli pasuje do kilku, trafia do grupy z najwyżej ocenionym egzemplarzem. Wiek oznacza datę wykonania, a przy jej braku datę dodania lub modyfikacji. Remis rozstrzyga stałe ID.
 - **Decyzja:** Kolejność wyboru według D-068 jest wspólna dla galerii i pojedynczego albumu. Oba zakresy stosują widoczność galerii i wykluczają elementy oznaczone „Ignoruj” dla Podobnych. Zmiana generacji, czasu modyfikacji, rozmiaru albo typu w indeksie unieważnia hash i znacznik EXIF.
 - **Dlaczego:** Bezpośrednie porównanie z egzemplarzem do zachowania ogranicza grupy, w których podobieństwo pojawiałoby się wyłącznie przez kolejne pary. Próg obejmuje kopie z kompresją i zmianą rozmiaru. Stała kolejność daje taki sam wynik po ponownym otwarciu Sprzątacza.
+
+### D-324 · Kompilator Kotlin w zadaniu wydania CI (etap H1 · część 2/3)
+
+- **Decyzja:** Zadanie `android-release` uruchamia kompilator Kotlin w procesie Gradle, tak jak lokalny `run-local.ps1`. Zachowuje graf zadań wydania, R8, podpis, weryfikację podpisu i przekazanie APK jako artefaktu.
+- **Dlaczego:** W przebiegu [46169784781](https://github.com/NightBossman/Klisza/actions/runs/46169784781) zadanie zajęło 8:14, w tym 7:40 na build i podpis przy trafieniu w cache. Próba tylko tego zadania na gałęzi `ci/…` zaliczyła 7:22, w tym 6:48 na build i podpis z włączonym profilowaniem Gradle. Najdłuższe zadanie Gradle w próbie to R8 (4:02), a kompilacja Kotlin aplikacji trwała 0:53. [Przebieg próby 46170747162](https://github.com/NightBossman/Klisza/actions/runs/46170747162).
