@@ -518,6 +518,11 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 - [ ] Duplikaty są prawdziwymi duplikatami, a egzemplarz do zachowania jest sensowny.
 - [ ] „Duże i nieotwierane” pokazuje „Zbieram dane, gotowe za N dni”.
 - [ ] Usunięte elementy trafiają do kosza.
+- [ ] Karty pokazują miniatury i zysk. Puste kategorie są na dole, a suma uwzględnia wspólne sugestie tylko raz.
+- [ ] „Zaznacz sugerowane” pomija „Zostaw”, miniatura otwiera grupę w Przeglądarce, a „Pokaż w siatce” podświetla kafelek albumu.
+- [ ] „Ignoruj” na elemencie i grupie działa po ponownym otwarciu. Ustawienia pozwalają wyczyścić listę ignorowanych i zmienić cztery progi.
+- [ ] „Uprzątnij album” pokazuje w nagłówku nazwę albumu i ogranicza sugestie do jego zawartości.
+- [ ] Sprawdź karty, grupy i potwierdzenie przeniesienia w obu motywach, przy tekście 200%, z czytnikiem ekranu i skalą animacji 0.
 
 ---
 
