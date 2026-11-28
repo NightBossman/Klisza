@@ -33,6 +33,8 @@ private const val GRID_VISIBILITY = AVAILABLE_MEDIA + " AND NOT " + APP_HIDDEN +
     " AND NOT EXISTS (SELECT 1 FROM albums a WHERE a.albumId = m.albumId AND " + FOLDER_HIDE_SCOPE + " IS NOT NULL)"
 private const val GRID_FROM = " FROM media_items m WHERE " + GRID_VISIBILITY
 private const val CLEANER_SCOPE = GRID_VISIBILITY + " AND (:albumId IS NULL OR m.albumId = :albumId)"
+private const val CLEANER_NOT_IGNORED =
+    "NOT EXISTS (SELECT 1 FROM cleaner_ignores i WHERE i.mediaId = m.mediaId AND i.category = :category)"
 private const val DUPLICATE_SCOPE = CLEANER_SCOPE +
     " AND NOT EXISTS (SELECT 1 FROM cleaner_ignores i WHERE i.mediaId = m.mediaId AND i.category = 'EXACT_DUPLICATES')"
 private const val SYSTEM_HIDDEN = "EXISTS (SELECT 1 FROM albums a WHERE a.albumId = m.albumId AND (" +
@@ -155,6 +157,24 @@ abstract class MediaDao {
     """)
     abstract fun observeImageQualityCandidates(category: CleanerCategory, threshold: Double,
         albumId: String?): Flow<List<GridMediaItem>>
+
+    @Query("SELECT " + GRID_COLUMNS + """, m.sourceApp, s.label AS sourceLabel
+        FROM media_items m LEFT JOIN source_apps s ON s.sourceApp = m.sourceApp
+        LEFT JOIN media_opens o ON o.mediaId = m.mediaId
+        WHERE
+    """ + CLEANER_SCOPE + " AND " + CLEANER_NOT_IGNORED + """
+        AND CASE :category
+            WHEN 'UNOPENED_LARGE' THEN m.sizeBytes > :largeBytes AND (o.lastOpenedAtMs IS NULL OR o.lastOpenedAtMs <= :cutoffMs)
+            WHEN 'OLD_SCREENSHOTS' THEN
+    """ + SCREENSHOTS + """ AND COALESCE(CASE WHEN NOT m.isSuspiciousDate THEN m.takenAt END,
+                m.addedAtMs, NULLIF(m.modifiedAtMs, 0)) < :cutoffMs
+            WHEN 'LARGE_VIDEOS' THEN m.mediaType = 'VIDEO' AND m.sizeBytes > 0
+            ELSE 0
+        END
+        ORDER BY m.sizeBytes DESC, m.mediaId LIMIT :limit
+    """)
+    abstract fun observeCleanerCandidates(category: CleanerCategory, albumId: String?, cutoffMs: Long = 0,
+        largeBytes: Long = 0, limit: Int = -1): Flow<List<CleanerCandidate>>
 
     @Query("SELECT * FROM index_sync WHERE volumeName = :volumeName")
     abstract suspend fun sync(volumeName: String): IndexSyncEntity?
@@ -339,6 +359,7 @@ data class ContentHashCandidate(val mediaId: String, val sizeBytes: Long)
 
 data class ExactDuplicate(@Embedded val item: GridMediaItem, val contentHash: String)
 data class SimilarCandidate(@Embedded val item: GridMediaItem, val perceptualHash: Long)
+data class CleanerCandidate(@Embedded val item: GridMediaItem, val sourceApp: String?, val sourceLabel: String?)
 
 data class AlbumSummary(val albumId: String, val itemCount: Int, val coverMediaId: String?)
 

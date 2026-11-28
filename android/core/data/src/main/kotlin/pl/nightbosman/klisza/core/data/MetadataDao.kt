@@ -81,6 +81,8 @@ abstract class MetadataDao {
     """)
     abstract suspend fun recordOpen(mediaId: String, openedAtMs: Long)
     @Upsert abstract suspend fun putIgnore(ignore: CleanerIgnoreEntity)
+    @Upsert abstract suspend fun putIgnores(ignores: List<CleanerIgnoreEntity>)
+    @Query("DELETE FROM cleaner_ignores") abstract suspend fun clearCleanerIgnores()
     @Upsert abstract suspend fun putPreset(preset: WatermarkPresetEntity)
     @Query("SELECT * FROM watermark_presets ORDER BY lastUsedAtMs DESC, presetId")
     internal abstract suspend fun presetsByUse(): List<WatermarkPresetEntity>
