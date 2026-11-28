@@ -21,7 +21,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ ·
 - H1 · część 3/3: Jasność, wariancja laplasjanu i malutkie obrazki z progami sprawdzonymi na `demo-media`.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- H1 · część 3/3: Pomiary, migracja 8 → 9 i trzy kategorie gotowe, progi i wyniki w D-325–326. Na POCO przeszło 67 prób zakresu i 252 próby regresji, w obu pominięto kartę SD. Pozostają podpisany APK, końcowe kontrole i skrócenie zadania wydania w CI (10:55 w przebiegu 46171548865).
+- H1 · część 3/3: Kod, testy lokalne i na POCO, podpis, repo-guard oraz sprzątanie są zakończone. Wynik w planie, progi w D-325–326. Pozostał pomiar CI na gałęzi `ci/h1-release-cache-20261128` (pierwsza próba 46176146895), usunięcie gałęzi i jej cache, zamknięcie H1 oraz push.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista G (0.9.0): sprawdź rekordy, przejścia „Otwórz” i „Pokaż w siatce”, wspólny przełącznik ukryć oraz izolację Prywatnych. Sprawdź podziały, aktualizację postępu i skok z miesiąca do Wstęgi. Wykresy i akcje odbierz w obu motywach, z tekstem 200%, czytnikiem ekranu i skalą animacji 0. Pełna lista w docs/plans/LOOP-1.md.
@@ -32,12 +32,12 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ ·
 
 ## Pomiary (najwyżej 6 linii)
 
+- H1 · część 3/3 (2026-11-28): Podpisany APK 5 409 984 B ma profil startowy i 0 zasobów demonstracyjnych. Z POCO usunięto 2 pakiety, Kosz debug, 43 katalogi i 41 wpisów MediaStore. Pozostało 0 nowych katalogów testowych. Przywrócono ustawienie ekranu i dostęp do plików. target/ 4 515 254 505 B.
 - H1 · część 2/3 (2026-11-28): Podpisany APK 5 409 984 B ma profil startowy i 0 zasobów demonstracyjnych. Z POCO usunięto 2 pakiety, Kosz debug, 43 katalogi i 41 wpisów MediaStore. Pozostało 0 nowych katalogów testowych. Przywrócono ustawienie ekranu i stan dostępu do plików. target/ 4 296 457 743 B.
 - H1 · część 1/3 (2026-11-28): Podpisany APK 5 393 600 B ma profil startowy i 0 zasobów demonstracyjnych. Z POCO usunięto 2 pakiety, Kosz debug, 29 katalogów i 27 wpisów MediaStore. Pozostało 0 nowych katalogów testowych. Przywrócono ustawienie ekranu i stan dostępu do plików. target/ 4 296 457 743 B.
 - G2 (2026-11-28): Opublikowany APK 5 377 216 B ma zgodny podpis, profil startowy i 0 zasobów demonstracyjnych. EXE ma 2 805 760 B. Z POCO usunięto 2 pakiety, Kosz debug, 37 katalogów i 36 wpisów MediaStore. Pozostało 0 nowych katalogów w zakresie prób. Przywrócono ustawienie ekranu. target/ 4 296 457 743 B. Najdłuższe zadanie CI 46093757793 trwało 6:57, a Release 46093757902 trwało 6:55.
 - G1 (2026-11-27): Podpisany APK 5 342 724 B ma profil startowy i 0 zasobów demonstracyjnych. Z POCO usunięto 2 pakiety, Kosz debug, 22 katalogi i 21 wpisów MediaStore. W zakresie sprzątania zostało 0 nowych katalogów. Przywrócono ustawienie ekranu. target/ 25 887 809 B.
 - F4 (2026-11-27): opublikowany APK 5 290 860 B ma ważny podpis, profil startowy i 0 zasobów demonstracyjnych. Ciemnia ma 2 805 760 B. Z POCO usunięto 2 pakiety, Kosz debug, 34 puste foldery i osierocone wpisy MediaStore. W zakresie sprzątania zostało 0 nowych folderów i wpisów katalogów. Przywrócono ustawienie ekranu. target/ zmalał z 5 200 014 395 B do 25 887 809 B po `cargo clean` i odtworzeniu strażnika. Najdłuższe zadanie CI 45929065663 trwało 7:48.
-- F3 (2026-11-26): podpisany APK 5 254 364 B ma profil startowy i 0 zasobów demonstracyjnych. Z POCO usunięto 2 pakiety, osobny Kosz debug, 25 pustych folderów i 24 osierocone wpisy MediaStore. Pozostało 0 nowych wpisów i folderów. Przywrócono ustawienie ekranu. target/ 567 130 721 B.
 
 ## Znane odstępstwa od planu (najwyżej 8)
 
