@@ -46,7 +46,7 @@ W próbie podziału wydania po zakończeniu Gradle `tar` zgłosił `transforms: 
 
 W H2 lista ADB była pusta albo pokazywała `offline`, choć w zatwierdzonym profilu właściciela Menedżer urządzeń widział POCO oraz jego interfejs ADB. Restart serwera i samego interfejsu nie ustabilizował sesji. Po restarcie wyłącznie kompozytowego urządzenia USB telefonu ADB na kilka sekund zgłosił `device`, po czym zapis USB zakończył się błędem Windows 31. Starszy tryb ADB (`ADB_USB_LEGACY=1` w Platform-Tools 37.0.1) też kończył się `offline`. [Informacje o wersji Platform-Tools](https://developer.android.com/tools/releases/platform-tools).
 
-Przed instalacją sprawdź kilka kolejnych prostych poleceń `adb shell`. Jeśli zanik powtarza się po resecie USB, poproś o zmianę portu lub kabla. Przywróć domyślny tryb serwera po diagnostyce. Zanik przed pierwszym poleceniem instalacji nie liczy się jako odrzucenie monitu MIUI.
+Przed instalacją sprawdź kilka kolejnych prostych poleceń `adb shell`. Jeśli zanik powtarza się po resecie USB, poproś o odpięcie i ponowne podłączenie przewodu. Zmiana portu lub kabla jest kolejną próbą, jeśli połączenie wciąż zanika. Przywróć domyślny tryb serwera po diagnostyce. Zanik przed pierwszym poleceniem instalacji nie liczy się jako odrzucenie monitu MIUI.
 
 W H2 odpięcie i ponowne podłączenie do tego samego portu ustabilizowało ADB. Obie instalacje przeszły.
 

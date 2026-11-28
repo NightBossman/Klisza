@@ -1,13 +1,14 @@
 # STATUS — Klisza / Ciemnia
 
-Wersja: 0.9.0 · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: H2 — Interfejs Sprzątacza
+Wersja: 0.10.0 · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
+Bieżący etap: T1 — Klient protokołu
 
 ## Kategorie
-A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ · H ⏳ · T ⏳ · W ⏳
+A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ · H ✅ · T ⏳ · W ⏳
 
 ## Ostatnie etapy (najwyżej 8, najnowsze na górze)
 
+- H2 (2026-11-29): Sprzątacz pokazuje osiem kategorii w galerii lub albumie, grupy z „Zostaw”, „Ignoruj”, progi w Ustawieniach i potwierdzenie przeniesienia do Kosza (D-328–329). Zaliczone buildy, podpis, lint, granice modułów, zasoby, repo-guard, 131 testów JVM, 374 Rust, 64 próby zakresu i 254 regresji na POCO. Próbę SD pominięto w obu seriach. Wersja wspólna 0.10.0.
 - H1 · część 3/3 (2026-11-28): Sprzątacz wykrywa Bardzo ciemne, Rozmazane i Malutkie obrazki. Wzbogacanie zapisuje jasność i wariancję laplasjanu w indeksie po migracji 8 → 9 (D-325–326). Przeszło 129 testów JVM, trzy próby generatora, 67 prób zakresu i 252 próby regresji na POCO. W obu seriach pominięto kartę SD. Zaliczone buildy, podpis, lint, granice modułów, zasoby i repo-guard.
 - H1 · część 2/3 (2026-11-28): Klisza zapisuje hash percepcyjny, grupuje Podobne i wybiera egzemplarz do zachowania według D-068 (D-322–323). Przeszło 127 testów JVM, 65 prób zakresu i 250 prób regresji na POCO. Próbę karty SD pominięto w obu seriach. Zaliczone buildy, podpis, migracja indeksu, lint, granice modułów, zasoby i repo-guard.
 - H1 · część 1/3 (2026-11-28): Klisza grupuje Duplikaty według rozmiaru i SHA-256 oryginału. Zapisuje otwarcie po sekundzie widoczności w Przeglądarce (D-320–321). Zaliczone 125 testów JVM, 69 prób zakresu i 247 różnych prób regresji na POCO po powtórzeniu zakresu z dostępem do plików. Pominięto próbę karty SD. Przeszły buildy, podpis, lint, granice modułów, zasoby i repo-guard.
@@ -15,18 +16,15 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ ·
 - G1 (2026-11-27): Statystyki pokazują liczby, rekordy zdjęć i filmów, Kosz i podejrzane daty. „Otwórz” pokazuje rekord w Przeglądarce, a „Pokaż w siatce” wskazuje kafelek w albumie. Wspólny przełącznik obejmuje ukrycia, z wykluczeniem Prywatnych (D-315–316). Zaliczone 122 testy JVM, 7 sprawdzeń SQL i 242 próby regresji na POCO, lint, granice modułów, zasoby, podpis i repo-guard. Próbę karty SD pominięto.
 - F4 (2026-11-27): Usuwanie albumu pokazuje podsumowanie i postęp, pozwala przerwać i wznawia zatwierdzony zestaw po zamknięciu przez system. Kosz trwale usuwa zaznaczenie lub opróżnia bieżący widok po potwierdzeniu (D-313–314). Zaliczone buildy i testy obu aplikacji, 119 JVM, 47 prób zakresu i 238 regresji na POCO, lint, granice modułów, zasoby i repo-guard. W każdej serii POCO pominięto jedną próbę SD. CI 6/6, Release 8/8. Wydanie wstępne v0.8.0 opublikowane, oba pliki pobrane i sprawdzone.
 - F3 (2026-11-26): Retencja Kosza ma wybór dni, opcję Nigdy i potwierdzenie skrócenia. Baner i powiadomienie ostrzegają przed automatycznym wygasaniem. Wstrzymane elementy pozostają w Koszu. Doba debug trwa 4 minuty (D-310–312). Zaliczone 119 JVM, 44 próby zakresu i 235 prób regresji na POCO, podpis, lint, granice modułów, zasoby, repo-guard i Lucide. Próbę SD pominięto w obu seriach.
-- F2 (2026-11-26): Kosz pokazuje terminy i stan Ciemni oraz przywraca do oryginalnego folderu. Prywatne są za blokadą. Manifest odtwarza wpisy w pustym indeksie (D-308–309). Zaliczone 116 JVM, 30 prób zakresu i 232 próby regresji na POCO, buildy, podpis, lint, granice modułów, kontrola zasobów, repo-guard i Lucide. Próbę SD pominięto.
 
 ## Następne
-- H2: Ekran Sprzątacza, karty kategorii, widok grup, „Ignoruj”, zakres albumu i usuwanie przez Koordynator usuwania.
+- T1: Klient protokołu z przypiętym certyfikatem, wykrywaniem Ciemni, wykrywaniem VPN i braku Wi‑Fi oraz mapowaniem błędów.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- H2: Sprzątacz ma ekran galerii i albumu, karty ośmiu kategorii, Przeglądarkę grup, „Ignoruj”, progi w Ustawieniach i przenoszenie do Kosza.
-- Stan na 2026-11-29: zbudowano APK debug, testowy i podpisany release. Zaliczone 131 testów JVM, lint, granice modułów, kontrola zasobów i repo-guard. Podpisany APK ma 5 495 100 B, profil startowy i 0 zasobów demonstracyjnych. target/ 4 515 254 505 B.
-- Odpięcie i ponowne podłączenie POCO w tym samym porcie pozwoliło zainstalować oba APK. Po dopisaniu klasy do obsługi startu aktywności na MIUI przeszły 64 próby zakresu i 254 próby pełnej regresji. Jedną próbę karty SD pominięto w obu seriach.
-- Zostały zamknięcie kategorii H, lokalne buildy w wersji 0.10.0 i weryfikacja opublikowanego wydania. Logi są w local/h2-device.
+- brak
 
 ## Zadania właściciela (najwyżej 5)
+- Lista H (0.10.0): sprawdź karty, sumę i odliczanie „Duże i nieotwierane”, egzemplarz „Zostaw” i Przeglądarkę grupy. Sprawdź „Pokaż w siatce”, „Uprzątnij album”, ignorowanie, cztery progi i przeniesienie do Kosza. Odbierz oba motywy, tekst 200%, czytnik ekranu i skalę animacji 0. Pełna lista w docs/plans/LOOP-1.md.
 - Lista G (0.9.0): sprawdź rekordy, przejścia „Otwórz” i „Pokaż w siatce”, wspólny przełącznik ukryć oraz izolację Prywatnych. Sprawdź podziały, aktualizację postępu i skok z miesiąca do Wstęgi. Wykresy i akcje odbierz w obu motywach, z tekstem 200%, czytnikiem ekranu i skalą animacji 0. Lista F (0.8.0): przywróć element na jego miejsce i sprawdź datę, skrócenie retencji i ostrzeżenia w debug, działanie albumów systemowych i klasy Aplikacji, przerwanie, opróżnianie Kosza i blokadę Prywatnych. Szczegóły w docs/plans/LOOP-1.md. Próba karty SD nadal do wykonania.
 - Lista E (0.7.0): sprawdź sekcje Albumów z Galerii MIUI, przenoszenie, kopiowanie, Cofnij i ostatnie cele w Dodaj do albumu, Nowy album, zmianę nazwy i okładkę oraz sugestię ukrycia grafik gry. Odbierz Prywatne odciskiem palca i PIN-em, blokadę po powrocie oraz izolację. Szczegóły w docs/TESTY-ZAKLADKI-ALBUMY.md i docs/TESTY-PRYWATNYCH.md, w tym próba SD, oba motywy, tekst 200%, czytnik i skala animacji 0.
 - Lista D (0.6.0): sprawdź na podpisanym APK kolejność i powrót do kafelka, tryb immersyjny, czarne tło, skalę animacji 0, zdjęcie ≥50 MP, GIF/WebP i zdjęcie ruchome. Sprawdź Pasek klatek z pamięcią i haptyką, dźwięk, prędkość, pętlę i pozycję filmu, nagłówek zrzutu, Opcje i Szczegóły, Ulubione, Znak wodny oraz otwieranie z menedżera plików. Powtórz wskazane próby w obu motywach, z czytnikiem i tekstem 200%. Pełna lista D w docs/plans/LOOP-1.md. Na POCO zainstalowano podpisaną Kliszę 0.5.0 z Przeglądarką D1–D6.
@@ -34,12 +32,12 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ ·
 
 ## Pomiary (najwyżej 6 linii)
 
+- H2 (2026-11-29): Podpisany APK 5 495 108 B ma profil startowy i 0 zasobów demonstracyjnych. EXE ma 2 805 760 B. Z POCO usunięto dwa pakiety, Kosz debug, 53 katalogi i 52 wpisy MediaStore. Pozostało 0 nowych katalogów testowych. Przywrócono ustawienie ekranu i dostęp do plików. target/ zmalał z 7 056 173 746 B do 25 886 814 B po `cargo clean` i odtworzeniu strażnika.
 - H1 · część 3/3 (2026-11-28): Podpisany APK 5 409 984 B ma profil startowy i 0 zasobów demonstracyjnych. Z POCO usunięto 2 pakiety, Kosz debug, 43 katalogi i 41 wpisów MediaStore. Pozostało 0 nowych katalogów testowych. Przywrócono ustawienie ekranu i dostęp do plików. target/ 4 515 254 505 B. CI 46178641332 zaliczyło 7/7 zadań. Przygotowanie wydania trwało 5:10, podpis 5:14, a najdłuższe zadanie (lint) 6:16 (D-327).
 - H1 · część 2/3 (2026-11-28): Podpisany APK 5 409 984 B ma profil startowy i 0 zasobów demonstracyjnych. Z POCO usunięto 2 pakiety, Kosz debug, 43 katalogi i 41 wpisów MediaStore. Pozostało 0 nowych katalogów testowych. Przywrócono ustawienie ekranu i stan dostępu do plików. target/ 4 296 457 743 B.
 - H1 · część 1/3 (2026-11-28): Podpisany APK 5 393 600 B ma profil startowy i 0 zasobów demonstracyjnych. Z POCO usunięto 2 pakiety, Kosz debug, 29 katalogów i 27 wpisów MediaStore. Pozostało 0 nowych katalogów testowych. Przywrócono ustawienie ekranu i stan dostępu do plików. target/ 4 296 457 743 B.
 - G2 (2026-11-28): Opublikowany APK 5 377 216 B ma zgodny podpis, profil startowy i 0 zasobów demonstracyjnych. EXE ma 2 805 760 B. Z POCO usunięto 2 pakiety, Kosz debug, 37 katalogów i 36 wpisów MediaStore. Pozostało 0 nowych katalogów w zakresie prób. Przywrócono ustawienie ekranu. target/ 4 296 457 743 B. Najdłuższe zadanie CI 46093757793 trwało 6:57, a Release 46093757902 trwało 6:55.
 - G1 (2026-11-27): Podpisany APK 5 342 724 B ma profil startowy i 0 zasobów demonstracyjnych. Z POCO usunięto 2 pakiety, Kosz debug, 22 katalogi i 21 wpisów MediaStore. W zakresie sprzątania zostało 0 nowych katalogów. Przywrócono ustawienie ekranu. target/ 25 887 809 B.
-- F4 (2026-11-27): opublikowany APK 5 290 860 B ma ważny podpis, profil startowy i 0 zasobów demonstracyjnych. Ciemnia ma 2 805 760 B. Z POCO usunięto 2 pakiety, Kosz debug, 34 puste foldery i osierocone wpisy MediaStore. W zakresie sprzątania zostało 0 nowych folderów i wpisów katalogów. Przywrócono ustawienie ekranu. target/ zmalał z 5 200 014 395 B do 25 887 809 B po `cargo clean` i odtworzeniu strażnika. Najdłuższe zadanie CI 45929065663 trwało 7:48.
 
 ## Znane odstępstwa od planu (najwyżej 8)
 

@@ -4,9 +4,9 @@
 
 ## Stan prac
 
-**Klisza 0.9.0** prowadzi przez pierwszy start i wybór własnych folderów. W zakładce Zdjęcia można przeglądać Wstęgę z nagłówkami dat i uchwytem szybkiego przewijania, zmieniać gęstość siatki gestem szczypania (4, 8 lub 12 kolumn), sortować elementy i zaznaczać je przeciąganiem. Galeria uzupełnia daty, wymiary, formaty i źródła elementów w tle. Podpisany `klisza.apk` wymaga Androida 13 lub nowszego.
+**Klisza 0.10.0** prowadzi przez pierwszy start i wybór własnych folderów. W zakładce Zdjęcia można przeglądać Wstęgę z nagłówkami dat i uchwytem szybkiego przewijania, zmieniać gęstość siatki gestem szczypania (4, 8 lub 12 kolumn), sortować elementy i zaznaczać je przeciąganiem. Galeria uzupełnia daty, wymiary, formaty i źródła elementów w tle. Podpisany `klisza.apk` wymaga Androida 13 lub nowszego.
 
-**Ciemnia 0.9.0** działa w zasobniku Windows, paruje się kodem QR i odbiera pliki przez TLS 1.3 z wznowieniem i deduplikacją. Ogłasza się w sieci przez mDNS, prowadzi dziennik odbiorów i pokazuje powiadomienia. Wysyłanie z Kliszy jest zaplanowane w kategorii T. Na obecnym etapie transfer można sprawdzić narzędziem [`mock-phone`](tools/mock-phone/README.md).
+**Ciemnia 0.10.0** działa w zasobniku Windows, paruje się kodem QR i odbiera pliki przez TLS 1.3 z wznowieniem i deduplikacją. Ogłasza się w sieci przez mDNS, prowadzi dziennik odbiorów i pokazuje powiadomienia. Wysyłanie z Kliszy jest zaplanowane w kategorii T. Na obecnym etapie transfer można sprawdzić narzędziem [`mock-phone`](tools/mock-phone/README.md).
 
 Przeglądarka otwiera element z kafelka, pozwala przesuwać między sąsiadami w kolejności siatki i zamyka się gestem w dół. Zdjęcia można powiększać podwójnym tapnięciem i szczypaniem. GIF i animowany WebP odtwarzają się w pętli, a przytrzymanie zdjęcia ruchomego uruchamia osadzony klip. Filmy czekają na przycisk Odtwórz. Pasek klatek pozwala podejrzeć dowolny moment filmu bez odtwarzania. Można też wyciszyć film i zmienić prędkość, a Przeglądarka zapętla filmy do 30 s i pamięta pozycję w dłuższych.
 
@@ -42,7 +42,7 @@ W Kliszy Statystyki z menu galerii pokazują liczbę zdjęć i filmów, zajmowan
 
 Statystyki pokazują też rzeczywiste formaty elementów, rozdzielczości i klatkaż filmów, modele aparatów, największe foldery oraz źródła zrzutów ekranu. Wykresy obejmują lata, miesiące, dni tygodnia i godziny. Tapnięcie miesiąca przenosi do Wstęgi, a modele aparatów i klatkaż uzupełniają się w tle z widocznym postępem.
 
-W bieżącym kodzie Kliszy Sprzątacz pokazuje osiem kategorii i szacuje, ile miejsca można odzyskać w całej galerii albo w wybranym albumie. W grupach Duplikatów i Podobnych oznacza egzemplarz do zachowania, a tapnięcie miniatury otwiera Przeglądarkę w obrębie grupy. Sugestie można ignorować, pokazać w siatce albumu albo po potwierdzeniu przenieść do kosza. Progi kategorii i czyszczenie listy ignorowanych są w Ustawieniach.
+Sprzątacz pokazuje osiem kategorii i szacuje, ile miejsca można odzyskać w całej galerii albo w wybranym albumie. W grupach Duplikatów i Podobnych oznacza egzemplarz do zachowania, a tapnięcie miniatury otwiera Przeglądarkę w obrębie grupy. Sugestie można ignorować, pokazać w siatce albumu albo po potwierdzeniu przenieść do kosza. Progi kategorii i czyszczenie listy ignorowanych są w Ustawieniach.
 
 Najnowsze wydanie obu aplikacji jest na stronie [Wydania](https://github.com/NightBossman/Klisza/releases). Bieżący etap i zadania właściciela są w [STATUS.md](STATUS.md), a zmiany w wydaniach w [CHANGELOG.md](CHANGELOG.md).
 

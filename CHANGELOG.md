@@ -4,6 +4,11 @@ Zmiany w Kliszy i Ciemni widoczne dla użytkownika. Format według [Keep a Chang
 
 ## [Nieopublikowane]
 
+## [0.10.0] - 2026-11-29
+
+### Dodano
+- Dodano Sprzątacza z ośmioma kategoriami, zakresem wybranego albumu, ignorowaniem sugestii i przenoszeniem do kosza po potwierdzeniu.
+
 ## [0.9.0] - 2026-11-28
 
 ### Dodano
