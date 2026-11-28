@@ -485,7 +485,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 - **G1 · Liczby i rekordy** (KL-STATY-1, KL-STATY-2, KL-STATY-5, D-066). Sekcja „Kopia zapasowa” dochodzi w T6.
   - Wynik (2026-11-27): Statystyki pokazują liczby, rekordy z miniaturami, Kosz i podejrzane daty, a wspólny przełącznik ukryć respektuje blokadę Prywatnych (D-315–316). „Otwórz” pokazuje rekord w Przeglądarce, a „Pokaż w siatce” przewija album i podświetla kafelek. Przeszły 122 testy JVM, 7 sprawdzeń SQL, 242 próby POCO, buildy, podpis, lint, granice modułów, zasoby i repo-guard, z jedną pominiętą próbą karty SD.
 - **G2 · Podziały i wykresy** (KL-STATY-3, KL-STATY-4, DS-EKRANY-10).
-  - Wynik (2026-11-28): Statystyki pokazują podziały, aktualizowany postęp analizy i cztery wykresy czasu, a wybrany miesiąc otwiera Wstęgę (D-317–319). Przeszło 125 testów JVM, 374 testy Rust i 55 prób zakresu na POCO. W pełnej regresji zaliczono 242 próby, próbę wznowienia usuwania albumu zaliczono po powtórce, a próbę karty SD pominięto. Buildy, podpis, lint, granice modułów, zasoby i repo-guard zaliczone.
+  - Wynik (2026-11-28): Statystyki pokazują podziały, postęp analizy i wykresy czasu z przejściem z miesiąca do Wstęgi (D-317–319). Zaliczone 125 testów JVM, 374 testy Rust i 55 prób zakresu na POCO oraz 242 próby regresji i jedna po powtórce, z pominiętą próbą karty SD. Przeszły buildy, podpis, lint, granice modułów, zasoby, repo-guard i zdalne kontrole, a oba pliki wydania wstępnego v0.9.0 zweryfikowano po pobraniu.
 
 **Lista kontrolna właściciela (G):**
 - [ ] Rekordy mają sens: najstarsze zdjęcie nie pochodzi z 1970 roku, a najmniejsze nie jest ikonką z ukrytego folderu.
