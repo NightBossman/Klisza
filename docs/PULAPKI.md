@@ -42,6 +42,10 @@ W próbie podziału wydania po zakończeniu Gradle `tar` zgłosił `transforms: 
 
 ## Android
 
+### Test TLS na Windows może zobaczyć reset zamiast alertu
+
+Przy niezgodnym odcisku Androidowy klient na JVM zamyka negocjację. Gniazdo serwera testowego na Windows zgłosiło `SocketException`, choć wynik klienta był `E-S1`. Asercja sprawdza brak bajtów HTTP i `E-S1`. Po stronie serwera dopuszcza alert TLS, reset i czyste EOF.
+
 ### Windows wykrywa POCO, ale ADB traci połączenie
 
 W H2 lista ADB była pusta albo pokazywała `offline`, choć w zatwierdzonym profilu właściciela Menedżer urządzeń widział POCO oraz jego interfejs ADB. Restart serwera i samego interfejsu nie ustabilizował sesji. Po restarcie wyłącznie kompozytowego urządzenia USB telefonu ADB na kilka sekund zgłosił `device`, po czym zapis USB zakończył się błędem Windows 31. Starszy tryb ADB (`ADB_USB_LEGACY=1` w Platform-Tools 37.0.1) też kończył się `offline`. [Informacje o wersji Platform-Tools](https://developer.android.com/tools/releases/platform-tools).

@@ -16,4 +16,7 @@ android {
 dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:model"))
+    implementation(libs.coroutines)
+    implementation(libs.serialization.json)
+    testImplementation(libs.junit)
 }

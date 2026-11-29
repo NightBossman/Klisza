@@ -1998,3 +1998,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Agent nie sprawdza czasów CI na początku sesji i nie skraca CI z własnej inicjatywy. Robi to tylko na zlecenie właściciela, według sposobu z reguły 20 w AGENTS.md. Bez innego celu w zleceniu obowiązuje limit 10 minut na zadanie. Próg interwencji 8 minut z D-273 zostaje usunięty. Skrypt `tools/ci-times.ps1` zostaje do ręcznego użycia.
 - **Dlaczego:** Prywatne repozytorium ma 2000 minut GitHub Actions na miesiąc. Samodzielne skracanie CI zużywało te minuty na przebiegi próbne i wydłużało etap nawet o jedną trzecią.
+
+### D-331 · Sesja HTTP z przypiętym certyfikatem (etap T1)
+
+- **Decyzja:** Android używa systemowego gniazda TLS 1.3. Na każdym nowym gnieździe wysyła hello, a odczyt stanu z tokenem następuje dopiero po sprawdzeniu odcisku DER, wersji i tożsamości. Warstwa HTTP obsługuje odpowiedzi z długością lub kawałkami i ogranicza nagłówki do 16 KiB. JSON używa kotlinx.serialization 1.8.1, używanej wcześniej w testach Room.
+- **Dlaczego:** Własność pojedynczego gniazda pozwala wymusić kolejność hello i autoryzacji bez ukrytego ponawiania lub przekierowania, tak jak w D-124. Limit JSON pozostaje zgodny z PR-OGOLNE-9.

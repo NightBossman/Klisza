@@ -1,0 +1,154 @@
+package pl.nightbosman.klisza.core.transfer
+
+import java.io.File
+import java.net.InetAddress
+import java.net.Inet4Address
+import java.net.Socket
+import java.net.SocketException
+import java.security.KeyStore
+import java.security.MessageDigest
+import java.util.Base64
+import java.util.UUID
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
+import javax.net.ssl.KeyManagerFactory
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLException
+import javax.net.ssl.SSLServerSocket
+import javax.net.ssl.SSLSocket
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.BeforeClass
+import org.junit.ClassRule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class PinnedCiemniaTransportTest {
+    @Test
+    fun pinnedTlsStartsWithHelloThenUsesSameConnectionForAuthorizedStatus() = runBlocking {
+        val requests = mutableListOf<List<String>>()
+        val deviceId = UUID.randomUUID()
+        val deviceToken = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32))
+        val connected = check(DeviceCredentials(deviceId, deviceToken)) { socket ->
+            assertEquals("TLSv1.3", socket.session.protocol)
+            val input = socket.inputStream.bufferedReader(Charsets.US_ASCII)
+            requests += generateSequence(input::readLine).takeWhile(String::isNotEmpty).toList()
+            socket.respond(hello())
+            requests += generateSequence(input::readLine).takeWhile(String::isNotEmpty).toList()
+            val status = """{"receiving":true,"saveRootDisplay":"Zdjęcia","freeBytes":442381631488,"subfolderLayout":"BY_ALBUM","maxFileBytes":4294967296,"maxParallelUploads":2,"chunkMaxBytes":8388608,"appVersion":"0.10.0","futureField":true}"""
+            socket.respond(status, chunked = true)
+        } as CiemniaConnection.Connected
+
+        assertEquals(fingerprint.ciemniaId, connected.hello.ciemniaId)
+        assertEquals(442_381_631_488L, connected.status?.freeBytes)
+        assertEquals(listOf("GET /v1/hello HTTP/1.1", "GET /v1/status HTTP/1.1"), requests.map { it.first() })
+        assertTrue(requests.all { "Ciemnia-Protocol: 1" in it })
+        assertEquals(3, requests.first().size)
+        assertTrue("Authorization: Bearer $deviceToken" in requests.last())
+        assertTrue("Klisza-Device: $deviceId" in requests.last())
+    }
+
+    @Test
+    fun mismatchedCertificateAbortsBeforeHttpAndDoesNotSendDeviceCredentials() = runBlocking {
+        var receivedHttp: Int? = null
+        val credentials = DeviceCredentials(UUID.randomUUID(), Base64.getUrlEncoder().withoutPadding()
+            .encodeToString(ByteArray(32)))
+        val wrongFingerprint = requireNotNull(CertificateFingerprint.fromHex("0".repeat(64)))
+        val result = check(credentials, wrongFingerprint) { socket ->
+            try {
+                receivedHttp = socket.inputStream.read()
+            } catch (_: SSLException) {
+                return@check
+            } catch (_: SocketException) {
+                return@check
+            }
+        }
+        assertEquals(CiemniaConnection.Failed(ErrorCode.S1), result)
+        assertTrue(receivedHttp == null || receivedHttp == -1)
+    }
+
+    @Test
+    fun incompatibleHelloStopsBeforeAnyAuthorizedRequest() = runBlocking {
+        val result = check { socket ->
+            val input = socket.inputStream.bufferedReader(Charsets.US_ASCII)
+            generateSequence(input::readLine).takeWhile(String::isNotEmpty).last()
+            socket.respond(hello(version = 2))
+            assertEquals(-1, input.read())
+        }
+        assertEquals(CiemniaConnection.Failed(ErrorCode.S3), result)
+    }
+
+    @Test
+    fun interruptedHelloReportsDroppedConnection() = runBlocking {
+        val interrupted = check { socket ->
+            val input = socket.inputStream.bufferedReader(Charsets.US_ASCII)
+            generateSequence(input::readLine).takeWhile(String::isNotEmpty).last()
+        }
+        assertEquals(CiemniaConnection.Failed(ErrorCode.N5), interrupted)
+    }
+
+    private suspend fun check(
+        credentials: DeviceCredentials? = null,
+        pin: CertificateFingerprint = fingerprint,
+        respond: (SSLSocket) -> Unit,
+    ): CiemniaConnection {
+        val loopback = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)) as Inet4Address
+        val server = serverContext.serverSocketFactory.createServerSocket(0, 1, loopback) as SSLServerSocket
+        server.use {
+            server.soTimeout = 5_000
+            val exchange = CompletableFuture.runAsync {
+                (server.accept() as SSLSocket).use { socket ->
+                    socket.soTimeout = 5_000
+                    respond(socket)
+                }
+            }
+            val result = PinnedCiemniaTransport(pin)
+                .check(CiemniaAddress(loopback, server.localPort), credentials, ::Socket)
+            exchange.get(6, TimeUnit.SECONDS)
+            return result
+        }
+    }
+
+    private fun hello(version: Int = 1): String =
+        """{"protocolVersion":$version,"ciemniaId":"${fingerprint.ciemniaId}","name":"Ciemnia testowa","appVersion":"0.10.0","pairingOpen":true}"""
+
+    private fun Socket.respond(json: String, chunked: Boolean = false) {
+        val body = json.toByteArray(Charsets.UTF_8)
+        val framing = if (chunked) "Transfer-Encoding: chunked" else "Content-Length: ${body.size}"
+        val output = getOutputStream()
+        output.write("HTTP/1.1 200 OK\r\nCiemnia-Protocol: 1\r\n$framing\r\n\r\n".toByteArray())
+        if (chunked) output.write("${body.size.toString(16)}\r\n".toByteArray())
+        output.write(body)
+        if (chunked) output.write("\r\n0\r\n\r\n".toByteArray())
+        output.flush()
+    }
+
+    companion object {
+        @ClassRule @JvmField val directory = TemporaryFolder()
+        private lateinit var serverContext: SSLContext
+        private lateinit var fingerprint: CertificateFingerprint
+
+        @BeforeClass @JvmStatic
+        fun createTestIdentity() {
+            val store = File(directory.root, "temporary-identity")
+            val password = UUID.randomUUID().toString()
+            val keytool = File(System.getProperty("java.home"), "bin/keytool").path
+            val generation = ProcessBuilder(keytool, "-genkeypair", "-alias", "test", "-keyalg", "EC",
+                "-groupname", "secp256r1", "-dname", "CN=Ciemnia test", "-storetype", "PKCS12",
+                "-keystore", store.path, "-storepass", password).redirectErrorStream(true).start()
+            if (!generation.waitFor(30, TimeUnit.SECONDS)) {
+                generation.destroyForcibly()
+                error("Timed out creating the test certificate")
+            }
+            assertEquals(generation.inputStream.bufferedReader().readText(), 0, generation.exitValue())
+            val keys = KeyStore.getInstance("PKCS12")
+            store.inputStream().use { keys.load(it, password.toCharArray()) }
+            val digest = MessageDigest.getInstance("SHA-256").digest(keys.getCertificate("test").encoded)
+            fingerprint = requireNotNull(CertificateFingerprint.fromHex(digest.joinToString("") { "%02x".format(it) }))
+            val managers = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm())
+            managers.init(keys, password.toCharArray())
+            serverContext = SSLContext.getInstance("TLSv1.3").apply { init(managers.keyManagers, null, null) }
+        }
+    }
+}

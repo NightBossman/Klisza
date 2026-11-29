@@ -40,7 +40,7 @@ Biblioteki Compose dziedziczą dokładne wersje z BOM. Kolejne zależności doch
 | AndroidX Media3 ExoPlayer | 1.11.1 | Apache-2.0, [AndroidX](https://github.com/androidx/media/tree/1.11.1) |
 | ThumbHash, lokalny kod Java | a652ce6ed691242f459f468f0a8756cda3b90a82 | MIT, Copyright (c) 2023 Evan Wallace, [źródło](https://github.com/evanw/thumbhash/tree/a652ce6ed691242f459f468f0a8756cda3b90a82); pełna licencja w `android/core/media/src/main/assets/licenses/ThumbHash-MIT.txt`. Usunięto długie komentarze, algorytm pozostał bez zmian. |
 | Kotlin Symbol Processing (KSP), tylko budowanie | 2.3.10 | Apache-2.0, [Google](https://github.com/google/ksp/blob/2.3.10/LICENSE) |
-| kotlinx.serialization: core (wyrównanie wersji), JSON tylko w testach migracji Room | 1.8.1 | Apache-2.0, [JetBrains](https://github.com/Kotlin/kotlinx.serialization/blob/v1.8.1/LICENSE.txt) |
+| kotlinx.serialization: core, JSON w kliencie protokołu i w testach migracji Room | 1.8.1 | Apache-2.0, [JetBrains](https://github.com/Kotlin/kotlinx.serialization/blob/v1.8.1/LICENSE.txt) |
 | AndroidX Baseline Profile Gradle Plugin, Macrobenchmark | 1.5.0 | Apache-2.0, [AndroidX](https://developer.android.com/jetpack/androidx/releases/benchmark) |
 | AndroidX ProfileInstaller | 1.4.1 | Apache-2.0, [AndroidX](https://developer.android.com/jetpack/androidx/releases/profileinstaller) |
 | AndroidX Metrics (JankStats), tylko debug i warianty pomiarowe | 1.0.0 | Apache-2.0, [AndroidX](https://developer.android.com/jetpack/androidx/releases/metrics) |

@@ -21,7 +21,8 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ ·
 - T1: Klient protokołu z przypiętym certyfikatem, wykrywaniem Ciemni, wykrywaniem VPN i braku Wi‑Fi oraz mapowaniem błędów.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- T1: klient TLS 1.3 sprawdza odcisk certyfikatu i wersję przez hello przed odczytem stanu. Katalog mapuje kody HTTP i klasy błędów.
+- T1: zostało wykrywanie Android NSD, stan Wi-Fi/VPN, kolejność adresów i końcowe kontrole. Trwały zapis adresu i UI należą do T2.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista H (0.10.0): sprawdź karty, sumę i odliczanie „Duże i nieotwierane”, egzemplarz „Zostaw” i Przeglądarkę grupy. Sprawdź „Pokaż w siatce”, „Uprzątnij album”, ignorowanie, cztery progi i przeniesienie do Kosza. Odbierz oba motywy, tekst 200%, czytnik ekranu i skalę animacji 0. Pełna lista w docs/plans/LOOP-1.md.
