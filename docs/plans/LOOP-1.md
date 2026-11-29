@@ -531,6 +531,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 ## T · Transfer
 
 - **T1 · Klient protokołu** (KL-POLACZENIE-1, PROTOCOL sekcje 2, 3, 9 i 10): przypinanie certyfikatu, wykrywanie z zapasowymi adresami, wykrywanie VPN i braku Wi-Fi, mapowanie błędów.
+  Wynik (2026-11-29): Klient sprawdza odcisk DER i wersję przed wysłaniem tokenu, wykrywa Ciemnię w mDNS, próbuje zapisanych adresów i mapuje błędy sieci i HTTP (D-331–332). Zaliczone buildy debug i release, podpis, lint, granice modułów, zasoby, repo-guard, 142 testy JVM, w tym 11 dla klienta, oraz 3 próby zakresu i 254 próby regresji na POCO, a próbę karty SD pominięto. Weryfikacja mDNS i transferu z fizyczną Ciemnią należy do próby od końca do końca w T7.
 - **T2 · Parowanie i wskaźnik** (KL-PAROWANIE-1 do KL-PAROWANIE-4, KL-POLACZENIE-2, PR-PAROWANIE-7).
 - **T3 · Kolejka i wysyłka** (KL-KOLEJKA-1 do KL-KOLEJKA-5, KL-PRYWATNE-7, kanały transferu z KL-POWIAD-1 i KL-POWIAD-2).
   - **Części** (jedna sesja na część):
