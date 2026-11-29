@@ -21,7 +21,8 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ ·
 - T2: ekran parowania, kod QR, trwały zapis danych oraz wskaźnik Ciemni. Ostatni udany adres zapisuje się razem z danymi parowania.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- T2: klient dekoduje kod parowania, wysyła żądania po weryfikacji TLS i udostępnia szyfrowany zapis. Build modułu transferu i jego testy JVM przeszły.
+- Do zrobienia: ekran parowania, CameraX i QR, obsługa adresów z aparatu systemowego, wskaźnik i Ustawienia oraz weryfikacja aplikacji na POCO.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista H (0.10.0): sprawdź karty, sumę i odliczanie „Duże i nieotwierane”, egzemplarz „Zostaw” i Przeglądarkę grupy. Sprawdź „Pokaż w siatce”, „Uprzątnij album”, ignorowanie, cztery progi i przeniesienie do Kosza. Odbierz oba motywy, tekst 200%, czytnik ekranu i skalę animacji 0. Pełna lista w docs/plans/LOOP-1.md.

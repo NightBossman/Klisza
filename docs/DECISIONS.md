@@ -2009,3 +2009,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 - **Decyzja:** Android NSD szuka na Wi-Fi, gdy aplikacja zgłasza pierwszy plan albo kolejka zgłasza elementy i znany jest odcisk. Na starszym Androidzie 13 system rozwiązuje po jednej usłudze. Gdy firmware tego wymaga, blokada multicastu działa przez czas nasłuchu. Odcisk odróżnia sparowaną Ciemnię, a wersję rozstrzyga hello po TLS.
 - **Decyzja:** Na aktywnym VPN klient pozostawia systemowi wybór trasy. Gdy wszystkie znane adresy są nieosiągalne, aktywny VPN daje E-N2. Udane połączenie przez VPN jest dopuszczalne. Niezgodny odcisk lub wersja kończy próbę przed sprawdzaniem adresu zapasowego. Android 17 bez zgody na sieć lokalną zwraca E-A3.
 - **Dlaczego:** Mechanizm systemowy uwzględnia reguły VPN i upewnia się, że zgłoszenie mDNS pochodzi z Wi-Fi. Starsze API nie pozwala zatrzymać pojedynczego rozpoczętego rozwiązywania i kończy je samo po zatrzymaniu nasłuchu. [Android NSD](https://developer.android.com/reference/android/net/nsd/NsdManager), [uprawnienie sieci lokalnej](https://developer.android.com/privacy-and-security/local-network-permission).
+
+### D-333 · Szyfrowany zapis parowania (etap T2)
+
+- **Decyzja:** Jeden prywatny plik poza kopiami zapasowymi zawiera całość danych parowania zaszyfrowaną AES-256-GCM kluczem Android Keystore. AtomicFile zastępuje cały rekord, a pusty zapis usuwa dane przed best-effort DELETE. Odcisk wyznacza identyfikator Ciemni. Aktualizacja ostatniego adresu sprawdza zapisany identyfikator urządzenia przed zastąpieniem rekordu.
+- **Dlaczego:** Odcisk, ostatni adres i sekret muszą pochodzić z tego samego parowania także przy przerwanym zapisie. Tymczasowo wykryte adresy pozostają w pamięci do użycia podczas bieżącego połączenia.

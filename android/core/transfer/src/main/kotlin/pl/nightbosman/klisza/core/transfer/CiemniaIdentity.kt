@@ -21,6 +21,11 @@ class CertificateFingerprint private constructor(val hex: String) {
     companion object {
         fun fromHex(hex: String): CertificateFingerprint? =
             hex.takeIf { it.matches(Regex("[0-9a-f]{64}")) }?.let(::CertificateFingerprint)
+
+        internal fun fromPairingCode(value: String): CertificateFingerprint? =
+            decodeBase64Url(value, 32)?.let { bytes ->
+                CertificateFingerprint(bytes.joinToString("") { "%02x".format(it) })
+            }
     }
 }
 
@@ -54,8 +59,16 @@ data class CiemniaAddress(val ipv4: Inet4Address, val port: Int) {
 class DeviceCredentials(internal val deviceId: UUID, internal val deviceToken: String) {
     init {
         require(deviceId.version() == 4 && deviceId.variant() == 2)
-        require(deviceToken.matches(Regex("[A-Za-z0-9_-]{43}")))
-        val decoded = Base64.getUrlDecoder().decode(deviceToken)
-        require(Base64.getUrlEncoder().withoutPadding().encodeToString(decoded) == deviceToken)
+        require(decodeBase64Url(deviceToken, 32) != null)
     }
+}
+
+internal fun decodeBase64Url(value: String, bytes: Int): ByteArray? {
+    if (value.length != (bytes * 8 + 5) / 6) return null
+    val decoded = try {
+        Base64.getUrlDecoder().decode(value)
+    } catch (_: IllegalArgumentException) {
+        return null
+    }
+    return decoded.takeIf { Base64.getUrlEncoder().withoutPadding().encodeToString(it) == value }
 }

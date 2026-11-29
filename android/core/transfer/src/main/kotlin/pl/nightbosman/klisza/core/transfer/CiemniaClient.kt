@@ -1,12 +1,14 @@
 package pl.nightbosman.klisza.core.transfer
 
 import android.content.Context
+import java.util.UUID
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
 
@@ -26,6 +28,8 @@ class CiemniaClient(context: Context) {
     private val discovery = AndroidCiemniaDiscovery(appContext)
 
     fun networkState(): CiemniaNetworkState = network.route().state
+    fun watchWifiAvailability(): Flow<Boolean> = network.watchWifi()
+        .map { it != null }.distinctUntilChanged()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     fun discover(
@@ -52,6 +56,41 @@ class CiemniaClient(context: Context) {
             transport.check(address, credentials, route::newSocket)
         }
     }
+
+    suspend fun connect(device: PairedDevice, discovered: List<CiemniaAddress>): CiemniaConnection =
+        connect(device.fingerprint, device.addresses.copy(discovered = discovered), device.credentials)
+
+    suspend fun pair(
+        code: PairingCode, deviceName: String, appVersion: String,
+        onConnect: () -> Unit = {}, onVerify: () -> Unit = {},
+    ): PairingResult {
+        if (code.protocolVersion != PROTOCOL_VERSION) return PairingResult.Failed(ErrorCode.S3)
+        val route = network.route()
+        val transport = PinnedCiemniaTransport(code.fingerprint)
+        val id = UUID.randomUUID()
+        val request = pairingRequest(code.pairingToken, id, deviceName, appVersion)
+        return try {
+            val device = tryCiemniaAddresses(route.state, CiemniaAddresses(fromPairing = code.addresses)) {
+                onConnect()
+                transport.pair(it, code, id, request, route::newSocket, onVerify)
+            }
+            PairingResult.Paired(device)
+        } catch (failure: ProtocolFailure) {
+            PairingResult.Failed(failure.code)
+        }
+    }
+
+    suspend fun forget(device: PairedDevice, discovered: List<CiemniaAddress>) {
+        val route = network.route()
+        val transport = PinnedCiemniaTransport(device.fingerprint)
+        try {
+            tryCiemniaAddresses(route.state, device.addresses.copy(discovered = discovered)) {
+                transport.forget(it, device.credentials, route::newSocket)
+            }
+        } catch (_: ProtocolFailure) {
+            // Local forgetting is complete even when Ciemnia is offline.
+        }
+    }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -71,14 +110,30 @@ internal suspend fun connectInDiscoveryOrder(
     network: CiemniaNetworkState,
     addresses: CiemniaAddresses,
     check: suspend (CiemniaAddress) -> CiemniaConnection,
-): CiemniaConnection {
-    if (!network.wifiConnected) return CiemniaConnection.Failed(ErrorCode.N1)
-    if (!network.localNetworkAllowed) return CiemniaConnection.Failed(ErrorCode.A3)
-    val candidates = addresses.inDiscoveryOrder()
-    if (candidates.isEmpty()) return CiemniaConnection.Failed(ErrorCode.N3)
-    for (address in candidates) {
-        val result = check(address)
-        if (result !is CiemniaConnection.Failed || result.code != ErrorCode.N4) return result
+): CiemniaConnection = try {
+    tryCiemniaAddresses(network, addresses) {
+        when (val result = check(it)) {
+            is CiemniaConnection.Connected -> result
+            is CiemniaConnection.Failed -> throw ProtocolFailure(result.code)
+        }
     }
-    return CiemniaConnection.Failed(if (network.vpnActive) ErrorCode.N2 else ErrorCode.N4)
+} catch (failure: ProtocolFailure) {
+    CiemniaConnection.Failed(failure.code)
+}
+
+private suspend fun <T> tryCiemniaAddresses(
+    network: CiemniaNetworkState, addresses: CiemniaAddresses, request: suspend (CiemniaAddress) -> T,
+): T {
+    if (!network.wifiConnected) throw ProtocolFailure(ErrorCode.N1)
+    if (!network.localNetworkAllowed) throw ProtocolFailure(ErrorCode.A3)
+    val candidates = addresses.inDiscoveryOrder()
+    if (candidates.isEmpty()) throw ProtocolFailure(ErrorCode.N3)
+    for (address in candidates) {
+        try {
+            return request(address)
+        } catch (failure: ProtocolFailure) {
+            if (failure.code != ErrorCode.N4) throw failure
+        }
+    }
+    throw ProtocolFailure(if (network.vpnActive) ErrorCode.N2 else ErrorCode.N4)
 }

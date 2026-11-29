@@ -11,33 +11,44 @@ private const val MAX_JSON_BYTES = 1024 * 1024
 
 internal class ProtocolFailure(val code: ErrorCode = ErrorCode.X1) : Exception()
 
-internal enum class CiemniaRequest(val path: String) {
-    HELLO("/v1/hello"),
-    STATUS("/v1/status"),
+internal enum class CiemniaRequest(val method: String, val path: String, val status: Int = 200) {
+    HELLO("GET", "/v1/hello"),
+    STATUS("GET", "/v1/status"),
+    PAIR("POST", "/v1/pairing"),
+    FORGET("DELETE", "/v1/pairing", 204),
 }
 
 internal class CiemniaHttp(input: InputStream, private val output: OutputStream, private val host: String) {
     private val input = BufferedInputStream(input)
     private var keepAlive = true
 
-    fun get(request: CiemniaRequest, credentials: DeviceCredentials? = null): ByteArray {
+    fun send(
+        request: CiemniaRequest,
+        credentials: DeviceCredentials? = null,
+        body: ByteArray? = null,
+    ): ByteArray {
         if (!keepAlive) throw ProtocolFailure(ErrorCode.N5)
-        check((credentials == null) == (request == CiemniaRequest.HELLO))
+        check((credentials != null) == (request == CiemniaRequest.STATUS || request == CiemniaRequest.FORGET))
+        check((body != null) == (request == CiemniaRequest.PAIR))
         val headers = buildString {
-            append("GET ${request.path} HTTP/1.1\r\nHost: $host\r\n")
+            append("${request.method} ${request.path} HTTP/1.1\r\nHost: $host\r\n")
             append("Ciemnia-Protocol: $PROTOCOL_VERSION\r\n")
             if (credentials != null) {
                 append("Authorization: Bearer ${credentials.deviceToken}\r\n")
                 append("Klisza-Device: ${credentials.deviceId}\r\n")
             }
+            if (body != null) {
+                append("Content-Type: application/json\r\nContent-Length: ${body.size}\r\n")
+            }
             append("\r\n")
         }
         output.write(headers.toByteArray(Charsets.US_ASCII))
+        if (body != null) output.write(body)
         output.flush()
-        return readResponse()
+        return readResponse(request)
     }
 
-    private fun readResponse(): ByteArray {
+    private fun readResponse(request: CiemniaRequest): ByteArray {
         val headerBudget = LineBudget(input, MAX_HEADER_BYTES)
         val statusLine = headerBudget.readLine().split(' ', limit = 3)
         val status = statusLine.getOrNull(1)?.toIntOrNull()
@@ -50,12 +61,14 @@ internal class CiemniaHttp(input: InputStream, private val output: OutputStream,
         }
         keepAlive = headers["connection"].orEmpty().flatMap { it.split(',') }
             .none { it.trim().equals("close", ignoreCase = true) }
+        if (status == 204 && request == CiemniaRequest.FORGET) return ByteArray(0)
         val body = readBody(headers)
         if (status in 400..599) {
-            val failure = mapHttpFailure(status, readWireErrorCode(body), ErrorContext.REQUEST, null)
+            val context = if (request == CiemniaRequest.PAIR) ErrorContext.PAIRING else ErrorContext.REQUEST
+            val failure = mapHttpFailure(status, readWireErrorCode(body), context, null)
             throw ProtocolFailure((failure as HttpFailure.Error).code)
         }
-        if (status != 200) throw ProtocolFailure()
+        if (status != request.status) throw ProtocolFailure()
         return body
     }
 

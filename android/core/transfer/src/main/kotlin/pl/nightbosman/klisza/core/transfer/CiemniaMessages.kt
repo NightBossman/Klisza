@@ -1,5 +1,6 @@
 package pl.nightbosman.klisza.core.transfer
 
+import java.util.UUID
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -7,6 +8,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 data class CiemniaHello(
     val protocolVersion: Int,
@@ -57,6 +60,27 @@ internal fun readStatus(body: ByteArray): CiemniaStatus {
         json.required("chunkMaxBytes") { it.longOrNull?.takeIf { bytes -> bytes > 0 } },
         json.requiredText("appVersion"),
     )
+}
+
+internal fun pairingRequest(token: String, id: UUID, name: String, version: String): ByteArray =
+    buildJsonObject {
+        put("pairingToken", token)
+        put("deviceId", id.toString())
+        put("deviceName", name)
+        put("kliszaVersion", version)
+    }.toString().encodeToByteArray()
+
+internal fun readPairing(
+    body: ByteArray, code: PairingCode, id: UUID, address: CiemniaAddress,
+): PairedDevice {
+    val json = readObject(body) ?: throw ProtocolFailure()
+    if (json.requiredText("ciemniaId") != code.fingerprint.ciemniaId) throw ProtocolFailure(ErrorCode.S1)
+    val name = json.requiredText("name").takeIf(::validDeviceName) ?: throw ProtocolFailure()
+    val version = json.requiredText("appVersion")
+    val token = json.requiredText("deviceToken")
+    if (decodeBase64Url(token, 32) == null) throw ProtocolFailure()
+    return PairedDevice(code.fingerprint, name, version,
+        CiemniaAddresses(lastSuccessful = address, fromPairing = code.addresses), DeviceCredentials(id, token))
 }
 
 internal fun readWireErrorCode(body: ByteArray): String? {

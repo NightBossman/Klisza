@@ -5,6 +5,7 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
+import java.util.UUID
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.X509TrustManager
@@ -37,13 +38,36 @@ internal class PinnedCiemniaTransport(private val fingerprint: CertificateFinger
         address: CiemniaAddress,
         credentials: DeviceCredentials?,
         newSocket: () -> Socket,
-    ): CiemniaConnection = coroutineScope {
+    ): CiemniaConnection = try {
+        exchange(address, newSocket) { http, hello ->
+            val status = credentials?.let { readStatus(http.send(CiemniaRequest.STATUS, it)) }
+            CiemniaConnection.Connected(address, hello, status)
+        }
+    } catch (failure: ProtocolFailure) {
+        CiemniaConnection.Failed(failure.code)
+    }
+
+    suspend fun pair(
+        address: CiemniaAddress, code: PairingCode, deviceId: UUID, request: ByteArray,
+        newSocket: () -> Socket, onVerify: () -> Unit,
+    ): PairedDevice = exchange(address, newSocket, onVerify) { http, _ ->
+        readPairing(http.send(CiemniaRequest.PAIR, body = request), code, deviceId, address)
+    }
+
+    suspend fun forget(address: CiemniaAddress, credentials: DeviceCredentials, newSocket: () -> Socket) {
+        exchange(address, newSocket) { http, _ -> http.send(CiemniaRequest.FORGET, credentials) }
+    }
+
+    private suspend fun <T> exchange(
+        address: CiemniaAddress, newSocket: () -> Socket, onVerify: () -> Unit = {},
+        request: (CiemniaHttp, CiemniaHello) -> T,
+    ): T = coroutineScope {
         val socket = try {
             newSocket()
         } catch (_: IOException) {
-            return@coroutineScope CiemniaConnection.Failed(ErrorCode.N4)
+            throw ProtocolFailure(ErrorCode.N4)
         } catch (_: SecurityException) {
-            return@coroutineScope CiemniaConnection.Failed(ErrorCode.A3)
+            throw ProtocolFailure(ErrorCode.A3)
         }
         val closeOnCancellation = launch(start = CoroutineStart.UNDISPATCHED) {
             try {
@@ -53,17 +77,18 @@ internal class PinnedCiemniaTransport(private val fingerprint: CertificateFinger
             }
         }
         try {
-            withContext(Dispatchers.IO) { checkOnSocket(socket, address, credentials) }
+            withContext(Dispatchers.IO) { exchangeOnSocket(socket, address, onVerify, request) }
         } finally {
             closeOnCancellation.cancel()
         }
     }
 
-    private fun checkOnSocket(
+    private fun <T> exchangeOnSocket(
         socket: Socket,
         address: CiemniaAddress,
-        credentials: DeviceCredentials?,
-    ): CiemniaConnection {
+        onVerify: () -> Unit,
+        request: (CiemniaHttp, CiemniaHello) -> T,
+    ): T {
         val host = address.ipv4.hostAddress
         var negotiated = false
         return try {
@@ -72,25 +97,23 @@ internal class PinnedCiemniaTransport(private val fingerprint: CertificateFinger
             val tls = factory.createSocket(socket, host, address.port, true) as SSLSocket
             tls.use {
                 tls.enabledProtocols = arrayOf("TLSv1.3")
+                onVerify()
                 tls.startHandshake()
                 negotiated = true
                 tls.soTimeout = READ_TIMEOUT_MS
                 val http = CiemniaHttp(tls.inputStream, tls.outputStream, "$host:${address.port}")
-                val hello = readHello(http.get(CiemniaRequest.HELLO), fingerprint.ciemniaId)
-                val status = credentials?.let { readStatus(http.get(CiemniaRequest.STATUS, it)) }
-                CiemniaConnection.Connected(address, hello, status)
+                val hello = readHello(http.send(CiemniaRequest.HELLO), fingerprint.ciemniaId)
+                request(http, hello)
             }
-        } catch (failure: ProtocolFailure) {
-            CiemniaConnection.Failed(failure.code)
         } catch (_: SecurityException) {
-            CiemniaConnection.Failed(ErrorCode.A3)
+            throw ProtocolFailure(ErrorCode.A3)
         } catch (failure: IOException) {
             val code = when {
                 generateSequence<Throwable>(failure) { it.cause }.any { it is PinMismatch } -> ErrorCode.S1
                 negotiated -> ErrorCode.N5
                 else -> ErrorCode.N4
             }
-            CiemniaConnection.Failed(code)
+            throw ProtocolFailure(code)
         }
     }
 }

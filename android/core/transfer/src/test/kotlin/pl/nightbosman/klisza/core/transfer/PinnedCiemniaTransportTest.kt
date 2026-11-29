@@ -88,11 +88,88 @@ class PinnedCiemniaTransportTest {
         assertEquals(CiemniaConnection.Failed(ErrorCode.N5), interrupted)
     }
 
+    @Test
+    fun exchangesAndRevokesPairingOnVerifiedSockets() = runBlocking {
+        val code = requireNotNull(PairingCode.parse(testPairingCode()))
+        val id = UUID.randomUUID()
+        val token = testToken(32)
+        val request = pairingRequest(code.pairingToken, id, "Test phone", "0.10.0")
+        val paired = transmit(fingerprint, { address, transport ->
+            transport.pair(address, codeForServer(code), id, request, ::Socket) {}
+        }) { socket ->
+            val input = socket.inputStream.bufferedReader(Charsets.UTF_8)
+            assertEquals("GET /v1/hello HTTP/1.1", input.headers().first())
+            socket.respond(hello())
+            val headers = input.headers()
+            assertEquals("POST /v1/pairing HTTP/1.1", headers.first())
+            assertTrue(headers.none { it.startsWith("Authorization:") || it.startsWith("Klisza-Device:") })
+            assertTrue("Content-Type: application/json" in headers)
+            val length = headers.first { it.startsWith("Content-Length: ") }.substringAfter(": ").toInt()
+            assertEquals(request.decodeToString(), CharArray(length) { input.read().toChar() }.concatToString())
+            socket.respond("""{"deviceToken":"$token","ciemniaId":"${fingerprint.ciemniaId}","name":"Test PC","appVersion":"0.10.0"}""")
+        }
+        assertEquals(id, paired.deviceId)
+        assertEquals(token, paired.credentials.deviceToken)
+        assertEquals(fingerprint, paired.fingerprint)
+        assertEquals("Test PC", paired.name)
+        assertTrue(paired.addresses.lastSuccessful != null)
+        transmit(fingerprint, { address, transport ->
+            transport.forget(address, paired.credentials, ::Socket)
+        }) { socket ->
+            val input = socket.inputStream.bufferedReader()
+            assertEquals("GET /v1/hello HTTP/1.1", input.headers().first())
+            socket.respond(hello())
+            val headers = input.headers()
+            assertEquals("DELETE /v1/pairing HTTP/1.1", headers.first())
+            assertTrue("Authorization: Bearer $token" in headers)
+            assertTrue("Klisza-Device: $id" in headers)
+            socket.outputStream.write("HTTP/1.1 204 No Content\r\nCiemnia-Protocol: 1\r\n\r\n".encodeToByteArray())
+            socket.outputStream.flush()
+        }
+    }
+
+    @Test
+    fun rejectsPairingWithWrongPinBeforeWritingTheCode() = runBlocking {
+        val code = requireNotNull(PairingCode.parse(testPairingCode()))
+        val id = UUID.randomUUID()
+        val request = pairingRequest(code.pairingToken, id, "Test phone", "0.10.0")
+        val error = transmit(code.fingerprint, { address, transport ->
+            runCatching { transport.pair(address, code, id, request, ::Socket) {} }.exceptionOrNull()
+        }) { socket ->
+            val read = try {
+                socket.inputStream.read()
+            } catch (_: SSLException) {
+                -1
+            } catch (_: SocketException) {
+                -1
+            }
+            assertEquals(-1, read)
+        }
+        assertEquals(ErrorCode.S1, (error as ProtocolFailure).code)
+    }
+
+    private fun codeForServer(code: PairingCode): PairingCode {
+        val bytes = fingerprint.hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        return requireNotNull(PairingCode.parse(testPairingCode(Base64.getUrlEncoder().withoutPadding()
+            .encodeToString(bytes)))).also { assertEquals(code.pairingToken, it.pairingToken) }
+    }
+
+    private fun java.io.BufferedReader.headers(): List<String> =
+        generateSequence(::readLine).takeWhile(String::isNotEmpty).toList()
+
     private suspend fun check(
         credentials: DeviceCredentials? = null,
         pin: CertificateFingerprint = fingerprint,
         respond: (SSLSocket) -> Unit,
-    ): CiemniaConnection {
+    ): CiemniaConnection = transmit(pin, { address, transport ->
+        transport.check(address, credentials, ::Socket)
+    }, respond)
+
+    private suspend fun <T> transmit(
+        pin: CertificateFingerprint,
+        request: suspend (CiemniaAddress, PinnedCiemniaTransport) -> T,
+        respond: (SSLSocket) -> Unit,
+    ): T {
         val loopback = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)) as Inet4Address
         val server = serverContext.serverSocketFactory.createServerSocket(0, 1, loopback) as SSLServerSocket
         server.use {
@@ -103,8 +180,7 @@ class PinnedCiemniaTransportTest {
                     respond(socket)
                 }
             }
-            val result = PinnedCiemniaTransport(pin)
-                .check(CiemniaAddress(loopback, server.localPort), credentials, ::Socket)
+            val result = request(CiemniaAddress(loopback, server.localPort), PinnedCiemniaTransport(pin))
             exchange.get(6, TimeUnit.SECONDS)
             return result
         }
