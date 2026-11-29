@@ -1,6 +1,7 @@
 package pl.nightbosman.klisza.core.transfer
 
 import java.net.Inet4Address
+import java.net.InetAddress
 import java.security.MessageDigest
 import java.util.Base64
 import java.util.UUID
@@ -27,6 +28,26 @@ data class CiemniaAddress(val ipv4: Inet4Address, val port: Int) {
     init {
         require(port in 1..65535)
         require(ipv4.isSiteLocalAddress || ipv4.isLinkLocalAddress || ipv4.isLoopbackAddress)
+    }
+
+    companion object {
+        fun parse(value: String): CiemniaAddress? {
+            val parts = value.trim().split(':', limit = 2)
+            val port = parts.getOrNull(1)?.toIntOrNull()?.takeIf { it in 1..65535 } ?: return null
+            val octets = parts[0].split('.')
+            if (octets.size != 4) return null
+            val bytes = octets.map { octet ->
+                if (octet.isEmpty() || octet.any { it !in '0'..'9' }) return null
+                octet.toIntOrNull()?.takeIf { it in 0..255 }?.toByte() ?: return null
+            }.toByteArray()
+            return from(InetAddress.getByAddress(bytes), port)
+        }
+
+        internal fun from(address: InetAddress, port: Int): CiemniaAddress? {
+            if (address !is Inet4Address || port !in 1..65535) return null
+            if (!address.isSiteLocalAddress && !address.isLinkLocalAddress) return null
+            return CiemniaAddress(address, port)
+        }
     }
 }
 

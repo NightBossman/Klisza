@@ -217,6 +217,8 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Postęp odbierania | `TransferProgress` | Liczba odebranych elementów, liczba wszystkich elementów i szybkość w MB/s. (R5) |
 | Sesja zapisu | `ChunkOutput` | Uchwyt, pracownik, kontekst SHA-256 i trzy bufory 1 MiB utrzymywane pomiędzy PUT tego samego pliku; koniec PUT jest barierą. (R10) |
 | Ikona zasobnika | `TrayIcon`, `TraySender` | Natywna ikona Windows oraz skrzynka ostatniego stanu budząca wątek UI komunikatem. (R5) |
+| Klient protokołu | `CiemniaClient` | Sprawdza stan sieci, wykrywa sparowaną Ciemnię i otwiera sesję TLS. (T1) |
+| Adres Ciemni | `CiemniaAddress` | Lokalny IPv4 i port Ciemni z wykrywania, ostatniego połączenia, kodu parowania albo ustawień. (T1) |
 
 ## Stałe etykiety UI
 

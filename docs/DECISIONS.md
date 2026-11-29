@@ -2003,3 +2003,9 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Android używa systemowego gniazda TLS 1.3. Na każdym nowym gnieździe wysyła hello, a odczyt stanu z tokenem następuje dopiero po sprawdzeniu odcisku DER, wersji i tożsamości. Warstwa HTTP obsługuje odpowiedzi z długością lub kawałkami i ogranicza nagłówki do 16 KiB. JSON używa kotlinx.serialization 1.8.1, używanej wcześniej w testach Room.
 - **Dlaczego:** Własność pojedynczego gniazda pozwala wymusić kolejność hello i autoryzacji bez ukrytego ponawiania lub przekierowania, tak jak w D-124. Limit JSON pozostaje zgodny z PR-OGOLNE-9.
+
+### D-332 · Wykrywanie na Wi-Fi i próby adresów (etap T1)
+
+- **Decyzja:** Android NSD szuka na Wi-Fi, gdy aplikacja zgłasza pierwszy plan albo kolejka zgłasza elementy i znany jest odcisk. Na starszym Androidzie 13 system rozwiązuje po jednej usłudze. Gdy firmware tego wymaga, blokada multicastu działa przez czas nasłuchu. Odcisk odróżnia sparowaną Ciemnię, a wersję rozstrzyga hello po TLS.
+- **Decyzja:** Na aktywnym VPN klient pozostawia systemowi wybór trasy. Gdy wszystkie znane adresy są nieosiągalne, aktywny VPN daje E-N2. Udane połączenie przez VPN jest dopuszczalne. Niezgodny odcisk lub wersja kończy próbę przed sprawdzaniem adresu zapasowego. Android 17 bez zgody na sieć lokalną zwraca E-A3.
+- **Dlaczego:** Mechanizm systemowy uwzględnia reguły VPN i upewnia się, że zgłoszenie mDNS pochodzi z Wi-Fi. Starsze API nie pozwala zatrzymać pojedynczego rozpoczętego rozwiązywania i kończy je samo po zatrzymaniu nasłuchu. [Android NSD](https://developer.android.com/reference/android/net/nsd/NsdManager), [uprawnienie sieci lokalnej](https://developer.android.com/privacy-and-security/local-network-permission).

@@ -22,7 +22,8 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ ·
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
 - T1: klient TLS 1.3 sprawdza odcisk certyfikatu i wersję przez hello przed odczytem stanu. Katalog mapuje kody HTTP i klasy błędów.
-- T1: zostało wykrywanie Android NSD, stan Wi-Fi/VPN, kolejność adresów i końcowe kontrole. Trwały zapis adresu i UI należą do T2.
+- T1: klient wykrywa Ciemnię w Android NSD i próbuje kolejnych adresów. Trwały zapis adresu i UI należą do T2.
+- T1: zostały końcowe buildy, testy i wysłanie zmian.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista H (0.10.0): sprawdź karty, sumę i odliczanie „Duże i nieotwierane”, egzemplarz „Zostaw” i Przeglądarkę grupy. Sprawdź „Pokaż w siatce”, „Uprzątnij album”, ignorowanie, cztery progi i przeniesienie do Kosza. Odbierz oba motywy, tekst 200%, czytnik ekranu i skalę animacji 0. Pełna lista w docs/plans/LOOP-1.md.
@@ -42,6 +43,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ ·
 
 ## Znane odstępstwa od planu (najwyżej 8)
 
+- D-332: na Androidzie 13 Klisza zamyka nasłuch mDNS po zejściu z pierwszego planu przy pustej kolejce. System może jeszcze kończyć pojedyncze rozpoczęte rozwiązywanie adresu.
 - D-305: odwrócenie przeniesienia dotyczącego Prywatnych wymaga ponownego wskazania albumu. Wyjęcie wymaga odblokowania.
 - D-288: na POCO przy 120 Hz już sam CPU przekroczył 8,3 ms w 11,11% klatek podczas przewijania albumu. Cel D-034 to mniej niż 1%.
 - D-285: Otwarcie Przeglądarki w trzech próbach zaczęło ruch w trzeciej klatce (47,99–75,08 ms od obsługi tapnięcia). Cel D-034 pozostaje bez zmian.
