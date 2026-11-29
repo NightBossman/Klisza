@@ -48,6 +48,15 @@
                 <data android:mimeType="video/*" />
             </intent-filter>
         </activity>
+        <activity android:name=".ciemnia.PairingEntry" android:exported="true"
+            android:excludeFromRecents="true" android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="ciemnia" android:host="pair" />
+            </intent-filter>
+        </activity>
         <activity-alias android:name=".TrashNotificationEntry" android:targetActivity=".MainActivity"
             android:exported="false" />
     </application>

@@ -2014,3 +2014,13 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Jeden prywatny plik poza kopiami zapasowymi zawiera całość danych parowania zaszyfrowaną AES-256-GCM kluczem Android Keystore. AtomicFile zastępuje cały rekord, a pusty zapis usuwa dane przed best-effort DELETE. Odcisk wyznacza identyfikator Ciemni. Aktualizacja ostatniego adresu sprawdza zapisany identyfikator urządzenia przed zastąpieniem rekordu.
 - **Dlaczego:** Odcisk, ostatni adres i sekret muszą pochodzić z tego samego parowania także przy przerwanym zapisie. Tymczasowo wykryte adresy pozostają w pamięci do użycia podczas bieżącego połączenia.
+
+### D-334 · Skaner i potwierdzanie odbiornika (etap T2)
+
+- **Decyzja:** Podgląd CameraX 1.6.2 oddaje do ZXing Core 3.5.4 luminancję najnowszej klatki. Skaner i adres z aparatu systemowego pokazują nazwę komputera i przycisk „Sparuj”. Przy zastąpieniu potwierdzenie pokazuje obie nazwy. Po zapisaniu nowego rekordu Klisza w miarę dostępności odwołuje token poprzedniej Ciemni, jeśli odcisk się zmienił.
+- **Dlaczego:** Dekodowanie działa na telefonie bez usług Google. Potwierdzenie chroni także przed uruchomieniem parowania przez aplikację, która otwiera publiczny adres `ciemnia://pair`.
+
+### D-335 · Aktualizowanie wskaźnika Ciemni (etap T2)
+
+- **Decyzja:** Wskaźnik w górnych paskach galerii i albumu odświeża stan przy otwarciu Centrum, powrocie Kliszy na pierwszy plan oraz zmianie dostępności Wi-Fi lub wykrytych adresów. Wygaśnięcie ostatniego potwierdzenia po 60 s odmierza pojedynczy zegar. Kropka „Nowe” znika po pierwszym otwarciu Centrum i Klisza zapamiętuje ten stan. W Ustawieniach adres ręczny wymaga jawnego portu i zostaje ostatnim kandydatem.
+- **Dlaczego:** Zdarzenia wystarczają do odświeżania bez cyklicznego odpytywania. Wygląd stanów wysyłki i błędu ma osobne wejścia dla kolejki z T3.

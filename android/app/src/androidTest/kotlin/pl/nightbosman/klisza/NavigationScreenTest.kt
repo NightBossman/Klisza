@@ -58,6 +58,8 @@ import pl.nightbosman.klisza.core.model.*
 import pl.nightbosman.klisza.navigation.*
 import pl.nightbosman.klisza.albums.AlbumsTab
 import pl.nightbosman.klisza.albums.AlbumsViewModel
+import pl.nightbosman.klisza.ciemnia.CiemniaViewModel
+import pl.nightbosman.klisza.core.transfer.PairingStore
 import pl.nightbosman.klisza.photos.PhotosTab
 import pl.nightbosman.klisza.photos.PhotosViewModel
 import pl.nightbosman.klisza.photos.TileBadgeDescription
@@ -84,7 +86,7 @@ class NavigationScreenTest {
 
     private fun renderApp(items: List<MediaItemEntity> = emptyList(), animations: Boolean = true,
         onHaptic: ((HapticFeedbackType) -> Unit)? = null, albums: List<AlbumEntity> = emptyList(), enableTrash: Boolean = false,
-        onSystemBack: () -> Unit = {}) {
+        ciemnia: CiemniaViewModel? = null, onSystemBack: () -> Unit = {}) {
         val preferences = File(compose.activity.cacheDir, "navigation-${UUID.randomUUID()}.preferences_pb")
         file = preferences
         val repository = SettingsRepository(PreferenceDataStoreFactory.create(scope = CoroutineScope(job + Dispatchers.IO)) { preferences })
@@ -127,7 +129,8 @@ class NavigationScreenTest {
                         LocalHapticFeedback provides feedback) {
                         KliszaApp(onboarding, {}, navigation = navigation, photosViewModel = photos,
                             albumsViewModel = albumsModel, albumTransfers = transfers,
-                            stats = remember { mediaIndex?.let { StatsRepository(it, transfers?.hiding) } })
+                            stats = remember { mediaIndex?.let { StatsRepository(it, transfers?.hiding) } },
+                            ciemnia = ciemnia)
                     }
                 }
             }
@@ -756,12 +759,28 @@ class NavigationScreenTest {
     }
 
     @Test fun unpairedCiemniaHasAnAccessibleStateAndReturnsToTheOriginatingTab() {
-        renderApp()
-        compose.onNodeWithTag("tab_ALBUMS").performClick()
-        compose.onNodeWithContentDescription(text(R.string.ciemnia_unpaired_status)).performClick()
-        compose.onNodeWithText(text(R.string.ciemnia_unpaired_description)).assertIsDisplayed()
-        compose.onNodeWithText(text(R.string.onboarding_back)).performClick()
-        compose.onNodeWithTag("tab_ALBUMS").assertIsSelected()
+        val context = compose.activity.applicationContext
+        val preferences = context.getSharedPreferences("ciemnia-ui", android.content.Context.MODE_PRIVATE)
+        val opened = preferences.getBoolean("opened", false).takeIf { preferences.contains("opened") }
+        preferences.edit().remove("opened").commit()
+        try {
+            val ciemnia = CiemniaViewModel(context, PairingStore(context))
+            compose.runOnUiThread { models.put("ciemnia", ciemnia) }
+            renderApp(ciemnia = ciemnia)
+            compose.onNodeWithTag("tab_ALBUMS").performClick()
+            val indicator = compose.onNodeWithContentDescription(text(R.string.ciemnia_unpaired_status))
+            val new = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, text(R.string.ciemnia_status_new))
+            indicator.assert(new).performClick()
+            compose.onNodeWithText(text(R.string.ciemnia_unpaired_description)).assertIsDisplayed()
+            compose.onNodeWithText(text(R.string.ciemnia_scan)).assertHasClickAction()
+            compose.onNodeWithText(text(R.string.onboarding_back)).performClick()
+            compose.onNodeWithTag("tab_ALBUMS").assertIsSelected()
+            indicator.assert(!new)
+        } finally {
+            val editor = preferences.edit()
+            if (opened == null) editor.remove("opened") else editor.putBoolean("opened", opened)
+            editor.commit()
+        }
     }
 
     @Test fun verticalScrollMovesTheBarDirectlyAndTheOppositeDirectionRevealsIt() {

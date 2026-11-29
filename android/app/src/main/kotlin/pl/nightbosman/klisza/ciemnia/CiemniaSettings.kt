@@ -1,0 +1,75 @@
+package pl.nightbosman.klisza.ciemnia
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextDirection
+import pl.nightbosman.klisza.R
+import pl.nightbosman.klisza.core.designsystem.KliszaShapes
+import pl.nightbosman.klisza.core.designsystem.KliszaTextButton
+import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
+import pl.nightbosman.klisza.core.transfer.CiemniaAddress
+
+@Composable
+internal fun CiemniaSettings(state: CiemniaState, model: CiemniaViewModel) {
+    var confirming by rememberSaveable { mutableStateOf(false) }
+    var editingAddress by rememberSaveable { mutableStateOf(false) }
+    val device = state.device
+    if (device == null && !state.storageFailed) return
+    Text(stringResource(R.string.ciemnia_settings), style = MaterialTheme.typography.titleSmall)
+    if (device != null) {
+        val address = device.addresses.manual
+        KliszaTextButton({ editingAddress = true }, enabled = !state.saving) {
+            Column(Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.ciemnia_manual_address))
+                if (address != null) Text("${address.ipv4.hostAddress}:${address.port}",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (editingAddress) AddressDialog(address, { editingAddress = false }) {
+            editingAddress = false
+            model.setManualAddress(it)
+        }
+    }
+    KliszaTextButton({ confirming = true }, enabled = !state.saving) {
+        Text(stringResource(R.string.ciemnia_forget))
+    }
+    if (confirming) {
+        AlertDialog(onDismissRequest = { confirming = false }, shape = KliszaShapes.dialog,
+            title = { Text(stringResource(R.string.ciemnia_forget)) },
+            text = { Text(stringResource(R.string.ciemnia_forget_confirm)) },
+            confirmButton = { KliszaTextButton({ confirming = false; model.forget() }) {
+                Text(stringResource(R.string.ciemnia_forget))
+            } },
+            dismissButton = { KliszaTextButton({ confirming = false }) { Text(stringResource(R.string.add_album_cancel)) } })
+    }
+    if (state.storageFailed) PairingMessage(R.string.ciemnia_storage_failed)
+}
+
+@Composable
+private fun AddressDialog(current: CiemniaAddress?, onDismiss: () -> Unit, onSave: (CiemniaAddress?) -> Unit) {
+    var input by rememberSaveable { mutableStateOf(current?.let { "${it.ipv4.hostAddress}:${it.port}" }.orEmpty()) }
+    val address = CiemniaAddress.parse(input)
+    val invalid = input.isNotBlank() && address == null
+    AlertDialog(onDismissRequest = onDismiss, shape = KliszaShapes.dialog,
+        title = { Text(stringResource(R.string.ciemnia_manual_address)) },
+        text = {
+            OutlinedTextField(input, { if (it.length <= 40) input = it }, label = {
+                Text(stringResource(R.string.ciemnia_address_hint))
+            }, singleLine = true, isError = invalid,
+                textStyle = TextStyle(textDirection = TextDirection.Ltr),
+                supportingText = { Text(stringResource(if (invalid) R.string.ciemnia_address_invalid
+                    else R.string.ciemnia_address_optional)) })
+        },
+        confirmButton = { KliszaTextButton({ onSave(address) }, enabled = !invalid) {
+            Text(stringResource(R.string.album_hide_save))
+        } },
+        dismissButton = { KliszaTextButton(onDismiss) { Text(stringResource(R.string.add_album_cancel)) } })
+}

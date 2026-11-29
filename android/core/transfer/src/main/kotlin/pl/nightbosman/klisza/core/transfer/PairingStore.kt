@@ -33,10 +33,17 @@ class PairingStore(context: Context) {
         if (expected == null || readDevice()?.deviceId == expected) write(byteArrayOf())
     }
 
-    suspend fun rememberAddress(deviceId: UUID, address: CiemniaAddress): PairedDevice? = access {
+    suspend fun rememberAddress(deviceId: UUID, address: CiemniaAddress): PairedDevice? =
+        changeAddresses(deviceId) { it.copy(lastSuccessful = address) }
+
+    suspend fun setManualAddress(deviceId: UUID, address: CiemniaAddress?): PairedDevice? =
+        changeAddresses(deviceId) { it.copy(manual = address) }
+
+    private suspend fun changeAddresses(deviceId: UUID, change: (CiemniaAddresses) -> CiemniaAddresses): PairedDevice? = access {
         val device = readDevice()?.takeIf { it.deviceId == deviceId } ?: return@access null
-        if (device.addresses.lastSuccessful == address) return@access device
-        device.withLastSuccessful(address).also { write(encode(it)) }
+        val addresses = change(device.addresses)
+        if (addresses == device.addresses) return@access device
+        device.withAddresses(addresses).also { write(encode(it)) }
     }
 
     private suspend fun <T> access(operation: () -> T): T = withContext(Dispatchers.IO) {

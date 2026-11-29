@@ -36,7 +36,7 @@ internal fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed:
     onShowHidden: (Boolean) -> Unit = {}, onHiddenFolders: (() -> Unit)? = null,
     onTrashRetention: (suspend (Int?, Int) -> Int)? = null,
     onIncludeHiddenInStats: (Boolean) -> Unit = {}, onCleanerThreshold: ((CleanerThreshold, Int) -> Unit)? = null,
-    onClearCleanerIgnores: (suspend () -> Unit)? = null) {
+    onClearCleanerIgnores: (suspend () -> Unit)? = null, ciemniaSettings: @Composable () -> Unit = {}) {
     var themePicker by rememberSaveable { mutableStateOf(false) }
     var densityPicker by rememberSaveable { mutableStateOf(false) }
     var viewerPicker by rememberSaveable { mutableStateOf(false) }
@@ -124,6 +124,7 @@ internal fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed:
             }
         }
         if (onCleanerThreshold != null) CleanerSettings(settings, saving, onCleanerThreshold, onClearCleanerIgnores)
+        ciemniaSettings()
         if (onTrashRetention != null) {
             Text(stringResource(R.string.settings_notifications), style = MaterialTheme.typography.titleSmall)
             TrashNotificationSettingsButton()

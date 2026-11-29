@@ -34,7 +34,7 @@ internal fun AlbumScreen(album: AlbumEntity?, collection: Collection?, selection
     onClaim: (Boolean) -> Unit, sources: List<ScreenshotSource>, source: String?, onSource: (String?) -> Unit,
     notice: SnackbarHostState?, onPickCover: (() -> Unit)?, onRename: (() -> Unit)?, selectionActions: @Composable () -> Unit,
     onHide: (() -> Unit)? = null, onDeleteAlbum: (() -> Unit)? = null, showAlbumMenu: Boolean = true,
-    onCleaner: (() -> Unit)? = null,
+    onCleaner: (() -> Unit)? = null, ciemniaAction: (@Composable () -> Unit)? = null,
     grid: @Composable () -> Unit) {
     val title = when {
         collection != null -> stringResource(collection.label)
@@ -49,6 +49,7 @@ internal fun AlbumScreen(album: AlbumEntity?, collection: Collection?, selection
                 KliszaTextButton(onBack) { Text(stringResource(R.string.onboarding_back)) }
                 Text(title, Modifier.weight(1f).padding(horizontal = 8.dp).semantics { heading() },
                     maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                ciemniaAction?.invoke()
                 if (album != null && showAlbumMenu)
                     AlbumMenu(album, title, sort, onSort, onClaim, onPickCover, onRename, onHide, onDeleteAlbum, onCleaner)
             }

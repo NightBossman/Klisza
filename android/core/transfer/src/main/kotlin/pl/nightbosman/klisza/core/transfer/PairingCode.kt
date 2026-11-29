@@ -57,8 +57,8 @@ class PairedDevice internal constructor(
     val deviceId: UUID get() = credentials.deviceId
     val ciemniaId: String get() = fingerprint.ciemniaId
 
-    internal fun withLastSuccessful(address: CiemniaAddress) =
-        PairedDevice(fingerprint, name, appVersion, addresses.copy(lastSuccessful = address), credentials)
+    internal fun withAddresses(updated: CiemniaAddresses) =
+        PairedDevice(fingerprint, name, appVersion, updated, credentials)
 }
 
 sealed interface PairingResult {

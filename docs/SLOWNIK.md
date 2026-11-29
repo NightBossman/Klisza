@@ -251,6 +251,8 @@ Te napisy mają brzmieć dokładnie tak w każdym miejscu interfejsu.
 | Oznacz jako mój folder | Menu albumu klasy Nieznany |
 | Ukryj zamiast usuwać | Ostrzeżenie przy usuwaniu albumu klasy Aplikacji |
 | Testuj połączenie | Centrum Ciemni |
+| Skanuj kod · Sparuj | Parowanie w Centrum Ciemni (T2) |
+| Adres ręczny · Zapomnij Ciemnię | Ciemnia w Ustawieniach (T2) |
 | Wyślij brakujące | Menu albumu archiwizowanego |
 | Archiwizuj album | Menu albumu |
 | Pokaż w siatce | Statystyki, Sprzątacz |

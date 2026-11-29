@@ -533,6 +533,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 - **T1 · Klient protokołu** (KL-POLACZENIE-1, PROTOCOL sekcje 2, 3, 9 i 10): przypinanie certyfikatu, wykrywanie z zapasowymi adresami, wykrywanie VPN i braku Wi-Fi, mapowanie błędów.
   Wynik (2026-11-29): Klient sprawdza odcisk DER i wersję przed wysłaniem tokenu, wykrywa Ciemnię w mDNS, próbuje zapisanych adresów i mapuje błędy sieci i HTTP (D-331–332). Zaliczone buildy debug i release, podpis, lint, granice modułów, zasoby, repo-guard, 142 testy JVM, w tym 11 dla klienta, oraz 3 próby zakresu i 254 próby regresji na POCO, a próbę karty SD pominięto. Weryfikacja mDNS i transferu z fizyczną Ciemnią należy do próby od końca do końca w T7.
 - **T2 · Parowanie i wskaźnik** (KL-PAROWANIE-1 do KL-PAROWANIE-4, KL-POLACZENIE-2, PR-PAROWANIE-7).
+  Wynik (2026-11-29): Klisza przyjmuje kod z własnego skanera lub z aparatu systemowego, potwierdza nazwę komputera i zapisuje parowanie oraz ostatni adres z ochroną Keystore. Wskaźnik reaguje na wykrycie i połączenie, a Ustawienia udostępniają adres ręczny i zapominanie Ciemni (D-333–335). Zaliczone buildy, podpis, lint, granice modułów, zasoby, repo-guard, 148 testów JVM, 22 próby nawigacji, 2 próby adresu i 254 próby regresji na POCO. Próbę karty SD pominięto z braku karty.
 - **T3 · Kolejka i wysyłka** (KL-KOLEJKA-1 do KL-KOLEJKA-5, KL-PRYWATNE-7, kanały transferu z KL-POWIAD-1 i KL-POWIAD-2).
   - **Części** (jedna sesja na część):
     1. model kolejki i paczek, „Wyślij do Ciemni” z ostrzeżeniem o Prywatnych, wysyłka z przerwaniem i wznowieniem.
@@ -551,7 +552,10 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
   - Gotowe, gdy wynik testu od końca do końca, z przepustowością, jest w „Pomiarach”.
 
 **Lista kontrolna właściciela (T):**
-- [ ] Parowanie przez zeskanowanie kodu z okna Ciemni działa.
+- [ ] W Centrum Ciemni „Skanuj kod” prosi o aparat dopiero po tapnięciu. Skan z okna Ciemni i ten sam kod otwarty z aparatu systemowego prowadzą do potwierdzenia komputera i parowania (KL-PAROWANIE-1/2, PR-PAROWANIE-7).
+- [ ] Kod wygasły i certyfikat z niezgodnym odciskiem pokazują właściwy błąd. Anulowanie zastąpienia pozostawia dotychczasową Ciemnię. Po zakończeniu procesu aplikacji sparowanie nadal działa (KL-PAROWANIE-2/3).
+- [ ] Wskaźnik pokazuje „Nowe” do pierwszego otwarcia Centrum, łączy się ze sparowaną Ciemnią i staje się szary po jej zniknięciu z sieci lub po wygaśnięciu ostatniego połączenia. Sprawdź oba motywy, czytnik ekranu, tekst 200% i skalę animacji 0 (KL-POLACZENIE-2, DS-DOSTEP, DS-RUCH).
+- [ ] Zapisz i wyczyść adres ręczny. Użyj „Zapomnij Ciemnię” online i przy niedostępnym komputerze. Po potwierdzeniu znika lokalne sparowanie, a po udanym żądaniu Ciemnia zapomina telefon (KL-PAROWANIE-4, KL-USTAWIENIA-1).
 - [ ] Wysyłka jednego zdjęcia i całego albumu: powiadomienia po obu stronach, pliki w folderze albumu na PC z poprawnymi datami.
 - [ ] Wyłączenie Wi-Fi w trakcie wysyłki, a potem włączenie: wysyłka wznawia się sama.
 - [ ] Wyłączenie odbierania w Ciemni: Centrum pokazuje błąd z czytelną radą.

@@ -11,7 +11,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -31,6 +30,8 @@ import kotlinx.coroutines.flow.drop
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.MediaSortDialog
 import pl.nightbosman.klisza.albums.AlbumSnackbarHost
+import pl.nightbosman.klisza.ciemnia.CiemniaIndicator
+import pl.nightbosman.klisza.ciemnia.CiemniaStatusIcon
 import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.designsystem.icons.*
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
@@ -39,12 +40,13 @@ import pl.nightbosman.klisza.core.model.*
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettings: () -> Unit,
+internal fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettings: () -> Unit,
     onCiemnia: () -> Unit, photos: @Composable () -> Unit, albums: @Composable () -> Unit,
     indexProgress: @Composable () -> Unit = {}, selection: SelectionSummary? = null,
     onClearSelection: () -> Unit = {}, sort: MediaSort = MediaSort(), onSort: ((MediaSort) -> Unit)? = null,
     selectionActions: @Composable () -> Unit = {}, notice: SnackbarHostState? = null,
-    onAlbumsDisplay: (() -> Unit)? = null, onStats: (() -> Unit)? = null, onCleaner: (() -> Unit)? = null) {
+    onAlbumsDisplay: (() -> Unit)? = null, onStats: (() -> Unit)? = null, onCleaner: (() -> Unit)? = null,
+    ciemnia: CiemniaIndicator = CiemniaIndicator()) {
     val selecting = selection != null
     val currentSelecting by rememberUpdatedState(selecting)
     BackHandler(enabled = selecting, onBack = onClearSelection)
@@ -80,7 +82,7 @@ fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettings: () ->
                 layout(placeable.width, placeable.height + offset) { placeable.placeRelative(0, offset) }
             }.onSizeChanged { barHeight = it.height }
         if (selection == null) GalleryTopBar(tab, onTab, onSettings, onCiemnia, barModifier, sort,
-            onSort.takeIf { tab == GalleryTab.PHOTOS }, onAlbumsDisplay.takeIf { tab == GalleryTab.ALBUMS }, onStats, onCleaner)
+            onSort.takeIf { tab == GalleryTab.PHOTOS }, onAlbumsDisplay.takeIf { tab == GalleryTab.ALBUMS }, onStats, onCleaner, ciemnia)
         else SelectionTopBar(selection, onClearSelection, barModifier)
         indexProgress()
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -113,19 +115,19 @@ internal fun SelectionTopBar(selection: SelectionSummary, onClear: () -> Unit, m
 @Composable
 private fun GalleryTopBar(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettings: () -> Unit,
     onCiemnia: () -> Unit, modifier: Modifier, sort: MediaSort, onSort: ((MediaSort) -> Unit)?,
-    onAlbumsDisplay: (() -> Unit)?, onStats: (() -> Unit)?, onCleaner: (() -> Unit)?) {
+    onAlbumsDisplay: (() -> Unit)?, onStats: (() -> Unit)?, onCleaner: (() -> Unit)?, ciemnia: CiemniaIndicator) {
     val largeText = LocalDensity.current.fontScale > 1.3f
     Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface) {
         if (largeText) Column(Modifier.padding(horizontal = KliszaSpacing.screen, vertical = 8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                GalleryActions(onSettings, onCiemnia, sort, onSort, onAlbumsDisplay, onStats, onCleaner)
+                GalleryActions(onSettings, onCiemnia, sort, onSort, onAlbumsDisplay, onStats, onCleaner, ciemnia)
             }
             GalleryTabs(tab, onTab, Modifier.fillMaxWidth())
         } else Row(Modifier.heightIn(min = 64.dp).padding(horizontal = KliszaSpacing.screen),
             verticalAlignment = Alignment.CenterVertically) {
             GalleryTabs(tab, onTab, Modifier.weight(1f))
             Spacer(Modifier.width(8.dp))
-            GalleryActions(onSettings, onCiemnia, sort, onSort, onAlbumsDisplay, onStats, onCleaner)
+            GalleryActions(onSettings, onCiemnia, sort, onSort, onAlbumsDisplay, onStats, onCleaner, ciemnia)
         }
     }
 }
@@ -168,12 +170,12 @@ private fun GalleryTabs(tab: GalleryTab, onTab: (GalleryTab) -> Unit, modifier: 
 
 @Composable
 private fun GalleryActions(onSettings: () -> Unit, onCiemnia: () -> Unit, sort: MediaSort, onSort: ((MediaSort) -> Unit)?,
-    onAlbumsDisplay: (() -> Unit)?, onStats: (() -> Unit)?, onCleaner: (() -> Unit)?) {
+    onAlbumsDisplay: (() -> Unit)?, onStats: (() -> Unit)?, onCleaner: (() -> Unit)?, ciemnia: CiemniaIndicator) {
     var menu by rememberSaveable { mutableStateOf(false) }
     var sortPicker by rememberSaveable { mutableStateOf(false) }
     if (sortPicker && onSort != null) MediaSortDialog(sort, { sortPicker = false }, { onSort(it); sortPicker = false })
     BackHandler(enabled = menu) { menu = false }
-    CiemniaStatusIcon(onCiemnia)
+    CiemniaStatusIcon(ciemnia, onCiemnia)
     Box {
         IconButton({ menu = true }, Modifier.size(KliszaSpacing.touchTarget)) {
             Icon(KliszaIcons.EllipsisVertical, stringResource(R.string.gallery_menu), Modifier.size(KliszaIconSizes.action))
@@ -192,18 +194,6 @@ private fun GalleryActions(onSettings: () -> Unit, onCiemnia: () -> Unit, sort: 
             DropdownMenuItem(text = { Text(stringResource(R.string.settings_title)) },
                 onClick = { menu = false; onSettings() }, modifier = Modifier.heightIn(min = KliszaSpacing.touchTarget),
                 leadingIcon = { Icon(KliszaIcons.Settings, null, Modifier.size(KliszaIconSizes.action)) })
-        }
-    }
-}
-
-@Composable
-private fun CiemniaStatusIcon(onClick: () -> Unit) {
-    IconButton(onClick, Modifier.size(KliszaSpacing.touchTarget)) {
-        Box(Modifier.size(KliszaIconSizes.action)) {
-            Icon(KliszaIcons.Ciemnia, stringResource(R.string.ciemnia_unpaired_status),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Box(Modifier.size(6.dp).align(Alignment.TopEnd)
-                .background(MaterialTheme.colorScheme.onSurfaceVariant, CircleShape))
         }
     }
 }

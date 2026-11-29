@@ -54,6 +54,10 @@ Przed instalacją sprawdź kilka kolejnych prostych poleceń `adb shell`. Jeśli
 
 W H2 odpięcie i ponowne podłączenie do tego samego portu ustabilizowało ADB. Obie instalacje przeszły.
 
+### Zrzut hierarchii uiautomator na POCO podaje ścieżkę
+
+W T2 `uiautomator dump /dev/tty` przez ADB wypisał komunikat o ukończeniu bez XML. Zapisz hierarchię pod unikatową ścieżką w `/data/local/tmp`, odczytaj ją przez `adb shell cat` i usuń plik w bloku sprzątania. Tekst przycisku Compose może znaleźć się w węźle potomnym, a sprawdzalne granice dotyku w klikalnym rodzicu.
+
 ### Nowa klasa testów interfejsu może czekać na start aktywności w MIUI
 
 W H2 `CleanerScreenTest` wypisał start próby i czekał w `ActivityScenario`. Launcher pozostał na wierzchu, a `dumpsys trust` podał `deviceLocked=0`. Flaga `showingAndNotOccluded` z polityki okien sama nie rozstrzyga, czy telefon jest zablokowany. Dodaj klasę korzystającą z `MainActivity` do listy w `tools/test-android-device.ps1`, jeśli obserwujesz ten objaw. Skrypt uruchamia właściwy intent z powłoki bez zmiany asercji.

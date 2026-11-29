@@ -43,6 +43,9 @@ import pl.nightbosman.klisza.albums.ClaimFoldersViewModel
 import pl.nightbosman.klisza.albums.AlbumsViewModel
 import pl.nightbosman.klisza.albums.PrivateAlbumAccess
 import pl.nightbosman.klisza.navigation.NavigationViewModel
+import pl.nightbosman.klisza.navigation.GalleryScreen
+import pl.nightbosman.klisza.ciemnia.CiemniaViewModel
+import pl.nightbosman.klisza.ciemnia.pairingLink
 import pl.nightbosman.klisza.photos.PhotosViewModel
 import pl.nightbosman.klisza.viewer.ExternalViewer
 
@@ -51,11 +54,20 @@ class MainActivity : ComponentActivity() {
     private var externalView by mutableStateOf<Intent?>(null)
     private var externalSequence = 0
     private var startedForView = false
+    private var openingPairing by mutableStateOf(false)
     private val dependencies get() = application as KliszaApplication
     private var pendingTrashAction by mutableStateOf<TrashNotificationAction?>(null)
     private var restoreTrashRequested by mutableStateOf(false)
     private val privateAccess by lazy { PrivateAlbumAccess(this, lifecycleScope) }
     private val access by lazy { AndroidPermissionAccess(this) }
+    private val ciemnia by lazy {
+        ViewModelProvider(this, object : ViewModelProvider.Factory {
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                @Suppress("UNCHECKED_CAST")
+                return CiemniaViewModel(applicationContext, dependencies.pairingStore) as T
+            }
+        })[CiemniaViewModel::class.java]
+    }
     private val onboarding by lazy {
         ViewModelProvider(this, object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
@@ -102,7 +114,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) {
             pendingTrashAction = intent.trashNotificationAction()
-            externalView = intent.asMediaView()
+            if (!openPairingLink(intent)) externalView = intent.asMediaView()
             startedForView = externalView != null
         } else {
             pendingTrashAction = savedInstanceState.getString("trashAction")?.let(TrashNotificationAction::valueOf)
@@ -118,6 +130,14 @@ class MainActivity : ComponentActivity() {
         window.attributes = window.attributes.apply { preferredRefreshRate = 120f }
         if (BenchmarkMediaSetup.prepare(this)) return
         lifecycle.addObserver(privateAccess)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                if (!BenchmarkMediaSetup.isolated) {
+                    ciemnia.foreground(true)
+                    try { kotlinx.coroutines.awaitCancellation() } finally { ciemnia.foreground(false) }
+                }
+            }
+        }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) { dependencies.trashMaintenance.observeWhileOpen() }
         }
@@ -146,6 +166,12 @@ class MainActivity : ComponentActivity() {
             val screens = rememberSaveableStateHolder()
             KliszaTheme(settings.themeMode, settings.dynamicColors) {
                 val navigation: NavigationViewModel = viewModel { NavigationViewModel(createSavedStateHandle()) }
+                LaunchedEffect(openingPairing) {
+                    if (openingPairing) {
+                        navigation.open(GalleryScreen.CIEMNIA)
+                        openingPairing = false
+                    }
+                }
                 LaunchedEffect(pendingTrashAction, settings.onboardingCompleted, state.reviewing) {
                     val action = pendingTrashAction ?: return@LaunchedEffect
                     if (settings.onboardingCompleted && !state.reviewing) {
@@ -178,6 +204,7 @@ class MainActivity : ComponentActivity() {
                         albumTransfers = dependencies.albumTransfers, cacheSuggestions = dependencies.cacheFolderSuggestions,
                         privateAccess = privateAccess, trashMaintenance = dependencies.trashMaintenance,
                         stats = stats, cleaner = dependencies.cleaner,
+                        ciemnia = if (BenchmarkMediaSetup.isolated) null else ciemnia,
                         restoreTrashRequested = restoreTrashRequested,
                         consumeTrashRestore = { restoreTrashRequested = false }) { chrome ->
                         LaunchedEffect(darkTheme, chrome) { applyViewerSystemBars(darkTheme, chrome) }
@@ -190,6 +217,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (openPairingLink(intent)) return
         intent.trashNotificationAction()?.let {
             privateAccess.lock()
             externalView = null
@@ -217,6 +245,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun Intent.asMediaView() = if (action == Intent.ACTION_VIEW) Intent(action).setDataAndType(data, type) else null
+
+    private fun openPairingLink(intent: Intent): Boolean {
+        val link = intent.pairingLink() ?: return false
+        setIntent(Intent(Intent.ACTION_MAIN))
+        privateAccess.lock()
+        externalView = null
+        startedForView = false
+        pendingTrashAction = null
+        ciemnia.offerPairing(link.toString())
+        openingPairing = true
+        return true
+    }
 
     internal fun applySystemBars(darkTheme: Boolean) {
         val style = if (darkTheme) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)

@@ -9,6 +9,7 @@ import pl.nightbosman.klisza.core.data.AlbumRepository
 import pl.nightbosman.klisza.core.media.AndroidFolderPresence
 import pl.nightbosman.klisza.core.media.AndroidSourceApps
 import pl.nightbosman.klisza.core.media.FilmstripLoader
+import pl.nightbosman.klisza.core.transfer.PairingStore
 import pl.nightbosman.klisza.core.data.SourceAppRepository
 import pl.nightbosman.klisza.core.files.AlbumTransfers
 import pl.nightbosman.klisza.core.files.MediaContentHashReader
@@ -23,6 +24,7 @@ class KliszaApplication : Application(), Configuration.Provider {
     val filmstrips by filmstripLoader
     val mediaIndex: MediaIndex by lazy { MediaIndex.open(this) }
     val settings: SettingsRepository by lazy { SettingsRepository.open(this) }
+    val pairingStore by lazy { PairingStore(this) }
     val albums: AlbumRepository by lazy { AlbumRepository(mediaIndex) }
     private val androidSourceApps by lazy { AndroidSourceApps(this) }
     val sourceApps by lazy { SourceAppRepository(mediaIndex, androidSourceApps::lookup, androidSourceApps::fallbackLabel) }
