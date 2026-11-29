@@ -17,7 +17,6 @@ Budujesz **Kliszę** (galerię na Androida, Kotlin + Compose) i **Ciemnię** (je
    - `git log -15 --oneline`.
 
    Po resztę dokumentów sięgasz tylko wtedy, gdy etap tego wymaga.
-5. Sprawdź czasy ostatnich przebiegów CI poleceniem `pwsh -NoProfile -File tools/ci-times.ps1`. Skrypt podaje czasy zadań z 5 ostatnich przebiegów na `main` i ocenę: `OK`, `INTERVENE` (zadanie dłuższe niż 8 min) albo `OVER LIMIT` (dłuższe niż 10 min). Przy dwóch ostatnich ocenach skracasz CI na końcu pracy według reguły 20.
 
 Każda sesja zaczyna się bez pamięci. Stan projektu odtwarzasz z `STATUS.md`, dziennika decyzji i historii Gita. Pułapki, które mogą wrócić w kolejnych sesjach, zapisujesz w `docs/PULAPKI.md`.
 
@@ -122,8 +121,8 @@ Gdzie szukać, gdy etap wymaga szerszego kontekstu:
     - Na koniec każdego etapu albo części sprawdzasz rozmiar `target/`. Powyżej 5 GB uruchamiasz `cargo clean`, ale nie w trakcie pomiaru.
     - Przed krokami z plikami 1 GiB zapisujesz wolne miejsce na dysku, a po sprzątaniu sprawdzasz, że wróciło. Różnicę podajesz w raporcie.
     - Nie zostawiasz danych w profilu konta piaskownicy ani w systemowych katalogach tymczasowych.
-20. **Czas CI.** Każde zadanie CI trwa najwyżej 10 minut. Od 8 minut interweniujesz sam, bez czekania na prośbę właściciela.
-    - Interweniujesz na końcu pracy: po ukończeniu części lub etapu, przed raportem dla właściciela. Nie przerywasz dla tego bieżącego kroku.
+20. **Czas CI tylko na zlecenie.** Nie sprawdzasz czasów CI i nie skracasz CI z własnej inicjatywy, nawet gdy zadanie trwa długo. Robisz to tylko wtedy, gdy właściciel to zleci. Minuty GitHub Actions w prywatnym repozytorium są ograniczone, a próby na gałęziach je zużywają (D-330).
+    - Gdy właściciel nie poda innego celu, każde zadanie CI ma trwać najwyżej 10 minut.
     - Najpierw diagnoza: czasy kroków (`gh run view <id> --json jobs`), zadań Gradle (`--profile`) lub Cargo (`--timings`). Potem poprawka: podział na równoległe zadania, cache, usunięcie zdublowanej pracy.
     - Nie usuwasz ani nie osłabiasz kontroli (testy, lint, clippy, podpis, repo-guard, generatory), żeby zmieścić się w czasie. Wolno je przenieść do równoległego zadania.
     - Zmianę sprawdzasz na tymczasowej gałęzi `ci/…`, na której workflow uruchamia tylko zmieniane zadania. Potem usuwasz gałąź i jej cache (`gh cache delete`).

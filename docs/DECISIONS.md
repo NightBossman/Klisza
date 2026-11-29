@@ -1705,7 +1705,7 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 ### D-273 · Równoległe CI Androida, pomijanie samej dokumentacji i pilnowanie czasu (poza etapem, na prośbę właściciela)
 - **Decyzja:** Zadanie android dzielimy na trzy równoległe zadania z `--parallel`: android-release (`assembleRelease` z lintVital, apksigner, artefakt), android-test (`test verifyModuleBoundaries assembleDebug`) i android-lint (`lintDebug`). Sekrety podpisu dostaje tylko android-release. Pamięć setup-java zastępuje actions/cache z osobnym kluczem dla każdej części i odtwarzaniem po prefiksie. Kontrole pozostają te same.
 - **Decyzja:** Push zmieniający tylko `docs/` i pliki `*.md` nie uruchamia CI. Wyjątkami są dokumenty czytane przez build lub testy: `docs/DESIGN.md`, `docs/PROTOCOL.md`, `docs/TESTY-PROTOKOLU.md`, `docs/img/` i `THIRD_PARTY_NOTICES.md`. `STATUS.md` i `CHANGELOG.md` traktujemy jako dokumentację: limit `STATUS.md` sprawdza hook repo-guard, a `CHANGELOG.md` workflow wydania.
-- **Decyzja:** Limit to 10 minut na zadanie CI, a próg interwencji 8 minut. Agent sprawdza czasy na początku sesji przez `tools/ci-times.ps1` i skraca CI na końcu pracy (AGENTS.md, reguły 20 i 21).
+- **Decyzja:** Limit to 10 minut na zadanie CI, a próg interwencji 8 minut. Agent sprawdza czasy na początku sesji przez `tools/ci-times.ps1` i skraca CI na końcu pracy (AGENTS.md, reguły 20 i 21). Zastąpione przez D-330.
 - **Dlaczego:** Android trwał 9:10–10:18 w jednym zadaniu bez `--parallel`. Profil Gradle pokazał R8 255 s, gdy dzielił proces z lintem, wobec 106 s osobno, oraz dwie analizy lint po sobie. Na gałęzi próbnej jedno zadanie z `--parallel` trwało 6:21, a docelowe trzy równoległe zadania najwyżej 4:52 przy ciepłym cache (release 4:52, test 2:24, lint 2:39) i 6:22 przy pustym. Pamięć setup-java nie miała odtwarzania po prefiksie, więc każda zmiana `*.gradle.kts` pobierała wszystkie zależności od nowa. Podział zwiększa łączne minuty runnera o około 1 minutę na push, ale pomijanie pushy z samą dokumentacją z nawiązką to równoważy.
 
 ### D-274 · Odtwarzacz filmu na ustalonej stronie (etap D2 · część 1/2)
@@ -1993,3 +1993,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Duplikaty, Podobne i źródła starych zrzutów mają poziome rzędy. Pozostałe kategorie korzystają ze wspólnej siatki galerii. W grupach miniatura otwiera Przeglądarkę, a pole obok nazwy pozwala zmienić zaznaczenie. „Zostaw” wyłącza egzemplarz z automatycznego zaznaczenia.
 - **Decyzja:** Każde przeniesienie sugestii do Kosza wymaga potwierdzenia. Koordynator usuwania porównuje wskazaną wersję elementu z indeksem i pomija element, jeżeli w międzyczasie zmienił się plik lub jego położenie.
+
+### D-330 · Czas CI tylko na zlecenie właściciela (poza etapem, na prośbę właściciela)
+
+- **Decyzja:** Agent nie sprawdza czasów CI na początku sesji i nie skraca CI z własnej inicjatywy. Robi to tylko na zlecenie właściciela, według sposobu z reguły 20 w AGENTS.md. Bez innego celu w zleceniu obowiązuje limit 10 minut na zadanie. Próg interwencji 8 minut z D-273 zostaje usunięty. Skrypt `tools/ci-times.ps1` zostaje do ręcznego użycia.
+- **Dlaczego:** Prywatne repozytorium ma 2000 minut GitHub Actions na miesiąc. Samodzielne skracanie CI zużywało te minuty na przebiegi próbne i wydłużało etap nawet o jedną trzecią.
