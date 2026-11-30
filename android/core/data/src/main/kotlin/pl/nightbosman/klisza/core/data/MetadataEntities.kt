@@ -1,6 +1,7 @@
 package pl.nightbosman.klisza.core.data
 
 import androidx.room.Entity
+import androidx.room.ColumnInfo
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -12,6 +13,8 @@ data class BatchEntity(
     val createdAtMs: Long,
     val state: TransferState = TransferState.QUEUED,
     val finishedAtMs: Long? = null,
+    val totalBytes: Long? = null,
+    val ciemniaId: String? = null,
 )
 
 @Entity(tableName = "transfer_queue", indices = [Index("batchId"), Index("mediaId"),
@@ -31,6 +34,8 @@ data class TransferQueueEntity(
     val errorCode: String? = null,
     val retryAtMs: Long? = null,
     val deleteAfterReceipt: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val privateApproved: Boolean = false,
+    val declaration: String? = null,
 )
 
 @Entity(tableName = "receipts", indices = [Index("mediaId"), Index("contentHash"),

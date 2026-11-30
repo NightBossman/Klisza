@@ -62,6 +62,7 @@ abstract class MetadataDao {
     }
     @Upsert abstract suspend fun putTrash(trash: TrashEntity)
     @Upsert abstract suspend fun putBatch(batch: BatchEntity)
+    @Insert internal abstract suspend fun insertTransfers(transfers: List<TransferQueueEntity>)
     @Insert protected abstract suspend fun insertTransfer(transfer: TransferQueueEntity)
     @Update protected abstract suspend fun updateTransfer(transfer: TransferQueueEntity): Int
     @Transaction open suspend fun putTransfer(transfer: TransferQueueEntity) {
@@ -151,6 +152,10 @@ abstract class MetadataDao {
     """)
     abstract fun observeStatsTrash(): Flow<List<StatsTrashEntry>>
     @Query("SELECT * FROM batches WHERE batchId = :batchId") abstract suspend fun batch(batchId: String): BatchEntity?
+    @Query("SELECT * FROM batches WHERE finishedAtMs IS NULL ORDER BY createdAtMs, rowid LIMIT 1")
+    internal abstract suspend fun nextBatch(): BatchEntity?
+    @Query("SELECT EXISTS(SELECT 1 FROM batches WHERE finishedAtMs IS NULL)")
+    internal abstract fun observePendingBatches(): Flow<Boolean>
     @Query("SELECT * FROM transfer_queue WHERE batchId = :batchId ORDER BY position")
     abstract suspend fun transfers(batchId: String): List<TransferQueueEntity>
     @Query("SELECT * FROM receipts WHERE mediaId = :mediaId ORDER BY receiptId")

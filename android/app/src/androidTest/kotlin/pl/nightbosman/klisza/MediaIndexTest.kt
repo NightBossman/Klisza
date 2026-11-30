@@ -32,6 +32,44 @@ class MediaIndexTest {
 
     private fun open(): MediaIndex = MediaIndex.open(context, databaseName).also { database = it }
 
+    @Test fun queueReviewsOnlyPrivateItemsAndFollowsStableIdsAfterReopening() = runBlocking {
+        migrations.createDatabase(databaseName, 9).close()
+        migrations.runMigrationsAndValidate(databaseName, 10, true, MediaIndex.MIGRATION_9_10).close()
+        val db = open()
+        val privateItem = item()
+        val public = privateItem.copy(mediaId = "public", mediaStoreId = 43, isPrivate = false)
+        db.media().putAlbum(album())
+        db.media().putItems(listOf(privateItem, public))
+        val selection = listOf(public.mediaId, privateItem.mediaId, public.mediaId)
+        val queue = TransferQueue(db)
+        assertEquals(EnqueueResult.ReviewPrivate(setOf(privateItem.mediaId)), queue.enqueue(selection))
+        assertFalse(queue.hasPendingBatches.first())
+        assertEquals(EnqueueResult.Empty, queue.enqueue(listOf(privateItem.mediaId), omitPrivate = true))
+        assertEquals(EnqueueResult.Added(1), queue.enqueue(selection, omitPrivate = true, now = 10))
+        assertEquals(EnqueueResult.Added(2), queue.enqueue(selection, approvedPrivate = setOf(privateItem.mediaId), now = 10))
+
+        val renamed = public.copy(path = "Pictures/Demo/renamed.png", displayName = "renamed.png")
+        db.media().putItems(listOf(renamed))
+        val trash = TrashEntity(public.mediaId, public.albumId, renamed.path, renamed.displayName, "Trash/demo.png", 42, null)
+        db.metadata().putTrash(trash)
+        db.close()
+
+        val reopened = TransferQueue(open())
+        assertTrue(reopened.hasPendingBatches.first())
+        val first = requireNotNull(reopened.nextBatch())
+        val onlyPublic = reopened.transfers(first.batchId).single()
+        assertEquals(public.mediaId, onlyPublic.mediaId)
+        assertFalse(onlyPublic.privateApproved)
+        assertEquals(renamed, reopened.source(public.mediaId)?.item?.copy(thumbHash = renamed.thumbHash))
+        assertEquals(trash, reopened.source(public.mediaId)?.trash)
+        assertEquals(album(), reopened.source(public.mediaId)?.album)
+        reopened.putBatch(first.copy(finishedAtMs = 11))
+        val second = requireNotNull(reopened.nextBatch())
+        assertEquals(1024L, second.totalBytes)
+        assertEquals(listOf(public.mediaId, privateItem.mediaId), reopened.transfers(second.batchId).map { it.mediaId })
+        assertEquals(listOf(false, true), reopened.transfers(second.batchId).map { it.privateApproved })
+    }
+
     @Test fun concurrentOpensPersistWithTheLatestTimestampAndSkipUnknownItems() = runBlocking {
         val db = open()
         val item = item()

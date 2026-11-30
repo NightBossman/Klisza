@@ -1,0 +1,52 @@
+package pl.nightbosman.klisza.core.data
+
+import androidx.room.withTransaction
+import java.util.UUID
+import kotlinx.coroutines.flow.distinctUntilChanged
+
+internal data class TransferCandidate(val mediaId: String, val sizeBytes: Long, val isPrivate: Boolean)
+
+sealed interface EnqueueResult {
+    data class ReviewPrivate(val mediaIds: Set<String>) : EnqueueResult
+    data class Added(val itemCount: Int) : EnqueueResult
+    data object Empty : EnqueueResult
+}
+
+data class TransferSource(val item: MediaItemEntity, val trash: TrashEntity?, val album: AlbumEntity?)
+
+class TransferQueue(private val database: MediaIndex) {
+    private val metadata = database.metadata()
+    private val media = database.media()
+
+    val hasPendingBatches = metadata.observePendingBatches().distinctUntilChanged()
+
+    suspend fun enqueue(mediaIds: List<String>, approvedPrivate: Set<String> = emptySet(),
+        omitPrivate: Boolean = false, now: Long = System.currentTimeMillis()): EnqueueResult = database.withTransaction {
+        val ids = mediaIds.distinct()
+        val candidates = ids.chunked(900).flatMap { media.transferCandidates(it) }.associateBy { it.mediaId }
+        val selected = ids.mapNotNull(candidates::get).filterNot { omitPrivate && it.isPrivate }
+        val privateIds = selected.filter { it.isPrivate }.mapTo(mutableSetOf()) { it.mediaId }
+        if (!approvedPrivate.containsAll(privateIds)) return@withTransaction EnqueueResult.ReviewPrivate(privateIds)
+        if (selected.isEmpty()) return@withTransaction EnqueueResult.Empty
+
+        val batchId = UUID.randomUUID().toString()
+        metadata.putBatch(BatchEntity(batchId, now, totalBytes = selected.sumOf { it.sizeBytes.coerceAtLeast(0) }))
+        metadata.insertTransfers(selected.mapIndexed { position, item ->
+            TransferQueueEntity(UUID.randomUUID().toString(), batchId, item.mediaId, position,
+                privateApproved = item.isPrivate)
+        })
+        EnqueueResult.Added(selected.size)
+    }
+
+    suspend fun nextBatch() = metadata.nextBatch()
+    suspend fun transfers(batchId: String) = metadata.transfers(batchId)
+    suspend fun putBatch(batch: BatchEntity) = metadata.putBatch(batch)
+    suspend fun putTransfer(item: TransferQueueEntity) = metadata.putTransfer(item)
+
+    suspend fun source(mediaId: String): TransferSource? = database.withTransaction {
+        val item = media.item(mediaId)?.takeUnless { it.isMissing } ?: return@withTransaction null
+        val trash = metadata.trash(mediaId)
+        val albumId = if (trash != null) trash.originalAlbumId else item.albumId
+        TransferSource(item, trash, albumId?.let { media.album(it) })
+    }
+}
