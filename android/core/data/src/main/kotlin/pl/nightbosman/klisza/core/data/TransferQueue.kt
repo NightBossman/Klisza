@@ -3,6 +3,7 @@ package pl.nightbosman.klisza.core.data
 import androidx.room.withTransaction
 import java.util.UUID
 import kotlinx.coroutines.flow.distinctUntilChanged
+import pl.nightbosman.klisza.core.model.TransferState
 
 internal data class TransferCandidate(val mediaId: String, val sizeBytes: Long, val isPrivate: Boolean)
 
@@ -13,12 +14,14 @@ sealed interface EnqueueResult {
 }
 
 data class TransferSource(val item: MediaItemEntity, val trash: TrashEntity?, val album: AlbumEntity?)
+data class QueueProgress(val total: Long, val completed: Long)
 
 class TransferQueue(private val database: MediaIndex) {
     private val metadata = database.metadata()
     private val media = database.media()
 
     val hasPendingBatches = metadata.observePendingBatches().distinctUntilChanged()
+    val hasFailedTransfers = metadata.observeFailedTransfers().distinctUntilChanged()
 
     suspend fun enqueue(mediaIds: List<String>, approvedPrivate: Set<String> = emptySet(),
         omitPrivate: Boolean = false, now: Long = System.currentTimeMillis()): EnqueueResult = database.withTransaction {
@@ -42,6 +45,12 @@ class TransferQueue(private val database: MediaIndex) {
     suspend fun transfers(batchId: String) = metadata.transfers(batchId)
     suspend fun putBatch(batch: BatchEntity) = metadata.putBatch(batch)
     suspend fun putTransfer(item: TransferQueueEntity) = metadata.putTransfer(item)
+    suspend fun progress() = metadata.queueProgress()
+
+    suspend fun failBatch(batch: BatchEntity, code: String) = database.withTransaction {
+        metadata.failPendingTransfers(batch.batchId, code)
+        metadata.putBatch(batch.copy(state = TransferState.FAILED, finishedAtMs = System.currentTimeMillis()))
+    }
 
     suspend fun source(mediaId: String): TransferSource? = database.withTransaction {
         val item = media.item(mediaId)?.takeUnless { it.isMissing } ?: return@withTransaction null

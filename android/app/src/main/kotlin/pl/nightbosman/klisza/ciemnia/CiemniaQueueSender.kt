@@ -54,10 +54,17 @@ internal class CiemniaQueueSender(
 
     private suspend fun sendBatches(client: CiemniaClient, device: PairedDevice, addresses: List<CiemniaAddress>,
         onProgress: (Float?) -> Unit) {
+        var completedInClosedBatches = 0L
+        suspend fun publishProgress() {
+            val (total, completed) = queue.progress()
+            onProgress((completedInClosedBatches + completed).toFloat() /
+                (completedInClosedBatches + total).coerceAtLeast(1))
+        }
         while (true) {
             val next = queue.nextBatch() ?: return
             if (next.ciemniaId != null && next.ciemniaId != device.ciemniaId) {
-                throw ProtocolFailure(ErrorCode.S2)
+                queue.failBatch(next, ErrorCode.S2.wireCode)
+                continue
             }
             val items = queue.transfers(next.batchId)
             val totalBytes = next.totalBytes ?: items.sumOf { queue.source(it.mediaId)?.item?.sizeBytes?.coerceAtLeast(0) ?: 0 }
@@ -66,19 +73,18 @@ internal class CiemniaQueueSender(
             val batch = next.copy(state = TransferState.SENDING, totalBytes = totalBytes, ciemniaId = device.ciemniaId)
             queue.putBatch(batch)
             val pending = items.filterNot { it.state in terminalStates }
-            var completed = items.size - pending.size
-            onProgress(completed.toFloat() / items.size.coerceAtLeast(1))
+            publishProgress()
             for (window in pending.chunked(session.status.maxParallelUploads.coerceAtMost(4))) {
                 coroutineScope {
                     window.map { item -> async { sendItem(session, device, item) } }.awaitAll()
                 }
-                completed += window.size
-                onProgress(completed.toFloat() / items.size.coerceAtLeast(1))
+                publishProgress()
             }
             session.finish(batch.batchId)
             val failed = queue.transfers(batch.batchId).any { it.state == TransferState.FAILED }
             queue.putBatch(batch.copy(state = if (failed) TransferState.FAILED else TransferState.RECEIVED,
                 finishedAtMs = System.currentTimeMillis()))
+            completedInClosedBatches += items.size
         }
     }
 
@@ -95,12 +101,17 @@ internal class CiemniaQueueSender(
                 val hash = readLocal { channel.sha256(stamp.size, coroutine::ensureActive) }
                 val file = entry.declaration?.let(FileDeclaration::decode) ?: declaration(device, entry, source,
                     stamp.size, stamp.modifiedAtMs, hash)
-                if (file.sha256 != hash || file.size != stamp.size || file.mtimeMs != stamp.modifiedAtMs) {
+                if (file.sha256 != hash || file.size != stamp.size || file.mtimeMs / 1000 != stamp.modifiedAtMs / 1000) {
                     throw ProtocolFailure(ErrorCode.F1)
                 }
                 suspend fun verifySource() {
                     val latest = source(entry)
-                    if (readLocal { media.stamp(latest) } != stamp || readLocal { channel.size() } != stamp.size) {
+                    val current = readLocal { media.stamp(latest) }
+                    val sameLocation = latest.item.volumeName == source.item.volumeName &&
+                        (latest.trash?.trashedPath ?: latest.item.path) == (source.trash?.trashedPath ?: source.item.path)
+                    val matchingTime = if (sameLocation) current.modifiedAtMs == stamp.modifiedAtMs
+                        else current.modifiedAtMs / 1000 == stamp.modifiedAtMs / 1000
+                    if (!matchingTime || current.size != stamp.size || readLocal { channel.size() } != stamp.size) {
                         throw ProtocolFailure(ErrorCode.F1)
                     }
                 }
@@ -161,6 +172,8 @@ private inline fun <T> readLocal(block: () -> T): T = try {
 } catch (_: SecurityException) {
     throw ProtocolFailure(ErrorCode.A2)
 } catch (_: AccessDeniedException) {
+    throw ProtocolFailure(ErrorCode.A2)
+} catch (_: UnsupportedOperationException) {
     throw ProtocolFailure(ErrorCode.A2)
 } catch (_: IOException) {
     throw ProtocolFailure(ErrorCode.F1)

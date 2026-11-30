@@ -68,6 +68,14 @@ class MediaIndexTest {
         assertEquals(1024L, second.totalBytes)
         assertEquals(listOf(public.mediaId, privateItem.mediaId), reopened.transfers(second.batchId).map { it.mediaId })
         assertEquals(listOf(false, true), reopened.transfers(second.batchId).map { it.privateApproved })
+        assertEquals(QueueProgress(2, 0), reopened.progress())
+        val received = reopened.transfers(second.batchId).first().copy(state = TransferState.RECEIVED)
+        reopened.putTransfer(received)
+        assertEquals(QueueProgress(2, 1), reopened.progress())
+        reopened.failBatch(second, "E-S2")
+        assertEquals(listOf(TransferState.RECEIVED, TransferState.FAILED), reopened.transfers(second.batchId).map { it.state })
+        assertFalse(reopened.hasPendingBatches.first())
+        assertTrue(reopened.hasFailedTransfers.first())
     }
 
     @Test fun concurrentOpensPersistWithTheLatestTimestampAndSkipUnknownItems() = runBlocking {

@@ -2032,7 +2032,7 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 ### D-337 · Wznowienie zgłoszenia na tej samej Ciemni (etap T3 · część 1/3)
 
-- **Decyzja:** Klisza zachowuje treść pierwszego zgłoszenia pliku i zapamiętuje Ciemnię po otwarciu Paczki. Przy ponownej próbie liczy skrót z bieżącego położenia oryginału i przyjmuje przesunięcie z odpowiedzi Ciemni. Paczki są obsługiwane kolejno. Jednoczesne wysyłki ogranicza serwer oraz limit czterech plików po stronie telefonu, każdy z buforem do 1 MiB. Zgłoszenie i zatwierdzenie mają limit odczytu 120 s z uwagi na możliwość kopiowania lub trwałego zapisu.
+- **Decyzja:** Klisza zachowuje treść pierwszego zgłoszenia pliku i zapamiętuje Ciemnię po otwarciu Paczki. Po zmianie odbiornika pozostające wpisy tej Paczki kończą się błędem, a kolejne Paczki mogą zostać wysłane. Przy ponownej próbie Klisza liczy skrót z bieżącego położenia oryginału i przyjmuje przesunięcie z odpowiedzi Ciemni. Czas modyfikacji między próbami porównuje do sekundy, bo taką dokładność zachowuje kopiowanie przez MediaStore. Paczki są obsługiwane kolejno. Jednoczesne wysyłki ogranicza serwer oraz limit czterech plików po stronie telefonu, każdy z buforem do 1 MiB. Zgłoszenie i zatwierdzenie mają limit odczytu 120 s z uwagi na możliwość kopiowania lub trwałego zapisu.
 - **Dlaczego:** Ciemnia porównuje ponowione zgłoszenie z pierwotnym. Zachowanie identyfikatora i metadanych pozwala wznowić także po zmianie nazwy albo przeniesieniu oraz po utracie odpowiedzi na zatwierdzenie.
 
 ### D-338 · Wysyłka podczas otwarcia Kliszy (etap T3 · część 1/3)

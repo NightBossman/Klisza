@@ -58,6 +58,10 @@ W H2 odpięcie i ponowne podłączenie do tego samego portu ustabilizowało ADB.
 
 W T2 `uiautomator dump /dev/tty` przez ADB wypisał komunikat o ukończeniu bez XML. Zapisz hierarchię pod unikatową ścieżką w `/data/local/tmp`, odczytaj ją przez `adb shell cat` i usuń plik w bloku sprzątania. Tekst przycisku Compose może znaleźć się w węźle potomnym, a sprawdzalne granice dotyku w klikalnym rodzicu.
 
+### ADB dla Windows może odrzucić filtr `ANDROID_LOG_TAGS`
+
+W T3 `adb.exe` zakończył działanie na `unsupported '*:S' in ANDROID_LOG_TAGS`, a skrypt testów zgłosił brak pakietu. Usuń tę zmienną z uruchomienia i powtórz test na tych samych APK. Wynik `Success` instalatora nadal obowiązuje.
+
 ### Nowa klasa testów interfejsu może czekać na start aktywności w MIUI
 
 W H2 `CleanerScreenTest` wypisał start próby i czekał w `ActivityScenario`. Launcher pozostał na wierzchu, a `dumpsys trust` podał `deviceLocked=0`. Flaga `showingAndNotOccluded` z polityki okien sama nie rozstrzyga, czy telefon jest zablokowany. Dodaj klasę korzystającą z `MainActivity` do listy w `tools/test-android-device.ps1`, jeśli obserwujesz ten objaw. Skrypt uruchamia właściwy intent z powłoki bez zmiany asercji.
@@ -69,6 +73,10 @@ W H1 po instalacji obu APK instrumentacja zgłosiła `All-files access is requir
 ### Próba wznowienia usuwania albumu może przejść dopiero w powtórce
 
 W G2 pełna regresja na POCO zakończyła próbę `albumDeletionResumesTheConfirmedFilesAfterInterruptionButRespectsStop` z jednym elementem w Koszu zamiast dwóch po wznowieniu. Osobne uruchomienie całej klasy `AlbumTransfersTest` na tych samych APK zaliczyło tę próbę. Zachowaj wynik obu przebiegów. Przy kolejnym wystąpieniu porównaj generację MediaStore, wpis indeksu i zapis zamiaru bezpośrednio przed wznowieniem.
+
+### Pierwsze otwarcie Sortowania może nie znaleźć „Menu”
+
+W T3 `menuAppliesOrCancelsAndNaturalOrderHasNoDateHeaders` nie znalazł węzła „Menu” przy pierwszym dotknięciu po renderowaniu. Osobne uruchomienie całej klasy `SortingScreenTest` na tych samych APK zaliczyło wszystkie cztery próby. Zachowaj oba wyniki. Jeśli problem wróci, sprawdź stan aktywności i widoczność `gallery_bar` bezpośrednio po renderowaniu.
 
 ### Pasek po zmianie pliku może wyprzedzić stan siatki
 

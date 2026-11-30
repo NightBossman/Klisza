@@ -131,6 +131,7 @@ internal fun CiemniaHub(state: CiemniaState, cameraProblem: Int?, onBack: () -> 
             else -> if (device != null && state.connectionError != null) PairingMessage(state.connectionError.pairingMessage())
         }
         if (state.storageFailed) PairingMessage(R.string.ciemnia_storage_failed)
+        if (device != null && state.hasFailedTransfers) PairingMessage(R.string.ciemnia_failed_transfers)
         state.transferError?.let { code ->
             Text(stringResource(R.string.ciemnia_transfer_paused, code.name), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 color = MaterialTheme.colorScheme.error)

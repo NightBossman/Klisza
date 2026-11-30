@@ -296,6 +296,7 @@
     <string name="ciemnia_queue_manual">Zbieraj i wyślij ręcznie</string>
     <string name="ciemnia_queue_settings_failed">Nie udało się zapisać trybu Kolejki. Wybierz go ponownie.</string>
     <string name="ciemnia_transfer_paused">Wysyłka wstrzymana (%1$s). Sprawdź połączenie i wybierz „Wyślij”.</string>
+    <string name="ciemnia_failed_transfers">Część elementów nie dotarła do Ciemni. Zaznacz je w galerii i wyślij ponownie.</string>
     <string name="ciemnia_root_album">Folder główny</string>
     <plurals name="ciemnia_private_count">
         <item quantity="one">%1$s element pochodzi z albumu Prywatne. Na komputerze nie będzie chroniony.</item>

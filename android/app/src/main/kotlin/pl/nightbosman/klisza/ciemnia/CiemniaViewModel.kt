@@ -64,11 +64,12 @@ internal data class CiemniaState(
     val queueMode: QueueMode = QueueMode.IMMEDIATE,
     val transferProgress: Float? = null,
     val transferError: ErrorCode? = null,
+    val hasFailedTransfers: Boolean = false,
     val queueSettingsFailed: Boolean = false,
 ) {
     val indicator: CiemniaIndicator
         get() = CiemniaIndicator.resolve(device != null, opened, discovered.isNotEmpty(), recentlyReached,
-            transferProgress, transferError?.errorClass == ErrorClass.PERMANENT)
+            transferProgress, hasFailedTransfers || transferError?.errorClass == ErrorClass.PERMANENT)
 }
 
 internal class CiemniaViewModel(context: Context, private val store: PairingStore,
@@ -108,10 +109,13 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
                 }
         }
         viewModelScope.launch {
-            combine(pending, mode) { queued, choice -> queued to choice }.collect { (queued, choice) ->
-                if (!queued) manualSend.value = 0L
-                mutableState.update { it.copy(queuePending = queued, queueMode = choice ?: it.queueMode) }
-            }
+            val failed = queue?.hasFailedTransfers ?: flowOf(false)
+            combine(pending, mode, failed) { queued, choice, failed -> Triple(queued, choice, failed) }
+                .collect { (queued, choice, failed) ->
+                    if (!queued) manualSend.value = 0L
+                    mutableState.update { it.copy(queuePending = queued, queueMode = choice ?: it.queueMode,
+                        hasFailedTransfers = failed) }
+                }
         }
         if (sender != null) viewModelScope.launch { observeTransfers(sender) }
     }

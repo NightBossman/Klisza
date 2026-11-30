@@ -156,6 +156,18 @@ abstract class MetadataDao {
     internal abstract suspend fun nextBatch(): BatchEntity?
     @Query("SELECT EXISTS(SELECT 1 FROM batches WHERE finishedAtMs IS NULL)")
     internal abstract fun observePendingBatches(): Flow<Boolean>
+    @Query("SELECT EXISTS(SELECT 1 FROM transfer_queue WHERE state = 'FAILED')")
+    internal abstract fun observeFailedTransfers(): Flow<Boolean>
+    @Query("""
+        SELECT COUNT(*) AS total, COUNT(CASE WHEN q.state IN ('RECEIVED', 'FAILED', 'CANCELLED') THEN 1 END) AS completed
+        FROM transfer_queue q JOIN batches b ON q.batchId = b.batchId WHERE b.finishedAtMs IS NULL
+    """)
+    internal abstract suspend fun queueProgress(): QueueProgress
+    @Query("""
+        UPDATE transfer_queue SET state = 'FAILED', errorCode = :code
+        WHERE batchId = :batchId AND state IN ('QUEUED', 'SENDING', 'VERIFYING')
+    """)
+    internal abstract suspend fun failPendingTransfers(batchId: String, code: String)
     @Query("SELECT * FROM transfer_queue WHERE batchId = :batchId ORDER BY position")
     abstract suspend fun transfers(batchId: String): List<TransferQueueEntity>
     @Query("SELECT * FROM receipts WHERE mediaId = :mediaId ORDER BY receiptId")
