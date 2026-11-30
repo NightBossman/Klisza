@@ -18,11 +18,11 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ ·
 - G2 (2026-11-28): Statystyki pokazują rzeczywiste formaty, rozdzielczości i klatkaż filmów, aparaty, rankingi folderów i źródła zrzutów. Wykresy czasu otwierają Wstęgę po wybraniu miesiąca (D-317–319). Zaliczone 125 testów JVM, 374 Rust, 55 prób zakresu i 242 próby regresji na POCO oraz jedna po powtórce. Próbę SD pominięto. Buildy, podpis, lint, granice modułów, zasoby i repo-guard zaliczone. CI 6/6 i Release 8/8. Oba pliki wydania wstępnego v0.9.0 pobrane i zweryfikowane.
 
 ## Następne
-- T3 · część 2/3: WorkManager z usługą pierwszoplanową, warunki sieci, ponawianie według klas błędów, zapisy odbiorów i znacznik „Na PC”.
+- T3 · część 2/3: WorkManager z usługą pierwszoplanową, warunki sieci i ponawianie według klas błędów.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- T3 · część 1/3 zakończona. Kolejka w Room 10 zachowuje zgłoszenia plików i zgodę na Prywatne. CiemniaQueueSender obsługuje Paczki przy otwartej Kliszy i sprawdza potwierdzenie protokołu.
-- Część 2/3 przejmuje planowanie wysyłki przez WorkManagera. Zapis odbioru w indeksie, „Na PC” i zdjęcie wstrzymania w Koszu dołącz w jednej ścieżce potwierdzenia.
+- T3 · część 2/3: zweryfikowany odbiór zapisuje „Na PC”, kończy wpis Kolejki i zwalnia wstrzymanie w indeksie i manifeście Kosza (D-339).
+- Do wykonania: długie zadanie WorkManagera, warunki sieci i ponawianie według klas błędów.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista T3 · część 1/3: odbierz tryb ręczny i ostrzeżenie z albumu Prywatne na danych demonstracyjnych. Sprawdź trzy wybory, oba motywy, tekst 200%, czytnik i skalę animacji 0. Lista T2: sprawdź skan fizycznego kodu QR w Kliszy i aparacie systemowym, zachowanie parowania po ponownym uruchomieniu, wskaźnik, adres ręczny i „Zapomnij Ciemnię”. Lista H (0.10.0): sprawdź karty, sumę i odliczanie „Duże i nieotwierane”, egzemplarz „Zostaw” i Przeglądarkę grupy. Sprawdź „Pokaż w siatce”, „Uprzątnij album”, ignorowanie, cztery progi i przeniesienie do Kosza. Odbierz oba motywy, tekst 200%, czytnik ekranu i skalę animacji 0. Pełne listy w docs/plans/LOOP-1.md.

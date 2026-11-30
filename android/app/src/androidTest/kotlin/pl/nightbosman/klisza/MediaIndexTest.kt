@@ -1,5 +1,6 @@
 package pl.nightbosman.klisza
 
+import java.io.IOException
 import android.database.sqlite.SQLiteDatabase
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.platform.app.InstrumentationRegistry
@@ -76,6 +77,40 @@ class MediaIndexTest {
         assertEquals(listOf(TransferState.RECEIVED, TransferState.FAILED), reopened.transfers(second.batchId).map { it.state })
         assertFalse(reopened.hasPendingBatches.first())
         assertTrue(reopened.hasFailedTransfers.first())
+    }
+
+    @Test fun verifiedReceiptReleasesTrashAndUpdatesOnPcExactlyOnce() = runBlocking {
+        val db = open()
+        val visible = item().copy(isPrivate = false)
+        val trashed = visible.copy(mediaId = "second", mediaStoreId = 43, path = "Pictures/Demo/second.png",
+            displayName = "second.png")
+        db.media().putAlbum(album().copy(hideScope = null, missingSinceMs = null))
+        db.media().putItems(listOf(visible, trashed))
+        val held = TrashEntity(trashed.mediaId, trashed.albumId, trashed.path, trashed.displayName,
+            "Trash/demo.png", 42, null, isExpiryHeld = true)
+        val metadata = db.metadata()
+        metadata.putTrash(held)
+        val queue = TransferQueue(db)
+        queue.enqueue(listOf(visible.mediaId, trashed.mediaId))
+        val (first, second) = queue.transfers(requireNotNull(queue.nextBatch()).batchId)
+        val receipt = ReceiptEntity("receipt", visible.mediaId, first.fileId, "receiver", "a".repeat(64),
+            "Demo/demo.png", ReceiptVia.UPLOAD, 100)
+        assertFalse(db.media().observePhotos().first().single().isOnPc)
+        queue.recordReceipt(first, receipt) { fail("Visible item has no trash entry") }
+        assertTrue(db.media().observePhotos().first().single().isOnPc)
+
+        val secondReceipt = receipt.copy(receiptId = "receipt-second", mediaId = trashed.mediaId,
+            fileId = second.fileId, via = ReceiptVia.DEDUP)
+        assertTrue(runCatching { queue.recordReceipt(second, secondReceipt) { throw IOException() } }.isFailure)
+        assertEquals(held, metadata.trash(trashed.mediaId))
+        assertTrue(metadata.receipts(trashed.mediaId).isEmpty())
+        assertEquals(TransferState.QUEUED, queue.transfers(second.batchId).last().state)
+
+        queue.recordReceipt(second, secondReceipt) { assertEquals(held.copy(isExpiryHeld = false), it) }
+        queue.recordReceipt(second, secondReceipt.copy(receiptId = "repeat")) { fail("Hold already released") }
+        assertEquals(listOf(secondReceipt), metadata.receipts(trashed.mediaId))
+        assertEquals(held.copy(isExpiryHeld = false), metadata.trash(trashed.mediaId))
+        assertEquals(TransferState.RECEIVED, queue.transfers(second.batchId).last().state)
     }
 
     @Test fun concurrentOpensPersistWithTheLatestTimestampAndSkipUnknownItems() = runBlocking {

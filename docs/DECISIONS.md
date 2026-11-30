@@ -2039,3 +2039,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Przy otwartej Kliszy tryb natychmiastowy reaguje na Paczkę i dostępne Wi-Fi. Tryb ręczny czeka na „Wyślij” w Centrum Ciemni. Po E-N5 Klisza robi jedną szybką próbę i pozwala wznowić po zmianie dostępności albo na żądanie. Zewnętrzna Przeglądarka udostępnia wysyłkę elementom znalezionym w indeksie.
 - **Dlaczego:** Trwałą Kolejkę i zachowanie wznowienia można sprawdzić przed przejęciem planowania przez WorkManagera. Wpisy Kolejki zawsze mają stałe identyfikatory.
+
+### D-339 · Wspólny zapis odbioru i zwolnienia wstrzymania (etap T3 · część 2/3)
+
+- **Decyzja:** Po zweryfikowaniu odbioru skoordynowany zapis uzupełnia ścieżkę, sposób i datę odbioru, kończy wpis Kolejki i zwalnia wstrzymanie w Koszu. Manifest aktualizuje się pod blokadą operacji plikowych przed zatwierdzeniem transakcji Room. Odbiór jest identyfikowany parą Ciemnia i plik. Odtworzenie brakujących odbiorów w starszym indeksie następuje przez odpytanie Ciemni w T6.
+- **Dlaczego:** Przerwany lokalny zapis można powtórzyć po ponownym uzyskaniu potwierdzenia. Jeśli zapis manifestu się nie powiedzie, Room zachowuje stan umożliwiający ponowienie.

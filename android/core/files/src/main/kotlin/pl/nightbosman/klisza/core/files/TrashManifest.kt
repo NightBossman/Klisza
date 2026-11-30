@@ -38,10 +38,10 @@ internal class TrashManifest(private val store: AlbumMediaStore, private val vol
         file.writeRecord(JSONObject().put("version", 1).put("entries", entries))
     }
 
-    fun put(snapshot: TrashSnapshot) {
+    fun put(snapshot: TrashSnapshot, replace: Boolean = false) {
         val entries = read()
         val entry = snapshot.entry
-        if (!entries.has(entry.trashedPath)) write(entries.put(entry.trashedPath, encode(snapshot)))
+        if (replace || !entries.has(entry.trashedPath)) write(entries.put(entry.trashedPath, encode(snapshot)))
     }
 
     fun remove(trashedPath: String) {

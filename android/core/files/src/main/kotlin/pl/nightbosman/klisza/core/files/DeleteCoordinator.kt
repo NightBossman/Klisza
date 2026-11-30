@@ -32,6 +32,9 @@ import pl.nightbosman.klisza.core.data.AlbumEntity
 import pl.nightbosman.klisza.core.data.MediaIndex
 import pl.nightbosman.klisza.core.data.MediaItemEntity
 import pl.nightbosman.klisza.core.data.MediaStoreAddress
+import pl.nightbosman.klisza.core.data.ReceiptEntity
+import pl.nightbosman.klisza.core.data.TransferQueue
+import pl.nightbosman.klisza.core.data.TransferQueueEntity
 import pl.nightbosman.klisza.core.data.TrashEntity
 import pl.nightbosman.klisza.core.data.TrashRepository
 import pl.nightbosman.klisza.core.data.TrashTile
@@ -69,6 +72,17 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
 
     fun observeTrash() = trash.observe()
     fun observeExpiry() = trash.observeExpiry()
+
+    suspend fun recordReceipt(queue: TransferQueue, item: TransferQueueEntity, receipt: ReceiptEntity) =
+        storageMutex.withLock {
+            withContext(Dispatchers.IO) {
+                queue.recordReceipt(item, receipt) { released ->
+                    val directory = indexedTrashDirectory(released.trashedPath) ?: throw IOException("Invalid trash path")
+                    val snapshot = trash.snapshot(released) ?: throw IOException("Trash media is no longer indexed")
+                    TrashManifest(store, snapshot.item.volumeName, directory).put(snapshot, replace = true)
+                }
+            }
+        }
 
     suspend fun thumbnail(entry: TrashTile, privateUnlocked: () -> Boolean): ThumbnailRequest? = withContext(Dispatchers.IO) {
         if (indexedTrashDirectory(entry.trashedPath) == null || entry.isPrivate && !privateUnlocked())

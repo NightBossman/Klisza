@@ -47,6 +47,18 @@ class TransferQueue(private val database: MediaIndex) {
     suspend fun putTransfer(item: TransferQueueEntity) = metadata.putTransfer(item)
     suspend fun progress() = metadata.queueProgress()
 
+    suspend fun recordReceipt(item: TransferQueueEntity, receipt: ReceiptEntity,
+        updateTrashManifest: suspend (TrashEntity) -> Unit) = database.withTransaction {
+        require(receipt.fileId == item.fileId && receipt.mediaId == item.mediaId)
+        if (metadata.receipt(receipt.ciemniaId, receipt.fileId) == null) metadata.putReceipt(receipt)
+        metadata.trash(item.mediaId)?.takeIf { it.isExpiryHeld }?.let {
+            val released = it.copy(isExpiryHeld = false)
+            updateTrashManifest(released)
+            metadata.putTrash(released)
+        }
+        metadata.putTransfer(item.copy(state = TransferState.RECEIVED, errorCode = null, retryAtMs = null))
+    }
+
     suspend fun failBatch(batch: BatchEntity, code: String) = database.withTransaction {
         metadata.failPendingTransfers(batch.batchId, code)
         metadata.putBatch(batch.copy(state = TransferState.FAILED, finishedAtMs = System.currentTimeMillis()))

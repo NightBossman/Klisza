@@ -30,8 +30,8 @@ class KliszaApplication : Application(), Configuration.Provider {
     val pairingStore by lazy { PairingStore(this) }
     internal val transferQueue by lazy { TransferQueue(mediaIndex) }
     internal val queueSender by lazy {
-        CiemniaQueueSender(transferQueue, TransferMediaReader(this), getString(R.string.albums_private),
-            getString(R.string.ciemnia_root_album))
+        CiemniaQueueSender(transferQueue, TransferMediaReader(this), albumTransfers.deleteCoordinator,
+            getString(R.string.albums_private), getString(R.string.ciemnia_root_album))
     }
     val albums: AlbumRepository by lazy { AlbumRepository(mediaIndex) }
     private val androidSourceApps by lazy { AndroidSourceApps(this) }

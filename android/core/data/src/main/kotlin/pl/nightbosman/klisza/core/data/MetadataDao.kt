@@ -172,6 +172,8 @@ abstract class MetadataDao {
     abstract suspend fun transfers(batchId: String): List<TransferQueueEntity>
     @Query("SELECT * FROM receipts WHERE mediaId = :mediaId ORDER BY receiptId")
     abstract suspend fun receipts(mediaId: String): List<ReceiptEntity>
+    @Query("SELECT * FROM receipts WHERE ciemniaId = :ciemniaId AND fileId = :fileId")
+    internal abstract suspend fun receipt(ciemniaId: String, fileId: String): ReceiptEntity?
     @Query("SELECT * FROM media_opens WHERE mediaId = :mediaId") abstract suspend fun opens(mediaId: String): MediaOpenEntity?
     @Query("SELECT * FROM cleaner_ignores WHERE mediaId = :mediaId ORDER BY category")
     abstract suspend fun ignores(mediaId: String): List<CleanerIgnoreEntity>

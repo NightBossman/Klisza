@@ -18,9 +18,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import pl.nightbosman.klisza.core.data.TransferQueue
+import pl.nightbosman.klisza.core.data.ReceiptEntity
 import pl.nightbosman.klisza.core.data.TransferQueueEntity
 import pl.nightbosman.klisza.core.data.TransferSource
 import pl.nightbosman.klisza.core.files.TransferMediaReader
+import pl.nightbosman.klisza.core.files.DeleteCoordinator
 import pl.nightbosman.klisza.core.model.TransferState
 import pl.nightbosman.klisza.core.transfer.CiemniaAddress
 import pl.nightbosman.klisza.core.transfer.CiemniaClient
@@ -33,6 +35,7 @@ import pl.nightbosman.klisza.core.transfer.ProtocolFailure
 internal class CiemniaQueueSender(
     private val queue: TransferQueue,
     private val media: TransferMediaReader,
+    private val deleteCoordinator: DeleteCoordinator,
     private val privateAlbumName: String,
     private val rootAlbumName: String,
 ) {
@@ -117,7 +120,7 @@ internal class CiemniaQueueSender(
                 }
                 entry = entry.copy(declaration = file.encode())
                 queue.putTransfer(entry)
-                session.upload(file,
+                val receipt = session.upload(file,
                     read = { offset, bytes, count -> readLocal { channel.readFully(offset, ByteBuffer.wrap(bytes, 0, count)) } },
                     beforeDeclare = { verifySource() },
                     beforeCommit = {
@@ -129,7 +132,9 @@ internal class CiemniaQueueSender(
                         entry = entry.copy(offsetBytes = offset)
                         queue.putTransfer(entry)
                     })
-                queue.putTransfer(entry.copy(state = TransferState.RECEIVED, offsetBytes = file.size))
+                deleteCoordinator.recordReceipt(queue, entry.copy(offsetBytes = file.size),
+                    ReceiptEntity("${device.ciemniaId}:${receipt.fileId}", entry.mediaId, receipt.fileId,
+                        device.ciemniaId, receipt.sha256, receipt.relativePath, receipt.via, receipt.receivedAt.toEpochMilli()))
             }
         } catch (failure: ProtocolFailure) {
             val terminal = failure.code in fileErrors
