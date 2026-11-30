@@ -10,7 +10,7 @@
 
 W kodzie Kliszy po wydaniu 0.10.0 Centrum Ciemni umożliwia parowanie kodem QR z własnego skanera i z aparatu systemowego. Wskaźnik w górnym pasku pokazuje dostępność sparowanej Ciemni, a Ustawienia pozwalają podać adres ręczny lub zapomnieć Ciemnię.
 
-„Wyślij do Ciemni” w Przeglądarce i na pasku zaznaczenia dodaje Paczkę do trwałej Kolejki. Elementy z albumu Prywatne wymagają potwierdzenia. W Ustawieniach można wybrać wysyłkę od razu lub ręcznie z Centrum Ciemni. Gdy Klisza jest otwarta, wysyłka może wznowić przerwany plik od miejsca zapisanego przez Ciemnię.
+„Wyślij do Ciemni” w Przeglądarce i na pasku zaznaczenia dodaje Paczkę do trwałej Kolejki. Elementy z albumu Prywatne wymagają potwierdzenia. W Ustawieniach można wybrać wysyłkę od razu lub ręcznie z Centrum Ciemni. Wysyłka korzysta z Wi-Fi bez limitu danych, pokazuje postęp w powiadomieniu i może działać po zamknięciu Kliszy. Przerwany plik wznawia od miejsca zapisanego przez Ciemnię. Dopiero po potwierdzeniu odbioru element dostaje znacznik „Na PC”.
 
 Przeglądarka otwiera element z kafelka, pozwala przesuwać między sąsiadami w kolejności siatki i zamyka się gestem w dół. Zdjęcia można powiększać podwójnym tapnięciem i szczypaniem. GIF i animowany WebP odtwarzają się w pętli, a przytrzymanie zdjęcia ruchomego uruchamia osadzony klip. Filmy czekają na przycisk Odtwórz. Pasek klatek pozwala podejrzeć dowolny moment filmu bez odtwarzania. Można też wyciszyć film i zmienić prędkość, a Przeglądarka zapętla filmy do 30 s i pamięta pozycję w dłuższych.
 

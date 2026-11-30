@@ -16,6 +16,9 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -24,13 +27,21 @@ import kotlinx.serialization.json.*
 class PairingStore(context: Context) {
     private val file = AtomicFile(File(context.noBackupFilesDir, "ciemnia-pairing"))
     private val lock = Mutex()
+    private val revision = MutableStateFlow(0L)
+    val pairingChanges = revision.asStateFlow()
 
     suspend fun read(): PairedDevice? = access { readDevice() }
 
-    suspend fun save(device: PairedDevice) = access { write(encode(device)) }
+    suspend fun save(device: PairedDevice) = access {
+        write(encode(device))
+        revision.update { it + 1 }
+    }
 
     suspend fun forget(expected: UUID?) = access {
-        if (expected == null || readDevice()?.deviceId == expected) write(byteArrayOf())
+        if (expected == null || readDevice()?.deviceId == expected) {
+            write(byteArrayOf())
+            revision.update { it + 1 }
+        }
     }
 
     suspend fun rememberAddress(deviceId: UUID, address: CiemniaAddress): PairedDevice? =

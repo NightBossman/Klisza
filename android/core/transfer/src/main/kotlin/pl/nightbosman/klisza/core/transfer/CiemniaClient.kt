@@ -30,6 +30,8 @@ class CiemniaClient(context: Context) {
     fun networkState(): CiemniaNetworkState = network.route().state
     fun watchWifiAvailability(): Flow<Boolean> = network.watchWifi()
         .map { it != null }.distinctUntilChanged()
+    fun hasUnmeteredWifi(): Boolean = network.route().unmeteredWifi
+    fun watchUnmeteredWifi(): Flow<Boolean> = network.watchRoute(includeDefault = true).map { it.unmeteredWifi }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     fun discover(
@@ -63,6 +65,7 @@ class CiemniaClient(context: Context) {
     suspend fun openBatch(device: PairedDevice, discovered: List<CiemniaAddress>, batchId: String,
         itemCount: Int, totalBytes: Long): CiemniaUploadSession {
         val route = network.route()
+        if (!route.unmeteredWifi) throw ProtocolFailure(ErrorCode.N1)
         val transport = PinnedCiemniaTransport(device.fingerprint)
         return tryCiemniaAddresses(route.state, device.addresses.copy(discovered = discovered)) { address ->
             val status = transport.exchange(address, route::newSocket) { http, _ ->

@@ -253,6 +253,7 @@ Te napisy mają brzmieć dokładnie tak w każdym miejscu interfejsu.
 | Oznacz jako mój folder | Menu albumu klasy Nieznany |
 | Ukryj zamiast usuwać | Ostrzeżenie przy usuwaniu albumu klasy Aplikacji |
 | Testuj połączenie | Centrum Ciemni |
+| Ponów | Centrum Ciemni, ponowienie nieudanych transferów (T3) |
 | Skanuj kod · Sparuj | Parowanie w Centrum Ciemni (T2) |
 | Adres ręczny · Zapomnij Ciemnię | Ciemnia w Ustawieniach (T2) |
 | Wyślij brakujące | Menu albumu archiwizowanego |

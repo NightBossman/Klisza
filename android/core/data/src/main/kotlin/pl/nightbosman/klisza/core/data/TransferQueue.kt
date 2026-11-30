@@ -21,7 +21,10 @@ class TransferQueue(private val database: MediaIndex) {
     private val media = database.media()
 
     val hasPendingBatches = metadata.observePendingBatches().distinctUntilChanged()
+    val hasRequestedBatches = metadata.observeRequestedBatches().distinctUntilChanged()
     val hasFailedTransfers = metadata.observeFailedTransfers().distinctUntilChanged()
+    val transferError = metadata.observeTransferError().distinctUntilChanged()
+    fun hasRetryableBatches(ciemniaId: String) = metadata.observeRetryableBatches(ciemniaId).distinctUntilChanged()
 
     suspend fun enqueue(mediaIds: List<String>, approvedPrivate: Set<String> = emptySet(),
         omitPrivate: Boolean = false, now: Long = System.currentTimeMillis()): EnqueueResult = database.withTransaction {
@@ -41,11 +44,16 @@ class TransferQueue(private val database: MediaIndex) {
         EnqueueResult.Added(selected.size)
     }
 
-    suspend fun nextBatch() = metadata.nextBatch()
+    suspend fun nextBatch(immediate: Boolean = true) = metadata.nextBatch(immediate)
     suspend fun transfers(batchId: String) = metadata.transfers(batchId)
     suspend fun putBatch(batch: BatchEntity) = metadata.putBatch(batch)
     suspend fun putTransfer(item: TransferQueueEntity) = metadata.putTransfer(item)
     suspend fun progress() = metadata.queueProgress()
+    suspend fun requestPendingBatches() = metadata.requestPendingBatches()
+    suspend fun retryFailedBatches(ciemniaId: String) = database.withTransaction {
+        metadata.retryFailedTransfers(ciemniaId)
+        metadata.retryFailedBatches(ciemniaId)
+    }
 
     suspend fun recordReceipt(item: TransferQueueEntity, receipt: ReceiptEntity,
         updateTrashManifest: suspend (TrashEntity) -> Unit) = database.withTransaction {
@@ -61,7 +69,8 @@ class TransferQueue(private val database: MediaIndex) {
 
     suspend fun failBatch(batch: BatchEntity, code: String) = database.withTransaction {
         metadata.failPendingTransfers(batch.batchId, code)
-        metadata.putBatch(batch.copy(state = TransferState.FAILED, finishedAtMs = System.currentTimeMillis()))
+        metadata.putBatch(batch.copy(state = TransferState.FAILED, finishedAtMs = System.currentTimeMillis(),
+            errorCode = code, retryAtMs = null))
     }
 
     suspend fun source(mediaId: String): TransferSource? = database.withTransaction {

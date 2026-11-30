@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 @Suppress("UNCHECKED_CAST")
                 return CiemniaViewModel(applicationContext, dependencies.pairingStore, dependencies.transferQueue,
-                    dependencies.queueSender, dependencies.settings) as T
+                    if (BenchmarkMediaSetup.isolated) null else dependencies.transferWork, dependencies.settings) as T
             }
         })[CiemniaViewModel::class.java]
     }

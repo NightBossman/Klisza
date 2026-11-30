@@ -113,6 +113,39 @@ class MediaIndexTest {
         assertEquals(TransferState.RECEIVED, queue.transfers(second.batchId).last().state)
     }
 
+    @Test fun manualSendAndRetryStayScopedAfterRestart() = runBlocking {
+        migrations.createDatabase(databaseName, 10).use { old ->
+            old.execSQL("INSERT INTO batches (batchId, createdAtMs, state) VALUES ('started', 1, 'SENDING')")
+            old.execSQL("INSERT INTO batches (batchId, createdAtMs, state) VALUES ('waiting', 2, 'QUEUED')")
+        }
+        migrations.runMigrationsAndValidate(databaseName, 11, true, MediaIndex.MIGRATION_10_11).close()
+        val db = open()
+        val queue = TransferQueue(db)
+        val started = requireNotNull(queue.nextBatch(immediate = false))
+        assertEquals("started", started.batchId)
+        queue.failBatch(started.copy(ciemniaId = "first"), "E-S2")
+        assertNull(queue.nextBatch(immediate = false))
+        assertEquals("waiting", queue.nextBatch()?.batchId)
+        queue.requestPendingBatches()
+        val waiting = requireNotNull(queue.nextBatch(immediate = false))
+        queue.putBatch(waiting.copy(errorCode = "E-N5", attemptCount = 2, retryAtMs = 1234))
+        db.close()
+
+        val reopened = TransferQueue(open())
+        assertTrue(reopened.hasRequestedBatches.first())
+        assertEquals(1234L, reopened.nextBatch(immediate = false)?.retryAtMs)
+        assertFalse(reopened.hasRetryableBatches("second").first())
+        reopened.retryFailedBatches("second")
+        assertEquals("waiting", reopened.nextBatch(immediate = false)?.batchId)
+        assertTrue(reopened.hasRetryableBatches("first").first())
+        reopened.retryFailedBatches("first")
+        val retried = requireNotNull(reopened.nextBatch(immediate = false))
+        assertEquals(started.batchId, retried.batchId)
+        assertEquals("first", retried.ciemniaId)
+        assertEquals(TransferState.QUEUED, retried.state)
+        assertNull(retried.errorCode)
+    }
+
     @Test fun concurrentOpensPersistWithTheLatestTimestampAndSkipUnknownItems() = runBlocking {
         val db = open()
         val item = item()

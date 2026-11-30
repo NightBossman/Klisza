@@ -25,7 +25,8 @@ data class CiemniaNetworkState(
 internal class CiemniaNetwork(private val context: Context) {
     private val connectivity = requireNotNull(context.getSystemService(ConnectivityManager::class.java))
 
-    data class Route(val wifi: Network?, val vpnActive: Boolean, val localNetworkAllowed: Boolean) {
+    data class Route(val wifi: Network?, val vpnActive: Boolean, val localNetworkAllowed: Boolean,
+        val unmeteredWifi: Boolean) {
         val state get() = CiemniaNetworkState(wifi != null, vpnActive, localNetworkAllowed)
 
         fun newSocket(): Socket =
@@ -35,17 +36,22 @@ internal class CiemniaNetwork(private val context: Context) {
     @Suppress("DEPRECATION")
     fun route(): Route {
         val active = connectivity.activeNetwork
-        val vpn = active?.let { connectivity.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) }
-            ?: false
+        val activeCapabilities = active?.let(connectivity::getNetworkCapabilities)
+        val vpn = activeCapabilities?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
         val wifi = active?.takeIf(::isWifi)
             ?: connectivity.allNetworks.toList().sortedBy(Network::getNetworkHandle).firstOrNull(::isWifi)
         val allowed = Build.VERSION.SDK_INT < 37 ||
             context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
-        return Route(wifi, vpn, allowed)
+        val unmetered = wifi?.let { connectivity.getNetworkCapabilities(it) }
+            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
+        return Route(wifi, vpn, allowed,
+            unmetered && (!vpn || activeCapabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true))
     }
 
-    fun watchWifi(): Flow<Network?> = callbackFlow {
-        val callback = object : ConnectivityManager.NetworkCallback() {
+    fun watchWifi(): Flow<Network?> = watchRoute().map { it.takeIf(Route::localNetworkAllowed)?.wifi }.distinctUntilChanged()
+
+    fun watchRoute(includeDefault: Boolean = false): Flow<Route> = callbackFlow {
+        fun observer() = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) { trySend(Unit) }
             override fun onLost(network: Network) { trySend(Unit) }
             override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) { trySend(Unit) }
@@ -54,10 +60,17 @@ internal class CiemniaNetwork(private val context: Context) {
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
             .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
             .build()
-        connectivity.registerNetworkCallback(request, callback)
-        trySend(Unit)
-        awaitClose { connectivity.unregisterNetworkCallback(callback) }
-    }.conflate().map { route().takeIf { it.localNetworkAllowed }?.wifi }.distinctUntilChanged()
+        val wifi = observer()
+        val default = observer()
+        connectivity.registerNetworkCallback(request, wifi)
+        try {
+            if (includeDefault) connectivity.registerDefaultNetworkCallback(default)
+            trySend(Unit)
+            awaitClose { if (includeDefault) connectivity.unregisterNetworkCallback(default) }
+        } finally {
+            connectivity.unregisterNetworkCallback(wifi)
+        }
+    }.conflate().map { route() }.distinctUntilChanged()
 
     private fun isWifi(network: Network): Boolean {
         val capabilities = connectivity.getNetworkCapabilities(network) ?: return false

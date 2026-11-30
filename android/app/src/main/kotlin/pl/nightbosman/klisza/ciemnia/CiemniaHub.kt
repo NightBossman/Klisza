@@ -78,7 +78,7 @@ internal fun CiemniaRoute(model: CiemniaViewModel?, onBack: () -> Unit) {
             if (context.hasPermission(Manifest.permission.CAMERA)) scanning = true
             else cameraPermission.launch(Manifest.permission.CAMERA)
         }.takeIf { model != null }, onPermissions = { context.openAppSettings() },
-            onSend = model?.let { it::requestTransfer })
+            onSend = model?.let { it::requestTransfer }, onRetry = model?.let { it::retryFailedTransfers })
     }
     val target = state.step as? PairingStep.Confirm
     if (target != null) {
@@ -102,7 +102,7 @@ internal fun CiemniaRoute(model: CiemniaViewModel?, onBack: () -> Unit) {
 
 @Composable
 internal fun CiemniaHub(state: CiemniaState, cameraProblem: Int?, onBack: () -> Unit,
-    onScan: (() -> Unit)?, onPermissions: () -> Unit, onSend: (() -> Unit)? = null) {
+    onScan: (() -> Unit)?, onPermissions: () -> Unit, onSend: (() -> Unit)? = null, onRetry: (() -> Unit)? = null) {
     PairingPage(R.string.ciemnia_hub_title, onBack) {
         val device = state.device
         if (state.loading) KliszaLoadingIndicator(Modifier.size(32.dp))
@@ -132,13 +132,17 @@ internal fun CiemniaHub(state: CiemniaState, cameraProblem: Int?, onBack: () -> 
         }
         if (state.storageFailed) PairingMessage(R.string.ciemnia_storage_failed)
         if (device != null && state.hasFailedTransfers) PairingMessage(R.string.ciemnia_failed_transfers)
-        state.transferError?.let { code ->
-            Text(stringResource(R.string.ciemnia_transfer_paused, code.name), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                color = MaterialTheme.colorScheme.error)
+        state.transferError?.takeIf { device != null && state.transferProgress == null }?.let { code ->
+            PairingMessage(code.transferMessage())
         }
         if (onSend != null && device != null && state.queuePending) {
             KliszaButton(onSend, enabled = state.transferProgress == null && !state.saving) {
                 Text(stringResource(R.string.ciemnia_queue_send))
+            }
+        }
+        if (onRetry != null && device != null && state.canRetryTransfers) {
+            KliszaButton(onRetry, enabled = state.transferProgress == null && !state.saving) {
+                Text(stringResource(R.string.ciemnia_queue_retry))
             }
         }
         if (cameraProblem != null) PairingMessage(cameraProblem)
@@ -221,6 +225,24 @@ private fun ErrorCode.pairingMessage(): Int = when (this) {
     ErrorCode.S4 -> R.string.ciemnia_error_s4
     ErrorCode.A3 -> R.string.ciemnia_error_a3
     else -> R.string.ciemnia_error_response
+}
+
+private fun ErrorCode.transferMessage(): Int = when (this) {
+    ErrorCode.N5 -> R.string.ciemnia_transfer_n5
+    ErrorCode.C1 -> R.string.ciemnia_transfer_c1
+    ErrorCode.C2 -> R.string.ciemnia_transfer_c2
+    ErrorCode.C3 -> R.string.ciemnia_transfer_c3
+    ErrorCode.C4 -> R.string.ciemnia_transfer_c4
+    ErrorCode.C5 -> R.string.ciemnia_transfer_c5
+    ErrorCode.C6 -> R.string.ciemnia_transfer_c6
+    ErrorCode.F1 -> R.string.ciemnia_transfer_f1
+    ErrorCode.F2 -> R.string.ciemnia_transfer_f2
+    ErrorCode.F3 -> R.string.ciemnia_transfer_f3
+    ErrorCode.F4 -> R.string.ciemnia_transfer_f4
+    ErrorCode.A1 -> R.string.ciemnia_transfer_a1
+    ErrorCode.A2 -> R.string.ciemnia_transfer_a2
+    ErrorCode.X1 -> R.string.ciemnia_transfer_x1
+    else -> pairingMessage()
 }
 
 private fun Context.hasPermission(permission: String): Boolean =

@@ -2042,5 +2042,16 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 ### D-339 · Wspólny zapis odbioru i zwolnienia wstrzymania (etap T3 · część 2/3)
 
-- **Decyzja:** Po zweryfikowaniu odbioru skoordynowany zapis uzupełnia ścieżkę, sposób i datę odbioru, kończy wpis Kolejki i zwalnia wstrzymanie w Koszu. Manifest aktualizuje się pod blokadą operacji plikowych przed zatwierdzeniem transakcji Room. Odbiór jest identyfikowany parą Ciemnia i plik. Odtworzenie brakujących odbiorów w starszym indeksie następuje przez odpytanie Ciemni w T6.
+- **Decyzja:** Po zweryfikowaniu odbioru skoordynowany zapis uzupełnia ścieżkę, sposób i datę odbioru, kończy wpis Kolejki i zwalnia wstrzymanie w Koszu. Manifest aktualizuje się pod blokadą operacji plikowych przed zatwierdzeniem transakcji Room. Odbiór identyfikuje para identyfikatorów Ciemni i pliku. Odtworzenie brakujących odbiorów w starszym indeksie następuje przez odpytanie Ciemni w T6.
 - **Dlaczego:** Przerwany lokalny zapis można powtórzyć po ponownym uzyskaniu potwierdzenia. Jeśli zapis manifestu się nie powiedzie, Room zachowuje stan umożliwiający ponowienie.
+
+### D-340 · Planowanie wysyłki i zgoda w trybie ręcznym (etap T3 · część 2/3)
+
+- **Decyzja:** Klisza zleca WorkManagerowi próbę po otwarciu aplikacji lub zmianie dostępności oraz co 30 minut przy gotowej Kolejce. Zadania wymagają sieci bez limitu danych. Klient dodatkowo sprawdza wybraną trasę Wi-Fi i używany VPN. Wysyłka korzysta z usługi pierwszoplanowej `dataSync` i cichego powiadomienia `transfer_progress` z procentowym postępem. Zmiana parowania przerywa trwającą próbę.
+- **Decyzja:** Room 11 przechowuje wybór „Wyślij” dla aktualnych Paczek. Paczka rozpoczęta w trybie natychmiastowym może się dokończyć po zmianie na tryb ręczny. Migracja zachowuje to uprawnienie już rozpoczętym Paczkom.
+- **Dlaczego:** Wznowienie po utracie sieci lub procesu zachowuje zakres wysyłki wybrany przez właściciela. Dokładny moment uruchomienia zależy od systemu. [Dokumentacja długich zadań WorkManagera](https://developer.android.com/develop/background-work/background-tasks/persistent/how-to/long-running).
+
+### D-341 · Trwałe terminy i zakres ponowienia (etap T3 · część 2/3)
+
+- **Decyzja:** Kolejka zapisuje kod, liczbę kolejnych prób i najwcześniejszy czas ponowienia. Zmiana kodu rozpoczyna jego licznik od nowa. E-F2 ma osobny licznik dla każdego pliku. Błędy oczekujące czekają na zmianę sieci, wykrycie Ciemni lub sprawdzenie okresowe. Błędy trwałe czekają na „Ponów”, które zachowuje identyfikatory i wznowienie na tej samej Ciemni.
+- **Dlaczego:** Zapis zachowuje odstęp i liczbę wykorzystanych prób przy otwarciu aplikacji lub restarcie procesu. Zakończone pliki zachowują odbiory przy ponowieniu Paczki.

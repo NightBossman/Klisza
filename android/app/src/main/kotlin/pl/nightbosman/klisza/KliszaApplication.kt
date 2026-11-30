@@ -19,6 +19,7 @@ import pl.nightbosman.klisza.albums.CacheFolderSuggestions
 import pl.nightbosman.klisza.cleaner.DuplicateAnalysis
 import pl.nightbosman.klisza.cleaner.Cleaner
 import pl.nightbosman.klisza.ciemnia.CiemniaQueueSender
+import pl.nightbosman.klisza.ciemnia.CiemniaTransferWork
 
 class KliszaApplication : Application(), Configuration.Provider {
     private val thumbnailLoader = lazy { pl.nightbosman.klisza.core.media.ThumbnailLoader(this) }
@@ -29,9 +30,10 @@ class KliszaApplication : Application(), Configuration.Provider {
     val settings: SettingsRepository by lazy { SettingsRepository.open(this) }
     val pairingStore by lazy { PairingStore(this) }
     internal val transferQueue by lazy { TransferQueue(mediaIndex) }
-    internal val queueSender by lazy {
-        CiemniaQueueSender(transferQueue, TransferMediaReader(this), albumTransfers.deleteCoordinator,
+    internal val transferWork by lazy {
+        val sender = CiemniaQueueSender(transferQueue, TransferMediaReader(this), albumTransfers.deleteCoordinator,
             getString(R.string.albums_private), getString(R.string.ciemnia_root_album))
+        CiemniaTransferWork(this, transferQueue, settings, pairingStore, sender)
     }
     val albums: AlbumRepository by lazy { AlbumRepository(mediaIndex) }
     private val androidSourceApps by lazy { AndroidSourceApps(this) }

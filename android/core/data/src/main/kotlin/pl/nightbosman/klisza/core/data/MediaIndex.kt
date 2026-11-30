@@ -16,7 +16,7 @@ import pl.nightbosman.klisza.core.model.FileNameParser
         HideRuleEntity::class, TrashEntity::class, BatchEntity::class, TransferQueueEntity::class,
         ReceiptEntity::class, MediaOpenEntity::class, CleanerIgnoreEntity::class, WatermarkPresetEntity::class,
         SourceAppEntity::class, EventLogEntity::class, VideoPositionEntity::class],
-    version = 10,
+    version = 11,
     exportSchema = true,
 )
 abstract class MediaIndex : RoomDatabase() {
@@ -93,9 +93,18 @@ abstract class MediaIndex : RoomDatabase() {
                 db.execSQL("ALTER TABLE transfer_queue ADD COLUMN declaration TEXT")
             }
         }
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE batches ADD COLUMN sendRequested INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE batches ADD COLUMN attemptCount INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE batches ADD COLUMN errorCode TEXT")
+                db.execSQL("ALTER TABLE batches ADD COLUMN retryAtMs INTEGER")
+                db.execSQL("UPDATE batches SET sendRequested = 1 WHERE state = 'SENDING' AND finishedAtMs IS NULL")
+            }
+        }
         fun open(context: Context, name: String = "media-index.db"): MediaIndex =
             Room.databaseBuilder(context.applicationContext, MediaIndex::class.java, name)
                 .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
-                    MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10).build()
+                    MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11).build()
     }
 }

@@ -65,6 +65,7 @@ internal data class CiemniaState(
     val transferProgress: Float? = null,
     val transferError: ErrorCode? = null,
     val hasFailedTransfers: Boolean = false,
+    val canRetryTransfers: Boolean = false,
     val queueSettingsFailed: Boolean = false,
 ) {
     val indicator: CiemniaIndicator
@@ -72,8 +73,9 @@ internal data class CiemniaState(
             transferProgress, hasFailedTransfers || transferError?.errorClass == ErrorClass.PERMANENT)
 }
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 internal class CiemniaViewModel(context: Context, private val store: PairingStore,
-    private val queue: TransferQueue? = null, private val sender: CiemniaQueueSender? = null,
+    private val queue: TransferQueue? = null, private val transferWork: CiemniaTransferWork? = null,
     private val settings: SettingsRepository? = null) : ViewModel() {
     private val client = CiemniaClient(context)
     private val preferences = context.getSharedPreferences("ciemnia-ui", Context.MODE_PRIVATE)
@@ -81,7 +83,6 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
     val state = mutableState.asStateFlow()
     private val foreground = MutableStateFlow(false)
     private val refresh = MutableStateFlow(0L)
-    private val manualSend = MutableStateFlow(0L)
     private val pending = (queue?.hasPendingBatches ?: flowOf(false))
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     private val mode = (settings?.settings?.map { it.queueMode } ?: flowOf(QueueMode.IMMEDIATE))
@@ -112,19 +113,32 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
             val failed = queue?.hasFailedTransfers ?: flowOf(false)
             combine(pending, mode, failed) { queued, choice, failed -> Triple(queued, choice, failed) }
                 .collect { (queued, choice, failed) ->
-                    if (!queued) manualSend.value = 0L
                     mutableState.update { it.copy(queuePending = queued, queueMode = choice ?: it.queueMode,
                         hasFailedTransfers = failed) }
                 }
         }
-        if (sender != null) viewModelScope.launch { observeTransfers(sender) }
+        if (transferWork != null) viewModelScope.launch {
+            val retryable = state.map { it.device?.ciemniaId }.distinctUntilChanged().flatMapLatest { ciemniaId ->
+                ciemniaId?.let { queue?.hasRetryableBatches(it) } ?: flowOf(false)
+            }
+            combine(transferWork.progress, queue?.transferError ?: flowOf(null), retryable) { progress, code, canRetry ->
+                Triple(progress, ErrorCode.entries.firstOrNull { it.wireCode == code }, canRetry)
+            }.collect { (progress, error, canRetry) ->
+                mutableState.update { it.copy(transferProgress = progress, transferError = error, canRetryTransfers = canRetry) }
+            }
+        }
     }
 
     suspend fun enqueue(ids: List<String>, approvedPrivate: Set<String>, omitPrivate: Boolean): EnqueueResult =
         queue?.enqueue(ids, approvedPrivate, omitPrivate) ?: EnqueueResult.Empty
 
     fun requestTransfer() {
-        if (state.value.transferProgress == null) manualSend.update { it + 1 }
+        viewModelScope.launch { transferWork?.request() }
+    }
+
+    fun retryFailedTransfers() {
+        val ciemniaId = state.value.device?.ciemniaId ?: return
+        viewModelScope.launch { transferWork?.retryFailed(ciemniaId) }
     }
 
     fun setQueueMode(mode: QueueMode) {
@@ -139,38 +153,12 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
         }
     }
 
-    private suspend fun observeTransfers(sender: CiemniaQueueSender) {
-        val pairing = state.map { it.device?.takeUnless { _ -> it.saving }?.deviceId }.distinctUntilChanged()
-        val readiness = combine(foreground, pending, mode, manualSend, pairing) { visible, queued, choice, manual, id ->
-            if (id != null && visible && queued && choice != null && (choice == QueueMode.IMMEDIATE || manual > 0)) {
-                id to manual
-            } else null
-        }.distinctUntilChanged()
-        val discovery = state.map { it.discovered }.distinctUntilChanged()
-        combine(readiness, client.watchWifiAvailability(), discovery) { target, wifi, addresses ->
-            target?.takeIf { wifi }?.let { it to addresses }
-        }.distinctUntilChanged().collectLatest { attempt ->
-            if (attempt == null) return@collectLatest
-            val (target, addresses) = attempt
-            val device = state.value.device?.takeIf { it.deviceId == target.first } ?: return@collectLatest
-            mutableState.update { it.copy(transferError = null) }
-            fun progress(value: Float?) {
-                mutableState.update { it.copy(transferProgress = value) }
-            }
-            val first = sender.drain(client, device, addresses, ::progress)
-            val error = if (first == ErrorCode.N5) {
-                delay(350)
-                sender.drain(client, device, addresses, ::progress)
-            } else first
-            mutableState.update { it.copy(transferError = error) }
-        }
-    }
-
     fun foreground(active: Boolean) {
         if (active && lastReachedAt?.let { SystemClock.elapsedRealtime() - it >= REACHABLE_MS } == true) {
             mutableState.update { it.copy(recentlyReached = false) }
         }
         foreground.value = active
+        transferWork?.foreground(active)
     }
 
     fun openHub() {
@@ -255,6 +243,7 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
                 store.setManualAddress(device.deviceId, address)?.let { updated ->
                     mutableState.update { it.copy(device = updated, storageFailed = false) }
                     refresh.update { it + 1 }
+                    transferWork?.kick()
                 }
             } catch (_: IOException) {
                 mutableState.update { it.copy(storageFailed = true) }
@@ -265,7 +254,7 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
     }
 
     private suspend fun monitor(device: PairedDevice) = coroutineScope {
-        val discovery = client.discover(flowOf(true), flowOf(false), flowOf(device.fingerprint))
+        val discovery = (transferWork?.addresses(device) ?: client.discover(flowOf(true), flowOf(false), flowOf(device.fingerprint)))
             .onEach { addresses ->
                 mutableState.update { it.copy(discovered = addresses) }
             }.stateIn(this, SharingStarted.Eagerly, emptyList())

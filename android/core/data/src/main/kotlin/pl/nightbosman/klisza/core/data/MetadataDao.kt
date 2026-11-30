@@ -152,19 +152,45 @@ abstract class MetadataDao {
     """)
     abstract fun observeStatsTrash(): Flow<List<StatsTrashEntry>>
     @Query("SELECT * FROM batches WHERE batchId = :batchId") abstract suspend fun batch(batchId: String): BatchEntity?
-    @Query("SELECT * FROM batches WHERE finishedAtMs IS NULL ORDER BY createdAtMs, rowid LIMIT 1")
-    internal abstract suspend fun nextBatch(): BatchEntity?
+    @Query("""
+        SELECT * FROM batches WHERE finishedAtMs IS NULL AND (:immediate OR sendRequested = 1)
+        ORDER BY createdAtMs, rowid LIMIT 1
+    """)
+    internal abstract suspend fun nextBatch(immediate: Boolean): BatchEntity?
     @Query("SELECT EXISTS(SELECT 1 FROM batches WHERE finishedAtMs IS NULL)")
     internal abstract fun observePendingBatches(): Flow<Boolean>
-    @Query("SELECT EXISTS(SELECT 1 FROM transfer_queue WHERE state = 'FAILED')")
+    @Query("SELECT EXISTS(SELECT 1 FROM batches WHERE finishedAtMs IS NULL AND sendRequested = 1)")
+    internal abstract fun observeRequestedBatches(): Flow<Boolean>
+    @Query("UPDATE batches SET sendRequested = 1 WHERE finishedAtMs IS NULL AND sendRequested = 0")
+    internal abstract suspend fun requestPendingBatches()
+    @Query("""
+        SELECT errorCode FROM batches WHERE errorCode IS NOT NULL
+        ORDER BY finishedAtMs IS NULL DESC, COALESCE(finishedAtMs, createdAtMs) DESC, rowid DESC LIMIT 1
+    """)
+    internal abstract fun observeTransferError(): Flow<String?>
+    @Query("""
+        UPDATE transfer_queue SET state = 'QUEUED', errorCode = NULL, attemptCount = 0, retryAtMs = NULL
+        WHERE state = 'FAILED' AND batchId IN (
+            SELECT batchId FROM batches WHERE state = 'FAILED' AND (ciemniaId IS NULL OR ciemniaId = :ciemniaId))
+    """)
+    internal abstract suspend fun retryFailedTransfers(ciemniaId: String)
+    @Query("""
+        UPDATE batches SET state = 'QUEUED', finishedAtMs = NULL, errorCode = NULL, attemptCount = 0,
+            retryAtMs = NULL, sendRequested = 1
+        WHERE state = 'FAILED' AND (ciemniaId IS NULL OR ciemniaId = :ciemniaId)
+    """)
+    internal abstract suspend fun retryFailedBatches(ciemniaId: String)
+    @Query("SELECT EXISTS(SELECT 1 FROM batches WHERE state = 'FAILED' UNION ALL SELECT 1 FROM transfer_queue WHERE state = 'FAILED')")
     internal abstract fun observeFailedTransfers(): Flow<Boolean>
+    @Query("SELECT EXISTS(SELECT 1 FROM batches WHERE state = 'FAILED' AND (ciemniaId IS NULL OR ciemniaId = :ciemniaId))")
+    internal abstract fun observeRetryableBatches(ciemniaId: String): Flow<Boolean>
     @Query("""
         SELECT COUNT(*) AS total, COUNT(CASE WHEN q.state IN ('RECEIVED', 'FAILED', 'CANCELLED') THEN 1 END) AS completed
         FROM transfer_queue q JOIN batches b ON q.batchId = b.batchId WHERE b.finishedAtMs IS NULL
     """)
     internal abstract suspend fun queueProgress(): QueueProgress
     @Query("""
-        UPDATE transfer_queue SET state = 'FAILED', errorCode = :code
+        UPDATE transfer_queue SET state = 'FAILED', errorCode = :code, retryAtMs = NULL
         WHERE batchId = :batchId AND state IN ('QUEUED', 'SENDING', 'VERIFYING')
     """)
     internal abstract suspend fun failPendingTransfers(batchId: String, code: String)

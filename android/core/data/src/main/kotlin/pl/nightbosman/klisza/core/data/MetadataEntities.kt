@@ -15,6 +15,10 @@ data class BatchEntity(
     val finishedAtMs: Long? = null,
     val totalBytes: Long? = null,
     val ciemniaId: String? = null,
+    @ColumnInfo(defaultValue = "0") val sendRequested: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val attemptCount: Int = 0,
+    val errorCode: String? = null,
+    val retryAtMs: Long? = null,
 )
 
 @Entity(tableName = "transfer_queue", indices = [Index("batchId"), Index("mediaId"),
