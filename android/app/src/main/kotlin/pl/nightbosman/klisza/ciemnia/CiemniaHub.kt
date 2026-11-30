@@ -77,7 +77,8 @@ internal fun CiemniaRoute(model: CiemniaViewModel?, onBack: () -> Unit) {
             cameraProblem = null
             if (context.hasPermission(Manifest.permission.CAMERA)) scanning = true
             else cameraPermission.launch(Manifest.permission.CAMERA)
-        }.takeIf { model != null }, onPermissions = { context.openAppSettings() })
+        }.takeIf { model != null }, onPermissions = { context.openAppSettings() },
+            onSend = model?.let { it::requestTransfer })
     }
     val target = state.step as? PairingStep.Confirm
     if (target != null) {
@@ -101,7 +102,7 @@ internal fun CiemniaRoute(model: CiemniaViewModel?, onBack: () -> Unit) {
 
 @Composable
 internal fun CiemniaHub(state: CiemniaState, cameraProblem: Int?, onBack: () -> Unit,
-    onScan: (() -> Unit)?, onPermissions: () -> Unit) {
+    onScan: (() -> Unit)?, onPermissions: () -> Unit, onSend: (() -> Unit)? = null) {
     PairingPage(R.string.ciemnia_hub_title, onBack) {
         val device = state.device
         if (state.loading) KliszaLoadingIndicator(Modifier.size(32.dp))
@@ -130,6 +131,15 @@ internal fun CiemniaHub(state: CiemniaState, cameraProblem: Int?, onBack: () -> 
             else -> if (device != null && state.connectionError != null) PairingMessage(state.connectionError.pairingMessage())
         }
         if (state.storageFailed) PairingMessage(R.string.ciemnia_storage_failed)
+        state.transferError?.let { code ->
+            Text(stringResource(R.string.ciemnia_transfer_paused, code.name), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                color = MaterialTheme.colorScheme.error)
+        }
+        if (onSend != null && device != null && state.queuePending) {
+            KliszaButton(onSend, enabled = state.transferProgress == null && !state.saving) {
+                Text(stringResource(R.string.ciemnia_queue_send))
+            }
+        }
         if (cameraProblem != null) PairingMessage(cameraProblem)
         if (onScan != null && !state.loading) {
             KliszaButton(onScan, enabled = !state.saving) { Text(stringResource(R.string.ciemnia_scan)) }

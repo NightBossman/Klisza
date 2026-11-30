@@ -2024,3 +2024,18 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Wskaźnik w górnych paskach galerii i albumu odświeża stan przy otwarciu Centrum, powrocie Kliszy na pierwszy plan oraz zmianie dostępności Wi-Fi lub wykrytych adresów. Wygaśnięcie ostatniego potwierdzenia po 60 s odmierza pojedynczy zegar. Kropka „Nowe” znika po pierwszym otwarciu Centrum i Klisza zapamiętuje ten stan. W Ustawieniach adres ręczny wymaga jawnego portu i zostaje ostatnim kandydatem.
 - **Dlaczego:** Zdarzenia wystarczają do odświeżania bez cyklicznego odpytywania. Wygląd stanów wysyłki i błędu ma osobne wejścia dla kolejki z T3.
+
+### D-336 · Trwała Paczka i zgoda na Prywatne (etap T3 · część 1/3)
+
+- **Decyzja:** Room zapisuje Paczkę i wszystkie wpisy Kolejki w jednej transakcji. Zgoda na wysłanie z albumu Prywatne dotyczy potwierdzonych identyfikatorów. Wpis bez zgody otrzymuje E-F1, jeśli element został przeniesiony do Prywatnych. Kosz podaje bieżącą ścieżkę pliku oraz nazwę i album sprzed usunięcia.
+- **Dlaczego:** Potwierdzenie i ponowny odczyt po stałym identyfikatorze zapobiegają wysłaniu elementu, którego stan zmienił się w trakcie wybierania lub po dodaniu do Kolejki.
+
+### D-337 · Wznowienie zgłoszenia na tej samej Ciemni (etap T3 · część 1/3)
+
+- **Decyzja:** Klisza zachowuje treść pierwszego zgłoszenia pliku i zapamiętuje Ciemnię po otwarciu Paczki. Przy ponownej próbie liczy skrót z bieżącego położenia oryginału i przyjmuje przesunięcie z odpowiedzi Ciemni. Paczki są obsługiwane kolejno. Jednoczesne wysyłki ogranicza serwer oraz limit czterech plików po stronie telefonu, każdy z buforem do 1 MiB. Zgłoszenie i zatwierdzenie mają limit odczytu 120 s z uwagi na możliwość kopiowania lub trwałego zapisu.
+- **Dlaczego:** Ciemnia porównuje ponowione zgłoszenie z pierwotnym. Zachowanie identyfikatora i metadanych pozwala wznowić także po zmianie nazwy albo przeniesieniu oraz po utracie odpowiedzi na zatwierdzenie.
+
+### D-338 · Wysyłka podczas otwarcia Kliszy (etap T3 · część 1/3)
+
+- **Decyzja:** Przy otwartej Kliszy tryb natychmiastowy reaguje na Paczkę i dostępne Wi-Fi. Tryb ręczny czeka na „Wyślij” w Centrum Ciemni. Po E-N5 Klisza robi jedną szybką próbę i pozwala wznowić po zmianie dostępności albo na żądanie. Zewnętrzna Przeglądarka udostępnia wysyłkę elementom znalezionym w indeksie.
+- **Dlaczego:** Trwałą Kolejkę i zachowanie wznowienia można sprawdzić przed przejęciem planowania przez WorkManagera. Wpisy Kolejki zawsze mają stałe identyfikatory.

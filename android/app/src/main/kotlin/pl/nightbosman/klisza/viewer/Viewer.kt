@@ -65,9 +65,12 @@ import pl.nightbosman.klisza.albums.inPrivateAlbum
 import pl.nightbosman.klisza.core.data.IndexedViewerDetails
 import pl.nightbosman.klisza.core.data.ViewerMetadata
 import pl.nightbosman.klisza.core.designsystem.KliszaIconSizes
+import pl.nightbosman.klisza.core.designsystem.KliszaButton
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
 import pl.nightbosman.klisza.core.designsystem.KliszaSpecialColors
 import pl.nightbosman.klisza.core.designsystem.LocalKliszaAnimationsEnabled
+import pl.nightbosman.klisza.core.designsystem.kliszaColorScheme
+import pl.nightbosman.klisza.core.designsystem.icons.Ciemnia
 import pl.nightbosman.klisza.core.designsystem.icons.EyeOff
 import pl.nightbosman.klisza.core.designsystem.icons.Ellipsis
 import pl.nightbosman.klisza.core.designsystem.icons.KliszaIcons
@@ -98,7 +101,8 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
     originalUri: Pair<String, Uri>? = null, onWatermark: ((GridMediaItem, Uri) -> Unit)? = null,
     onAddToAlbum: ((GridMediaItem) -> Unit)? = null, onSetCover: ((String) -> Unit)? = null,
     onRename: ((String) -> Unit)? = null, onTrash: ((String) -> Unit)? = null,
-    localUris: Map<String, Uri> = emptyMap(), onOpen: ((String) -> Unit)? = null) {
+    localUris: Map<String, Uri> = emptyMap(), onOpen: ((String) -> Unit)? = null,
+    onSend: ((GridMediaItem) -> Unit)? = null) {
     val animations = LocalKliszaAnimationsEnabled.current
     val scheme = MaterialTheme.motionScheme
     val tileBackground = MaterialTheme.colorScheme.surfaceContainer
@@ -214,6 +218,7 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                     enabled = motion.interactive, optionsEnabled = active,
                     favoriteItem = settledItem.takeIf { onToggleFavorite != null },
                     onToggleFavorite = { onToggleFavorite?.invoke(it) },
+                    onSend = settledItem?.let { item -> onSend?.let { send -> { send(item) } } },
                     onTrash = settledItem?.let { item -> onTrash?.let { move -> { move(item.mediaId) } } }) {
                     if (playableVideo != null && videoItem != null && videoUri != null) {
                         Filmstrip(playableVideo, videoUri, videoItem)
@@ -389,36 +394,46 @@ private fun Modifier.viewerPlaybackLayer(zoom: ViewerZoom?, motion: ViewerMotion
 @Composable
 private fun ViewerBottomBar(label: String, onHide: () -> Unit, onOptions: () -> Unit, modifier: Modifier = Modifier,
     enabled: Boolean, optionsEnabled: Boolean, favoriteItem: GridMediaItem?, onToggleFavorite: (String) -> Unit,
-    onTrash: (() -> Unit)?, aboveActions: @Composable () -> Unit) {
+    onTrash: (() -> Unit)?, onSend: (() -> Unit)?, aboveActions: @Composable () -> Unit) {
     Column(modifier.fillMaxWidth()
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
         .padding(horizontal = KliszaSpacing.screen)) {
         aboveActions()
-        Row(Modifier.fillMaxWidth().testTag("viewer_bottom_bar"),
-            horizontalArrangement = Arrangement.End) {
-            IconButton(onHide, enabled = enabled, modifier = Modifier.size(KliszaSpacing.touchTarget)) {
-                Icon(KliszaIcons.EyeOff, label, Modifier.size(KliszaIconSizes.action), tint = KliszaSpecialColors.viewerContent)
-            }
-            if (favoriteItem != null) key(favoriteItem.mediaId) {
-                val favorite = favoriteItem.isFavorite
-                val state = stringResource(if (favorite) R.string.favorite_on else R.string.favorite_off)
-                IconToggleButton(checked = favorite, onCheckedChange = { onToggleFavorite(favoriteItem.mediaId) },
-                    enabled = optionsEnabled, modifier = Modifier.size(KliszaSpacing.touchTarget)
-                        .testTag("viewer_favorite").semantics { stateDescription = state }) {
-                    FavoriteIcon(favorite, stringResource(R.string.favorites), Modifier.size(KliszaIconSizes.action),
-                        KliszaSpecialColors.viewerContent)
+        FlowRow(Modifier.fillMaxWidth().testTag("viewer_bottom_bar"),
+            horizontalArrangement = if (onSend == null) Arrangement.End else Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically) {
+            if (onSend != null) MaterialTheme(colorScheme = kliszaColorScheme(darkTheme = true)) {
+                KliszaButton(onSend, Modifier.testTag("viewer_send"), enabled = optionsEnabled) {
+                    Icon(KliszaIcons.Ciemnia, null, Modifier.size(KliszaIconSizes.action))
+                    Spacer(Modifier.width(KliszaSpacing.unit))
+                    Text(stringResource(R.string.ciemnia_send_to))
                 }
             }
-            if (onTrash != null) {
-                IconButton(onTrash, enabled = optionsEnabled, modifier = Modifier.size(KliszaSpacing.touchTarget)
-                    .testTag("viewer_trash")) {
-                    Icon(KliszaIcons.Trash2, stringResource(R.string.trash_action), Modifier.size(KliszaIconSizes.action),
+            Row {
+                IconButton(onHide, enabled = enabled, modifier = Modifier.size(KliszaSpacing.touchTarget)) {
+                    Icon(KliszaIcons.EyeOff, label, Modifier.size(KliszaIconSizes.action), tint = KliszaSpecialColors.viewerContent)
+                }
+                if (favoriteItem != null) key(favoriteItem.mediaId) {
+                    val favorite = favoriteItem.isFavorite
+                    val state = stringResource(if (favorite) R.string.favorite_on else R.string.favorite_off)
+                    IconToggleButton(checked = favorite, onCheckedChange = { onToggleFavorite(favoriteItem.mediaId) },
+                        enabled = optionsEnabled, modifier = Modifier.size(KliszaSpacing.touchTarget)
+                            .testTag("viewer_favorite").semantics { stateDescription = state }) {
+                        FavoriteIcon(favorite, stringResource(R.string.favorites), Modifier.size(KliszaIconSizes.action),
+                            KliszaSpecialColors.viewerContent)
+                    }
+                }
+                if (onTrash != null) {
+                    IconButton(onTrash, enabled = optionsEnabled, modifier = Modifier.size(KliszaSpacing.touchTarget)
+                        .testTag("viewer_trash")) {
+                        Icon(KliszaIcons.Trash2, stringResource(R.string.trash_action), Modifier.size(KliszaIconSizes.action),
+                            tint = KliszaSpecialColors.viewerContent)
+                    }
+                }
+                IconButton(onOptions, enabled = optionsEnabled, modifier = Modifier.size(KliszaSpacing.touchTarget)) {
+                    Icon(KliszaIcons.Ellipsis, stringResource(R.string.viewer_options), Modifier.size(KliszaIconSizes.action),
                         tint = KliszaSpecialColors.viewerContent)
                 }
-            }
-            IconButton(onOptions, enabled = optionsEnabled, modifier = Modifier.size(KliszaSpacing.touchTarget)) {
-                Icon(KliszaIcons.Ellipsis, stringResource(R.string.viewer_options), Modifier.size(KliszaIconSizes.action),
-                    tint = KliszaSpecialColors.viewerContent)
             }
         }
     }

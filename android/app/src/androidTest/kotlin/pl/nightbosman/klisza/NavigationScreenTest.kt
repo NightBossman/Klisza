@@ -52,6 +52,7 @@ import pl.nightbosman.klisza.core.data.MediaEnrichmentStore
 import pl.nightbosman.klisza.core.data.MediaItemEntity
 import pl.nightbosman.klisza.core.data.SourceAppEntity
 import pl.nightbosman.klisza.core.data.TrashEntity
+import pl.nightbosman.klisza.core.data.TransferQueue
 import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.files.AlbumTransfers
 import pl.nightbosman.klisza.core.model.*
@@ -86,7 +87,7 @@ class NavigationScreenTest {
 
     private fun renderApp(items: List<MediaItemEntity> = emptyList(), animations: Boolean = true,
         onHaptic: ((HapticFeedbackType) -> Unit)? = null, albums: List<AlbumEntity> = emptyList(), enableTrash: Boolean = false,
-        ciemnia: CiemniaViewModel? = null, onSystemBack: () -> Unit = {}) {
+        ciemnia: CiemniaViewModel? = null, enableQueue: Boolean = false, onSystemBack: () -> Unit = {}) {
         val preferences = File(compose.activity.cacheDir, "navigation-${UUID.randomUUID()}.preferences_pb")
         file = preferences
         val repository = SettingsRepository(PreferenceDataStoreFactory.create(scope = CoroutineScope(job + Dispatchers.IO)) { preferences })
@@ -118,6 +119,11 @@ class NavigationScreenTest {
                 AlbumsViewModel(it.media(), AlbumRepository(it), repository).also { model -> models.put("albums", model) }
             }
             val transfers = mediaIndex?.takeIf { enableTrash }?.let { AlbumTransfers(compose.activity, it, Mutex()) }
+            val ciemniaModel = if (enableQueue) {
+                val context = compose.activity.applicationContext
+                CiemniaViewModel(context, PairingStore(context), TransferQueue(requireNotNull(mediaIndex)))
+                    .also { models.put("ciemnia", it) }
+            } else ciemnia
             compose.activity.setContent {
                 val feedback = if (onHaptic == null) LocalHapticFeedback.current else remember {
                     object : HapticFeedback {
@@ -130,7 +136,7 @@ class NavigationScreenTest {
                         KliszaApp(onboarding, {}, navigation = navigation, photosViewModel = photos,
                             albumsViewModel = albumsModel, albumTransfers = transfers,
                             stats = remember { mediaIndex?.let { StatsRepository(it, transfers?.hiding) } },
-                            ciemnia = ciemnia)
+                            ciemnia = ciemniaModel)
                     }
                 }
             }
@@ -781,6 +787,31 @@ class NavigationScreenTest {
             if (opened == null) editor.remove("opened") else editor.putBoolean("opened", opened)
             editor.commit()
         }
+    }
+
+    @Test fun viewerAndSelectionCreateSeparateBatchesAndTheNoticeOpensCiemnia() {
+        val items = listOf("one", "two").mapIndexed { index, id ->
+            MediaItemEntity(id, "external_primary", index.toLong() + 1, "Pictures/Demo/$id.png", "$id.png",
+                MediaType.IMAGE, "image/png", null, 512, modifiedAtMs = 1_700_000_000_000)
+        }
+        renderApp(items, animations = false, enableQueue = true)
+        val queue = TransferQueue(requireNotNull(mediaIndex))
+        compose.onNodeWithTag("tile_one").performClick()
+        compose.onNodeWithTag("viewer_send").assertIsDisplayed().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(text(R.string.ciemnia_open_hub)).fetchSemanticsNodes().size == 1 }
+        val first = runBlocking { requireNotNull(queue.nextBatch()) }
+        assertEquals(listOf("one"), runBlocking { queue.transfers(first.batchId).map { it.mediaId } })
+        compose.onNodeWithText(text(R.string.ciemnia_open_hub)).performClick()
+        compose.onNodeWithText(text(R.string.ciemnia_hub_title)).assertIsDisplayed()
+        back()
+        runBlocking { queue.putBatch(first.copy(finishedAtMs = 1)) }
+        compose.onNodeWithTag("tile_one").performTouchInput { longClick() }
+        compose.onNodeWithTag("tile_two").performClick()
+        compose.onNodeWithTag("selection_send").assertIsDisplayed().performClick()
+        compose.waitUntil(5_000) { runBlocking { queue.nextBatch() != null } }
+        val second = runBlocking { requireNotNull(queue.nextBatch()) }
+        assertNotEquals(first.batchId, second.batchId)
+        assertEquals(listOf("one", "two"), runBlocking { queue.transfers(second.batchId).map { it.mediaId } })
     }
 
     @Test fun verticalScrollMovesTheBarDirectlyAndTheOppositeDirectionRevealsIt() {

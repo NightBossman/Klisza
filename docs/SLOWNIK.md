@@ -178,6 +178,8 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Wskaźnik Ciemni | `CiemniaStatusIcon` | Ikona w górnym pasku: `CONNECTED`, `TRANSFERRING`, `UNREACHABLE`, `ERROR`. |
 | Paczka | `Batch` | Grupa elementów wysłana jedną akcją „Wyślij do Ciemni”. |
 | Kolejka | `TransferQueue` | Trwała lista paczek czekających na wysyłkę. |
+| Zgłoszenie pliku | `FileDeclaration` | Dane wysłane przed wysyłką kawałków, zachowywane do wznowienia tego samego identyfikatora. (T3) |
+| Dane źródła wysyłki | `TransferSource` | Bieżący rekord elementu, wpis Kosza i album używany przy zgłoszeniu. (T3) |
 | Tryb kolejki | `QueueMode` (`IMMEDIATE`, `MANUAL`) | „Wysyłaj od razu” / „Zbieraj i wyślij ręcznie”. |
 | Stan transferu | `TransferState` | `QUEUED` W kolejce, `SENDING` Wysyłanie, `VERIFYING` Weryfikacja, `RECEIVED` Odebrano, `FAILED` Błąd, `CANCELLED` Anulowano. |
 | Potwierdzenie odbioru | `Receipt` | Komunikat Ciemni: plik jest pod ostateczną nazwą i ma zgodny skrót. |

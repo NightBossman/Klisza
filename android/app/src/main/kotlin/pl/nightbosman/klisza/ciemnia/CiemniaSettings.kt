@@ -1,29 +1,54 @@
 package pl.nightbosman.klisza.ciemnia
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDirection
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.designsystem.KliszaShapes
+import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
 import pl.nightbosman.klisza.core.designsystem.KliszaTextButton
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.transfer.CiemniaAddress
+import pl.nightbosman.klisza.core.model.QueueMode
 
 @Composable
 internal fun CiemniaSettings(state: CiemniaState, model: CiemniaViewModel) {
     var confirming by rememberSaveable { mutableStateOf(false) }
     var editingAddress by rememberSaveable { mutableStateOf(false) }
+    var editingQueue by rememberSaveable { mutableStateOf(false) }
     val device = state.device
-    if (device == null && !state.storageFailed) return
+    if (device == null && !state.storageFailed && !model.canEnqueue) return
     Text(stringResource(R.string.ciemnia_settings), style = MaterialTheme.typography.titleSmall)
+    if (model.canEnqueue) {
+        KliszaTextButton({ editingQueue = true }) {
+            Column(Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.ciemnia_queue_mode))
+                Text(stringResource(state.queueMode.label()), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (editingQueue) QueueModeDialog(state.queueMode, onDismiss = { editingQueue = false }) {
+            editingQueue = false
+            model.setQueueMode(it)
+        }
+        if (state.queueSettingsFailed) PairingMessage(R.string.ciemnia_queue_settings_failed)
+    }
     if (device != null) {
         val address = device.addresses.manual
         KliszaTextButton({ editingAddress = true }, enabled = !state.saving) {
@@ -38,8 +63,10 @@ internal fun CiemniaSettings(state: CiemniaState, model: CiemniaViewModel) {
             model.setManualAddress(it)
         }
     }
-    KliszaTextButton({ confirming = true }, enabled = !state.saving) {
-        Text(stringResource(R.string.ciemnia_forget))
+    if (device != null || state.storageFailed) {
+        KliszaTextButton({ confirming = true }, enabled = !state.saving) {
+            Text(stringResource(R.string.ciemnia_forget))
+        }
     }
     if (confirming) {
         AlertDialog(onDismissRequest = { confirming = false }, shape = KliszaShapes.dialog,
@@ -51,6 +78,31 @@ internal fun CiemniaSettings(state: CiemniaState, model: CiemniaViewModel) {
             dismissButton = { KliszaTextButton({ confirming = false }) { Text(stringResource(R.string.add_album_cancel)) } })
     }
     if (state.storageFailed) PairingMessage(R.string.ciemnia_storage_failed)
+}
+
+@Composable
+private fun QueueModeDialog(selected: QueueMode, onDismiss: () -> Unit, onSelect: (QueueMode) -> Unit) {
+    AlertDialog(onDismissRequest = onDismiss, shape = KliszaShapes.dialog,
+        title = { Text(stringResource(R.string.ciemnia_queue_mode)) },
+        text = {
+            Column(Modifier.selectableGroup()) {
+                for (mode in QueueMode.entries) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = KliszaSpacing.touchTarget)
+                        .selectable(mode == selected, role = Role.RadioButton, onClick = { onSelect(mode) }),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.unit * 2)) {
+                        RadioButton(mode == selected, onClick = null)
+                        Text(stringResource(mode.label()))
+                    }
+                }
+            }
+        },
+        confirmButton = { KliszaTextButton(onDismiss) { Text(stringResource(R.string.add_album_cancel)) } })
+}
+
+private fun QueueMode.label() = when (this) {
+    QueueMode.IMMEDIATE -> R.string.ciemnia_queue_immediate
+    QueueMode.MANUAL -> R.string.ciemnia_queue_manual
 }
 
 @Composable

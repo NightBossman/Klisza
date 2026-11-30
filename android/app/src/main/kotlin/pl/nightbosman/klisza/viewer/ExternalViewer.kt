@@ -22,6 +22,8 @@ import pl.nightbosman.klisza.albums.AlbumsViewModel
 import pl.nightbosman.klisza.albums.rememberAddToAlbum
 import pl.nightbosman.klisza.albums.rememberAlbumRename
 import pl.nightbosman.klisza.albums.rememberSetAlbumCover
+import pl.nightbosman.klisza.ciemnia.CiemniaViewModel
+import pl.nightbosman.klisza.ciemnia.rememberCiemniaSend
 import pl.nightbosman.klisza.core.files.AlbumTransfers
 import pl.nightbosman.klisza.core.data.MediaDao
 import pl.nightbosman.klisza.core.designsystem.KliszaLoadingIndicator
@@ -48,6 +50,7 @@ private data class ExternalViewerContent(val media: ExternalMedia?, val album: L
 internal fun ExternalViewer(uri: Uri?, mime: String?, state: OnboardingUiState, dao: MediaDao,
     photos: PhotosViewModel, albums: AlbumsViewModel, thumbnails: ThumbnailLoader, transfers: AlbumTransfers,
     setVideoMuted: (Boolean) -> Unit, onClose: () -> Unit, onOpenAlbum: (String) -> Unit,
+    ciemnia: CiemniaViewModel? = null, onOpenHub: () -> Unit = {},
     systemBars: @Composable (ViewerChrome?) -> Unit) {
     val context = LocalContext.current
     val unnamed = stringResource(R.string.viewer_external_element)
@@ -92,6 +95,7 @@ internal fun ExternalViewer(uri: Uri?, mime: String?, state: OnboardingUiState, 
                 }
             }
         } else key(pages.startId) {
+            val send = rememberCiemniaSend(ciemnia.takeIf { pages.indexed }, notice, onOpenHub, thumbnails::load)
             val openWatermark = rememberWatermarkFlow(notice)
             val favorite = rememberToggleFavorites(photos.takeIf { pages.indexed }, notice)
             val setCover = rememberSetAlbumCover(albums.takeIf { pages.indexed }, notice)
@@ -110,6 +114,7 @@ internal fun ExternalViewer(uri: Uri?, mime: String?, state: OnboardingUiState, 
                 onAddToAlbum = addToAlbum?.takeIf { pages.indexed }?.let { open -> { open(listOf(it), null) } },
                 onSetCover = setCover?.let { save -> { save(it, null) } },
                 onRename = rename?.file,
+                onSend = send?.let { add -> { add(listOf(it)) } },
                 originalUri = pages.startId to requireNotNull(content?.media).uri,
                 onWatermark = { item, uri -> openWatermark(WatermarkRequest(listOf(WatermarkSource(uri, item.takenAt)))) })
         }

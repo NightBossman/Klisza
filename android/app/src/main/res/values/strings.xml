@@ -283,6 +283,32 @@
     <string name="ciemnia_verifying">Weryfikacja certyfikatu…</string>
     <string name="ciemnia_paired">Sparowano z %1$s</string>
     <string name="ciemnia_invalid_code">Ten kod nie zawiera poprawnych danych parowania. Zeskanuj kod z okna parowania Ciemni.</string>
+    <string name="ciemnia_send_to">Wyślij do Ciemni</string>
+    <string name="ciemnia_open_hub">Otwórz centrum</string>
+    <string name="ciemnia_omit_private">Pomiń prywatne</string>
+    <string name="ciemnia_include_private">Wyślij mimo to</string>
+    <string name="ciemnia_private_more">+%1$s</string>
+    <string name="ciemnia_queue_empty_selection">Elementy są niedostępne. Zaznacz je ponownie.</string>
+    <string name="ciemnia_queue_write_failed">Nie udało się zapisać Paczki. Spróbuj ponownie.</string>
+    <string name="ciemnia_queue_send">Wyślij</string>
+    <string name="ciemnia_queue_mode">Tryb kolejki</string>
+    <string name="ciemnia_queue_immediate">Wysyłaj od razu</string>
+    <string name="ciemnia_queue_manual">Zbieraj i wyślij ręcznie</string>
+    <string name="ciemnia_queue_settings_failed">Nie udało się zapisać trybu Kolejki. Wybierz go ponownie.</string>
+    <string name="ciemnia_transfer_paused">Wysyłka wstrzymana (%1$s). Sprawdź połączenie i wybierz „Wyślij”.</string>
+    <string name="ciemnia_root_album">Folder główny</string>
+    <plurals name="ciemnia_private_count">
+        <item quantity="one">%1$s element pochodzi z albumu Prywatne. Na komputerze nie będzie chroniony.</item>
+        <item quantity="few">%1$s elementy pochodzą z albumu Prywatne. Na komputerze nie będą chronione.</item>
+        <item quantity="many">%1$s elementów pochodzi z albumu Prywatne. Na komputerze nie będą chronione.</item>
+        <item quantity="other">%1$s elementu pochodzi z albumu Prywatne. Na komputerze nie będzie chroniony.</item>
+    </plurals>
+    <plurals name="ciemnia_queue_added">
+        <item quantity="one">Dodano %1$s element do kolejki</item>
+        <item quantity="few">Dodano %1$s elementy do kolejki</item>
+        <item quantity="many">Dodano %1$s elementów do kolejki</item>
+        <item quantity="other">Dodano %1$s elementu do kolejki</item>
+    </plurals>
     <string name="ciemnia_camera_denied">Aparat jest potrzebny do skanowania. Zezwól Kliszy na dostęp do aparatu lub otwórz kod w aparacie systemowym.</string>
     <string name="ciemnia_camera_unavailable">Aparat jest niedostępny. Zamknij inne aplikacje korzystające z aparatu lub otwórz kod w aparacie systemowym.</string>
     <string name="ciemnia_permissions">Otwórz ustawienia Kliszy</string>

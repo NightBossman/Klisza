@@ -5,6 +5,7 @@ import androidx.work.Configuration
 import kotlinx.coroutines.sync.Mutex
 import pl.nightbosman.klisza.core.data.MediaIndex
 import pl.nightbosman.klisza.core.data.SettingsRepository
+import pl.nightbosman.klisza.core.data.TransferQueue
 import pl.nightbosman.klisza.core.data.AlbumRepository
 import pl.nightbosman.klisza.core.media.AndroidFolderPresence
 import pl.nightbosman.klisza.core.media.AndroidSourceApps
@@ -13,9 +14,11 @@ import pl.nightbosman.klisza.core.transfer.PairingStore
 import pl.nightbosman.klisza.core.data.SourceAppRepository
 import pl.nightbosman.klisza.core.files.AlbumTransfers
 import pl.nightbosman.klisza.core.files.MediaContentHashReader
+import pl.nightbosman.klisza.core.files.TransferMediaReader
 import pl.nightbosman.klisza.albums.CacheFolderSuggestions
 import pl.nightbosman.klisza.cleaner.DuplicateAnalysis
 import pl.nightbosman.klisza.cleaner.Cleaner
+import pl.nightbosman.klisza.ciemnia.CiemniaQueueSender
 
 class KliszaApplication : Application(), Configuration.Provider {
     private val thumbnailLoader = lazy { pl.nightbosman.klisza.core.media.ThumbnailLoader(this) }
@@ -25,6 +28,11 @@ class KliszaApplication : Application(), Configuration.Provider {
     val mediaIndex: MediaIndex by lazy { MediaIndex.open(this) }
     val settings: SettingsRepository by lazy { SettingsRepository.open(this) }
     val pairingStore by lazy { PairingStore(this) }
+    internal val transferQueue by lazy { TransferQueue(mediaIndex) }
+    internal val queueSender by lazy {
+        CiemniaQueueSender(transferQueue, TransferMediaReader(this), getString(R.string.albums_private),
+            getString(R.string.ciemnia_root_album))
+    }
     val albums: AlbumRepository by lazy { AlbumRepository(mediaIndex) }
     private val androidSourceApps by lazy { AndroidSourceApps(this) }
     val sourceApps by lazy { SourceAppRepository(mediaIndex, androidSourceApps::lookup, androidSourceApps::fallbackLabel) }

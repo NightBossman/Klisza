@@ -556,6 +556,8 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 - [ ] Kod wygasły i certyfikat z niezgodnym odciskiem pokazują właściwy błąd. Anulowanie zastąpienia pozostawia dotychczasową Ciemnię. Po zakończeniu procesu aplikacji sparowanie nadal działa (KL-PAROWANIE-2/3).
 - [ ] Wskaźnik pokazuje „Nowe” do pierwszego otwarcia Centrum, łączy się ze sparowaną Ciemnią i staje się szary po jej zniknięciu z sieci lub po wygaśnięciu ostatniego połączenia. Sprawdź oba motywy, czytnik ekranu, tekst 200% i skalę animacji 0 (KL-POLACZENIE-2, DS-DOSTEP, DS-RUCH).
 - [ ] Zapisz i wyczyść adres ręczny. Użyj „Zapomnij Ciemnię” online i przy niedostępnym komputerze. Po potwierdzeniu znika lokalne sparowanie, a po udanym żądaniu Ciemnia zapomina telefon (KL-PAROWANIE-4, KL-USTAWIENIA-1).
+- [ ] Dodaj jeden element z Przeglądarki i kilka z paska zaznaczenia. Użyj „Otwórz centrum” z paska potwierdzenia. W trybie ręcznym sprawdź, czy Paczka czeka na „Wyślij” (KL-KOLEJKA-1, D-088).
+- [ ] Na danych demonstracyjnych z albumu Prywatne sprawdź ostrzeżenie i trzy wybory. Sprawdź, że „Pomiń prywatne” jest wyróżnione, a „Anuluj” pozostawia Kolejkę bez zmian. Odbierz okienko w obu motywach, z tekstem 200%, czytnikiem ekranu i skalą animacji 0 (KL-PRYWATNE-7, DS-EKRANY-7, DS-DOSTEP, DS-RUCH).
 - [ ] Wysyłka jednego zdjęcia i całego albumu: powiadomienia po obu stronach, pliki w folderze albumu na PC z poprawnymi datami.
 - [ ] Wyłączenie Wi-Fi w trakcie wysyłki, a potem włączenie: wysyłka wznawia się sama.
 - [ ] Wyłączenie odbierania w Ciemni: Centrum pokazuje błąd z czytelną radą.

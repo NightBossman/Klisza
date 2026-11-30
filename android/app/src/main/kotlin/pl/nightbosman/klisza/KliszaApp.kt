@@ -270,6 +270,8 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                             .contains("/$PRIVATE_ALBUM_PATH")) privateThumbnails
                         else thumbnails)?.load(request)
                 }
+                val send = rememberCiemniaSend(ciemnia.takeUnless { privateLocked || readOnlyAlbum }, notice,
+                    openCiemnia, loadThumbnail) { inPrivate && privateAccess?.unlocked == true }
                 val addToAlbum = rememberAddToAlbum(photosViewModel.takeIf { state.access.canReadMedia && !privateLocked && !readOnlyAlbum },
                     albumsViewModel, albumTransfers, notice, settings, navigation::openAlbum, loadThumbnail,
                     fromPrivate = inPrivate, privateAccess = privateAccess, allFiles = state.access.allFiles,
@@ -295,6 +297,7 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                                 openAddToAlbum?.let { open ->
                                     { open(currentGrid.items.filter { it.mediaId in destination.selected }, destination.albumId) }
                                 }, fromPrivate = inPrivate, onTrash = moveToTrash?.let { move -> { move(destination.selected) } },
+                                onSend = send?.let { add -> { add(currentGrid.items.filter { it.mediaId in destination.selected }) } },
                                 onWatermark = if (inPrivate) null else ({
                                 val selected = currentGrid.items.filter { it.mediaId in destination.selected }
                                 val images = selected.filter { it.mediaType == MediaType.IMAGE && it.mediaStoreId != null }
@@ -474,6 +477,7 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                     onSetCover = setCover?.let { save -> { save(it, null) } },
                     onRename = rename?.file,
                     onTrash = moveToTrash?.let { move -> { move(setOf(it)) } },
+                    onSend = send?.let { add -> { add(listOf(it)) } },
                     localUris = albumContent.localUris,
                     onWatermark = if (inPrivate || readOnlyAlbum) null else { item, uri ->
                         openWatermark(WatermarkRequest(listOf(WatermarkSource(uri, item.takenAt))))

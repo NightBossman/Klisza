@@ -64,7 +64,8 @@ class MainActivity : ComponentActivity() {
         ViewModelProvider(this, object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 @Suppress("UNCHECKED_CAST")
-                return CiemniaViewModel(applicationContext, dependencies.pairingStore) as T
+                return CiemniaViewModel(applicationContext, dependencies.pairingStore, dependencies.transferQueue,
+                    dependencies.queueSender, dependencies.settings) as T
             }
         })[CiemniaViewModel::class.java]
     }
@@ -195,6 +196,10 @@ class MainActivity : ComponentActivity() {
                         setVideoMuted = onboarding::setVideoMuted, onClose = ::closeExternalView, onOpenAlbum = { id ->
                             navigation.openAlbum(id)
                             externalView = null
+                        }, ciemnia = ciemnia, onOpenHub = {
+                            startedForView = false
+                            externalView = null
+                            navigation.open(GalleryScreen.CIEMNIA)
                         }) { chrome ->
                         LaunchedEffect(chrome) { applyViewerSystemBars(darkTheme = true, chrome = chrome) }
                     }

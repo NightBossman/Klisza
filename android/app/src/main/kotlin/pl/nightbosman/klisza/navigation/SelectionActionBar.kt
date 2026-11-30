@@ -22,6 +22,7 @@ import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.designsystem.KliszaIconSizes
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
 import pl.nightbosman.klisza.core.designsystem.icons.FolderPlus
+import pl.nightbosman.klisza.core.designsystem.icons.Ciemnia
 import pl.nightbosman.klisza.core.designsystem.icons.FolderInput
 import pl.nightbosman.klisza.core.designsystem.icons.KliszaIcons
 import pl.nightbosman.klisza.core.designsystem.icons.Stamp
@@ -33,7 +34,7 @@ import pl.nightbosman.klisza.photos.FavoriteIcon
 @Composable
 internal fun SelectionActionBar(selection: SelectionSummary, onToggle: () -> Unit,
     onAddToAlbum: (() -> Unit)? = null, fromPrivate: Boolean = false, onWatermark: (() -> Unit)?,
-    onTrash: (() -> Unit)? = null) {
+    onTrash: (() -> Unit)? = null, onSend: (() -> Unit)? = null) {
     val state = when (selection.favoriteCount) {
         0 -> ToggleableState.Off
         selection.count -> ToggleableState.On
@@ -49,6 +50,7 @@ internal fun SelectionActionBar(selection: SelectionSummary, onToggle: () -> Uni
         contentAlignment = Alignment.Center) {
         Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
             FlowRow(horizontalArrangement = Arrangement.Center) {
+                if (onSend != null) SelectionAction(R.string.ciemnia_send_to, KliszaIcons.Ciemnia, "selection_send", onSend)
                 if (onAddToAlbum != null) SelectionAction(if (fromPrivate) R.string.private_take_out else R.string.add_to_album,
                     if (fromPrivate) KliszaIcons.FolderInput else KliszaIcons.FolderPlus,
                     "selection_add_album", onAddToAlbum)
