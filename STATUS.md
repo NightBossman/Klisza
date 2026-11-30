@@ -1,13 +1,14 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.10.0 · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: T3 · część 1/3 — Kolejka i wysyłka
+Bieżący etap: T3 · część 2/3 — Kolejka i wysyłka
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ · H ✅ · T ⏳ · W ⏳
 
 ## Ostatnie etapy (najwyżej 8, najnowsze na górze)
 
+- T3 · część 1/3 (2026-11-30): „Wyślij do Ciemni” tworzy Paczki z Przeglądarki i z zaznaczenia. Kolejka zachowuje stałe ID, prosi o zgodę na Prywatne i wznawia transfer od przesunięcia Ciemni (D-336–338). Zaliczone buildy, podpis, lint, granice modułów, zasoby, repo-guard, 150 testów JVM, 37 prób zakresu i 256 prób regresji na POCO po powtórce Sortowania. Próbę SD pominięto.
 - T2 (2026-11-29): Klisza paruje się ze skanera i z adresu aparatu systemowego, zapisuje dane i ostatni adres z ochroną Android Keystore oraz pokazuje wskaźnik dostępności. Ustawienia pozwalają podać adres ręczny i zapomnieć Ciemnię (D-333–335). Przeszły buildy, podpis, lint, granice modułów, zasoby, repo-guard, 148 testów JVM, 22 próby nawigacji, 2 próby adresu i 254 próby regresji na POCO. Próbę karty SD pominięto.
 - T1 (2026-11-29): klient sprawdza TLS 1.3, odcisk certyfikatu i wersję protokołu. Wykrywa Ciemnię w mDNS, próbuje adresów zapasowych i mapuje błędy Wi-Fi, VPN, uprawnień oraz HTTP (D-331–332). Przeszły buildy, podpis, lint, granice modułów, zasoby, repo-guard, 142 testy JVM, 3 próby zakresu i 254 regresji na POCO. Pominięto próbę karty SD.
 - H2 (2026-11-29): Sprzątacz pokazuje osiem kategorii w galerii lub albumie, grupy z „Zostaw”, „Ignoruj”, progi w Ustawieniach i potwierdzenie przeniesienia do Kosza (D-328–329). Zaliczone buildy, podpis, lint, granice modułów, zasoby, repo-guard, 131 testów JVM, 374 Rust, 64 próby zakresu i 254 regresji na POCO. Próbę SD pominięto w obu seriach. Wydanie wstępne v0.10.0 opublikowane, oba pliki pobrane i zweryfikowane.
@@ -15,19 +16,16 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ ·
 - H1 · część 2/3 (2026-11-28): Klisza zapisuje hash percepcyjny, grupuje Podobne i wybiera egzemplarz do zachowania według D-068 (D-322–323). Przeszło 127 testów JVM, 65 prób zakresu i 250 prób regresji na POCO. Próbę karty SD pominięto w obu seriach. Zaliczone buildy, podpis, migracja indeksu, lint, granice modułów, zasoby i repo-guard.
 - H1 · część 1/3 (2026-11-28): Klisza grupuje Duplikaty według rozmiaru i SHA-256 oryginału. Zapisuje otwarcie po sekundzie widoczności w Przeglądarce (D-320–321). Zaliczone 125 testów JVM, 69 prób zakresu i 247 różnych prób regresji na POCO po powtórzeniu zakresu z dostępem do plików. Pominięto próbę karty SD. Przeszły buildy, podpis, lint, granice modułów, zasoby i repo-guard.
 - G2 (2026-11-28): Statystyki pokazują rzeczywiste formaty, rozdzielczości i klatkaż filmów, aparaty, rankingi folderów i źródła zrzutów. Wykresy czasu otwierają Wstęgę po wybraniu miesiąca (D-317–319). Zaliczone 125 testów JVM, 374 Rust, 55 prób zakresu i 242 próby regresji na POCO oraz jedna po powtórce. Próbę SD pominięto. Buildy, podpis, lint, granice modułów, zasoby i repo-guard zaliczone. CI 6/6 i Release 8/8. Oba pliki wydania wstępnego v0.9.0 pobrane i zweryfikowane.
-- G1 (2026-11-27): Statystyki pokazują liczby, rekordy zdjęć i filmów, Kosz i podejrzane daty. „Otwórz” pokazuje rekord w Przeglądarce, a „Pokaż w siatce” wskazuje kafelek w albumie. Wspólny przełącznik obejmuje ukrycia, z wykluczeniem Prywatnych (D-315–316). Zaliczone 122 testy JVM, 7 sprawdzeń SQL i 242 próby regresji na POCO, lint, granice modułów, zasoby, podpis i repo-guard. Próbę karty SD pominięto.
 
 ## Następne
-- T3 · część 1/3: model Kolejki i Paczek, „Wyślij do Ciemni” z ostrzeżeniem o Prywatnych, wysyłka z przerwaniem i wznowieniem.
+- T3 · część 2/3: WorkManager z usługą pierwszoplanową, warunki sieci, ponawianie według klas błędów, zapisy odbiorów i znacznik „Na PC”.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- T3 · część 1/3: Kolejka zapisuje Paczki po stałych ID, zgodę na Prywatne i pola wznowienia w Room 10. Próba migracji i kolejności jest w MediaIndexTest.
-- Klient i wykonawca wysyłki zachowują zgłoszenie przed pierwszą próbą, sprawdzają plik przed zgłoszeniem i zatwierdzeniem oraz wznawiają od przesunięcia Ciemni.
-- Przeglądarka i pasek zaznaczenia dodają Paczki, z decyzją przy Prywatnych. Centrum uruchamia ręczne wysłanie. Zmiana Ciemni oznacza przerwaną Paczkę jako nieudaną.
-- Zaliczone oba APK debug, lint, granice modułów, zasoby, 150 testów JVM i 37 prób zakresu na POCO. W regresji 255 prób przeszło, Sortowanie przeszło w powtórce, a jedną próbę SD pominięto. Dalej: podpisany release, wynik i push.
+- T3 · część 1/3 zakończona. Kolejka w Room 10 zachowuje zgłoszenia plików i zgodę na Prywatne. CiemniaQueueSender obsługuje Paczki przy otwartej Kliszy i sprawdza potwierdzenie protokołu.
+- Część 2/3 przejmuje planowanie wysyłki przez WorkManagera. Zapis odbioru w indeksie, „Na PC” i zdjęcie wstrzymania w Koszu dołącz w jednej ścieżce potwierdzenia.
 
 ## Zadania właściciela (najwyżej 5)
-- Lista T2: sprawdź skan fizycznego kodu QR skanerem w Kliszy i aparatem systemowym, sparowanie po ponownym uruchomieniu Kliszy, wskaźnik, adres ręczny i „Zapomnij Ciemnię” według listy T w docs/plans/LOOP-1.md. Lista H (0.10.0): sprawdź karty, sumę i odliczanie „Duże i nieotwierane”, egzemplarz „Zostaw” i Przeglądarkę grupy. Sprawdź „Pokaż w siatce”, „Uprzątnij album”, ignorowanie, cztery progi i przeniesienie do Kosza. Odbierz oba motywy, tekst 200%, czytnik ekranu i skalę animacji 0. Pełna lista w docs/plans/LOOP-1.md.
+- Lista T3 · część 1/3: odbierz tryb ręczny i ostrzeżenie z albumu Prywatne na danych demonstracyjnych. Sprawdź trzy wybory, oba motywy, tekst 200%, czytnik i skalę animacji 0. Lista T2: sprawdź skan fizycznego kodu QR w Kliszy i aparacie systemowym, zachowanie parowania po ponownym uruchomieniu, wskaźnik, adres ręczny i „Zapomnij Ciemnię”. Lista H (0.10.0): sprawdź karty, sumę i odliczanie „Duże i nieotwierane”, egzemplarz „Zostaw” i Przeglądarkę grupy. Sprawdź „Pokaż w siatce”, „Uprzątnij album”, ignorowanie, cztery progi i przeniesienie do Kosza. Odbierz oba motywy, tekst 200%, czytnik ekranu i skalę animacji 0. Pełne listy w docs/plans/LOOP-1.md.
 - Lista G (0.9.0): sprawdź rekordy, przejścia „Otwórz” i „Pokaż w siatce”, wspólny przełącznik ukryć oraz izolację Prywatnych. Sprawdź podziały, aktualizację postępu i skok z miesiąca do Wstęgi. Wykresy i akcje odbierz w obu motywach, z tekstem 200%, czytnikiem ekranu i skalą animacji 0. Lista F (0.8.0): przywróć element na jego miejsce i sprawdź datę, skrócenie retencji i ostrzeżenia w debug, działanie albumów systemowych i klasy Aplikacji, przerwanie, opróżnianie Kosza i blokadę Prywatnych. Szczegóły w docs/plans/LOOP-1.md. Próba karty SD nadal do wykonania.
 - Lista E (0.7.0): sprawdź sekcje Albumów z Galerii MIUI, przenoszenie, kopiowanie, Cofnij i ostatnie cele w Dodaj do albumu, Nowy album, zmianę nazwy i okładkę oraz sugestię ukrycia grafik gry. Odbierz Prywatne odciskiem palca i PIN-em, blokadę po powrocie oraz izolację. Szczegóły w docs/TESTY-ZAKLADKI-ALBUMY.md i docs/TESTY-PRYWATNYCH.md, w tym próba SD, oba motywy, tekst 200%, czytnik i skala animacji 0.
 - Lista D (0.6.0): sprawdź na podpisanym APK kolejność i powrót do kafelka, tryb immersyjny, czarne tło, skalę animacji 0, zdjęcie ≥50 MP, GIF/WebP i zdjęcie ruchome. Sprawdź Pasek klatek z pamięcią i haptyką, dźwięk, prędkość, pętlę i pozycję filmu, nagłówek zrzutu, Opcje i Szczegóły, Ulubione, Znak wodny oraz otwieranie z menedżera plików. Powtórz wskazane próby w obu motywach, z czytnikiem i tekstem 200%. Pełna lista D w docs/plans/LOOP-1.md. Na POCO zainstalowano podpisaną Kliszę 0.5.0 z Przeglądarką D1–D6.
@@ -35,12 +33,12 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ ·
 
 ## Pomiary (najwyżej 6 linii)
 
+- T3 · część 1/3 (2026-11-30): podpisany APK 6 947 514 B zawiera profil startowy i 0 zasobów demonstracyjnych. Z POCO usunięto dwa pakiety, Kosz debug, 23 katalogi i 22 wpisy MediaStore. Ustawienie ekranu przywrócono. Pozostało 0 nowych katalogów testowych. target/ 25 888 177 B.
 - T2 (2026-11-29): podpisany APK 6 879 890 B ma profil startowy i 0 zasobów demonstracyjnych. Z POCO usunięto dwa pakiety, Kosz debug, 23 katalogi i 22 wpisy MediaStore. Przywrócono ustawienie ekranu. Pozostało 0 nowych katalogów testowych. target/ 25 888 177 B.
 - T1 (2026-11-29): podpisany APK 5 495 188 B zawiera profil startowy i 0 zasobów demonstracyjnych. Z POCO usunięto dwa pakiety, Kosz debug, 23 katalogi i 22 wpisy MediaStore. Przywrócono ustawienie ekranu. Pozostało 0 nowych katalogów testowych. target/ 25 888 177 B.
 - H2 (2026-11-29): Opublikowany APK 5 495 108 B ma zgodny podpis, profil startowy i 0 zasobów demonstracyjnych. EXE ma 2 805 760 B. Z POCO usunięto dwa pakiety, Kosz debug, 53 katalogi i 52 wpisy MediaStore. Pozostało 0 nowych katalogów testowych. Przywrócono ustawienie ekranu i dostęp do plików. target/ zmalał z 7 056 173 746 B do 25 886 814 B po `cargo clean` i odtworzeniu strażnika. CI 46203043385 zaliczyło 7/7, Release 46203043407 zaliczyło 9/9. Najdłuższe zadania trwały 6:35 i 6:27.
 - H1 · część 3/3 (2026-11-28): Podpisany APK 5 409 984 B ma profil startowy i 0 zasobów demonstracyjnych. Z POCO usunięto 2 pakiety, Kosz debug, 43 katalogi i 41 wpisów MediaStore. Pozostało 0 nowych katalogów testowych. Przywrócono ustawienie ekranu i dostęp do plików. target/ 4 515 254 505 B. CI 46178641332 zaliczyło 7/7 zadań. Przygotowanie wydania trwało 5:10, podpis 5:14, a najdłuższe zadanie (lint) 6:16 (D-327).
 - H1 · część 2/3 (2026-11-28): Podpisany APK 5 409 984 B ma profil startowy i 0 zasobów demonstracyjnych. Z POCO usunięto 2 pakiety, Kosz debug, 43 katalogi i 41 wpisów MediaStore. Pozostało 0 nowych katalogów testowych. Przywrócono ustawienie ekranu i stan dostępu do plików. target/ 4 296 457 743 B.
-- H1 · część 1/3 (2026-11-28): Podpisany APK 5 393 600 B ma profil startowy i 0 zasobów demonstracyjnych. Z POCO usunięto 2 pakiety, Kosz debug, 29 katalogów i 27 wpisów MediaStore. Pozostało 0 nowych katalogów testowych. Przywrócono ustawienie ekranu i stan dostępu do plików. target/ 4 296 457 743 B.
 
 ## Znane odstępstwa od planu (najwyżej 8)
 
@@ -54,6 +52,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ ·
 - D-209/D-211/D-212: Android 13 sprawdza usunięcia przez porównanie ID. Pełne metadane są czytane przy pierwszym odczycie, zmianie wersji i migracji właściciela. Bez pełnego dostępu brak mediów nie potwierdza braku folderu. Po 90 dniach wygasają ustawienia, a minimalna tożsamość chroni relacje metadanych.
 
 ## Dług techniczny (najwyżej 5)
+- C6: W regresji T3 pierwsze otwarcie Sortowania raz nie znalazło węzła „Menu”. Powtórka wszystkich czterech prób przeszła. Przy kolejnym wystąpieniu sprawdź aktywność i widoczność paska po renderowaniu.
 - F4: W pełnej regresji G2 wznowienie usuwania albumu raz zostawiło jeden z dwóch potwierdzonych elementów. Powtórka klasy przeszła. Przy kolejnym wystąpieniu zebrać stan generacji MediaStore, wpisu indeksu i zapisu zamiaru.
 - E1 (D-288): Rozdzielić czas głównego wątku i renderowania w śladach przewijania albumu, a następnie powtórzyć trzy próby.
 - D7 (D-285): Rozdzielić koszt pierwszej kompozycji Przeglądarki i oczekiwania na pierwszy krok animacji. Powtórzyć oba pomiary na POCO po poprawce.

@@ -540,6 +540,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
     2. WorkManager z usługą pierwszoplanową, warunki sieci, ponawianie według klas błędów, potwierdzenia odbioru i znacznik „na PC”.
     3. kanały powiadomień transferu.
   - Przycisk „Wyślij do Ciemni” trafia do przeglądarki i do paska zaznaczania.
+  Wynik (2026-11-30): W części 1/3 Przeglądarka i zaznaczenie tworzą trwałe Paczki z ostrzeżeniem o Prywatnych, a Klisza wznawia wysyłkę od przesunięcia Ciemni (D-336–338). Zaliczone buildy, podpis, lint, granice modułów, zasoby, repo-guard, 150 testów JVM, 37 prób zakresu na POCO i 256 prób regresji po powtórce Sortowania. Próbę SD pominięto z braku karty.
 - **T4 · Centrum Ciemni** (KL-CENTRUM-1 do KL-CENTRUM-6, D-090 do D-092, DS-EKRANY-9).
   - **Części** (jedna sesja na część):
     1. okno ciemni oraz sekcje W toku, Kolejka i Historia z akcjami.
