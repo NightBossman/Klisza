@@ -17,7 +17,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val CONNECT_TIMEOUT_MS = 5_000
-private const val READ_TIMEOUT_MS = 30_000
 
 sealed interface CiemniaConnection {
     data class Connected(
@@ -58,9 +57,9 @@ internal class PinnedCiemniaTransport(private val fingerprint: CertificateFinger
         exchange(address, newSocket) { http, _ -> http.send(CiemniaRequest.FORGET, credentials) }
     }
 
-    private suspend fun <T> exchange(
+    suspend fun <T> exchange(
         address: CiemniaAddress, newSocket: () -> Socket, onVerify: () -> Unit = {},
-        request: (CiemniaHttp, CiemniaHello) -> T,
+        request: suspend (CiemniaHttp, CiemniaHello) -> T,
     ): T = coroutineScope {
         val socket = try {
             newSocket()
@@ -83,11 +82,11 @@ internal class PinnedCiemniaTransport(private val fingerprint: CertificateFinger
         }
     }
 
-    private fun <T> exchangeOnSocket(
+    private suspend fun <T> exchangeOnSocket(
         socket: Socket,
         address: CiemniaAddress,
         onVerify: () -> Unit,
-        request: (CiemniaHttp, CiemniaHello) -> T,
+        request: suspend (CiemniaHttp, CiemniaHello) -> T,
     ): T {
         val host = address.ipv4.hostAddress
         var negotiated = false
@@ -100,8 +99,9 @@ internal class PinnedCiemniaTransport(private val fingerprint: CertificateFinger
                 onVerify()
                 tls.startHandshake()
                 negotiated = true
-                tls.soTimeout = READ_TIMEOUT_MS
-                val http = CiemniaHttp(tls.inputStream, tls.outputStream, "$host:${address.port}")
+                val http = CiemniaHttp(tls.inputStream, tls.outputStream, "$host:${address.port}") {
+                    tls.soTimeout = it
+                }
                 val hello = readHello(http.send(CiemniaRequest.HELLO), fingerprint.ciemniaId)
                 request(http, hello)
             }

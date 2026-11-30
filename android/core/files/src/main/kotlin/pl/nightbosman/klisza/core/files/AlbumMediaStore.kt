@@ -218,6 +218,10 @@ internal class AlbumMediaStore(private val context: Context) {
         return digest.digest()
     }
 
+    fun openOriginalFile(item: MediaItemEntity): ParcelFileDescriptor =
+        resolver.openFileDescriptor(MediaStore.setRequireOriginal(sourceUri(item)), "r")
+            ?: throw IOException("Original file unavailable")
+
     private fun originalStream(uri: Uri) = resolver.openInputStream(if (uri.scheme == "file") uri else MediaStore.setRequireOriginal(uri))
         ?: throw IOException("Original stream unavailable")
 

@@ -60,6 +60,21 @@ class CiemniaClient(context: Context) {
     suspend fun connect(device: PairedDevice, discovered: List<CiemniaAddress>): CiemniaConnection =
         connect(device.fingerprint, device.addresses.copy(discovered = discovered), device.credentials)
 
+    suspend fun openBatch(device: PairedDevice, discovered: List<CiemniaAddress>, batchId: String,
+        itemCount: Int, totalBytes: Long): CiemniaUploadSession {
+        val route = network.route()
+        val transport = PinnedCiemniaTransport(device.fingerprint)
+        return tryCiemniaAddresses(route.state, device.addresses.copy(discovered = discovered)) { address ->
+            val status = transport.exchange(address, route::newSocket) { http, _ ->
+                val status = readStatus(http.send(CiemniaRequest.STATUS, device.credentials))
+                if (!status.receiving) throw ProtocolFailure(ErrorCode.C1)
+                http.send(CiemniaRequest.OPEN_BATCH, device.credentials, batchRequest(batchId, itemCount, totalBytes))
+                status
+            }
+            CiemniaUploadSession(transport, address, route::newSocket, device.credentials, status)
+        }
+    }
+
     suspend fun pair(
         code: PairingCode, deviceName: String, appVersion: String,
         onConnect: () -> Unit = {}, onVerify: () -> Unit = {},

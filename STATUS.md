@@ -22,7 +22,8 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ ·
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
 - T3 · część 1/3: Kolejka zapisuje Paczki po stałych ID, zgodę na Prywatne i pola wznowienia w Room 10. Próba migracji i kolejności jest w MediaIndexTest.
-- Dalej: klient kawałków i wznowienia, akcje Przeglądarki i zaznaczania oraz kontrole na POCO.
+- Klient i wykonawca wysyłki zachowują zgłoszenie przed pierwszą próbą, sprawdzają plik przed zgłoszeniem i zatwierdzeniem oraz wznawiają od przesunięcia Ciemni.
+- Dalej: podłączyć wykonawcę i akcje interfejsu, zaliczyć kontrole końcowe i regresję POCO.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista T2: sprawdź skan fizycznego kodu QR skanerem w Kliszy i aparatem systemowym, sparowanie po ponownym uruchomieniu Kliszy, wskaźnik, adres ręczny i „Zapomnij Ciemnię” według listy T w docs/plans/LOOP-1.md. Lista H (0.10.0): sprawdź karty, sumę i odliczanie „Duże i nieotwierane”, egzemplarz „Zostaw” i Przeglądarkę grupy. Sprawdź „Pokaż w siatce”, „Uprzątnij album”, ignorowanie, cztery progi i przeniesienie do Kosza. Odbierz oba motywy, tekst 200%, czytnik ekranu i skalę animacji 0. Pełna lista w docs/plans/LOOP-1.md.

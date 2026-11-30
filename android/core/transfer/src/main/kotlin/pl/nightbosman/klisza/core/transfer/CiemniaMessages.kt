@@ -88,7 +88,7 @@ internal fun readWireErrorCode(body: ByteArray): String? {
     return (error?.get("code") as? JsonPrimitive)?.takeIf { it.isString }?.content
 }
 
-private fun readObject(body: ByteArray): JsonObject? = try {
+internal fun readObject(body: ByteArray): JsonObject? = try {
     Json.parseToJsonElement(body.decodeToString(throwOnInvalidSequence = true)) as? JsonObject
 } catch (_: SerializationException) {
     null
@@ -96,8 +96,8 @@ private fun readObject(body: ByteArray): JsonObject? = try {
     null
 }
 
-private fun JsonObject.requiredText(name: String): String =
+internal fun JsonObject.requiredText(name: String): String =
     (get(name) as? JsonPrimitive)?.takeIf { it.isString }?.content ?: throw ProtocolFailure()
 
-private fun <T> JsonObject.required(name: String, parse: (JsonPrimitive) -> T?): T =
+internal fun <T> JsonObject.required(name: String, parse: (JsonPrimitive) -> T?): T =
     (get(name) as? JsonPrimitive)?.takeUnless { it.isString }?.let(parse) ?: throw ProtocolFailure()
