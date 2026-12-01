@@ -30,7 +30,7 @@ class PinnedCiemniaTransportTest {
         val requests = mutableListOf<List<String>>()
         val deviceId = UUID.randomUUID()
         val deviceToken = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32))
-        val connected = check(DeviceCredentials(deviceId, deviceToken)) { socket ->
+        val connected = check(DeviceCredentials(deviceId, deviceToken), measurePing = true) { socket ->
             assertEquals("TLSv1.3", socket.session.protocol)
             val input = socket.inputStream.bufferedReader(Charsets.US_ASCII)
             requests += generateSequence(input::readLine).takeWhile(String::isNotEmpty).toList()
@@ -38,11 +38,15 @@ class PinnedCiemniaTransportTest {
             requests += generateSequence(input::readLine).takeWhile(String::isNotEmpty).toList()
             val status = """{"receiving":true,"saveRootDisplay":"Zdjęcia","freeBytes":442381631488,"subfolderLayout":"BY_ALBUM","maxFileBytes":4294967296,"maxParallelUploads":2,"chunkMaxBytes":8388608,"appVersion":"0.10.0","futureField":true}"""
             socket.respond(status, chunked = true)
+            requests += generateSequence(input::readLine).takeWhile(String::isNotEmpty).toList()
+            socket.respond("""{"serverTime":"2026-10-04T12:30:00.123Z"}""")
         } as CiemniaConnection.Connected
 
         assertEquals(fingerprint.ciemniaId, connected.hello.ciemniaId)
         assertEquals(442_381_631_488L, connected.status?.freeBytes)
-        assertEquals(listOf("GET /v1/hello HTTP/1.1", "GET /v1/status HTTP/1.1"), requests.map { it.first() })
+        assertTrue(requireNotNull(connected.latencyMs) >= 0)
+        assertEquals(listOf("GET /v1/hello HTTP/1.1", "GET /v1/status HTTP/1.1", "GET /v1/ping HTTP/1.1"),
+            requests.map { it.first() })
         assertTrue(requests.all { "Ciemnia-Protocol: 1" in it })
         assertEquals(3, requests.first().size)
         assertTrue("Authorization: Bearer $deviceToken" in requests.last())
@@ -160,9 +164,10 @@ class PinnedCiemniaTransportTest {
     private suspend fun check(
         credentials: DeviceCredentials? = null,
         pin: CertificateFingerprint = fingerprint,
+        measurePing: Boolean = false,
         respond: (SSLSocket) -> Unit,
     ): CiemniaConnection = transmit(pin, { address, transport ->
-        transport.check(address, credentials, ::Socket)
+        transport.check(address, credentials, ::Socket, measurePing)
     }, respond)
 
     private suspend fun <T> transmit(

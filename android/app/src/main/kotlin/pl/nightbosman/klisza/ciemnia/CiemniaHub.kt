@@ -53,11 +53,14 @@ internal fun CiemniaRoute(model: CiemniaViewModel?, onBack: () -> Unit) {
     fun close() {
         if (scanning) scanning = false
         else {
-            model?.closeHub()
+            model?.dismissPairing()
             onBack()
         }
     }
-    LaunchedEffect(model) { model?.openHub() }
+    DisposableEffect(model) {
+        model?.openHub()
+        onDispose { model?.closeHub() }
+    }
     LaunchedEffect(state.step) { if (state.step is PairingStep.Confirm) scanning = false }
     BackHandler(onBack = ::close)
     if (scanning) {
@@ -83,7 +86,7 @@ internal fun CiemniaRoute(model: CiemniaViewModel?, onBack: () -> Unit) {
     val target = state.step as? PairingStep.Confirm
     if (target != null) {
         val canConfirm = !networkPermissionPending && !state.loading
-        AlertDialog(onDismissRequest = { model?.closeHub() }, shape = KliszaShapes.dialog,
+        AlertDialog(onDismissRequest = { model?.dismissPairing() }, shape = KliszaShapes.dialog,
             title = { Text(stringResource(R.string.ciemnia_pair)) },
             text = {
                 val device = state.device
@@ -96,7 +99,7 @@ internal fun CiemniaRoute(model: CiemniaViewModel?, onBack: () -> Unit) {
                     networkPermission.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
                 } else model?.confirmPairing()
             }, enabled = canConfirm) { Text(stringResource(R.string.ciemnia_pair)) } },
-            dismissButton = { KliszaTextButton({ model?.closeHub() }) { Text(stringResource(R.string.add_album_cancel)) } })
+            dismissButton = { KliszaTextButton({ model?.dismissPairing() }) { Text(stringResource(R.string.add_album_cancel)) } })
     }
 }
 
@@ -111,15 +114,7 @@ internal fun CiemniaHub(state: CiemniaState, cameraProblem: Int?, onBack: () -> 
             Text(stringResource(R.string.ciemnia_unpaired_description))
             Text(stringResource(R.string.ciemnia_pair_instructions))
         } else {
-            Surface(shape = KliszaShapes.darkroom, color = KliszaBrand.darkroom,
-                contentColor = KliszaSpecialColors.darkroomContent, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(KliszaSpacing.screen), verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
-                    Icon(KliszaIcons.Ciemnia, null, Modifier.size(32.dp), tint = KliszaBrand.lamp)
-                    Text(device.name, style = MaterialTheme.typography.titleLarge)
-                    Text(stringResource(state.indicator.status.label()),
-                        style = MaterialTheme.typography.bodySmall, color = KliszaSpecialColors.darkroomSecondary)
-                }
-            }
+            DarkroomStatusCard(device.name, state.connection, state.transferProgress != null)
         }
         when (val step = state.step) {
             PairingStep.Connecting -> PairingProgress(R.string.ciemnia_connecting)

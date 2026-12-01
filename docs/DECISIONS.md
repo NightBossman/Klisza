@@ -2071,3 +2071,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Przy pierwszym skutecznym dodaniu Paczki Klisza prosi o zgodę na powiadomienia. Ustawienia Kliszy otwierają w Androidzie właściwy kanał i zawierają przełącznik „Ciemnia dostępna”. MIUI wskazuje kanał „Błędy wysyłania” w instrukcji powiadomień wyskakujących. [Kanały Androida](https://developer.android.com/develop/ui/compose/notifications/channels) · [Zgoda systemowa](https://developer.android.com/develop/ui/compose/notifications/notification-permission).
 - **Dlaczego:** Android zachowuje uprawnienie i wybory użytkownika dla kanałów. Wysyłka może działać po odmowie udostępnienia powiadomień.
+
+### D-345 · Odświeżanie okna ciemni (etap T4 · część 1/2)
+
+- **Decyzja:** Centrum odczytuje stan na pierwszym planie co 10 s. Mierzy czas samego żądania `GET /v1/ping` po negocjacji TLS i odczycie stanu, na tym samym połączeniu. Zamknięcie Centrum kończy cykl. Wskaźnik na pozostałych ekranach nadal reaguje na zmiany sieci i wykrywania według D-335.
+- **Dlaczego:** Wynik opisuje opóźnienie żądania. Wskaźnik pozostaje aktualny bez stałego odpytywania poza Centrum.

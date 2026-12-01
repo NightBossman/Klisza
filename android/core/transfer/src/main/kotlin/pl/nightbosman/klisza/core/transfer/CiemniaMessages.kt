@@ -3,6 +3,7 @@ package pl.nightbosman.klisza.core.transfer
 import java.util.UUID
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -10,6 +11,8 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.add
 
 data class CiemniaHello(
     val protocolVersion: Int,
@@ -60,6 +63,18 @@ internal fun readStatus(body: ByteArray): CiemniaStatus {
         json.required("chunkMaxBytes") { it.longOrNull?.takeIf { bytes -> bytes > 0 } },
         json.requiredText("appVersion"),
     )
+}
+
+internal fun presenceRequest(sha256: String): ByteArray = buildJsonObject {
+    putJsonArray("sha256") { add(sha256) }
+    put("checkPresence", true)
+}.toString().encodeToByteArray()
+
+internal fun readPresence(body: ByteArray, sha256: String): Boolean {
+    val items = readObject(body)?.get("items") as? JsonArray ?: throw ProtocolFailure()
+    val item = items.singleOrNull() as? JsonObject ?: throw ProtocolFailure()
+    if (item.requiredText("sha256") != sha256) throw ProtocolFailure()
+    return item.required("present", JsonPrimitive::booleanOrNull)
 }
 
 internal fun pairingRequest(token: String, id: UUID, name: String, version: String): ByteArray =

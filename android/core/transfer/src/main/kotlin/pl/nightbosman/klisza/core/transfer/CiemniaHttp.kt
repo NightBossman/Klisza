@@ -14,12 +14,15 @@ class ProtocolFailure(val code: ErrorCode = ErrorCode.X1) : Exception()
 internal enum class CiemniaRequest(val method: String, val path: String, val status: Int = 200) {
     HELLO("GET", "/v1/hello"),
     STATUS("GET", "/v1/status"),
+    PING("GET", "/v1/ping"),
+    RECEIPTS("POST", "/v1/receipts/query"),
     PAIR("POST", "/v1/pairing"),
     FORGET("DELETE", "/v1/pairing", 204),
     OPEN_BATCH("POST", "/v1/batches", 201),
     DECLARE("POST", "/v1/files"),
     CHUNK("PUT", "/v1/files"),
     COMMIT("POST", "/v1/files"),
+    CANCEL_FILE("DELETE", "/v1/files", 204),
     FINISH("POST", "/v1/batches"),
 }
 
@@ -82,7 +85,7 @@ internal class CiemniaHttp(input: InputStream, private val output: OutputStream,
         }
         keepAlive = headers["connection"].orEmpty().flatMap { it.split(',') }
             .none { it.trim().equals("close", ignoreCase = true) }
-        if (status == 204 && request == CiemniaRequest.FORGET) return status to ByteArray(0)
+        if (status == 204 && request.status == 204) return status to ByteArray(0)
         val body = readBody(headers)
         if (status in 400..599) {
             if (status == 409 && request == CiemniaRequest.CHUNK) return status to body

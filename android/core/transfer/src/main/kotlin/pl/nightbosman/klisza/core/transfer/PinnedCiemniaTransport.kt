@@ -23,6 +23,7 @@ sealed interface CiemniaConnection {
         val address: CiemniaAddress,
         val hello: CiemniaHello,
         val status: CiemniaStatus?,
+        val latencyMs: Long? = null,
     ) : CiemniaConnection
 
     data class Failed(val code: ErrorCode) : CiemniaConnection
@@ -37,10 +38,17 @@ internal class PinnedCiemniaTransport(private val fingerprint: CertificateFinger
         address: CiemniaAddress,
         credentials: DeviceCredentials?,
         newSocket: () -> Socket,
+        measurePing: Boolean = false,
     ): CiemniaConnection = try {
         exchange(address, newSocket) { http, hello ->
             val status = credentials?.let { readStatus(http.send(CiemniaRequest.STATUS, it)) }
-            CiemniaConnection.Connected(address, hello, status)
+            val latencyMs = if (credentials != null && measurePing) {
+                val started = System.nanoTime()
+                val ping = readObject(http.send(CiemniaRequest.PING, credentials)) ?: throw ProtocolFailure()
+                ping.requiredText("serverTime")
+                (System.nanoTime() - started) / 1_000_000
+            } else null
+            CiemniaConnection.Connected(address, hello, status, latencyMs)
         }
     } catch (failure: ProtocolFailure) {
         CiemniaConnection.Failed(failure.code)

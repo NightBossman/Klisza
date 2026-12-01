@@ -60,6 +60,7 @@ internal data class CiemniaState(
     val discovered: List<CiemniaAddress> = emptyList(),
     val recentlyReached: Boolean = false,
     val connectionError: ErrorCode? = null,
+    val connection: CiemniaConnection.Connected? = null,
     val queuePending: Boolean = false,
     val queueMode: QueueMode = QueueMode.IMMEDIATE,
     val transferProgress: Float? = null,
@@ -82,6 +83,7 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
     private val mutableState = MutableStateFlow(CiemniaState(loading = true, opened = preferences.getBoolean("opened", false)))
     val state = mutableState.asStateFlow()
     private val foreground = MutableStateFlow(false)
+    private val hubVisible = MutableStateFlow(false)
     private val refresh = MutableStateFlow(0L)
     private val pending = (queue?.hasPendingBatches ?: flowOf(false))
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
@@ -171,7 +173,7 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
             preferences.edit().putBoolean("opened", true).apply()
             mutableState.update { it.copy(opened = true) }
         }
-        refresh.update { it + 1 }
+        hubVisible.value = true
     }
 
     fun offerPairing(value: String) {
@@ -184,6 +186,10 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
     }
 
     fun closeHub() {
+        hubVisible.value = false
+    }
+
+    fun dismissPairing() {
         pendingCode = null
         if (!state.value.saving) mutableState.update { it.copy(step = PairingStep.Idle) }
     }
@@ -205,7 +211,7 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
                     is PairingResult.Paired -> {
                         store.save(result.device)
                         mutableState.update { it.copy(device = result.device, step = PairingStep.Success,
-                            discovered = emptyList(), connectionError = null, storageFailed = false) }
+                            discovered = emptyList(), connectionError = null, connection = null, storageFailed = false) }
                         reached(result.device)
                         oldDevice = previous.device?.takeIf { it.fingerprint != result.device.fingerprint }
                     }
@@ -230,7 +236,7 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
                 lastReachedAt = null
                 mutableState.update { it.copy(device = null, step = PairingStep.Idle, discovered = emptyList(),
                     recentlyReached = false, connectionError = null, storageFailed = false, saving = false,
-                    transferError = null) }
+                    transferError = null, connection = null) }
                 current.device?.let { client.forget(it, current.discovered) }
             } catch (_: IOException) {
                 mutableState.update { it.copy(storageFailed = true, saving = false) }
@@ -263,17 +269,32 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
             .onEach { addresses ->
                 mutableState.update { it.copy(discovered = addresses) }
             }.stateIn(this, SharingStarted.Eagerly, emptyList())
-        combine(client.watchWifiAvailability(), discovery, refresh) { _, addresses, _ -> addresses }
-            .collectLatest { addresses ->
+        val changes = combine(client.watchWifiAvailability(), discovery, refresh, ::Triple)
+        val polling = combine(hubVisible, foreground) { open, active -> open && active }.distinctUntilChanged()
+        var lastCheck: Triple<Boolean, List<CiemniaAddress>, Long>? = null
+        combine(changes, polling, ::Pair).collectLatest { (change, poll) ->
+            if (!poll && change == lastCheck) return@collectLatest
+            do {
+                lastCheck = change
+                val started = SystemClock.elapsedRealtime()
                 val current = state.value.device?.takeIf { it.deviceId == device.deviceId } ?: return@collectLatest
-                when (val result = client.connect(current, addresses)) {
-                    is CiemniaConnection.Failed -> mutableState.update { it.copy(connectionError = result.code) }
-                    is CiemniaConnection.Connected -> {
-                        reached(current)
-                        if (current.addresses.lastSuccessful != result.address) rememberAddress(current, result.address)
-                    }
-                }
+                checkConnection(current, change.second, poll)
+                if (poll) delay((HUB_REFRESH_MS - (SystemClock.elapsedRealtime() - started)).coerceAtLeast(0))
+            } while (poll)
+        }
+    }
+
+    private suspend fun checkConnection(device: PairedDevice, addresses: List<CiemniaAddress>, poll: Boolean) {
+        when (val result = client.connect(device, addresses, measurePing = poll)) {
+            is CiemniaConnection.Failed -> mutableState.update {
+                it.copy(connectionError = result.code, connection = null)
             }
+            is CiemniaConnection.Connected -> {
+                reached(device)
+                mutableState.update { it.copy(connection = result) }
+                if (device.addresses.lastSuccessful != result.address) rememberAddress(device, result.address)
+            }
+        }
     }
 
     private suspend fun rememberAddress(device: PairedDevice, address: CiemniaAddress) {
@@ -298,5 +319,6 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
 
     private companion object {
         const val REACHABLE_MS = 60_000L
+        const val HUB_REFRESH_MS = 10_000L
     }
 }

@@ -358,6 +358,11 @@
     <string name="ciemnia_status_new">Nowe</string>
     <string name="ciemnia_unreachable_status">Ciemnia: niedostępna</string>
     <string name="ciemnia_connected_status">Ciemnia: połączono</string>
+    <string name="ciemnia_hub_connected_wifi">Połączono · Wi-Fi</string>
+    <string name="ciemnia_hub_receiving_paused">Odbieranie wstrzymane · Wi-Fi</string>
+    <string name="ciemnia_hub_latency">Połączono · Wi-Fi · %1$s ms</string>
+    <string name="ciemnia_hub_capacity">Wolne %1$s · Ciemnia %2$s</string>
+    <string name="ciemnia_hub_save_folder">Folder zapisu: %1$s</string>
     <string name="ciemnia_transferring_status">Ciemnia: wysyłka</string>
     <string name="ciemnia_error_status">Ciemnia: błąd</string>
     <string name="ciemnia_error_n1">Brak Wi-Fi (N1). Połącz telefon z siecią Wi-Fi.</string>

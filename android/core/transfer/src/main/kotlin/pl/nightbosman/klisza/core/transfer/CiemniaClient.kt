@@ -51,16 +51,38 @@ class CiemniaClient(context: Context) {
         fingerprint: CertificateFingerprint,
         addresses: CiemniaAddresses,
         credentials: DeviceCredentials? = null,
+        measurePing: Boolean = false,
     ): CiemniaConnection {
         val route = network.route()
         val transport = PinnedCiemniaTransport(fingerprint)
         return connectInDiscoveryOrder(route.state, addresses) { address ->
-            transport.check(address, credentials, route::newSocket)
+            transport.check(address, credentials, route::newSocket, measurePing)
         }
     }
 
-    suspend fun connect(device: PairedDevice, discovered: List<CiemniaAddress>): CiemniaConnection =
-        connect(device.fingerprint, device.addresses.copy(discovered = discovered), device.credentials)
+    suspend fun connect(device: PairedDevice, discovered: List<CiemniaAddress>, measurePing: Boolean = false): CiemniaConnection =
+        connect(device.fingerprint, device.addresses.copy(discovered = discovered), device.credentials, measurePing)
+
+    suspend fun checkPresence(device: PairedDevice, discovered: List<CiemniaAddress>, sha256: String): Boolean {
+        val route = network.route()
+        val transport = PinnedCiemniaTransport(device.fingerprint)
+        return tryCiemniaAddresses(route.state, device.addresses.copy(discovered = discovered)) { address ->
+            transport.exchange(address, route::newSocket) { http, _ ->
+                val response = http.send(CiemniaRequest.RECEIPTS, device.credentials, presenceRequest(sha256))
+                readPresence(response, sha256)
+            }
+        }
+    }
+
+    suspend fun cancelFiles(device: PairedDevice, discovered: List<CiemniaAddress>, fileIds: List<UUID>) {
+        val route = network.route()
+        val transport = PinnedCiemniaTransport(device.fingerprint)
+        tryCiemniaAddresses(route.state, device.addresses.copy(discovered = discovered)) { address ->
+            transport.exchange(address, route::newSocket) { http, _ ->
+                for (id in fileIds) http.send(CiemniaRequest.CANCEL_FILE, device.credentials, path = "/v1/files/$id")
+            }
+        }
+    }
 
     suspend fun openBatch(device: PairedDevice, discovered: List<CiemniaAddress>, batchId: String,
         itemCount: Int, totalBytes: Long): CiemniaUploadSession {
