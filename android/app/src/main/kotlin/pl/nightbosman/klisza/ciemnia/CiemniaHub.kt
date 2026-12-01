@@ -227,7 +227,7 @@ private fun ErrorCode.pairingMessage(): Int = when (this) {
     else -> R.string.ciemnia_error_response
 }
 
-private fun ErrorCode.transferMessage(): Int = when (this) {
+internal fun ErrorCode.transferMessage(): Int = when (this) {
     ErrorCode.N5 -> R.string.ciemnia_transfer_n5
     ErrorCode.C1 -> R.string.ciemnia_transfer_c1
     ErrorCode.C2 -> R.string.ciemnia_transfer_c2

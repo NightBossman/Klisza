@@ -9,6 +9,7 @@ import java.security.MessageDigest
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -16,6 +17,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import pl.nightbosman.klisza.core.data.TransferQueue
+import pl.nightbosman.klisza.core.data.BatchEntity
 import pl.nightbosman.klisza.core.data.ReceiptEntity
 import pl.nightbosman.klisza.core.data.TransferQueueEntity
 import pl.nightbosman.klisza.core.data.TransferSource
@@ -35,6 +37,7 @@ internal class CiemniaQueueSender(
     private val queue: TransferQueue,
     private val media: TransferMediaReader,
     private val deleteCoordinator: DeleteCoordinator,
+    private val notifications: TransferNotifications,
     private val privateAlbumName: String,
     private val rootAlbumName: String,
 ) {
@@ -45,7 +48,7 @@ internal class CiemniaQueueSender(
             var batch = queue.nextBatch(isImmediate()) ?: break
             batch.retryAtMs?.takeIf { it > System.currentTimeMillis() }?.let { return@withContext it }
             if (batch.ciemniaId != null && batch.ciemniaId != device.ciemniaId) {
-                queue.failBatch(batch, ErrorCode.S2.wireCode)
+                failBatch(batch, ErrorCode.S2)
                 continue
             }
             val items = queue.transfers(batch.batchId)
@@ -75,23 +78,48 @@ internal class CiemniaQueueSender(
                 ErrorCode.A1
             }
             if (failure == null) {
-                val failed = queue.transfers(batch.batchId).firstOrNull { it.state == TransferState.FAILED }
-                queue.putBatch(batch.copy(state = if (failed == null) TransferState.RECEIVED else TransferState.FAILED,
-                    finishedAtMs = System.currentTimeMillis(), errorCode = failed?.errorCode, retryAtMs = null))
+                completeBatch(batch, device.name)
             } else {
                 val retry = transferRetry(failure, batch.errorCode, batch.attemptCount, System.currentTimeMillis())
+                val changed = batch.errorCode != failure.wireCode
                 batch = batch.copy(errorCode = failure.wireCode, attemptCount = retry.attempts, retryAtMs = retry.retryAtMs)
                 if (retry.errorClass == ErrorClass.PERMANENT) {
                     try { session?.finish(batch.batchId) } catch (_: ProtocolFailure) { }
-                    queue.failBatch(batch, failure.wireCode)
+                    failBatch(batch, failure, device.name)
                     if (failure == ErrorCode.S1 || failure == ErrorCode.S2 || failure == ErrorCode.S3) return@withContext null
                 } else {
                     queue.putBatch(batch)
+                    if (changed) notifications.failed(batch.batchId, failure, terminal = false)
                     return@withContext retry.retryAtMs
                 }
             }
         }
         null
+    }
+
+    private suspend fun completeBatch(batch: BatchEntity, computer: String) {
+        val entries = queue.transfers(batch.batchId)
+        val failed = entries.firstOrNull { it.state == TransferState.FAILED }
+        val error = failed?.errorCode
+        val received = entries.filter { it.state == TransferState.RECEIVED }
+        withContext(NonCancellable) {
+            queue.putBatch(batch.copy(state = if (failed == null) TransferState.RECEIVED else TransferState.FAILED,
+                finishedAtMs = System.currentTimeMillis(), errorCode = error, retryAtMs = null))
+            val code = ErrorCode.entries.firstOrNull { it.wireCode == error }
+            if (code == null) notifications.clearError(batch.batchId)
+            else notifications.failed(batch.batchId, code, terminal = true)
+            notifications.completed(batch.batchId, computer, received.size, received.sumOf { it.offsetBytes })
+        }
+    }
+
+    private suspend fun failBatch(batch: BatchEntity, code: ErrorCode, computer: String? = null) {
+        val received = if (computer == null) emptyList() else
+            queue.transfers(batch.batchId).filter { it.state == TransferState.RECEIVED }
+        withContext(NonCancellable) {
+            queue.failBatch(batch, code.wireCode)
+            notifications.failed(batch.batchId, code, terminal = true)
+            if (computer != null) notifications.completed(batch.batchId, computer, received.size, received.sumOf { it.offsetBytes })
+        }
     }
 
     private suspend fun sendFiles(session: CiemniaUploadSession, device: PairedDevice,

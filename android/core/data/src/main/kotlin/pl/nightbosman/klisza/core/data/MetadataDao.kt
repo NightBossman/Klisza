@@ -165,9 +165,14 @@ abstract class MetadataDao {
     internal abstract fun observeRequestedBatches(): Flow<Boolean>
     @Query("""
         UPDATE batches SET state = CASE WHEN state = 'PAUSED' THEN 'QUEUED' ELSE state END, sendRequested = 1
-        WHERE finishedAtMs IS NULL AND (sendRequested = 0 OR state = 'PAUSED')
+        WHERE finishedAtMs IS NULL AND ((state = 'PAUSED' AND :includePaused) OR (state != 'PAUSED' AND sendRequested = 0))
     """)
-    internal abstract suspend fun requestPendingBatches()
+    internal abstract suspend fun requestPendingBatches(includePaused: Boolean)
+    @Query("""
+        SELECT COUNT(*) FROM transfer_queue q JOIN batches b ON q.batchId = b.batchId
+        WHERE b.finishedAtMs IS NULL AND b.state != 'PAUSED' AND q.state IN ('QUEUED', 'SENDING', 'VERIFYING')
+    """)
+    internal abstract suspend fun waitingTransferCount(): Int
     @Query("UPDATE batches SET state = 'PAUSED' WHERE batchId = :batchId AND finishedAtMs IS NULL AND state != 'PAUSED'")
     internal abstract suspend fun pauseBatch(batchId: String): Int
     @Query("UPDATE transfer_queue SET state = 'QUEUED' WHERE batchId = :batchId AND state IN ('SENDING', 'VERIFYING')")

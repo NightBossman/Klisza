@@ -91,6 +91,7 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
     private var expiry: Job? = null
     private var lastReachedAt: Long? = null
     val canEnqueue get() = queue != null
+    val canSendInBackground get() = transferWork != null
 
     init {
         viewModelScope.launch {
@@ -134,6 +135,10 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
 
     fun requestTransfer() {
         viewModelScope.launch { transferWork?.request() }
+    }
+
+    fun requestAvailableTransfer(receiverId: String) {
+        viewModelScope.launch { transferWork?.request(receiverId) }
     }
 
     fun retryFailedTransfers() {

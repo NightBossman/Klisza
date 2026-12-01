@@ -34,6 +34,7 @@ internal fun rememberCiemniaSend(model: CiemniaViewModel?, notice: SnackbarHostS
     ((List<GridMediaItem>) -> Unit)? {
     if (model?.canEnqueue != true) return null
     val scope = rememberCoroutineScope()
+    val requestNotifications = if (model.canSendInBackground) rememberTransferNotificationPermission() else null
     val resources = LocalResources.current
     val openHub by rememberUpdatedState(onOpenHub)
     val unlocked by rememberUpdatedState(privateUnlocked)
@@ -57,6 +58,7 @@ internal fun rememberCiemniaSend(model: CiemniaViewModel?, notice: SnackbarHostS
             when (result) {
                 is EnqueueResult.ReviewPrivate -> review = PrivateSendReview(items, result.mediaIds)
                 is EnqueueResult.Added -> {
+                    requestNotifications?.invoke()
                     val count = PolishFormats.number().format(result.itemCount)
                     val message = PolishFormats.text(resources.getQuantityString(R.plurals.ciemnia_queue_added, result.itemCount, count))
                     if (notice.showSnackbar(message, hubLabel, withDismissAction = true,

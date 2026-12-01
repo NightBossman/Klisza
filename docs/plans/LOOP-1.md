@@ -563,6 +563,8 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 - [ ] Wysyłka jednego zdjęcia i całego albumu: powiadomienia po obu stronach, pliki w folderze albumu na PC z poprawnymi datami.
 - [ ] Wyłączenie Wi-Fi w trakcie wysyłki, a potem włączenie: wysyłka wznawia się sama.
 - [ ] Podczas wysyłki z Wi-Fi bez limitu danych przejdź do innej aplikacji i sprawdź ciche powiadomienie z postępem. Odczytaj „Na PC” po potwierdzeniu odbioru. Na sieci taryfowej Paczka czeka na połączenie bez limitu (KL-KOLEJKA-4/5).
+- [ ] Na danych demonstracyjnych przy pierwszej Paczce sprawdź prośbę o powiadomienia i wysyłkę po odmowie. Po udzieleniu zgody zacznij większą Paczkę, wybierz „Wstrzymaj” i po ponownym otwarciu Kliszy wznów ją przez „Wyślij” w Centrum Ciemni. Powiadomienie o odbiorze podaje komputer, liczbę i rozmiar, a błąd pokazuje kod i radę. Oba prowadzą do Centrum Ciemni. Sprawdź widoczność obu powiadomień na zablokowanym ekranie, także po wysłaniu z Prywatnych (KL-POWIAD-1/2, KL-POWIAD-3).
+- [ ] W Ustawieniach → Powiadomienia otwórz każdy kanał transferu i zmień jego ustawienie w Androidzie. W trybie ręcznym sprawdź „Ciemnia dostępna” po włączeniu przełącznika, z elementami w Kolejce. „Wyślij” uruchamia czekające Paczki, a wstrzymaną Paczkę wznawia się z Centrum Ciemni. Odczytaj ustawienia w obu motywach, przy tekście 200% i z czytnikiem. Na MIUI sprawdź wyskakiwanie błędu (KL-POWIAD-1, KL-USTAWIENIA-1, DS-DOSTEP).
 - [ ] Wyłączenie odbierania w Ciemni: Centrum pokazuje błąd z czytelną radą.
 - [ ] Usunięcie niewysłanego zdjęcia pokazuje ostrzeżenie z „Usuń po potwierdzeniu odbioru”.
 - [ ] „Archiwizuj album” przeprowadza przez wszystkie kroki, a okładka pokazuje postęp.

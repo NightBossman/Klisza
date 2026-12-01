@@ -295,6 +295,24 @@
     <string name="ciemnia_progress_channel">Wysyłanie w toku</string>
     <string name="ciemnia_progress_notification">Wysyłanie do Ciemni · %1$s/%2$s</string>
     <string name="ciemnia_transfer_pause">Wstrzymaj</string>
+    <string name="ciemnia_done_channel">Odebrano na komputerze</string>
+    <string name="ciemnia_errors_channel">Błędy wysyłania</string>
+    <string name="ciemnia_transfer_stalled">Wysyłka wstrzymana</string>
+    <string name="ciemnia_available_channel">Ciemnia dostępna</string>
+    <string name="ciemnia_available_settings">Ustawienia kanału „Ciemnia dostępna”</string>
+    <string name="ciemnia_allow_notifications">Zezwól na powiadomienia</string>
+    <plurals name="ciemnia_done_notification">
+        <item quantity="one">%1$s odebrał %2$s element (%3$s)</item>
+        <item quantity="few">%1$s odebrał %2$s elementy (%3$s)</item>
+        <item quantity="many">%1$s odebrał %2$s elementów (%3$s)</item>
+        <item quantity="other">%1$s odebrał %2$s elementu (%3$s)</item>
+    </plurals>
+    <plurals name="ciemnia_available_notification">
+        <item quantity="one">Ciemnia jest w sieci. W Kolejce czeka %1$s element.</item>
+        <item quantity="few">Ciemnia jest w sieci. W Kolejce czekają %1$s elementy.</item>
+        <item quantity="many">Ciemnia jest w sieci. W Kolejce czeka %1$s elementów.</item>
+        <item quantity="other">Ciemnia jest w sieci. W Kolejce czeka %1$s elementu.</item>
+    </plurals>
     <string name="ciemnia_queue_mode">Tryb kolejki</string>
     <string name="ciemnia_queue_immediate">Wysyłaj od razu</string>
     <string name="ciemnia_queue_manual">Zbieraj i wyślij ręcznie</string>
@@ -369,6 +387,7 @@
     <string name="onboarding_autostart">Autostart</string>
     <string name="onboarding_battery">Bateria: Bez ograniczeń</string>
     <string name="onboarding_popups">Powiadomienia wyskakujące</string>
+    <string name="onboarding_miui_error_popups">Włącz powiadomienia wyskakujące dla kanału „Błędy wysyłania”.</string>
     <string name="onboarding_confirm_setting">Potwierdź ustawienie: %1$s</string>
     <string name="onboarding_ready">Gotowe</string>
     <string name="onboarding_ready_description">Uprawnienia zostały sprawdzone, a pominięte dostępy możesz nadać później w Ustawieniach.</string>

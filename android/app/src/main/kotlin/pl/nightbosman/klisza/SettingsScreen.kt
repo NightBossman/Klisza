@@ -20,6 +20,7 @@ import pl.nightbosman.klisza.albums.AlbumsDisplayDialog
 import pl.nightbosman.klisza.albums.albumColumnsLabel
 import pl.nightbosman.klisza.cleaner.CleanerSettings
 import pl.nightbosman.klisza.cleaner.CleanerThreshold
+import pl.nightbosman.klisza.ciemnia.TransferNotificationSettings
 import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.model.*
@@ -127,6 +128,7 @@ internal fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed:
         ciemniaSettings()
         if (onTrashRetention != null) {
             Text(stringResource(R.string.settings_notifications), style = MaterialTheme.typography.titleSmall)
+            TransferNotificationSettings()
             TrashNotificationSettingsButton()
         }
         Text(stringResource(R.string.settings_system), style = MaterialTheme.typography.titleSmall)

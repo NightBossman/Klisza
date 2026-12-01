@@ -146,6 +146,35 @@ class MediaIndexTest {
         assertNull(retried.errorCode)
     }
 
+    @Test fun aPausedBatchSurvivesRestartAndKeepsItsOffsetUntilExplicitlyResumed() = runBlocking {
+        val db = open()
+        val item = item().copy(isPrivate = false)
+        db.media().putAlbum(album())
+        db.media().putItems(listOf(item))
+        val queue = TransferQueue(db)
+        queue.enqueue(listOf(item.mediaId), now = 1)
+        queue.enqueue(listOf(item.mediaId), now = 2)
+        val first = requireNotNull(queue.nextBatch())
+        val file = queue.transfers(first.batchId).single()
+        queue.putTransfer(file.copy(offsetBytes = 128, state = TransferState.VERIFYING))
+        queue.pauseBatch(first.batchId)
+        assertEquals(1, queue.waitingTransferCount())
+        queue.requestPendingBatches(includePaused = false)
+        val second = requireNotNull(queue.nextBatch(immediate = false))
+        assertNotEquals(first.batchId, second.batchId)
+        queue.putBatch(second.copy(state = TransferState.RECEIVED, finishedAtMs = 3))
+        db.close()
+
+        val reopened = TransferQueue(open())
+        assertTrue(reopened.hasPendingBatches.first())
+        assertFalse(reopened.hasUnpausedBatches.first())
+        assertNull(reopened.nextBatch())
+        assertNull(reopened.nextBatch(immediate = false))
+        reopened.requestPendingBatches()
+        assertEquals(first.batchId, reopened.nextBatch(immediate = false)?.batchId)
+        assertEquals(file.copy(offsetBytes = 128), reopened.transfers(first.batchId).single())
+    }
+
     @Test fun concurrentOpensPersistWithTheLatestTimestampAndSkipUnknownItems() = runBlocking {
         val db = open()
         val item = item()

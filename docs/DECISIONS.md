@@ -2060,3 +2060,14 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** „Wstrzymaj” zatrzymuje Paczkę wskazaną w powiadomieniu, zachowuje identyfikatory, odbiory i przesunięcia plików. Room zapisuje stan wstrzymania Paczki, a „Wyślij” w obecnym Centrum Ciemni jawnie ją wznawia. Następne Paczki zachowują swój tryb wysyłki.
 - **Dlaczego:** Zmiana sieci i ponowne uruchomienie nie cofają decyzji właściciela. Osobny identyfikator akcji chroni kolejną Paczkę przed tapnięciem w opóźnione powiadomienie.
+
+### D-343 · Powiadomienia o wyniku i dostępności (etap T3 · część 3/3)
+
+- **Decyzja:** Wynik liczy wyłącznie pliki z zapisanym odbiorem. Częściowy sukces może dać powiadomienie o odbiorze i osobne o błędzie. Ten sam błąd Paczki nie podbija priorytetu przy każdym ponowieniu. W wynikach i na ekranie blokady Klisza chroni zawartość przez widoczność prywatną. Powiadomienia transferu nie potrzebują miniatur.
+- **Decyzja:** „Ciemnia dostępna” jest domyślnie wyłączona. Po włączeniu Klisza odczytuje stan odbierania uwierzytelnionym połączeniem przez Wi-Fi bez limitu danych, reaguje na zmiany sieci i wykrywania, a w razie oczekiwania korzysta też z zadania okresowego. „Wyślij” dotyczy tej samej sparowanej Ciemni i nie wznawia jawnie wstrzymanych Paczek.
+- **Dlaczego:** Zbiorcze powiadomienie jest oparte na faktycznym odbiorze, a dostępność oznacza gotowość odbiornika do przyjęcia czekających plików.
+
+### D-344 · Ustawienia kanałów i zgoda (etap T3 · część 3/3)
+
+- **Decyzja:** Przy pierwszym skutecznym dodaniu Paczki Klisza prosi o zgodę na powiadomienia. Ustawienia Kliszy otwierają w Androidzie właściwy kanał i zawierają przełącznik „Ciemnia dostępna”. MIUI wskazuje kanał „Błędy wysyłania” w instrukcji powiadomień wyskakujących. [Kanały Androida](https://developer.android.com/develop/ui/compose/notifications/channels) · [Zgoda systemowa](https://developer.android.com/develop/ui/compose/notifications/notification-permission).
+- **Dlaczego:** Android zachowuje uprawnienie i wybory użytkownika dla kanałów. Wysyłka może działać po odmowie udostępnienia powiadomień.

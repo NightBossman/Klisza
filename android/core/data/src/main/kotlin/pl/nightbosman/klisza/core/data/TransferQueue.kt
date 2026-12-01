@@ -50,7 +50,8 @@ class TransferQueue(private val database: MediaIndex) {
     suspend fun putBatch(batch: BatchEntity) = metadata.putBatch(batch)
     suspend fun putTransfer(item: TransferQueueEntity) = metadata.putTransfer(item)
     suspend fun progress() = metadata.queueProgress()
-    suspend fun requestPendingBatches() = metadata.requestPendingBatches()
+    suspend fun requestPendingBatches(includePaused: Boolean = true) = metadata.requestPendingBatches(includePaused)
+    suspend fun waitingTransferCount() = metadata.waitingTransferCount()
     suspend fun pauseBatch(batchId: String) = database.withTransaction {
         if (metadata.pauseBatch(batchId) != 0) metadata.resetInterruptedTransfers(batchId)
     }

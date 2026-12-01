@@ -21,7 +21,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ ·
 - T3 · część 3/3: kanały powiadomień transferu i ustawienia powiadomień.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- T3 · część 3/3: powiadomienie postępu pokazuje licznik i prowadzi do Centrum Ciemni. „Wstrzymaj” zachowuje Paczkę do wznowienia przez „Wyślij” (D-342). Zostały wyniki transferu, dostępność Ciemni, ustawienia kanałów i próby na POCO.
+- T3 · część 3/3: są kanały postępu, odbioru, błędu i dostępności oraz ustawienia i prośba o zgodę przy dodawaniu Paczki (D-342–344). Przeszły buildy, podpis, lint, granice modułów, zasoby, repo-guard i 152 testy JVM. Zostały dwa monity instalacji przez USB, próby zakresu i regresja na POCO, a następnie zamknięcie etapu i push.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista T3 · część 2/3: na danych demonstracyjnych sprawdź postęp po przejściu do innej aplikacji, wznowienie po wyłączeniu i włączeniu Wi-Fi oraz znacznik „Na PC” po odbiorze. Sprawdź, że na sieci taryfowej Paczka czeka. Lista T3 · część 1/3: odbierz tryb ręczny i ostrzeżenie z albumu Prywatne na danych demonstracyjnych. Sprawdź trzy wybory, oba motywy, tekst 200%, czytnik i skalę animacji 0. Lista T2: sprawdź skan fizycznego kodu QR w Kliszy i aparacie systemowym, zachowanie parowania po ponownym uruchomieniu, wskaźnik, adres ręczny i „Zapomnij Ciemnię”. Lista H (0.10.0): sprawdź karty, sumę i odliczanie „Duże i nieotwierane”, egzemplarz „Zostaw” i Przeglądarkę grupy. Sprawdź „Pokaż w siatce”, „Uprzątnij album”, ignorowanie, cztery progi i przeniesienie do Kosza. Odbierz oba motywy, tekst 200%, czytnik ekranu i skalę animacji 0. Pełne listy w docs/plans/LOOP-1.md.

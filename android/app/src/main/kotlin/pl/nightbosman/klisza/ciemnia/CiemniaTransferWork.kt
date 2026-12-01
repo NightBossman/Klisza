@@ -33,6 +33,7 @@ import pl.nightbosman.klisza.core.data.SettingsRepository
 import pl.nightbosman.klisza.core.data.TransferQueue
 import pl.nightbosman.klisza.core.model.QueueMode
 import pl.nightbosman.klisza.core.transfer.CiemniaClient
+import pl.nightbosman.klisza.core.transfer.CiemniaConnection
 import pl.nightbosman.klisza.core.transfer.PairedDevice
 import pl.nightbosman.klisza.core.transfer.PairingStore
 
@@ -44,27 +45,34 @@ internal data class BatchProgress(val batchId: String, val completed: Int, val t
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class CiemniaTransferWork(context: Context, private val queue: TransferQueue,
-    private val settings: SettingsRepository, private val store: PairingStore, private val sender: CiemniaQueueSender) {
+    private val settings: SettingsRepository, private val store: PairingStore, private val sender: CiemniaQueueSender,
+    private val notifications: TransferNotifications) {
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val manager by lazy { WorkManager.getInstance(context) }
     private val client = CiemniaClient(context)
     private val mutex = Mutex()
     private val pauseMutex = Mutex()
+    private val availabilityMutex = Mutex()
+    private var announcedReceiver: String? = null
     private val pausingBatch = MutableStateFlow<String?>(null)
     private val activeAttempt = MutableStateFlow<Pair<String, Job>?>(null)
     private val visible = MutableStateFlow(false)
-    private val paired = store.pairingChanges.map {
-        try { store.read() } catch (_: IOException) { null }
-    }.shareIn(appScope, SharingStarted.Eagerly, replay = 1)
+    private val paired = store.pairingChanges.map { readPaired() }
+        .shareIn(appScope, SharingStarted.Eagerly, replay = 1)
     private val eligible = combine(queue.hasUnpausedBatches, queue.hasRequestedBatches,
         settings.settings.map { it.queueMode }.distinctUntilChanged()) { pending, requested, mode ->
         requested || pending && mode == QueueMode.IMMEDIATE
     }.distinctUntilChanged()
-    private val targets = combine(eligible, paired) { allowed, device -> device.takeIf { allowed } }
+    private val watchAvailability = combine(queue.hasUnpausedBatches, notifications.availabilityEnabled) { pending, enabled ->
+        pending && enabled
+    }.distinctUntilChanged()
+    private val targets = combine(eligible, watchAvailability, paired) { allowed, watch, device ->
+        device.takeIf { allowed || watch }
+    }
         .distinctUntilChangedBy { it?.deviceId }
         .shareIn(appScope, SharingStarted.Eagerly, replay = 1)
-    private val discoveries = combine(visible, eligible, paired) { foreground, allowed, device ->
-        device.takeIf { foreground || allowed }
+    private val discoveries = combine(visible, eligible, watchAvailability, paired) { foreground, allowed, watch, device ->
+        device.takeIf { foreground || allowed || watch }
     }.distinctUntilChangedBy { it?.deviceId }.flatMapLatest { device ->
         if (device == null) flowOf(null to emptyList())
         else client.discover(flowOf(true), flowOf(false), flowOf(device.fingerprint))
@@ -89,6 +97,20 @@ internal class CiemniaTransferWork(context: Context, private val queue: Transfer
                 }
             }
         }
+        appScope.launch {
+            combine(watchAvailability, paired) { enabled, device -> device.takeIf { enabled } }
+                .distinctUntilChangedBy { it?.deviceId }.collectLatest { device ->
+                    if (device == null) {
+                        availabilityMutex.withLock { clearAvailability() }
+                    } else {
+                        combine(client.watchUnmeteredWifi(), addresses(device)) { wifi, addresses -> wifi to addresses }
+                            .distinctUntilChanged().collectLatest { (wifi, _) ->
+                                if (wifi) checkAvailability(device)
+                                else availabilityMutex.withLock { clearAvailability() }
+                            }
+                    }
+                }
+        }
     }
 
     fun addresses(device: PairedDevice) = discoveries.map { (id, addresses) ->
@@ -104,15 +126,18 @@ internal class CiemniaTransferWork(context: Context, private val queue: Transfer
         if (targets.replayCache.lastOrNull() != null) scheduleNow()
     }
 
-    suspend fun request() {
-        queue.requestPendingBatches()
+    suspend fun request(receiverId: String? = null) = pauseMutex.withLock {
+        if (receiverId != null && readPaired()?.deviceId?.toString() != receiverId) return@withLock
+        queue.requestPendingBatches(includePaused = receiverId == null)
         kick()
     }
 
     suspend fun pause(batchId: String) = pauseMutex.withLock {
+        val active = activeAttempt.value
+        if (active?.first != batchId) return@withLock
         pausingBatch.value = batchId
         try {
-            activeAttempt.value?.takeIf { it.first == batchId }?.second?.cancel(TransferPaused())
+            active.second.cancel(TransferPaused())
             mutex.withLock { queue.pauseBatch(batchId) }
         } finally {
             pausingBatch.value = null
@@ -139,11 +164,40 @@ internal class CiemniaTransferWork(context: Context, private val queue: Transfer
     }
 
     private suspend fun immediate() = settings.settings.first().queueMode == QueueMode.IMMEDIATE
+    private suspend fun readPaired() = try { store.read() } catch (_: IOException) { null }
+
+    private suspend fun checkAvailability(device: PairedDevice) = availabilityMutex.withLock {
+        val receiverId = device.deviceId.toString()
+        val revision = store.pairingChanges.value
+        if (readPaired()?.deviceId != device.deviceId) return@withLock
+        if (!notifications.availabilityEnabled.value || !notifications.hasPermission() || !client.hasUnmeteredWifi()) {
+            clearAvailability()
+            return@withLock
+        }
+        val addresses = withTimeoutOrNull(1_500) { addresses(device).first { it.isNotEmpty() } }.orEmpty()
+        val response = client.connect(device, addresses) as? CiemniaConnection.Connected
+        if (store.pairingChanges.value != revision) return@withLock
+        val pending = queue.waitingTransferCount()
+        if (response?.status?.receiving != true || pending == 0) {
+            clearAvailability()
+        } else if (announcedReceiver != receiverId && notifications.available(receiverId, pending)) {
+            announcedReceiver = receiverId
+        }
+    }
+
+    private fun clearAvailability() {
+        notifications.clearAvailability()
+        announcedReceiver = null
+    }
 
     suspend fun run(foreground: suspend (BatchProgress) -> Unit): Boolean = mutex.withLock {
         val revision = store.pairingChanges.value
         val device = store.read() ?: return@withLock true
-        val batch = queue.nextBatch(immediate()) ?: return@withLock true
+        val batch = queue.nextBatch(immediate())
+        if (batch == null) {
+            if (notifications.availabilityEnabled.value && queue.waitingTransferCount() > 0) checkAvailability(device)
+            return@withLock true
+        }
         if (pausingBatch.value == batch.batchId) return@withLock true
         if (!client.hasUnmeteredWifi()) return@withLock true
         val at = batch.retryAtMs
@@ -208,11 +262,9 @@ internal class CiemniaTransferWork(context: Context, private val queue: Transfer
 }
 
 class CiemniaTransferWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
-    private val notifications = TransferNotifications(context)
-
     override suspend fun doWork(): Result = try {
         val app = applicationContext as KliszaApplication
-        if (app.transferWork.run { setForeground(notifications.foreground(it)) }) Result.success()
+        if (app.transferWork.run { setForeground(app.transferNotifications.foreground(it)) }) Result.success()
         else Result.retry()
     } catch (_: IOException) {
         Result.retry()

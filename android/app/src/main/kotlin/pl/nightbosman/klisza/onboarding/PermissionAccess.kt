@@ -11,6 +11,7 @@ import android.os.Environment
 import android.os.Build
 import android.provider.MediaStore
 import android.provider.Settings
+import pl.nightbosman.klisza.KliszaApplication
 import pl.nightbosman.klisza.core.model.MediaAccess
 import pl.nightbosman.klisza.core.model.OnboardingStep
 
@@ -46,9 +47,10 @@ class AndroidPermissionAccess(context: Context) : PermissionAccess {
 
     private fun granted(permission: String) = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
-    override fun open(target: AccessTarget): Boolean = openWithFallback(
-        intents(target),
-    ) { intent -> context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    override fun open(target: AccessTarget): Boolean {
+        if (target == AccessTarget.MIUI_POPUPS) (context as KliszaApplication).transferNotifications.createChannels()
+        return openWithFallback(intents(target)) { intent -> context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
 
     internal fun intents(target: AccessTarget): List<Intent> {
         val packageUri = Uri.parse("package:${context.packageName}")

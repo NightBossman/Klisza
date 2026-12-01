@@ -83,6 +83,8 @@ fun OnboardingScreen(
                     state.saving, onOpen, onConfirm)
                 MiuiSetting(R.string.onboarding_popups, settings.miuiPopupsConfirmed, AccessTarget.MIUI_POPUPS,
                     state.saving, onOpen, onConfirm)
+                Text(stringResource(R.string.onboarding_miui_error_popups), style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center)
             }
             if (state.step == OnboardingStep.READY) InitialIndexProgress(state.index)
             if (state.step == OnboardingStep.READY && state.index is InitialIndexState.Failed) {
