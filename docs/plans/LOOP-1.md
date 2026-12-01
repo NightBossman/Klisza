@@ -547,6 +547,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
   - **Części** (jedna sesja na część):
     1. okno ciemni oraz sekcje W toku, Kolejka i Historia z akcjami.
     2. karty błędów, „Testuj połączenie” z łańcuchem diagnostyki, dziennik zdarzeń z kopiowaniem.
+  Wynik (2026-12-01): Ukończono część 1/2. Okno ciemni odświeża stan i mierzy opóźnienie. W toku pokazuje postęp, prędkość i szacowany czas, Kolejka obsługuje akcje Paczek i elementów, a Historia pokazuje sposób odbioru i sprawdza obecność na PC (D-345–347). Zaliczone buildy Androida, podpis, lint, granice modułów, zasoby, repo-guard, 153 testy JVM, 55 prób zakresu i 262 próby regresji na POCO. Jedną próbę pominięto z powodu braku karty SD.
 - **T5 · Usuwanie a transfer** (KL-USUWANIE-2, KL-USUWANIE-4 do KL-USUWANIE-6, KL-USUWANIE-8, D-096 do D-099): ustawienie poziomu ostrzeżeń.
 - **T6 · Archiwizacja** (KL-ARCHIWUM-1, KL-ARCHIWUM-2, KL-ORG-4, KL-KOLEJKA-6, D-100 do D-102) oraz sekcja „Kopia zapasowa” w Statystykach.
 - **T7 · Zgodność i test od końca do końca.**
