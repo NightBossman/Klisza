@@ -542,6 +542,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
   - Przycisk „Wyślij do Ciemni” trafia do przeglądarki i do paska zaznaczania.
   Wynik (2026-11-30): W części 1/3 Przeglądarka i zaznaczenie tworzą trwałe Paczki z ostrzeżeniem o Prywatnych, a Klisza wznawia wysyłkę od przesunięcia Ciemni (D-336–338). Zaliczone buildy, podpis, lint, granice modułów, zasoby, repo-guard, 150 testów JVM, 37 prób zakresu na POCO i 256 prób regresji po powtórce Sortowania. Próbę SD pominięto z braku karty.
   Wynik (2026-11-30): W części 2/3 WorkManager wysyła Paczki w tle przez Wi-Fi bez limitu danych z postępem i ponawianiem według klas błędów. Odbiór aktualizuje „Na PC” i zwalnia wstrzymanie w Koszu (D-339–341). Zaliczone buildy, podpis, lint, granice modułów, zasoby, repo-guard, 152 testy JVM, 40 prób zakresu i 259 prób regresji na POCO, z jedną pominiętą próbą SD.
+  Wynik (2026-12-01): W części 3/3 Klisza dodała wstrzymanie Paczki, powiadomienia o odbiorze i błędach, opcjonalne „Ciemnia dostępna” i ustawienia kanałów transferu (D-342–344). Zaliczone buildy, podpis, lint, granice modułów, zasoby, repo-guard, 152 testy JVM, 64 próby zakresu i 261 prób regresji na POCO. Próbę karty SD pominięto z braku karty.
 - **T4 · Centrum Ciemni** (KL-CENTRUM-1 do KL-CENTRUM-6, D-090 do D-092, DS-EKRANY-9).
   - **Części** (jedna sesja na część):
     1. okno ciemni oraz sekcje W toku, Kolejka i Historia z akcjami.
