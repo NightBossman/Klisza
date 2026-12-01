@@ -2076,3 +2076,9 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Centrum odczytuje stan na pierwszym planie co 10 s. Mierzy czas samego żądania `GET /v1/ping` po negocjacji TLS i odczycie stanu, na tym samym połączeniu. Zamknięcie Centrum kończy cykl. Wskaźnik na pozostałych ekranach nadal reaguje na zmiany sieci i wykrywania według D-335.
 - **Dlaczego:** Wynik opisuje opóźnienie żądania. Wskaźnik pozostaje aktualny bez stałego odpytywania poza Centrum.
+
+### D-346 · Zakres i trwałość akcji Kolejki (etap T4 · część 1/2)
+
+- **Decyzja:** Room 12 zapisuje priorytet pliku i ukrycie usuniętego wpisu Kolejki. „Wyślij teraz” w trybie ręcznym uruchamia tylko wskazane pliki, „Pomiń” pozostawia wpis zakończony, a „Usuń z kolejki” ukrywa wpis. Ciemnia dostaje pierwotną liczbę elementów przy wznowieniu tej samej Paczki. „Wyślij kolejkę” omija wstrzymane Paczki, które wznawia się osobno.
+- **Decyzja:** Akcje czekają na zatrzymanie aktywnej próby tej samej Paczki. Zweryfikowany odbiór jest zapisywany także wtedy, gdy w tym samym czasie przerwano próbę. Anulowanie obowiązuje lokalnie również bez połączenia. Przy dostępnej sparowanej Ciemni Klisza prosi ją o skasowanie części pliku i zamknięcie anulowanej Paczki.
+- **Dlaczego:** To zachowuje zakres wyboru po utracie procesu, chroni pliki telefonu i lokalne potwierdzenia odbioru oraz pozostawia zgodne zgłoszenie Paczki przy ponowieniu.

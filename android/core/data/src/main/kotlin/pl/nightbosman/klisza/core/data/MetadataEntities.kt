@@ -40,6 +40,8 @@ data class TransferQueueEntity(
     val deleteAfterReceipt: Boolean = false,
     @ColumnInfo(defaultValue = "0") val privateApproved: Boolean = false,
     val declaration: String? = null,
+    @ColumnInfo(defaultValue = "0") val sendNow: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val removedFromQueue: Boolean = false,
 )
 
 @Entity(tableName = "receipts", indices = [Index("mediaId"), Index("contentHash"),

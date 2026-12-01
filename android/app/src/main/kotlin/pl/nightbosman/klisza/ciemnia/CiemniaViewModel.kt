@@ -127,7 +127,8 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
             combine(transferWork.progress, queue?.transferError ?: flowOf(null), retryable) { progress, code, canRetry ->
                 Triple(progress, ErrorCode.entries.firstOrNull { it.wireCode == code }, canRetry)
             }.collect { (progress, error, canRetry) ->
-                mutableState.update { it.copy(transferProgress = progress, transferError = error, canRetryTransfers = canRetry) }
+                        mutableState.update { it.copy(transferProgress = progress?.percent?.div(100f),
+                            transferError = error, canRetryTransfers = canRetry) }
             }
         }
     }

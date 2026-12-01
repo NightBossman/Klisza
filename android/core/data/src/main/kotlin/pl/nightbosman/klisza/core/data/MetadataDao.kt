@@ -9,6 +9,9 @@ import androidx.room.Query
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
+private const val PRIORITY_TRANSFER = "EXISTS (SELECT 1 FROM transfer_queue q WHERE q.batchId = batches.batchId" +
+    " AND q.sendNow = 1 AND q.state IN ('QUEUED', 'SENDING', 'VERIFYING'))"
+
 internal data class FavoriteState(val mediaId: String, val isFavorite: Boolean)
 
 @Dao
@@ -153,21 +156,30 @@ abstract class MetadataDao {
     abstract fun observeStatsTrash(): Flow<List<StatsTrashEntry>>
     @Query("SELECT * FROM batches WHERE batchId = :batchId") abstract suspend fun batch(batchId: String): BatchEntity?
     @Query("""
-        SELECT * FROM batches WHERE finishedAtMs IS NULL AND state != 'PAUSED' AND (:immediate OR sendRequested = 1)
-        ORDER BY createdAtMs, rowid LIMIT 1
-    """)
+        SELECT * FROM batches WHERE finishedAtMs IS NULL AND state != 'PAUSED'
+        AND (:immediate OR sendRequested = 1 OR state = 'SENDING' OR
+        """ + PRIORITY_TRANSFER + ") ORDER BY " + PRIORITY_TRANSFER + " DESC, createdAtMs, rowid LIMIT 1")
     internal abstract suspend fun nextBatch(immediate: Boolean): BatchEntity?
     @Query("SELECT EXISTS(SELECT 1 FROM batches WHERE finishedAtMs IS NULL)")
     internal abstract fun observePendingBatches(): Flow<Boolean>
     @Query("SELECT EXISTS(SELECT 1 FROM batches WHERE finishedAtMs IS NULL AND state != 'PAUSED')")
     internal abstract fun observeUnpausedBatches(): Flow<Boolean>
-    @Query("SELECT EXISTS(SELECT 1 FROM batches WHERE finishedAtMs IS NULL AND state != 'PAUSED' AND sendRequested = 1)")
+    @Query("SELECT EXISTS(SELECT 1 FROM batches WHERE finishedAtMs IS NULL AND state != 'PAUSED'" +
+        " AND (sendRequested = 1 OR state = 'SENDING' OR " +
+        PRIORITY_TRANSFER + "))")
     internal abstract fun observeRequestedBatches(): Flow<Boolean>
     @Query("""
         UPDATE batches SET state = CASE WHEN state = 'PAUSED' THEN 'QUEUED' ELSE state END, sendRequested = 1
         WHERE finishedAtMs IS NULL AND ((state = 'PAUSED' AND :includePaused) OR (state != 'PAUSED' AND sendRequested = 0))
     """)
     internal abstract suspend fun requestPendingBatches(includePaused: Boolean)
+    @Query("UPDATE batches SET state = 'QUEUED', sendRequested = 1 WHERE batchId = :batchId AND state = 'PAUSED' AND finishedAtMs IS NULL")
+    internal abstract suspend fun resumeBatch(batchId: String)
+    @Query("""
+        UPDATE transfer_queue SET sendNow = 1 WHERE fileId = :fileId AND batchId = :batchId AND state = 'QUEUED'
+        AND EXISTS (SELECT 1 FROM batches b WHERE b.batchId = :batchId AND b.finishedAtMs IS NULL AND b.state != 'PAUSED')
+    """)
+    internal abstract suspend fun prioritizeTransfer(batchId: String, fileId: String)
     @Query("""
         SELECT COUNT(*) FROM transfer_queue q JOIN batches b ON q.batchId = b.batchId
         WHERE b.finishedAtMs IS NULL AND b.state != 'PAUSED' AND q.state IN ('QUEUED', 'SENDING', 'VERIFYING')
@@ -184,30 +196,37 @@ abstract class MetadataDao {
     internal abstract fun observeTransferError(): Flow<String?>
     @Query("""
         UPDATE transfer_queue SET state = 'QUEUED', errorCode = NULL, attemptCount = 0, retryAtMs = NULL
-        WHERE state = 'FAILED' AND batchId IN (
-            SELECT batchId FROM batches WHERE state = 'FAILED' AND (ciemniaId IS NULL OR ciemniaId = :ciemniaId))
+        WHERE state = 'FAILED' AND batchId IN (SELECT batchId FROM batches WHERE state = 'FAILED'
+            AND (ciemniaId IS NULL OR ciemniaId = :ciemniaId) AND (:batchId IS NULL OR batchId = :batchId))
     """)
-    internal abstract suspend fun retryFailedTransfers(ciemniaId: String)
+    internal abstract suspend fun retryFailedTransfers(ciemniaId: String, batchId: String?)
     @Query("""
         UPDATE batches SET state = 'QUEUED', finishedAtMs = NULL, errorCode = NULL, attemptCount = 0,
             retryAtMs = NULL, sendRequested = 1
-        WHERE state = 'FAILED' AND (ciemniaId IS NULL OR ciemniaId = :ciemniaId)
+        WHERE state = 'FAILED' AND (ciemniaId IS NULL OR ciemniaId = :ciemniaId) AND (:batchId IS NULL OR batchId = :batchId)
     """)
-    internal abstract suspend fun retryFailedBatches(ciemniaId: String)
+    internal abstract suspend fun retryFailedBatches(ciemniaId: String, batchId: String?)
+    @Query("""
+        UPDATE transfer_queue SET state = 'QUEUED', errorCode = NULL, attemptCount = 0, retryAtMs = NULL, sendNow = 1
+        WHERE state = 'FAILED' AND batchId = :batchId AND EXISTS (SELECT 1 FROM batches b
+            WHERE b.batchId = :batchId AND b.finishedAtMs IS NULL AND b.state != 'PAUSED'
+            AND (b.ciemniaId IS NULL OR b.ciemniaId = :ciemniaId))
+    """)
+    internal abstract suspend fun retryFailedItemsInPendingBatch(ciemniaId: String, batchId: String)
     @Query("SELECT EXISTS(SELECT 1 FROM batches WHERE state = 'FAILED' UNION ALL SELECT 1 FROM transfer_queue WHERE state = 'FAILED')")
     internal abstract fun observeFailedTransfers(): Flow<Boolean>
     @Query("SELECT EXISTS(SELECT 1 FROM batches WHERE state = 'FAILED' AND (ciemniaId IS NULL OR ciemniaId = :ciemniaId))")
     internal abstract fun observeRetryableBatches(ciemniaId: String): Flow<Boolean>
     @Query("""
         SELECT COUNT(*) AS total, COUNT(CASE WHEN q.state IN ('RECEIVED', 'FAILED', 'CANCELLED') THEN 1 END) AS completed
-        FROM transfer_queue q JOIN batches b ON q.batchId = b.batchId WHERE b.finishedAtMs IS NULL
+        FROM transfer_queue q JOIN batches b ON q.batchId = b.batchId WHERE b.finishedAtMs IS NULL AND q.removedFromQueue = 0
     """)
     internal abstract suspend fun queueProgress(): QueueProgress
     @Query("""
         UPDATE transfer_queue SET state = 'FAILED', errorCode = :code, retryAtMs = NULL
-        WHERE batchId = :batchId AND state IN ('QUEUED', 'SENDING', 'VERIFYING')
+        WHERE batchId = :batchId AND state IN ('QUEUED', 'SENDING', 'VERIFYING') AND (NOT :onlyPriority OR sendNow = 1)
     """)
-    internal abstract suspend fun failPendingTransfers(batchId: String, code: String)
+    internal abstract suspend fun failPendingTransfers(batchId: String, code: String, onlyPriority: Boolean)
     @Query("SELECT * FROM transfer_queue WHERE batchId = :batchId ORDER BY position")
     abstract suspend fun transfers(batchId: String): List<TransferQueueEntity>
     @Query("SELECT * FROM receipts WHERE mediaId = :mediaId ORDER BY receiptId")

@@ -16,6 +16,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import pl.nightbosman.klisza.core.data.TransferQueue
 import pl.nightbosman.klisza.core.data.BatchEntity
 import pl.nightbosman.klisza.core.data.ReceiptEntity
@@ -42,27 +43,34 @@ internal class CiemniaQueueSender(
     private val rootAlbumName: String,
 ) {
     suspend fun drain(client: CiemniaClient, device: PairedDevice, addresses: () -> List<CiemniaAddress>,
-        isImmediate: suspend () -> Boolean, onBatch: suspend (String, Int) -> Unit,
-        onProgress: (Int, Float) -> Unit): Long? = withContext(Dispatchers.IO) {
+        takeBatch: suspend () -> Pair<BatchEntity, Boolean>?, onBatch: suspend (String, Int) -> Unit,
+        onProgress: (Int, Float, Long) -> Unit): Long? = withContext(Dispatchers.IO) {
         while (true) {
-            var batch = queue.nextBatch(isImmediate()) ?: break
+            val (next, immediate) = takeBatch() ?: break
+            var batch = next
             batch.retryAtMs?.takeIf { it > System.currentTimeMillis() }?.let { return@withContext it }
             if (batch.ciemniaId != null && batch.ciemniaId != device.ciemniaId) {
                 failBatch(batch, ErrorCode.S2)
                 continue
             }
-            val items = queue.transfers(batch.batchId)
+            val entries = queue.transfers(batch.batchId)
+            val items = entries.filterNot { it.removedFromQueue }
             onBatch(batch.batchId, items.size)
             val totalBytes = batch.totalBytes ?: items.sumOf { queue.source(it.mediaId)?.item?.sizeBytes?.coerceAtLeast(0) ?: 0 }
-            batch = batch.copy(totalBytes = totalBytes, sendRequested = true)
-            queue.putBatch(batch)
+            batch = batch.copy(totalBytes = totalBytes, sendRequested = batch.sendRequested || immediate)
+            queue.putRunningBatch(batch)
             var session: CiemniaUploadSession? = null
             val failure = try {
-                val opened = client.openBatch(device, addresses(), batch.batchId, items.size, totalBytes)
+                val opened = client.openBatch(device, addresses(), batch.batchId, entries.size, totalBytes)
                 session = opened
                 batch = batch.copy(state = TransferState.SENDING, ciemniaId = device.ciemniaId)
-                queue.putBatch(batch)
-                sendFiles(opened, device, items, onProgress)
+                queue.putRunningBatch(batch)
+                val sentEntireBatch = sendFiles(opened, device, items, batch.sendRequested, onProgress)
+                if (!sentEntireBatch) {
+                    queue.putRunningBatch(batch.copy(state = TransferState.QUEUED, errorCode = null,
+                        attemptCount = 0, retryAtMs = null))
+                    continue
+                }
                 session = null
                 opened.finish(batch.batchId)
                 null
@@ -70,7 +78,7 @@ internal class CiemniaQueueSender(
                 val latest = queue.transfers(batch.batchId).filterNot { it.state in terminalStates }
                     .maxOfOrNull { it.retryAtMs ?: 0 } ?: 0
                 val at = maxOf(retry.at, latest)
-                queue.putBatch(batch.copy(errorCode = ErrorCode.F2.wireCode, attemptCount = 0, retryAtMs = at))
+                queue.putRunningBatch(batch.copy(errorCode = ErrorCode.F2.wireCode, attemptCount = 0, retryAtMs = at))
                 return@withContext at
             } catch (failure: ProtocolFailure) {
                 failure.code
@@ -84,11 +92,13 @@ internal class CiemniaQueueSender(
                 val changed = batch.errorCode != failure.wireCode
                 batch = batch.copy(errorCode = failure.wireCode, attemptCount = retry.attempts, retryAtMs = retry.retryAtMs)
                 if (retry.errorClass == ErrorClass.PERMANENT) {
-                    try { session?.finish(batch.batchId) } catch (_: ProtocolFailure) { }
-                    failBatch(batch, failure, device.name)
+                    val closed = failBatch(batch, failure, device.name, onlyPriority = !batch.sendRequested)
+                    if (closed && session != null) withContext(NonCancellable) {
+                        try { withTimeoutOrNull(5_000) { session.finish(batch.batchId) } } catch (_: ProtocolFailure) { }
+                    }
                     if (failure == ErrorCode.S1 || failure == ErrorCode.S2 || failure == ErrorCode.S3) return@withContext null
                 } else {
-                    queue.putBatch(batch)
+                    queue.putRunningBatch(batch)
                     if (changed) notifications.failed(batch.batchId, failure, terminal = false)
                     return@withContext retry.retryAtMs
                 }
@@ -112,41 +122,46 @@ internal class CiemniaQueueSender(
         }
     }
 
-    private suspend fun failBatch(batch: BatchEntity, code: ErrorCode, computer: String? = null) {
+    private suspend fun failBatch(batch: BatchEntity, code: ErrorCode, computer: String? = null, onlyPriority: Boolean = false): Boolean {
         val received = if (computer == null) emptyList() else
             queue.transfers(batch.batchId).filter { it.state == TransferState.RECEIVED }
-        withContext(NonCancellable) {
-            queue.failBatch(batch, code.wireCode)
+        return withContext(NonCancellable) {
+            val closed = queue.failBatch(batch, code.wireCode, onlyPriority)
             notifications.failed(batch.batchId, code, terminal = true)
-            if (computer != null) notifications.completed(batch.batchId, computer, received.size, received.sumOf { it.offsetBytes })
+            if (closed && computer != null) {
+                notifications.completed(batch.batchId, computer, received.size, received.sumOf { it.offsetBytes })
+            }
+            closed
         }
     }
 
     private suspend fun sendFiles(session: CiemniaUploadSession, device: PairedDevice,
-        items: List<TransferQueueEntity>, onProgress: (Int, Float) -> Unit) {
+        items: List<TransferQueueEntity>, entireBatch: Boolean, onProgress: (Int, Float, Long) -> Unit): Boolean {
         val pending = items.filterNot { it.state in terminalStates }
+        val selected = pending.filter { entireBatch || it.sendNow }.sortedByDescending { it.sendNow }
         val total = items.size.coerceAtLeast(1)
         var completed = items.size - pending.size
-        onProgress(completed, completed.toFloat() / total)
-        for (window in pending.chunked(session.status.maxParallelUploads.coerceAtMost(4))) {
+        onProgress(completed, completed.toFloat() / total, 0)
+        for (window in selected.chunked(session.status.maxParallelUploads.coerceAtMost(4))) {
             val fractions = IntArray(window.size)
             coroutineScope {
                 window.mapIndexed { index, item -> async {
-                    fun report(percent: Int) = synchronized(fractions) {
+                    fun report(percent: Int, bytes: Long) = synchronized(fractions) {
                         fractions[index] = percent
                         val current = fractions.sum() / 100f
-                        onProgress(completed + fractions.count { it == 100 }, (completed + current) / total)
+                        onProgress(completed + fractions.count { it == 100 }, (completed + current) / total, bytes)
                     }
                     sendItem(session, device, item, ::report)
-                    report(100)
+                    report(100, 0)
                 } }.awaitAll()
             }
             completed += window.size
         }
+        return selected.size == pending.size
     }
 
     private suspend fun sendItem(session: CiemniaUploadSession, device: PairedDevice, item: TransferQueueEntity,
-        onProgress: (Int) -> Unit) {
+        onProgress: (Int, Long) -> Unit) {
         var entry = item.copy(state = TransferState.SENDING)
         queue.putTransfer(entry)
         try {
@@ -175,7 +190,8 @@ internal class CiemniaQueueSender(
                 }
                 entry = entry.copy(declaration = file.encode())
                 queue.putTransfer(entry)
-                val receipt = session.upload(file,
+                var previousOffset: Long? = null
+                session.upload(file,
                     read = { offset, bytes, count -> readLocal { channel.readFully(offset, ByteBuffer.wrap(bytes, 0, count)) } },
                     beforeDeclare = { verifySource() },
                     beforeCommit = {
@@ -186,17 +202,20 @@ internal class CiemniaQueueSender(
                     onOffset = { offset ->
                         entry = entry.copy(offsetBytes = offset)
                         queue.putTransfer(entry)
-                        onProgress((offset.toDouble() / file.size.coerceAtLeast(1) * 100).toInt().coerceAtMost(99))
+                        val bytes = previousOffset?.let { (offset - it).coerceAtLeast(0) } ?: 0
+                        previousOffset = offset
+                        onProgress((offset.toDouble() / file.size.coerceAtLeast(1) * 100).toInt().coerceAtMost(99), bytes)
+                    }, onReceipt = { receipt ->
+                        try {
+                            deleteCoordinator.recordReceipt(queue, entry.copy(offsetBytes = file.size),
+                                ReceiptEntity("${device.ciemniaId}:${receipt.fileId}", entry.mediaId, receipt.fileId,
+                                    device.ciemniaId, receipt.sha256, receipt.relativePath, receipt.via, receipt.receivedAt.toEpochMilli()))
+                        } catch (_: SecurityException) {
+                            throw ProtocolFailure(ErrorCode.A2)
+                        } catch (_: ArithmeticException) {
+                            throw ProtocolFailure(ErrorCode.X1)
+                        }
                     })
-                try {
-                    deleteCoordinator.recordReceipt(queue, entry.copy(offsetBytes = file.size),
-                        ReceiptEntity("${device.ciemniaId}:${receipt.fileId}", entry.mediaId, receipt.fileId,
-                            device.ciemniaId, receipt.sha256, receipt.relativePath, receipt.via, receipt.receivedAt.toEpochMilli()))
-                } catch (_: SecurityException) {
-                    throw ProtocolFailure(ErrorCode.A2)
-                } catch (_: ArithmeticException) {
-                    throw ProtocolFailure(ErrorCode.X1)
-                }
             }
         } catch (failure: ProtocolFailure) {
             val retry = transferRetry(failure.code, item.errorCode, item.attemptCount, System.currentTimeMillis())

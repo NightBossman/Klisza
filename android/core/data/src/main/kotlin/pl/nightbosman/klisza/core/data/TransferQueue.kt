@@ -15,6 +15,9 @@ sealed interface EnqueueResult {
 
 data class TransferSource(val item: MediaItemEntity, val trash: TrashEntity?, val album: AlbumEntity?)
 data class QueueProgress(val total: Long, val completed: Long)
+data class DiscardedTransfers(val ciemniaId: String?, val files: List<UUID>, val closed: Boolean)
+
+private val pendingStates = setOf(TransferState.QUEUED, TransferState.SENDING, TransferState.VERIFYING)
 
 class TransferQueue(private val database: MediaIndex) {
     private val metadata = database.metadata()
@@ -48,6 +51,10 @@ class TransferQueue(private val database: MediaIndex) {
     suspend fun nextBatch(immediate: Boolean = true) = metadata.nextBatch(immediate)
     suspend fun transfers(batchId: String) = metadata.transfers(batchId)
     suspend fun putBatch(batch: BatchEntity) = metadata.putBatch(batch)
+    suspend fun putRunningBatch(batch: BatchEntity) = database.withTransaction {
+        val current = metadata.batch(batch.batchId) ?: return@withTransaction
+        metadata.putBatch(batch.copy(sendRequested = batch.sendRequested || current.sendRequested))
+    }
     suspend fun putTransfer(item: TransferQueueEntity) = metadata.putTransfer(item)
     suspend fun progress() = metadata.queueProgress()
     suspend fun requestPendingBatches(includePaused: Boolean = true) = metadata.requestPendingBatches(includePaused)
@@ -55,9 +62,42 @@ class TransferQueue(private val database: MediaIndex) {
     suspend fun pauseBatch(batchId: String) = database.withTransaction {
         if (metadata.pauseBatch(batchId) != 0) metadata.resetInterruptedTransfers(batchId)
     }
-    suspend fun retryFailedBatches(ciemniaId: String) = database.withTransaction {
-        metadata.retryFailedTransfers(ciemniaId)
-        metadata.retryFailedBatches(ciemniaId)
+    suspend fun resumeBatch(batchId: String) = metadata.resumeBatch(batchId)
+    suspend fun prioritizeTransfer(batchId: String, fileId: String) = metadata.prioritizeTransfer(batchId, fileId)
+    suspend fun resetInterruptedTransfers(batchId: String) = metadata.resetInterruptedTransfers(batchId)
+    suspend fun retryFailedBatches(ciemniaId: String, batchId: String? = null) = database.withTransaction {
+        if (batchId != null) metadata.retryFailedItemsInPendingBatch(ciemniaId, batchId)
+        metadata.retryFailedTransfers(ciemniaId, batchId)
+        metadata.retryFailedBatches(ciemniaId, batchId)
+    }
+
+    suspend fun discard(batchId: String, fileId: String?, remove: Boolean): DiscardedTransfers? = database.withTransaction {
+        val batch = metadata.batch(batchId)?.takeIf { it.finishedAtMs == null } ?: return@withTransaction null
+        val entries = metadata.transfers(batchId)
+        val discarded = entries.filter {
+            if (fileId == null) it.state in pendingStates || it.state == TransferState.FAILED
+            else it.fileId == fileId && it.state in pendingStates
+        }
+        if (discarded.isEmpty()) return@withTransaction null
+        for (entry in discarded) metadata.putTransfer(entry.copy(state = TransferState.CANCELLED, sendNow = false,
+            errorCode = null, retryAtMs = null, removedFromQueue = remove))
+        metadata.resetInterruptedTransfers(batchId)
+        val discardedIds = discarded.mapTo(hashSetOf()) { it.fileId }
+        val remaining = entries.filterNot { it.fileId in discardedIds }
+        val closed = remaining.none { it.state in pendingStates }
+        val failed = remaining.firstOrNull { it.state == TransferState.FAILED }
+        val state = when {
+            !closed && batch.state == TransferState.PAUSED -> TransferState.PAUSED
+            !closed -> TransferState.QUEUED
+            fileId == null -> TransferState.CANCELLED
+            failed != null -> TransferState.FAILED
+            remaining.any { it.state == TransferState.RECEIVED } -> TransferState.RECEIVED
+            else -> TransferState.CANCELLED
+        }
+        metadata.putBatch(batch.copy(state = state, finishedAtMs = if (closed) System.currentTimeMillis() else null,
+            errorCode = failed?.errorCode.takeIf { state == TransferState.FAILED }, retryAtMs = null, attemptCount = 0))
+        DiscardedTransfers(batch.ciemniaId, discarded.filter { it.declaration != null }.map { UUID.fromString(it.fileId) },
+            closed && state != TransferState.FAILED)
     }
 
     suspend fun recordReceipt(item: TransferQueueEntity, receipt: ReceiptEntity,
@@ -69,13 +109,17 @@ class TransferQueue(private val database: MediaIndex) {
             updateTrashManifest(released)
             metadata.putTrash(released)
         }
-        metadata.putTransfer(item.copy(state = TransferState.RECEIVED, errorCode = null, retryAtMs = null))
+        metadata.putTransfer(item.copy(state = TransferState.RECEIVED, errorCode = null, retryAtMs = null, sendNow = false))
     }
 
-    suspend fun failBatch(batch: BatchEntity, code: String) = database.withTransaction {
-        metadata.failPendingTransfers(batch.batchId, code)
-        metadata.putBatch(batch.copy(state = TransferState.FAILED, finishedAtMs = System.currentTimeMillis(),
+    suspend fun failBatch(batch: BatchEntity, code: String, onlyPriority: Boolean = false): Boolean = database.withTransaction {
+        metadata.failPendingTransfers(batch.batchId, code, onlyPriority)
+        val closed = !onlyPriority || metadata.transfers(batch.batchId).none { it.state in pendingStates }
+        val requested = metadata.batch(batch.batchId)?.sendRequested == true
+        metadata.putBatch(batch.copy(state = if (closed) TransferState.FAILED else TransferState.QUEUED,
+            finishedAtMs = System.currentTimeMillis().takeIf { closed }, sendRequested = batch.sendRequested || requested,
             errorCode = code, retryAtMs = null))
+        closed
     }
 
     suspend fun source(mediaId: String): TransferSource? = database.withTransaction {

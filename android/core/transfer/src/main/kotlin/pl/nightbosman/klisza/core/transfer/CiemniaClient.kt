@@ -74,12 +74,15 @@ class CiemniaClient(context: Context) {
         }
     }
 
-    suspend fun cancelFiles(device: PairedDevice, discovered: List<CiemniaAddress>, fileIds: List<UUID>) {
+    suspend fun cancelFiles(device: PairedDevice, discovered: List<CiemniaAddress>, fileIds: List<UUID>, batchToFinish: UUID?) {
         val route = network.route()
         val transport = PinnedCiemniaTransport(device.fingerprint)
         tryCiemniaAddresses(route.state, device.addresses.copy(discovered = discovered)) { address ->
             transport.exchange(address, route::newSocket) { http, _ ->
                 for (id in fileIds) http.send(CiemniaRequest.CANCEL_FILE, device.credentials, path = "/v1/files/$id")
+                if (batchToFinish != null) {
+                    http.send(CiemniaRequest.FINISH, device.credentials, path = "/v1/batches/$batchToFinish/finish")
+                }
             }
         }
     }

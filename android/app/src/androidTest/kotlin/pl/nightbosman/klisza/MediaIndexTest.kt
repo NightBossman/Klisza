@@ -146,6 +146,42 @@ class MediaIndexTest {
         assertNull(retried.errorCode)
     }
 
+    @Test fun aPriorityFileSurvivesRestartWithoutReleasingTheRestOfTheManualQueue() = runBlocking {
+        migrations.createDatabase(databaseName, 11).close()
+        migrations.runMigrationsAndValidate(databaseName, 12, true, MediaIndex.MIGRATION_11_12).close()
+        val db = open()
+        val first = item().copy(isPrivate = false)
+        val second = first.copy(mediaId = "second", mediaStoreId = 43)
+        val third = first.copy(mediaId = "third", mediaStoreId = 44)
+        db.media().putAlbum(album())
+        db.media().putItems(listOf(first, second, third))
+        val queue = TransferQueue(db)
+        queue.enqueue(listOf(first.mediaId), now = 1)
+        queue.enqueue(listOf(second.mediaId, third.mediaId), now = 2)
+        val older = requireNotNull(queue.nextBatch())
+        queue.pauseBatch(older.batchId)
+        val newer = requireNotNull(queue.nextBatch())
+        val (skip, priority) = queue.transfers(newer.batchId)
+        assertNull(queue.nextBatch(immediate = false))
+        queue.prioritizeTransfer(newer.batchId, priority.fileId)
+        db.close()
+
+        val reopened = TransferQueue(open())
+        assertTrue(reopened.hasRequestedBatches.first())
+        assertEquals(newer.batchId, reopened.nextBatch(immediate = false)?.batchId)
+        assertEquals(listOf(priority.fileId), reopened.transfers(newer.batchId).filter { it.sendNow }.map { it.fileId })
+        assertFalse(requireNotNull(reopened.nextBatch(immediate = false)).sendRequested)
+        reopened.discard(newer.batchId, skip.fileId, remove = false)
+        reopened.discard(newer.batchId, priority.fileId, remove = true)
+        val entries = reopened.transfers(newer.batchId)
+        assertEquals(listOf(TransferState.CANCELLED, TransferState.CANCELLED), entries.map { it.state })
+        assertEquals(listOf(false, true), entries.map { it.removedFromQueue })
+        assertNotNull(reopened.source(priority.mediaId))
+        assertNull(reopened.nextBatch(immediate = false))
+        reopened.resumeBatch(older.batchId)
+        assertEquals(older.batchId, reopened.nextBatch(immediate = false)?.batchId)
+    }
+
     @Test fun aPausedBatchSurvivesRestartAndKeepsItsOffsetUntilExplicitlyResumed() = runBlocking {
         val db = open()
         val item = item().copy(isPrivate = false)

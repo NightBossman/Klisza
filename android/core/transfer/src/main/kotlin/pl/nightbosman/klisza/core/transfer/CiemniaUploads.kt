@@ -5,6 +5,8 @@ import java.time.Instant
 import java.time.format.DateTimeParseException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -74,9 +76,11 @@ class CiemniaUploadSession internal constructor(
     val status: CiemniaStatus,
 ) {
     suspend fun upload(file: FileDeclaration, read: (Long, ByteArray, Int) -> Unit,
-        beforeDeclare: suspend () -> Unit, beforeCommit: suspend () -> Unit, onOffset: suspend (Long) -> Unit): Receipt =
+        beforeDeclare: suspend () -> Unit, beforeCommit: suspend () -> Unit, onOffset: suspend (Long) -> Unit,
+        onReceipt: suspend (Receipt) -> Unit) =
         transport.exchange(address, newSocket) { http, _ ->
-            uploadFile(http, credentials, status.chunkMaxBytes, file, read, beforeDeclare, beforeCommit, onOffset)
+            val receipt = uploadFile(http, credentials, status.chunkMaxBytes, file, read, beforeDeclare, beforeCommit, onOffset)
+            withContext(NonCancellable) { onReceipt(receipt) }
         }
 
     suspend fun finish(batchId: String) {

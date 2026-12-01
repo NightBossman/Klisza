@@ -21,8 +21,8 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ ·
 - T4 · część 1/2: sekcje W toku, Kolejka i Historia z akcjami.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- T4 · część 1/2: okno ciemni odświeża stan i mierzy opóźnienie, gdy Centrum jest otwarte. Klient obsługuje sprawdzanie obecności i anulowanie pliku.
-- Pozostały prezentacja i akcje W toku, Kolejki i Historii oraz kontrole części.
+- T4 · część 1/2: działa okno ciemni oraz operacje Kolejki w Room 12 i WorkManagerze. Wysyłka na żądanie obejmuje wskazany element, a anulowanie zachowuje potwierdzone odbiory.
+- Pozostały widoki W toku, Kolejka i Historia, ich akcje w interfejsie oraz kontrole części.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista T3 · część 3/3: na danych demonstracyjnych odbierz cztery powiadomienia, wstrzymanie i wznowienie Paczki, ustawienia kanałów oraz ekran blokady według listy T w docs/plans/LOOP-1.md. Lista T3 · część 2/3: na danych demonstracyjnych sprawdź postęp po przejściu do innej aplikacji, wznowienie po wyłączeniu i włączeniu Wi-Fi oraz znacznik „Na PC” po odbiorze. Sprawdź, że na sieci taryfowej Paczka czeka. Lista T3 · część 1/3: odbierz tryb ręczny i ostrzeżenie z albumu Prywatne na danych demonstracyjnych. Sprawdź trzy wybory, oba motywy, tekst 200%, czytnik i skalę animacji 0. Lista T2: sprawdź skan fizycznego kodu QR w Kliszy i aparacie systemowym, zachowanie parowania po ponownym uruchomieniu, wskaźnik, adres ręczny i „Zapomnij Ciemnię”. Lista H (0.10.0): sprawdź karty, sumę i odliczanie „Duże i nieotwierane”, egzemplarz „Zostaw” i Przeglądarkę grupy. Sprawdź „Pokaż w siatce”, „Uprzątnij album”, ignorowanie, cztery progi i przeniesienie do Kosza. Odbierz oba motywy, tekst 200%, czytnik ekranu i skalę animacji 0. Pełne listy w docs/plans/LOOP-1.md.

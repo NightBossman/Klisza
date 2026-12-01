@@ -1,5 +1,8 @@
 package pl.nightbosman.klisza.ciemnia
 
+import android.os.SystemClock
+import java.util.UUID
+
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -36,12 +39,14 @@ import pl.nightbosman.klisza.core.transfer.CiemniaClient
 import pl.nightbosman.klisza.core.transfer.CiemniaConnection
 import pl.nightbosman.klisza.core.transfer.PairedDevice
 import pl.nightbosman.klisza.core.transfer.PairingStore
+import pl.nightbosman.klisza.core.transfer.ProtocolFailure
 
 private const val TRANSFER_WORK = "ciemnia-transfer"
 private val transferConstraints = Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build()
-private class TransferPaused : CancellationException()
+private class TransferInterruptedByAction : CancellationException()
 
-internal data class BatchProgress(val batchId: String, val completed: Int, val total: Int, val percent: Int)
+internal data class BatchProgress(val batchId: String, val completed: Int, val total: Int, val percent: Int,
+    val bytesPerSecond: Long = 0)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class CiemniaTransferWork(context: Context, private val queue: TransferQueue,
@@ -51,10 +56,9 @@ internal class CiemniaTransferWork(context: Context, private val queue: Transfer
     private val manager by lazy { WorkManager.getInstance(context) }
     private val client = CiemniaClient(context)
     private val mutex = Mutex()
-    private val pauseMutex = Mutex()
+    private val controlMutex = Mutex()
     private val availabilityMutex = Mutex()
     private var announcedReceiver: String? = null
-    private val pausingBatch = MutableStateFlow<String?>(null)
     private val activeAttempt = MutableStateFlow<Pair<String, Job>?>(null)
     private val visible = MutableStateFlow(false)
     private val paired = store.pairingChanges.map { readPaired() }
@@ -79,7 +83,7 @@ internal class CiemniaTransferWork(context: Context, private val queue: Transfer
             .map { device.deviceId to it }
     }.stateIn(appScope, SharingStarted.Eagerly, null to emptyList())
 
-    private val mutableProgress = MutableStateFlow<Float?>(null)
+    private val mutableProgress = MutableStateFlow<BatchProgress?>(null)
     val progress = mutableProgress.asStateFlow()
 
     init {
@@ -126,28 +130,61 @@ internal class CiemniaTransferWork(context: Context, private val queue: Transfer
         if (targets.replayCache.lastOrNull() != null) scheduleNow()
     }
 
-    suspend fun request(receiverId: String? = null) = pauseMutex.withLock {
+    suspend fun request(receiverId: String? = null, includePaused: Boolean = receiverId == null) = controlMutex.withLock {
         if (receiverId != null && readPaired()?.deviceId?.toString() != receiverId) return@withLock
-        queue.requestPendingBatches(includePaused = receiverId == null)
+        queue.requestPendingBatches(includePaused)
         kick()
     }
 
-    suspend fun pause(batchId: String) = pauseMutex.withLock {
-        val active = activeAttempt.value
-        if (active?.first != batchId) return@withLock
-        pausingBatch.value = batchId
-        try {
-            active.second.cancel(TransferPaused())
-            mutex.withLock { queue.pauseBatch(batchId) }
-        } finally {
-            pausingBatch.value = null
+    suspend fun pause(batchId: String, onlyIfActive: Boolean = true) = controlMutex.withLock {
+        if (onlyIfActive && activeAttempt.value?.first != batchId) return@withLock
+        interrupt(batchId)
+        queue.pauseBatch(batchId)
+        kick()
+    }
+
+    suspend fun resume(batchId: String) = controlMutex.withLock {
+        queue.resumeBatch(batchId)
+        kick()
+    }
+
+    suspend fun sendNow(batchId: String, fileId: String) = controlMutex.withLock {
+        if (interrupt(batchId)) queue.resetInterruptedTransfers(batchId)
+        queue.prioritizeTransfer(batchId, fileId)
+        kick()
+    }
+
+    suspend fun discard(batchId: String, fileId: String? = null, remove: Boolean = false) {
+        val discarded = controlMutex.withLock {
+            interrupt(batchId)
+            queue.discard(batchId, fileId, remove).also { kick() }
+        } ?: return
+        if (!discarded.closed && discarded.files.isEmpty()) return
+        if (discarded.closed) notifications.clearError(batchId)
+        appScope.launch {
+            val device = readPaired()?.takeIf { it.ciemniaId == discarded.ciemniaId } ?: return@launch
+            try {
+                withTimeoutOrNull(5_000) {
+                    client.cancelFiles(device, addresses(device).first(), discarded.files,
+                        UUID.fromString(batchId).takeIf { discarded.closed })
+                }
+            } catch (_: ProtocolFailure) {
+                // The local cancellation still applies when the receiver is offline.
+            }
         }
+    }
+
+    suspend fun retryFailed(ciemniaId: String, batchId: String? = null) = controlMutex.withLock {
+        if (batchId != null && interrupt(batchId)) queue.resetInterruptedTransfers(batchId)
+        queue.retryFailedBatches(ciemniaId, batchId)
         kick()
     }
 
-    suspend fun retryFailed(ciemniaId: String) {
-        queue.retryFailedBatches(ciemniaId)
-        kick()
+    private suspend fun interrupt(batchId: String): Boolean {
+        val active = activeAttempt.value?.takeIf { it.first == batchId } ?: return false
+        active.second.cancel(TransferInterruptedByAction())
+        active.second.join()
+        return true
     }
 
     private fun scheduleNow() {
@@ -198,13 +235,7 @@ internal class CiemniaTransferWork(context: Context, private val queue: Transfer
             if (notifications.availabilityEnabled.value && queue.waitingTransferCount() > 0) checkAvailability(device)
             return@withLock true
         }
-        if (pausingBatch.value == batch.batchId) return@withLock true
         if (!client.hasUnmeteredWifi()) return@withLock true
-        val at = batch.retryAtMs
-        if (at != null && at > System.currentTimeMillis()) {
-            scheduleRetry(at)
-            return@withLock true
-        }
         coroutineScope {
             val send = async {
                 val attempt = requireNotNull(currentCoroutineContext()[Job])
@@ -215,22 +246,35 @@ internal class CiemniaTransferWork(context: Context, private val queue: Transfer
                 try {
                     var current = BatchProgress(batch.batchId, 0, 0, 0)
                     var inForeground = false
+                    var started = 0L
+                    var transferred = 0L
                     withTimeoutOrNull(1_500) { addresses(device).first { it.isNotEmpty() } }
                     val retryAt = sender.drain(client, device, {
                         val cached = discoveries.value
                         cached.second.takeIf { cached.first == device.deviceId }.orEmpty()
-                    }, ::immediate, onBatch = { batchId, total ->
-                        activeAttempt.value = batchId to attempt
-                        if (pausingBatch.value == batchId) throw TransferPaused()
+                    }, takeBatch = {
+                        controlMutex.withLock {
+                            val immediate = immediate()
+                            val next = queue.nextBatch(immediate)
+                            activeAttempt.value = next?.let { it.batchId to attempt }
+                            next?.let { it to immediate }
+                        }
+                    }, onBatch = { batchId, total ->
                         current = BatchProgress(batchId, 0, total, 0)
+                        started = SystemClock.elapsedRealtime()
+                        transferred = 0L
                         if (inForeground) updates.value = current else {
                             foreground(current)
                             inForeground = true
                         }
-                        mutableProgress.value = 0f
-                    }) { completed, fraction ->
-                        updates.value = current.copy(completed = completed, percent = (fraction * 100).toInt())
-                        mutableProgress.value = fraction
+                        mutableProgress.value = current
+                    }) { completed, fraction, bytes ->
+                        transferred += bytes
+                        val elapsed = (SystemClock.elapsedRealtime() - started).coerceAtLeast(1)
+                        val progress = current.copy(completed = completed, percent = (fraction * 100).toInt(),
+                            bytesPerSecond = (transferred * 1000.0 / elapsed).toLong())
+                        updates.value = progress
+                        mutableProgress.value = progress
                     }
                     retryAt?.let { scheduleRetry(it) }
                 } finally {
@@ -252,7 +296,7 @@ internal class CiemniaTransferWork(context: Context, private val queue: Transfer
                 true
             } catch (cancelled: CancellationException) {
                 currentCoroutineContext().ensureActive()
-                cancelled is TransferPaused || store.pairingChanges.value != revision
+                cancelled is TransferInterruptedByAction || store.pairingChanges.value != revision
             } finally {
                 pairingWatcher.cancel()
                 networkWatcher.cancel()
