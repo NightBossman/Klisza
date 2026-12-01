@@ -45,6 +45,7 @@ import pl.nightbosman.klisza.albums.PrivateAlbumAccess
 import pl.nightbosman.klisza.navigation.NavigationViewModel
 import pl.nightbosman.klisza.navigation.GalleryScreen
 import pl.nightbosman.klisza.ciemnia.CiemniaViewModel
+import pl.nightbosman.klisza.ciemnia.opensTransferHub
 import pl.nightbosman.klisza.ciemnia.pairingLink
 import pl.nightbosman.klisza.photos.PhotosViewModel
 import pl.nightbosman.klisza.viewer.ExternalViewer
@@ -55,6 +56,7 @@ class MainActivity : ComponentActivity() {
     private var externalSequence = 0
     private var startedForView = false
     private var openingPairing by mutableStateOf(false)
+    private var openingTransferHub by mutableStateOf(false)
     private val dependencies get() = application as KliszaApplication
     private var pendingTrashAction by mutableStateOf<TrashNotificationAction?>(null)
     private var restoreTrashRequested by mutableStateOf(false)
@@ -115,10 +117,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) {
             pendingTrashAction = intent.trashNotificationAction()
+            openingTransferHub = intent.opensTransferHub()
             if (!openPairingLink(intent)) externalView = intent.asMediaView()
             startedForView = externalView != null
         } else {
             pendingTrashAction = savedInstanceState.getString("trashAction")?.let(TrashNotificationAction::valueOf)
+            openingTransferHub = savedInstanceState.getBoolean("openingTransferHub")
             restoreTrashRequested = savedInstanceState.getBoolean("restoreTrashRequested")
             externalView = savedInstanceState.getParcelable("externalView", Intent::class.java)
             externalSequence = savedInstanceState.getInt("externalSequence")
@@ -173,6 +177,12 @@ class MainActivity : ComponentActivity() {
                         openingPairing = false
                     }
                 }
+                LaunchedEffect(openingTransferHub, settings.onboardingCompleted, state.reviewing) {
+                    if (openingTransferHub && settings.onboardingCompleted && !state.reviewing) {
+                        navigation.open(GalleryScreen.CIEMNIA)
+                        openingTransferHub = false
+                    }
+                }
                 LaunchedEffect(pendingTrashAction, settings.onboardingCompleted, state.reviewing) {
                     val action = pendingTrashAction ?: return@LaunchedEffect
                     if (settings.onboardingCompleted && !state.reviewing) {
@@ -223,6 +233,13 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (openPairingLink(intent)) return
+        if (intent.opensTransferHub()) {
+            privateAccess.lock()
+            externalView = null
+            startedForView = false
+            openingTransferHub = true
+            return
+        }
         intent.trashNotificationAction()?.let {
             privateAccess.lock()
             externalView = null
@@ -239,6 +256,7 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString("trashAction", pendingTrashAction?.name)
+        outState.putBoolean("openingTransferHub", openingTransferHub)
         outState.putBoolean("restoreTrashRequested", restoreTrashRequested)
         outState.putParcelable("externalView", externalView)
         outState.putInt("externalSequence", externalSequence)

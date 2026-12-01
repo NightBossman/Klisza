@@ -293,7 +293,8 @@
     <string name="ciemnia_queue_send">Wyślij</string>
     <string name="ciemnia_queue_retry">Ponów</string>
     <string name="ciemnia_progress_channel">Wysyłanie w toku</string>
-    <string name="ciemnia_progress_title">Wysyłanie do Ciemni</string>
+    <string name="ciemnia_progress_notification">Wysyłanie do Ciemni · %1$s/%2$s</string>
+    <string name="ciemnia_transfer_pause">Wstrzymaj</string>
     <string name="ciemnia_queue_mode">Tryb kolejki</string>
     <string name="ciemnia_queue_immediate">Wysyłaj od razu</string>
     <string name="ciemnia_queue_manual">Zbieraj i wyślij ręcznie</string>

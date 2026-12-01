@@ -2055,3 +2055,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Kolejka zapisuje kod, liczbę kolejnych prób i najwcześniejszy czas ponowienia. Zmiana kodu rozpoczyna jego licznik od nowa. E-F2 ma osobny licznik dla każdego pliku. Błędy oczekujące czekają na zmianę sieci, wykrycie Ciemni lub sprawdzenie okresowe. Błędy trwałe czekają na „Ponów”, które zachowuje identyfikatory i wznowienie na tej samej Ciemni.
 - **Dlaczego:** Zapis zachowuje odstęp i liczbę wykorzystanych prób przy otwarciu aplikacji lub restarcie procesu. Zakończone pliki zachowują odbiory przy ponowieniu Paczki.
+
+### D-342 · Wstrzymanie Paczki z powiadomienia (etap T3 · część 3/3)
+
+- **Decyzja:** „Wstrzymaj” zatrzymuje Paczkę wskazaną w powiadomieniu, zachowuje identyfikatory, odbiory i przesunięcia plików. Room zapisuje stan wstrzymania Paczki, a „Wyślij” w obecnym Centrum Ciemni jawnie ją wznawia. Następne Paczki zachowują swój tryb wysyłki.
+- **Dlaczego:** Zmiana sieci i ponowne uruchomienie nie cofają decyzji właściciela. Osobny identyfikator akcji chroni kolejną Paczkę przed tapnięciem w opóźnione powiadomienie.

@@ -63,5 +63,8 @@
         </activity>
         <activity-alias android:name=".TrashNotificationEntry" android:targetActivity=".MainActivity"
             android:exported="false" />
+        <activity-alias android:name=".TransferNotificationEntry" android:targetActivity=".MainActivity"
+            android:exported="false" />
+        <receiver android:name=".ciemnia.TransferPauseReceiver" android:exported="false" />
     </application>
 </manifest>

@@ -153,16 +153,25 @@ abstract class MetadataDao {
     abstract fun observeStatsTrash(): Flow<List<StatsTrashEntry>>
     @Query("SELECT * FROM batches WHERE batchId = :batchId") abstract suspend fun batch(batchId: String): BatchEntity?
     @Query("""
-        SELECT * FROM batches WHERE finishedAtMs IS NULL AND (:immediate OR sendRequested = 1)
+        SELECT * FROM batches WHERE finishedAtMs IS NULL AND state != 'PAUSED' AND (:immediate OR sendRequested = 1)
         ORDER BY createdAtMs, rowid LIMIT 1
     """)
     internal abstract suspend fun nextBatch(immediate: Boolean): BatchEntity?
     @Query("SELECT EXISTS(SELECT 1 FROM batches WHERE finishedAtMs IS NULL)")
     internal abstract fun observePendingBatches(): Flow<Boolean>
-    @Query("SELECT EXISTS(SELECT 1 FROM batches WHERE finishedAtMs IS NULL AND sendRequested = 1)")
+    @Query("SELECT EXISTS(SELECT 1 FROM batches WHERE finishedAtMs IS NULL AND state != 'PAUSED')")
+    internal abstract fun observeUnpausedBatches(): Flow<Boolean>
+    @Query("SELECT EXISTS(SELECT 1 FROM batches WHERE finishedAtMs IS NULL AND state != 'PAUSED' AND sendRequested = 1)")
     internal abstract fun observeRequestedBatches(): Flow<Boolean>
-    @Query("UPDATE batches SET sendRequested = 1 WHERE finishedAtMs IS NULL AND sendRequested = 0")
+    @Query("""
+        UPDATE batches SET state = CASE WHEN state = 'PAUSED' THEN 'QUEUED' ELSE state END, sendRequested = 1
+        WHERE finishedAtMs IS NULL AND (sendRequested = 0 OR state = 'PAUSED')
+    """)
     internal abstract suspend fun requestPendingBatches()
+    @Query("UPDATE batches SET state = 'PAUSED' WHERE batchId = :batchId AND finishedAtMs IS NULL AND state != 'PAUSED'")
+    internal abstract suspend fun pauseBatch(batchId: String): Int
+    @Query("UPDATE transfer_queue SET state = 'QUEUED' WHERE batchId = :batchId AND state IN ('SENDING', 'VERIFYING')")
+    internal abstract suspend fun resetInterruptedTransfers(batchId: String)
     @Query("""
         SELECT errorCode FROM batches WHERE errorCode IS NOT NULL
         ORDER BY finishedAtMs IS NULL DESC, COALESCE(finishedAtMs, createdAtMs) DESC, rowid DESC LIMIT 1

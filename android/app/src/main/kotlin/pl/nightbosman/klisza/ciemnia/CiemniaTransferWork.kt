@@ -1,15 +1,10 @@
 package pl.nightbosman.klisza.ciemnia
 
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.content.Context
-import android.content.pm.ServiceInfo
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
-import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
@@ -22,6 +17,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -33,7 +29,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import pl.nightbosman.klisza.KliszaApplication
-import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.data.SettingsRepository
 import pl.nightbosman.klisza.core.data.TransferQueue
 import pl.nightbosman.klisza.core.model.QueueMode
@@ -42,8 +37,10 @@ import pl.nightbosman.klisza.core.transfer.PairedDevice
 import pl.nightbosman.klisza.core.transfer.PairingStore
 
 private const val TRANSFER_WORK = "ciemnia-transfer"
-private const val PROGRESS_CHANNEL = "transfer_progress"
 private val transferConstraints = Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build()
+private class TransferPaused : CancellationException()
+
+internal data class BatchProgress(val batchId: String, val completed: Int, val total: Int, val percent: Int)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class CiemniaTransferWork(context: Context, private val queue: TransferQueue,
@@ -52,11 +49,14 @@ internal class CiemniaTransferWork(context: Context, private val queue: Transfer
     private val manager by lazy { WorkManager.getInstance(context) }
     private val client = CiemniaClient(context)
     private val mutex = Mutex()
+    private val pauseMutex = Mutex()
+    private val pausingBatch = MutableStateFlow<String?>(null)
+    private val activeAttempt = MutableStateFlow<Pair<String, Job>?>(null)
     private val visible = MutableStateFlow(false)
     private val paired = store.pairingChanges.map {
         try { store.read() } catch (_: IOException) { null }
     }.shareIn(appScope, SharingStarted.Eagerly, replay = 1)
-    private val eligible = combine(queue.hasPendingBatches, queue.hasRequestedBatches,
+    private val eligible = combine(queue.hasUnpausedBatches, queue.hasRequestedBatches,
         settings.settings.map { it.queueMode }.distinctUntilChanged()) { pending, requested, mode ->
         requested || pending && mode == QueueMode.IMMEDIATE
     }.distinctUntilChanged()
@@ -109,6 +109,17 @@ internal class CiemniaTransferWork(context: Context, private val queue: Transfer
         kick()
     }
 
+    suspend fun pause(batchId: String) = pauseMutex.withLock {
+        pausingBatch.value = batchId
+        try {
+            activeAttempt.value?.takeIf { it.first == batchId }?.second?.cancel(TransferPaused())
+            mutex.withLock { queue.pauseBatch(batchId) }
+        } finally {
+            pausingBatch.value = null
+        }
+        kick()
+    }
+
     suspend fun retryFailed(ciemniaId: String) {
         queue.retryFailedBatches(ciemniaId)
         kick()
@@ -129,10 +140,11 @@ internal class CiemniaTransferWork(context: Context, private val queue: Transfer
 
     private suspend fun immediate() = settings.settings.first().queueMode == QueueMode.IMMEDIATE
 
-    suspend fun run(foreground: suspend (Int) -> Unit): Boolean = mutex.withLock {
+    suspend fun run(foreground: suspend (BatchProgress) -> Unit): Boolean = mutex.withLock {
         val revision = store.pairingChanges.value
         val device = store.read() ?: return@withLock true
         val batch = queue.nextBatch(immediate()) ?: return@withLock true
+        if (pausingBatch.value == batch.batchId) return@withLock true
         if (!client.hasUnmeteredWifi()) return@withLock true
         val at = batch.retryAtMs
         if (at != null && at > System.currentTimeMillis()) {
@@ -141,21 +153,35 @@ internal class CiemniaTransferWork(context: Context, private val queue: Transfer
         }
         coroutineScope {
             val send = async {
-                foreground(0)
-                mutableProgress.value = 0f
+                val attempt = requireNotNull(currentCoroutineContext()[Job])
+                val updates = MutableStateFlow<BatchProgress?>(null)
                 val observer = launch {
-                    progress.filterNotNull().map { (it * 100).toInt() }.distinctUntilChanged()
-                        .dropWhile { it == 0 }.collect { foreground(it) }
+                    updates.filterNotNull().collect { foreground(it) }
                 }
                 try {
+                    var current = BatchProgress(batch.batchId, 0, 0, 0)
+                    var inForeground = false
                     withTimeoutOrNull(1_500) { addresses(device).first { it.isNotEmpty() } }
                     val retryAt = sender.drain(client, device, {
                         val cached = discoveries.value
                         cached.second.takeIf { cached.first == device.deviceId }.orEmpty()
-                    }, ::immediate) { mutableProgress.value = it }
+                    }, ::immediate, onBatch = { batchId, total ->
+                        activeAttempt.value = batchId to attempt
+                        if (pausingBatch.value == batchId) throw TransferPaused()
+                        current = BatchProgress(batchId, 0, total, 0)
+                        if (inForeground) updates.value = current else {
+                            foreground(current)
+                            inForeground = true
+                        }
+                        mutableProgress.value = 0f
+                    }) { completed, fraction ->
+                        updates.value = current.copy(completed = completed, percent = (fraction * 100).toInt())
+                        mutableProgress.value = fraction
+                    }
                     retryAt?.let { scheduleRetry(it) }
                 } finally {
                     observer.cancel()
+                    activeAttempt.value = null
                     mutableProgress.value = null
                 }
             }
@@ -172,7 +198,7 @@ internal class CiemniaTransferWork(context: Context, private val queue: Transfer
                 true
             } catch (cancelled: CancellationException) {
                 currentCoroutineContext().ensureActive()
-                store.pairingChanges.value != revision
+                cancelled is TransferPaused || store.pairingChanges.value != revision
             } finally {
                 pairingWatcher.cancel()
                 networkWatcher.cancel()
@@ -182,7 +208,7 @@ internal class CiemniaTransferWork(context: Context, private val queue: Transfer
 }
 
 class CiemniaTransferWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
-    private val notifications = TransferProgressNotification(context)
+    private val notifications = TransferNotifications(context)
 
     override suspend fun doWork(): Result = try {
         val app = applicationContext as KliszaApplication
@@ -192,26 +218,5 @@ class CiemniaTransferWorker(context: Context, parameters: WorkerParameters) : Co
         Result.retry()
     } catch (_: IllegalStateException) {
         Result.retry()
-    }
-}
-
-internal class TransferProgressNotification(private val context: Context) {
-    private val channel by lazy {
-        val manager = context.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(PROGRESS_CHANNEL,
-            context.getString(R.string.ciemnia_progress_channel), NotificationManager.IMPORTANCE_LOW))
-        PROGRESS_CHANNEL
-    }
-
-    fun foreground(percent: Int): ForegroundInfo {
-        val notification = Notification.Builder(context, channel)
-            .setSmallIcon(R.drawable.ic_stat_klisza)
-            .setContentTitle(context.getString(R.string.ciemnia_progress_title))
-            .setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setProgress(100, percent, false)
-            .build()
-        return ForegroundInfo(202, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
     }
 }

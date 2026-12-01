@@ -21,6 +21,7 @@ class TransferQueue(private val database: MediaIndex) {
     private val media = database.media()
 
     val hasPendingBatches = metadata.observePendingBatches().distinctUntilChanged()
+    val hasUnpausedBatches = metadata.observeUnpausedBatches().distinctUntilChanged()
     val hasRequestedBatches = metadata.observeRequestedBatches().distinctUntilChanged()
     val hasFailedTransfers = metadata.observeFailedTransfers().distinctUntilChanged()
     val transferError = metadata.observeTransferError().distinctUntilChanged()
@@ -50,6 +51,9 @@ class TransferQueue(private val database: MediaIndex) {
     suspend fun putTransfer(item: TransferQueueEntity) = metadata.putTransfer(item)
     suspend fun progress() = metadata.queueProgress()
     suspend fun requestPendingBatches() = metadata.requestPendingBatches()
+    suspend fun pauseBatch(batchId: String) = database.withTransaction {
+        if (metadata.pauseBatch(batchId) != 0) metadata.resetInterruptedTransfers(batchId)
+    }
     suspend fun retryFailedBatches(ciemniaId: String) = database.withTransaction {
         metadata.retryFailedTransfers(ciemniaId)
         metadata.retryFailedBatches(ciemniaId)

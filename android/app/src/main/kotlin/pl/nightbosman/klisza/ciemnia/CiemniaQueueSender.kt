@@ -39,7 +39,8 @@ internal class CiemniaQueueSender(
     private val rootAlbumName: String,
 ) {
     suspend fun drain(client: CiemniaClient, device: PairedDevice, addresses: () -> List<CiemniaAddress>,
-        isImmediate: suspend () -> Boolean, onProgress: (Float) -> Unit): Long? = withContext(Dispatchers.IO) {
+        isImmediate: suspend () -> Boolean, onBatch: suspend (String, Int) -> Unit,
+        onProgress: (Int, Float) -> Unit): Long? = withContext(Dispatchers.IO) {
         while (true) {
             var batch = queue.nextBatch(isImmediate()) ?: break
             batch.retryAtMs?.takeIf { it > System.currentTimeMillis() }?.let { return@withContext it }
@@ -48,6 +49,7 @@ internal class CiemniaQueueSender(
                 continue
             }
             val items = queue.transfers(batch.batchId)
+            onBatch(batch.batchId, items.size)
             val totalBytes = batch.totalBytes ?: items.sumOf { queue.source(it.mediaId)?.item?.sizeBytes?.coerceAtLeast(0) ?: 0 }
             batch = batch.copy(totalBytes = totalBytes, sendRequested = true)
             queue.putBatch(batch)
@@ -93,11 +95,11 @@ internal class CiemniaQueueSender(
     }
 
     private suspend fun sendFiles(session: CiemniaUploadSession, device: PairedDevice,
-        items: List<TransferQueueEntity>, onProgress: (Float) -> Unit) {
+        items: List<TransferQueueEntity>, onProgress: (Int, Float) -> Unit) {
         val pending = items.filterNot { it.state in terminalStates }
         val total = items.size.coerceAtLeast(1)
         var completed = items.size - pending.size
-        onProgress(completed.toFloat() / total)
+        onProgress(completed, completed.toFloat() / total)
         for (window in pending.chunked(session.status.maxParallelUploads.coerceAtMost(4))) {
             val fractions = IntArray(window.size)
             coroutineScope {
@@ -105,7 +107,7 @@ internal class CiemniaQueueSender(
                     fun report(percent: Int) = synchronized(fractions) {
                         fractions[index] = percent
                         val current = fractions.sum() / 100f
-                        onProgress((completed + current) / total)
+                        onProgress(completed + fractions.count { it == 100 }, (completed + current) / total)
                     }
                     sendItem(session, device, item, ::report)
                     report(100)
