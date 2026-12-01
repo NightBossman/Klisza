@@ -222,6 +222,16 @@ abstract class MediaDao {
 
     @Query("SELECT " + STATS_COLUMNS + " FROM media_items m WHERE m.mediaId = :mediaId AND " + STATS_VISIBILITY)
     abstract fun observeStatsItem(mediaId: String, includeHidden: Boolean): Flow<StatsMedia?>
+    @Query("SELECT " + GRID_COLUMNS + """,
+        q.fileId, q.state, (q.privateApproved OR m.isPrivate) AS isPrivate, m.isMissing,
+        t.mediaId IS NOT NULL AS inTrash, r.via, r.contentHash AS receiptHash, r.ciemniaId AS receiptCiemniaId
+        FROM transfer_queue q JOIN batches b ON b.batchId = q.batchId
+        JOIN media_items m ON m.mediaId = q.mediaId
+        LEFT JOIN trash t ON t.mediaId = m.mediaId
+        LEFT JOIN receipts r ON r.ciemniaId = b.ciemniaId AND r.fileId = q.fileId
+        WHERE q.batchId = :batchId AND q.removedFromQueue = 0 ORDER BY q.position LIMIT :limit
+    """)
+    internal abstract fun observeHubEntries(batchId: String, limit: Int): Flow<List<HubTransferEntry>>
     @Transaction
     @Query("SELECT " + GRID_COLUMNS + " FROM media_items m WHERE m.albumId = :albumId AND " + AVAILABLE_MEDIA +
         " AND (" + GRID_VISIBILITY + " OR (:showHidden AND NOT EXISTS (" +

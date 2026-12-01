@@ -3,6 +3,7 @@ package pl.nightbosman.klisza.core.data
 import androidx.room.withTransaction
 import java.util.UUID
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import pl.nightbosman.klisza.core.model.TransferState
 
 internal data class TransferCandidate(val mediaId: String, val sizeBytes: Long, val isPrivate: Boolean)
@@ -28,6 +29,9 @@ class TransferQueue(private val database: MediaIndex) {
     val hasRequestedBatches = metadata.observeRequestedBatches().distinctUntilChanged()
     val hasFailedTransfers = metadata.observeFailedTransfers().distinctUntilChanged()
     val transferError = metadata.observeTransferError().distinctUntilChanged()
+    val hubBatches = metadata.observeHubBatches().distinctUntilChanged()
+    fun hubEntries(batchId: String, limit: Int = -1) = media.observeHubEntries(batchId, limit).distinctUntilChanged()
+    suspend fun hubGridTarget(mediaId: String) = media.observeStatsItem(mediaId, includeHidden = true).first()
     fun hasRetryableBatches(ciemniaId: String) = metadata.observeRetryableBatches(ciemniaId).distinctUntilChanged()
 
     suspend fun enqueue(mediaIds: List<String>, approvedPrivate: Set<String> = emptySet(),

@@ -2082,3 +2082,9 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 - **Decyzja:** Room 12 zapisuje priorytet pliku i ukrycie usuniętego wpisu Kolejki. „Wyślij teraz” w trybie ręcznym uruchamia tylko wskazane pliki, „Pomiń” pozostawia wpis zakończony, a „Usuń z kolejki” ukrywa wpis. Ciemnia dostaje pierwotną liczbę elementów przy wznowieniu tej samej Paczki. „Wyślij kolejkę” omija wstrzymane Paczki, które wznawia się osobno.
 - **Decyzja:** Akcje czekają na zatrzymanie aktywnej próby tej samej Paczki. Zweryfikowany odbiór jest zapisywany także wtedy, gdy w tym samym czasie przerwano próbę. Anulowanie obowiązuje lokalnie również bez połączenia. Przy dostępnej sparowanej Ciemni Klisza prosi ją o skasowanie części pliku i zamknięcie anulowanej Paczki.
 - **Dlaczego:** To zachowuje zakres wyboru po utracie procesu, chroni pliki telefonu i lokalne potwierdzenia odbioru oraz pozostawia zgodne zgłoszenie Paczki przy ponowieniu.
+
+### D-347 · Postęp, Historia i Prywatne w Centrum (etap T4 · część 1/2)
+
+- **Decyzja:** Prędkość to średnia od rozpoczęcia bieżącej próby, liczona z nowych potwierdzonych bajtów. Szacunek czasu obejmuje tylko aktualnie zlecone elementy. Historia pokazuje zapisany sposób odbioru, a obecność sprawdza na żądanie według skrótu na Ciemni, która potwierdziła plik.
+- **Decyzja:** Wpis z albumu Prywatne ma kłódkę i etykietę „Prywatne”. Do siatki prowadzą wpisy z dostępnym publicznym elementem. Brak pliku w galerii lub przeniesienie do Kosza daje ikonę zastępczą. Rozwinięta jest jedna Paczka naraz. Miniatury i szczegóły są ładowane osobno dla widocznych Paczek.
+- **Dlaczego:** Wynik po wznowieniu nie zalicza przesunięcia z poprzedniej próby do bieżącej prędkości. Rozwinięcie Paczki nie ujawnia nazwy ani zawartości elementu Prywatnego.

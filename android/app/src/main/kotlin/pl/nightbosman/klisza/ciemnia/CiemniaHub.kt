@@ -1,6 +1,7 @@
 package pl.nightbosman.klisza.ciemnia
 
 import android.Manifest
+import android.graphics.Bitmap
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -12,6 +13,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -34,10 +36,12 @@ import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.designsystem.icons.Ciemnia
 import pl.nightbosman.klisza.core.designsystem.icons.KliszaIcons
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
+import pl.nightbosman.klisza.core.model.ThumbnailRequest
 import pl.nightbosman.klisza.core.transfer.ErrorCode
 
 @Composable
-internal fun CiemniaRoute(model: CiemniaViewModel?, onBack: () -> Unit) {
+internal fun CiemniaRoute(model: CiemniaViewModel?, onBack: () -> Unit,
+    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onReveal: (String, String?, Boolean) -> Unit) {
     val state = model?.state?.collectAsStateWithLifecycle()?.value ?: CiemniaState()
     val context = LocalContext.current
     var scanning by rememberSaveable { mutableStateOf(false) }
@@ -76,12 +80,12 @@ internal fun CiemniaRoute(model: CiemniaViewModel?, onBack: () -> Unit) {
                 })
         }
     } else {
-        CiemniaHub(state, cameraProblem, ::close, onScan = {
+        CiemniaHub(state, model, cameraProblem, ::close, onScan = {
             cameraProblem = null
             if (context.hasPermission(Manifest.permission.CAMERA)) scanning = true
             else cameraPermission.launch(Manifest.permission.CAMERA)
         }.takeIf { model != null }, onPermissions = { context.openAppSettings() },
-            onSend = model?.let { it::requestTransfer }, onRetry = model?.let { it::retryFailedTransfers })
+            loadThumbnail = loadThumbnail, onReveal = onReveal)
     }
     val target = state.step as? PairingStep.Confirm
     if (target != null) {
@@ -104,9 +108,45 @@ internal fun CiemniaRoute(model: CiemniaViewModel?, onBack: () -> Unit) {
 }
 
 @Composable
-internal fun CiemniaHub(state: CiemniaState, cameraProblem: Int?, onBack: () -> Unit,
-    onScan: (() -> Unit)?, onPermissions: () -> Unit, onSend: (() -> Unit)? = null, onRetry: (() -> Unit)? = null) {
-    PairingPage(R.string.ciemnia_hub_title, onBack) {
+private fun CiemniaHub(state: CiemniaState, model: CiemniaViewModel?, cameraProblem: Int?, onBack: () -> Unit,
+    onScan: (() -> Unit)?, onPermissions: () -> Unit, loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?,
+    onReveal: (String, String?, Boolean) -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf<String?>(null) }
+    var cancelBatch by rememberSaveable { mutableStateOf<String?>(null) }
+    val batches = model?.batches?.collectAsStateWithLifecycle(emptyList())?.value.orEmpty().filter { it.itemCount > 0 }
+    val entries = key(expanded) {
+        remember(model, expanded) { expanded?.let { model?.batchEntries(it) } }
+            ?.collectAsStateWithLifecycle(emptyList())?.value.orEmpty()
+    }
+    LazyColumn(Modifier.fillMaxSize().systemBarsPadding(), contentPadding = PaddingValues(KliszaSpacing.screen),
+        verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
+        item("title") {
+            Column(verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
+                KliszaTextButton(onBack) { Text(stringResource(R.string.onboarding_back)) }
+                Text(stringResource(R.string.ciemnia_hub_title), Modifier.semantics { heading() },
+                    style = MaterialTheme.typography.headlineMedium)
+            }
+        }
+        item("connection") { HubConnection(state, cameraProblem, onScan, onPermissions) }
+        if (model != null && (state.device != null || batches.isNotEmpty())) {
+            ciemniaBatches(batches, state, model, expanded, entries, { expanded = it }, { cancelBatch = it }, loadThumbnail, onReveal)
+        }
+    }
+    cancelBatch?.let { batchId ->
+        AlertDialog(onDismissRequest = { cancelBatch = null }, shape = KliszaShapes.dialog,
+            title = { Text(stringResource(R.string.ciemnia_hub_cancel_batch)) },
+            text = { Text(stringResource(R.string.ciemnia_hub_cancel_detail)) },
+            confirmButton = { KliszaTextButton({
+                cancelBatch = null
+                model?.transferAction(HubTransferAction.CANCEL, batchId)
+            }) { Text(stringResource(R.string.ciemnia_hub_cancel_batch)) } },
+            dismissButton = { KliszaTextButton({ cancelBatch = null }) { Text(stringResource(R.string.onboarding_back)) } })
+    }
+}
+
+@Composable
+private fun HubConnection(state: CiemniaState, cameraProblem: Int?, onScan: (() -> Unit)?, onPermissions: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit * 2)) {
         val device = state.device
         if (state.loading) KliszaLoadingIndicator(Modifier.size(32.dp))
         else if (device == null) {
@@ -126,19 +166,8 @@ internal fun CiemniaHub(state: CiemniaState, cameraProblem: Int?, onBack: () -> 
             else -> if (device != null && state.connectionError != null) PairingMessage(state.connectionError.pairingMessage())
         }
         if (state.storageFailed) PairingMessage(R.string.ciemnia_storage_failed)
-        if (device != null && state.hasFailedTransfers) PairingMessage(R.string.ciemnia_failed_transfers)
         state.transferError?.takeIf { device != null && state.transferProgress == null }?.let { code ->
             PairingMessage(code.transferMessage())
-        }
-        if (onSend != null && device != null && state.queuePending) {
-            KliszaButton(onSend, enabled = state.transferProgress == null && !state.saving) {
-                Text(stringResource(R.string.ciemnia_queue_send))
-            }
-        }
-        if (onRetry != null && device != null && state.canRetryTransfers) {
-            KliszaButton(onRetry, enabled = state.transferProgress == null && !state.saving) {
-                Text(stringResource(R.string.ciemnia_queue_retry))
-            }
         }
         if (cameraProblem != null) PairingMessage(cameraProblem)
         if (onScan != null && !state.loading) {
@@ -174,6 +203,7 @@ internal fun PairingMessage(message: Int) {
         color = MaterialTheme.colorScheme.error)
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun CiemniaStatusIcon(indicator: CiemniaIndicator, onClick: () -> Unit) {
     val label = stringResource(indicator.status.label())
@@ -193,8 +223,10 @@ internal fun CiemniaStatusIcon(indicator: CiemniaIndicator, onClick: () -> Unit)
             if (dot != null) Box(Modifier.padding(3.dp).size(6.dp)
                 .align(Alignment.TopEnd).background(dot, CircleShape))
             if (indicator.status == CiemniaStatus.TRANSFERRING) {
-                CircularProgressIndicator(progress = { indicator.progress ?: 0f }, modifier = Modifier.fillMaxSize(),
-                    strokeWidth = 2.dp, color = colors.primary)
+                val progress = { indicator.progress ?: 0f }
+                if (LocalKliszaAnimationsEnabled.current) CircularWavyProgressIndicator(progress,
+                    Modifier.fillMaxSize(), color = colors.primary)
+                else CircularProgressIndicator(progress, Modifier.fillMaxSize(), strokeWidth = 2.dp, color = colors.primary)
             }
         }
     }

@@ -13,12 +13,14 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import pl.nightbosman.klisza.BuildConfig
 import pl.nightbosman.klisza.core.data.EnqueueResult
+import pl.nightbosman.klisza.core.data.HubTransferEntry
 import pl.nightbosman.klisza.core.data.SettingsRepository
 import pl.nightbosman.klisza.core.data.TransferQueue
 import pl.nightbosman.klisza.core.model.QueueMode
 import pl.nightbosman.klisza.core.transfer.*
 
 internal enum class CiemniaStatus { UNPAIRED, UNREACHABLE, CONNECTED, TRANSFERRING, ERROR }
+internal enum class HubTransferAction { PAUSE, RESUME, CANCEL, RETRY_FAILED, SEND_NOW, SKIP, REMOVE }
 
 internal data class CiemniaIndicator internal constructor(
     val status: CiemniaStatus = CiemniaStatus.UNPAIRED,
@@ -61,14 +63,13 @@ internal data class CiemniaState(
     val recentlyReached: Boolean = false,
     val connectionError: ErrorCode? = null,
     val connection: CiemniaConnection.Connected? = null,
-    val queuePending: Boolean = false,
     val queueMode: QueueMode = QueueMode.IMMEDIATE,
-    val transferProgress: Float? = null,
+    val batchProgress: BatchProgress? = null,
     val transferError: ErrorCode? = null,
     val hasFailedTransfers: Boolean = false,
-    val canRetryTransfers: Boolean = false,
     val queueSettingsFailed: Boolean = false,
 ) {
+    val transferProgress get() = batchProgress?.percent?.div(100f)
     val indicator: CiemniaIndicator
         get() = CiemniaIndicator.resolve(device != null, opened, discovered.isNotEmpty(), recentlyReached,
             transferProgress, hasFailedTransfers || transferError?.errorClass == ErrorClass.PERMANENT)
@@ -94,6 +95,19 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
     private var lastReachedAt: Long? = null
     val canEnqueue get() = queue != null
     val canSendInBackground get() = transferWork != null
+    val batches = queue?.hubBatches ?: flowOf(emptyList())
+    fun batchEntries(batchId: String, limit: Int = -1) = queue?.hubEntries(batchId, limit) ?: flowOf(emptyList())
+    suspend fun findGridTarget(mediaId: String) = queue?.hubGridTarget(mediaId)
+
+    suspend fun checkPresence(entry: HubTransferEntry): Boolean {
+        val snapshot = state.value
+        val device = snapshot.device?.takeIf { it.ciemniaId == entry.receiptCiemniaId }
+            ?: throw ProtocolFailure(ErrorCode.S2)
+        val hash = entry.receiptHash ?: throw ProtocolFailure()
+        val present = client.checkPresence(device, snapshot.discovered, hash)
+        if (state.value.device?.deviceId != device.deviceId) throw ProtocolFailure(ErrorCode.S2)
+        return present
+    }
 
     init {
         viewModelScope.launch {
@@ -114,21 +128,14 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
         }
         viewModelScope.launch {
             val failed = queue?.hasFailedTransfers ?: flowOf(false)
-            combine(pending, mode, failed) { queued, choice, failed -> Triple(queued, choice, failed) }
-                .collect { (queued, choice, failed) ->
-                    mutableState.update { it.copy(queuePending = queued, queueMode = choice ?: it.queueMode,
-                        hasFailedTransfers = failed) }
-                }
+            combine(mode, failed, ::Pair).collect { (choice, failed) ->
+                mutableState.update { it.copy(queueMode = choice ?: it.queueMode, hasFailedTransfers = failed) }
+            }
         }
         if (transferWork != null) viewModelScope.launch {
-            val retryable = state.map { it.device?.ciemniaId }.distinctUntilChanged().flatMapLatest { ciemniaId ->
-                ciemniaId?.let { queue?.hasRetryableBatches(it) } ?: flowOf(false)
-            }
-            combine(transferWork.progress, queue?.transferError ?: flowOf(null), retryable) { progress, code, canRetry ->
-                Triple(progress, ErrorCode.entries.firstOrNull { it.wireCode == code }, canRetry)
-            }.collect { (progress, error, canRetry) ->
-                        mutableState.update { it.copy(transferProgress = progress?.percent?.div(100f),
-                            transferError = error, canRetryTransfers = canRetry) }
+            combine(transferWork.progress, queue?.transferError ?: flowOf(null), ::Pair).collect { (progress, code) ->
+                val error = ErrorCode.entries.firstOrNull { it.wireCode == code }
+                mutableState.update { it.copy(batchProgress = progress, transferError = error) }
             }
         }
     }
@@ -136,17 +143,28 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
     suspend fun enqueue(ids: List<String>, approvedPrivate: Set<String>, omitPrivate: Boolean): EnqueueResult =
         queue?.enqueue(ids, approvedPrivate, omitPrivate) ?: EnqueueResult.Empty
 
-    fun requestTransfer() {
-        viewModelScope.launch { transferWork?.request() }
+    fun requestQueue() {
+        viewModelScope.launch { transferWork?.request(includePaused = false) }
     }
 
     fun requestAvailableTransfer(receiverId: String) {
         viewModelScope.launch { transferWork?.request(receiverId) }
     }
 
-    fun retryFailedTransfers() {
-        val ciemniaId = state.value.device?.ciemniaId ?: return
-        viewModelScope.launch { transferWork?.retryFailed(ciemniaId) }
+    fun transferAction(action: HubTransferAction, batchId: String, fileId: String? = null) {
+        val work = transferWork ?: return
+        viewModelScope.launch {
+            when (action) {
+                HubTransferAction.PAUSE -> work.pause(batchId, onlyIfActive = false)
+                HubTransferAction.RESUME -> work.resume(batchId)
+                HubTransferAction.CANCEL -> work.discard(batchId)
+                HubTransferAction.RETRY_FAILED -> state.value.device?.ciemniaId?.let { work.retryFailed(it, batchId) }
+                HubTransferAction.SEND_NOW -> if (fileId != null) work.sendNow(batchId, fileId)
+                HubTransferAction.SKIP, HubTransferAction.REMOVE -> if (fileId != null) {
+                    work.discard(batchId, fileId, remove = action == HubTransferAction.REMOVE)
+                }
+            }
+        }
     }
 
     fun setQueueMode(mode: QueueMode) {

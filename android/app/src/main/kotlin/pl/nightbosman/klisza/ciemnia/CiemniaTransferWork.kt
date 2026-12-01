@@ -46,7 +46,7 @@ private val transferConstraints = Constraints.Builder().setRequiredNetworkType(N
 private class TransferInterruptedByAction : CancellationException()
 
 internal data class BatchProgress(val batchId: String, val completed: Int, val total: Int, val percent: Int,
-    val bytesPerSecond: Long = 0)
+    val bytesPerSecond: Long = 0, val entireBatch: Boolean = true)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class CiemniaTransferWork(context: Context, private val queue: TransferQueue,
@@ -259,8 +259,8 @@ internal class CiemniaTransferWork(context: Context, private val queue: Transfer
                             activeAttempt.value = next?.let { it.batchId to attempt }
                             next?.let { it to immediate }
                         }
-                    }, onBatch = { batchId, total ->
-                        current = BatchProgress(batchId, 0, total, 0)
+                    }, onBatch = { batchId, total, entireBatch ->
+                        current = BatchProgress(batchId, 0, total, 0, entireBatch = entireBatch)
                         started = SystemClock.elapsedRealtime()
                         transferred = 0L
                         if (inForeground) updates.value = current else {

@@ -12,7 +12,9 @@ W kodzie Kliszy po wydaniu 0.10.0 Centrum Ciemni umożliwia parowanie kodem QR z
 
 „Wyślij do Ciemni” w Przeglądarce i na pasku zaznaczenia dodaje Paczkę do trwałej Kolejki. Elementy z albumu Prywatne wymagają potwierdzenia. W Ustawieniach można wybrać wysyłkę od razu lub ręcznie z Centrum Ciemni. Wysyłka korzysta z Wi-Fi bez limitu danych, pokazuje postęp w powiadomieniu i może działać po zamknięciu Kliszy. Przerwany plik wznawia od miejsca zapisanego przez Ciemnię. Dopiero po potwierdzeniu odbioru element dostaje znacznik „Na PC”.
 
-Powiadomienie o postępie pozwala wstrzymać Paczkę i wznowić ją przez „Wyślij” w Centrum Ciemni. Klisza powiadamia o potwierdzonym odbiorze i błędach wysyłki. Ustawienia → Powiadomienia prowadzą do kanałów Androida i pozwalają włączyć dodatkowe powiadomienie „Ciemnia dostępna”.
+Powiadomienie o postępie pozwala wstrzymać Paczkę. Przycisk „Wznów” w Centrum Ciemni podejmuje jej wysyłkę. Klisza powiadamia o potwierdzonym odbiorze i błędach wysyłki. Ustawienia → Powiadomienia prowadzą do kanałów Androida i pozwalają włączyć dodatkowe powiadomienie „Ciemnia dostępna”.
+
+Centrum Ciemni pokazuje stan połączenia, wolne miejsce, folder zapisu i postęp wysyłki. W Kolejce można zmienić tryb, wysłać wybrany element, pominąć go lub usunąć z Kolejki. Historia pokazuje sposób odbioru i pozwala sprawdzić, czy odebrany plik nadal jest na PC, albo przejść do elementu w siatce.
 
 Przeglądarka otwiera element z kafelka, pozwala przesuwać między sąsiadami w kolejności siatki i zamyka się gestem w dół. Zdjęcia można powiększać podwójnym tapnięciem i szczypaniem. GIF i animowany WebP odtwarzają się w pętli, a przytrzymanie zdjęcia ruchomego uruchamia osadzony klip. Filmy czekają na przycisk Odtwórz. Pasek klatek pozwala podejrzeć dowolny moment filmu bez odtwarzania. Można też wyciszyć film i zmienić prędkość, a Przeglądarka zapętla filmy do 30 s i pamięta pozycję w dłuższych.
 

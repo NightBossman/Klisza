@@ -178,6 +178,8 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Wskaźnik Ciemni | `CiemniaStatusIcon` | Ikona w górnym pasku: `CONNECTED`, `TRANSFERRING`, `UNREACHABLE`, `ERROR`. |
 | Paczka | `Batch` | Grupa elementów wysłana jedną akcją „Wyślij do Ciemni”. |
 | Kolejka | `TransferQueue` | Trwała lista paczek czekających na wysyłkę. |
+| W toku | `BatchProgress` | Sekcja aktywnej Paczki z licznikiem, prędkością i pozostałym czasem. (T4) |
+| Historia | `history` | Sekcja zakończonych Paczek ze sposobem odbioru elementów. (T4) |
 | Zgłoszenie pliku | `FileDeclaration` | Dane wysłane przed wysyłką kawałków, zachowywane do wznowienia tego samego identyfikatora. (T3) |
 | Dane źródła wysyłki | `TransferSource` | Bieżący rekord elementu, wpis Kosza i album używany przy zgłoszeniu. (T3) |
 | Tryb kolejki | `QueueMode` (`IMMEDIATE`, `MANUAL`) | „Wysyłaj od razu” / „Zbieraj i wyślij ręcznie”. |
@@ -254,6 +256,10 @@ Te napisy mają brzmieć dokładnie tak w każdym miejscu interfejsu.
 | Ukryj zamiast usuwać | Ostrzeżenie przy usuwaniu albumu klasy Aplikacji |
 | Testuj połączenie | Centrum Ciemni |
 | Ponów | Centrum Ciemni, ponowienie nieudanych transferów (T3) |
+| Wyślij kolejkę | Centrum Ciemni, wysyłka oczekujących Paczek w trybie ręcznym (T4) |
+| Wstrzymaj · Wznów · Anuluj · Ponów nieudane | Centrum Ciemni, akcje Paczki (T4) |
+| Wyślij teraz · Pomiń · Usuń z kolejki | Centrum Ciemni, akcje elementu Paczki (T4) |
+| Sprawdź obecność na PC | Historia w Centrum Ciemni (T4) |
 | Skanuj kod · Sparuj | Parowanie w Centrum Ciemni (T2) |
 | Adres ręczny · Zapomnij Ciemnię | Ciemnia w Ustawieniach (T2) |
 | Wyślij brakujące | Menu albumu archiwizowanego |

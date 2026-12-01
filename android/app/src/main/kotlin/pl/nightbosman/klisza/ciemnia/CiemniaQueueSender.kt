@@ -43,7 +43,7 @@ internal class CiemniaQueueSender(
     private val rootAlbumName: String,
 ) {
     suspend fun drain(client: CiemniaClient, device: PairedDevice, addresses: () -> List<CiemniaAddress>,
-        takeBatch: suspend () -> Pair<BatchEntity, Boolean>?, onBatch: suspend (String, Int) -> Unit,
+        takeBatch: suspend () -> Pair<BatchEntity, Boolean>?, onBatch: suspend (String, Int, Boolean) -> Unit,
         onProgress: (Int, Float, Long) -> Unit): Long? = withContext(Dispatchers.IO) {
         while (true) {
             val (next, immediate) = takeBatch() ?: break
@@ -55,7 +55,7 @@ internal class CiemniaQueueSender(
             }
             val entries = queue.transfers(batch.batchId)
             val items = entries.filterNot { it.removedFromQueue }
-            onBatch(batch.batchId, items.size)
+            onBatch(batch.batchId, items.size, batch.sendRequested || immediate)
             val totalBytes = batch.totalBytes ?: items.sumOf { queue.source(it.mediaId)?.item?.sizeBytes?.coerceAtLeast(0) ?: 0 }
             batch = batch.copy(totalBytes = totalBytes, sendRequested = batch.sendRequested || immediate)
             queue.putRunningBatch(batch)

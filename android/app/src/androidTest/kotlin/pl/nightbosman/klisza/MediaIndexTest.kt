@@ -69,6 +69,7 @@ class MediaIndexTest {
         assertEquals(1024L, second.totalBytes)
         assertEquals(listOf(public.mediaId, privateItem.mediaId), reopened.transfers(second.batchId).map { it.mediaId })
         assertEquals(listOf(false, true), reopened.transfers(second.batchId).map { it.privateApproved })
+        assertEquals(listOf(false, true), reopened.hubEntries(second.batchId).first().map { it.isPrivate })
         assertEquals(QueueProgress(2, 0), reopened.progress())
         val received = reopened.transfers(second.batchId).first().copy(state = TransferState.RECEIVED)
         reopened.putTransfer(received)
@@ -111,6 +112,12 @@ class MediaIndexTest {
         assertEquals(listOf(secondReceipt), metadata.receipts(trashed.mediaId))
         assertEquals(held.copy(isExpiryHeld = false), metadata.trash(trashed.mediaId))
         assertEquals(TransferState.RECEIVED, queue.transfers(second.batchId).last().state)
+        queue.putBatch(requireNotNull(metadata.batch(second.batchId)).copy(ciemniaId = secondReceipt.ciemniaId))
+        val history = queue.hubEntries(second.batchId).first()
+        assertEquals(listOf(ReceiptVia.UPLOAD, ReceiptVia.DEDUP), history.map { it.via })
+        assertEquals(secondReceipt.contentHash, history.last().receiptHash)
+        assertTrue(history.last().inTrash)
+        assertEquals(2, queue.hubBatches.first().single().receivedCount)
     }
 
     @Test fun manualSendAndRetryStayScopedAfterRestart() = runBlocking {
@@ -176,6 +183,7 @@ class MediaIndexTest {
         val entries = reopened.transfers(newer.batchId)
         assertEquals(listOf(TransferState.CANCELLED, TransferState.CANCELLED), entries.map { it.state })
         assertEquals(listOf(false, true), entries.map { it.removedFromQueue })
+        assertEquals(skip.fileId, reopened.hubEntries(newer.batchId).first().single().fileId)
         assertNotNull(reopened.source(priority.mediaId))
         assertNull(reopened.nextBatch(immediate = false))
         reopened.resumeBatch(older.batchId)

@@ -84,20 +84,23 @@ internal fun CiemniaSettings(state: CiemniaState, model: CiemniaViewModel) {
 private fun QueueModeDialog(selected: QueueMode, onDismiss: () -> Unit, onSelect: (QueueMode) -> Unit) {
     AlertDialog(onDismissRequest = onDismiss, shape = KliszaShapes.dialog,
         title = { Text(stringResource(R.string.ciemnia_queue_mode)) },
-        text = {
-            Column(Modifier.selectableGroup()) {
-                for (mode in QueueMode.entries) {
-                    Row(Modifier.fillMaxWidth().heightIn(min = KliszaSpacing.touchTarget)
-                        .selectable(mode == selected, role = Role.RadioButton, onClick = { onSelect(mode) }),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.unit * 2)) {
-                        RadioButton(mode == selected, onClick = null)
-                        Text(stringResource(mode.label()))
-                    }
-                }
-            }
-        },
+        text = { QueueModeChoices(selected, onSelect) },
         confirmButton = { KliszaTextButton(onDismiss) { Text(stringResource(R.string.add_album_cancel)) } })
+}
+
+@Composable
+internal fun QueueModeChoices(selected: QueueMode, onSelect: (QueueMode) -> Unit) {
+    Column(Modifier.selectableGroup()) {
+        for (mode in QueueMode.entries) {
+            Row(Modifier.fillMaxWidth().heightIn(min = KliszaSpacing.touchTarget)
+                .selectable(mode == selected, role = Role.RadioButton, onClick = { onSelect(mode) }),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.unit * 2)) {
+                RadioButton(mode == selected, onClick = null)
+                Text(stringResource(mode.label()))
+            }
+        }
+    }
 }
 
 private fun QueueMode.label() = when (this) {

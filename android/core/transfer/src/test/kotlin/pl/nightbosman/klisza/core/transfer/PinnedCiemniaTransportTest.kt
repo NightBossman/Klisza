@@ -26,6 +26,17 @@ import org.junit.rules.TemporaryFolder
 
 class PinnedCiemniaTransportTest {
     @Test
+    fun presenceUsesTheRequestedReceiptHash() {
+        val hash = "a".repeat(64)
+        assertEquals("""{"sha256":["$hash"],"checkPresence":true}""", presenceRequest(hash).decodeToString())
+        val missing = """{"items":[{"sha256":"$hash","known":true,"relativePaths":[],"present":false}]}"""
+        assertEquals(false, readPresence(missing.encodeToByteArray(), hash))
+        val present = missing.replace("false", "true").encodeToByteArray()
+        assertTrue(readPresence(present, hash))
+        assertTrue(runCatching { readPresence(present, "b".repeat(64)) }.exceptionOrNull() is ProtocolFailure)
+    }
+
+    @Test
     fun pinnedTlsStartsWithHelloThenUsesSameConnectionForAuthorizedStatus() = runBlocking {
         val requests = mutableListOf<List<String>>()
         val deviceId = UUID.randomUUID()

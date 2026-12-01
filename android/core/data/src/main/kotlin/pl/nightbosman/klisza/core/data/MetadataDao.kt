@@ -156,6 +156,23 @@ abstract class MetadataDao {
     abstract fun observeStatsTrash(): Flow<List<StatsTrashEntry>>
     @Query("SELECT * FROM batches WHERE batchId = :batchId") abstract suspend fun batch(batchId: String): BatchEntity?
     @Query("""
+        SELECT b.*, COUNT(q.fileId) AS itemCount,
+            COUNT(CASE WHEN q.state = 'RECEIVED' THEN 1 END) AS receivedCount,
+            COUNT(CASE WHEN q.state = 'FAILED' THEN 1 END) AS failedCount,
+            COALESCE(SUM(CASE WHEN q.state != 'CANCELLED' THEN MAX(0, m.sizeBytes) ELSE 0 END), 0) AS queuedBytes,
+            COALESCE(SUM(CASE WHEN q.state = 'RECEIVED' THEN q.offsetBytes ELSE 0 END), 0) AS receivedBytes,
+            COALESCE(SUM(CASE WHEN q.state IN ('QUEUED', 'SENDING', 'VERIFYING')
+                THEN MAX(0, m.sizeBytes - q.offsetBytes) ELSE 0 END), 0) AS remainingBytes,
+            COALESCE(SUM(CASE WHEN q.sendNow = 1 AND q.state IN ('QUEUED', 'SENDING', 'VERIFYING')
+                THEN MAX(0, m.sizeBytes - q.offsetBytes) ELSE 0 END), 0) AS priorityRemainingBytes
+        FROM batches b
+        LEFT JOIN transfer_queue q ON b.batchId = q.batchId AND q.removedFromQueue = 0
+        LEFT JOIN media_items m ON m.mediaId = q.mediaId
+        GROUP BY b.batchId
+        ORDER BY b.finishedAtMs IS NOT NULL, b.finishedAtMs DESC, b.createdAtMs, b.rowid
+    """)
+    internal abstract fun observeHubBatches(): Flow<List<HubBatch>>
+    @Query("""
         SELECT * FROM batches WHERE finishedAtMs IS NULL AND state != 'PAUSED'
         AND (:immediate OR sendRequested = 1 OR state = 'SENDING' OR
         """ + PRIORITY_TRANSFER + ") ORDER BY " + PRIORITY_TRANSFER + " DESC, createdAtMs, rowid LIMIT 1")

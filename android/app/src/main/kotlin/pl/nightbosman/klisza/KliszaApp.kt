@@ -175,7 +175,8 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                     OnboardingButton(viewModel::readSettings) { Text(stringResource(R.string.onboarding_retry)) }
                 } else SettingsLoading()
             }
-            destination.screen == GalleryScreen.CIEMNIA -> CiemniaRoute(ciemnia) { navigation.back() }
+            destination.screen == GalleryScreen.CIEMNIA -> CiemniaRoute(ciemnia, { navigation.back() },
+                loadThumbnail = { thumbnails?.load(it) }, onReveal = navigation::revealInGrid)
             state.visible && (state.settings?.onboardingCompleted != true || state.reviewing) -> {
                 BackHandler(enabled = state.step != OnboardingStep.WELCOME || state.reviewing) {
                     if (!foldersState.saving) viewModel.back()
