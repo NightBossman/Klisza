@@ -2109,3 +2109,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Ręczny odbiór i domyślna regresja na referencyjnym POCO obejmują pamięć telefonu. Skrypt testów instrumentacyjnych dołącza próbę karty SD po użyciu `-IncludeRemovableStorage` na urządzeniu z kartą.
 - **Dlaczego:** Właściciel potwierdził, że referencyjny POCO będzie używany bez karty SD.
+
+### D-352 · Wstrzymanie retencji zapisane przy przeniesieniu (etap T5)
+
+- **Decyzja:** Dziennik przeniesienia przechowuje identyfikator Paczki. Wpis Kosza i brakujący wpis Kolejki są zatwierdzane razem po przeniesieniu fizycznego pliku. Zwykła retencja korzysta z osobnej daty rozpoczęcia zapisanej w Room 13 i w manifeście, zachowując datę przeniesienia jako datę operacji. Po „Cofnij” zaplanowana wysyłka pozostaje w Kolejce i korzysta z przywróconego oryginału.
+- **Dlaczego:** Ponowna próba zachowuje identyfikator rozpoczętej wysyłki, a restart po zmianie nazwy pliku pozwala dokończyć zapis Kosza i Kolejki. Retencja nie zużywa się w trakcie czekania na odbiór.

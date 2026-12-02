@@ -84,7 +84,7 @@ internal class TrashManifest(private val store: AlbumMediaStore, private val vol
                 isSuspiciousDate = data.optBoolean("isSuspiciousDate"), isPrivate = private,
                 takenAtHasTime = data.optBoolean("takenAtHasTime", true))
             val entry = TrashEntity(id, album?.albumId, original, name, trashedPath, trashedAt,
-                data.longOrNull("expiresAtMs"), data.optBoolean("isExpiryHeld"))
+                data.longOrNull("expiresAtMs"), data.optBoolean("isExpiryHeld"), data.longOrNull("retentionStartedAtMs"))
             TrashSnapshot(entry, item, album, data.longOrNull("favoriteAtMs")?.let { FavoriteEntity(id, it) })
         } catch (_: JSONException) {
             null
@@ -107,7 +107,8 @@ internal class TrashManifest(private val store: AlbumMediaStore, private val vol
                 .put("modifiedAtMs", item.modifiedAtMs).put("takenAt", item.takenAt)
                 .put("isSuspiciousDate", item.isSuspiciousDate).put("takenAtHasTime", item.takenAtHasTime)
                 .put("trashedAtMs", entry.trashedAtMs).put("expiresAtMs", entry.expiresAtMs)
-                .put("isExpiryHeld", entry.isExpiryHeld).put("favoriteAtMs", favorite?.addedAtMs)
+                .put("isExpiryHeld", entry.isExpiryHeld).put("retentionStartedAtMs", entry.retentionStartedAtMs)
+                .put("favoriteAtMs", favorite?.addedAtMs)
                 .put("album", album?.let { JSONObject().put("id", it.albumId).put("class", it.folderClass.name)
                     .put("cover", it.coverMediaId).put("sortField", it.sortField?.name).put("sortDirection", it.sortDirection?.name) })
         }

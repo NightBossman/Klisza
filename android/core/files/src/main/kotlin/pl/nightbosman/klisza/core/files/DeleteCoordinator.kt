@@ -33,12 +33,14 @@ import pl.nightbosman.klisza.core.data.MediaIndex
 import pl.nightbosman.klisza.core.data.MediaItemEntity
 import pl.nightbosman.klisza.core.data.MediaStoreAddress
 import pl.nightbosman.klisza.core.data.ReceiptEntity
+import pl.nightbosman.klisza.core.data.DeletionTransferStatus
 import pl.nightbosman.klisza.core.data.TransferQueue
 import pl.nightbosman.klisza.core.data.TransferQueueEntity
 import pl.nightbosman.klisza.core.data.TrashEntity
 import pl.nightbosman.klisza.core.data.TrashRepository
 import pl.nightbosman.klisza.core.data.TrashTile
 import pl.nightbosman.klisza.core.model.FolderPolicy
+import pl.nightbosman.klisza.core.model.DeleteWarningLevel
 import pl.nightbosman.klisza.core.model.GridMediaItem
 import pl.nightbosman.klisza.core.model.PRIVATE_ALBUM_PATH
 import pl.nightbosman.klisza.core.model.TRASH_PATH
@@ -51,6 +53,9 @@ data class TrashMoveResult(val moved: Int, val failed: Int, val undo: TrashUndo?
 class TrashUndo internal constructor(internal val paths: Map<String, String>)
 data class TrashUndoResult(val restored: Int, val failed: Int)
 data class TrashDeleteResult(val deleted: Int, val failed: Int)
+enum class DeleteTransferChoice { AFTER_RECEIPT, RECEIVED_ONLY, ANYWAY }
+data class DeleteTransferWarning(val item: GridMediaItem, val status: DeletionTransferStatus, val isPrivate: Boolean)
+data class DeleteTransferReview(val warnings: List<DeleteTransferWarning>, val received: Set<String>)
 
 @ConsistentCopyVisibility
 data class AlbumDeletionPreview internal constructor(val album: AlbumEntity, val count: Int, val bytes: Long,
@@ -65,6 +70,7 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
     private val dao = database.media()
     private val metadata = database.metadata()
     private val trash = TrashRepository(database)
+    private val transfers = TransferQueue(database)
     private val albums = AlbumRepository(database)
     private val journal = AtomicFile(File(context.noBackupFilesDir, "trash-move.json"))
     private val albumJournal = AtomicFile(File(context.noBackupFilesDir, "album-delete.json"))
@@ -72,6 +78,33 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
 
     fun observeTrash() = trash.observe()
     fun observeExpiry() = trash.observeExpiry()
+
+    suspend fun <T> withTransferSource(read: suspend () -> T): T = storageMutex.withLock { read() }
+
+    suspend fun nextTransferBatch(immediate: Boolean) = storageMutex.withLock {
+        withContext(Dispatchers.IO) {
+            storageResult { recover() }
+            transfers.nextBatch(immediate)
+        }
+    }
+
+    suspend fun reviewDeletion(ids: Set<String>, level: DeleteWarningLevel, privateUnlocked: () -> Boolean = { false })
+        : DeleteTransferReview = storageMutex.withLock {
+        val received = mutableSetOf<String>()
+        val warnings = ids.chunked(900).flatMap { dao.deletionItems(it) }.mapNotNull { item ->
+            val stored = dao.item(item.mediaId) ?: return@mapNotNull null
+            if (stored.isPrivate && !privateUnlocked()) return@mapNotNull null
+            val status = transfers.deletionStatus(item.mediaId)
+            if (status.isOnPc) received += item.mediaId
+            val warn = status.state != null || !status.isOnPc && when (level) {
+                DeleteWarningLevel.OFF -> false
+                DeleteWarningLevel.ARCHIVED_ONLY -> stored.albumId?.let { dao.album(it)?.archiveToCiemnia } == true
+                DeleteWarningLevel.ALL -> true
+            }
+            if (warn) DeleteTransferWarning(item, status, stored.isPrivate) else null
+        }
+        DeleteTransferReview(warnings, received)
+    }
 
     suspend fun recordReceipt(queue: TransferQueue, item: TransferQueueEntity, receipt: ReceiptEntity) =
         storageMutex.withLock {
@@ -96,18 +129,23 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
     }
 
     suspend fun moveToTrash(ids: Set<String>, retentionDays: Int?, dayMs: Long = TimeUnit.DAYS.toMillis(1),
-        expectedItems: Map<String, GridMediaItem>? = null, privateUnlocked: () -> Boolean = { false }): TrashMoveResult =
+        expectedItems: Map<String, GridMediaItem>? = null, choice: DeleteTransferChoice = DeleteTransferChoice.ANYWAY,
+        privateUnlocked: () -> Boolean = { false }): TrashMoveResult =
         storageMutex.withLock {
             withContext(Dispatchers.IO) {
                 if (!ready()) return@withContext TrashMoveResult(0, ids.size)
                 val completed = mutableMapOf<String, String>()
                 val now = System.currentTimeMillis()
                 val expiresAt = retentionDays?.let { now + dayMs * it }
+                val batchId = receiptBatch(choice)
                 for (id in ids) {
                     currentCoroutineContext().ensureActive()
                     val expected = expectedItems?.get(id)
                     if (expectedItems != null && expected == null) continue
-                    val destination = storageResult { trashItem(id, now, expiresAt, privateUnlocked, expected = expected) }
+                    val destination = storageResult {
+                        trashItem(id, now, expiresAt, privateUnlocked, expected = expected, receiptBatchId = batchId,
+                            requireReceipt = choice == DeleteTransferChoice.RECEIVED_ONLY)
+                    }
                     if (destination != null) completed[id] = destination
                     if (journal.readRecord() != null) break
                 }
@@ -145,14 +183,18 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
     }
 
     suspend fun deleteAlbum(preview: AlbumDeletionPreview, retentionDays: Int?, dayMs: Long,
-        stop: () -> Boolean, progress: (Int) -> Unit): AlbumDeletionResult? = storageMutex.withLock {
+        stop: () -> Boolean, choice: DeleteTransferChoice = DeleteTransferChoice.ANYWAY,
+        progress: (Int) -> Unit): AlbumDeletionResult? = storageMutex.withLock {
         withContext(Dispatchers.IO) {
             storageResult {
                 if (!ready() || albumJournal.readRecord() != null) return@storageResult null
                 val current = albumDeletionPreview(preview.album.albumId, preview.showHidden)
                 if (current != preview) return@storageResult null
+                val receivedOnly = choice == DeleteTransferChoice.RECEIVED_ONLY
+                val targets = if (receivedOnly) preview.targets.filter { metadata.hasReceipt(it.mediaId) } else preview.targets
+                if (receivedOnly && targets.isEmpty()) return@storageResult null
                 val plan = PendingAlbumDeletion(preview.album.albumId, preview.album.volumeName, preview.album.path,
-                    preview.removesFolder, preview.targets, retentionDays?.let { it * dayMs })
+                    preview.removesFolder && !receivedOnly, targets, retentionDays?.let { it * dayMs }, receiptBatch(choice))
                 albumJournal.writeRecord(plan.toJson())
                 runAlbumDeletion(plan, stop, progress)
             }
@@ -186,7 +228,8 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
                     item.path == target.path && item.mediaStoreId == target.storeId && item.generationModified == target.generation) {
                     val now = System.currentTimeMillis()
                     val destination = storageResult {
-                        trashItem(item.mediaId, now, plan.retentionMs?.let { now + it }, { false }, albumDeletion = true)
+                        trashItem(item.mediaId, now, plan.retentionMs?.let { now + it }, { false }, albumDeletion = true,
+                            receiptBatchId = plan.receiptBatchId)
                     }
                     if (destination != null) moved[item.mediaId] = destination
                 }
@@ -228,8 +271,12 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
                 if (!ready()) return@withContext TrashDeleteResult(0, targets.size)
                 val byFolder = targets.mapNotNull { tile ->
                     val directory = indexedTrashDirectory(tile.trashedPath) ?: return@mapNotNull null
-                    val entry = metadata.trash(tile.mediaId)?.takeIf { it.trashedPath == tile.trashedPath }
+                    val entry = metadata.trash(tile.mediaId)?.takeIf {
+                        it.trashedPath == tile.trashedPath && it.trashedAtMs == tile.trashedAtMs
+                    }
                         ?: return@mapNotNull null
+                    if (!tile.needsTransferWarning && !metadata.hasReceipt(tile.mediaId) &&
+                        (entry.isExpiryHeld || transfers.deletionStatus(tile.mediaId).state != null)) return@mapNotNull null
                     val item = dao.item(tile.mediaId) ?: return@mapNotNull null
                     if (item.volumeName != tile.volumeName || item.isPrivate != tile.isPrivate) return@mapNotNull null
                     (item.volumeName to directory) to entry
@@ -251,7 +298,8 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
             var complete = true
             for (volume in store.volumes()) {
                 val due = trash.entries(volume).filter {
-                    !it.isExpiryHeld && it.trashedAtMs <= trashedBy && TrashManifest.isTrashMediaPath(it.trashedPath, trashPath)
+                    !it.isExpiryHeld && (it.retentionStartedAtMs ?: it.trashedAtMs) <= trashedBy &&
+                        TrashManifest.isTrashMediaPath(it.trashedPath, trashPath)
                 }
                 if (due.isNotEmpty() && storageResult {
                         purgeOnVolume(volume, trashPath, due, now, automatic = true) } != due.size) complete = false
@@ -317,8 +365,12 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
         else -> null
     }
 
+    private fun receiptBatch(choice: DeleteTransferChoice) =
+        if (choice == DeleteTransferChoice.AFTER_RECEIPT) UUID.randomUUID().toString() else null
+
     private suspend fun trashItem(id: String, now: Long, expiresAt: Long?, privateUnlocked: () -> Boolean,
-        albumDeletion: Boolean = false, expected: GridMediaItem? = null): String? {
+        albumDeletion: Boolean = false, expected: GridMediaItem? = null, receiptBatchId: String? = null,
+        requireReceipt: Boolean = false): String? {
         // A detached volume marks its index rows missing before it can be mounted and checked again.
         val item = dao.item(id)?.takeUnless { it.isMissing && !albumDeletion } ?: return null
         if (expected != null && (item.volumeName != expected.volumeName || item.mediaStoreId != expected.mediaStoreId ||
@@ -339,7 +391,10 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
         val targetPath = trashPath + UUID.randomUUID() + extension?.let { ".$it" }.orEmpty()
         val target = store.resolvePath(item.volumeName, targetPath)
         store.markHidden(target.parent)
-        val move = TrashMove(id, item.volumeName, item.path, targetPath, now, expiresAt, removeEmptyFolder = !albumDeletion)
+        val received = (requireReceipt || receiptBatchId != null) && metadata.hasReceipt(id)
+        if (requireReceipt && !received) return null
+        val move = TrashMove(id, item.volumeName, item.path, targetPath, now, expiresAt, removeEmptyFolder = !albumDeletion,
+            receiptBatchId = receiptBatchId.takeUnless { received })
         writeManifestEntry(move, item)
         if (item.isPrivate && !privateUnlocked()) return null
         return targetPath.takeIf { relocate(move, source, target) && metadata.trash(id)?.trashedPath == targetPath }
@@ -432,7 +487,7 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
 
     private suspend fun finishTrashMove(move: TrashMove, item: MediaItemEntity, source: Path): Boolean {
         val entry = writeManifestEntry(move, item)
-        if (!trash.recordMove(entry)) return false
+        if (!trash.recordMove(entry, move.receiptBatchId)) return false
         if (!item.isPrivate) {
             store.scan(source)
             if (move.removeEmptyFolder) storageResult {
@@ -445,8 +500,9 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
 
     private suspend fun writeManifestEntry(move: TrashMove, item: MediaItemEntity): TrashEntity {
         val directory = indexedTrashDirectory(move.target) ?: throw IOException("Invalid trash path")
-        val entry = TrashEntity(item.mediaId, item.albumId, move.source, item.displayName, move.target,
-            requireNotNull(move.trashedAt), move.expiresAt)
+        val entry = metadata.trash(item.mediaId)?.takeIf { it.trashedPath == move.target }
+            ?: TrashEntity(item.mediaId, item.albumId, move.source, item.displayName, move.target,
+                requireNotNull(move.trashedAt), move.expiresAt, isExpiryHeld = move.receiptBatchId != null)
         val snapshot = trash.snapshot(entry) ?: throw IOException("Trash media is no longer indexed")
         TrashManifest(store, move.volume, directory).put(snapshot)
         return entry
@@ -473,14 +529,16 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
     }
 
     private data class TrashMove(val mediaId: String, val volume: String, val source: String, val target: String,
-        val trashedAt: Long? = null, val expiresAt: Long? = null, val removeEmptyFolder: Boolean = true) {
+        val trashedAt: Long? = null, val expiresAt: Long? = null, val removeEmptyFolder: Boolean = true,
+        val receiptBatchId: String? = null) {
         constructor(data: JSONObject) : this(data.getString("id"), data.getString("volume"), data.getString("source"),
             data.getString("target"), data.getLong("trashedAt").takeUnless { it == 0L },
-            data.getLong("expiresAt").takeUnless { it == 0L }, data.optBoolean("removeEmptyFolder", true))
+            data.getLong("expiresAt").takeUnless { it == 0L }, data.optBoolean("removeEmptyFolder", true),
+            data.optString("receiptBatchId").takeIf { it.isNotEmpty() })
 
         fun toJson(): JSONObject = JSONObject().put("id", mediaId).put("volume", volume)
             .put("source", source).put("target", target).put("trashedAt", trashedAt ?: 0L).put("expiresAt", expiresAt ?: 0L)
-            .put("removeEmptyFolder", removeEmptyFolder)
+            .put("removeEmptyFolder", removeEmptyFolder).put("receiptBatchId", receiptBatchId)
     }
 
     internal class Storage(private val resolver: ContentResolver) {

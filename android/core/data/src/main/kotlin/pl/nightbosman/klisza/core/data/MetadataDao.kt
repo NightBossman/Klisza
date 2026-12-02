@@ -124,8 +124,18 @@ abstract class MetadataDao {
     @Query("SELECT * FROM trash WHERE mediaId = :mediaId") abstract suspend fun trash(mediaId: String): TrashEntity?
     @Query("DELETE FROM trash WHERE mediaId = :mediaId") abstract suspend fun removeTrash(mediaId: String)
 
+    @Query("SELECT EXISTS(SELECT 1 FROM receipts WHERE mediaId = :mediaId)")
+    abstract suspend fun hasReceipt(mediaId: String): Boolean
+
     @Query("""
-        SELECT t.mediaId, t.trashedPath, t.trashedAtMs, t.isExpiryHeld, m.isPrivate, m.sizeBytes
+        SELECT q.* FROM transfer_queue q JOIN batches b ON b.batchId = q.batchId
+        WHERE q.mediaId = :mediaId AND q.removedFromQueue = 0 AND q.state IN ('QUEUED', 'SENDING', 'VERIFYING', 'FAILED')
+        ORDER BY q.state = 'FAILED', b.createdAtMs DESC, q.fileId
+    """)
+    internal abstract suspend fun deletionTransfers(mediaId: String): List<TransferQueueEntity>
+
+    @Query("""
+        SELECT t.mediaId, t.trashedPath, t.trashedAtMs, t.isExpiryHeld, m.isPrivate, m.sizeBytes, t.retentionStartedAtMs
         FROM trash t JOIN media_items m ON m.mediaId = t.mediaId ORDER BY t.mediaId
     """)
     abstract fun observeTrashExpiry(): Flow<List<TrashExpiryItem>>
@@ -135,7 +145,7 @@ abstract class MetadataDao {
 
     @Query("""
         SELECT t.mediaId, m.volumeName, t.originalDisplayName, t.trashedPath, t.trashedAtMs, t.expiresAtMs,
-            t.isExpiryHeld, m.isPrivate, m.mediaType, m.sizeBytes, m.modifiedAtMs,
+            t.isExpiryHeld, m.isPrivate, m.mediaType, m.sizeBytes, m.modifiedAtMs, t.retentionStartedAtMs,
             CASE WHEN m.isPrivate = 0 THEN m.thumbHash END AS thumbHash,
             CASE
                 WHEN EXISTS (SELECT 1 FROM receipts r WHERE r.mediaId = m.mediaId) THEN 'RECEIVED'
@@ -150,7 +160,7 @@ abstract class MetadataDao {
     abstract fun observeTrash(): Flow<List<TrashTile>>
 
     @Query("""
-        SELECT m.sizeBytes, t.trashedPath, t.trashedAtMs, t.isExpiryHeld
+        SELECT m.sizeBytes, t.trashedPath, t.trashedAtMs, t.isExpiryHeld, t.retentionStartedAtMs
         FROM trash t JOIN media_items m ON m.mediaId = t.mediaId WHERE m.isPrivate = 0
     """)
     abstract fun observeStatsTrash(): Flow<List<StatsTrashEntry>>

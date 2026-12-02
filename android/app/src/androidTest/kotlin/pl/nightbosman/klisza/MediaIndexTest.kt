@@ -162,10 +162,13 @@ class MediaIndexTest {
         assertTrue(metadata.receipts(trashed.mediaId).isEmpty())
         assertEquals(TransferState.QUEUED, queue.transfers(second.batchId).last().state)
 
-        queue.recordReceipt(second, secondReceipt) { assertEquals(held.copy(isExpiryHeld = false), it) }
+        queue.recordReceipt(second, secondReceipt) {
+            assertFalse(it.isExpiryHeld)
+            assertTrue(requireNotNull(it.retentionStartedAtMs) >= held.trashedAtMs)
+        }
         queue.recordReceipt(second, secondReceipt.copy(receiptId = "repeat")) { fail("Hold already released") }
         assertEquals(listOf(secondReceipt), metadata.receipts(trashed.mediaId))
-        assertEquals(held.copy(isExpiryHeld = false), metadata.trash(trashed.mediaId))
+        assertFalse(requireNotNull(metadata.trash(trashed.mediaId)).isExpiryHeld)
         assertEquals(TransferState.RECEIVED, queue.transfers(second.batchId).last().state)
         queue.putBatch(requireNotNull(metadata.batch(second.batchId)).copy(ciemniaId = secondReceipt.ciemniaId))
         val history = queue.hubEntries(second.batchId).first()

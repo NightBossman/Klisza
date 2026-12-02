@@ -35,7 +35,8 @@ internal fun stats(media: List<StatsMedia>): Stats {
 
 internal fun statsTrash(entries: List<StatsTrashEntry>, days: Int?, retention: TrashRetention = TrashRetention()) =
     StatsTrash(entries.size, entries.sumNonNegative { it.sizeBytes }, entries.asSequence()
-        .filterNot { it.isExpiryHeld }.mapNotNull { retention.deadline(it.trashedPath, it.trashedAtMs, days) }.minOrNull())
+        .filterNot { it.isExpiryHeld }
+        .mapNotNull { retention.deadline(it.trashedPath, it.retentionStartedAtMs ?: it.trashedAtMs, days) }.minOrNull())
 
 private fun records(media: List<StatsMedia>, includeDuration: Boolean = false): List<StatsRecord> = buildList {
     fun addRecord(kind: StatsRecordKind, order: Comparator<StatsMedia>, accept: (StatsMedia) -> Boolean) {

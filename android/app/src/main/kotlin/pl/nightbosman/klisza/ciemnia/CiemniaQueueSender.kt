@@ -42,6 +42,8 @@ internal class CiemniaQueueSender(
     private val privateAlbumName: String,
     private val rootAlbumName: String,
 ) {
+    suspend fun nextBatch(immediate: Boolean) = deleteCoordinator.nextTransferBatch(immediate)
+
     suspend fun drain(client: CiemniaClient, device: PairedDevice, addresses: () -> List<CiemniaAddress>,
         takeBatch: suspend () -> Pair<BatchEntity, Boolean>?, onBatch: suspend (String, Int, Boolean) -> Unit,
         onProgress: (Int, Float, Long) -> Unit): Long? = withContext(Dispatchers.IO) {
@@ -165,11 +167,14 @@ internal class CiemniaQueueSender(
         var entry = item.copy(state = TransferState.SENDING)
         queue.putTransfer(entry)
         try {
-            val source = source(entry)
-            val stamp = readLocal { media.stamp(source) }
-            if (stamp.size > session.status.maxFileBytes) throw ProtocolFailure(ErrorCode.F4)
+            val (source, stamp, input) = deleteCoordinator.withTransferSource {
+                val current = source(entry)
+                val stamp = readLocal { media.stamp(current) }
+                if (stamp.size > session.status.maxFileBytes) throw ProtocolFailure(ErrorCode.F4)
+                Triple(current, stamp, readLocal { media.open(current) })
+            }
             val coroutine = currentCoroutineContext()
-            readLocal { media.open(source) }.use { stream ->
+            input.use { stream ->
                 val channel = stream.channel
                 val hash = readLocal { channel.sha256(stamp.size, coroutine::ensureActive) }
                 val file = entry.declaration?.let(FileDeclaration::decode) ?: declaration(device, entry, source,
@@ -177,7 +182,7 @@ internal class CiemniaQueueSender(
                 if (file.sha256 != hash || file.size != stamp.size || file.mtimeMs / 1000 != stamp.modifiedAtMs / 1000) {
                     throw ProtocolFailure(ErrorCode.F1)
                 }
-                suspend fun verifySource() {
+                suspend fun verifySource() = deleteCoordinator.withTransferSource {
                     val latest = source(entry)
                     val current = readLocal { media.stamp(latest) }
                     val sameLocation = latest.item.volumeName == source.item.volumeName &&

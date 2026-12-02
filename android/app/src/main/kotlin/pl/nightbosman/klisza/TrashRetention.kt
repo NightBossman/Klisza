@@ -12,7 +12,8 @@ internal class TrashRetention(private val directory: String = trashPathFor(Build
     fun deadline(path: String, trashedAt: Long, days: Int?): Long? =
         days?.takeIf { path.startsWith(directory) }?.let { trashedAt + it * dayMs }
 
-    private fun deadline(entry: TrashExpiryItem, days: Int?) = deadline(entry.trashedPath, entry.trashedAtMs, days)
+    private fun deadline(entry: TrashExpiryItem, days: Int?) =
+        deadline(entry.trashedPath, entry.retentionStartedAtMs ?: entry.trashedAtMs, days)
 
     fun newlyDue(entries: List<TrashExpiryItem>, current: Int?, proposed: Int?, now: Long): Int = entries.count {
         !it.isExpiryHeld && (deadline(it, current) ?: Long.MAX_VALUE) > now &&

@@ -45,12 +45,13 @@ class TrashRepository(private val database: MediaIndex) {
         }
     }
 
-    suspend fun recordMove(entry: TrashEntity): Boolean = database.withTransaction {
+    suspend fun recordMove(entry: TrashEntity, batchId: String? = null): Boolean = database.withTransaction {
         val previous = metadata.trash(entry.mediaId)
         if (previous != null) return@withTransaction previous.trashedPath == entry.trashedPath
         val item = dao.item(entry.mediaId) ?: return@withTransaction false
         if (item.path != entry.originalPath) return@withTransaction false
         metadata.putTrash(entry)
+        if (entry.isExpiryHeld && batchId != null) TransferQueue(database).enqueueHeldTrash(item, batchId, entry.trashedAtMs)
         metadata.putEvent(EventLogEntity(occurredAtMs = entry.trashedAtMs, type = "MEDIA_TRASHED"))
         true
     }
@@ -80,7 +81,9 @@ data class TrashSnapshot(val entry: TrashEntity, val item: MediaItemEntity, val 
 data class TrashTile(val mediaId: String, val volumeName: String, val originalDisplayName: String,
     val trashedPath: String, val trashedAtMs: Long, val expiresAtMs: Long?, val isExpiryHeld: Boolean,
     val isPrivate: Boolean, val mediaType: MediaType, val sizeBytes: Long, val modifiedAtMs: Long,
-    val thumbHash: ByteArray?, val transferState: TransferState?)
+    val thumbHash: ByteArray?, val transferState: TransferState?, val retentionStartedAtMs: Long? = null) {
+    val needsTransferWarning get() = transferState != TransferState.RECEIVED && (isExpiryHeld || transferState != null)
+}
 
 data class TrashExpiryItem(val mediaId: String, val trashedPath: String, val trashedAtMs: Long,
-    val isExpiryHeld: Boolean, val isPrivate: Boolean, val sizeBytes: Long)
+    val isExpiryHeld: Boolean, val isPrivate: Boolean, val sizeBytes: Long, val retentionStartedAtMs: Long? = null)

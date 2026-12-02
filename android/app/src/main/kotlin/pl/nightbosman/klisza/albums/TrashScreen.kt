@@ -99,12 +99,13 @@ private fun TrashScreen(entries: List<TrashTile>?, showPrivate: Boolean, onBack:
     val retention = remember { TrashRetention() }
     val visible = remember(entries, showPrivate, retentionDays) {
         entries.orEmpty().filter { it.isPrivate == showPrivate }.map {
-            it.copy(expiresAtMs = retention.deadline(it.trashedPath, it.trashedAtMs, retentionDays))
+            it.copy(expiresAtMs = retention.deadline(it.trashedPath, it.retentionStartedAtMs ?: it.trashedAtMs, retentionDays))
         }.sortedWith(compareBy({ it.isExpiryHeld }, { it.expiresAtMs ?: Long.MAX_VALUE }, { it.trashedAtMs }, { it.mediaId }))
     }
     val candidates = remember(entries) {
         entries.orEmpty().map {
-            TrashExpiryItem(it.mediaId, it.trashedPath, it.trashedAtMs, it.isExpiryHeld, it.isPrivate, it.sizeBytes)
+            TrashExpiryItem(it.mediaId, it.trashedPath, it.trashedAtMs, it.isExpiryHeld, it.isPrivate, it.sizeBytes,
+                it.retentionStartedAtMs)
         }
     }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }

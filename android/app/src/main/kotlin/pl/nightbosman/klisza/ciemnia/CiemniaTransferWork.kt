@@ -262,7 +262,7 @@ internal class CiemniaTransferWork(context: Context, private val queue: Transfer
                     }, takeBatch = {
                         controlMutex.withLock {
                             val immediate = immediate()
-                            val next = queue.nextBatch(immediate)
+                            val next = sender.nextBatch(immediate)
                             activeAttempt.value = next?.let { it.batchId to attempt }
                             next?.let { it to immediate }
                         }

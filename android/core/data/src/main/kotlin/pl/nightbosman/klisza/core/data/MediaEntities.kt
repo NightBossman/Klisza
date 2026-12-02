@@ -121,4 +121,5 @@ data class TrashEntity(
     val trashedAtMs: Long,
     val expiresAtMs: Long?,
     val isExpiryHeld: Boolean = false,
+    val retentionStartedAtMs: Long? = null,
 )

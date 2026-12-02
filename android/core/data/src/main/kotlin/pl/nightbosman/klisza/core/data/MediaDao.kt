@@ -76,6 +76,10 @@ abstract class MediaDao {
     @Query("SELECT * FROM media_items WHERE mediaId = :mediaId")
     abstract suspend fun item(mediaId: String): MediaItemEntity?
 
+    @Query("SELECT " + GRID_COLUMNS + " FROM media_items m WHERE m.mediaId IN (:ids) AND m.isMissing = 0 " +
+        "AND m.mediaId NOT IN (SELECT mediaId FROM trash)")
+    abstract suspend fun deletionItems(ids: List<String>): List<GridMediaItem>
+
     @Query("SELECT mediaId, sizeBytes, isPrivate FROM media_items WHERE mediaId IN (:ids) AND isMissing = 0")
     internal abstract suspend fun transferCandidates(ids: List<String>): List<TransferCandidate>
     @Query("UPDATE media_items SET albumId = :albumId, volumeName = :volume, mediaStoreId = :storeId, path = :path, displayName = :name, generationModified = :generation, isMissing = 0 WHERE mediaId = :mediaId AND isPrivate = 0")

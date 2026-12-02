@@ -55,15 +55,16 @@ internal data class AlbumDeletionTarget(val mediaId: String, val path: String, v
 }
 
 internal data class PendingAlbumDeletion(val albumId: String, val volume: String, val path: String,
-    val removeFolder: Boolean, val targets: List<AlbumDeletionTarget>, val retentionMs: Long?) {
+    val removeFolder: Boolean, val targets: List<AlbumDeletionTarget>, val retentionMs: Long?,
+    val receiptBatchId: String? = null) {
     constructor(data: JSONObject) : this(data.getString("albumId"), data.getString("volume"), data.getString("path"),
         data.getBoolean("removeFolder"), data.getJSONArray("targets").let { targets ->
             List(targets.length()) { AlbumDeletionTarget(targets.getJSONObject(it)) }
-        }, data.optLong("retentionMs").takeIf { it > 0 })
+        }, data.optLong("retentionMs").takeIf { it > 0 }, data.optString("receiptBatchId").takeIf { it.isNotEmpty() })
 
     fun toJson() = JSONObject().put("albumId", albumId).put("volume", volume).put("path", path)
         .put("removeFolder", removeFolder).put("targets", JSONArray(targets.map { it.toJson() }))
-        .put("retentionMs", retentionMs)
+        .put("retentionMs", retentionMs).put("receiptBatchId", receiptBatchId)
 }
 
 internal fun AtomicFile.readRecord(): JSONObject? {
