@@ -24,6 +24,27 @@ class AlbumRepositoryTest {
         MediaStoreRecord(id, path, "$id.png", MediaType.IMAGE, "image/png", 123,
             modifiedAtMs = 1000, generation = 1, ownerPackageName = owner)
 
+    @Test fun archiveSendsOnlyVisibleMissingItemsAndCountsConfirmedReceipts() = runBlocking {
+        store.apply("demo", (1L..5L).map { record(it, owner = "demo.hidden".takeIf { _ -> it == 4L }) })
+        val album = dao.folder("demo", "Pictures/Demo/")!!
+        val items = (1L..5L).map { dao.storeItem("demo", it)!! }
+        dao.putItems(listOf(items.last().copy(isPrivate = true)))
+        db.metadata().putHideRule(HideRuleEntity("source", HideRuleType.BY_APP, sourceApp = "demo.hidden"))
+        db.metadata().putReceipt(ReceiptEntity("receipt", items[0].mediaId, "file", "host", "a".repeat(64),
+            "Demo/1.png", ReceiptVia.UPLOAD, time))
+        assertEquals(1, dao.setAlbumArchive(album.albumId, true, NewItemsPolicy.REMIND))
+        val queue = TransferQueue(db)
+        assertEquals(EnqueueResult.Added(1), queue.enqueue(listOf(items[1].mediaId)))
+        assertEquals(ArchiveMissing(1, 123), dao.observeMissingArchive(album.albumId).first())
+        assertEquals(EnqueueResult.Added(1), queue.enqueueMissingArchive(album.albumId))
+        assertEquals(EnqueueResult.Empty, queue.enqueueMissingArchive(album.albumId))
+        val rows = dao.observeStatsMedia(false).first()
+        assertEquals(3, rows.size)
+        assertTrue(rows.all { it.archived })
+        assertEquals(time, rows.single { it.record.item.isOnPc }.lastArchiveAt)
+        assertEquals(1, dao.observeAlbumCards().first().single().onPcCount)
+    }
+
     @Test fun albumCardsCountOnlyVisibleItemsAndPreferAnEligibleCover() = runBlocking {
         store.apply("demo", (1L..4L).map { record(it) })
         val album = dao.observeAlbums().first().single()

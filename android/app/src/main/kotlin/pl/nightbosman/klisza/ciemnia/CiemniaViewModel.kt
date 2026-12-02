@@ -112,6 +112,9 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
     private var lastReachedAt: Long? = null
     val canEnqueue get() = queue != null
     val canSendInBackground get() = transferWork != null
+    internal fun lastMeasuredThroughput(): Long? = state.value.device?.ciemniaId?.let {
+        preferences.getLong("throughput_$it", 0).takeIf { rate -> rate > 0 }
+    }
     val batches = queue?.hubBatches ?: flowOf(emptyList())
     val eventLog = queue?.eventLog ?: flowOf(emptyList())
     val transferErrors = queue?.hubErrors ?: flowOf(emptyList())
@@ -268,6 +271,7 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
         diagnosticJob = viewModelScope.launch {
             try {
                 val rate = client.measureThroughput(device, address)
+                if (rate > 0) preferences.edit().putLong("throughput_${device.ciemniaId}", rate).apply()
                 diagnosticState.update { it.copy(bytesPerSecond = rate) }
                 reportDiagnostic(DiagnosticCheck(DiagnosticStep.THROUGHPUT))
                 logDiagnostic(TransferEvent.THROUGHPUT_FINISHED)

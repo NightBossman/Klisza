@@ -34,6 +34,14 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         }
     }
 
+    fun archiveStep(albumId: String) =
+        store.data.map { it.enum(stringPreferencesKey("archive_step_$albumId"), ArchiveStep.CLEAN) }.distinctUntilChanged()
+
+    suspend fun setArchiveStep(albumId: String, step: ArchiveStep) {
+        val key = stringPreferencesKey("archive_step_$albumId")
+        store.edit { if (step == ArchiveStep.CLEAN) it.remove(key) else it[key] = step.name }
+    }
+
     companion object {
         fun open(context: Context) = SettingsRepository(context.applicationContext.settingsDataStore)
     }

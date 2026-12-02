@@ -36,6 +36,7 @@ internal fun AlbumScreen(album: AlbumEntity?, collection: Collection?, selection
     onHide: (() -> Unit)? = null, onDeleteAlbum: (() -> Unit)? = null, showAlbumMenu: Boolean = true,
     onCleaner: (() -> Unit)? = null, ciemniaAction: (@Composable () -> Unit)? = null,
     onArchiveSettings: (() -> Unit)? = null, onSendMissing: (() -> Unit)? = null,
+    onArchive: (() -> Unit)? = null,
     grid: @Composable () -> Unit) {
     val title = when {
         collection != null -> stringResource(collection.label)
@@ -53,7 +54,7 @@ internal fun AlbumScreen(album: AlbumEntity?, collection: Collection?, selection
                 ciemniaAction?.invoke()
                 if (album != null && showAlbumMenu)
                     AlbumMenu(album, title, sort, onSort, onClaim, onPickCover, onRename, onHide, onDeleteAlbum,
-                        onCleaner, onArchiveSettings, onSendMissing)
+                        onCleaner, onArchiveSettings, onSendMissing, onArchive)
             }
             if (collection == Collection.SCREENSHOTS && (sources.isNotEmpty() || source != null))
                 SourceFilters(sources, source, onSource)
@@ -74,7 +75,7 @@ internal fun albumTitle(album: AlbumEntity): String =
 private fun AlbumMenu(album: AlbumEntity, name: String, sort: MediaSort, onSort: (MediaSort) -> Unit,
     onClaim: (Boolean) -> Unit, onPickCover: (() -> Unit)?, onRename: (() -> Unit)?, onHide: (() -> Unit)?,
     onDeleteAlbum: (() -> Unit)?, onCleaner: (() -> Unit)?, onArchiveSettings: (() -> Unit)?,
-    onSendMissing: (() -> Unit)?) {
+    onSendMissing: (() -> Unit)?, onArchive: (() -> Unit)?) {
     var expanded by remember { mutableStateOf(false) }
     var sorting by rememberSaveable { mutableStateOf(false) }
     var confirming by rememberSaveable { mutableStateOf(false) }
@@ -112,6 +113,10 @@ private fun AlbumMenu(album: AlbumEntity, name: String, sort: MediaSort, onSort:
             if (onSendMissing != null && album.archiveToCiemnia) {
                 DropdownMenuItem(text = { Text(stringResource(R.string.album_archive_send_missing)) },
                     onClick = { expanded = false; onSendMissing() })
+            }
+            if (onArchive != null && album.archiveToCiemnia) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.album_archive_flow)) },
+                    onClick = { expanded = false; onArchive() })
             }
             if (onCleaner != null) {
                 DropdownMenuItem(text = { Text(stringResource(R.string.cleaner_album_action)) },

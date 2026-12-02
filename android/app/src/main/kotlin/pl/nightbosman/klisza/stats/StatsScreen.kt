@@ -105,6 +105,7 @@ internal fun StatsRoute(repository: StatsRepository, settings: AppSettings, allF
                     item { StatsTimeSection(breakdowns.time, navigation::openStatsMonth) }
                     item { StatsFoldersSection(breakdowns) }
                     item { StatsScreenshotsSection(breakdowns.screenshotSources) }
+                    item { StatsBackupSection(snapshot.backup) }
                     item { StatsTrashSection(snapshot.trash) }
                     item {
                         StatsSection(R.string.stats_data_quality) {
@@ -146,6 +147,19 @@ private fun StatsSummary(stats: Stats) {
         StatsValue(R.string.albums_videos, number.format(stats.videos))
         StatsValue(R.string.stats_storage, PolishFormats.bytes(stats.sizeBytes))
         StatsValue(R.string.stats_average_size, PolishFormats.bytes(stats.averageBytes))
+    }
+}
+
+@Composable
+private fun StatsBackupSection(backup: StatsBackup) {
+    val number = remember { PolishFormats.number() }
+    val percentage = remember { java.text.NumberFormat.getPercentInstance(PolishFormats.locale) }
+    StatsSection(R.string.stats_backup) {
+        StatsValue(R.string.stats_archived_albums, number.format(backup.albumCount))
+        StatsValue(R.string.stats_archived_on_pc, percentage.format(backup.onPcFraction))
+        StatsValue(R.string.stats_archived_waiting, number.format(backup.waiting))
+        StatsValue(R.string.stats_last_archive, backup.lastArchiveAt?.let { statsDate(it, showTime = true) }
+            ?: stringResource(R.string.stats_archive_no_date))
     }
 }
 

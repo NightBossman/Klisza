@@ -3,6 +3,7 @@ package pl.nightbosman.klisza.core.model
 enum class MediaType { IMAGE, VIDEO }
 enum class FolderClass { SYSTEM, APP, OWN, UNKNOWN }
 enum class NewItemsPolicy { NONE, REMIND, AUTO }
+enum class ArchiveStep { CLEAN, SEND, FREE_SPACE }
 enum class HideScope { APP, SYSTEM }
 enum class HideRuleType { BY_FOLDER, BY_APP }
 enum class SortField { DATE, NAME, SIZE, PIXEL_AREA, DURATION }

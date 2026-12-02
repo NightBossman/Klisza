@@ -152,6 +152,8 @@ class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRe
         write(result) { dao.setAlbumArchive(albumId, enabled, policy) == 1 }
 
     internal fun missingArchive(albumId: String) = dao.observeMissingArchive(albumId).distinctUntilChanged()
+    internal fun archiveStep(albumId: String) = preferences.archiveStep(albumId)
+    internal suspend fun saveArchiveStep(albumId: String, step: ArchiveStep) = preferences.setArchiveStep(albumId, step)
 
     fun setCover(mediaId: String, expectedAlbumId: String?, result: (Boolean) -> Unit) = write(result) {
         dao.setAlbumCover(mediaId, expectedAlbumId) == 1

@@ -239,6 +239,22 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                     setVideoMuted = viewModel::setVideoMuted.takeUnless { state.saving }, onDensity = viewModel::setGridDensity,
                     onTransferQueued = requestTransferNotifications)
             }
+            destination.screen == GalleryScreen.ARCHIVE && destination.albumId != null &&
+                albumsViewModel != null && ciemnia != null -> key(destination.albumId) {
+                val archiveNotice = remember { SnackbarHostState() }
+                val archiveItems = currentGrid.items
+                val move = rememberMoveToTrash(albumTransfers?.deleteCoordinator
+                    .takeUnless { BenchmarkMediaSetup.isolated || !state.access.canReadMedia },
+                    archiveNotice, state.settings!!.trashRetention, state.settings!!.deleteWarningLevel, state.access.allFiles,
+                    privateUnlocked = { false }, loadThumbnail = { thumbnails?.load(it) },
+                    expectedItems = { archiveItems.associateBy { it.mediaId } },
+                    onTransferQueued = requestTransferNotifications, confirmedAfterReceipt = true, onMoved = {})
+                ArchiveFlow(destination.albumId!!, albumContent.album, currentGrid.loading, albumsViewModel, ciemnia,
+                    archiveNotice, move != null && archiveItems.isNotEmpty(),
+                    onFreeSpace = { move?.invoke(archiveItems.mapTo(linkedSetOf()) { it.mediaId }) },
+                    onTransferQueued = requestTransferNotifications,
+                    onCleaner = cleaner?.let { navigation::openArchiveCleaner }, onBack = { navigation.back() })
+            }
             destination.collection == Collection.TRASH -> key(destination.screen) {
                 TrashRoute(albumTransfers?.deleteCoordinator, privateAccess, destination.screen == GalleryScreen.PRIVATE_TRASH,
                     state.access.allFiles, { navigation.back() }, { navigation.open(GalleryScreen.PRIVATE_TRASH) },
@@ -399,6 +415,9 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                             onArchiveSettings = if (albumsViewModel != null) ({ archiveSettings = true }) else null,
                             onSendMissing = if (albumId != null && sendMissingArchive != null) ({
                                 sendMissingArchive(albumId)
+                            }) else null,
+                            onArchive = if (albumId != null && sendMissingArchive != null) ({
+                                navigation.open(GalleryScreen.ARCHIVE)
                             }) else null,
                             ciemniaAction = ciemnia?.let { { CiemniaStatusIcon(ciemniaState.indicator, openCiemnia) } }) {
                             if (privateLocked) {

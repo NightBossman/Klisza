@@ -10,7 +10,7 @@ import pl.nightbosman.klisza.core.model.Collection
 import pl.nightbosman.klisza.core.model.ViewerChrome
 
 enum class GalleryTab { PHOTOS, ALBUMS }
-enum class GalleryScreen { GALLERY, SETTINGS, CLAIM_FOLDERS, HIDDEN_FOLDERS, CIEMNIA, PRIVATE_TRASH, STATS, CLEANER }
+enum class GalleryScreen { GALLERY, SETTINGS, CLAIM_FOLDERS, HIDDEN_FOLDERS, CIEMNIA, PRIVATE_TRASH, STATS, CLEANER, ARCHIVE }
 
 data class ViewerState(val mediaId: String, val chrome: ViewerChrome)
 
@@ -28,6 +28,7 @@ data class NavigationState(
     val monthTarget: YearMonth? = null,
     val cleanerCategory: CleanerCategory? = null,
     val cleanerGroup: String? = null,
+    val cleanerFromArchive: Boolean = false,
 ) {
     val inAlbum: Boolean get() = albumId != null || collection != null
     val inPrivate: Boolean get() = collection == Collection.PRIVATE || screen == GalleryScreen.PRIVATE_TRASH
@@ -53,6 +54,7 @@ class NavigationViewModel(private val saved: SavedStateHandle) : ViewModel() {
         monthTarget = saved.get<String>("monthTarget")?.let(YearMonth::parse),
         cleanerCategory = CleanerCategory.entries.firstOrNull { it.name == saved.get<String>("cleanerCategory") },
         cleanerGroup = saved["cleanerGroup"],
+        cleanerFromArchive = saved["cleanerFromArchive"] ?: false,
     ))
     val state = mutableState.asStateFlow()
 
@@ -65,6 +67,12 @@ class NavigationViewModel(private val saved: SavedStateHandle) : ViewModel() {
 
     fun open(screen: GalleryScreen) = update(state.value.copy(screen = screen, viewer = null))
     fun openAlbum(albumId: String) = update(NavigationState(tab = GalleryTab.ALBUMS, albumId = albumId))
+
+    internal fun openArchiveCleaner() {
+        val current = state.value
+        if (current.screen == GalleryScreen.ARCHIVE)
+            update(current.copy(screen = GalleryScreen.CLEANER, cleanerFromArchive = true))
+    }
 
     fun openCleanerCategory(category: CleanerCategory) {
         val current = state.value
@@ -137,6 +145,8 @@ class NavigationViewModel(private val saved: SavedStateHandle) : ViewModel() {
             current.viewer != null -> current.copy(viewer = null, cleanerGroup = null)
             current.screen == GalleryScreen.CLEANER && current.selected.isNotEmpty() -> current.copy(selected = emptySet())
             current.screen == GalleryScreen.CLEANER && current.cleanerCategory != null -> current.copy(cleanerCategory = null)
+            current.screen == GalleryScreen.CLEANER && current.cleanerFromArchive ->
+                current.copy(screen = GalleryScreen.ARCHIVE, cleanerFromArchive = false)
             current.screen in setOf(GalleryScreen.CLAIM_FOLDERS, GalleryScreen.HIDDEN_FOLDERS) ->
                 current.copy(screen = GalleryScreen.SETTINGS)
             current.screen != GalleryScreen.GALLERY -> current.copy(screen = GalleryScreen.GALLERY)
@@ -162,6 +172,7 @@ class NavigationViewModel(private val saved: SavedStateHandle) : ViewModel() {
         saved["monthTarget"] = value.monthTarget?.toString()
         saved["cleanerCategory"] = value.cleanerCategory?.name
         saved["cleanerGroup"] = value.cleanerGroup
+        saved["cleanerFromArchive"] = value.cleanerFromArchive
         val private = value.inPrivate
         saved["gallerySelection"] = ArrayList(if (private) emptySet() else value.selected)
         saved["viewerMedia"] = value.viewer?.mediaId.takeUnless { private }

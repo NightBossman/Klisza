@@ -24,6 +24,7 @@ internal fun rememberMoveToTrash(coordinator: DeleteCoordinator?, notice: Snackb
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?,
     expectedItems: ((Set<String>) -> Map<String, GridMediaItem>)? = null,
     onTransferQueued: (() -> Unit)? = null,
+    confirmedAfterReceipt: Boolean = false,
     onMoved: (Set<String>) -> Unit): ((Set<String>) -> Unit)? {
     if (coordinator == null) return null
     return key(notice) {
@@ -78,9 +79,11 @@ internal fun rememberMoveToTrash(coordinator: DeleteCoordinator?, notice: Snackb
                 val request = TrashRequest(ids, expectedItems?.invoke(ids))
                 writing = true
                 val review = try {
-                    coordinator.reviewDeletion(ids, warningLevel, privateUnlocked)
+                    coordinator.reviewDeletion(ids,
+                        if (confirmedAfterReceipt) DeleteWarningLevel.ALL else warningLevel, privateUnlocked)
                 } finally { writing = false }
                 if (review == null) notice.showSnackbar(failure)
+                else if (confirmedAfterReceipt) doMove(request, DeleteTransferChoice.AFTER_RECEIPT, review.received)
                 else if (review.warnings.isEmpty()) doMove(request, DeleteTransferChoice.ANYWAY)
                 else pending = request to review
             }

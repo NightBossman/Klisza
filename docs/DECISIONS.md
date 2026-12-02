@@ -2129,3 +2129,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** „Wyślij brakujące” wybiera widoczne pliki fizycznego albumu bez odbioru i bez aktywnego wpisu w Kolejce. Wybór i dodanie pojedynczej Paczki są jedną transakcją. Korekta polityki w arkuszu wymaga „Zapisz”.
 - **Dlaczego:** Stan okładki i zakres wysyłki korzystają z indeksu. Powtórne tapnięcie nie tworzy drugiej Paczki z tymi samymi plikami, a jawny zapis odróżnia włączenie archiwizacji od wejścia do arkusza.
+
+### D-356 · Wznawianie archiwizacji albumu (etap T6)
+
+- **Decyzja:** Prowadzony przepływ jest dostępny po włączeniu archiwizacji. Pozycja jest zapisywana dla stałego ID albumu, a powrót ze Sprzątacza prowadzi do kroku wysyłki. Szacowany czas korzysta z ostatniego ręcznego pomiaru dla sparowanej Ciemni. „Wyślij i zwolnij miejsce” po potwierdzeniu używa istniejącej ścieżki „Usuń po potwierdzeniu odbioru”. Statystyki liczą albumy mające elementy w bieżącym zakresie Statystyk.
+- **Dlaczego:** Zmiana nazwy i ponowne otwarcie Kliszy zachowują bieżący krok. Czas pozostaje nieznany bez właściwego pomiaru, a zakres Statystyk i zasady retencji są wspólne z resztą Kliszy.

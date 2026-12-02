@@ -53,7 +53,9 @@ private const val GRID_ORDER = " ORDER BY m.takenAt DESC, m.mediaId"
 private const val SCREENSHOTS = "m.albumId IN (SELECT albumId FROM albums WHERE path IN ('DCIM/Screenshots/', 'DCIM/ScreenRecorder/', 'Pictures/Screenshots/'))"
 private const val STATS_BREAKDOWN_COLUMNS = ", m.takenAtHasTime, m.cameraModel, m.videoFrameRate, m.enrichmentVersion, m.isMissing, " +
     "album.name AS folderName, album.path AS folderPath, m.sourceApp, s.label AS sourceLabel, " +
-    "COALESCE(" + SCREENSHOTS + ", 0) AS screenshot"
+    "COALESCE(" + SCREENSHOTS + ", 0) AS screenshot, COALESCE(album.archiveToCiemnia, 0) AS archived, " +
+    "CASE WHEN album.archiveToCiemnia THEN (SELECT MAX(NULLIF(r.receivedAtMs, 0)) FROM receipts r " +
+    "WHERE r.mediaId = m.mediaId) END AS lastArchiveAt"
 private const val COLLECTION_FILTER = " AND CASE :collection WHEN 'FAVORITES' THEN " + IS_FAVORITE +
     " WHEN 'VIDEOS' THEN m.mediaType = 'VIDEO' WHEN 'SCREENSHOTS' THEN " + SCREENSHOTS + " ELSE 0 END"
 
@@ -420,6 +422,8 @@ data class StatsGalleryMedia(
     val sourceApp: String?,
     val sourceLabel: String?,
     val screenshot: Boolean,
+    val archived: Boolean = false,
+    val lastArchiveAt: Long? = null,
 )
 
 data class AlbumCard(val albumId: String, val albumName: String, val albumPath: String,
