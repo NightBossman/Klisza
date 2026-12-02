@@ -2124,3 +2124,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Po udanej synchronizacji Klisza sprawdza źródła oczekujących transferów na przeskanowanych wolumenach. F1 zapisuje tylko przy potwierdzonym braku pliku. Zapis błędu seryjnego omija odłączone wolumeny, współdzieli blokadę wysyłki i powiadamia także w trybie ręcznym. Gdy element jest w Koszu, źródłem jest ścieżka Kosza. Potwierdzenie odbioru elementu wstrzymanego zleca ponowne zaplanowanie terminów Kosza.
 - **Dlaczego:** Brak rekordu w MediaStore może wynikać z odłączenia pamięci lub z przeniesienia elementu do Kosza. Wiadomość o braku pliku powinna być dostępna przed ręcznym uruchomieniem wysyłki.
+
+### D-355 · Zakres wysyłki brakujących elementów (etap T6)
+
+- **Decyzja:** „Wyślij brakujące” wybiera widoczne pliki fizycznego albumu bez odbioru i bez aktywnego wpisu w Kolejce. Wybór i dodanie pojedynczej Paczki są jedną transakcją. Korekta polityki w arkuszu wymaga „Zapisz”.
+- **Dlaczego:** Stan okładki i zakres wysyłki korzystają z indeksu. Powtórne tapnięcie nie tworzy drugiej Paczki z tymi samymi plikami, a jawny zapis odróżnia włączenie archiwizacji od wejścia do arkusza.

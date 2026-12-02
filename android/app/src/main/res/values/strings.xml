@@ -75,8 +75,16 @@
     <string name="albums_sort_last">Ostatni element</string>
     <string name="albums_sort_count">Liczba elementów</string>
     <string name="albums_sources_all">Wszystkie aplikacje</string>
-    <string name="albums_unsent">Nowe, niewysłane: %1$s</string>
+    <string name="albums_unsent">%1$s nowych, niewysłanych</string>
     <string name="albums_archive_count">%1$s/%2$s</string>
+    <string name="album_archive_enable">Archiwizuj w Ciemni</string>
+    <string name="album_archive_settings">Ustawienia archiwizacji</string>
+    <string name="album_archive_policy">Zachowanie przy nowych plikach</string>
+    <string name="album_archive_none">Brak</string>
+    <string name="album_archive_remind">Przypominaj</string>
+    <string name="album_archive_auto">Wysyłaj automatycznie</string>
+    <string name="album_archive_send_missing">Wyślij brakujące</string>
+    <string name="album_archive_empty">Nie ma brakujących elementów do dodania do kolejki.</string>
     <string name="add_to_album">Dodaj do albumu</string>
     <string name="add_album_collections">Kolekcje</string>
     <string name="add_album_other">Pozostałe foldery</string>

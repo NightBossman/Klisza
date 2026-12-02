@@ -148,6 +148,11 @@ class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRe
         dao.setAlbumSort(albumId, sort.field, sort.direction) == 1
     }
 
+    fun setArchive(albumId: String, enabled: Boolean, policy: NewItemsPolicy, result: (Boolean) -> Unit) =
+        write(result) { dao.setAlbumArchive(albumId, enabled, policy) == 1 }
+
+    internal fun missingArchive(albumId: String) = dao.observeMissingArchive(albumId).distinctUntilChanged()
+
     fun setCover(mediaId: String, expectedAlbumId: String?, result: (Boolean) -> Unit) = write(result) {
         dao.setAlbumCover(mediaId, expectedAlbumId) == 1
     }

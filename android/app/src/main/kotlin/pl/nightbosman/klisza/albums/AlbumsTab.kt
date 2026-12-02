@@ -170,7 +170,7 @@ private fun AlbumCount(count: Int) {
 private fun ArchiveProgress(card: AlbumCard) {
     val formatter = PolishFormats.number()
     val pending = card.itemCount - card.onPcCount
-    val reminder = pending > 0 && card.newItemsPolicy == NewItemsPolicy.REMIND
+    val reminder = pending > 0 && card.hiddenScope == null && card.newItemsPolicy == NewItemsPolicy.REMIND
     Surface(shape = KliszaShapes.button, color = if (reminder) MaterialTheme.colorScheme.primaryContainer
         else MaterialTheme.colorScheme.surfaceContainerHigh) {
         Row(Modifier.padding(horizontal = 6.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically,

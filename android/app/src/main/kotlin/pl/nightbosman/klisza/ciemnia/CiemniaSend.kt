@@ -26,6 +26,32 @@ import pl.nightbosman.klisza.core.model.GridMediaItem
 import pl.nightbosman.klisza.core.model.PolishFormats
 import pl.nightbosman.klisza.core.model.ThumbnailRequest
 
+@Composable
+internal fun rememberSendMissingArchive(model: CiemniaViewModel?, notice: SnackbarHostState, onOpenHub: () -> Unit,
+    onTransferQueued: (() -> Unit)?): ((String) -> Unit)? {
+    if (model?.canEnqueue != true) return null
+    val scope = rememberCoroutineScope()
+    val resources = LocalResources.current
+    val hubLabel = stringResource(R.string.ciemnia_open_hub)
+    val empty = stringResource(R.string.album_archive_empty)
+    val failed = stringResource(R.string.ciemnia_queue_write_failed)
+    return { albumId ->
+        scope.launch {
+            when (val result = try { model.enqueueMissingArchive(albumId) } catch (_: SQLiteException) { null }) {
+                is EnqueueResult.Added -> {
+                    onTransferQueued?.invoke()
+                    val count = PolishFormats.number().format(result.itemCount)
+                    val message = PolishFormats.text(resources.getQuantityString(R.plurals.ciemnia_queue_added, result.itemCount, count))
+                    if (notice.showSnackbar(message, hubLabel, withDismissAction = true,
+                            duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) onOpenHub()
+                }
+                EnqueueResult.Empty -> notice.showSnackbar(empty)
+                else -> notice.showSnackbar(failed)
+            }
+        }
+    }
+}
+
 private data class PrivateSendReview(val items: List<GridMediaItem>, val privateIds: Set<String>)
 
 @Composable

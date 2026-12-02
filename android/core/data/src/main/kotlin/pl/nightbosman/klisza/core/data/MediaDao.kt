@@ -13,6 +13,7 @@ import pl.nightbosman.klisza.core.model.Collection
 import pl.nightbosman.klisza.core.model.FolderClass
 import pl.nightbosman.klisza.core.model.GridMediaItem
 import pl.nightbosman.klisza.core.model.HideScope
+import pl.nightbosman.klisza.core.model.NewItemsPolicy
 import pl.nightbosman.klisza.core.model.SortDirection
 import pl.nightbosman.klisza.core.model.SortField
 
@@ -44,6 +45,10 @@ private const val STATS_COLUMNS = GRID_COLUMNS + ", m.albumId, m.rotationDegrees
 private const val STATS_VISIBILITY = "(" + GRID_VISIBILITY + " OR (:includeHidden AND (" + AVAILABLE_MEDIA +
     " OR (m.isPrivate = 0 AND m.mediaId NOT IN (SELECT mediaId FROM trash) AND " + SYSTEM_HIDDEN + "))))"
 private const val GRID_ITEMS = "SELECT " + GRID_COLUMNS + GRID_FROM
+private const val ARCHIVE_MISSING = " FROM media_items m WHERE " + GRID_VISIBILITY +
+    " AND m.albumId = :albumId AND NOT " + IS_ON_PC + " AND NOT EXISTS (" +
+    "SELECT 1 FROM transfer_queue q WHERE q.mediaId = m.mediaId AND q.removedFromQueue = 0 " +
+    "AND q.state IN ('QUEUED', 'SENDING', 'VERIFYING'))"
 private const val GRID_ORDER = " ORDER BY m.takenAt DESC, m.mediaId"
 private const val SCREENSHOTS = "m.albumId IN (SELECT albumId FROM albums WHERE path IN ('DCIM/Screenshots/', 'DCIM/ScreenRecorder/', 'Pictures/Screenshots/'))"
 private const val STATS_BREAKDOWN_COLUMNS = ", m.takenAtHasTime, m.cameraModel, m.videoFrameRate, m.enrichmentVersion, m.isMissing, " +
@@ -73,6 +78,12 @@ abstract class MediaDao {
     @Upsert abstract suspend fun putSync(sync: IndexSyncEntity)
     @Query("SELECT * FROM albums WHERE albumId = :albumId")
     abstract suspend fun album(albumId: String): AlbumEntity?
+    @Query("UPDATE albums SET archiveToCiemnia = :enabled, newItemsPolicy = :policy WHERE albumId = :albumId AND missingSinceMs IS NULL")
+    abstract suspend fun setAlbumArchive(albumId: String, enabled: Boolean, policy: NewItemsPolicy): Int
+    @Query("SELECT m.mediaId, m.sizeBytes, m.isPrivate" + ARCHIVE_MISSING + " ORDER BY m.mediaId")
+    internal abstract suspend fun missingArchiveItems(albumId: String): List<TransferCandidate>
+    @Query("SELECT COUNT(*) AS count, COALESCE(SUM(MAX(0, m.sizeBytes)), 0) AS bytes" + ARCHIVE_MISSING)
+    abstract fun observeMissingArchive(albumId: String): Flow<ArchiveMissing>
     @Query("SELECT * FROM media_items WHERE mediaId = :mediaId")
     abstract suspend fun item(mediaId: String): MediaItemEntity?
 
@@ -416,6 +427,8 @@ data class AlbumCard(val albumId: String, val albumName: String, val albumPath: 
     val newItemsPolicy: pl.nightbosman.klisza.core.model.NewItemsPolicy, val itemCount: Int,
     val onPcCount: Int, val latest: Long?, @Embedded val cover: GridMediaItem?,
     val hiddenScope: HideScope? = null, val restorableScope: HideScope? = null)
+
+data class ArchiveMissing(val count: Int, val bytes: Long)
 
 data class HiddenOwnerCard(val ruleId: String, val ownerPackage: String, val ownerLabel: String,
     val ownerIcon: ByteArray?, @Embedded val cover: GridMediaItem?)

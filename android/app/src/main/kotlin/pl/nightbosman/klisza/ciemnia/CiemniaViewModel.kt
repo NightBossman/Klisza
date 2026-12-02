@@ -163,6 +163,9 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
     suspend fun enqueue(ids: List<String>, approvedPrivate: Set<String>, omitPrivate: Boolean): EnqueueResult =
         queue?.enqueue(ids, approvedPrivate, omitPrivate) ?: EnqueueResult.Empty
 
+    suspend fun enqueueMissingArchive(albumId: String): EnqueueResult =
+        queue?.enqueueMissingArchive(albumId) ?: EnqueueResult.Empty
+
     fun requestQueue() {
         viewModelScope.launch { transferWork?.request(includePaused = false) }
     }

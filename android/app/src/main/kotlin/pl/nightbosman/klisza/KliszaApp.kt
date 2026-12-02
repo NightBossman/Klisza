@@ -276,6 +276,7 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                 }
                 val send = rememberCiemniaSend(ciemnia.takeUnless { privateLocked || readOnlyAlbum }, notice,
                     openCiemnia, loadThumbnail) { inPrivate && privateAccess?.unlocked == true }
+                val sendMissingArchive = rememberSendMissingArchive(ciemnia, notice, openCiemnia, requestTransferNotifications)
                 val addToAlbum = rememberAddToAlbum(photosViewModel.takeIf { state.access.canReadMedia && !privateLocked && !readOnlyAlbum },
                     albumsViewModel, albumTransfers, notice, settings, navigation::openAlbum, loadThumbnail,
                     fromPrivate = inPrivate, privateAccess = privateAccess, allFiles = state.access.allFiles,
@@ -351,6 +352,7 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                         val unavailable = albumId != null && !currentGrid.loading && !currentGrid.failed && albumContent.album == null
                         var pickingCover by rememberSaveable { mutableStateOf(false) }
                         var hiding by rememberSaveable { mutableStateOf(false) }
+                        var archiveSettings by rememberSaveable { mutableStateOf(false) }
                         val deleteAlbum = rememberDeleteAlbum(albumTransfers?.deleteCoordinator
                             .takeUnless { BenchmarkMediaSetup.isolated || !state.access.canReadMedia || readOnlyAlbum },
                             albumId, settings.showHidden, settings.trashRetention, settings.deleteWarningLevel,
@@ -373,6 +375,9 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                                 setCover(it, albumId)
                             }
                         }
+                        if (archiveSettings && albumContent.album != null && albumsViewModel != null) {
+                            ArchiveSettingsSheet(albumContent.album, albumsViewModel) { archiveSettings = false }
+                        }
                         AlbumScreen(albumContent.album, collection, selectionSummary,
                             { navigation.back() }, { navigation.select(emptySet()) },
                             currentGrid.sort, { sort ->
@@ -391,6 +396,10 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                             selectionActions, onHide = if (albumsViewModel != null) ({ hiding = true }) else null,
                             onDeleteAlbum = deleteAlbum, showAlbumMenu = !readOnlyAlbum,
                             onCleaner = cleaner?.let { { navigation.open(GalleryScreen.CLEANER) } },
+                            onArchiveSettings = if (albumsViewModel != null) ({ archiveSettings = true }) else null,
+                            onSendMissing = if (albumId != null && sendMissingArchive != null) ({
+                                sendMissingArchive(albumId)
+                            }) else null,
                             ciemniaAction = ciemnia?.let { { CiemniaStatusIcon(ciemniaState.indicator, openCiemnia) } }) {
                             if (privateLocked) {
                                 val error = privateAccess?.error?.collectAsState()?.value

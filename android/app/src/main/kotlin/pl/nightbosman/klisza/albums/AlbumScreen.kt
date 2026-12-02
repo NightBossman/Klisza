@@ -35,6 +35,7 @@ internal fun AlbumScreen(album: AlbumEntity?, collection: Collection?, selection
     notice: SnackbarHostState?, onPickCover: (() -> Unit)?, onRename: (() -> Unit)?, selectionActions: @Composable () -> Unit,
     onHide: (() -> Unit)? = null, onDeleteAlbum: (() -> Unit)? = null, showAlbumMenu: Boolean = true,
     onCleaner: (() -> Unit)? = null, ciemniaAction: (@Composable () -> Unit)? = null,
+    onArchiveSettings: (() -> Unit)? = null, onSendMissing: (() -> Unit)? = null,
     grid: @Composable () -> Unit) {
     val title = when {
         collection != null -> stringResource(collection.label)
@@ -51,7 +52,8 @@ internal fun AlbumScreen(album: AlbumEntity?, collection: Collection?, selection
                     maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
                 ciemniaAction?.invoke()
                 if (album != null && showAlbumMenu)
-                    AlbumMenu(album, title, sort, onSort, onClaim, onPickCover, onRename, onHide, onDeleteAlbum, onCleaner)
+                    AlbumMenu(album, title, sort, onSort, onClaim, onPickCover, onRename, onHide, onDeleteAlbum,
+                        onCleaner, onArchiveSettings, onSendMissing)
             }
             if (collection == Collection.SCREENSHOTS && (sources.isNotEmpty() || source != null))
                 SourceFilters(sources, source, onSource)
@@ -71,7 +73,8 @@ internal fun albumTitle(album: AlbumEntity): String =
 @Composable
 private fun AlbumMenu(album: AlbumEntity, name: String, sort: MediaSort, onSort: (MediaSort) -> Unit,
     onClaim: (Boolean) -> Unit, onPickCover: (() -> Unit)?, onRename: (() -> Unit)?, onHide: (() -> Unit)?,
-    onDeleteAlbum: (() -> Unit)?, onCleaner: (() -> Unit)?) {
+    onDeleteAlbum: (() -> Unit)?, onCleaner: (() -> Unit)?, onArchiveSettings: (() -> Unit)?,
+    onSendMissing: (() -> Unit)?) {
     var expanded by remember { mutableStateOf(false) }
     var sorting by rememberSaveable { mutableStateOf(false) }
     var confirming by rememberSaveable { mutableStateOf(false) }
@@ -99,6 +102,16 @@ private fun AlbumMenu(album: AlbumEntity, name: String, sort: MediaSort, onSort:
                 DropdownMenuItem(text = { Text(stringResource(R.string.album_hide)) },
                     leadingIcon = { Icon(KliszaIcons.EyeOff, null) },
                     onClick = { expanded = false; onHide() })
+            }
+            if (onArchiveSettings != null) {
+                DropdownMenuItem(text = { Text(stringResource(if (album.archiveToCiemnia)
+                    R.string.album_archive_settings else R.string.album_archive_enable)) },
+                    leadingIcon = { Icon(KliszaIcons.Archive, null) },
+                    onClick = { expanded = false; onArchiveSettings() })
+            }
+            if (onSendMissing != null && album.archiveToCiemnia) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.album_archive_send_missing)) },
+                    onClick = { expanded = false; onSendMissing() })
             }
             if (onCleaner != null) {
                 DropdownMenuItem(text = { Text(stringResource(R.string.cleaner_album_action)) },

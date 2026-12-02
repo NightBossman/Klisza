@@ -46,7 +46,14 @@ class TransferQueue(private val database: MediaIndex) {
         val selected = ids.mapNotNull(candidates::get).filterNot { omitPrivate && it.isPrivate }
         val privateIds = selected.filter { it.isPrivate }.mapTo(mutableSetOf()) { it.mediaId }
         if (!approvedPrivate.containsAll(privateIds)) return@withTransaction EnqueueResult.ReviewPrivate(privateIds)
-        if (selected.isEmpty()) return@withTransaction EnqueueResult.Empty
+        enqueueCandidates(selected, now)
+    }
+
+    suspend fun enqueueMissingArchive(albumId: String, now: Long = System.currentTimeMillis()): EnqueueResult =
+        database.withTransaction { enqueueCandidates(media.missingArchiveItems(albumId), now) }
+
+    private suspend fun enqueueCandidates(selected: List<TransferCandidate>, now: Long): EnqueueResult {
+        if (selected.isEmpty()) return EnqueueResult.Empty
 
         val batchId = UUID.randomUUID().toString()
         metadata.putBatch(BatchEntity(batchId, now, totalBytes = selected.sumOf { it.sizeBytes.coerceAtLeast(0) }))
@@ -55,7 +62,7 @@ class TransferQueue(private val database: MediaIndex) {
                 privateApproved = item.isPrivate)
         })
         appendEvent(TransferEvent.BATCH_QUEUED, now = now)
-        EnqueueResult.Added(selected.size)
+        return EnqueueResult.Added(selected.size)
     }
 
     suspend fun nextBatch(immediate: Boolean = true) = metadata.nextBatch(immediate)
