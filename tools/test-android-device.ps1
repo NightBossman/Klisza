@@ -2,7 +2,8 @@ param(
     [string]$AdbPath = (Join-Path $env:LOCALAPPDATA 'Android/Sdk/platform-tools/adb.exe'),
     [ValidateRange(1, 600)][int]$TimeoutSeconds = 120,
     [string]$TestClass = '',
-    [switch]$InstallApks
+    [switch]$InstallApks,
+    [switch]$IncludeRemovableStorage
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -36,6 +37,9 @@ if ($InstallApks) {
 }
 $runner = 'pl.nightbosman.klisza.debug.test/androidx.test.runner.AndroidJUnitRunner'
 $runnerArguments = @('shell', 'am', 'instrument', '-w', '-r')
+if (-not $IncludeRemovableStorage) {
+    $runnerArguments += @('-e', 'notClass', 'pl.nightbosman.klisza.AlbumTransfersTest#movingToRemovableStoragePreservesKliszaMetadataAndTheOriginalBytes')
+}
 if ($TestClass) {
     if ($TestClass -notmatch '^pl\.nightbosman\.klisza\.[A-Za-z0-9_.,]+$') { throw 'Invalid test class filter.' }
     $runnerArguments += @('-e', 'class', $TestClass)

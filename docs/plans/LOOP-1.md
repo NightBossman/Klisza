@@ -26,6 +26,7 @@ Pojęcia według `docs/SLOWNIK.md`, decyzje według `docs/DECISIONS.md`, wymagan
   3. tag `vX.Y.Z`, który przez `release.yml` tworzy wydanie oznaczone jako pre-release dla wersji `0.x`;
   4. lista kontrolna właściciela przepisana do sekcji „Zadania właściciela” w `STATUS.md`.
 - **Lista kontrolna właściciela** to ręczny odbiór na telefonie lub komputerze. Agent nie czeka na jej wykonanie, tylko idzie dalej. Uwagi właściciela trafią do kolejnego planu.
+- **Pamięć telefonu (D-351):** ręczny odbiór i regresja na referencyjnym POCO obejmują pamięć wewnętrzną. Próba między wolumenami jest dostępna na urządzeniu z kartą SD po użyciu `tools/test-android-device.ps1 -IncludeRemovableStorage`.
 - **Odstępstwa:** każdy etap może wymagać decyzji, których plan nie przewidział. Agent podejmuje je sam (D-006), zapisuje w dzienniku decyzji i wpisuje odstępstwo do `STATUS.md`.
 - **Pasek akcji zaznaczania** i inne miejsca zbierające akcje z wielu kategorii pokazują tylko akcje już zaimplementowane. Nie ma przycisków-zaślepek.
 

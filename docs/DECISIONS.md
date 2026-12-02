@@ -2104,3 +2104,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Dziennik przechowuje do 500 zdarzeń transferu i diagnostyki z czasem, typem i ewentualnym kodem. Używa istniejącej tabeli Room i zachowuje wpisy innych funkcji. Kopia ma daty UTC, wersje Kliszy, Androida i protokołu, model urządzenia oraz rozpoznane zdarzenia i kody.
 - **Dlaczego:** Wynik pozwala odczytać przebieg i powiązać go z katalogiem błędów. Nazwy plików, ścieżki, adresy i sekrety nie są przekazywane do dziennika.
+
+### D-351 · Odbiór na POCO w pamięci telefonu (po etapie T4, na prośbę właściciela)
+
+- **Decyzja:** Ręczny odbiór i domyślna regresja na referencyjnym POCO obejmują pamięć telefonu. Skrypt testów instrumentacyjnych dołącza próbę karty SD po użyciu `-IncludeRemovableStorage` na urządzeniu z kartą.
+- **Dlaczego:** Właściciel potwierdził, że referencyjny POCO będzie używany bez karty SD.

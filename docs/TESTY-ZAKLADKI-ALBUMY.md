@@ -21,17 +21,17 @@ Zapis do Prywatnych dochodzi w E5.
 
 ## Przenoszenie i kopiowanie — E2 · część 2/3
 
-Do prób użyj zdjęć i filmów z `tools/demo-media` w dwóch osobnych folderach testowych. Na karcie SD użyj osobnego folderu.
+Do prób użyj zdjęć i filmów z `tools/demo-media` w dwóch osobnych folderach testowych w pamięci telefonu.
 
 | Wymaganie | Próba |
 |---|---|
 | KL-DODAJ-4 | W zaznaczeniu i w Opcjach Przeglądarki wybierz „Dodaj do albumu” i inny folder. Sprawdź nazwę celu, liczbę elementów, akcje „Przenieś”, „Kopiuj” i „Anuluj”. Anuluj i sprawdź zawartość obu folderów. |
 | KL-DODAJ-4, KL-ORG-2 | W celu umieść duplikat pod inną nazwą i różny plik o nazwie wybranego elementu. Okienko ma policzyć duplikat. Kopiowanie ma pominąć duplikat, dodać pozostały element z sufiksem ` (2)` i zachować oba wcześniejsze pliki. Powtórz wybór i sprawdź ponowne wykrycie kopii. |
-| KL-DODAJ-4 | Sprawdź rozmiar kopii i wolne miejsce. Na karcie SD z wolnym miejscem mniejszym niż rozmiar wybranego filmu sprawdź nieaktywne przyciski kopiowania i przenoszenia oraz komunikat o braku miejsca. |
-| KL-DODAJ-6 | Dodaj testowy element do Ulubionych, przenieś go w pamięci telefonu, a potem między pamięcią telefonu i kartą SD. Sprawdź album, datę, otwarcie elementu i obecność w Ulubionych. Gdy Android wyświetli prośbę o zapis, sprawdź także odmowę. |
+| KL-DODAJ-4 | Sprawdź rozmiar kopii i wolne miejsce. |
+| KL-DODAJ-6 | Dodaj testowy element do Ulubionych i przenieś go między albumami w pamięci telefonu. Sprawdź album, datę, otwarcie elementu i obecność w Ulubionych. Gdy Android wyświetli prośbę o zapis, sprawdź także odmowę. |
 | DS-EKRANY-7, DS-DOSTEP-1 do DS-DOSTEP-4, DS-RUCH-3 | Obejrzyj okienko w obu motywach, z tekstem 200%, czytnikiem ekranu i wyłączonymi animacjami. Sprawdź odczyt nazwy albumu, ilości miejsca, komunikatu o duplikatach i nieaktywnej akcji. |
 
-`AlbumTransferPlanTest` sprawdza numery nazw, duplikaty i obliczenia miejsca. `AlbumTransfersTest` zapisuje dane demonstracyjne przez MediaStore, sprawdza bajty, datę modyfikacji, identyfikator Kliszy i powiązania indeksu. Test drugiego wolumenu wymaga zamontowanej karty SD.
+`AlbumTransferPlanTest` sprawdza numery nazw, duplikaty i obliczenia miejsca. `AlbumTransfersTest` zapisuje dane demonstracyjne przez MediaStore, sprawdza bajty, datę modyfikacji, identyfikator Kliszy i powiązania indeksu. Próbę przeniesienia na kartę SD można dołączyć na urządzeniu z taką kartą przez `tools/test-android-device.ps1 -IncludeRemovableStorage` (D-351).
 
 Na POCO zakres E2 zaliczył 26 prób, a pełna regresja 214 prób. W obu seriach pominięto przypadek przeniesienia między wolumenami, ponieważ telefon widział tylko pamięć wewnętrzną. Usunięto dwa pakiety i puste foldery testowe. MediaStore zwrócił zero wpisów testowych.
 
@@ -39,7 +39,7 @@ Na POCO zakres E2 zaliczył 26 prób, a pełna regresja 214 prób. W obu seriach
 
 | Wymaganie | Próba |
 |---|---|
-| KL-DODAJ-5, KL-DODAJ-6 | Przenieś dwa elementy demonstracyjne z różnych albumów. Sprawdź „Cofnij” i „Przejdź” na jednym pasku. Cofnij i sprawdź wcześniejsze foldery, daty i Ulubione. Powtórz między pamięcią telefonu i kartą SD. |
+| KL-DODAJ-5, KL-DODAJ-6 | Przenieś dwa elementy demonstracyjne z różnych albumów w pamięci telefonu. Sprawdź „Cofnij” i „Przejdź” na jednym pasku. Cofnij i sprawdź wcześniejsze foldery, daty i Ulubione. |
 | KL-DODAJ-5, KL-ORG-2 | Skopiuj element do albumu z zajętą nazwą i cofnij. Sprawdź, że zniknęła tylko nowa kopia z sufiksem. Przenieś element ponownie i naciśnij „Przejdź”. Sprawdź siatkę albumu i Wstecz do Albumów. Powtórz i odczekaj osiem sekund. Pasek ma zniknąć. |
 | KL-DODAJ-4, KL-USTAWIENIA-1 | W Ustawieniach → Pliki sprawdź domyślne „Pytaj” oraz oba tryby automatyczne. Zamknij i otwórz Kliszę, po czym wybierz album. Okienko wyboru ma się pokazać tylko w trybie „Pytaj”. Sprawdź odmowę systemowego dostępu do zapisu i brak miejsca w trybie automatycznym. |
 | KL-DODAJ-1, KL-ORG-1, D-054 | Wybierz „Nowy album” z zaznaczenia. Sprawdź, że kafelek 72 dp poprzedza ostatnie cele i że po wpisaniu nazwy operacja używa zaznaczenia. Z Albumów utwórz drugi album i wybierz zdjęcie z siatki. Utwórz trzeci album i pomiń wybór. Kafelek „Pusty” ma przetrwać ponowne otwarcie aplikacji, a folder w `Pictures` ma się pojawić po dodaniu pierwszego elementu. |
