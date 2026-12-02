@@ -1,13 +1,14 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 0.10.0 · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: T4 · część 2/2 — Karty błędów, diagnostyka i dziennik zdarzeń
+Bieżący etap: T5 — Usuwanie a transfer
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ · H ✅ · T ⏳ · W ⏳
 
 ## Ostatnie etapy (najwyżej 8, najnowsze na górze)
 
+- T4 · część 2/2 (2026-12-02): Centrum pokazuje karty błędów i ponawia wybrany błąd Paczki. „Testuj połączenie” pokazuje wyniki kolejnych kontroli i opcjonalną przepustowość. Dziennik udostępnia do 500 zdarzeń (D-348–350). Zaliczone buildy, podpis, lint, granice modułów, zasoby, repo-guard, 157 testów JVM, 57 prób zakresu i 264 próby regresji na POCO. Próbę karty SD pominięto.
 - T4 · część 1/2 (2026-12-01): okno ciemni odświeża stan i mierzy opóźnienie. W toku, Kolejka i Historia pokazują Paczki oraz akcje, w tym obecność na PC (D-345–347). Zaliczone buildy, podpis, lint, granice modułów, zasoby, repo-guard, 153 testy JVM, 55 prób zakresu i 262 próby regresji na POCO. Próbę karty SD pominięto.
 - T3 · część 3/3 (2026-12-01): Klisza pokazuje postęp z „Wstrzymaj”, potwierdzony odbiór, błędy z kodem i opcjonalne „Ciemnia dostępna”. Ustawienia otwierają kanały Androida (D-342–344). Zaliczone buildy, podpis, lint, granice modułów, zasoby, repo-guard, 152 testy JVM, 64 próby zakresu i 261 prób regresji na POCO. Próbę karty SD pominięto.
 - T3 · część 2/3 (2026-11-30): WorkManager wysyła Paczki w tle przez Wi-Fi bez limitu danych i zachowuje stan ponowień. Potwierdzony odbiór aktualizuje „Na PC” i zwalnia wstrzymanie w Koszu (D-339–341). Przeszły buildy, podpis, lint, granice modułów, zasoby, repo-guard, 152 testy JVM, 40 prób zakresu i 259 prób regresji na POCO. Próbę SD pominięto.
@@ -15,13 +16,12 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ ·
 - T2 (2026-11-29): Klisza paruje się ze skanera i z adresu aparatu systemowego, zapisuje dane i ostatni adres z ochroną Android Keystore oraz pokazuje wskaźnik dostępności. Ustawienia pozwalają podać adres ręczny i zapomnieć Ciemnię (D-333–335). Przeszły buildy, podpis, lint, granice modułów, zasoby, repo-guard, 148 testów JVM, 22 próby nawigacji, 2 próby adresu i 254 próby regresji na POCO. Próbę karty SD pominięto.
 - T1 (2026-11-29): klient sprawdza TLS 1.3, odcisk certyfikatu i wersję protokołu. Wykrywa Ciemnię w mDNS, próbuje adresów zapasowych i mapuje błędy Wi-Fi, VPN, uprawnień oraz HTTP (D-331–332). Przeszły buildy, podpis, lint, granice modułów, zasoby, repo-guard, 142 testy JVM, 3 próby zakresu i 254 regresji na POCO. Pominięto próbę karty SD.
 - H2 (2026-11-29): Sprzątacz pokazuje osiem kategorii w galerii lub albumie, grupy z „Zostaw”, „Ignoruj”, progi w Ustawieniach i potwierdzenie przeniesienia do Kosza (D-328–329). Zaliczone buildy, podpis, lint, granice modułów, zasoby, repo-guard, 131 testów JVM, 374 Rust, 64 próby zakresu i 254 regresji na POCO. Próbę SD pominięto w obu seriach. Wydanie wstępne v0.10.0 opublikowane, oba pliki pobrane i zweryfikowane.
-- H1 · część 3/3 (2026-11-28): Sprzątacz wykrywa Bardzo ciemne, Rozmazane i Malutkie obrazki. Wzbogacanie zapisuje jasność i wariancję laplasjanu w indeksie po migracji 8 → 9 (D-325–326). Przeszło 129 testów JVM, trzy próby generatora, 67 prób zakresu i 252 próby regresji na POCO. W obu seriach pominięto kartę SD. Zaliczone buildy, podpis, lint, granice modułów, zasoby i repo-guard.
 
 ## Następne
-- T4 · część 2/2: karty błędów, „Testuj połączenie” i dziennik zdarzeń.
+- T5: usuwanie a transfer i ustawienie poziomu ostrzeżeń.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- T4 · część 2/2: gotowe karty błędów, „Testuj połączenie” i Dziennik zdarzeń. Zaliczone buildy, podpis, lint, granice modułów, zasoby, repo-guard, 157 testów JVM, 57 prób zakresu i 264 próby regresji na POCO. Próbę karty SD pominięto. Pozostały wpis wyniku i push.
+- brak
 
 ## Zadania właściciela (najwyżej 5)
 - Lista T4 · część 2/2: na danych demonstracyjnych odbierz karty błędów i „Ponów”, diagnostykę z pierwszym błędem oraz osobnym pomiarem 10 MiB i kopię Dziennika zdarzeń. Szczegóły w liście T w docs/plans/LOOP-1.md. Lista T4 · część 1/2: na danych demonstracyjnych odbierz okno ciemni, W toku, Kolejkę i Historię z akcjami według listy T w docs/plans/LOOP-1.md. Sprawdź oba motywy, tekst 200%, czytnik i skalę animacji 0. Lista T3 · część 3/3: na danych demonstracyjnych odbierz cztery powiadomienia, wstrzymanie i wznowienie Paczki, ustawienia kanałów oraz ekran blokady według listy T w docs/plans/LOOP-1.md. Lista T3 · część 2/3: na danych demonstracyjnych sprawdź postęp po przejściu do innej aplikacji, wznowienie po wyłączeniu i włączeniu Wi-Fi oraz znacznik „Na PC” po odbiorze. Sprawdź, że na sieci taryfowej Paczka czeka. Lista T3 · część 1/3: odbierz tryb ręczny i ostrzeżenie z albumu Prywatne na danych demonstracyjnych. Sprawdź trzy wybory, oba motywy, tekst 200%, czytnik i skalę animacji 0. Lista T2: sprawdź skan fizycznego kodu QR w Kliszy i aparacie systemowym, zachowanie parowania po ponownym uruchomieniu, wskaźnik, adres ręczny i „Zapomnij Ciemnię”. Lista H (0.10.0): sprawdź karty, sumę i odliczanie „Duże i nieotwierane”, egzemplarz „Zostaw” i Przeglądarkę grupy. Sprawdź „Pokaż w siatce”, „Uprzątnij album”, ignorowanie, cztery progi i przeniesienie do Kosza. Odbierz oba motywy, tekst 200%, czytnik ekranu i skalę animacji 0. Pełne listy w docs/plans/LOOP-1.md.
@@ -32,12 +32,12 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ ·
 
 ## Pomiary (najwyżej 6 linii)
 
+- T4 · część 2/2 (2026-12-02): podpisany APK 7129738 B zawiera profil startowy i 0 zasobów demonstracyjnych. Z POCO usunięto 2 pakiety, Kosz debug, 23 katalogi i 22 wpisy MediaStore. Przywrócono ustawienie ekranu. Pozostało 0 nowych katalogów testowych. target/ 25888177 B.
 - T4 · część 1/2 (2026-12-01): podpisany APK 7068854 B zawiera profil startowy i 0 zasobów demonstracyjnych. Z POCO usunięto 2 pakiety, Kosz debug, 23 katalogi i 22 wpisy MediaStore. Przywrócono ustawienie ekranu. Pozostało 0 nowych katalogów testowych. target/ 25888177 B.
 - T3 · część 3/3 (2026-12-01): Podpisany APK 7 000 146 B zawiera profil startowy i 0 zasobów demonstracyjnych. Z POCO usunięto dwa pakiety, Kosz debug, 23 katalogi i 22 wpisy MediaStore. Przywrócono ustawienie ekranu. Pozostało 0 nowych katalogów testowych. target/ 25888177 B.
 - T3 · część 2/3 (2026-11-30): podpisany APK 6 982 314 B zawiera profil startowy i 0 zasobów demonstracyjnych. Z POCO usunięto dwa pakiety, Kosz debug, 23 katalogi i 22 wpisy MediaStore. Ustawienie ekranu przywrócono. Pozostało 0 nowych katalogów testowych. target/ 25 888 177 B.
 - T3 · część 1/3 (2026-11-30): podpisany APK 6 947 514 B zawiera profil startowy i 0 zasobów demonstracyjnych. Z POCO usunięto dwa pakiety, Kosz debug, 23 katalogi i 22 wpisy MediaStore. Ustawienie ekranu przywrócono. Pozostało 0 nowych katalogów testowych. target/ 25 888 177 B.
 - T2 (2026-11-29): podpisany APK 6 879 890 B ma profil startowy i 0 zasobów demonstracyjnych. Z POCO usunięto dwa pakiety, Kosz debug, 23 katalogi i 22 wpisy MediaStore. Przywrócono ustawienie ekranu. Pozostało 0 nowych katalogów testowych. target/ 25 888 177 B.
-- T1 (2026-11-29): podpisany APK 5 495 188 B zawiera profil startowy i 0 zasobów demonstracyjnych. Z POCO usunięto dwa pakiety, Kosz debug, 23 katalogi i 22 wpisy MediaStore. Przywrócono ustawienie ekranu. Pozostało 0 nowych katalogów testowych. target/ 25 888 177 B.
 
 ## Znane odstępstwa od planu (najwyżej 8)
 
