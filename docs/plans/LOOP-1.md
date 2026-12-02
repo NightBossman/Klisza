@@ -553,6 +553,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 - **T5 · Usuwanie a transfer** (KL-USUWANIE-2, KL-USUWANIE-4 do KL-USUWANIE-6, KL-USUWANIE-8, D-096 do D-099): ustawienie poziomu ostrzeżeń.
   Wynik (2026-12-02): Klisza stosuje trzy poziomy ostrzeżeń, wstrzymuje retencję Kosza do odbioru i zgłasza F1 po usunięciu oczekującego pliku w innej aplikacji (D-352–354). Zaliczone buildy Androida, podpis, lint, granice modułów, zasoby, repo-guard, 68 uruchomień testów JVM, 83 próby zakresu i 267 prób regresji na POCO w pamięci telefonu.
 - **T6 · Archiwizacja** (KL-ARCHIWUM-1, KL-ARCHIWUM-2, KL-ORG-4, KL-KOLEJKA-6, D-100 do D-102) oraz sekcja „Kopia zapasowa” w Statystykach.
+  Wynik (2026-12-02): Klisza zapisuje ustawienia archiwizacji albumu, prowadzi przez Sprzątacza, wysyłkę i zwolnienie miejsca, zbiera nowe elementy w automatycznych Paczkach, odtwarza znaczniki „Na PC” i kolejkuje zmianę nazwy folderu na PC. Statystyki pokazują „Kopię zapasową” (D-355–359). Zaliczone buildy Androida, podpis, lint, granice modułów, zasoby, repo-guard, migracja Room 13→14 w SQLite, 160 uruchomień testów JVM, 84 próby zakresu i 270 prób regresji na POCO w pamięci telefonu.
 - **T7 · Zgodność i test od końca do końca.**
   - Wszystkie scenariusze PR-TEST-3 przechodzą z Kliszy na emulatorze przeciw `mock-ciemnia` (KL-TEST-3).
   - Pełna wysyłka paczki działa z telefonu referencyjnego do prawdziwej Ciemni na komputerze właściciela.
