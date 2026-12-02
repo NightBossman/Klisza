@@ -42,6 +42,8 @@ Menu albumu pozwala ukryć folder w Kliszy lub w całym telefonie. Przy jednym r
 
 W bieżącym kodzie Kliszy akcja „Usuń” w Przeglądarce i na pasku zaznaczenia przenosi elementy do kosza. Pasek „Przeniesiono do kosza” pozwala wybrać „Cofnij”. Przenoszenie wymaga dostępu do wszystkich plików, a w Prywatnych także odblokowania albumu.
 
+Klisza ostrzega przed usunięciem elementów czekających na wysyłkę lub z błędem. W Ustawieniach → Pliki można rozszerzyć ostrzeżenia na niewysłane elementy z albumów archiwizowanych lub na wszystkie bez odbioru. „Usuń po potwierdzeniu odbioru” od razu przenosi elementy do Kosza. Klisza może je wysłać z Kosza, a retencja rusza po odbiorze. Gdy oczekujący plik zostanie usunięty przez inną aplikację, Kolejka sygnalizuje brak kodem F1.
+
 Kosz w Albumach pokazuje pozostałe dni i stan Ciemni. „Przywróć” odtwarza oryginalny folder i zachowuje datę pliku. Elementy z Prywatnych są zebrane pod jednym kafelkiem z blokadą. Manifest na każdym wolumenie pozwala odtworzyć wpisy Kosza po ponownej instalacji Kliszy.
 
 W Ustawieniach → Pliki można zmienić retencję Kosza. Klisza ostrzega, jeśli skrócenie terminu od razu usunie część elementów. Przed upływem retencji pokazuje baner i, po uzyskaniu zgody, powiadomienie z akcjami „Otwórz kosz” i „Przywróć wszystkie”. Automatyczne wygasanie pomija elementy czekające na wysyłkę do Ciemni.

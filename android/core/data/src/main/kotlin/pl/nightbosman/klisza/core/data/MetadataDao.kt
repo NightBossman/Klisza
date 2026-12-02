@@ -138,6 +138,22 @@ abstract class MetadataDao {
     internal abstract suspend fun deletionTransfers(mediaId: String): List<TransferQueueEntity>
 
     @Query("""
+        SELECT DISTINCT m.mediaId, m.volumeName, COALESCE(t.trashedPath, m.path) AS path
+        FROM transfer_queue q JOIN media_items m ON m.mediaId = q.mediaId
+        JOIN batches b ON b.batchId = q.batchId LEFT JOIN trash t ON t.mediaId = m.mediaId
+        WHERE m.volumeName IN (:volumes) AND (m.isMissing = 1 OR m.isPrivate = 1 OR t.mediaId IS NOT NULL)
+            AND b.finishedAtMs IS NULL AND q.removedFromQueue = 0 AND q.state IN ('QUEUED', 'SENDING', 'VERIFYING')
+    """)
+    internal abstract suspend fun missingTransferCandidates(volumes: Set<String>): List<MissingTransferCandidate>
+
+    @Query("""
+        SELECT q.* FROM transfer_queue q JOIN batches b ON b.batchId = q.batchId
+        WHERE q.mediaId IN (:ids) AND b.finishedAtMs IS NULL AND q.removedFromQueue = 0
+            AND q.state IN ('QUEUED', 'SENDING', 'VERIFYING')
+    """)
+    internal abstract suspend fun pendingTransfersFor(ids: List<String>): List<TransferQueueEntity>
+
+    @Query("""
         SELECT t.mediaId, t.trashedPath, t.trashedAtMs, t.isExpiryHeld, m.isPrivate, m.sizeBytes, t.retentionStartedAtMs
         FROM trash t JOIN media_items m ON m.mediaId = t.mediaId ORDER BY t.mediaId
     """)
@@ -269,6 +285,8 @@ abstract class MetadataDao {
     internal abstract suspend fun failPendingTransfers(batchId: String, code: String, onlyPriority: Boolean)
     @Query("SELECT * FROM transfer_queue WHERE batchId = :batchId ORDER BY position")
     abstract suspend fun transfers(batchId: String): List<TransferQueueEntity>
+    @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM transfer_queue WHERE batchId = :batchId")
+    internal abstract suspend fun nextTransferPosition(batchId: String): Int
     @Query("SELECT * FROM receipts WHERE mediaId = :mediaId ORDER BY receiptId")
     abstract suspend fun receipts(mediaId: String): List<ReceiptEntity>
     @Query("SELECT * FROM receipts WHERE ciemniaId = :ciemniaId AND fileId = :fileId")

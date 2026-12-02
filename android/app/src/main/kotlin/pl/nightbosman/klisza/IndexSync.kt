@@ -16,7 +16,8 @@ class IndexSync(private val database: MediaIndex, private val source: MediaStore
     private val folderPresence: FolderPresence = FolderPresence { _, _ -> null },
     private val sourceApps: SourceAppRepository? = null, private val mutex: Mutex = Mutex(),
     private val recoverAlbumChanges: suspend () -> Set<String> = { emptySet() },
-    private val refreshCacheSuggestions: suspend () -> Unit = {}) {
+    private val refreshCacheSuggestions: suspend () -> Unit = {},
+    private val onVolumesScanned: (Set<String>) -> Unit = {}) {
     private val store = IndexSyncStore(database)
     private val mutableState = MutableStateFlow<InitialIndexState>(InitialIndexState.Idle)
     val state = mutableState.asStateFlow()
@@ -34,7 +35,8 @@ class IndexSync(private val database: MediaIndex, private val source: MediaStore
                     database.media().storeIds(volume).chunked(256).forEach { database.media().markMissing(volume, it) }
                     AlbumRepository(database).reconcile(volume, FolderPresence { _, _ -> false })
                 }
-                for (volume in volumes.filterNot { it in pendingVolumes }.sorted()) {
+                val scanned = volumes - pendingVolumes
+                for (volume in scanned.sorted()) {
                     val start = source.version(volume)
                     val saved = database.media().sync(volume)
                     val reset = saved != null && saved.mediaStoreVersion != start.version
@@ -57,6 +59,7 @@ class IndexSync(private val database: MediaIndex, private val source: MediaStore
                     AlbumRepository(database).reconcile(volume, folderPresence)
                 }
                 mutableState.value = InitialIndexState.Ready(database.media().visibleCount())
+                if (scanned.isNotEmpty()) onVolumesScanned(scanned)
                 refreshCacheSuggestions()
             } catch (cancelled: CancellationException) {
                 throw cancelled

@@ -21,9 +21,9 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ ·
 - T5: usuwanie a transfer i ustawienie poziomu ostrzeżeń.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- T5: Koordynator zapisuje wstrzymanie i Paczkę przy przeniesieniu do Kosza. Retencja rusza po odbiorze.
-- Przeglądarka, siatki, Sprzątacz i usuwanie albumu pokazują ostrzeżenie. Pliki w Ustawieniach zapisują jego poziom.
-- Pozostało wykrywanie usunięcia spoza Kliszy oraz końcowa weryfikacja etapu na POCO.
+- T5: Ostrzeżenia, poziomy w Ustawieniach i wstrzymanie Kosza są wdrożone. Potwierdzenie odbioru uruchamia retencję.
+- Skan wykrywa usunięcie oczekującego pliku spoza Kliszy i zgłasza F1 także przy Kolejce ręcznej.
+- POCO: 83 próby zakresu i 267 prób regresji zaliczone. Pozostały podpisany build, testy JVM i zamknięcie etapu.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista T4 · część 2/2: na danych demonstracyjnych odbierz karty błędów i „Ponów”, diagnostykę z pierwszym błędem oraz osobnym pomiarem 10 MiB i kopię Dziennika zdarzeń. Szczegóły w liście T w docs/plans/LOOP-1.md. Lista T4 · część 1/2: na danych demonstracyjnych odbierz okno ciemni, W toku, Kolejkę i Historię z akcjami według listy T w docs/plans/LOOP-1.md. Sprawdź oba motywy, tekst 200%, czytnik i skalę animacji 0. Lista T3 · część 3/3: na danych demonstracyjnych odbierz cztery powiadomienia, wstrzymanie i wznowienie Paczki, ustawienia kanałów oraz ekran blokady według listy T w docs/plans/LOOP-1.md. Lista T3 · część 2/3: na danych demonstracyjnych sprawdź postęp po przejściu do innej aplikacji, wznowienie po wyłączeniu i włączeniu Wi-Fi oraz znacznik „Na PC” po odbiorze. Sprawdź, że na sieci taryfowej Paczka czeka. Lista T3 · część 1/3: odbierz tryb ręczny i ostrzeżenie z albumu Prywatne na danych demonstracyjnych. Sprawdź trzy wybory, oba motywy, tekst 200%, czytnik i skalę animacji 0. Lista T2: sprawdź skan fizycznego kodu QR w Kliszy i aparacie systemowym, zachowanie parowania po ponownym uruchomieniu, wskaźnik, adres ręczny i „Zapomnij Ciemnię”. Lista H (0.10.0): sprawdź karty, sumę i odliczanie „Duże i nieotwierane”, egzemplarz „Zostaw” i Przeglądarkę grupy. Sprawdź „Pokaż w siatce”, „Uprzątnij album”, ignorowanie, cztery progi i przeniesienie do Kosza. Odbierz oba motywy, tekst 200%, czytnik ekranu i skalę animacji 0. Pełne listy w docs/plans/LOOP-1.md.

@@ -44,6 +44,10 @@ W próbie podziału wydania po zakończeniu Gradle `tar` zgłosił `transforms: 
 
 ## Android
 
+### Brak wpisu MediaStore po przeniesieniu do Kosza
+
+Po przeniesieniu element znika z MediaStore, a synchronizacja może oznaczyć jego oryginalny rekord jako brakujący. Jeśli Kolejka zgłasza F1 po usunięciu z opcją „Usuń po potwierdzeniu odbioru”, sprawdź wpis i plik Kosza. Dla wpisu Kosza źródłem wysyłki jest jego ścieżka w manifeście, a nie bieżąca dostępność oryginalnego wpisu MediaStore.
+
 ### Test TLS na Windows może zobaczyć reset zamiast alertu
 
 Przy niezgodnym odcisku Androidowy klient na JVM zamyka negocjację. Gniazdo serwera testowego na Windows zgłosiło `SocketException`, choć wynik klienta był `E-S1`. Asercja sprawdza brak bajtów HTTP i `E-S1`. Po stronie serwera dopuszcza alert TLS, reset i czyste EOF.

@@ -23,6 +23,7 @@ internal fun rememberMoveToTrash(coordinator: DeleteCoordinator?, notice: Snackb
     warningLevel: DeleteWarningLevel, allFiles: Boolean, privateUnlocked: () -> Boolean,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?,
     expectedItems: ((Set<String>) -> Map<String, GridMediaItem>)? = null,
+    onTransferQueued: (() -> Unit)? = null,
     onMoved: (Set<String>) -> Unit): ((Set<String>) -> Unit)? {
     if (coordinator == null) return null
     return key(notice) {
@@ -36,7 +37,8 @@ internal fun rememberMoveToTrash(coordinator: DeleteCoordinator?, notice: Snackb
         val undoFailure = stringResource(R.string.trash_undo_failed)
         var writing by remember { mutableStateOf(false) }
         var pending by remember { mutableStateOf<Pair<TrashRequest, DeleteTransferReview>?>(null) }
-        suspend fun doMove(request: TrashRequest, choice: DeleteTransferChoice, ids: Set<String> = request.ids) {
+        suspend fun doMove(request: TrashRequest, choice: DeleteTransferChoice, received: Set<String> = emptySet()) {
+            val ids = if (choice == DeleteTransferChoice.RECEIVED_ONLY) received else request.ids
             writing = true
             val result = try {
                 coordinator.moveToTrash(ids, retentionDays, trashDayMs, expectedItems = request.expected,
@@ -48,6 +50,9 @@ internal fun rememberMoveToTrash(coordinator: DeleteCoordinator?, notice: Snackb
                 notice.showSnackbar(failure)
             } else {
                 haptics.play(KliszaHaptic.CONFIRM)
+                if (choice == DeleteTransferChoice.AFTER_RECEIPT && undo.mediaIds.any { it !in received }) {
+                    onTransferQueued?.invoke()
+                }
                 onMoved(undo.mediaIds)
                 notice.currentSnackbarData?.dismiss()
                 val message = if (result.failed == 0) success else partial
@@ -61,8 +66,7 @@ internal fun rememberMoveToTrash(coordinator: DeleteCoordinator?, notice: Snackb
             DeleteTransferSheet(review, request.ids.size, loadThumbnail,
                 onDismiss = { pending = null }) { choice ->
                 pending = null
-                val ids = if (choice == DeleteTransferChoice.RECEIVED_ONLY) review.received else request.ids
-                scope.launch { doMove(request, choice, ids) }
+                scope.launch { doMove(request, choice, review.received) }
             }
         }
         val move: (Set<String>) -> Unit = { ids ->

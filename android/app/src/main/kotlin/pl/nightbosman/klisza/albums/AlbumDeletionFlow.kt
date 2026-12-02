@@ -30,7 +30,7 @@ import pl.nightbosman.klisza.core.model.ThumbnailRequest
 @Composable
 internal fun rememberDeleteAlbum(coordinator: DeleteCoordinator?, albumId: String?, showHidden: Boolean,
     retentionDays: Int?, warningLevel: DeleteWarningLevel, allFiles: Boolean, scope: CoroutineScope, notice: SnackbarHostState,
-    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?,
+    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onTransferQueued: (() -> Unit)?,
     onHide: () -> Unit, onCompleted: () -> Unit): (() -> Unit)? {
     if (coordinator == null || albumId == null) return null
     var preview by remember { mutableStateOf<AlbumDeletionPreview?>(null) }
@@ -49,17 +49,18 @@ internal fun rememberDeleteAlbum(coordinator: DeleteCoordinator?, albumId: Strin
     val stopped = stringResource(R.string.album_delete_stopped)
     val folderKept = stringResource(R.string.album_delete_kept_after_change)
     val contentsMoved = stringResource(R.string.album_delete_contents_moved)
+    val moved = stringResource(R.string.trash_moved)
     val done = stringResource(R.string.album_delete_done)
     val undo = stringResource(R.string.add_album_undo)
     val undoFailed = stringResource(R.string.trash_undo_failed)
-    fun execute(plan: AlbumDeletionPreview, choice: DeleteTransferChoice, count: Int = plan.count) {
+    fun execute(plan: AlbumDeletionPreview, choice: DeleteTransferChoice, received: Set<String> = emptySet()) {
         stop.set(false)
         stopping = false
         progress.value = 0
-        total = count
+        total = if (choice == DeleteTransferChoice.RECEIVED_ONLY) received.size else plan.count
         scope.launch {
             val result = try {
-                coordinator.deleteAlbum(plan, retentionDays, trashDayMs, stop::get, choice) { progress.value = it }
+                coordinator.deleteAlbum(plan, retentionDays, trashDayMs, stop::get, choice, received) { progress.value = it }
             } finally {
                 total = null
             }
@@ -70,10 +71,14 @@ internal fun rememberDeleteAlbum(coordinator: DeleteCoordinator?, albumId: Strin
                 result.failed > 0 && result.moved == 0 -> failure
                 result.failed > 0 -> partial
                 result.keptFolder -> folderKept
-                !plan.removesFolder || choice == DeleteTransferChoice.RECEIVED_ONLY -> contentsMoved
+                choice == DeleteTransferChoice.RECEIVED_ONLY -> moved
+                !plan.removesFolder -> contentsMoved
                 else -> done
             }
             val completed = result != null && !result.resumable && !result.stopped && result.failed == 0
+            if (choice == DeleteTransferChoice.AFTER_RECEIPT && plan.unreceived > 0 && (result?.moved ?: 0) > 0) {
+                onTransferQueued?.invoke()
+            }
             haptics.play(if (completed || (result?.moved ?: 0) > 0) KliszaHaptic.CONFIRM else KliszaHaptic.REJECT)
             if (completed && choice != DeleteTransferChoice.RECEIVED_ONLY) onCompleted()
             val action = result?.takeUnless { it.resumable }?.undo
@@ -101,7 +106,7 @@ internal fun rememberDeleteAlbum(coordinator: DeleteCoordinator?, albumId: Strin
     review?.let { (plan, transfers) ->
         DeleteTransferSheet(transfers, plan.count, loadThumbnail, onDismiss = { review = null }) { choice ->
             review = null
-            execute(plan, choice, if (choice == DeleteTransferChoice.RECEIVED_ONLY) transfers.received.size else plan.count)
+            execute(plan, choice, transfers.received)
         }
     }
     total?.let { count ->

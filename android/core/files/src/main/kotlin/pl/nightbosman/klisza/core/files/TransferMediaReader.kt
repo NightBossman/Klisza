@@ -14,6 +14,10 @@ data class TransferFileStamp(val size: Long, val modifiedAtMs: Long)
 class TransferMediaReader(context: Context) {
     private val media = AlbumMediaStore(context.applicationContext)
 
+    fun definitelyMissing(volume: String, path: String): Boolean = storageResult {
+        volume in media.volumes() && Files.notExists(media.resolvePath(volume, path), NOFOLLOW_LINKS)
+    } == true
+
     fun stamp(source: TransferSource): TransferFileStamp {
         val path = media.resolvePath(source.item.volumeName, source.trash?.trashedPath ?: source.item.path)
         val info = Files.readAttributes(path, BasicFileAttributes::class.java, NOFOLLOW_LINKS)

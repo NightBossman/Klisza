@@ -65,6 +65,11 @@ internal class TrashMaintenance(private val context: Context, private val settin
 internal data class TrashMaintenancePass(val complete: Boolean, val nextAt: Long?)
 
 internal object TrashExpiryWork {
+    fun scheduleAfterReceipt(context: Context) {
+        val request = OneTimeWorkRequestBuilder<TrashExpiryWorker>().build()
+        WorkManager.getInstance(context).enqueueUniqueWork("trash-receipt", ExistingWorkPolicy.KEEP, request)
+    }
+
     fun scheduleDaily(context: Context) {
         val request = PeriodicWorkRequestBuilder<TrashExpiryWorker>(1, TimeUnit.DAYS).build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork("trash-daily", ExistingPeriodicWorkPolicy.KEEP, request)

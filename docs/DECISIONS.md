@@ -2119,3 +2119,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** „Usuń tylko te, które już dotarły” obejmuje identyfikatory z potwierdzeniem na arkuszu. Kolizja ze zmianą zawartości albumu wymaga ponownego potwierdzenia. Częściowe usunięcie zachowuje zaznaczenie pozostałych elementów i folder albumu. Arkusz uprzedza, że wysłane elementy z Prywatnych nie będą chronione na komputerze.
 - **Dlaczego:** Właściciel potwierdza zakres widoczny na arkuszu. Przy usuwaniu albumu obowiązują też osobne reguły dla folderu i plików spoza siatki.
+
+### D-354 · Brak oryginału w Kolejce (etap T5)
+
+- **Decyzja:** Po udanej synchronizacji Klisza sprawdza źródła oczekujących transferów na przeskanowanych wolumenach. F1 zapisuje tylko przy potwierdzonym braku pliku. Zapis błędu seryjnego omija odłączone wolumeny, współdzieli blokadę wysyłki i powiadamia także w trybie ręcznym. Gdy element jest w Koszu, źródłem jest ścieżka Kosza. Potwierdzenie odbioru elementu wstrzymanego zleca ponowne zaplanowanie terminów Kosza.
+- **Dlaczego:** Brak rekordu w MediaStore może wynikać z odłączenia pamięci lub z przeniesienia elementu do Kosza. Wiadomość o braku pliku powinna być dostępna przed ręcznym uruchomieniem wysyłki.

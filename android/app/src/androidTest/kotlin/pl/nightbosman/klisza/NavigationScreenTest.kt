@@ -256,6 +256,17 @@ class NavigationScreenTest {
             waitForTag("tile_trash-photo")
             compose.onNodeWithTag("tile_trash-photo").performClick()
             waitForTag("viewer_trash")
+            val queue = TransferQueue(requireNotNull(mediaIndex))
+            val batchId = runBlocking {
+                queue.enqueue(listOf(item.mediaId))
+                requireNotNull(queue.nextBatch()).batchId
+            }
+            compose.onNodeWithTag("viewer_trash").performClick()
+            waitForTag("delete_transfer_review")
+            compose.onNodeWithText(text(R.string.delete_transfer_after_receipt)).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText(text(R.string.add_album_cancel)).performScrollTo().performClick()
+            compose.onNodeWithTag("viewer_trash").assertIsDisplayed()
+            runBlocking { queue.discard(batchId, fileId = null, remove = false) }
             compose.onNodeWithTag("viewer_trash").performClick()
             compose.waitUntil(8_000) { navigation.state.value.viewer == null }
             undoTrashInGallery()

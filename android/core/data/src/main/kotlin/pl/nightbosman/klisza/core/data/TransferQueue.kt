@@ -17,6 +17,7 @@ sealed interface EnqueueResult {
 data class TransferSource(val item: MediaItemEntity, val trash: TrashEntity?, val album: AlbumEntity?)
 data class QueueProgress(val total: Long, val completed: Long)
 data class DiscardedTransfers(val ciemniaId: String?, val files: List<UUID>, val closed: Boolean)
+data class MissingTransferCandidate(val mediaId: String, val volumeName: String, val path: String)
 
 private val pendingStates = setOf(TransferState.QUEUED, TransferState.SENDING, TransferState.VERIFYING)
 private val EVENT_ERROR_CODE = Regex("E-[NSCFAX][1-6]")
@@ -59,14 +60,40 @@ class TransferQueue(private val database: MediaIndex) {
 
     suspend fun nextBatch(immediate: Boolean = true) = metadata.nextBatch(immediate)
 
+    suspend fun claimNextBatch(immediate: Boolean) = database.withTransaction {
+        metadata.nextBatch(immediate)?.let { next ->
+            next.copy(state = TransferState.SENDING).also { metadata.putBatch(it) }
+        }
+    }
+
+    suspend fun writableHeldBatchId(batchId: String): String {
+        val saved = metadata.batch(batchId)
+        return if (saved == null || saved.state == TransferState.QUEUED && saved.ciemniaId == null &&
+            saved.finishedAtMs == null) batchId else UUID.randomUUID().toString()
+    }
+
+    suspend fun missingTransferCandidates(volumes: Set<String>) = metadata.missingTransferCandidates(volumes)
+
+    suspend fun failMissingTransfers(ids: Set<String>, errorCode: String) = database.withTransaction {
+        val affected = ids.chunked(900).flatMap { metadata.pendingTransfersFor(it) }.groupBy { it.batchId }
+        for ((batchId, entries) in affected) {
+            val batch = metadata.batch(batchId) ?: continue
+            for (entry in entries) metadata.putTransfer(entry.copy(state = TransferState.FAILED, errorCode = errorCode,
+                retryAtMs = null, sendNow = false))
+            val closed = metadata.transfers(batchId).none { it.state in pendingStates }
+            if (closed) metadata.putBatch(batch.copy(state = TransferState.FAILED, errorCode = errorCode,
+                finishedAtMs = System.currentTimeMillis(), retryAtMs = null))
+            appendEvent(TransferEvent.TRANSFER_FAILURE, errorCode)
+        }
+        affected.keys.toSet()
+    }
+
     internal suspend fun enqueueHeldTrash(item: MediaItemEntity, batchId: String, now: Long) {
         val existing = metadata.deletionTransfers(item.mediaId).firstOrNull { !item.isPrivate || it.privateApproved }
         if (existing != null) return
-        val saved = metadata.batch(batchId)
-        val batch = saved?.takeIf {
-            it.state == TransferState.QUEUED && it.ciemniaId == null && it.finishedAtMs == null
-        } ?: BatchEntity(if (saved == null) batchId else UUID.randomUUID().toString(), now)
-        val position = metadata.transfers(batch.batchId).size
+        val writableId = writableHeldBatchId(batchId)
+        val batch = metadata.batch(writableId) ?: BatchEntity(writableId, now)
+        val position = metadata.nextTransferPosition(batch.batchId)
         val total = batch.totalBytes ?: 0
         metadata.putBatch(batch.copy(totalBytes = total + item.sizeBytes.coerceIn(0, Long.MAX_VALUE - total)))
         metadata.insertTransfers(listOf(TransferQueueEntity(UUID.randomUUID().toString(), batch.batchId, item.mediaId,
@@ -171,7 +198,8 @@ class TransferQueue(private val database: MediaIndex) {
             metadata.putReceipt(receipt)
             appendEvent(TransferEvent.FILE_RECEIVED)
         }
-        metadata.trash(item.mediaId)?.takeIf { it.isExpiryHeld }?.let {
+        val held = metadata.trash(item.mediaId)?.takeIf { it.isExpiryHeld }
+        held?.let {
             val releasedAt = System.currentTimeMillis().coerceAtLeast(it.trashedAtMs)
             val released = it.copy(isExpiryHeld = false, retentionStartedAtMs = releasedAt,
                 expiresAtMs = it.expiresAtMs?.let { deadline -> releasedAt + (deadline - it.trashedAtMs) })
@@ -179,6 +207,7 @@ class TransferQueue(private val database: MediaIndex) {
             metadata.putTrash(released)
         }
         metadata.putTransfer(item.copy(state = TransferState.RECEIVED, errorCode = null, retryAtMs = null, sendNow = false))
+        held != null
     }
 
     suspend fun failBatch(batch: BatchEntity, code: String, onlyPriority: Boolean = false): Boolean = database.withTransaction {

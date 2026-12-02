@@ -249,6 +249,7 @@ Te napisy mają brzmieć dokładnie tak w każdym miejscu interfejsu.
 | Ustaw okładkę | Menu albumu (E3) |
 | Ustaw jako okładkę albumu | Opcje Przeglądarki (E3) |
 | Usuń po potwierdzeniu odbioru | Ostrzeżenie przed usunięciem niewysłanych |
+| Ostrzeżenia przed usunięciem | Pliki w Ustawieniach (T5) |
 | Usuń tylko te, które już dotarły | Ostrzeżenie przed usunięciem niewysłanych (grupa) |
 | Usuń wszystko mimo to | Ostrzeżenie przed usunięciem niewysłanych |
 | Pomiń prywatne · Wyślij mimo to | Ostrzeżenie przy wysyłce elementów z Prywatnych |

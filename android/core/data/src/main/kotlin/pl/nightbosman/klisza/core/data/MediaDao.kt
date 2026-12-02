@@ -77,14 +77,17 @@ abstract class MediaDao {
     abstract suspend fun item(mediaId: String): MediaItemEntity?
 
     @Query("SELECT " + GRID_COLUMNS + """,
-        m.isPrivate, COALESCE(a.archiveToCiemnia, 0) AS archived, q.state AS transferState, q.errorCode
+        m.isPrivate, COALESCE(a.archiveToCiemnia, 0) AS archived, q.state AS transferState,
+        COALESCE(q.errorCode, b.errorCode) AS errorCode
         FROM media_items m LEFT JOIN albums a ON a.albumId = m.albumId
         LEFT JOIN transfer_queue q ON q.fileId = (
             SELECT candidate.fileId FROM transfer_queue candidate JOIN batches b ON b.batchId = candidate.batchId
             WHERE candidate.mediaId = m.mediaId AND candidate.removedFromQueue = 0
                 AND candidate.state IN ('QUEUED', 'SENDING', 'VERIFYING', 'FAILED')
-            ORDER BY candidate.state = 'FAILED', b.createdAtMs DESC, candidate.fileId LIMIT 1
+            ORDER BY CASE candidate.state WHEN 'VERIFYING' THEN 0 WHEN 'SENDING' THEN 1 WHEN 'QUEUED' THEN 2 ELSE 3 END,
+                b.createdAtMs DESC, candidate.fileId LIMIT 1
         )
+        LEFT JOIN batches b ON b.batchId = q.batchId
         WHERE m.mediaId IN (:ids) AND m.isMissing = 0 AND m.mediaId NOT IN (SELECT mediaId FROM trash)
     """)
     abstract suspend fun deletionItems(ids: List<String>): List<DeletionItem>

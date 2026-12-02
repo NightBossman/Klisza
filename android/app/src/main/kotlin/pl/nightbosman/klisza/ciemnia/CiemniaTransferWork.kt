@@ -4,6 +4,7 @@ import android.os.SystemClock
 import java.util.UUID
 
 import android.content.Context
+import android.database.sqlite.SQLiteException
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -23,6 +24,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -58,6 +60,7 @@ internal class CiemniaTransferWork(context: Context, private val queue: Transfer
     private val client = CiemniaClient(context)
     private val mutex = Mutex()
     private val controlMutex = Mutex()
+    private val scannedVolumes = Channel<Set<String>>(Channel.CONFLATED)
     private val availabilityMutex = Mutex()
     private var announcedReceiver: String? = null
     private val activeAttempt = MutableStateFlow<Pair<String, Job>?>(null)
@@ -88,6 +91,21 @@ internal class CiemniaTransferWork(context: Context, private val queue: Transfer
     val progress = mutableProgress.asStateFlow()
 
     init {
+        appScope.launch {
+            for (volumes in scannedVolumes) {
+                try {
+                    mutex.withLock {
+                        controlMutex.withLock {
+                            for (batchId in sender.failMissingSources(volumes)) {
+                                notifications.failed(batchId, ErrorCode.F1, terminal = true)
+                            }
+                        }
+                    }
+                } catch (_: SQLiteException) {
+                    // The next completed scan retries without changing the saved queue.
+                }
+            }
+        }
         appScope.launch {
             targets.collectLatest { device ->
                 if (device == null) {
@@ -125,6 +143,10 @@ internal class CiemniaTransferWork(context: Context, private val queue: Transfer
     fun foreground(active: Boolean) {
         visible.value = active
         if (active) kick()
+    }
+
+    fun checkMissingSources(volumes: Set<String>) {
+        scannedVolumes.trySend(volumes)
     }
 
     fun kick() {

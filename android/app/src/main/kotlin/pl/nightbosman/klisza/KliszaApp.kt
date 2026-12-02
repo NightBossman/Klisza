@@ -79,6 +79,7 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
     val screens = rememberSaveableStateHolder()
     val destination by navigation.state.collectAsStateWithLifecycle()
     val ciemniaState = ciemnia?.state?.collectAsStateWithLifecycle()?.value ?: CiemniaState()
+    val requestTransferNotifications = if (ciemnia?.canSendInBackground == true) rememberTransferNotificationPermission() else null
     val inPrivate = destination.collection == Collection.PRIVATE
     val openCiemnia = {
         if (inPrivate) privateAccess?.lock()
@@ -235,7 +236,8 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                         .takeUnless { BenchmarkMediaSetup.isolated }, allFiles = state.access.allFiles,
                     onGrantFiles = { onGrant(OnboardingStep.ALL_FILES) }, navigation = navigation,
                     destination = destination, viewer = viewer, photos = photosViewModel, loadThumbnail = { thumbnails?.load(it) },
-                    setVideoMuted = viewModel::setVideoMuted.takeUnless { state.saving }, onDensity = viewModel::setGridDensity)
+                    setVideoMuted = viewModel::setVideoMuted.takeUnless { state.saving }, onDensity = viewModel::setGridDensity,
+                    onTransferQueued = requestTransferNotifications)
             }
             destination.collection == Collection.TRASH -> key(destination.screen) {
                 TrashRoute(albumTransfers?.deleteCoordinator, privateAccess, destination.screen == GalleryScreen.PRIVATE_TRASH,
@@ -289,7 +291,8 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                 val moveToTrash = rememberMoveToTrash(albumTransfers?.deleteCoordinator
                     .takeIf { !BenchmarkMediaSetup.isolated && state.access.canReadMedia && !privateLocked && !readOnlyAlbum },
                     notice, settings.trashRetention, settings.deleteWarningLevel, state.access.allFiles,
-                    privateUnlocked = { inPrivate && privateAccess?.unlocked == true }, loadThumbnail = loadThumbnail) { ids ->
+                    privateUnlocked = { inPrivate && privateAccess?.unlocked == true }, loadThumbnail = loadThumbnail,
+                    onTransferQueued = requestTransferNotifications) { ids ->
                     val selected = navigation.state.value.selected
                     if (selected.any { it in ids }) navigation.select(selected - ids)
                 }
@@ -351,7 +354,7 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                         val deleteAlbum = rememberDeleteAlbum(albumTransfers?.deleteCoordinator
                             .takeUnless { BenchmarkMediaSetup.isolated || !state.access.canReadMedia || readOnlyAlbum },
                             albumId, settings.showHidden, settings.trashRetention, settings.deleteWarningLevel,
-                            state.access.allFiles, scope, notice, loadThumbnail,
+                            state.access.allFiles, scope, notice, loadThumbnail, onTransferQueued = requestTransferNotifications,
                             onHide = { hiding = true }, onCompleted = {
                                 if (navigation.state.value.albumId == albumId) navigation.back()
                             })

@@ -12,6 +12,7 @@ class TrashRepository(private val database: MediaIndex) {
     private val dao = database.media()
     private val metadata = database.metadata()
     private val albums = AlbumRepository(database)
+    private val transfers by lazy { TransferQueue(database) }
 
     fun observe() = metadata.observeTrash()
     fun observeExpiry() = metadata.observeTrashExpiry()
@@ -53,7 +54,7 @@ class TrashRepository(private val database: MediaIndex) {
         val item = dao.item(entry.mediaId) ?: return@withTransaction false
         if (item.path != entry.originalPath) return@withTransaction false
         metadata.putTrash(entry)
-        if (entry.isExpiryHeld && batchId != null) TransferQueue(database).enqueueHeldTrash(item, batchId, entry.trashedAtMs)
+        if (entry.isExpiryHeld && batchId != null) transfers.enqueueHeldTrash(item, batchId, entry.trashedAtMs)
         metadata.putEvent(EventLogEntity(occurredAtMs = entry.trashedAtMs, type = "MEDIA_TRASHED"))
         true
     }

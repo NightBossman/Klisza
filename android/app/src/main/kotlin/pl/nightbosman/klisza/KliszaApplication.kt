@@ -34,7 +34,8 @@ class KliszaApplication : Application(), Configuration.Provider {
     internal val transferNotifications by lazy { TransferNotifications(this) }
     internal val transferWork by lazy {
         val sender = CiemniaQueueSender(transferQueue, TransferMediaReader(this), albumTransfers.deleteCoordinator,
-            transferNotifications, getString(R.string.albums_private), getString(R.string.ciemnia_root_album))
+            transferNotifications, getString(R.string.albums_private), getString(R.string.ciemnia_root_album),
+            { TrashExpiryWork.scheduleAfterReceipt(this) })
         CiemniaTransferWork(this, transferQueue, settings, pairingStore, sender, transferNotifications)
     }
     val albums: AlbumRepository by lazy { AlbumRepository(mediaIndex) }
@@ -65,7 +66,8 @@ class KliszaApplication : Application(), Configuration.Provider {
     val indexSync: IndexSync by lazy {
         IndexSync(mediaIndex, BenchmarkMediaSetup.indexSource(this), AndroidFolderPresence(this), sourceApps,
             storageMutex, albumTransfers::recoverInterruptedChanges,
-            { if (!BenchmarkMediaSetup.isolated) cacheFolderSuggestions.refresh() })
+            { if (!BenchmarkMediaSetup.isolated) cacheFolderSuggestions.refresh() },
+            { if (!BenchmarkMediaSetup.isolated) transferWork.checkMissingSources(it) })
     }
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(EnrichmentWorkerFactory { enrichInBackground() }).build()

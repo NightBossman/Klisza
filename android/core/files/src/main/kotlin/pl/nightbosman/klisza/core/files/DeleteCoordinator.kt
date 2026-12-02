@@ -87,7 +87,7 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
     suspend fun nextTransferBatch(immediate: Boolean) = storageMutex.withLock {
         withContext(Dispatchers.IO) {
             storageResult { recover() }
-            transfers.nextBatch(immediate)
+            transfers.claimNextBatch(immediate)
         }
     }
 
@@ -185,6 +185,7 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
 
     suspend fun deleteAlbum(preview: AlbumDeletionPreview, retentionDays: Int?, dayMs: Long,
         stop: () -> Boolean, choice: DeleteTransferChoice = DeleteTransferChoice.ANYWAY,
+        receivedIds: Set<String> = emptySet(),
         progress: (Int) -> Unit): AlbumDeletionResult? = storageMutex.withLock {
         withContext(Dispatchers.IO) {
             storageResult {
@@ -192,7 +193,9 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
                 val current = albumDeletionPreview(preview.album.albumId, preview.showHidden)
                 if (current != preview) return@storageResult null
                 val receivedOnly = choice == DeleteTransferChoice.RECEIVED_ONLY
-                val targets = if (receivedOnly) preview.targets.filter { metadata.hasReceipt(it.mediaId) } else preview.targets
+                val targets = if (receivedOnly) preview.targets.filter {
+                    it.mediaId in receivedIds && metadata.hasReceipt(it.mediaId)
+                } else preview.targets
                 if (receivedOnly && targets.isEmpty()) return@storageResult null
                 val plan = PendingAlbumDeletion(preview.album.albumId, preview.album.volumeName, preview.album.path,
                     preview.removesFolder && !receivedOnly, targets, retentionDays?.let { it * dayMs }, receiptBatch(choice))
@@ -205,7 +208,12 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
     internal suspend fun recoverAlbumDeletion(): String? {
         val plan = albumJournal.readRecord()?.let(::PendingAlbumDeletion) ?: return null
         if (!Environment.isExternalStorageManager() || plan.volume !in store.volumes()) return plan.volume
-        val result = storageResult { runAlbumDeletion(plan, stop = { false }, progress = {}) }
+        val result = storageResult {
+            val batchId = plan.receiptBatchId?.let { transfers.writableHeldBatchId(it) }
+            val restored = plan.copy(receiptBatchId = batchId)
+            if (restored != plan) albumJournal.writeRecord(restored.toJson())
+            runAlbumDeletion(restored, stop = { false }, progress = {})
+        }
         return plan.volume.takeIf { result == null || result.resumable }
     }
 

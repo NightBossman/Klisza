@@ -46,7 +46,8 @@ private sealed interface CleanerRead {
 internal fun CleanerRoute(cleaner: Cleaner, settings: AppSettings, albumName: String?, canReadMedia: Boolean,
     onGrantMedia: () -> Unit, coordinator: DeleteCoordinator?, allFiles: Boolean, onGrantFiles: () -> Unit,
     navigation: NavigationViewModel, destination: NavigationState, viewer: ViewerState?, photos: PhotosViewModel?,
-    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, setVideoMuted: ((Boolean) -> Unit)?, onDensity: (GridDensity) -> Unit) {
+    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, setVideoMuted: ((Boolean) -> Unit)?, onDensity: (GridDensity) -> Unit,
+    onTransferQueued: (() -> Unit)?) {
     val albumId = destination.albumId
     var attempt by remember { mutableIntStateOf(0) }
     val flow = remember(cleaner, settings.cleanerLargeBytes, settings.cleanerUnopenedDays, settings.cleanerScreenshotDays,
@@ -77,7 +78,7 @@ internal fun CleanerRoute(cleaner: Cleaner, settings: AppSettings, albumName: St
         privateUnlocked = { false }, loadThumbnail = loadThumbnail, expectedItems = { ids ->
             result?.groups.orEmpty().asSequence().flatMap { it.items.asSequence() }.filter { it.mediaId in ids }
                 .associateBy { it.mediaId }
-        }, onMoved = { ids ->
+        }, onTransferQueued = onTransferQueued, onMoved = { ids ->
             if (navigation.state.value.cleanerCategory == category)
                 navigation.select(navigation.state.value.selected - ids)
         })

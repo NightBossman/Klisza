@@ -41,8 +41,17 @@ internal class CiemniaQueueSender(
     private val notifications: TransferNotifications,
     private val privateAlbumName: String,
     private val rootAlbumName: String,
+    private val onTrashReleased: () -> Unit = {},
 ) {
     suspend fun nextBatch(immediate: Boolean) = deleteCoordinator.nextTransferBatch(immediate)
+
+    suspend fun failMissingSources(volumes: Set<String>) = withContext(Dispatchers.IO) {
+        deleteCoordinator.withTransferSource {
+            val missing = queue.missingTransferCandidates(volumes).filter { media.definitelyMissing(it.volumeName, it.path) }
+                .mapTo(linkedSetOf()) { it.mediaId }
+            queue.failMissingTransfers(missing, ErrorCode.F1.wireCode)
+        }
+    }
 
     suspend fun drain(client: CiemniaClient, device: PairedDevice, addresses: () -> List<CiemniaAddress>,
         takeBatch: suspend () -> Pair<BatchEntity, Boolean>?, onBatch: suspend (String, Int, Boolean) -> Unit,
@@ -212,9 +221,10 @@ internal class CiemniaQueueSender(
                         onProgress((offset.toDouble() / file.size.coerceAtLeast(1) * 100).toInt().coerceAtMost(99), bytes)
                     }, onReceipt = { receipt ->
                         try {
-                            deleteCoordinator.recordReceipt(queue, entry.copy(offsetBytes = file.size),
+                            val released = deleteCoordinator.recordReceipt(queue, entry.copy(offsetBytes = file.size),
                                 ReceiptEntity("${device.ciemniaId}:${receipt.fileId}", entry.mediaId, receipt.fileId,
                                     device.ciemniaId, receipt.sha256, receipt.relativePath, receipt.via, receipt.receivedAt.toEpochMilli()))
+                            if (released) onTrashReleased()
                         } catch (_: SecurityException) {
                             throw ProtocolFailure(ErrorCode.A2)
                         } catch (_: ArithmeticException) {

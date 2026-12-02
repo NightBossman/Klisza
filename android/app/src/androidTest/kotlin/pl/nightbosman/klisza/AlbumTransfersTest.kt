@@ -20,6 +20,8 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
+import pl.nightbosman.klisza.ciemnia.CiemniaQueueSender
+import pl.nightbosman.klisza.ciemnia.TransferNotifications
 import pl.nightbosman.klisza.core.data.*
 import pl.nightbosman.klisza.core.files.AlbumTransferResult
 import pl.nightbosman.klisza.core.files.AlbumTransfers
@@ -27,6 +29,7 @@ import pl.nightbosman.klisza.core.files.AlbumUndoResult
 import pl.nightbosman.klisza.core.files.CreateAlbumResult
 import pl.nightbosman.klisza.core.files.DeleteTransferChoice
 import pl.nightbosman.klisza.core.files.RenameResult
+import pl.nightbosman.klisza.core.files.TransferMediaReader
 import pl.nightbosman.klisza.core.files.TrashDeleteResult
 import pl.nightbosman.klisza.core.files.TrashUndoResult
 import pl.nightbosman.klisza.core.model.FolderClass
@@ -53,6 +56,31 @@ class AlbumTransfersTest {
     private val target = AlbumEntity("target", primary, "Pictures/Klisza-E2-target/", "Target")
     private val cleanups = linkedSetOf(source, target)
     private val date = 1_600_000_042_000L
+
+    @Test fun missingSourceFailsOnlyTheAffectedEntryEvenInManualQueue() = runBlocking {
+        assumeTrue("All-files access is required", Environment.isExternalStorageManager())
+        val folder = source.copy(path = "Pictures/KliszaTest-${UUID.randomUUID()}/")
+        cleanups += folder
+        val removedUri = add(folder, "removed.jpg", "large.jpg")
+        val removed = index(folder, removedUri, "removed")
+        val present = index(folder, add(folder, "present.jpg", "large.jpg"), "present")
+        val queue = TransferQueue(db)
+        queue.enqueue(listOf(removed.mediaId, present.mediaId))
+        val batch = requireNotNull(queue.nextBatch())
+        assertNull(queue.nextBatch(immediate = false))
+        assertEquals(1, resolver.delete(removedUri, null, null))
+        db.media().markMissing(primary, listOf(requireNotNull(removed.mediaStoreId), requireNotNull(present.mediaStoreId)))
+        val sender = CiemniaQueueSender(queue, TransferMediaReader(context), transfers.deleteCoordinator,
+            TransferNotifications(context), context.getString(R.string.albums_private), context.getString(R.string.ciemnia_root_album))
+        assertEquals(emptySet<String>(), sender.failMissingSources(setOf("not-mounted")))
+        assertEquals(setOf(batch.batchId), sender.failMissingSources(setOf(primary)))
+        val (failed, stillQueued) = queue.transfers(batch.batchId)
+        assertEquals(TransferState.FAILED, failed.state)
+        assertEquals("E-F1", failed.errorCode)
+        assertEquals(TransferState.QUEUED, stillQueued.state)
+        assertEquals(emptySet<String>(), sender.failMissingSources(setOf(primary)))
+        assertEquals(1, queue.eventLog.first().count { it.errorCode == "E-F1" })
+    }
 
     @Test fun transferReviewAndHeldTrashKeepTheOriginalQueueAndStartRetentionAtReceipt() = runBlocking {
         assumeTrue("All-files access is required", Environment.isExternalStorageManager())
