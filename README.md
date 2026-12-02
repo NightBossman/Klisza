@@ -44,6 +44,8 @@ W bieżącym kodzie Kliszy akcja „Usuń” w Przeglądarce i na pasku zaznacze
 
 Klisza ostrzega przed usunięciem elementów czekających na wysyłkę lub z błędem. W Ustawieniach → Pliki można rozszerzyć ostrzeżenia na niewysłane elementy z albumów archiwizowanych lub na wszystkie bez odbioru. „Usuń po potwierdzeniu odbioru” od razu przenosi elementy do Kosza. Klisza może je wysłać z Kosza, a retencja rusza po odbiorze. Gdy oczekujący plik zostanie usunięty przez inną aplikację, Kolejka sygnalizuje brak kodem F1.
 
+W menu albumu można włączyć „Archiwizuj w Ciemni”, wysłać brakujące elementy albo przejść przez Sprzątacza, wysyłkę i opcjonalne zwolnienie miejsca. Przy nowych plikach Klisza może wyświetlać przypomnienie na okładce lub wysyłać je automatycznie. Statystyki → Kopia zapasowa pokazują postęp i datę ostatniego potwierdzonego odbioru. Przy pierwszym połączeniu z Ciemnią Klisza odtwarza znaczniki „Na PC” dla dostępnych kopii. W układzie „Według albumu” można po zmianie nazwy albumu zlecić zmianę nazwy folderu także na PC.
+
 Kosz w Albumach pokazuje pozostałe dni i stan Ciemni. „Przywróć” odtwarza oryginalny folder i zachowuje datę pliku. Elementy z Prywatnych są zebrane pod jednym kafelkiem z blokadą. Manifest na każdym wolumenie pozwala odtworzyć wpisy Kosza po ponownej instalacji Kliszy.
 
 W Ustawieniach → Pliki można zmienić retencję Kosza. Klisza ostrzega, jeśli skrócenie terminu od razu usunie część elementów. Przed upływem retencji pokazuje baner i, po uzyskaniu zgody, powiadomienie z akcjami „Otwórz kosz” i „Przywróć wszystkie”. Automatyczne wygasanie pomija elementy czekające na wysyłkę do Ciemni.

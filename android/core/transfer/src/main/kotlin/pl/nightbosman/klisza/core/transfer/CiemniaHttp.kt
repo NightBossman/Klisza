@@ -17,6 +17,7 @@ internal enum class CiemniaRequest(val method: String, val path: String, val sta
     PING("GET", "/v1/ping"),
     THROUGHPUT("POST", "/v1/diagnostics/throughput"),
     RECEIPTS("POST", "/v1/receipts/query"),
+    RENAME_ALBUM("POST", "/v1/albums"),
     PAIR("POST", "/v1/pairing"),
     FORGET("DELETE", "/v1/pairing", 204),
     OPEN_BATCH("POST", "/v1/batches", 201),
@@ -94,7 +95,11 @@ internal class CiemniaHttp(input: InputStream, private val output: OutputStream,
         val body = readBody(headers)
         if (status in 400..599) {
             if (status == 409 && request == CiemniaRequest.CHUNK) return status to body
-            val context = if (request == CiemniaRequest.PAIR) ErrorContext.PAIRING else ErrorContext.REQUEST
+            val context = when (request) {
+                CiemniaRequest.PAIR -> ErrorContext.PAIRING
+                CiemniaRequest.RENAME_ALBUM -> ErrorContext.RENAME_ALBUM
+                else -> ErrorContext.REQUEST
+            }
             val failure = mapHttpFailure(status, readWireErrorCode(body), context, null)
             throw ProtocolFailure((failure as HttpFailure.Error).code)
         }

@@ -283,7 +283,7 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                     }
                 }
                 val setCover = rememberSetAlbumCover(albumsViewModel.takeUnless { readOnlyAlbum }, notice)
-                val rename = rememberAlbumRename(albumTransfers?.names.takeUnless { readOnlyAlbum }, notice)
+                val rename = rememberAlbumRename(albumTransfers?.names.takeUnless { readOnlyAlbum }, notice, ciemnia)
                 val settingsFailed = stringResource(R.string.onboarding_write_failed)
                 val loadThumbnail: suspend (ThumbnailRequest) -> Bitmap? = { request ->
                     (if (request.uri.startsWith("file:") && android.net.Uri.parse(request.uri).path.orEmpty()

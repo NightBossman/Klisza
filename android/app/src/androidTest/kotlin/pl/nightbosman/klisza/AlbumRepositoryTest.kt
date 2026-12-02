@@ -76,6 +76,27 @@ class AlbumRepositoryTest {
         assertFalse(queue.canArchiveAutomatically(dao.storeItem("demo", 6)!!.mediaId))
     }
 
+    @Test fun receiptRecoveryStartsWithArchivedAlbumsAndRejectsChangedSources() = runBlocking {
+        store.apply("demo", listOf(record(1), record(2, path = "Pictures/Other/2.png")))
+        store.complete(IndexSyncEntity("demo", "version", 1), setOf(1, 2))
+        val album = dao.folder("demo", "Pictures/Demo/")!!
+        assertEquals(1, dao.setAlbumArchive(album.albumId, true, NewItemsPolicy.REMIND))
+        val queue = TransferQueue(db)
+        val candidate = dao.receiptRecoveryCandidates("host", true, "", 64).single()
+        val other = dao.receiptRecoveryCandidates("host", false, "", 64).single()
+        assertEquals(1L, candidate.mediaStoreId)
+        assertEquals(2L, other.mediaStoreId)
+        dao.putItems(listOf(other.copy(generationModified = 2)))
+        val matches = listOf(RecoveredReceipt(candidate, "a".repeat(64), "Demo/1.png"),
+            RecoveredReceipt(other, "b".repeat(64), "Other/2.png"))
+        repeat(2) { queue.restoreReceipts("host", matches) }
+        assertTrue(dao.receiptRecoveryCandidates("host", true, "", 64).isEmpty())
+        assertEquals(1, db.metadata().receipts(candidate.mediaId).size)
+        assertTrue(db.metadata().receipts(other.mediaId).isEmpty())
+        assertEquals(1, dao.observeAlbumCards().first().single { it.archiveToCiemnia }.onPcCount)
+        assertNull(dao.observeStatsMedia(false).first().single { it.archived }.lastArchiveAt)
+    }
+
     @Test fun albumCardsCountOnlyVisibleItemsAndPreferAnEligibleCover() = runBlocking {
         store.apply("demo", (1L..4L).map { record(it) })
         val album = dao.observeAlbums().first().single()

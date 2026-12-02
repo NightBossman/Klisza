@@ -2139,3 +2139,13 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Room 14 zapisuje nowe pozycje po włączeniu polityki, także przy przeniesieniu do innego albumu. Pełny odczyt nowej wersji MediaStore traktuje jako stan początkowy. Klisza może otworzyć jedną wspólną automatyczną Paczkę na 10 minut. Polityka „Wysyłaj automatycznie” zleca wysyłkę także w ręcznym trybie Kolejki. Klisza sprawdza widoczność przy kompletowaniu Paczki oraz przed zgłoszeniem i zatwierdzeniem pliku. Zlecenie „Usuń po potwierdzeniu odbioru” zachowuje zgodę na wysyłkę z Kosza.
 - **Dlaczego:** Zasady albumu działają po restarcie i podczas przerwy w sieci, a ponowne indeksowanie galerii nie uruchamia wysyłki starych elementów.
+
+### D-358 · Odtwarzanie znaczników z dziennika Ciemni (etap T6)
+
+- **Decyzja:** WorkManager po ukończonym odczycie indeksu odtwarza znaczniki dla sparowanej Ciemni. Najpierw sprawdza widoczne pliki z albumów archiwizowanych, potem pozostałe widoczne. Postęp jest zapisywany dla Ciemni po stronie telefonu, co najwyżej po 64 skrótach. Znacznik wymaga potwierdzonej obecności na PC i aktualnej wersji źródła. Odtworzony wpis nie dostaje daty odbioru ani wpisu w Historii Paczek.
+- **Dlaczego:** Zapytanie 7.5 zwraca istnienie i ścieżki, bez dat odbioru i identyfikatorów Paczek. Praca porcjami wznawia się po przerwie i ogranicza ilość plików czytanych przed pojedynczym zapytaniem.
+
+### D-359 · Zmiana nazwy folderu PC bez połączenia (etap T6)
+
+- **Decyzja:** Pytanie po lokalnej zmianie używa ostatniego potwierdzonego układu folderów danej Ciemni. Potwierdzone polecenie WorkManager zapisuje dla tej Ciemni i albumu, wykonuje po powrocie sieci i zachowuje kolejność zmian nazwy. Dziennik pokazuje wykonanie, brak mapowania albo kod błędu bez nazw folderów.
+- **Dlaczego:** Po odłączeniu nadal można zlecić zmianę w znanym układzie „Według albumu”. Przypisanie do Ciemni ogranicza wykonanie przy zmianie sparowania. Polecenie korzysta z istniejącego wywołania protokołu 7.6.

@@ -65,8 +65,10 @@ internal fun readStatus(body: ByteArray): CiemniaStatus {
     )
 }
 
-internal fun presenceRequest(sha256: String): ByteArray = buildJsonObject {
-    putJsonArray("sha256") { add(sha256) }
+internal fun presenceRequest(sha256: String): ByteArray = presenceRequest(listOf(sha256))
+
+internal fun presenceRequest(hashes: List<String>): ByteArray = buildJsonObject {
+    putJsonArray("sha256") { hashes.forEach { add(it) } }
     put("checkPresence", true)
 }.toString().encodeToByteArray()
 
@@ -75,6 +77,37 @@ internal fun readPresence(body: ByteArray, sha256: String): Boolean {
     val item = items.singleOrNull() as? JsonObject ?: throw ProtocolFailure()
     if (item.requiredText("sha256") != sha256) throw ProtocolFailure()
     return item.required("present", JsonPrimitive::booleanOrNull)
+}
+
+internal fun readPresentReceiptPaths(body: ByteArray, hashes: Set<String>): Map<String, String> {
+    val items = readObject(body)?.get("items") as? JsonArray ?: throw ProtocolFailure()
+    val seen = mutableSetOf<String>()
+    val paths = mutableMapOf<String, String>()
+    for (element in items) {
+        val item = element as? JsonObject ?: throw ProtocolFailure()
+        val hash = item.requiredText("sha256")
+        if (hash !in hashes || !seen.add(hash)) throw ProtocolFailure()
+        if (!item.required("present", JsonPrimitive::booleanOrNull)) continue
+        if (!item.required("known", JsonPrimitive::booleanOrNull)) throw ProtocolFailure()
+        val relativePaths = item["relativePaths"] as? JsonArray ?: throw ProtocolFailure()
+        val path = (relativePaths.firstOrNull() as? JsonPrimitive)?.takeIf { it.isString && it.content.isNotBlank() }
+            ?: throw ProtocolFailure()
+        paths[hash] = path.content
+    }
+    if (seen != hashes) throw ProtocolFailure()
+    return paths
+}
+
+internal fun renameAlbumRequest(newName: String): ByteArray =
+    buildJsonObject { put("newName", newName) }.toString().encodeToByteArray()
+
+internal fun readAlbumRenamed(body: ByteArray): Boolean {
+    val result = readObject(body) ?: throw ProtocolFailure()
+    val renamed = result.required("renamed", JsonPrimitive::booleanOrNull)
+    if (renamed) result.requiredText("relativeFolder") else {
+        if (result.requiredText("reason") != "NOT_MAPPED") throw ProtocolFailure()
+    }
+    return renamed
 }
 
 internal fun pairingRequest(token: String, id: UUID, name: String, version: String): ByteArray =

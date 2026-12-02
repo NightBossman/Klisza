@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -97,7 +98,12 @@ internal fun ArchiveFlow(albumId: String, album: AlbumEntity?, gridLoading: Bool
                         ArchiveSkip(saving) { advance(ArchiveStep.SEND) }
                     }
                     ArchiveStep.SEND -> {
-                        val missingFlow = remember(model, albumId) { model.missingArchive(albumId) }
+                        val missingFlow = remember(model, albumId) {
+                            model.missingArchive(albumId).catch {
+                                if (it !is SQLiteException) throw it
+                                readFailed = true
+                            }
+                        }
                         val missing by missingFlow.collectAsStateWithLifecycle(null)
                         Text(stringResource(R.string.album_archive_send_missing), style = MaterialTheme.typography.titleLarge)
                         missing?.let { ArchiveSendSummary(it, ciemnia.lastMeasuredThroughput()) }
@@ -112,7 +118,9 @@ internal fun ArchiveFlow(albumId: String, album: AlbumEntity?, gridLoading: Bool
                         KliszaButton({ confirmFreeSpace = true }, Modifier.fillMaxWidth(), enabled = !saving && canFreeSpace) {
                             Text(stringResource(R.string.album_archive_send_and_free))
                         }
-                        ArchiveSkip(saving) { advance(ArchiveStep.CLEAN, onBack) }
+                        KliszaTextButton({ advance(ArchiveStep.CLEAN, onBack) }, Modifier.fillMaxWidth(), enabled = !saving) {
+                            Text(stringResource(if (canFreeSpace) R.string.album_archive_skip else R.string.album_archive_done))
+                        }
                     }
                     null -> Unit
                 }
@@ -145,7 +153,8 @@ private fun ArchiveSkip(saving: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun ArchiveSendSummary(missing: ArchiveMissing, bytesPerSecond: Long?) {
-    val count = PolishFormats.number().format(missing.count)
+    val count = PolishFormats.text(pluralStringResource(R.plurals.album_archive_element_count, missing.count,
+        PolishFormats.number().format(missing.count)))
     val bytes = PolishFormats.bytes(missing.bytes)
     if (missing.count == 0) Text(stringResource(R.string.album_archive_empty))
     else if (bytesPerSecond == null) Text(stringResource(R.string.album_archive_send_summary_unknown, count, bytes))

@@ -29,6 +29,8 @@ sealed interface RenameSubject {
     val name: String
     data class Folder internal constructor(internal val album: AlbumEntity) : RenameSubject {
         override val name get() = album.name
+        val albumId get() = album.albumId
+        val archiveToCiemnia get() = album.archiveToCiemnia
     }
     data class File internal constructor(internal val item: MediaItemEntity, val folderClass: FolderClass) : RenameSubject {
         override val name get() = item.displayName

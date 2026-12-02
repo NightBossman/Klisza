@@ -115,6 +115,12 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
     internal fun lastMeasuredThroughput(): Long? = state.value.device?.ciemniaId?.let {
         preferences.getLong("throughput_$it", 0).takeIf { rate -> rate > 0 }
     }
+    internal fun archiveRenameReceiver(): String? = state.value.device?.ciemniaId?.takeIf {
+        transferWork != null && preferences.getString("layout_$it", null) == SubfolderLayout.BY_ALBUM.name
+    }
+
+    internal suspend fun renameAlbumOnPc(receiver: String, albumId: String, name: String) =
+        transferWork?.renameAlbum(receiver, albumId, name) == true
     val batches = queue?.hubBatches ?: flowOf(emptyList())
     val eventLog = queue?.eventLog ?: flowOf(emptyList())
     val transferErrors = queue?.hubErrors ?: flowOf(emptyList())
@@ -408,6 +414,11 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
             }
             is CiemniaConnection.Connected -> {
                 reached(device)
+                val layout = "layout_${device.ciemniaId}"
+                result.status?.subfolderLayout?.name?.let { name ->
+                    if (preferences.getString(layout, null) != name) preferences.edit().putString(layout, name).apply()
+                }
+                transferWork?.requestReceiptRecovery(device)
                 mutableState.update { it.copy(connection = result) }
                 if (device.addresses.lastSuccessful != result.address) rememberAddress(device, result.address)
             }

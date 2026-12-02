@@ -5,6 +5,7 @@ import java.util.UUID
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import pl.nightbosman.klisza.core.model.TransferState
+import pl.nightbosman.klisza.core.model.ReceiptVia
 
 internal data class TransferCandidate(val mediaId: String, val sizeBytes: Long, val isPrivate: Boolean)
 
@@ -18,6 +19,7 @@ data class TransferSource(val item: MediaItemEntity, val trash: TrashEntity?, va
 data class QueueProgress(val total: Long, val completed: Long)
 data class DiscardedTransfers(val ciemniaId: String?, val files: List<UUID>, val closed: Boolean)
 data class MissingTransferCandidate(val mediaId: String, val volumeName: String, val path: String)
+data class RecoveredReceipt(val source: MediaItemEntity, val hash: String, val savedPath: String)
 
 private val pendingStates = setOf(TransferState.QUEUED, TransferState.SENDING, TransferState.VERIFYING)
 private val EVENT_ERROR_CODE = Regex("E-[NSCFAX][1-6]")
@@ -66,6 +68,20 @@ class TransferQueue(private val database: MediaIndex) {
     }
 
     suspend fun canArchiveAutomatically(mediaId: String) = media.canArchiveAutomatically(mediaId)
+
+    suspend fun restoreReceipts(receiver: String, recovered: List<RecoveredReceipt>) = database.withTransaction {
+        for ((source, hash, path) in recovered) {
+            val id = source.mediaId
+            val current = media.item(id) ?: continue
+            if (current.generationModified != source.generationModified || current.path != source.path ||
+                current.volumeName != source.volumeName || current.mediaStoreId != source.mediaStoreId ||
+                current.modifiedAtMs != source.modifiedAtMs || current.sizeBytes != source.sizeBytes ||
+                !media.visibleForReceiptRecovery(id) || metadata.receipts(id).any { it.ciemniaId == receiver }) continue
+            val fileId = "restored:$id"
+            metadata.putReceipt(ReceiptEntity("$receiver:$fileId", id, fileId, receiver, hash, path, ReceiptVia.DEDUP, 0))
+            media.clearArchiveArrival(id)
+        }
+    }
 
     private suspend fun enqueueCandidates(selected: List<TransferCandidate>, now: Long,
         automaticArchive: Boolean = false): EnqueueResult {

@@ -25,6 +25,32 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 class PinnedCiemniaTransportTest {
+    @Test fun recoveryOnlyUsesPresentReceiptsAndChecksEveryHash() {
+        val match = "a".repeat(64)
+        val missing = "b".repeat(64)
+        val requested = setOf(match, missing)
+        assertEquals("""{"sha256":["$match","$missing"],"checkPresence":true}""",
+            presenceRequest(requested.toList()).decodeToString())
+        val body = """{"items":[{"sha256":"$missing","known":true,"relativePaths":["Old.png"],"present":false},
+            {"sha256":"$match","known":true,"relativePaths":["Demo/New.png"],"present":true}]}""".encodeToByteArray()
+        assertEquals(mapOf(match to "Demo/New.png"), readPresentReceiptPaths(body, requested))
+        assertTrue(runCatching { readPresentReceiptPaths(body, setOf(match)) }.exceptionOrNull() is ProtocolFailure)
+    }
+
+    @Test fun renameUsesExistingProtocolAndMapsConflict() {
+        assertEquals("""{"newName":"Album"}""", renameAlbumRequest("Album").decodeToString())
+        assertTrue(readAlbumRenamed("""{"renamed":true,"relativeFolder":"Album"}""".encodeToByteArray()))
+        assertEquals(false, readAlbumRenamed("""{"renamed":false,"reason":"NOT_MAPPED"}""".encodeToByteArray()))
+        val body = """{"error":{"code":"E-C5"}}"""
+        val response = "HTTP/1.1 409 Conflict\r\nCiemnia-Protocol: 1\r\nContent-Length: ${body.length}\r\n\r\n$body"
+        val http = CiemniaHttp(response.byteInputStream(), java.io.ByteArrayOutputStream(), "ciemnia.test")
+        val credentials = DeviceCredentials(UUID.randomUUID(), Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32)))
+        val failure = runCatching {
+            http.send(CiemniaRequest.RENAME_ALBUM, credentials, renameAlbumRequest("Album"))
+        }.exceptionOrNull() as ProtocolFailure
+        assertEquals(ErrorCode.C5, failure.code)
+    }
+
     @Test
     fun presenceUsesTheRequestedReceiptHash() {
         val hash = "a".repeat(64)

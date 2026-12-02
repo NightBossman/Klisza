@@ -119,6 +119,17 @@ abstract class MediaDao {
     @Query("SELECT EXISTS(SELECT 1 FROM media_items m WHERE m.mediaId = :mediaId AND " +
         AUTO_ARCHIVE_VISIBLE + " AND NOT " + IS_ON_PC + ")")
     internal abstract suspend fun canArchiveAutomatically(mediaId: String): Boolean
+    @Query("SELECT EXISTS(SELECT 1 FROM index_sync WHERE generation >= 0)")
+    abstract suspend fun hasScannedVolume(): Boolean
+    @Query("SELECT m.* FROM media_items m WHERE m.mediaId > :after AND " + GRID_VISIBILITY +
+        " AND EXISTS (SELECT 1 FROM index_sync s WHERE s.volumeName = m.volumeName AND s.generation >= 0)" +
+        " AND (:archivedOnly = EXISTS (SELECT 1 FROM albums a WHERE a.albumId = m.albumId AND a.archiveToCiemnia = 1))" +
+        " AND NOT EXISTS (SELECT 1 FROM receipts r WHERE r.mediaId = m.mediaId AND r.ciemniaId = :receiver)" +
+        " ORDER BY m.mediaId LIMIT :limit")
+    abstract suspend fun receiptRecoveryCandidates(receiver: String, archivedOnly: Boolean, after: String,
+        limit: Int): List<MediaItemEntity>
+    @Query("SELECT EXISTS(SELECT 1 FROM media_items m WHERE m.mediaId = :mediaId AND " + GRID_VISIBILITY + ")")
+    internal abstract suspend fun visibleForReceiptRecovery(mediaId: String): Boolean
     @Query("SELECT m.mediaId, m.sizeBytes, m.isPrivate" + ARCHIVE_MISSING + " ORDER BY m.mediaId")
     internal abstract suspend fun missingArchiveItems(albumId: String): List<TransferCandidate>
     @Query("SELECT COUNT(*) AS count, COALESCE(SUM(MAX(0, m.sizeBytes)), 0) AS bytes" + ARCHIVE_MISSING)

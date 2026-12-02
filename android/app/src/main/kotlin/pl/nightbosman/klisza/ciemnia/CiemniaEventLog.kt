@@ -100,4 +100,7 @@ private fun TransferEvent.label() = when (this) {
     TransferEvent.TRANSFER_FAILURE -> R.string.ciemnia_log_transfer_error
     TransferEvent.DIAGNOSTICS_FINISHED -> R.string.ciemnia_log_diagnostics
     TransferEvent.THROUGHPUT_FINISHED -> R.string.ciemnia_log_throughput
+    TransferEvent.ALBUM_RENAMED -> R.string.ciemnia_log_album_renamed
+    TransferEvent.ALBUM_RENAME_UNMAPPED -> R.string.ciemnia_log_album_rename_unmapped
+    TransferEvent.ALBUM_RENAME_FAILED -> R.string.ciemnia_log_album_rename_failed
 }

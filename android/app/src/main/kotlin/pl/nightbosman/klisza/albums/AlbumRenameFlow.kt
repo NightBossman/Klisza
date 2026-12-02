@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.testTag
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import pl.nightbosman.klisza.R
+import pl.nightbosman.klisza.ciemnia.CiemniaViewModel
 import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.files.AlbumNames
@@ -28,13 +29,16 @@ import pl.nightbosman.klisza.core.model.visibleFolderName
 internal data class AlbumRenameActions(val folder: (String) -> Unit, val file: (String) -> Unit)
 
 @Composable
-internal fun rememberAlbumRename(names: AlbumNames?, notice: SnackbarHostState): AlbumRenameActions? {
+internal fun rememberAlbumRename(names: AlbumNames?, notice: SnackbarHostState,
+    ciemnia: CiemniaViewModel? = null): AlbumRenameActions? {
     if (names == null) return null
     val scope = rememberCoroutineScope()
     val haptics = rememberKliszaHaptics()
     val unavailable = stringResource(R.string.rename_unavailable)
     val renamed = stringResource(R.string.rename_done)
+    val queued = stringResource(R.string.rename_pc_queued)
     var subject by remember { mutableStateOf<RenameSubject?>(null) }
+    var pcRename by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
 
     fun open(load: suspend () -> RenameSubject?) {
         scope.launch {
@@ -44,17 +48,41 @@ internal fun rememberAlbumRename(names: AlbumNames?, notice: SnackbarHostState):
     }
 
     subject?.let { target ->
-        RenameDialog(names, target, { subject = null }) {
+        RenameDialog(names, target, { subject = null }) { newName ->
             subject = null
             haptics.play(KliszaHaptic.CONFIRM)
+            if (target is RenameSubject.Folder && target.archiveToCiemnia) {
+                ciemnia?.archiveRenameReceiver()?.let { pcRename = arrayListOf(it, target.albumId, newName) }
+            }
             scope.launch { notice.showSnackbar(renamed) }
         }
+    }
+    pcRename?.let { (receiver, albumId, name) ->
+        AlertDialog(onDismissRequest = { pcRename = null }, shape = KliszaShapes.dialog,
+            title = { Text(stringResource(R.string.rename_pc_question)) },
+            confirmButton = {
+                KliszaButton({
+                    pcRename = null
+                    scope.launch {
+                        val scheduled = try {
+                            ciemnia?.renameAlbumOnPc(receiver, albumId, name) == true
+                        } catch (_: IllegalStateException) {
+                            false
+                        }
+                        notice.currentSnackbarData?.dismiss()
+                        notice.showSnackbar(if (scheduled) queued else unavailable)
+                    }
+                }) { Text(stringResource(R.string.rename_pc_yes)) }
+            },
+            dismissButton = {
+                KliszaTextButton({ pcRename = null }) { Text(stringResource(R.string.rename_pc_no)) }
+            })
     }
     return AlbumRenameActions({ id -> open { names.folder(id) } }, { id -> open { names.file(id) } })
 }
 
 @Composable
-private fun RenameDialog(names: AlbumNames, subject: RenameSubject, onDismiss: () -> Unit, onRenamed: () -> Unit) {
+private fun RenameDialog(names: AlbumNames, subject: RenameSubject, onDismiss: () -> Unit, onRenamed: (String) -> Unit) {
     val parts = (subject as? RenameSubject.File)?.let { FileNameParts.from(it.name) }
     var input by rememberSaveable { mutableStateOf(parts?.base ?: subject.name) }
     var validatedInput by remember { mutableStateOf<String?>(null) }
@@ -82,7 +110,7 @@ private fun RenameDialog(names: AlbumNames, subject: RenameSubject, onDismiss: (
         scope.launch {
             val result = try { names.rename(subject, input) } finally { saving = false }
             when {
-                result == RenameResult.Renamed -> onRenamed()
+                result == RenameResult.Renamed -> onRenamed(candidate)
                 result is RenameResult.NeedsWriteAccess && launchConsent != null -> {
                     saving = true
                     try {

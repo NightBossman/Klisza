@@ -52,7 +52,7 @@ internal data class BatchProgress(val batchId: String, val completed: Int, val t
     val bytesPerSecond: Long = 0, val entireBatch: Boolean = true)
 
 @OptIn(ExperimentalCoroutinesApi::class)
-internal class CiemniaTransferWork(context: Context, private val queue: TransferQueue,
+internal class CiemniaTransferWork(private val context: Context, private val queue: TransferQueue,
     private val settings: SettingsRepository, private val store: PairingStore, private val sender: CiemniaQueueSender,
     private val notifications: TransferNotifications) {
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -150,6 +150,20 @@ internal class CiemniaTransferWork(context: Context, private val queue: Transfer
 
     fun checkMissingSources(volumes: Set<String>) {
         scannedVolumes.trySend(volumes)
+        requestReceiptRecovery()
+    }
+
+    fun requestReceiptRecovery(device: PairedDevice? = null) {
+        appScope.launch {
+            val receiver = device ?: readPaired() ?: return@launch
+            CiemniaReceiptRecoveryWorker.request(context, receiver.ciemniaId)
+        }
+    }
+
+    suspend fun renameAlbum(receiver: String, albumId: String, name: String): Boolean {
+        if (readPaired()?.ciemniaId != receiver) return false
+        CiemniaAlbumRenameWorker.enqueue(context, receiver, UUID.fromString(albumId), name)
+        return true
     }
 
     fun kick() {

@@ -54,6 +54,13 @@
     <string name="rename_requires_all_files">Włącz Dostęp do wszystkich plików w Ustawieniach, aby zmienić nazwę albumu.</string>
     <string name="rename_write_denied">Android nie zezwolił na zapis. Spróbuj ponownie i potwierdź zmianę.</string>
     <string name="rename_done">Zmieniono nazwę</string>
+    <string name="rename_pc_question">Zmienić nazwę folderu także na komputerze?</string>
+    <string name="rename_pc_yes">Tak</string>
+    <string name="rename_pc_no">Nie</string>
+    <string name="rename_pc_queued">Zlecono zmianę nazwy folderu na PC.</string>
+    <string name="ciemnia_log_album_renamed">Zmieniono nazwę folderu albumu na PC</string>
+    <string name="ciemnia_log_album_rename_unmapped">Ciemnia nie ma przypisanego folderu albumu</string>
+    <string name="ciemnia_log_album_rename_failed">Błąd zmiany nazwy folderu albumu na PC</string>
     <string name="new_album">Nowy album</string>
     <string name="new_album_name">Nazwa albumu</string>
     <string name="new_album_create">Utwórz</string>
@@ -90,10 +97,17 @@
     <string name="album_archive_clean_help">Sprawdź sugestie Sprzątacza dla tego albumu.</string>
     <string name="album_archive_send_summary">Do wysłania: %1$s · %2$s · około %3$s</string>
     <string name="album_archive_send_summary_unknown">Do wysłania: %1$s · %2$s. Zmierz przepustowość w Centrum Ciemni, aby oszacować czas.</string>
+    <plurals name="album_archive_element_count">
+        <item quantity="one">%1$s element</item>
+        <item quantity="few">%1$s elementy</item>
+        <item quantity="many">%1$s elementów</item>
+        <item quantity="other">%1$s elementu</item>
+    </plurals>
     <string name="album_archive_free_space">Zwolnij miejsce</string>
     <string name="album_archive_send_and_free">Wyślij i zwolnij miejsce</string>
     <string name="album_archive_free_space_help">Elementy trafią do Kosza. Dla niewysłanych retencja rozpocznie się po potwierdzeniu odbioru.</string>
     <string name="album_archive_skip">Pomiń</string>
+    <string name="album_archive_done">Zakończ</string>
     <string name="album_archive_read_failed">Nie udało się odczytać archiwizacji. Otwórz ją ponownie.</string>
     <string name="album_archive_write_failed">Nie udało się zapisać kroku archiwizacji. Spróbuj ponownie.</string>
     <string name="stats_backup">Kopia zapasowa</string>

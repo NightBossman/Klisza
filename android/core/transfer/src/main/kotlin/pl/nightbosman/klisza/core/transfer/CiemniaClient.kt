@@ -86,6 +86,32 @@ class CiemniaClient(context: Context) {
         }
     }
 
+    suspend fun queryPresentReceipts(device: PairedDevice, discovered: List<CiemniaAddress>,
+        hashes: Set<String>): Map<String, String> {
+        require(hashes.size in 1..500)
+        val route = network.route()
+        val transport = PinnedCiemniaTransport(device.fingerprint)
+        return tryCiemniaAddresses(route.state, device.addresses.copy(discovered = discovered)) { address ->
+            transport.exchange(address, route::newSocket) { http, _ ->
+                val response = http.send(CiemniaRequest.RECEIPTS, device.credentials, presenceRequest(hashes.toList()))
+                readPresentReceiptPaths(response, hashes)
+            }
+        }
+    }
+
+    suspend fun renameAlbum(device: PairedDevice, discovered: List<CiemniaAddress>, albumId: UUID,
+        newName: String): Boolean {
+        val route = network.route()
+        val transport = PinnedCiemniaTransport(device.fingerprint)
+        return tryCiemniaAddresses(route.state, device.addresses.copy(discovered = discovered)) { address ->
+            transport.exchange(address, route::newSocket) { http, _ ->
+                val response = http.send(CiemniaRequest.RENAME_ALBUM, device.credentials, renameAlbumRequest(newName),
+                    "/v1/albums/$albumId/rename")
+                readAlbumRenamed(response)
+            }
+        }
+    }
+
     suspend fun cancelFiles(device: PairedDevice, discovered: List<CiemniaAddress>, fileIds: List<UUID>, batchToFinish: UUID?) {
         val route = network.route()
         val transport = PinnedCiemniaTransport(device.fingerprint)
