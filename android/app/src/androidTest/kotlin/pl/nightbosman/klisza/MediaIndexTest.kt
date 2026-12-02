@@ -3,6 +3,7 @@ package pl.nightbosman.klisza
 import java.io.IOException
 import android.database.sqlite.SQLiteDatabase
 import androidx.room.testing.MigrationTestHelper
+import androidx.room.withTransaction
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -108,6 +109,30 @@ class MediaIndexTest {
         queue.retryHubError("demo", batch.batchId, "E-C3")
         assertEquals(batch.batchId, queue.nextBatch()?.batchId)
         assertEquals(listOf(TransferState.FAILED, TransferState.QUEUED), queue.transfers(batch.batchId).map { it.state })
+    }
+
+    @Test fun transferLogKeepsTheLatestFiveHundredWithoutRemovingTrashEvents() = runBlocking {
+        val db = open()
+        val queue = TransferQueue(db)
+        db.withTransaction {
+            db.metadata().putEvent(EventLogEntity(occurredAtMs = 0, type = "MEDIA_TRASHED"))
+            for (time in 1L..500L) db.metadata().putEvent(
+                EventLogEntity(occurredAtMs = time, type = "CIEMNIA_TRANSFER_FAILURE", errorCode = "E-N5"))
+        }
+        queue.recordEvent(TransferEvent.DIAGNOSTICS_FINISHED, "E-N1")
+
+        val entries = queue.eventLog.first()
+        assertEquals(500, entries.size)
+        assertEquals("E-N1", entries.first().errorCode)
+        assertEquals(2L, entries.last().occurredAtMs)
+        db.openHelper.readableDatabase.query("SELECT COUNT(*) FROM event_log").use {
+            assertTrue(it.moveToFirst())
+            assertEquals(501, it.getInt(0))
+        }
+        db.openHelper.readableDatabase.query("SELECT type FROM event_log WHERE occurredAtMs = 0").use {
+            assertTrue(it.moveToFirst())
+            assertEquals("MEDIA_TRASHED", it.getString(0))
+        }
     }
 
     @Test fun verifiedReceiptReleasesTrashAndUpdatesOnPcExactlyOnce() = runBlocking {

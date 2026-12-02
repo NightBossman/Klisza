@@ -569,10 +569,11 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 - [ ] W Ustawieniach → Powiadomienia otwórz każdy kanał transferu i zmień jego ustawienie w Androidzie. W trybie ręcznym sprawdź „Ciemnia dostępna” po włączeniu przełącznika, z elementami w Kolejce. „Wyślij” uruchamia czekające Paczki, a wstrzymaną Paczkę wznawia się z Centrum Ciemni. Odczytaj ustawienia w obu motywach, przy tekście 200% i z czytnikiem. Na MIUI sprawdź wyskakiwanie błędu (KL-POWIAD-1, KL-USTAWIENIA-1, DS-DOSTEP).
 - [ ] W oknie ciemni odczytaj komputer, Wi-Fi, opóźnienie, wolne miejsce, wersję i folder zapisu. Zmień folder w Ciemni i sprawdź odświeżenie na otwartym ekranie. Po wyjściu sprawdź zakończenie cyklicznych odczytów. W toku odczytaj postęp, prędkość i szacowany czas. Sprawdź kartę i falę w obu motywach, z tekstem 200%, czytnikiem i skalą animacji 0 (KL-CENTRUM-1/2, DS-EKRANY-9, DS-DOSTEP, DS-RUCH).
 - [ ] Na danych demonstracyjnych dodaj dwie Paczki w trybie ręcznym. Wyślij jeden element przez „Wyślij teraz”, użyj „Pomiń” i „Usuń z kolejki”, następnie „Wyślij kolejkę”. Sprawdź „Wstrzymaj”, „Wznów”, „Anuluj” i „Ponów nieudane”. Rozwiń Historię, odczytaj datę, liczbę, rozmiar i trzy sposoby odbioru. Sprawdź obecność odebranego pliku przed i po usunięciu jego kopii z PC. Użyj „Pokaż w siatce” i sprawdź podświetlenie. Dla elementu z Prywatnych sprawdź kłódkę i etykietę (KL-CENTRUM-1/3, KL-NAWIGACJA-4, D-090).
-- [ ] Wyłączenie odbierania w Ciemni: Centrum pokazuje błąd z czytelną radą.
+- [ ] Na danych demonstracyjnych wstrzymaj odbieranie i przerwij wysyłkę. Sprawdź, czy karta pokazuje kod, przyczynę, radę i odliczanie albo warunek oczekiwania. Użyj „Ponów”, sprawdź zakres Paczki i kłódkę zamiast miniatury dla Prywatnych. Odczytaj karty w obu motywach, przy tekście 200% i z czytnikiem (KL-CENTRUM-4, D-092, DS-EKRANY-9).
+- [ ] Uruchom „Testuj połączenie” bez Wi-Fi i ze sprawną Ciemnią. Sprawdź wyniki na żywo, wyróżnienie pierwszego błędu i rady. Przy sprawnej Ciemni uruchom osobno pomiar 10 MiB i odczytaj wynik. Sprawdź, czy folder zapisu pozostał bez dodatkowego pliku (KL-CENTRUM-5, D-091).
+- [ ] Po błędzie transferu i teście połączenia otwórz Dziennik zdarzeń i wybierz „Kopiuj dziennik”. Wklej tekst lokalnie i odczytaj wersje, model, czasy i kody. Sprawdź, czy w kopii brakuje tokenów, adresów i nazw plików z Prywatnych (KL-CENTRUM-6).
 - [ ] Usunięcie niewysłanego zdjęcia pokazuje ostrzeżenie z „Usuń po potwierdzeniu odbioru”.
 - [ ] „Archiwizuj album” przeprowadza przez wszystkie kroki, a okładka pokazuje postęp.
-- [ ] „Testuj połączenie” przechodzi na zielono.
 
 ---
 

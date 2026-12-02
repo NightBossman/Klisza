@@ -16,6 +16,8 @@ W E2 build zatrzymał się dopiero na `:app:packageRelease` z błędem `SigningC
 
 Przed pierwszym buildem podpisanego release uruchom `pwsh -NoProfile -File tools/run-local.ps1 gradle -q --console=plain :app:signingReport` w tym samym profilu, w którym będzie build. Przechwyć wynik i sprawdź, czy blok `Variant: release` zawiera wiersz `SHA-256:` bez wiersza `Error:`. Zapisz tylko wynik sprawdzenia. Jeśli konfiguracja jest niedostępna w piaskownicy, sprawdź i buduj w zatwierdzonym profilu właściciela. Gotowy APK nadal sprawdzasz przez `apksigner`.
 
+W T4 stwierdzenie obecności `SHA-256:` za napisem `Variant: release` dało fałszywie dodatni wynik. Raport zawierał kolejne warianty podpisywane kluczem debug. Podziel raport na bloki przy każdym wierszu `Variant:` i sprawdzaj wyłącznie dokładny blok `release`.
+
 W G2 `apksigner verify --print-certs` z SDK 37.0.0 zwracał skrót jako `V2 Signer: certificate SHA-256 digest:`. Przy porównaniu podpisu lokalnego i opublikowanego APK sprawdź najpierw kod wyjścia, potem odczytuj 64 cyfry szesnastkowe po `certificate SHA-256 digest:`. Etykieta podpisującego zależy od formatu wyjścia narzędzia.
 
 ### Gradle może nie otworzyć istniejącego pliku klas w piaskownicy

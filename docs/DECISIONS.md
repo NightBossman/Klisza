@@ -2099,3 +2099,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 - **Decyzja:** Diagnostyka czeka na wykrycie przez mDNS najwyżej 3 sekundy i kontynuuje na adresach zapasowych. Zapisany adres sprawdza po TCP, a certyfikat, wersję i stan sprawdza przez połączenie TLS do sparowanej Ciemni. Aktywny VPN jest wskazówką. Błąd N2 pojawia się, gdy próby połączenia przez VPN się nie powiodły.
 - **Decyzja:** Po udanym odczycie stanu właściciel może uruchomić test przepustowości. Klisza wysyła 10 MiB losowych bajtów w porcjach po 64 KiB do istniejącego punktu protokołu i wylicza wynik z czasu podanego przez Ciemnię. Używa własnego czasu żądania, gdy Ciemnia zwróci 0 ms.
 - **Dlaczego:** Błąd wykrywania pozostaje widoczny, nawet gdy zapisany adres działa. Pomiary certyfikatu i przepustowości korzystają z tego samego uwierzytelnienia co transfer.
+
+### D-350 · Zakres Dziennika zdarzeń Kliszy (etap T4 · część 2/2)
+
+- **Decyzja:** Dziennik przechowuje do 500 zdarzeń transferu i diagnostyki z czasem, typem i ewentualnym kodem. Używa istniejącej tabeli Room i zachowuje wpisy innych funkcji. Kopia ma daty UTC, wersje Kliszy, Androida i protokołu, model urządzenia oraz rozpoznane zdarzenia i kody.
+- **Dlaczego:** Wynik pozwala odczytać przebieg i powiązać go z katalogiem błędów. Nazwy plików, ścieżki, adresy i sekrety nie są przekazywane do dziennika.

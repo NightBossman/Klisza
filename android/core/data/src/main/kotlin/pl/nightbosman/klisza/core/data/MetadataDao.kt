@@ -200,7 +200,7 @@ abstract class MetadataDao {
     """)
     internal abstract suspend fun requestPendingBatches(includePaused: Boolean)
     @Query("UPDATE batches SET state = 'QUEUED', sendRequested = 1 WHERE batchId = :batchId AND state = 'PAUSED' AND finishedAtMs IS NULL")
-    internal abstract suspend fun resumeBatch(batchId: String)
+    internal abstract suspend fun resumeBatch(batchId: String): Int
     @Query("""
         UPDATE transfer_queue SET sendNow = 1 WHERE fileId = :fileId AND batchId = :batchId AND state = 'QUEUED'
         AND EXISTS (SELECT 1 FROM batches b WHERE b.batchId = :batchId AND b.finishedAtMs IS NULL AND b.state != 'PAUSED')
@@ -266,6 +266,17 @@ abstract class MetadataDao {
     @Query("SELECT * FROM source_apps WHERE sourceApp = :sourceApp") abstract suspend fun sourceApp(sourceApp: String): SourceAppEntity?
     @Query("SELECT * FROM event_log ORDER BY occurredAtMs DESC, eventId DESC LIMIT 500")
     abstract suspend fun events(): List<EventLogEntity>
+    @Query("""
+        SELECT * FROM event_log WHERE type GLOB 'CIEMNIA_*' ORDER BY occurredAtMs DESC, eventId DESC LIMIT 500
+    """)
+    internal abstract fun observeTransferEvents(): Flow<List<EventLogEntity>>
+    @Query("""
+        DELETE FROM event_log WHERE eventId IN (
+            SELECT eventId FROM event_log WHERE type GLOB 'CIEMNIA_*'
+            ORDER BY occurredAtMs DESC, eventId DESC LIMIT -1 OFFSET 500
+        )
+    """)
+    internal abstract suspend fun trimTransferEvents()
     @Query("SELECT * FROM transfer_queue WHERE batchId = :batchId ORDER BY position")
     abstract fun observeTransfers(batchId: String): Flow<List<TransferQueueEntity>>
 }

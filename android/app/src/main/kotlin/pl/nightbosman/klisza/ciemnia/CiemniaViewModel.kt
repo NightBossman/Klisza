@@ -1,6 +1,7 @@
 package pl.nightbosman.klisza.ciemnia
 
 import android.content.Context
+import android.database.sqlite.SQLiteException
 import android.os.Build
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
@@ -17,6 +18,7 @@ import pl.nightbosman.klisza.BuildConfig
 import pl.nightbosman.klisza.core.data.EnqueueResult
 import pl.nightbosman.klisza.core.data.HubTransferEntry
 import pl.nightbosman.klisza.core.data.SettingsRepository
+import pl.nightbosman.klisza.core.data.TransferEvent
 import pl.nightbosman.klisza.core.data.TransferQueue
 import pl.nightbosman.klisza.core.model.QueueMode
 import pl.nightbosman.klisza.core.transfer.*
@@ -70,6 +72,7 @@ internal data class CiemniaState(
     val transferError: ErrorCode? = null,
     val hasFailedTransfers: Boolean = false,
     val queueSettingsFailed: Boolean = false,
+    val eventLogFailed: Boolean = false,
 ) {
     val transferProgress get() = batchProgress?.percent?.div(100f)
     val indicator: CiemniaIndicator
@@ -110,6 +113,7 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
     val canEnqueue get() = queue != null
     val canSendInBackground get() = transferWork != null
     val batches = queue?.hubBatches ?: flowOf(emptyList())
+    val eventLog = queue?.eventLog ?: flowOf(emptyList())
     val transferErrors = queue?.hubErrors ?: flowOf(emptyList())
     fun batchEntries(batchId: String, limit: Int = -1, errorCode: String? = null) =
         queue?.hubEntries(batchId, limit, errorCode) ?: flowOf(emptyList())
@@ -246,6 +250,7 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
                 }.orEmpty()
             }, report = { if (isActive) reportDiagnostic(it) })
             diagnosticTarget = address?.let { device to it }
+            logDiagnostic(TransferEvent.DIAGNOSTICS_FINISHED, diagnosticState.value.checks.firstNotNullOfOrNull { it.code })
             diagnosticState.update { it.copy(running = false, canMeasure = diagnosticTarget != null) }
         }
     }
@@ -262,8 +267,10 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
                 val rate = client.measureThroughput(device, address)
                 diagnosticState.update { it.copy(bytesPerSecond = rate) }
                 reportDiagnostic(DiagnosticCheck(DiagnosticStep.THROUGHPUT))
+                logDiagnostic(TransferEvent.THROUGHPUT_FINISHED)
             } catch (failure: ProtocolFailure) {
                 reportDiagnostic(DiagnosticCheck(DiagnosticStep.THROUGHPUT, failure.code))
+                logDiagnostic(TransferEvent.THROUGHPUT_FINISHED, failure.code)
             } finally {
                 if (isActive) diagnosticState.update { it.copy(measuring = false) }
             }
@@ -280,6 +287,15 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
     private fun reportDiagnostic(check: DiagnosticCheck) {
         diagnosticState.update {
             it.copy(checks = (it.checks.filterNot { result -> result.step == check.step } + check).sortedBy { result -> result.step })
+        }
+    }
+
+    private suspend fun logDiagnostic(event: TransferEvent, code: ErrorCode? = null) {
+        try {
+            queue?.recordEvent(event, code?.wireCode)
+            mutableState.update { if (it.eventLogFailed) it.copy(eventLogFailed = false) else it }
+        } catch (_: SQLiteException) {
+            mutableState.update { it.copy(eventLogFailed = true) }
         }
     }
 

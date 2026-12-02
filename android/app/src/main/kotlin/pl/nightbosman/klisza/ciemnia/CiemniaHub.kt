@@ -46,6 +46,7 @@ internal fun CiemniaRoute(model: CiemniaViewModel?, onBack: () -> Unit,
     val context = LocalContext.current
     var scanning by rememberSaveable { mutableStateOf(false) }
     var showingDiagnostics by rememberSaveable { mutableStateOf(false) }
+    var showingLog by rememberSaveable { mutableStateOf(false) }
     var cameraProblem by rememberSaveable { mutableStateOf<Int?>(null) }
     var networkPermissionPending by rememberSaveable { mutableStateOf(false) }
     val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -60,7 +61,7 @@ internal fun CiemniaRoute(model: CiemniaViewModel?, onBack: () -> Unit,
         else if (showingDiagnostics) {
             showingDiagnostics = false
             model?.clearDiagnostics()
-        }
+        } else if (showingLog) showingLog = false
         else {
             model?.dismissPairing()
             onBack()
@@ -92,13 +93,17 @@ internal fun CiemniaRoute(model: CiemniaViewModel?, onBack: () -> Unit,
         PairingPage(R.string.ciemnia_diagnostics_title, ::close) {
             CiemniaDiagnostics(diagnostics, model::runDiagnostics, model::measureThroughput)
         }
+    } else if (showingLog && model != null) {
+        val entries by model.eventLog.collectAsStateWithLifecycle(emptyList())
+        CiemniaEventLog(entries, state.eventLogFailed, ::close)
     } else {
         CiemniaHub(state, model, cameraProblem, ::close, onScan = {
             cameraProblem = null
             if (context.hasPermission(Manifest.permission.CAMERA)) scanning = true
             else cameraPermission.launch(Manifest.permission.CAMERA)
         }.takeIf { model != null }, onPermissions = { context.openAppSettings() },
-            loadThumbnail = loadThumbnail, onReveal = onReveal, onDiagnose = { showingDiagnostics = true })
+            loadThumbnail = loadThumbnail, onReveal = onReveal, onDiagnose = { showingDiagnostics = true },
+            onShowLog = { showingLog = true })
     }
     val target = state.step as? PairingStep.Confirm
     if (target != null) {
@@ -123,7 +128,7 @@ internal fun CiemniaRoute(model: CiemniaViewModel?, onBack: () -> Unit,
 @Composable
 private fun CiemniaHub(state: CiemniaState, model: CiemniaViewModel?, cameraProblem: Int?, onBack: () -> Unit,
     onScan: (() -> Unit)?, onPermissions: () -> Unit, loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?,
-    onReveal: (String, String?, Boolean) -> Unit, onDiagnose: () -> Unit) {
+    onReveal: (String, String?, Boolean) -> Unit, onDiagnose: () -> Unit, onShowLog: () -> Unit) {
     var expanded by rememberSaveable { mutableStateOf<String?>(null) }
     var cancelBatch by rememberSaveable { mutableStateOf<String?>(null) }
     val batches = model?.batches?.collectAsStateWithLifecycle(emptyList())?.value.orEmpty().filter { it.itemCount > 0 }
@@ -146,6 +151,9 @@ private fun CiemniaHub(state: CiemniaState, model: CiemniaViewModel?, cameraProb
             ciemniaBatches(batches, state, model, expanded, entries, { expanded = it }, { cancelBatch = it }, loadThumbnail, onReveal) {
                 ciemniaErrors(state, model, batches, errors, loadThumbnail)
             }
+        }
+        if (model != null) item("event_log") {
+            KliszaTextButton(onShowLog) { Text(stringResource(R.string.ciemnia_event_log)) }
         }
     }
     cancelBatch?.let { batchId ->

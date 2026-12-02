@@ -19,6 +19,7 @@ data class QueueProgress(val total: Long, val completed: Long)
 data class DiscardedTransfers(val ciemniaId: String?, val files: List<UUID>, val closed: Boolean)
 
 private val pendingStates = setOf(TransferState.QUEUED, TransferState.SENDING, TransferState.VERIFYING)
+private val EVENT_ERROR_CODE = Regex("E-[NSCFAX][1-6]")
 
 class TransferQueue(private val database: MediaIndex) {
     private val metadata = database.metadata()
@@ -31,6 +32,7 @@ class TransferQueue(private val database: MediaIndex) {
     val transferError = metadata.observeTransferError().distinctUntilChanged()
     val hubBatches = metadata.observeHubBatches().distinctUntilChanged()
     val hubErrors = metadata.observeHubErrors().distinctUntilChanged()
+    val eventLog = metadata.observeTransferEvents().distinctUntilChanged()
     fun hubEntries(batchId: String, limit: Int = -1, errorCode: String? = null) =
         media.observeHubEntries(batchId, limit, errorCode).distinctUntilChanged()
     suspend fun hubGridTarget(mediaId: String) = media.observeStatsItem(mediaId, includeHidden = true).first()
@@ -51,30 +53,42 @@ class TransferQueue(private val database: MediaIndex) {
             TransferQueueEntity(UUID.randomUUID().toString(), batchId, item.mediaId, position,
                 privateApproved = item.isPrivate)
         })
+        appendEvent(TransferEvent.BATCH_QUEUED, now = now)
         EnqueueResult.Added(selected.size)
     }
 
     suspend fun nextBatch(immediate: Boolean = true) = metadata.nextBatch(immediate)
     suspend fun transfers(batchId: String) = metadata.transfers(batchId)
     suspend fun putBatch(batch: BatchEntity) = metadata.putBatch(batch)
-    suspend fun putRunningBatch(batch: BatchEntity) = database.withTransaction {
+    suspend fun putRunningBatch(batch: BatchEntity, recordFailure: Boolean = false) = database.withTransaction {
         val current = metadata.batch(batch.batchId) ?: return@withTransaction
         metadata.putBatch(batch.copy(sendRequested = batch.sendRequested || current.sendRequested))
+        if (recordFailure) appendEvent(TransferEvent.TRANSFER_FAILURE, batch.errorCode)
     }
     suspend fun putTransfer(item: TransferQueueEntity) = metadata.putTransfer(item)
+    suspend fun putFailedTransfer(item: TransferQueueEntity) = database.withTransaction {
+        metadata.putTransfer(item)
+        appendEvent(TransferEvent.TRANSFER_FAILURE, item.errorCode)
+    }
     suspend fun progress() = metadata.queueProgress()
     suspend fun requestPendingBatches(includePaused: Boolean = true) = metadata.requestPendingBatches(includePaused)
     suspend fun waitingTransferCount() = metadata.waitingTransferCount()
     suspend fun pauseBatch(batchId: String) = database.withTransaction {
-        if (metadata.pauseBatch(batchId) != 0) metadata.resetInterruptedTransfers(batchId)
+        if (metadata.pauseBatch(batchId) != 0) {
+            metadata.resetInterruptedTransfers(batchId)
+            appendEvent(TransferEvent.BATCH_PAUSED)
+        }
     }
-    suspend fun resumeBatch(batchId: String) = metadata.resumeBatch(batchId)
+    suspend fun resumeBatch(batchId: String) = database.withTransaction {
+        if (metadata.resumeBatch(batchId) != 0) appendEvent(TransferEvent.BATCH_RESUMED)
+    }
     suspend fun prioritizeTransfer(batchId: String, fileId: String) = metadata.prioritizeTransfer(batchId, fileId)
     suspend fun resetInterruptedTransfers(batchId: String) = metadata.resetInterruptedTransfers(batchId)
     suspend fun retryFailedBatches(ciemniaId: String, batchId: String? = null) = database.withTransaction {
         if (batchId != null) metadata.retryFailedItemsInPendingBatch(ciemniaId, batchId)
         metadata.retryFailedTransfers(ciemniaId, batchId)
         metadata.retryFailedBatches(ciemniaId, batchId)
+        appendEvent(TransferEvent.TRANSFER_RETRY)
     }
 
     suspend fun retryHubError(ciemniaId: String, batchId: String, code: String) = database.withTransaction {
@@ -101,6 +115,7 @@ class TransferQueue(private val database: MediaIndex) {
             attemptCount = if (batchError && reopen) 0 else batch.attemptCount,
             retryAtMs = batch.retryAtMs.takeUnless { batchError },
         ))
+        appendEvent(TransferEvent.TRANSFER_RETRY)
     }
 
     suspend fun discard(batchId: String, fileId: String?, remove: Boolean): DiscardedTransfers? = database.withTransaction {
@@ -128,6 +143,7 @@ class TransferQueue(private val database: MediaIndex) {
         }
         metadata.putBatch(batch.copy(state = state, finishedAtMs = if (closed) System.currentTimeMillis() else null,
             errorCode = failed?.errorCode.takeIf { state == TransferState.FAILED }, retryAtMs = null, attemptCount = 0))
+        appendEvent(TransferEvent.TRANSFER_CANCELLED)
         DiscardedTransfers(batch.ciemniaId, discarded.filter { it.declaration != null }.map { UUID.fromString(it.fileId) },
             closed && state != TransferState.FAILED)
     }
@@ -135,7 +151,10 @@ class TransferQueue(private val database: MediaIndex) {
     suspend fun recordReceipt(item: TransferQueueEntity, receipt: ReceiptEntity,
         updateTrashManifest: suspend (TrashEntity) -> Unit) = database.withTransaction {
         require(receipt.fileId == item.fileId && receipt.mediaId == item.mediaId)
-        if (metadata.receipt(receipt.ciemniaId, receipt.fileId) == null) metadata.putReceipt(receipt)
+        if (metadata.receipt(receipt.ciemniaId, receipt.fileId) == null) {
+            metadata.putReceipt(receipt)
+            appendEvent(TransferEvent.FILE_RECEIVED)
+        }
         metadata.trash(item.mediaId)?.takeIf { it.isExpiryHeld }?.let {
             val released = it.copy(isExpiryHeld = false)
             updateTrashManifest(released)
@@ -151,7 +170,16 @@ class TransferQueue(private val database: MediaIndex) {
         metadata.putBatch(batch.copy(state = if (closed) TransferState.FAILED else TransferState.QUEUED,
             finishedAtMs = System.currentTimeMillis().takeIf { closed }, sendRequested = batch.sendRequested || requested,
             errorCode = code, retryAtMs = null))
+        appendEvent(TransferEvent.TRANSFER_FAILURE, code)
         closed
+    }
+
+    suspend fun recordEvent(event: TransferEvent, code: String? = null) = database.withTransaction { appendEvent(event, code) }
+
+    private suspend fun appendEvent(type: TransferEvent, code: String? = null, now: Long = System.currentTimeMillis()) {
+        val errorCode = code?.takeIf(EVENT_ERROR_CODE::matches)
+        metadata.putEvent(EventLogEntity(occurredAtMs = now, type = type.storedType, errorCode = errorCode))
+        metadata.trimTransferEvents()
     }
 
     suspend fun source(mediaId: String): TransferSource? = database.withTransaction {

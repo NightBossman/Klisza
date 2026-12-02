@@ -98,7 +98,7 @@ internal class CiemniaQueueSender(
                     }
                     if (failure == ErrorCode.S1 || failure == ErrorCode.S2 || failure == ErrorCode.S3) return@withContext null
                 } else {
-                    queue.putRunningBatch(batch)
+                    queue.putRunningBatch(batch, recordFailure = true)
                     if (changed) notifications.failed(batch.batchId, failure, terminal = false)
                     return@withContext retry.retryAtMs
                 }
@@ -220,8 +220,9 @@ internal class CiemniaQueueSender(
         } catch (failure: ProtocolFailure) {
             val retry = transferRetry(failure.code, item.errorCode, item.attemptCount, System.currentTimeMillis())
             val terminal = failure.code in fileErrors && retry.errorClass == ErrorClass.PERMANENT
-            queue.putTransfer(entry.copy(state = if (terminal) TransferState.FAILED else TransferState.QUEUED,
-                attemptCount = retry.attempts, errorCode = failure.code.wireCode, retryAtMs = retry.retryAtMs))
+            val failed = entry.copy(state = if (terminal) TransferState.FAILED else TransferState.QUEUED,
+                attemptCount = retry.attempts, errorCode = failure.code.wireCode, retryAtMs = retry.retryAtMs)
+            if (terminal || failure.code == ErrorCode.F2) queue.putFailedTransfer(failed) else queue.putTransfer(failed)
             if (failure.code == ErrorCode.F2 && retry.retryAtMs != null) throw FileRetryPending(retry.retryAtMs)
             if (!terminal) throw failure
         }

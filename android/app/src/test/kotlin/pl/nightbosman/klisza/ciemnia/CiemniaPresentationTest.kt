@@ -7,8 +7,26 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import pl.nightbosman.klisza.core.data.EventLogEntity
 
 class CiemniaPresentationTest {
+    @Test
+    fun exportIncludesDeviceAndProtocolMetadataAndOnlyRecognizedEventFields() {
+        val rows = listOf(
+            EventLogEntity(1, 0, "CIEMNIA_TRANSFER_FAILURE", "E-N5"),
+            EventLogEntity(2, 1, "CIEMNIA_DIAGNOSTICS_FINISHED", "arbitrary device data"),
+            EventLogEntity(3, 2, "arbitrary file name", "E-A2"),
+        ).mapNotNull(EventLogEntity::asTransferRecord)
+        val text = formatEventLog(listOf("Klisza 0.10.0", "Test phone · Android 13", "Wersja protokołu 1"), rows) {
+            it.name
+        }
+        assertTrue(text.startsWith("Klisza 0.10.0\nTest phone · Android 13\nWersja protokołu 1\n"))
+        assertTrue("1970-01-01T00:00:00Z  TRANSFER_FAILURE (E-N5)" in text)
+        assertTrue("DIAGNOSTICS_FINISHED" in text)
+        assertFalse("arbitrary" in text)
+        assertFalse("E-A2" in text)
+    }
+
     @Test
     fun retryCountdownRoundsUpUntilTheScheduledSecond() {
         assertEquals(2L, retrySeconds(2_001, 1_000))

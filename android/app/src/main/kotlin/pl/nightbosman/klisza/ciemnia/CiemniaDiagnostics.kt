@@ -7,9 +7,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.dp
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.designsystem.*
@@ -43,9 +46,13 @@ private fun DiagnosticRow(check: DiagnosticCheck, firstFailure: Boolean, bytesPe
         Column(Modifier.padding(KliszaSpacing.screen).semantics { liveRegion = LiveRegionMode.Polite },
             verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
             val label = stringResource(check.step.label())
-            Text(if (code == null) stringResource(R.string.ciemnia_diagnostics_passed, label)
-                else stringResource(R.string.ciemnia_diagnostics_failed, label, code.name),
-                style = MaterialTheme.typography.titleMedium)
+            val result = if (code == null) stringResource(R.string.ciemnia_diagnostics_passed, label)
+                else stringResource(R.string.ciemnia_diagnostics_failed, label, code.name)
+            val mark = if (code == null) KliszaSpecialColors.connected(colors.surface.luminance() < 0.5f) else colors.error
+            Text(buildAnnotatedString {
+                append(result)
+                addStyle(SpanStyle(color = mark), 0, 1)
+            }, style = MaterialTheme.typography.titleMedium)
             if (firstFailure) Text(stringResource(R.string.ciemnia_diagnostics_first_failure),
                 style = MaterialTheme.typography.labelLarge)
             val notice = when (check.notice) {
