@@ -229,9 +229,11 @@ abstract class MediaDao {
         JOIN media_items m ON m.mediaId = q.mediaId
         LEFT JOIN trash t ON t.mediaId = m.mediaId
         LEFT JOIN receipts r ON r.ciemniaId = b.ciemniaId AND r.fileId = q.fileId
-        WHERE q.batchId = :batchId AND q.removedFromQueue = 0 ORDER BY q.position LIMIT :limit
+        WHERE q.batchId = :batchId AND q.removedFromQueue = 0 AND
+            (:errorCode IS NULL OR ((b.state != 'PAUSED' OR q.state = 'FAILED') AND (""" + HUB_FILE_ERROR + """) = :errorCode))
+        ORDER BY q.position LIMIT :limit
     """)
-    internal abstract fun observeHubEntries(batchId: String, limit: Int): Flow<List<HubTransferEntry>>
+    internal abstract fun observeHubEntries(batchId: String, limit: Int, errorCode: String?): Flow<List<HubTransferEntry>>
     @Transaction
     @Query("SELECT " + GRID_COLUMNS + " FROM media_items m WHERE m.albumId = :albumId AND " + AVAILABLE_MEDIA +
         " AND (" + GRID_VISIBILITY + " OR (:showHidden AND NOT EXISTS (" +

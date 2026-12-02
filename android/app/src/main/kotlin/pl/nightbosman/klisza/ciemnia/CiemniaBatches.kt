@@ -42,6 +42,7 @@ internal fun LazyListScope.ciemniaBatches(
     batches: List<HubBatch>, state: CiemniaState, model: CiemniaViewModel, expanded: String?,
     entries: List<HubTransferEntry>, onExpand: (String?) -> Unit, onCancel: (String) -> Unit,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onReveal: (String, String?, Boolean) -> Unit,
+    errors: LazyListScope.() -> Unit,
 ) {
     val progress = state.batchProgress
     val active = batches.firstOrNull { it.batch.batchId == progress?.batchId && it.batch.finishedAtMs == null }
@@ -72,6 +73,7 @@ internal fun LazyListScope.ciemniaBatches(
     for (batch in pending) {
         hubBatch(batch, null, state, model, expanded, entries, onExpand, onCancel, loadThumbnail, onReveal)
     }
+    errors()
     item("history_heading") {
         Column(verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
             HubHeading(R.string.ciemnia_hub_history)
@@ -245,7 +247,7 @@ internal fun HubEntry(
 }
 
 @Composable
-private fun HubThumbnail(entry: HubTransferEntry, size: androidx.compose.ui.unit.Dp,
+internal fun HubThumbnail(entry: HubTransferEntry, size: androidx.compose.ui.unit.Dp,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?) {
     val cover = entry.item.takeUnless { entry.isPrivate || entry.isMissing || entry.inTrash }
     CoverImage(cover, Modifier.size(size), KliszaShapes.chip,

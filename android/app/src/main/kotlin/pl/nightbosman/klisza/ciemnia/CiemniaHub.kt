@@ -114,6 +114,7 @@ private fun CiemniaHub(state: CiemniaState, model: CiemniaViewModel?, cameraProb
     var expanded by rememberSaveable { mutableStateOf<String?>(null) }
     var cancelBatch by rememberSaveable { mutableStateOf<String?>(null) }
     val batches = model?.batches?.collectAsStateWithLifecycle(emptyList())?.value.orEmpty().filter { it.itemCount > 0 }
+    val errors = model?.transferErrors?.collectAsStateWithLifecycle(emptyList())?.value.orEmpty()
     val entries = key(expanded) {
         remember(model, expanded) { expanded?.let { model?.batchEntries(it) } }
             ?.collectAsStateWithLifecycle(emptyList())?.value.orEmpty()
@@ -129,7 +130,9 @@ private fun CiemniaHub(state: CiemniaState, model: CiemniaViewModel?, cameraProb
         }
         item("connection") { HubConnection(state, cameraProblem, onScan, onPermissions) }
         if (model != null && (state.device != null || batches.isNotEmpty())) {
-            ciemniaBatches(batches, state, model, expanded, entries, { expanded = it }, { cancelBatch = it }, loadThumbnail, onReveal)
+            ciemniaBatches(batches, state, model, expanded, entries, { expanded = it }, { cancelBatch = it }, loadThumbnail, onReveal) {
+                ciemniaErrors(state, model, batches, errors, loadThumbnail)
+            }
         }
     }
     cancelBatch?.let { batchId ->
@@ -163,12 +166,9 @@ private fun HubConnection(state: CiemniaState, cameraProblem: Int?, onScan: (() 
                 Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             PairingStep.InvalidCode -> PairingMessage(R.string.ciemnia_invalid_code)
             is PairingStep.Failure -> PairingMessage(step.code.pairingMessage())
-            else -> if (device != null && state.connectionError != null) PairingMessage(state.connectionError.pairingMessage())
+            else -> Unit
         }
         if (state.storageFailed) PairingMessage(R.string.ciemnia_storage_failed)
-        state.transferError?.takeIf { device != null && state.transferProgress == null }?.let { code ->
-            PairingMessage(code.transferMessage())
-        }
         if (cameraProblem != null) PairingMessage(cameraProblem)
         if (onScan != null && !state.loading) {
             KliszaButton(onScan, enabled = !state.saving) { Text(stringResource(R.string.ciemnia_scan)) }

@@ -173,6 +173,15 @@ abstract class MetadataDao {
     """)
     internal abstract fun observeHubBatches(): Flow<List<HubBatch>>
     @Query("""
+        SELECT b.batchId, """ + HUB_FILE_ERROR + """ AS errorCode, COUNT(*) AS itemCount,
+            MAX(CASE WHEN b.state != 'PAUSED' THEN q.retryAtMs END) AS retryAtMs
+        FROM batches b JOIN transfer_queue q ON b.batchId = q.batchId
+        WHERE q.removedFromQueue = 0 AND (b.state != 'PAUSED' OR q.state = 'FAILED')
+        AND (""" + HUB_FILE_ERROR + """) IS NOT NULL
+        GROUP BY b.batchId, 2 ORDER BY b.createdAtMs DESC, b.batchId, 2
+    """)
+    internal abstract fun observeHubErrors(): Flow<List<HubTransferError>>
+    @Query("""
         SELECT * FROM batches WHERE finishedAtMs IS NULL AND state != 'PAUSED'
         AND (:immediate OR sendRequested = 1 OR state = 'SENDING' OR
         """ + PRIORITY_TRANSFER + ") ORDER BY " + PRIORITY_TRANSFER + " DESC, createdAtMs, rowid LIMIT 1")

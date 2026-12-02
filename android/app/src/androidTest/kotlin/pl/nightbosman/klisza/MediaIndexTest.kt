@@ -80,6 +80,36 @@ class MediaIndexTest {
         assertTrue(reopened.hasFailedTransfers.first())
     }
 
+    @Test fun retryingOneHubErrorLeavesTheOtherFailedFileUntouched() = runBlocking {
+        val db = open()
+        val privateItem = item()
+        val public = privateItem.copy(mediaId = "public", mediaStoreId = 43, isPrivate = false)
+        db.media().putAlbum(album())
+        db.media().putItems(listOf(privateItem, public))
+        val queue = TransferQueue(db)
+        queue.enqueue(listOf(privateItem.mediaId, public.mediaId), approvedPrivate = setOf(privateItem.mediaId))
+        val batch = requireNotNull(queue.nextBatch()).copy(ciemniaId = "demo", sendRequested = true)
+        val (first, second) = queue.transfers(batch.batchId)
+        queue.putBatch(batch.copy(errorCode = "E-N5", attemptCount = 1, retryAtMs = 5_000))
+        queue.putTransfer(first.copy(state = TransferState.FAILED, errorCode = "E-F1"))
+
+        assertEquals(setOf("E-F1", "E-N5"), queue.hubErrors.first().map { it.errorCode }.toSet())
+        assertTrue(queue.hubEntries(batch.batchId, errorCode = "E-F1").first().single().isPrivate)
+        assertEquals(second.fileId, queue.hubEntries(batch.batchId, errorCode = "E-N5").first().single().fileId)
+        queue.retryHubError("demo", batch.batchId, "E-N5")
+        val retried = requireNotNull(queue.nextBatch())
+        assertNull(retried.retryAtMs)
+        assertEquals(1, retried.attemptCount)
+        assertEquals(TransferState.FAILED, queue.transfers(batch.batchId).first().state)
+
+        queue.failBatch(retried, "E-C3")
+        queue.retryHubError("other", batch.batchId, "E-C3")
+        assertNull(queue.nextBatch())
+        queue.retryHubError("demo", batch.batchId, "E-C3")
+        assertEquals(batch.batchId, queue.nextBatch()?.batchId)
+        assertEquals(listOf(TransferState.FAILED, TransferState.QUEUED), queue.transfers(batch.batchId).map { it.state })
+    }
+
     @Test fun verifiedReceiptReleasesTrashAndUpdatesOnPcExactlyOnce() = runBlocking {
         val db = open()
         val visible = item().copy(isPrivate = false)

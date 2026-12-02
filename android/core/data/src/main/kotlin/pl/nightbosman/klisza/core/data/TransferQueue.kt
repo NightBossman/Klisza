@@ -30,7 +30,9 @@ class TransferQueue(private val database: MediaIndex) {
     val hasFailedTransfers = metadata.observeFailedTransfers().distinctUntilChanged()
     val transferError = metadata.observeTransferError().distinctUntilChanged()
     val hubBatches = metadata.observeHubBatches().distinctUntilChanged()
-    fun hubEntries(batchId: String, limit: Int = -1) = media.observeHubEntries(batchId, limit).distinctUntilChanged()
+    val hubErrors = metadata.observeHubErrors().distinctUntilChanged()
+    fun hubEntries(batchId: String, limit: Int = -1, errorCode: String? = null) =
+        media.observeHubEntries(batchId, limit, errorCode).distinctUntilChanged()
     suspend fun hubGridTarget(mediaId: String) = media.observeStatsItem(mediaId, includeHidden = true).first()
     fun hasRetryableBatches(ciemniaId: String) = metadata.observeRetryableBatches(ciemniaId).distinctUntilChanged()
 
@@ -73,6 +75,32 @@ class TransferQueue(private val database: MediaIndex) {
         if (batchId != null) metadata.retryFailedItemsInPendingBatch(ciemniaId, batchId)
         metadata.retryFailedTransfers(ciemniaId, batchId)
         metadata.retryFailedBatches(ciemniaId, batchId)
+    }
+
+    suspend fun retryHubError(ciemniaId: String, batchId: String, code: String) = database.withTransaction {
+        val batch = metadata.batch(batchId)?.takeIf {
+            it.state != TransferState.PAUSED && (it.ciemniaId == null || it.ciemniaId == ciemniaId)
+        } ?: return@withTransaction
+        val affected = metadata.transfers(batchId).filter {
+            it.errorCode == code && (it.state == TransferState.FAILED || it.retryAtMs != null)
+        }
+        val batchError = batch.errorCode == code
+        if (!batchError && affected.isEmpty()) return@withTransaction
+        for (entry in affected) {
+            val retry = if (entry.state == TransferState.FAILED) entry.copy(state = TransferState.QUEUED,
+                errorCode = null, attemptCount = 0, retryAtMs = null, sendNow = true)
+            else entry.copy(retryAtMs = null)
+            metadata.putTransfer(retry)
+        }
+        val reopen = batch.finishedAtMs != null
+        metadata.putBatch(batch.copy(
+            state = if (reopen) TransferState.QUEUED else batch.state,
+            finishedAtMs = null,
+            sendRequested = batch.sendRequested || (reopen && affected.isEmpty()),
+            errorCode = batch.errorCode.takeUnless { batchError && reopen },
+            attemptCount = if (batchError && reopen) 0 else batch.attemptCount,
+            retryAtMs = batch.retryAtMs.takeUnless { batchError },
+        ))
     }
 
     suspend fun discard(batchId: String, fileId: String?, remove: Boolean): DiscardedTransfers? = database.withTransaction {

@@ -2088,3 +2088,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 - **Decyzja:** Prędkość to średnia od rozpoczęcia bieżącej próby, liczona z nowych potwierdzonych bajtów. Szacunek czasu obejmuje tylko aktualnie zlecone elementy. Historia pokazuje zapisany sposób odbioru, a obecność sprawdza na żądanie według skrótu na Ciemni, która potwierdziła plik.
 - **Decyzja:** Wpis z albumu Prywatne ma kłódkę i etykietę „Prywatne”. Do siatki prowadzą wpisy z dostępnym publicznym elementem. Brak pliku w galerii lub przeniesienie do Kosza daje ikonę zastępczą. Rozwinięta jest jedna Paczka naraz. Miniatury i szczegóły są ładowane osobno dla widocznych Paczek.
 - **Dlaczego:** Wynik po wznowieniu nie zalicza przesunięcia z poprzedniej próby do bieżącej prędkości. Rozwinięcie Paczki nie ujawnia nazwy ani zawartości elementu Prywatnego.
+
+### D-348 · Karty błędów według Paczki i kodu (etap T4 · część 2/2)
+
+- **Decyzja:** Karty grupują dotknięte elementy jednej Paczki według kodu i pokazują do czterech miniatur, a dla Prywatnych kłódkę. „Ponów” zwalnia zapisany czas oczekiwania albo wznawia nieudane elementy z tym kodem na przypisanej Ciemni. Ręczne ponowienie przed końcem odliczania zachowuje licznik prób.
+- **Dlaczego:** Różne przyczyny w jednej Paczce mają własne rady. „Ponów” zachowuje odbiory i nie uruchamia elementów z innym błędem.

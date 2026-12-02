@@ -96,7 +96,9 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
     val canEnqueue get() = queue != null
     val canSendInBackground get() = transferWork != null
     val batches = queue?.hubBatches ?: flowOf(emptyList())
-    fun batchEntries(batchId: String, limit: Int = -1) = queue?.hubEntries(batchId, limit) ?: flowOf(emptyList())
+    val transferErrors = queue?.hubErrors ?: flowOf(emptyList())
+    fun batchEntries(batchId: String, limit: Int = -1, errorCode: String? = null) =
+        queue?.hubEntries(batchId, limit, errorCode) ?: flowOf(emptyList())
     suspend fun findGridTarget(mediaId: String) = queue?.hubGridTarget(mediaId)
 
     suspend fun checkPresence(entry: HubTransferEntry): Boolean {
@@ -149,6 +151,16 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
 
     fun requestAvailableTransfer(receiverId: String) {
         viewModelScope.launch { transferWork?.request(receiverId) }
+    }
+
+    fun retryConnection() {
+        refresh.update { it + 1 }
+        transferWork?.kick()
+    }
+
+    fun retryTransferError(batchId: String, code: ErrorCode) {
+        val receiver = state.value.device?.ciemniaId ?: return
+        viewModelScope.launch { transferWork?.retryError(receiver, batchId, code) }
     }
 
     fun transferAction(action: HubTransferAction, batchId: String, fileId: String? = null) {

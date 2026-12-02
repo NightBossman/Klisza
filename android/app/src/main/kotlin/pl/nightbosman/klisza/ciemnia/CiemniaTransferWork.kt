@@ -36,6 +36,7 @@ import pl.nightbosman.klisza.core.data.SettingsRepository
 import pl.nightbosman.klisza.core.data.TransferQueue
 import pl.nightbosman.klisza.core.model.QueueMode
 import pl.nightbosman.klisza.core.transfer.CiemniaClient
+import pl.nightbosman.klisza.core.transfer.ErrorCode
 import pl.nightbosman.klisza.core.transfer.CiemniaConnection
 import pl.nightbosman.klisza.core.transfer.PairedDevice
 import pl.nightbosman.klisza.core.transfer.PairingStore
@@ -177,6 +178,12 @@ internal class CiemniaTransferWork(context: Context, private val queue: Transfer
     suspend fun retryFailed(ciemniaId: String, batchId: String? = null) = controlMutex.withLock {
         if (batchId != null && interrupt(batchId)) queue.resetInterruptedTransfers(batchId)
         queue.retryFailedBatches(ciemniaId, batchId)
+        kick()
+    }
+
+    suspend fun retryError(ciemniaId: String, batchId: String, code: ErrorCode) = controlMutex.withLock {
+        if (interrupt(batchId)) queue.resetInterruptedTransfers(batchId)
+        queue.retryHubError(ciemniaId, batchId, code.wireCode)
         kick()
     }
 

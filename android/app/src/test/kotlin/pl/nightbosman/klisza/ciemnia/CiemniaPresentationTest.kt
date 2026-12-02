@@ -10,6 +10,14 @@ import org.junit.Test
 
 class CiemniaPresentationTest {
     @Test
+    fun retryCountdownRoundsUpUntilTheScheduledSecond() {
+        assertEquals(2L, retrySeconds(2_001, 1_000))
+        assertEquals(1L, retrySeconds(2_001, 2_000))
+        assertEquals(0L, retrySeconds(2_001, 2_001))
+        assertEquals(0L, retrySeconds(2_001, 3_000))
+    }
+
+    @Test
     fun decodesQrFromCameraLuminanceWithRowPadding() {
         val text = "ciemnia://pair"
         val image = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 224, 224)
