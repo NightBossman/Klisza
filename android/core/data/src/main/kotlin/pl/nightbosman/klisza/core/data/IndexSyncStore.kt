@@ -9,6 +9,7 @@ import pl.nightbosman.klisza.core.model.FileNameParser
 import pl.nightbosman.klisza.core.model.MediaStoreRecord
 import pl.nightbosman.klisza.core.model.FolderPolicy
 import pl.nightbosman.klisza.core.model.FolderPresence
+import pl.nightbosman.klisza.core.model.NewItemsPolicy
 import pl.nightbosman.klisza.core.model.SourceAppPolicy
 import pl.nightbosman.klisza.core.model.PRIVATE_ALBUM_PATH
 import pl.nightbosman.klisza.core.model.isTrashPath
@@ -23,8 +24,9 @@ class IndexSyncStore(private val database: MediaIndex,
         dao.detachVolume(volume)
     }
 
-    suspend fun apply(volume: String, records: List<MediaStoreRecord>) = database.withTransaction {
+    suspend fun apply(volume: String, records: List<MediaStoreRecord>, trackArrivals: Boolean = true) = database.withTransaction {
         val policy = datePolicy()
+        val arrivals = mutableListOf<String>()
         val items = records.mapNotNull { record ->
             if (record.path.startsWith(PRIVATE_ALBUM_PATH, ignoreCase = true) ||
                 isTrashPath(record.path)) return@mapNotNull null
@@ -38,6 +40,10 @@ class IndexSyncStore(private val database: MediaIndex,
             val base = old ?: MediaItemEntity(UUID.randomUUID().toString(), volume, record.id,
                 record.path, record.displayName, record.mediaType, record.mimeType, album.albumId,
                 record.sizeBytes, modifiedAtMs = record.modifiedAtMs)
+            if (trackArrivals && (old == null || old.albumId != album.albumId) &&
+                album.archiveToCiemnia && album.newItemsPolicy != NewItemsPolicy.NONE) {
+                arrivals += base.mediaId
+            }
             val changed = old != null && (old.generationModified != record.generation ||
                 old.sizeBytes != record.sizeBytes || old.modifiedAtMs != record.modifiedAtMs ||
                 old.mediaType != record.mediaType || old.mimeType != record.mimeType)
@@ -75,6 +81,7 @@ class IndexSyncStore(private val database: MediaIndex,
         }
         dao.putItems(items)
         albums.reconcile(volume, FolderPresence { _, _ -> null })
+        arrivals.forEach { dao.markArchiveArrival(it) }
     }
 
     suspend fun complete(sync: IndexSyncEntity, present: Set<Long>) = database.withTransaction {

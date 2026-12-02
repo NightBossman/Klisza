@@ -92,6 +92,9 @@ internal class CiemniaTransferWork(context: Context, private val queue: Transfer
 
     init {
         appScope.launch {
+            queue.hasAutomaticArchivePending.filter { it }.collect { CiemniaArchiveBatchWorker.schedule(context) }
+        }
+        appScope.launch {
             for (volumes in scannedVolumes) {
                 try {
                     mutex.withLock {

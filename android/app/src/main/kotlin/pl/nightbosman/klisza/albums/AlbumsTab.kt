@@ -169,15 +169,14 @@ private fun AlbumCount(count: Int) {
 @Composable
 private fun ArchiveProgress(card: AlbumCard) {
     val formatter = PolishFormats.number()
-    val pending = card.itemCount - card.onPcCount
-    val reminder = pending > 0 && card.hiddenScope == null && card.newItemsPolicy == NewItemsPolicy.REMIND
+    val reminder = card.reminderCount > 0 && card.hiddenScope == null && card.newItemsPolicy == NewItemsPolicy.REMIND
     Surface(shape = KliszaShapes.button, color = if (reminder) MaterialTheme.colorScheme.primaryContainer
         else MaterialTheme.colorScheme.surfaceContainerHigh) {
         Row(Modifier.padding(horizontal = 6.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             if (!reminder) CircularProgressIndicator({ card.onPcCount.toFloat() / card.itemCount },
                 Modifier.size(14.dp), strokeWidth = 2.dp)
-            val label = if (reminder) stringResource(R.string.albums_unsent, formatter.format(pending))
+            val label = if (reminder) stringResource(R.string.albums_unsent, formatter.format(card.reminderCount))
                 else stringResource(R.string.albums_archive_count, formatter.format(card.onPcCount), formatter.format(card.itemCount))
             Text(label,
                 style = MaterialTheme.typography.labelSmall)

@@ -8,6 +8,7 @@ import java.nio.file.AccessDeniedException
 import java.security.MessageDigest
 import java.time.Instant
 import java.time.ZoneId
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
@@ -33,6 +34,8 @@ import pl.nightbosman.klisza.core.transfer.ErrorCode
 import pl.nightbosman.klisza.core.transfer.FileDeclaration
 import pl.nightbosman.klisza.core.transfer.PairedDevice
 import pl.nightbosman.klisza.core.transfer.ProtocolFailure
+
+private class AutomaticArchiveUnavailable : Exception()
 
 internal class CiemniaQueueSender(
     private val queue: TransferQueue,
@@ -76,7 +79,7 @@ internal class CiemniaQueueSender(
                 session = opened
                 batch = batch.copy(state = TransferState.SENDING, ciemniaId = device.ciemniaId)
                 queue.putRunningBatch(batch)
-                val sentEntireBatch = sendFiles(opened, device, items, batch.sendRequested, onProgress)
+                val sentEntireBatch = sendFiles(opened, device, items, batch.sendRequested, batch.automaticArchive, onProgress)
                 if (!sentEntireBatch) {
                     queue.putRunningBatch(batch.copy(state = TransferState.QUEUED, errorCode = null,
                         attemptCount = 0, retryAtMs = null))
@@ -124,7 +127,12 @@ internal class CiemniaQueueSender(
         val error = failed?.errorCode
         val received = entries.filter { it.state == TransferState.RECEIVED }
         withContext(NonCancellable) {
-            queue.putBatch(batch.copy(state = if (failed == null) TransferState.RECEIVED else TransferState.FAILED,
+            val state = when {
+                failed != null -> TransferState.FAILED
+                entries.all { it.state == TransferState.CANCELLED } -> TransferState.CANCELLED
+                else -> TransferState.RECEIVED
+            }
+            queue.putBatch(batch.copy(state = state,
                 finishedAtMs = System.currentTimeMillis(), errorCode = error, retryAtMs = null))
             val code = ErrorCode.entries.firstOrNull { it.wireCode == error }
             if (code == null) notifications.clearError(batch.batchId)
@@ -147,7 +155,8 @@ internal class CiemniaQueueSender(
     }
 
     private suspend fun sendFiles(session: CiemniaUploadSession, device: PairedDevice,
-        items: List<TransferQueueEntity>, entireBatch: Boolean, onProgress: (Int, Float, Long) -> Unit): Boolean {
+        items: List<TransferQueueEntity>, entireBatch: Boolean, automaticArchive: Boolean,
+        onProgress: (Int, Float, Long) -> Unit): Boolean {
         val pending = items.filterNot { it.state in terminalStates }
         val selected = pending.filter { entireBatch || it.sendNow }.sortedByDescending { it.sendNow }
         val total = items.size.coerceAtLeast(1)
@@ -162,7 +171,7 @@ internal class CiemniaQueueSender(
                         val current = fractions.sum() / 100f
                         onProgress(completed + fractions.count { it == 100 }, (completed + current) / total, bytes)
                     }
-                    sendItem(session, device, item, ::report)
+                    sendItem(session, device, item, automaticArchive, ::report)
                     report(100, 0)
                 } }.awaitAll()
             }
@@ -172,12 +181,13 @@ internal class CiemniaQueueSender(
     }
 
     private suspend fun sendItem(session: CiemniaUploadSession, device: PairedDevice, item: TransferQueueEntity,
+        automaticArchive: Boolean,
         onProgress: (Int, Long) -> Unit) {
         var entry = item.copy(state = TransferState.SENDING)
         queue.putTransfer(entry)
         try {
             val (source, stamp, input) = deleteCoordinator.withTransferSource {
-                val current = source(entry)
+                val current = source(entry, automaticArchive)
                 val stamp = readLocal { media.stamp(current) }
                 if (stamp.size > session.status.maxFileBytes) throw ProtocolFailure(ErrorCode.F4)
                 Triple(current, stamp, readLocal { media.open(current) })
@@ -192,7 +202,7 @@ internal class CiemniaQueueSender(
                     throw ProtocolFailure(ErrorCode.F1)
                 }
                 suspend fun verifySource() = deleteCoordinator.withTransferSource {
-                    val latest = source(entry)
+                    val latest = source(entry, automaticArchive)
                     val current = readLocal { media.stamp(latest) }
                     val sameLocation = latest.item.volumeName == source.item.volumeName &&
                         (latest.trash?.trashedPath ?: latest.item.path) == (source.trash?.trashedPath ?: source.item.path)
@@ -232,6 +242,9 @@ internal class CiemniaQueueSender(
                         }
                     })
             }
+        } catch (_: AutomaticArchiveUnavailable) {
+            if (entry.declaration != null) session.cancel(UUID.fromString(entry.fileId))
+            queue.putTransfer(entry.copy(state = TransferState.CANCELLED, errorCode = null, retryAtMs = null))
         } catch (failure: ProtocolFailure) {
             val retry = transferRetry(failure.code, item.errorCode, item.attemptCount, System.currentTimeMillis())
             val terminal = failure.code in fileErrors && retry.errorClass == ErrorClass.PERMANENT
@@ -243,9 +256,12 @@ internal class CiemniaQueueSender(
         }
     }
 
-    private suspend fun source(entry: TransferQueueEntity): TransferSource {
+    private suspend fun source(entry: TransferQueueEntity, automaticArchive: Boolean): TransferSource {
         val source = queue.source(entry.mediaId) ?: throw ProtocolFailure(ErrorCode.F1)
         if (source.item.isPrivate && !entry.privateApproved) throw ProtocolFailure(ErrorCode.F1)
+        if (automaticArchive && source.trash?.isExpiryHeld != true && !queue.canArchiveAutomatically(entry.mediaId)) {
+            throw AutomaticArchiveUnavailable()
+        }
         return source
     }
 

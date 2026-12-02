@@ -21,6 +21,7 @@ data class MissingTransferCandidate(val mediaId: String, val volumeName: String,
 
 private val pendingStates = setOf(TransferState.QUEUED, TransferState.SENDING, TransferState.VERIFYING)
 private val EVENT_ERROR_CODE = Regex("E-[NSCFAX][1-6]")
+private const val AUTOMATIC_ARCHIVE_INTERVAL_MS = 10 * 60 * 1000L
 
 class TransferQueue(private val database: MediaIndex) {
     private val metadata = database.metadata()
@@ -34,6 +35,7 @@ class TransferQueue(private val database: MediaIndex) {
     val hubBatches = metadata.observeHubBatches().distinctUntilChanged()
     val hubErrors = metadata.observeHubErrors().distinctUntilChanged()
     val eventLog = metadata.observeTransferEvents().distinctUntilChanged()
+    val hasAutomaticArchivePending = media.observeAutomaticArchivePending().distinctUntilChanged()
     fun hubEntries(batchId: String, limit: Int = -1, errorCode: String? = null) =
         media.observeHubEntries(batchId, limit, errorCode).distinctUntilChanged()
     suspend fun hubGridTarget(mediaId: String) = media.observeStatsItem(mediaId, includeHidden = true).first()
@@ -52,11 +54,26 @@ class TransferQueue(private val database: MediaIndex) {
     suspend fun enqueueMissingArchive(albumId: String, now: Long = System.currentTimeMillis()): EnqueueResult =
         database.withTransaction { enqueueCandidates(media.missingArchiveItems(albumId), now) }
 
-    private suspend fun enqueueCandidates(selected: List<TransferCandidate>, now: Long): EnqueueResult {
+    suspend fun enqueueAutomaticArchive(now: Long = System.currentTimeMillis()): Long? = database.withTransaction {
+        val selected = media.automaticArchiveCandidates()
+        if (selected.isNotEmpty()) {
+            val next = metadata.lastAutomaticArchiveBatch()?.let { it + AUTOMATIC_ARCHIVE_INTERVAL_MS }
+            if (next != null && next > now) return@withTransaction next
+            enqueueCandidates(selected, now, automaticArchive = true)
+        }
+        media.disarmArchiveArrivals()
+        null
+    }
+
+    suspend fun canArchiveAutomatically(mediaId: String) = media.canArchiveAutomatically(mediaId)
+
+    private suspend fun enqueueCandidates(selected: List<TransferCandidate>, now: Long,
+        automaticArchive: Boolean = false): EnqueueResult {
         if (selected.isEmpty()) return EnqueueResult.Empty
 
         val batchId = UUID.randomUUID().toString()
-        metadata.putBatch(BatchEntity(batchId, now, totalBytes = selected.sumOf { it.sizeBytes.coerceAtLeast(0) }))
+        metadata.putBatch(BatchEntity(batchId, now, totalBytes = selected.sumOf { it.sizeBytes.coerceAtLeast(0) },
+            sendRequested = automaticArchive, automaticArchive = automaticArchive))
         metadata.insertTransfers(selected.mapIndexed { position, item ->
             TransferQueueEntity(UUID.randomUUID().toString(), batchId, item.mediaId, position,
                 privateApproved = item.isPrivate)
@@ -205,6 +222,7 @@ class TransferQueue(private val database: MediaIndex) {
             metadata.putReceipt(receipt)
             appendEvent(TransferEvent.FILE_RECEIVED)
         }
+        media.clearArchiveArrival(item.mediaId)
         val held = metadata.trash(item.mediaId)?.takeIf { it.isExpiryHeld }
         held?.let {
             val releasedAt = System.currentTimeMillis().coerceAtLeast(it.trashedAtMs)

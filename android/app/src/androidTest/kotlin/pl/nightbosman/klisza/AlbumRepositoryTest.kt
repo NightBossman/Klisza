@@ -45,6 +45,37 @@ class AlbumRepositoryTest {
         assertEquals(1, dao.observeAlbumCards().first().single().onPcCount)
     }
 
+    @Test fun automaticArchiveBatchesNewVisibleMediaAtMostOnceEachTenMinutes() = runBlocking {
+        store.apply("demo", listOf(record(1)))
+        val album = dao.folder("demo", "Pictures/Demo/")!!
+        assertEquals(1, dao.setAlbumArchive(album.albumId, true, NewItemsPolicy.AUTO))
+        val queue = TransferQueue(db)
+        assertFalse(queue.hasAutomaticArchivePending.first())
+        db.metadata().putHideRule(HideRuleEntity("source", HideRuleType.BY_APP, sourceApp = "demo.hidden"))
+        store.apply("demo", listOf(record(2), record(3, owner = "demo.hidden")), trackArrivals = true)
+        assertTrue(queue.hasAutomaticArchivePending.first())
+        assertNull(queue.enqueueAutomaticArchive(1_000))
+        val first = queue.nextBatch(immediate = false)!!
+        assertTrue(first.automaticArchive)
+        assertEquals(listOf(dao.storeItem("demo", 2)!!.mediaId), queue.transfers(first.batchId).map { it.mediaId })
+        assertFalse(queue.canArchiveAutomatically(dao.storeItem("demo", 3)!!.mediaId))
+        queue.putBatch(first.copy(finishedAtMs = 1_100))
+        store.apply("demo", listOf(record(4), record(5)), trackArrivals = true)
+        val item = dao.storeItem("demo", 5)!!
+        dao.putItems(listOf(item.copy(isPrivate = true)))
+        assertEquals(601_000L, queue.enqueueAutomaticArchive(2_000))
+        assertNull(queue.nextBatch())
+        assertNull(queue.enqueueAutomaticArchive(601_000))
+        val second = queue.nextBatch(immediate = false)!!
+        assertEquals(listOf(dao.storeItem("demo", 4)!!.mediaId), queue.transfers(second.batchId).map { it.mediaId })
+
+        assertEquals(1, dao.setAlbumArchive(album.albumId, true, NewItemsPolicy.REMIND))
+        store.apply("demo", listOf(record(6)))
+        assertEquals(3, dao.observeAlbumCards().first().single().reminderCount)
+        assertFalse(queue.hasAutomaticArchivePending.first())
+        assertFalse(queue.canArchiveAutomatically(dao.storeItem("demo", 6)!!.mediaId))
+    }
+
     @Test fun albumCardsCountOnlyVisibleItemsAndPreferAnEligibleCover() = runBlocking {
         store.apply("demo", (1L..4L).map { record(it) })
         val album = dao.observeAlbums().first().single()

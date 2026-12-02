@@ -19,6 +19,7 @@ data class BatchEntity(
     @ColumnInfo(defaultValue = "0") val attemptCount: Int = 0,
     val errorCode: String? = null,
     val retryAtMs: Long? = null,
+    @ColumnInfo(defaultValue = "0") val automaticArchive: Boolean = false,
 )
 
 @Entity(tableName = "transfer_queue", indices = [Index("batchId"), Index("mediaId"),

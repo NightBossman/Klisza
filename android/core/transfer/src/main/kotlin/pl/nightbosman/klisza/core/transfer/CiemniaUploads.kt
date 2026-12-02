@@ -3,6 +3,7 @@ package pl.nightbosman.klisza.core.transfer
 import java.net.Socket
 import java.time.Instant
 import java.time.format.DateTimeParseException
+import java.util.UUID
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.NonCancellable
@@ -86,6 +87,12 @@ class CiemniaUploadSession internal constructor(
     suspend fun finish(batchId: String) {
         transport.exchange(address, newSocket) { http, _ ->
             http.send(CiemniaRequest.FINISH, credentials, path = "/v1/batches/$batchId/finish")
+        }
+    }
+
+    suspend fun cancel(fileId: UUID) {
+        transport.exchange(address, newSocket) { http, _ ->
+            http.send(CiemniaRequest.CANCEL_FILE, credentials, path = "/v1/files/$fileId")
         }
     }
 }

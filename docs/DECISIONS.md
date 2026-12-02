@@ -2134,3 +2134,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Prowadzony przepływ jest dostępny po włączeniu archiwizacji. Pozycja jest zapisywana dla stałego ID albumu, a powrót ze Sprzątacza prowadzi do kroku wysyłki. Szacowany czas korzysta z ostatniego ręcznego pomiaru dla sparowanej Ciemni. „Wyślij i zwolnij miejsce” po potwierdzeniu używa istniejącej ścieżki „Usuń po potwierdzeniu odbioru”. Statystyki liczą albumy mające elementy w bieżącym zakresie Statystyk.
 - **Dlaczego:** Zmiana nazwy i ponowne otwarcie Kliszy zachowują bieżący krok. Czas pozostaje nieznany bez właściwego pomiaru, a zakres Statystyk i zasady retencji są wspólne z resztą Kliszy.
+
+### D-357 · Zbiorcza wysyłka nowych elementów (etap T6)
+
+- **Decyzja:** Room 14 zapisuje nowe pozycje po włączeniu polityki, także przy przeniesieniu do innego albumu. Pełny odczyt nowej wersji MediaStore traktuje jako stan początkowy. Klisza może otworzyć jedną wspólną automatyczną Paczkę na 10 minut. Polityka „Wysyłaj automatycznie” zleca wysyłkę także w ręcznym trybie Kolejki. Klisza sprawdza widoczność przy kompletowaniu Paczki oraz przed zgłoszeniem i zatwierdzeniem pliku. Zlecenie „Usuń po potwierdzeniu odbioru” zachowuje zgodę na wysyłkę z Kosza.
+- **Dlaczego:** Zasady albumu działają po restarcie i podczas przerwy w sieci, a ponowne indeksowanie galerii nie uruchamia wysyłki starych elementów.

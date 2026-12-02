@@ -49,7 +49,7 @@ class IndexSync(private val database: MediaIndex, private val source: MediaStore
                         check(source.version(volume).version == start.version) { "MediaStore version changed" }
                         records.mapNotNull { SourceAppPolicy.sourceApp(it.displayName, it.ownerPackageName) }
                             .distinct().forEach { sourceApps?.resolve(it) }
-                        store.apply(volume, records)
+                        store.apply(volume, records, trackArrivals = after != null)
                         processed += records.size
                         mutableState.value = InitialIndexState.Scanning(processed)
                     }

@@ -15,8 +15,8 @@ import pl.nightbosman.klisza.core.model.FileNameParser
     entities = [AlbumEntity::class, MediaItemEntity::class, IndexSyncEntity::class, FavoriteEntity::class,
         HideRuleEntity::class, TrashEntity::class, BatchEntity::class, TransferQueueEntity::class,
         ReceiptEntity::class, MediaOpenEntity::class, CleanerIgnoreEntity::class, WatermarkPresetEntity::class,
-        SourceAppEntity::class, EventLogEntity::class, VideoPositionEntity::class],
-    version = 13,
+        SourceAppEntity::class, EventLogEntity::class, VideoPositionEntity::class, ArchiveArrival::class],
+    version = 14,
     exportSchema = true,
 )
 abstract class MediaIndex : RoomDatabase() {
@@ -113,10 +113,18 @@ abstract class MediaIndex : RoomDatabase() {
                 db.execSQL("ALTER TABLE trash ADD COLUMN retentionStartedAtMs INTEGER")
             }
         }
+        val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE batches ADD COLUMN automaticArchive INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("""CREATE TABLE archive_arrivals (mediaId TEXT NOT NULL PRIMARY KEY, albumId TEXT NOT NULL,
+                    automatic INTEGER NOT NULL, FOREIGN KEY(mediaId) REFERENCES media_items(mediaId) ON DELETE CASCADE)""")
+                db.execSQL("CREATE INDEX index_archive_arrivals_albumId ON archive_arrivals (albumId)")
+            }
+        }
         fun open(context: Context, name: String = "media-index.db"): MediaIndex =
             Room.databaseBuilder(context.applicationContext, MediaIndex::class.java, name)
                 .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
                     MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11,
-                    MIGRATION_11_12, MIGRATION_12_13).build()
+                    MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14).build()
     }
 }

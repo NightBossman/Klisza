@@ -45,10 +45,14 @@ private const val STATS_COLUMNS = GRID_COLUMNS + ", m.albumId, m.rotationDegrees
 private const val STATS_VISIBILITY = "(" + GRID_VISIBILITY + " OR (:includeHidden AND (" + AVAILABLE_MEDIA +
     " OR (m.isPrivate = 0 AND m.mediaId NOT IN (SELECT mediaId FROM trash) AND " + SYSTEM_HIDDEN + "))))"
 private const val GRID_ITEMS = "SELECT " + GRID_COLUMNS + GRID_FROM
-private const val ARCHIVE_MISSING = " FROM media_items m WHERE " + GRID_VISIBILITY +
-    " AND m.albumId = :albumId AND NOT " + IS_ON_PC + " AND NOT EXISTS (" +
-    "SELECT 1 FROM transfer_queue q WHERE q.mediaId = m.mediaId AND q.removedFromQueue = 0 " +
+private const val ARCHIVE_UNSENT = "NOT " + IS_ON_PC + " AND NOT EXISTS (" +
+    "SELECT 1 FROM transfer_queue q JOIN batches b ON b.batchId = q.batchId " +
+    "WHERE q.mediaId = m.mediaId AND q.removedFromQueue = 0 AND b.finishedAtMs IS NULL " +
     "AND q.state IN ('QUEUED', 'SENDING', 'VERIFYING'))"
+private const val ARCHIVE_MISSING = " FROM media_items m WHERE " + GRID_VISIBILITY +
+    " AND m.albumId = :albumId AND " + ARCHIVE_UNSENT
+private const val AUTO_ARCHIVE_VISIBLE = GRID_VISIBILITY + " AND EXISTS (SELECT 1 FROM albums a " +
+    "WHERE a.albumId = m.albumId AND a.archiveToCiemnia = 1 AND a.newItemsPolicy = 'AUTO' AND a.missingSinceMs IS NULL)"
 private const val GRID_ORDER = " ORDER BY m.takenAt DESC, m.mediaId"
 private const val SCREENSHOTS = "m.albumId IN (SELECT albumId FROM albums WHERE path IN ('DCIM/Screenshots/', 'DCIM/ScreenRecorder/', 'Pictures/Screenshots/'))"
 private const val STATS_BREAKDOWN_COLUMNS = ", m.takenAtHasTime, m.cameraModel, m.videoFrameRate, m.enrichmentVersion, m.isMissing, " +
@@ -81,7 +85,40 @@ abstract class MediaDao {
     @Query("SELECT * FROM albums WHERE albumId = :albumId")
     abstract suspend fun album(albumId: String): AlbumEntity?
     @Query("UPDATE albums SET archiveToCiemnia = :enabled, newItemsPolicy = :policy WHERE albumId = :albumId AND missingSinceMs IS NULL")
-    abstract suspend fun setAlbumArchive(albumId: String, enabled: Boolean, policy: NewItemsPolicy): Int
+    protected abstract suspend fun updateAlbumArchive(albumId: String, enabled: Boolean, policy: NewItemsPolicy): Int
+    @Query("DELETE FROM archive_arrivals WHERE albumId = :albumId")
+    protected abstract suspend fun clearArchiveArrivals(albumId: String)
+    @Query("UPDATE archive_arrivals SET automatic = 0 WHERE albumId = :albumId AND automatic = 1")
+    protected abstract suspend fun disarmAlbumArchive(albumId: String)
+    @Transaction
+    open suspend fun setAlbumArchive(albumId: String, enabled: Boolean, policy: NewItemsPolicy): Int {
+        val changed = updateAlbumArchive(albumId, enabled, policy)
+        if (changed != 0) when {
+            !enabled || policy == NewItemsPolicy.NONE -> clearArchiveArrivals(albumId)
+            policy != NewItemsPolicy.AUTO -> disarmAlbumArchive(albumId)
+        }
+        return changed
+    }
+
+    @Query("""INSERT OR REPLACE INTO archive_arrivals (mediaId, albumId, automatic)
+        SELECT m.mediaId, a.albumId, (a.newItemsPolicy = 'AUTO')
+        FROM media_items m JOIN albums a ON a.albumId = m.albumId
+        WHERE m.mediaId = :mediaId AND a.archiveToCiemnia = 1 AND a.newItemsPolicy != 'NONE'
+        AND """ + GRID_VISIBILITY + " AND NOT " + IS_ON_PC)
+    internal abstract suspend fun markArchiveArrival(mediaId: String)
+    @Query("DELETE FROM archive_arrivals WHERE mediaId = :mediaId")
+    internal abstract suspend fun clearArchiveArrival(mediaId: String)
+    @Query("SELECT EXISTS(SELECT 1 FROM archive_arrivals WHERE automatic = 1)")
+    internal abstract fun observeAutomaticArchivePending(): Flow<Boolean>
+    @Query("""SELECT m.mediaId, m.sizeBytes, m.isPrivate
+        FROM archive_arrivals p JOIN media_items m ON p.mediaId = m.mediaId AND p.albumId = m.albumId
+        WHERE p.automatic = 1 AND """ + AUTO_ARCHIVE_VISIBLE + " AND " + ARCHIVE_UNSENT + " ORDER BY m.mediaId")
+    internal abstract suspend fun automaticArchiveCandidates(): List<TransferCandidate>
+    @Query("UPDATE archive_arrivals SET automatic = 0 WHERE automatic = 1")
+    internal abstract suspend fun disarmArchiveArrivals()
+    @Query("SELECT EXISTS(SELECT 1 FROM media_items m WHERE m.mediaId = :mediaId AND " +
+        AUTO_ARCHIVE_VISIBLE + " AND NOT " + IS_ON_PC + ")")
+    internal abstract suspend fun canArchiveAutomatically(mediaId: String): Boolean
     @Query("SELECT m.mediaId, m.sizeBytes, m.isPrivate" + ARCHIVE_MISSING + " ORDER BY m.mediaId")
     internal abstract suspend fun missingArchiveItems(albumId: String): List<TransferCandidate>
     @Query("SELECT COUNT(*) AS count, COALESCE(SUM(MAX(0, m.sizeBytes)), 0) AS bytes" + ARCHIVE_MISSING)
@@ -108,8 +145,16 @@ abstract class MediaDao {
     @Query("SELECT mediaId, sizeBytes, isPrivate FROM media_items WHERE mediaId IN (:ids) AND isMissing = 0")
     internal abstract suspend fun transferCandidates(ids: List<String>): List<TransferCandidate>
     @Query("UPDATE media_items SET albumId = :albumId, volumeName = :volume, mediaStoreId = :storeId, path = :path, displayName = :name, generationModified = :generation, isMissing = 0 WHERE mediaId = :mediaId AND isPrivate = 0")
-    abstract suspend fun relocateItem(mediaId: String, albumId: String, volume: String, storeId: Long,
+    protected abstract suspend fun updateItemLocation(mediaId: String, albumId: String, volume: String, storeId: Long,
         path: String, name: String, generation: Long): Int
+    @Transaction
+    open suspend fun relocateItem(mediaId: String, albumId: String, volume: String, storeId: Long,
+        path: String, name: String, generation: Long): Int {
+        val albumChanged = item(mediaId)?.albumId != albumId
+        val changed = updateItemLocation(mediaId, albumId, volume, storeId, path, name, generation)
+        if (changed != 0 && albumChanged) markArchiveArrival(mediaId)
+        return changed
+    }
     @Query("""
         UPDATE media_items SET albumId = NULL, volumeName = :volume, mediaStoreId = NULL, path = :path,
             isPrivate = 1, isMissing = 0
@@ -297,7 +342,7 @@ abstract class MediaDao {
           SELECT a.*, """ + FOLDER_HIDE_SCOPE + """ AS folderScope,
             """ + DIRECT_HIDE_SCOPE + """ AS directScope FROM albums a
         ), item_visibility AS (
-          SELECT m.mediaId, m.albumId, m.takenAt, a.coverMediaId, """ + APP_HIDDEN + """ AS ownerHidden
+          SELECT m.mediaId, m.albumId, m.takenAt, a.coverMediaId, a.archiveToCiemnia, """ + APP_HIDDEN + """ AS ownerHidden
           FROM media_items m JOIN album_visibility a ON a.albumId = m.albumId
           WHERE (a.missingSinceMs IS NULL AND """ + AVAILABLE_MEDIA + """)
             OR (:showHidden AND a.folderScope = 'SYSTEM' AND m.isPrivate = 0
@@ -307,6 +352,9 @@ abstract class MediaDao {
             m.ownerHidden,
             COUNT(*) OVER (PARTITION BY m.albumId, m.ownerHidden) AS itemCount,
             SUM(""" + IS_ON_PC + """) OVER (PARTITION BY m.albumId, m.ownerHidden) AS onPcCount,
+            SUM(CASE WHEN m.archiveToCiemnia AND EXISTS (SELECT 1 FROM archive_arrivals p
+              WHERE p.mediaId = m.mediaId AND p.albumId = m.albumId) AND NOT """ + IS_ON_PC + """
+              THEN 1 ELSE 0 END) OVER (PARTITION BY m.albumId, m.ownerHidden) AS reminderCount,
             MAX(m.takenAt) OVER (PARTITION BY m.albumId, m.ownerHidden) AS latest,
             ROW_NUMBER() OVER (PARTITION BY m.albumId ORDER BY m.ownerHidden,
               CASE WHEN m.mediaId = m.coverMediaId THEN 0 ELSE 1 END, m.takenAt DESC, m.mediaId) AS coverPosition
@@ -314,6 +362,7 @@ abstract class MediaDao {
         )
         SELECT a.albumId, a.name AS albumName, a.path AS albumPath, a.folderClass, a.archiveToCiemnia,
           a.newItemsPolicy, COALESCE(ranked.itemCount, 0) AS itemCount, COALESCE(ranked.onPcCount, 0) AS onPcCount,
+          COALESCE(ranked.reminderCount, 0) AS reminderCount,
           ranked.latest, COALESCE(a.folderScope, CASE WHEN ranked.ownerHidden THEN 'APP' END) AS hiddenScope,
           a.directScope AS restorableScope, """ + GRID_MEDIA_COLUMNS + """,
           CASE WHEN m.mediaId IS NOT NULL THEN """ + IS_FAVORITE + """ END AS isFavorite,
@@ -430,7 +479,7 @@ data class AlbumCard(val albumId: String, val albumName: String, val albumPath: 
     val folderClass: pl.nightbosman.klisza.core.model.FolderClass, val archiveToCiemnia: Boolean,
     val newItemsPolicy: pl.nightbosman.klisza.core.model.NewItemsPolicy, val itemCount: Int,
     val onPcCount: Int, val latest: Long?, @Embedded val cover: GridMediaItem?,
-    val hiddenScope: HideScope? = null, val restorableScope: HideScope? = null)
+    val hiddenScope: HideScope? = null, val restorableScope: HideScope? = null, val reminderCount: Int = 0)
 
 data class ArchiveMissing(val count: Int, val bytes: Long)
 

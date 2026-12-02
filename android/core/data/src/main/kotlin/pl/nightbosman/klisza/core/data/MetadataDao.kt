@@ -185,6 +185,8 @@ abstract class MetadataDao {
     """)
     abstract fun observeStatsTrash(): Flow<List<StatsTrashEntry>>
     @Query("SELECT * FROM batches WHERE batchId = :batchId") abstract suspend fun batch(batchId: String): BatchEntity?
+    @Query("SELECT MAX(createdAtMs) FROM batches WHERE automaticArchive = 1")
+    internal abstract suspend fun lastAutomaticArchiveBatch(): Long?
     @Query("""
         SELECT b.*, COUNT(q.fileId) AS itemCount,
             COUNT(CASE WHEN q.state = 'RECEIVED' THEN 1 END) AS receivedCount,
