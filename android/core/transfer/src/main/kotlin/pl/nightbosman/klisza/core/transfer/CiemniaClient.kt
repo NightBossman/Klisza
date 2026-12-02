@@ -63,6 +63,18 @@ class CiemniaClient(context: Context) {
     suspend fun connect(device: PairedDevice, discovered: List<CiemniaAddress>, measurePing: Boolean = false): CiemniaConnection =
         connect(device.fingerprint, device.addresses.copy(discovered = discovered), device.credentials, measurePing)
 
+    suspend fun diagnose(device: PairedDevice, discover: suspend () -> List<CiemniaAddress>,
+        report: (DiagnosticCheck) -> Unit): CiemniaAddress? = diagnoseCiemnia(network.route(), device, discover, report)
+
+    suspend fun measureThroughput(device: PairedDevice, address: CiemniaAddress): Long {
+        val route = network.route()
+        return tryCiemniaAddresses(route.state, CiemniaAddresses(lastSuccessful = address)) {
+            PinnedCiemniaTransport(device.fingerprint).exchange(it, route::newSocket) { http, _ ->
+                http.measureThroughput(device.credentials)
+            }
+        }
+    }
+
     suspend fun checkPresence(device: PairedDevice, discovered: List<CiemniaAddress>, sha256: String): Boolean {
         val route = network.route()
         val transport = PinnedCiemniaTransport(device.fingerprint)
@@ -164,7 +176,7 @@ internal suspend fun connectInDiscoveryOrder(
     CiemniaConnection.Failed(failure.code)
 }
 
-private suspend fun <T> tryCiemniaAddresses(
+internal suspend fun <T> tryCiemniaAddresses(
     network: CiemniaNetworkState, addresses: CiemniaAddresses, request: suspend (CiemniaAddress) -> T,
 ): T {
     if (!network.wifiConnected) throw ProtocolFailure(ErrorCode.N1)

@@ -2,11 +2,14 @@ package pl.nightbosman.klisza.ciemnia
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,7 +29,7 @@ import pl.nightbosman.klisza.core.transfer.CiemniaConnection
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun DarkroomStatusCard(name: String, connection: CiemniaConnection.Connected?, sending: Boolean) {
+internal fun DarkroomStatusCard(name: String, connection: CiemniaConnection.Connected?, sending: Boolean, onDiagnose: () -> Unit) {
     val target = if (sending) KliszaSpecialColors.darkroomSendingGlow else KliszaSpecialColors.darkroomIdleGlow
     val glow = if (LocalKliszaAnimationsEnabled.current) {
         animateColorAsState(target, MaterialTheme.motionScheme.defaultEffectsSpec()).value
@@ -61,6 +64,12 @@ internal fun DarkroomStatusCard(name: String, connection: CiemniaConnection.Conn
                     style = MaterialTheme.typography.bodySmall)
                 Text(stringResource(R.string.ciemnia_hub_save_folder, status.saveRootDisplay),
                     style = MaterialTheme.typography.bodySmall)
+            }
+            val content = KliszaSpecialColors.darkroomContent
+            OutlinedButton(onClick = onDiagnose, modifier = Modifier.heightIn(min = KliszaSpacing.touchTarget),
+                shapes = KliszaShapes.buttonShapes, border = BorderStroke(1.dp, content),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = content)) {
+                Text(stringResource(R.string.ciemnia_diagnostics_title))
             }
         }
     }

@@ -66,7 +66,7 @@ internal class PinnedCiemniaTransport(private val fingerprint: CertificateFinger
     }
 
     suspend fun <T> exchange(
-        address: CiemniaAddress, newSocket: () -> Socket, onVerify: () -> Unit = {},
+        address: CiemniaAddress, newSocket: () -> Socket, onVerify: () -> Unit = {}, onSecure: () -> Unit = {},
         request: suspend (CiemniaHttp, CiemniaHello) -> T,
     ): T = coroutineScope {
         val socket = try {
@@ -84,7 +84,7 @@ internal class PinnedCiemniaTransport(private val fingerprint: CertificateFinger
             }
         }
         try {
-            withContext(Dispatchers.IO) { exchangeOnSocket(socket, address, onVerify, request) }
+            withContext(Dispatchers.IO) { exchangeOnSocket(socket, address, onVerify, onSecure, request) }
         } finally {
             closeOnCancellation.cancel()
         }
@@ -94,6 +94,7 @@ internal class PinnedCiemniaTransport(private val fingerprint: CertificateFinger
         socket: Socket,
         address: CiemniaAddress,
         onVerify: () -> Unit,
+        onSecure: () -> Unit,
         request: suspend (CiemniaHttp, CiemniaHello) -> T,
     ): T {
         val host = address.ipv4.hostAddress
@@ -107,6 +108,7 @@ internal class PinnedCiemniaTransport(private val fingerprint: CertificateFinger
                 onVerify()
                 tls.startHandshake()
                 negotiated = true
+                onSecure()
                 val http = CiemniaHttp(tls.inputStream, tls.outputStream, "$host:${address.port}") {
                     tls.soTimeout = it
                 }

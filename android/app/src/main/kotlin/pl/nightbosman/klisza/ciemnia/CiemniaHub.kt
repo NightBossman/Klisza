@@ -45,6 +45,7 @@ internal fun CiemniaRoute(model: CiemniaViewModel?, onBack: () -> Unit,
     val state = model?.state?.collectAsStateWithLifecycle()?.value ?: CiemniaState()
     val context = LocalContext.current
     var scanning by rememberSaveable { mutableStateOf(false) }
+    var showingDiagnostics by rememberSaveable { mutableStateOf(false) }
     var cameraProblem by rememberSaveable { mutableStateOf<Int?>(null) }
     var networkPermissionPending by rememberSaveable { mutableStateOf(false) }
     val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -56,6 +57,10 @@ internal fun CiemniaRoute(model: CiemniaViewModel?, onBack: () -> Unit,
     }
     fun close() {
         if (scanning) scanning = false
+        else if (showingDiagnostics) {
+            showingDiagnostics = false
+            model?.clearDiagnostics()
+        }
         else {
             model?.dismissPairing()
             onBack()
@@ -79,13 +84,21 @@ internal fun CiemniaRoute(model: CiemniaViewModel?, onBack: () -> Unit,
                     cameraProblem = R.string.ciemnia_camera_unavailable
                 })
         }
+    } else if (showingDiagnostics && model != null) {
+        val diagnostics by model.diagnostics.collectAsStateWithLifecycle()
+        LaunchedEffect(model, state.device?.deviceId) {
+            if (!diagnostics.running && diagnostics.checks.isEmpty()) model.runDiagnostics()
+        }
+        PairingPage(R.string.ciemnia_diagnostics_title, ::close) {
+            CiemniaDiagnostics(diagnostics, model::runDiagnostics, model::measureThroughput)
+        }
     } else {
         CiemniaHub(state, model, cameraProblem, ::close, onScan = {
             cameraProblem = null
             if (context.hasPermission(Manifest.permission.CAMERA)) scanning = true
             else cameraPermission.launch(Manifest.permission.CAMERA)
         }.takeIf { model != null }, onPermissions = { context.openAppSettings() },
-            loadThumbnail = loadThumbnail, onReveal = onReveal)
+            loadThumbnail = loadThumbnail, onReveal = onReveal, onDiagnose = { showingDiagnostics = true })
     }
     val target = state.step as? PairingStep.Confirm
     if (target != null) {
@@ -110,7 +123,7 @@ internal fun CiemniaRoute(model: CiemniaViewModel?, onBack: () -> Unit,
 @Composable
 private fun CiemniaHub(state: CiemniaState, model: CiemniaViewModel?, cameraProblem: Int?, onBack: () -> Unit,
     onScan: (() -> Unit)?, onPermissions: () -> Unit, loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?,
-    onReveal: (String, String?, Boolean) -> Unit) {
+    onReveal: (String, String?, Boolean) -> Unit, onDiagnose: () -> Unit) {
     var expanded by rememberSaveable { mutableStateOf<String?>(null) }
     var cancelBatch by rememberSaveable { mutableStateOf<String?>(null) }
     val batches = model?.batches?.collectAsStateWithLifecycle(emptyList())?.value.orEmpty().filter { it.itemCount > 0 }
@@ -128,7 +141,7 @@ private fun CiemniaHub(state: CiemniaState, model: CiemniaViewModel?, cameraProb
                     style = MaterialTheme.typography.headlineMedium)
             }
         }
-        item("connection") { HubConnection(state, cameraProblem, onScan, onPermissions) }
+        item("connection") { HubConnection(state, cameraProblem, onScan, onPermissions, onDiagnose) }
         if (model != null && (state.device != null || batches.isNotEmpty())) {
             ciemniaBatches(batches, state, model, expanded, entries, { expanded = it }, { cancelBatch = it }, loadThumbnail, onReveal) {
                 ciemniaErrors(state, model, batches, errors, loadThumbnail)
@@ -148,7 +161,8 @@ private fun CiemniaHub(state: CiemniaState, model: CiemniaViewModel?, cameraProb
 }
 
 @Composable
-private fun HubConnection(state: CiemniaState, cameraProblem: Int?, onScan: (() -> Unit)?, onPermissions: () -> Unit) {
+private fun HubConnection(state: CiemniaState, cameraProblem: Int?, onScan: (() -> Unit)?, onPermissions: () -> Unit,
+    onDiagnose: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit * 2)) {
         val device = state.device
         if (state.loading) KliszaLoadingIndicator(Modifier.size(32.dp))
@@ -157,7 +171,7 @@ private fun HubConnection(state: CiemniaState, cameraProblem: Int?, onScan: (() 
             Text(stringResource(R.string.ciemnia_unpaired_description))
             Text(stringResource(R.string.ciemnia_pair_instructions))
         } else {
-            DarkroomStatusCard(device.name, state.connection, state.transferProgress != null)
+            DarkroomStatusCard(device.name, state.connection, state.transferProgress != null, onDiagnose)
         }
         when (val step = state.step) {
             PairingStep.Connecting -> PairingProgress(R.string.ciemnia_connecting)

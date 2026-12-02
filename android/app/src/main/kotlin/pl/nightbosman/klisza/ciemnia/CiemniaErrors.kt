@@ -124,9 +124,9 @@ private fun RetryCountdown(retryAtMs: Long) {
 
 internal fun retrySeconds(retryAtMs: Long, now: Long) = ((retryAtMs - now).coerceAtLeast(0) + 999) / 1_000
 
-private data class ErrorText(val title: Int, val cause: Int, val advice: Int, val waiting: Int? = null)
+internal data class ErrorText(val title: Int, val cause: Int, val advice: Int, val waiting: Int? = null)
 
-private fun ErrorCode.errorText(): ErrorText = when (this) {
+internal fun ErrorCode.errorText(): ErrorText = when (this) {
     ErrorCode.N1 -> ErrorText(R.string.ciemnia_card_n1_title, R.string.ciemnia_card_n1_cause,
         R.string.ciemnia_card_n1_advice, R.string.ciemnia_card_n1_wait)
     ErrorCode.N2 -> ErrorText(R.string.ciemnia_card_n2_title, R.string.ciemnia_card_n2_cause,

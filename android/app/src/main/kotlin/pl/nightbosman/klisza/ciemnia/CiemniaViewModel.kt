@@ -11,6 +11,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withTimeoutOrNull
 import pl.nightbosman.klisza.BuildConfig
 import pl.nightbosman.klisza.core.data.EnqueueResult
 import pl.nightbosman.klisza.core.data.HubTransferEntry
@@ -75,6 +77,14 @@ internal data class CiemniaState(
             transferProgress, hasFailedTransfers || transferError?.errorClass == ErrorClass.PERMANENT)
 }
 
+internal data class DiagnosticsState(
+    val checks: List<DiagnosticCheck> = emptyList(),
+    val running: Boolean = false,
+    val canMeasure: Boolean = false,
+    val measuring: Boolean = false,
+    val bytesPerSecond: Long? = null,
+)
+
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 internal class CiemniaViewModel(context: Context, private val store: PairingStore,
     private val queue: TransferQueue? = null, private val transferWork: CiemniaTransferWork? = null,
@@ -86,6 +96,10 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
     private val foreground = MutableStateFlow(false)
     private val hubVisible = MutableStateFlow(false)
     private val refresh = MutableStateFlow(0L)
+    private val diagnosticState = MutableStateFlow(DiagnosticsState())
+    val diagnostics = diagnosticState.asStateFlow()
+    private var diagnosticJob: Job? = null
+    private var diagnosticTarget: Pair<PairedDevice, CiemniaAddress>? = null
     private val pending = (queue?.hasPendingBatches ?: flowOf(false))
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     private val mode = (settings?.settings?.map { it.queueMode } ?: flowOf(QueueMode.IMMEDIATE))
@@ -218,6 +232,55 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
 
     fun closeHub() {
         hubVisible.value = false
+        clearDiagnostics()
+    }
+
+    fun runDiagnostics() {
+        val device = state.value.device ?: return
+        clearDiagnostics()
+        diagnosticState.value = DiagnosticsState(running = true)
+        diagnosticJob = viewModelScope.launch {
+            val address = client.diagnose(device, discover = {
+                withTimeoutOrNull(3_000) {
+                    state.map { it.discovered }.first { it.isNotEmpty() }
+                }.orEmpty()
+            }, report = { if (isActive) reportDiagnostic(it) })
+            diagnosticTarget = address?.let { device to it }
+            diagnosticState.update { it.copy(running = false, canMeasure = diagnosticTarget != null) }
+        }
+    }
+
+    fun measureThroughput() {
+        val (device, address) = diagnosticTarget ?: return
+        if (diagnosticJob?.isActive == true || state.value.device?.deviceId != device.deviceId) return
+        diagnosticState.update {
+            it.copy(measuring = true, bytesPerSecond = null,
+                checks = it.checks.filterNot { check -> check.step == DiagnosticStep.THROUGHPUT })
+        }
+        diagnosticJob = viewModelScope.launch {
+            try {
+                val rate = client.measureThroughput(device, address)
+                diagnosticState.update { it.copy(bytesPerSecond = rate) }
+                reportDiagnostic(DiagnosticCheck(DiagnosticStep.THROUGHPUT))
+            } catch (failure: ProtocolFailure) {
+                reportDiagnostic(DiagnosticCheck(DiagnosticStep.THROUGHPUT, failure.code))
+            } finally {
+                if (isActive) diagnosticState.update { it.copy(measuring = false) }
+            }
+        }
+    }
+
+    fun clearDiagnostics() {
+        diagnosticJob?.cancel()
+        diagnosticJob = null
+        diagnosticTarget = null
+        diagnosticState.value = DiagnosticsState()
+    }
+
+    private fun reportDiagnostic(check: DiagnosticCheck) {
+        diagnosticState.update {
+            it.copy(checks = (it.checks.filterNot { result -> result.step == check.step } + check).sortedBy { result -> result.step })
+        }
     }
 
     fun dismissPairing() {

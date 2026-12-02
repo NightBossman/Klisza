@@ -5,7 +5,7 @@ import java.io.EOFException
 import java.io.InputStream
 import java.io.OutputStream
 
-internal const val PROTOCOL_VERSION = 1
+const val PROTOCOL_VERSION = 1
 private const val MAX_HEADER_BYTES = 16 * 1024
 private const val MAX_JSON_BYTES = 1024 * 1024
 
@@ -15,6 +15,7 @@ internal enum class CiemniaRequest(val method: String, val path: String, val sta
     HELLO("GET", "/v1/hello"),
     STATUS("GET", "/v1/status"),
     PING("GET", "/v1/ping"),
+    THROUGHPUT("POST", "/v1/diagnostics/throughput"),
     RECEIPTS("POST", "/v1/receipts/query"),
     PAIR("POST", "/v1/pairing"),
     FORGET("DELETE", "/v1/pairing", 204),
@@ -48,6 +49,10 @@ internal class CiemniaHttp(input: InputStream, private val output: OutputStream,
         }
         return ChunkReply(readOffset(body), status == 409)
     }
+
+    fun sendThroughput(credentials: DeviceCredentials, size: Int, write: (OutputStream) -> Unit): ByteArray =
+        exchange(CiemniaRequest.THROUGHPUT, credentials, CiemniaRequest.THROUGHPUT.path,
+            size, "application/octet-stream", write).second
 
     private fun exchange(request: CiemniaRequest, credentials: DeviceCredentials?, path: String,
         length: Int?, contentType: String, writeBody: (OutputStream) -> Unit): Pair<Int, ByteArray> {

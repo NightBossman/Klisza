@@ -2093,3 +2093,9 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Karty grupują dotknięte elementy jednej Paczki według kodu i pokazują do czterech miniatur, a dla Prywatnych kłódkę. „Ponów” zwalnia zapisany czas oczekiwania albo wznawia nieudane elementy z tym kodem na przypisanej Ciemni. Ręczne ponowienie przed końcem odliczania zachowuje licznik prób.
 - **Dlaczego:** Różne przyczyny w jednej Paczce mają własne rady. „Ponów” zachowuje odbiory i nie uruchamia elementów z innym błędem.
+
+### D-349 · Pomiary w diagnostyce Centrum (etap T4 · część 2/2)
+
+- **Decyzja:** Diagnostyka czeka na wykrycie przez mDNS najwyżej 3 sekundy i kontynuuje na adresach zapasowych. Zapisany adres sprawdza po TCP, a certyfikat, wersję i stan sprawdza przez połączenie TLS do sparowanej Ciemni. Aktywny VPN jest wskazówką. Błąd N2 pojawia się, gdy próby połączenia przez VPN się nie powiodły.
+- **Decyzja:** Po udanym odczycie stanu właściciel może uruchomić test przepustowości. Klisza wysyła 10 MiB losowych bajtów w porcjach po 64 KiB do istniejącego punktu protokołu i wylicza wynik z czasu podanego przez Ciemnię. Używa własnego czasu żądania, gdy Ciemnia zwróci 0 ms.
+- **Dlaczego:** Błąd wykrywania pozostaje widoczny, nawet gdy zapisany adres działa. Pomiary certyfikatu i przepustowości korzystają z tego samego uwierzytelnienia co transfer.
