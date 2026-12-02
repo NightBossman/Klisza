@@ -127,6 +127,9 @@ abstract class MetadataDao {
     @Query("SELECT EXISTS(SELECT 1 FROM receipts WHERE mediaId = :mediaId)")
     abstract suspend fun hasReceipt(mediaId: String): Boolean
 
+    @Query("SELECT EXISTS(SELECT 1 FROM transfer_queue WHERE mediaId = :mediaId)")
+    abstract suspend fun wasDirectedToCiemnia(mediaId: String): Boolean
+
     @Query("""
         SELECT q.* FROM transfer_queue q JOIN batches b ON b.batchId = q.batchId
         WHERE q.mediaId = :mediaId AND q.removedFromQueue = 0 AND q.state IN ('QUEUED', 'SENDING', 'VERIFYING', 'FAILED')
@@ -147,6 +150,7 @@ abstract class MetadataDao {
         SELECT t.mediaId, m.volumeName, t.originalDisplayName, t.trashedPath, t.trashedAtMs, t.expiresAtMs,
             t.isExpiryHeld, m.isPrivate, m.mediaType, m.sizeBytes, m.modifiedAtMs, t.retentionStartedAtMs,
             CASE WHEN m.isPrivate = 0 THEN m.thumbHash END AS thumbHash,
+            EXISTS(SELECT 1 FROM transfer_queue q WHERE q.mediaId = m.mediaId) AS wasDirectedToCiemnia,
             CASE
                 WHEN EXISTS (SELECT 1 FROM receipts r WHERE r.mediaId = m.mediaId) THEN 'RECEIVED'
                 WHEN EXISTS (SELECT 1 FROM transfer_queue q WHERE q.mediaId = m.mediaId

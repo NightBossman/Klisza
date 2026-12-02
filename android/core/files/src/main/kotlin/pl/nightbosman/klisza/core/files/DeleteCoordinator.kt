@@ -33,7 +33,7 @@ import pl.nightbosman.klisza.core.data.MediaIndex
 import pl.nightbosman.klisza.core.data.MediaItemEntity
 import pl.nightbosman.klisza.core.data.MediaStoreAddress
 import pl.nightbosman.klisza.core.data.ReceiptEntity
-import pl.nightbosman.klisza.core.data.DeletionTransferStatus
+import pl.nightbosman.klisza.core.data.DeletionItem
 import pl.nightbosman.klisza.core.data.TransferQueue
 import pl.nightbosman.klisza.core.data.TransferQueueEntity
 import pl.nightbosman.klisza.core.data.TrashEntity
@@ -50,17 +50,20 @@ import pl.nightbosman.klisza.core.model.ThumbnailRequest
 import pl.nightbosman.klisza.core.model.numberedFileName
 
 data class TrashMoveResult(val moved: Int, val failed: Int, val undo: TrashUndo? = null)
-class TrashUndo internal constructor(internal val paths: Map<String, String>)
+class TrashUndo internal constructor(internal val paths: Map<String, String>) {
+    val mediaIds: Set<String> get() = paths.keys
+}
 data class TrashUndoResult(val restored: Int, val failed: Int)
 data class TrashDeleteResult(val deleted: Int, val failed: Int)
 enum class DeleteTransferChoice { AFTER_RECEIPT, RECEIVED_ONLY, ANYWAY }
-data class DeleteTransferWarning(val item: GridMediaItem, val status: DeletionTransferStatus, val isPrivate: Boolean)
-data class DeleteTransferReview(val warnings: List<DeleteTransferWarning>, val received: Set<String>)
+data class DeleteTransferReview(val warnings: List<DeletionItem>, val received: Set<String>, val unreceivedPrivateCount: Int)
 
 @ConsistentCopyVisibility
 data class AlbumDeletionPreview internal constructor(val album: AlbumEntity, val count: Int, val bytes: Long,
     val unreceived: Int, val hasOtherFiles: Boolean, val removesFolder: Boolean, val showHidden: Boolean,
-    internal val targets: List<AlbumDeletionTarget>)
+    internal val targets: List<AlbumDeletionTarget>) {
+    val mediaIds: Set<String> get() = targets.mapTo(linkedSetOf()) { it.mediaId }
+}
 
 data class AlbumDeletionResult(val moved: Int, val failed: Int, val stopped: Boolean, val resumable: Boolean,
     val keptFolder: Boolean, val undo: TrashUndo?)
@@ -89,21 +92,19 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
     }
 
     suspend fun reviewDeletion(ids: Set<String>, level: DeleteWarningLevel, privateUnlocked: () -> Boolean = { false })
-        : DeleteTransferReview = storageMutex.withLock {
-        val received = mutableSetOf<String>()
-        val warnings = ids.chunked(900).flatMap { dao.deletionItems(it) }.mapNotNull { item ->
-            val stored = dao.item(item.mediaId) ?: return@mapNotNull null
-            if (stored.isPrivate && !privateUnlocked()) return@mapNotNull null
-            val status = transfers.deletionStatus(item.mediaId)
-            if (status.isOnPc) received += item.mediaId
-            val warn = status.state != null || !status.isOnPc && when (level) {
-                DeleteWarningLevel.OFF -> false
-                DeleteWarningLevel.ARCHIVED_ONLY -> stored.albumId?.let { dao.album(it)?.archiveToCiemnia } == true
-                DeleteWarningLevel.ALL -> true
+        : DeleteTransferReview? = storageMutex.withLock {
+        storageResult {
+            val items = ids.chunked(900).flatMap { dao.deletionItems(it) }.filter { !it.isPrivate || privateUnlocked() }
+            val warnings = items.filter { entry ->
+                entry.transferState != null || !entry.item.isOnPc && when (level) {
+                    DeleteWarningLevel.OFF -> false
+                    DeleteWarningLevel.ARCHIVED_ONLY -> entry.archived
+                    DeleteWarningLevel.ALL -> true
+                }
             }
-            if (warn) DeleteTransferWarning(item, status, stored.isPrivate) else null
+            DeleteTransferReview(warnings, items.filter { it.item.isOnPc }.mapTo(linkedSetOf()) { it.item.mediaId },
+                items.count { it.isPrivate && !it.item.isOnPc })
         }
-        DeleteTransferReview(warnings, received)
     }
 
     suspend fun recordReceipt(queue: TransferQueue, item: TransferQueueEntity, receipt: ReceiptEntity) =
@@ -276,7 +277,7 @@ class DeleteCoordinator internal constructor(context: Context, database: MediaIn
                     }
                         ?: return@mapNotNull null
                     if (!tile.needsTransferWarning && !metadata.hasReceipt(tile.mediaId) &&
-                        (entry.isExpiryHeld || transfers.deletionStatus(tile.mediaId).state != null)) return@mapNotNull null
+                        (entry.isExpiryHeld || metadata.wasDirectedToCiemnia(tile.mediaId))) return@mapNotNull null
                     val item = dao.item(tile.mediaId) ?: return@mapNotNull null
                     if (item.volumeName != tile.volumeName || item.isPrivate != tile.isPrivate) return@mapNotNull null
                     (item.volumeName to directory) to entry

@@ -1,5 +1,6 @@
 package pl.nightbosman.klisza.albums
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -19,15 +20,21 @@ import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.files.AlbumDeletionPreview
 import pl.nightbosman.klisza.core.files.DeleteCoordinator
+import pl.nightbosman.klisza.core.files.DeleteTransferChoice
+import pl.nightbosman.klisza.core.files.DeleteTransferReview
+import pl.nightbosman.klisza.core.model.DeleteWarningLevel
 import pl.nightbosman.klisza.core.model.FolderClass
 import pl.nightbosman.klisza.core.model.PolishFormats
+import pl.nightbosman.klisza.core.model.ThumbnailRequest
 
 @Composable
 internal fun rememberDeleteAlbum(coordinator: DeleteCoordinator?, albumId: String?, showHidden: Boolean,
-    retentionDays: Int?, allFiles: Boolean, scope: CoroutineScope, notice: SnackbarHostState,
+    retentionDays: Int?, warningLevel: DeleteWarningLevel, allFiles: Boolean, scope: CoroutineScope, notice: SnackbarHostState,
+    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?,
     onHide: () -> Unit, onCompleted: () -> Unit): (() -> Unit)? {
     if (coordinator == null || albumId == null) return null
     var preview by remember { mutableStateOf<AlbumDeletionPreview?>(null) }
+    var review by remember { mutableStateOf<Pair<AlbumDeletionPreview, DeleteTransferReview>?>(null) }
     var preparing by remember { mutableStateOf(false) }
     var total by remember { mutableStateOf<Int?>(null) }
     val progress = remember { MutableStateFlow(0) }
@@ -45,39 +52,56 @@ internal fun rememberDeleteAlbum(coordinator: DeleteCoordinator?, albumId: Strin
     val done = stringResource(R.string.album_delete_done)
     val undo = stringResource(R.string.add_album_undo)
     val undoFailed = stringResource(R.string.trash_undo_failed)
+    fun execute(plan: AlbumDeletionPreview, choice: DeleteTransferChoice, count: Int = plan.count) {
+        stop.set(false)
+        stopping = false
+        progress.value = 0
+        total = count
+        scope.launch {
+            val result = try {
+                coordinator.deleteAlbum(plan, retentionDays, trashDayMs, stop::get, choice) { progress.value = it }
+            } finally {
+                total = null
+            }
+            val message = when {
+                result == null -> stale
+                result.resumable -> interrupted
+                result.stopped -> stopped
+                result.failed > 0 && result.moved == 0 -> failure
+                result.failed > 0 -> partial
+                result.keptFolder -> folderKept
+                !plan.removesFolder || choice == DeleteTransferChoice.RECEIVED_ONLY -> contentsMoved
+                else -> done
+            }
+            val completed = result != null && !result.resumable && !result.stopped && result.failed == 0
+            haptics.play(if (completed || (result?.moved ?: 0) > 0) KliszaHaptic.CONFIRM else KliszaHaptic.REJECT)
+            if (completed && choice != DeleteTransferChoice.RECEIVED_ONLY) onCompleted()
+            val action = result?.takeUnless { it.resumable }?.undo
+            notice.currentSnackbarData?.dismiss()
+            if (notice.showSnackbar(message, undo.takeIf { action != null }, duration = SnackbarDuration.Long) ==
+                SnackbarResult.ActionPerformed && action != null && coordinator.undo(action).failed > 0) {
+                notice.showSnackbar(undoFailed)
+            }
+        }
+    }
     preview?.let { plan ->
         ConfirmAlbumDeletion(plan, retentionDays, { preview = null }, onHide = { preview = null; onHide() }) {
             preview = null
-            stop.set(false)
-            stopping = false
-            progress.value = 0
-            total = plan.count
+            preparing = true
             scope.launch {
-                val result = try {
-                    coordinator.deleteAlbum(plan, retentionDays, trashDayMs, stop::get) { progress.value = it }
-                } finally {
-                    total = null
-                }
-                val message = when {
-                    result == null -> stale
-                    result.resumable -> interrupted
-                    result.stopped -> stopped
-                    result.failed > 0 && result.moved == 0 -> failure
-                    result.failed > 0 -> partial
-                    result.keptFolder -> folderKept
-                    !plan.removesFolder -> contentsMoved
-                    else -> done
-                }
-                val completed = result != null && !result.resumable && !result.stopped && result.failed == 0
-                haptics.play(if (completed || (result?.moved ?: 0) > 0) KliszaHaptic.CONFIRM else KliszaHaptic.REJECT)
-                if (completed) onCompleted()
-                val action = result?.takeUnless { it.resumable }?.undo
-                notice.currentSnackbarData?.dismiss()
-                if (notice.showSnackbar(message, undo.takeIf { action != null }, duration = SnackbarDuration.Long) ==
-                    SnackbarResult.ActionPerformed && action != null && coordinator.undo(action).failed > 0) {
-                    notice.showSnackbar(undoFailed)
-                }
+                val transfers = try {
+                    coordinator.reviewDeletion(plan.mediaIds, warningLevel)
+                } finally { preparing = false }
+                if (transfers == null) notice.showSnackbar(stale)
+                else if (transfers.warnings.isEmpty()) execute(plan, DeleteTransferChoice.ANYWAY)
+                else review = plan to transfers
             }
+        }
+    }
+    review?.let { (plan, transfers) ->
+        DeleteTransferSheet(transfers, plan.count, loadThumbnail, onDismiss = { review = null }) { choice ->
+            review = null
+            execute(plan, choice, if (choice == DeleteTransferChoice.RECEIVED_ONLY) transfers.received.size else plan.count)
         }
     }
     total?.let { count ->
@@ -88,7 +112,7 @@ internal fun rememberDeleteAlbum(coordinator: DeleteCoordinator?, albumId: Strin
         }
     }
     return {
-        if (!preparing && total == null) {
+        if (!preparing && total == null && review == null) {
             preparing = true
             scope.launch {
                 try {

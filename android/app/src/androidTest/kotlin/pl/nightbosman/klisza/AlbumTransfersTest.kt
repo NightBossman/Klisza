@@ -25,10 +25,12 @@ import pl.nightbosman.klisza.core.files.AlbumTransferResult
 import pl.nightbosman.klisza.core.files.AlbumTransfers
 import pl.nightbosman.klisza.core.files.AlbumUndoResult
 import pl.nightbosman.klisza.core.files.CreateAlbumResult
+import pl.nightbosman.klisza.core.files.DeleteTransferChoice
 import pl.nightbosman.klisza.core.files.RenameResult
 import pl.nightbosman.klisza.core.files.TrashDeleteResult
 import pl.nightbosman.klisza.core.files.TrashUndoResult
 import pl.nightbosman.klisza.core.model.FolderClass
+import pl.nightbosman.klisza.core.model.DeleteWarningLevel
 import pl.nightbosman.klisza.core.model.Collection
 import pl.nightbosman.klisza.core.model.HideScope
 import pl.nightbosman.klisza.core.model.MediaType
@@ -36,6 +38,7 @@ import pl.nightbosman.klisza.core.model.MediaStoreRecord
 import pl.nightbosman.klisza.core.model.PRIVATE_ALBUM_PATH
 import pl.nightbosman.klisza.core.model.trashPathFor
 import pl.nightbosman.klisza.core.model.ReceiptVia
+import pl.nightbosman.klisza.core.model.TransferState
 import pl.nightbosman.klisza.viewer.readExternalMedia
 
 class AlbumTransfersTest {
@@ -50,6 +53,63 @@ class AlbumTransfersTest {
     private val target = AlbumEntity("target", primary, "Pictures/Klisza-E2-target/", "Target")
     private val cleanups = linkedSetOf(source, target)
     private val date = 1_600_000_042_000L
+
+    @Test fun transferReviewAndHeldTrashKeepTheOriginalQueueAndStartRetentionAtReceipt() = runBlocking {
+        assumeTrue("All-files access is required", Environment.isExternalStorageManager())
+        val folder = source.copy(path = "Pictures/KliszaTest-${UUID.randomUUID()}/", folderClass = FolderClass.OWN)
+        cleanups += folder
+        val items = (1..4).map { number ->
+            val uri = add(folder, "$number.jpg", "large.jpg")
+            index(folder, uri, "item-$number").copy(generationModified = column(uri, GENERATION_MODIFIED).toLong())
+        }
+        val (queued, received, firstNew, secondNew) = items
+        val ids = items.mapTo(linkedSetOf()) { it.mediaId }
+        db.media().putAlbum(folder.copy(archiveToCiemnia = true))
+        db.media().putItems(items)
+        val queue = TransferQueue(db)
+        assertEquals(EnqueueResult.Added(1), queue.enqueue(listOf(queued.mediaId)))
+        val oldBatch = requireNotNull(queue.nextBatch())
+        val oldTransfer = queue.transfers(oldBatch.batchId).single()
+        db.metadata().putReceipt(ReceiptEntity("previous", received.mediaId, "previous-file", "receiver",
+            "0".repeat(64), "previous.jpg", ReceiptVia.UPLOAD, date))
+        val coordinator = transfers.deleteCoordinator
+        val off = requireNotNull(coordinator.reviewDeletion(ids, DeleteWarningLevel.OFF))
+        assertEquals(listOf(queued.mediaId), off.warnings.map { it.item.mediaId })
+        assertEquals(setOf(received.mediaId), off.received)
+        assertEquals(3, requireNotNull(coordinator.reviewDeletion(ids, DeleteWarningLevel.ARCHIVED_ONLY)).warnings.size)
+        db.media().putAlbum(folder)
+        assertEquals(1, requireNotNull(coordinator.reviewDeletion(ids, DeleteWarningLevel.ARCHIVED_ONLY)).warnings.size)
+        assertEquals(3, requireNotNull(coordinator.reviewDeletion(ids, DeleteWarningLevel.ALL)).warnings.size)
+        try {
+            val onlyReceived = coordinator.moveToTrash(off.received, 1, choice = DeleteTransferChoice.RECEIVED_ONLY)
+            assertEquals(1, onlyReceived.moved)
+            assertFalse(requireNotNull(db.metadata().trash(received.mediaId)).isExpiryHeld)
+            assertEquals(TrashUndoResult(1, 0), coordinator.undo(requireNotNull(onlyReceived.undo)))
+            val remaining = ids - received.mediaId
+            assertEquals(3, coordinator.moveToTrash(remaining, 1, choice = DeleteTransferChoice.AFTER_RECEIPT).moved)
+            assertEquals(oldTransfer.fileId, queue.transfers(oldBatch.batchId).single().fileId)
+            val newFiles = queue.hubBatches.first().single { it.batch.batchId != oldBatch.batchId }.let {
+                queue.transfers(it.batch.batchId)
+            }
+            assertEquals(setOf(firstNew.mediaId, secondNew.mediaId), newFiles.map { it.mediaId }.toSet())
+            val held = requireNotNull(db.metadata().trash(queued.mediaId))
+            assertTrue(held.isExpiryHeld)
+            db.media().markMissing(primary, listOf(requireNotNull(queued.mediaStoreId)))
+            assertEquals(held.trashedPath, queue.source(queued.mediaId)?.trash?.trashedPath)
+            val cutoff = System.currentTimeMillis() + 1_000
+            assertTrue(coordinator.expire(cutoff, cutoff))
+            assertTrue(requireNotNull(db.metadata().trash(queued.mediaId)).isExpiryHeld)
+            coordinator.recordReceipt(queue, oldTransfer, ReceiptEntity("accepted", queued.mediaId, oldTransfer.fileId,
+                "receiver", "0".repeat(64), "accepted.jpg", ReceiptVia.UPLOAD, date))
+            val released = requireNotNull(db.metadata().trash(queued.mediaId))
+            assertEquals(held.trashedAtMs, released.trashedAtMs)
+            assertFalse(released.isExpiryHeld)
+            assertTrue(requireNotNull(released.retentionStartedAtMs) >= held.trashedAtMs)
+            assertEquals(TransferState.RECEIVED, queue.transfers(oldBatch.batchId).single().state)
+        } finally {
+            coordinator.restore(ids)
+        }
+    }
 
     @Test fun trashUpdatesCoverAndEventAndUndoRecreatesTheOwnAlbum() = runBlocking {
         assumeTrue("All-files access is required", Environment.isExternalStorageManager())

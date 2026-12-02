@@ -2114,3 +2114,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Dziennik przeniesienia przechowuje identyfikator Paczki. Wpis Kosza i brakujący wpis Kolejki są zatwierdzane razem po przeniesieniu fizycznego pliku. Zwykła retencja korzysta z osobnej daty rozpoczęcia zapisanej w Room 13 i w manifeście, zachowując datę przeniesienia jako datę operacji. Po „Cofnij” zaplanowana wysyłka pozostaje w Kolejce i korzysta z przywróconego oryginału.
 - **Dlaczego:** Ponowna próba zachowuje identyfikator rozpoczętej wysyłki, a restart po zmianie nazwy pliku pozwala dokończyć zapis Kosza i Kolejki. Retencja nie zużywa się w trakcie czekania na odbiór.
+
+### D-353 · Zakres usuwania po ostrzeżeniu (etap T5)
+
+- **Decyzja:** „Usuń tylko te, które już dotarły” obejmuje identyfikatory z potwierdzeniem na arkuszu. Kolizja ze zmianą zawartości albumu wymaga ponownego potwierdzenia. Częściowe usunięcie zachowuje zaznaczenie pozostałych elementów i folder albumu. Arkusz uprzedza, że wysłane elementy z Prywatnych nie będą chronione na komputerze.
+- **Dlaczego:** Właściciel potwierdza zakres widoczny na arkuszu. Przy usuwaniu albumu obowiązują też osobne reguły dla folderu i plików spoza siatki.

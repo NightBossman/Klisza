@@ -36,6 +36,7 @@ internal fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed:
     onSmallImageFilter: (Boolean) -> Unit = {}, onSmallImageThreshold: (Int) -> Unit = {},
     onShowHidden: (Boolean) -> Unit = {}, onHiddenFolders: (() -> Unit)? = null,
     onTrashRetention: (suspend (Int?, Int) -> Int)? = null,
+    onDeleteWarningLevel: (DeleteWarningLevel) -> Unit = {},
     onIncludeHiddenInStats: (Boolean) -> Unit = {}, onCleanerThreshold: ((CleanerThreshold, Int) -> Unit)? = null,
     onClearCleanerIgnores: (suspend () -> Unit)? = null, ciemniaSettings: @Composable () -> Unit = {}) {
     var themePicker by rememberSaveable { mutableStateOf(false) }
@@ -45,6 +46,7 @@ internal fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed:
     var albumsPicker by rememberSaveable { mutableStateOf(false) }
     var addToAlbumPicker by rememberSaveable { mutableStateOf(false) }
     var smallImagePicker by rememberSaveable { mutableStateOf(false) }
+    var deleteWarningPicker by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(KliszaSpacing.screen),
         verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
         KliszaTextButton(onBack) { Text(stringResource(R.string.onboarding_back)) }
@@ -117,6 +119,13 @@ internal fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed:
         }
         Text(stringResource(R.string.settings_files), style = MaterialTheme.typography.titleSmall)
         if (onTrashRetention != null) TrashRetentionSetting(settings.trashRetention, !saving, onTrashRetention)
+        KliszaTextButton({ deleteWarningPicker = true }, Modifier.testTag("settings_delete_warning"), enabled = !saving) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
+                Text(stringResource(R.string.settings_delete_warning), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(deleteWarningLabel(settings.deleteWarningLevel)), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         KliszaTextButton({ addToAlbumPicker = true }, Modifier.testTag("settings_add_album_action"), enabled = !saving) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
                 Text(stringResource(R.string.settings_add_album_action), style = MaterialTheme.typography.bodyLarge)
@@ -136,6 +145,12 @@ internal fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed:
     }
     if (sortPicker) MediaSortDialog(MediaSort(settings.sortField, settings.sortDirection),
         { sortPicker = false }, { onSort(it); sortPicker = false })
+    if (deleteWarningPicker) SettingChoiceDialog(R.string.settings_delete_warning, DeleteWarningLevel.entries,
+        settings.deleteWarningLevel, saving, ::deleteWarningLabel, { deleteWarningPicker = false },
+        detail = R.string.settings_delete_warning_detail) {
+        onDeleteWarningLevel(it)
+        deleteWarningPicker = false
+    }
     if (smallImagePicker) SmallImageThresholdDialog(settings.smallImageThresholdPx, saving, { smallImagePicker = false }) {
         smallImagePicker = false
         onSmallImageThreshold(it)
@@ -144,7 +159,8 @@ internal fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed:
         albumsPicker = false
         onAlbumsDisplay(columns, list, sort)
     }
-    if (addToAlbumPicker) AddToAlbumActionDialog(settings.addToAlbumAction, saving, { addToAlbumPicker = false }) {
+    if (addToAlbumPicker) SettingChoiceDialog(R.string.settings_add_album_action, AddToAlbumAction.entries,
+        settings.addToAlbumAction, saving, ::addToAlbumActionLabel, { addToAlbumPicker = false }) {
         onAddToAlbumAction(it)
         addToAlbumPicker = false
     }
@@ -234,20 +250,21 @@ private fun SmallImageThresholdDialog(current: Int, saving: Boolean, onDismiss: 
 }
 
 @Composable
-private fun AddToAlbumActionDialog(current: AddToAlbumAction, saving: Boolean, onDismiss: () -> Unit,
-    onAction: (AddToAlbumAction) -> Unit) {
+private fun <T> SettingChoiceDialog(title: Int, options: List<T>, current: T, saving: Boolean, label: (T) -> Int,
+    onDismiss: () -> Unit, detail: Int? = null, onAction: (T) -> Unit) {
     AlertDialog(onDismissRequest = onDismiss, shape = KliszaShapes.dialog,
-        title = { Text(stringResource(R.string.settings_add_album_action), style = MaterialTheme.typography.titleLarge) },
+        title = { Text(stringResource(title), style = MaterialTheme.typography.titleLarge) },
         text = {
             Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
-                for (action in AddToAlbumAction.entries) {
+                if (detail != null) Text(stringResource(detail), style = MaterialTheme.typography.bodyMedium)
+                for (action in options) {
                     val selected = action == current
                     Row(Modifier.fillMaxWidth().heightIn(min = KliszaSpacing.touchTarget)
                         .selectable(selected, enabled = !saving, role = Role.RadioButton, onClick = { onAction(action) }),
                         verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(selected, onClick = null, enabled = !saving)
                         Spacer(Modifier.width(KliszaSpacing.screen))
-                        Text(stringResource(addToAlbumActionLabel(action)), style = MaterialTheme.typography.bodyLarge)
+                        Text(stringResource(label(action)), style = MaterialTheme.typography.bodyLarge)
                     }
                 }
             }
@@ -259,6 +276,12 @@ private fun addToAlbumActionLabel(action: AddToAlbumAction): Int = when (action)
     AddToAlbumAction.ASK -> R.string.settings_add_album_ask
     AddToAlbumAction.MOVE -> R.string.settings_add_album_move
     AddToAlbumAction.COPY -> R.string.settings_add_album_copy
+}
+
+private fun deleteWarningLabel(level: DeleteWarningLevel): Int = when (level) {
+    DeleteWarningLevel.OFF -> R.string.settings_delete_warning_off
+    DeleteWarningLevel.ARCHIVED_ONLY -> R.string.settings_delete_warning_archived
+    DeleteWarningLevel.ALL -> R.string.settings_delete_warning_all
 }
 
 private fun viewerChromeLabel(chrome: ViewerChrome): Int = when (chrome) {

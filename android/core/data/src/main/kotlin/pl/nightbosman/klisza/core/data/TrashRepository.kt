@@ -1,9 +1,11 @@
 package pl.nightbosman.klisza.core.data
 
 import androidx.room.withTransaction
+import androidx.room.Embedded
 import java.util.UUID
 import pl.nightbosman.klisza.core.model.MediaType
 import pl.nightbosman.klisza.core.model.FolderPolicy
+import pl.nightbosman.klisza.core.model.GridMediaItem
 import pl.nightbosman.klisza.core.model.TransferState
 
 class TrashRepository(private val database: MediaIndex) {
@@ -81,9 +83,13 @@ data class TrashSnapshot(val entry: TrashEntity, val item: MediaItemEntity, val 
 data class TrashTile(val mediaId: String, val volumeName: String, val originalDisplayName: String,
     val trashedPath: String, val trashedAtMs: Long, val expiresAtMs: Long?, val isExpiryHeld: Boolean,
     val isPrivate: Boolean, val mediaType: MediaType, val sizeBytes: Long, val modifiedAtMs: Long,
-    val thumbHash: ByteArray?, val transferState: TransferState?, val retentionStartedAtMs: Long? = null) {
-    val needsTransferWarning get() = transferState != TransferState.RECEIVED && (isExpiryHeld || transferState != null)
+    val thumbHash: ByteArray?, val transferState: TransferState?, val retentionStartedAtMs: Long? = null,
+    val wasDirectedToCiemnia: Boolean = false) {
+    val needsTransferWarning get() = transferState != TransferState.RECEIVED && (isExpiryHeld || wasDirectedToCiemnia)
 }
+
+data class DeletionItem(@Embedded val item: GridMediaItem, val isPrivate: Boolean, val archived: Boolean,
+    val transferState: TransferState?, val errorCode: String?)
 
 data class TrashExpiryItem(val mediaId: String, val trashedPath: String, val trashedAtMs: Long,
     val isExpiryHeld: Boolean, val isPrivate: Boolean, val sizeBytes: Long, val retentionStartedAtMs: Long? = null)

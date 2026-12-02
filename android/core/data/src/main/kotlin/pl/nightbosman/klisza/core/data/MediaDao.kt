@@ -76,9 +76,18 @@ abstract class MediaDao {
     @Query("SELECT * FROM media_items WHERE mediaId = :mediaId")
     abstract suspend fun item(mediaId: String): MediaItemEntity?
 
-    @Query("SELECT " + GRID_COLUMNS + " FROM media_items m WHERE m.mediaId IN (:ids) AND m.isMissing = 0 " +
-        "AND m.mediaId NOT IN (SELECT mediaId FROM trash)")
-    abstract suspend fun deletionItems(ids: List<String>): List<GridMediaItem>
+    @Query("SELECT " + GRID_COLUMNS + """,
+        m.isPrivate, COALESCE(a.archiveToCiemnia, 0) AS archived, q.state AS transferState, q.errorCode
+        FROM media_items m LEFT JOIN albums a ON a.albumId = m.albumId
+        LEFT JOIN transfer_queue q ON q.fileId = (
+            SELECT candidate.fileId FROM transfer_queue candidate JOIN batches b ON b.batchId = candidate.batchId
+            WHERE candidate.mediaId = m.mediaId AND candidate.removedFromQueue = 0
+                AND candidate.state IN ('QUEUED', 'SENDING', 'VERIFYING', 'FAILED')
+            ORDER BY candidate.state = 'FAILED', b.createdAtMs DESC, candidate.fileId LIMIT 1
+        )
+        WHERE m.mediaId IN (:ids) AND m.isMissing = 0 AND m.mediaId NOT IN (SELECT mediaId FROM trash)
+    """)
+    abstract suspend fun deletionItems(ids: List<String>): List<DeletionItem>
 
     @Query("SELECT mediaId, sizeBytes, isPrivate FROM media_items WHERE mediaId IN (:ids) AND isMissing = 0")
     internal abstract suspend fun transferCandidates(ids: List<String>): List<TransferCandidate>

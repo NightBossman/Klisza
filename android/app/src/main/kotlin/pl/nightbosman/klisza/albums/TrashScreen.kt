@@ -227,14 +227,17 @@ private fun TrashScreen(entries: List<TrashTile>?, showPrivate: Boolean, onBack:
 private fun ConfirmTrashDeletion(targets: List<TrashTile>, privateRemain: Boolean, onDismiss: () -> Unit,
     onConfirm: () -> Unit) {
     val unreceived = targets.count { it.transferState != TransferState.RECEIVED }
+    val directed = targets.count { it.needsTransferWarning }
     AlertDialog(onDismiss, shape = KliszaShapes.dialog, modifier = Modifier.testTag("trash_delete_dialog"),
         title = { Text(stringResource(R.string.trash_delete)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(PolishFormats.text(pluralStringResource(R.plurals.trash_delete_summary, targets.size,
                     PolishFormats.number().format(targets.size))))
-                if (unreceived > 0) Text(PolishFormats.text(pluralStringResource(R.plurals.trash_delete_unreceived,
+                if (unreceived > directed) Text(PolishFormats.text(pluralStringResource(R.plurals.trash_delete_no_receipt,
                     unreceived, PolishFormats.number().format(unreceived))))
+                if (directed > 0) Text(PolishFormats.text(pluralStringResource(R.plurals.trash_delete_unreceived,
+                    directed, PolishFormats.number().format(directed))), color = MaterialTheme.colorScheme.error)
                 if (privateRemain) Text(stringResource(R.string.trash_delete_private_remain))
             }
         },

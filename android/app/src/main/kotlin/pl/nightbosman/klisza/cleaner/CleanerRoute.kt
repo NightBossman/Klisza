@@ -73,8 +73,8 @@ internal fun CleanerRoute(cleaner: Cleaner, settings: AppSettings, albumName: St
     val notice = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val actionFailed = stringResource(R.string.cleaner_action_failed)
-    val moveToTrash = rememberMoveToTrash(coordinator, notice, settings.trashRetention, allFiles,
-        privateUnlocked = { false }, expectedItems = { ids ->
+    val moveToTrash = rememberMoveToTrash(coordinator, notice, settings.trashRetention, settings.deleteWarningLevel, allFiles,
+        privateUnlocked = { false }, loadThumbnail = loadThumbnail, expectedItems = { ids ->
             result?.groups.orEmpty().asSequence().flatMap { it.items.asSequence() }.filter { it.mediaId in ids }
                 .associateBy { it.mediaId }
         }, onMoved = { ids ->

@@ -85,7 +85,8 @@ class SettingsScreenTest {
                             SettingsScreen(settings, state.saving, failed, {}, model::setThemeMode, model::setDynamicColors,
                                 {}, {}, dynamicColorsAvailable = dynamicAvailable, onGridDensity = model::setGridDensity,
                                 onSort = model::setSort, onViewerChrome = model::setViewerChrome,
-                                onAddToAlbumAction = model::setAddToAlbumAction, onTrashRetention = onTrashRetention)
+                                onAddToAlbumAction = model::setAddToAlbumAction, onTrashRetention = onTrashRetention,
+                                onDeleteWarningLevel = model::setDeleteWarningLevel)
                         }
                     }
                 }
@@ -140,6 +141,21 @@ class SettingsScreenTest {
         assertEquals(AddToAlbumAction.COPY, runBlocking { repository.settings.first().addToAlbumAction })
         setting.performScrollTo().performClick()
         action(R.string.settings_add_album_copy).assertIsSelected()
+    }
+
+    @Test fun deleteWarningLevelPersistsAtDoubleTextSize() {
+        setup()
+        render(scale = 2f)
+        val setting = compose.onNodeWithTag("settings_delete_warning")
+        fun option(resource: Int) = compose.onNode(hasText(text(resource)) and
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
+        setting.performScrollTo().performClick()
+        option(R.string.settings_delete_warning_archived).assertIsSelected()
+        option(R.string.settings_delete_warning_all).performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+        compose.waitUntil(5_000) { model.state.value.settings?.deleteWarningLevel == DeleteWarningLevel.ALL }
+        assertEquals(DeleteWarningLevel.ALL, runBlocking { repository.settings.first().deleteWarningLevel })
+        setting.performScrollTo().performClick()
+        option(R.string.settings_delete_warning_all).assertIsSelected()
     }
 
     private fun choose(id: Int) {

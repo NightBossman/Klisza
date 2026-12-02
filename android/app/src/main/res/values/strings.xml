@@ -103,6 +103,25 @@
     <string name="trash_delete_private_remain">Elementy Prywatne pozostaną w koszu. Możesz je usunąć po odblokowaniu.</string>
     <string name="trash_deleted">Usunięto na zawsze</string>
     <string name="trash_delete_partial">Usunięto część elementów.</string>
+    <string name="settings_delete_warning">Ostrzeżenia przed usunięciem</string>
+    <string name="settings_delete_warning_off">Wyłączony</string>
+    <string name="settings_delete_warning_archived">Tylko albumy archiwizowane</string>
+    <string name="settings_delete_warning_all">Wszystko</string>
+    <string name="settings_delete_warning_detail">Klisza zawsze ostrzega, gdy trwa wysyłka, element czeka w&#160;Kolejce lub wysyłka kończy się błędem.</string>
+    <string name="delete_transfer_title">Elementy zagrożone usunięciem</string>
+    <string name="delete_transfer_after_receipt">Usuń po potwierdzeniu odbioru</string>
+    <string name="delete_transfer_received_only">Usuń tylko te, które już dotarły</string>
+    <string name="delete_transfer_anyway">Usuń wszystko mimo to</string>
+    <string name="delete_transfer_hold_detail">Po wybraniu „Usuń po potwierdzeniu odbioru” elementy od razu trafią do Kosza. Dla niewysłanych retencja zacznie się dopiero po potwierdzeniu odbioru.</string>
+    <string name="delete_transfer_not_sent">Niewysłane</string>
+    <string name="delete_transfer_state">%1$s · %2$s</string>
+    <string name="delete_transfer_state_code">%1$s (%3$s) · %2$s</string>
+    <plurals name="delete_transfer_permanent">
+        <item quantity="one">%1$s z&#160;nich nie dotrze bez naprawy błędu (%2$s).</item>
+        <item quantity="few">%1$s z&#160;nich nie dotrą bez naprawy błędu (%2$s).</item>
+        <item quantity="many">%1$s z&#160;nich nie dotrze bez naprawy błędu (%2$s).</item>
+        <item quantity="other">%1$s z&#160;nich nie dotrze bez naprawy błędu (%2$s).</item>
+    </plurals>
     <string name="trash_delete_failed">Nie udało się usunąć elementów. Sprawdź dostęp do plików i spróbuj ponownie.</string>
     <plurals name="trash_delete_summary">
         <item quantity="one">Czy usunąć na zawsze %1$s element?</item>
@@ -115,6 +134,12 @@
         <item quantity="few">%1$s elementy nigdy nie dotarły do Ciemni. Po usunięciu nie będzie ich nigdzie.</item>
         <item quantity="many">%1$s elementów nigdy nie dotarło do Ciemni. Po usunięciu nie będzie ich nigdzie.</item>
         <item quantity="other">%1$s elementu nigdy nie dotarło do Ciemni. Po usunięciu nie będzie go nigdzie.</item>
+    </plurals>
+    <plurals name="trash_delete_no_receipt">
+        <item quantity="one">%1$s element bez potwierdzenia odbioru z Ciemni.</item>
+        <item quantity="few">%1$s elementy bez potwierdzenia odbioru z Ciemni.</item>
+        <item quantity="many">%1$s elementów bez potwierdzenia odbioru z Ciemni.</item>
+        <item quantity="other">%1$s elementu bez potwierdzenia odbioru z Ciemni.</item>
     </plurals>
     <string name="trash_restored">Przywrócono z kosza</string>
     <string name="trash_restore_partial">Przywrócono część elementów. Sprawdź dostęp do folderów i czy pliki już w nich są.</string>

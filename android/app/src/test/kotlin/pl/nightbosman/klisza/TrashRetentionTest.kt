@@ -46,4 +46,12 @@ class TrashRetentionTest {
         assertEquals(trashedAt + Int.MAX_VALUE * day,
             retention.deadline(item.trashedPath, trashedAt, Int.MAX_VALUE))
     }
+
+    @Test fun receiptStartsANewRetentionPeriod() {
+        val receiptAt = trashedAt + 5 * day
+        val released = item.copy(retentionStartedAtMs = receiptAt)
+        assertEquals(receiptAt + day / 2, retention.window(listOf(released), 1, receiptAt).nextAt)
+        assertEquals(0, retention.newlyDue(listOf(released), null, 1, receiptAt))
+        assertEquals(1, retention.newlyDue(listOf(released), null, 1, receiptAt + day))
+    }
 }

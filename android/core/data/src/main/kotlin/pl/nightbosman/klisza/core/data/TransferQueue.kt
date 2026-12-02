@@ -17,7 +17,6 @@ sealed interface EnqueueResult {
 data class TransferSource(val item: MediaItemEntity, val trash: TrashEntity?, val album: AlbumEntity?)
 data class QueueProgress(val total: Long, val completed: Long)
 data class DiscardedTransfers(val ciemniaId: String?, val files: List<UUID>, val closed: Boolean)
-data class DeletionTransferStatus(val isOnPc: Boolean, val state: TransferState?, val errorCode: String?)
 
 private val pendingStates = setOf(TransferState.QUEUED, TransferState.SENDING, TransferState.VERIFYING)
 private val EVENT_ERROR_CODE = Regex("E-[NSCFAX][1-6]")
@@ -59,11 +58,6 @@ class TransferQueue(private val database: MediaIndex) {
     }
 
     suspend fun nextBatch(immediate: Boolean = true) = metadata.nextBatch(immediate)
-
-    suspend fun deletionStatus(mediaId: String): DeletionTransferStatus {
-        val transfer = metadata.deletionTransfers(mediaId).firstOrNull()
-        return DeletionTransferStatus(metadata.hasReceipt(mediaId), transfer?.state, transfer?.errorCode)
-    }
 
     internal suspend fun enqueueHeldTrash(item: MediaItemEntity, batchId: String, now: Long) {
         val existing = metadata.deletionTransfers(item.mediaId).firstOrNull { !item.isPrivate || it.privateApproved }
@@ -207,8 +201,8 @@ class TransferQueue(private val database: MediaIndex) {
     }
 
     suspend fun source(mediaId: String): TransferSource? = database.withTransaction {
-        val item = media.item(mediaId)?.takeUnless { it.isMissing } ?: return@withTransaction null
         val trash = metadata.trash(mediaId)
+        val item = media.item(mediaId)?.takeUnless { it.isMissing && trash == null } ?: return@withTransaction null
         val albumId = if (trash != null) trash.originalAlbumId else item.albumId
         TransferSource(item, trash, albumId?.let { media.album(it) })
     }

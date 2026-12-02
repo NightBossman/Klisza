@@ -210,6 +210,7 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                     onShowHidden = viewModel::setShowHidden, onHiddenFolders = albumsViewModel?.let {
                         { navigation.open(GalleryScreen.HIDDEN_FOLDERS) }
                     }, onTrashRetention = trashMaintenance?.let { it::changeRetention },
+                    onDeleteWarningLevel = viewModel::setDeleteWarningLevel,
                     onIncludeHiddenInStats = viewModel::setIncludeHiddenInStats,
                     onCleanerThreshold = cleaner?.let { viewModel::setCleanerThreshold },
                     onClearCleanerIgnores = cleaner?.let { it::clearIgnores }, ciemniaSettings = {
@@ -287,9 +288,10 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                 val openAddToAlbum = addToAlbum?.open
                 val moveToTrash = rememberMoveToTrash(albumTransfers?.deleteCoordinator
                     .takeIf { !BenchmarkMediaSetup.isolated && state.access.canReadMedia && !privateLocked && !readOnlyAlbum },
-                    notice, settings.trashRetention, state.access.allFiles,
-                    privateUnlocked = { inPrivate && privateAccess?.unlocked == true }) { ids ->
-                    if (navigation.state.value.selected == ids) navigation.select(emptySet())
+                    notice, settings.trashRetention, settings.deleteWarningLevel, state.access.allFiles,
+                    privateUnlocked = { inPrivate && privateAccess?.unlocked == true }, loadThumbnail = loadThumbnail) { ids ->
+                    val selected = navigation.state.value.selected
+                    if (selected.any { it in ids }) navigation.select(selected - ids)
                 }
                 val selectionActions: @Composable () -> Unit = {
                     if (selectionSummary != null && toggleFavorites != null && state.access.canReadMedia) {
@@ -348,7 +350,8 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                         var hiding by rememberSaveable { mutableStateOf(false) }
                         val deleteAlbum = rememberDeleteAlbum(albumTransfers?.deleteCoordinator
                             .takeUnless { BenchmarkMediaSetup.isolated || !state.access.canReadMedia || readOnlyAlbum },
-                            albumId, settings.showHidden, settings.trashRetention, state.access.allFiles, scope, notice,
+                            albumId, settings.showHidden, settings.trashRetention, settings.deleteWarningLevel,
+                            state.access.allFiles, scope, notice, loadThumbnail,
                             onHide = { hiding = true }, onCompleted = {
                                 if (navigation.state.value.albumId == albumId) navigation.back()
                             })
