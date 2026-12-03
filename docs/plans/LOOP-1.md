@@ -558,6 +558,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
   - Wszystkie scenariusze PR-TEST-3 przechodzą z Kliszy na emulatorze przeciw `mock-ciemnia` (KL-TEST-3).
   - Pełna wysyłka paczki działa z telefonu referencyjnego do prawdziwej Ciemni na komputerze właściciela.
   - Gotowe, gdy wynik testu od końca do końca, z przepustowością, jest w „Pomiarach”.
+  Wynik (2026-12-03): Zaliczone wszystkie 14 scenariuszy KL-TEST-3/PR-TEST-3, w tym 13 we wspólnym przebiegu, a wstrzymanie odbierania osobno. POCO wysłał 3 elementy, 524 409 B w 466 ms (1,125 MB/s), z potwierdzeniem SHA-256 i „Na PC” (D-360–361). Zaliczone 375 testów Rust, testy JVM, podpisany APK, build Ciemni, lint, granice modułów, zasoby i repo-guard. Wersja 0.11.0.
 
 **Lista kontrolna właściciela (T):**
 - [ ] W Centrum Ciemni „Skanuj kod” prosi o aparat dopiero po tapnięciu. Skan z okna Ciemni i ten sam kod otwarty z aparatu systemowego prowadzą do potwierdzenia komputera i parowania (KL-PAROWANIE-1/2, PR-PAROWANIE-7).

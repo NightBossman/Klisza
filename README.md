@@ -4,11 +4,11 @@
 
 ## Stan prac
 
-**Klisza 0.10.0** prowadzi przez pierwszy start i wybór własnych folderów. W zakładce Zdjęcia można przeglądać Wstęgę z nagłówkami dat i uchwytem szybkiego przewijania, zmieniać gęstość siatki gestem szczypania (4, 8 lub 12 kolumn), sortować elementy i zaznaczać je przeciąganiem. Galeria uzupełnia daty, wymiary, formaty i źródła elementów w tle. Podpisany `klisza.apk` wymaga Androida 13 lub nowszego.
+**Klisza 0.11.0** prowadzi przez pierwszy start i wybór własnych folderów. W zakładce Zdjęcia można przeglądać Wstęgę z nagłówkami dat i uchwytem szybkiego przewijania, zmieniać gęstość siatki gestem szczypania (4, 8 lub 12 kolumn), sortować elementy i zaznaczać je przeciąganiem. Galeria uzupełnia daty, wymiary, formaty i źródła elementów w tle. Podpisany `klisza.apk` wymaga Androida 13 lub nowszego.
 
-**Ciemnia 0.10.0** działa w zasobniku Windows, paruje się kodem QR i odbiera pliki przez TLS 1.3 z wznowieniem i deduplikacją. Ogłasza się w sieci przez mDNS, prowadzi dziennik odbiorów i pokazuje powiadomienia. Transfer można sprawdzić narzędziem [`mock-phone`](tools/mock-phone/README.md).
+**Ciemnia 0.11.0** działa w zasobniku Windows, paruje się kodem QR i odbiera pliki przez TLS 1.3 z wznowieniem i deduplikacją. Ogłasza się w sieci przez mDNS, prowadzi dziennik odbiorów i pokazuje powiadomienia. Transfer można sprawdzić narzędziem [`mock-phone`](tools/mock-phone/README.md).
 
-W kodzie Kliszy po wydaniu 0.10.0 Centrum Ciemni umożliwia parowanie kodem QR z własnego skanera i z aparatu systemowego. Wskaźnik w górnym pasku pokazuje dostępność sparowanej Ciemni, a Ustawienia pozwalają podać adres ręczny lub zapomnieć Ciemnię.
+Centrum Ciemni w Kliszy umożliwia parowanie kodem QR z własnego skanera i z aparatu systemowego. Wskaźnik w górnym pasku pokazuje dostępność sparowanej Ciemni, a Ustawienia pozwalają podać adres ręczny lub zapomnieć Ciemnię.
 
 „Wyślij do Ciemni” w Przeglądarce i na pasku zaznaczenia dodaje Paczkę do trwałej Kolejki. Elementy z albumu Prywatne wymagają potwierdzenia. W Ustawieniach można wybrać wysyłkę od razu lub ręcznie z Centrum Ciemni. Wysyłka korzysta z Wi-Fi bez limitu danych, pokazuje postęp w powiadomieniu i może działać po zamknięciu Kliszy. Przerwany plik wznawia od miejsca zapisanego przez Ciemnię. Dopiero po potwierdzeniu odbioru element dostaje znacznik „Na PC”.
 
@@ -112,4 +112,4 @@ git config core.hooksPath .githooks
 
 Hook uruchamia repo-guard w trybie --staged: sprawdza komentarze, długość STATUS.md i zakazane pliki w indeksie Gita. Generatory Lucide i ICO mają tryb --check, wykonywany także w CI.
 
-Pełna instrukcja instalacji obu aplikacji powstanie w kategorii W, gdy Klisza będzie wysyłać pliki do Ciemni.
+Pełna instrukcja instalacji obu aplikacji powstanie w kategorii W.

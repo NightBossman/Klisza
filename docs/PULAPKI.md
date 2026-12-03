@@ -52,6 +52,8 @@ Sterownik T7 potrzebuje zakończonego startu (`sys.boot_completed=1`), działaj�
 
 Test wygasłego kodu z czasem ważności równym zero potrzebuje wcześniejszego sparowania. Bez niego Ciemnia zamyka port przed wydaniem kodu, a sterownik Rust dostaje E-X1 przy uruchamianiu instancji. Przygotuj wcześniejsze parowanie i zachowaj tożsamość w restarcie. Dopiero wtedy klient może dostać E-S4 przez HTTPS.
 
+Po zatrzymaniu emulatora Windows może jeszcze blokować plik `snapshots/default_boot/ram.img`. Przed usunięciem tymczasowego SDK poczekaj na wyjście wszystkich procesów uruchomionych z jego katalogu. Filtruj po pełnej ścieżce programu, żeby sprzątanie objęło wyłącznie procesy tej próby.
+
 ### Brak wpisu MediaStore po przeniesieniu do Kosza
 
 Po przeniesieniu element znika z MediaStore, a synchronizacja może oznaczyć jego oryginalny rekord jako brakujący. Jeśli Kolejka zgłasza F1 po usunięciu z opcją „Usuń po potwierdzeniu odbioru”, sprawdź wpis i plik Kosza. Dla wpisu Kosza źródłem wysyłki jest jego ścieżka w manifeście, a nie bieżąca dostępność oryginalnego wpisu MediaStore.

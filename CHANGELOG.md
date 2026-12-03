@@ -4,6 +4,17 @@ Zmiany w Kliszy i Ciemni widoczne dla użytkownika. Format według [Keep a Chang
 
 ## [Nieopublikowane]
 
+## [0.11.0] - 2026-12-03
+
+### Dodano
+- Dodano parowanie Kliszy z Ciemnią kodem QR, wskaźnik połączenia i adres ręczny.
+- Dodano trwałą Kolejkę Paczek, wysyłkę przez Wi-Fi bez limitu danych i automatyczne wznowienie przerwanej wysyłki.
+- Dodano powiadomienia o postępie, potwierdzonym odbiorze i błędach oraz znacznik „Na PC”.
+- Dodano Centrum Ciemni z postępem, Historią, sprawdzaniem obecności plików na PC, diagnostyką i Dziennikiem zdarzeń.
+- Dodano ostrzeżenia przed usunięciem niewysłanych elementów, wysyłkę z Kosza i uruchamianie retencji po odbiorze.
+- Dodano archiwizację albumów, wysyłkę nowych elementów, odtwarzanie znaczników „Na PC” i zmianę nazwy folderu na PC.
+- Dodano sekcję „Kopia zapasowa” w Statystykach.
+
 ## [0.10.0] - 2026-11-29
 
 ### Dodano
