@@ -1,5 +1,8 @@
 # Licencje zależności
 
+Ten wykaz obejmuje składniki osób trzecich używane w Kliszy, Ciemni oraz
+w narzędziach projektu. Zastrzeżenie praw do projektu opisuje [LICENSE](LICENSE).
+
 ## Generator danych demonstracyjnych (B1)
 
 Wyłącznie narzędzie `tools/demo-media` używa poniższych kodeków; nie są zależnościami Ciemni ani Kliszy. Bezpośrednie wersje są przypięte w Cargo.toml, przechodnie w Cargo.lock. Istniejące serde, serde_json, ring, png, bytemuck i num-traits zachowują licencje opisane dalej.
@@ -20,6 +23,8 @@ Wyłącznie narzędzie `tools/demo-media` używa poniższych kodeków; nie są z
 | FFmpeg, tylko odtwarzanie wzorców lavfi | N-111584-ga4e616824b-20230722 | GPL-3.0-or-later dla lokalnego buildu z libx264; [FFmpeg](https://ffmpeg.org/legal.html), [rewizja](https://github.com/FFmpeg/FFmpeg/tree/a4e616824b). Binarka nie jest dystrybuowana. |
 
 MP4/WebM w `tools/demo-media/fixtures/` zawierają wyłącznie wzorzec testsrc2 i syntetyczny ton sine. Licencja narzędzia nie obejmuje wygenerowanych mediów; wzorce są własnymi danymi testowymi projektu.
+
+## Android
 
 Wersje bezpośrednich zależności Androida są przypięte w `android/gradle/libs.versions.toml`.
 Biblioteki Compose dziedziczą dokładne wersje z BOM. Kolejne zależności dochodzą wraz z etapami, które ich używają.
