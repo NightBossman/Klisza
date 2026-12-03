@@ -48,6 +48,10 @@ W próbie podziału wydania po zakończeniu Gradle `tar` zgłosił `transforms: 
 
 W T7 emulator Androida 13 przeszedł wstępne sprawdzenie miejsca, po czym odmówił utworzenia `userdata`. Sprawdź końcówkę `emulator.log` i `disk.dataPartition.size` w `config.ini` danego AVD. Emulator podnosi mniejsze ustawienie do 6 GiB i wymaga około 7,2 GiB wolnego przy pierwszym starcie. Ustaw `ANDROID_AVD_HOME` przed utworzeniem AVD na woluminie z zapasem miejsca i po odbiorze usuń katalog próbny. [Kod sprawdzania miejsca w emulatorze](https://android.googlesource.com/platform/external/qemu/+/emu-master-dev/android-qemu2-glue/main.cpp).
 
+Emulator 37.3.10 w W1 zgłosił `Broken AVD system path` mimo poprawnej ścieżki do obrazu. W logu poprzedzało go ostrzeżenie o braku `platform-tools` w tymczasowym SDK. Skopiowanie tam plików ADB z zainstalowanego SDK usunęło błąd. Plik AVD `.ini` może wskazywać katalog danych na innym woluminie.
+
+Zapis `adb exec-out screencap -p` przez funkcję PowerShell zmienił bajty PNG w tekst. W PowerShellu 7.4+ przekieruj wyjście bezpośrednio z wywołania natywnego `& $adb -s <emulator> exec-out screencap -p > zrzut.png` i sprawdź nagłówek PNG.
+
 Sterownik T7 potrzebuje zakończonego startu (`sys.boot_completed=1`), działającego ADB i połączenia z `AndroidWifi`. Sam stan `device` nie wystarcza. `adb root` restartuje ADB emulatora, więc po użyciu sprawdź stan urządzenia i dopiero wtedy instaluj APK. Serwer testowy nasłuchuje na pętli zwrotnej, a w kodzie parowania Klisza otrzymuje adres hosta widziany z emulatora. Opcje CLI `--bind` i `--advertise` o różnych adresach są odrzucane dla nasłuchu na pętli zwrotnej.
 
 Test wygasłego kodu z czasem ważności równym zero potrzebuje wcześniejszego sparowania. Bez niego Ciemnia zamyka port przed wydaniem kodu, a sterownik Rust dostaje E-X1 przy uruchamianiu instancji. Przygotuj wcześniejsze parowanie i zachowaj tożsamość w restarcie. Dopiero wtedy klient może dostać E-S4 przez HTTPS.

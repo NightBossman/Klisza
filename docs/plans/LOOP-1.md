@@ -589,13 +589,14 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 ## W · Wydanie 1.0
 
 - **W1 · README i pliki repozytorium** (D-104): pełne README, zrzuty z emulatora w `docs/img/`, `LICENSE`, `THIRD_PARTY_NOTICES.md`, instrukcja ustawienia opisu, tematów i obrazu podglądu repozytorium.
+  - Wynik (2026-12-03): README opisuje obie aplikacje, instalację i aktualizację z tego samego wydania (PR-WERSJA-3), parowanie, diagnostykę, budowanie oraz konfigurację metadanych GitHuba. Dodano LICENSE, uporządkowano wykaz licencji zależności i wykonano trzy zrzuty z wydania v0.11.0 na emulatorze Androida 13 (D-362). Zaliczone 31 testów narzędzi, kontrole generatorów ikon, repo-guard, podpis APK, odnośniki lokalne i wymiary grafiki podglądu (DS-GRAFIKA-3).
 - **W2 · Raport zgodności.** `docs/plans/LOOP-1-RAPORT.md`: tabela wszystkich identyfikatorów `KL-`, `CI-`, `PR-` i `DS-` ze stanem (zrealizowane / odstępstwo / pominięte) i odnośnikiem do testu albo pozycji listy kontrolnej. Na końcu zbiorcze wyniki pomiarów.
 - **W3 · Wydanie 1.0.0.**
   - `CHANGELOG.md` dostaje sekcję `[1.0.0]` z podsumowaniem pętli, `STATUS.md` oznacza pętlę 1 jako zamkniętą, powstaje tag `v1.0.0`, a wydanie nie jest już oznaczone jako pre-release.
   - Gotowe, gdy wydanie zawiera APK i `ciemnia.exe`, a README opisuje instalację przez Obtainium.
 
 **Lista kontrolna właściciela (W):**
-- [ ] README wygląda profesjonalnie na GitHubie, z diagramem, zrzutami i ikonami.
+- [ ] README wygląda profesjonalnie na GitHubie, z diagramem, zrzutami i ikonami. Zaleca aktualizację Kliszy i Ciemni z tego samego wydania (PR-WERSJA-3).
 - [ ] Instalacja 1.0.0 przez Obtainium (albo ADB) i aktualizacja Ciemni z wydania działają.
-- [ ] Ustawiono obraz podglądu repozytorium według instrukcji z README.
+- [ ] Ustawiono opis, tematy i obraz podglądu repozytorium 1280 × 640 według instrukcji z README (DS-GRAFIKA-3).
 - [ ] Pierwszy tydzień używania jest notowany w `docs/backlog/PETLA-2-KANDYDACI.md`, w sekcji „Obserwacje”.

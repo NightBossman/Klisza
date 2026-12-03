@@ -2159,3 +2159,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Podpisana Klisza 0.10.0 wysłała z POCO przez Wi-Fi trzy pliki demonstracyjne do natywnej Ciemni 0.10.0 zbudowanej jako release. Próba używała osobnych ustawień, folderu zapisu i tożsamości DPAPI. Przepustowość wynika z liczby odebranych bajtów i odstępu między początkiem a zakończeniem Paczki.
 - **Dlaczego:** Próba obejmuje cały transfer z aplikacji i porównanie SHA-256. Dane oraz tożsamość zainstalowanej Ciemni właściciela są poza katalogiem próby.
+
+### D-362 · Zrzuty wydania i obraz podglądu repozytorium (etap W1)
+
+- **Decyzja:** README pokazuje Zdjęcia, Przeglądarkę i Albumy z APK opublikowanego w v0.11.0, na emulatorze Androida 13 z plikami z `demo-media`. Obraz podglądu 1280 × 640 i jego źródło SVG pochodzą z zestawu graficznego repozytorium.
+- **Dlaczego:** Te ekrany pokazują główne widoki galerii i akcję wysyłki. Użycie opublikowanego APK pozwala właścicielowi uzyskać ten sam interfejs po instalacji z wydania.

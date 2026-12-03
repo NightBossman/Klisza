@@ -1,115 +1,188 @@
 # Klisza i Ciemnia
 
-**Klisza** to powstająca galeria na Androida, pisana w Kotlinie i Jetpack Compose. **Ciemnia** to jej odbiornik na Windows, pisany w Rust.
+<table>
+  <tr>
+    <td><img src="docs/img/klisza-icon.png" width="56" alt=""></td>
+    <td><strong>Klisza</strong> to galeria zdjęć i filmów na Androida.</td>
+    <td><img src="docs/img/ciemnia-icon.png" width="56" alt=""></td>
+    <td><strong>Ciemnia</strong> odbiera pliki z Kliszy na komputerze z Windowsem.</td>
+  </tr>
+</table>
 
-## Stan prac
+[![Stan buildu CI](https://github.com/NightBossman/Klisza/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/NightBossman/Klisza/actions/workflows/ci.yml)
+[![Wersja 0.11.0](https://img.shields.io/badge/wersja-0.11.0-b56a26)](https://github.com/NightBossman/Klisza/releases/tag/v0.11.0)
+![Android 13+](https://img.shields.io/badge/Android-13%2B-3d7450)
+![Windows 10 i 11](https://img.shields.io/badge/Windows-10%20%2F%2011-3368a1)
 
-**Klisza 0.11.0** prowadzi przez pierwszy start i wybór własnych folderów. W zakładce Zdjęcia można przeglądać Wstęgę z nagłówkami dat i uchwytem szybkiego przewijania, zmieniać gęstość siatki gestem szczypania (4, 8 lub 12 kolumn), sortować elementy i zaznaczać je przeciąganiem. Galeria uzupełnia daty, wymiary, formaty i źródła elementów w tle. Podpisany `klisza.apk` wymaga Androida 13 lub nowszego.
+Klisza porządkuje zdjęcia i filmy zapisane na telefonie. Gdy chcesz zachować kopię, wysyła wybrane elementy lub nowe pliki z albumów archiwizowanych do Ciemni w sieci lokalnej. Kopie trafiają do wybranego folderu na PC i są dostępne w Eksploratorze plików. Galeria działa samodzielnie, a połączenie z Ciemnią jest potrzebne do wysyłki i sprawdzania kopii.
 
-**Ciemnia 0.11.0** działa w zasobniku Windows, paruje się kodem QR i odbiera pliki przez TLS 1.3 z wznowieniem i deduplikacją. Ogłasza się w sieci przez mDNS, prowadzi dziennik odbiorów i pokazuje powiadomienia. Transfer można sprawdzić narzędziem [`mock-phone`](tools/mock-phone/README.md).
+## Funkcje
 
-Centrum Ciemni w Kliszy umożliwia parowanie kodem QR z własnego skanera i z aparatu systemowego. Wskaźnik w górnym pasku pokazuje dostępność sparowanej Ciemni, a Ustawienia pozwalają podać adres ręczny lub zapomnieć Ciemnię.
+### Klisza na Androida
 
-„Wyślij do Ciemni” w Przeglądarce i na pasku zaznaczenia dodaje Paczkę do trwałej Kolejki. Elementy z albumu Prywatne wymagają potwierdzenia. W Ustawieniach można wybrać wysyłkę od razu lub ręcznie z Centrum Ciemni. Wysyłka korzysta z Wi-Fi bez limitu danych, pokazuje postęp w powiadomieniu i może działać po zamknięciu Kliszy. Przerwany plik wznawia od miejsca zapisanego przez Ciemnię. Dopiero po potwierdzeniu odbioru element dostaje znacznik „Na PC”.
+- **Zdjęcia i Przeglądarka.** Wstęga z nagłówkami dat, szybkie przewijanie, siatka 4/8/12 kolumn i zaznaczanie przeciąganiem. Przeglądarka obsługuje zdjęcia ruchome, animowane GIF i WebP oraz filmy z Paskiem klatek i regulacją prędkości.
+- **Albumy.** Własne foldery i okładki, Ulubione, Zrzuty ekranu, przenoszenie i kopiowanie z opcją „Cofnij”, ukrywanie folderów oraz Znak wodny zapisywany na kopii zdjęcia.
+- **Prywatne i Kosz.** Dostęp do Prywatnych przez odcisk palca lub blokadę ekranu telefonu. Pliki w Prywatnych są przechowywane bez szyfrowania. Kosz przywraca element w oryginalnym folderze i ma konfigurowalną retencję.
+- **Statystyki i Sprzątacz.** Rekordy galerii, podziały według źródeł i formatów oraz wykresy. Sprzątacz wyszukuje m.in. Duplikaty, Podobne i stare zrzuty ekranu, z podglądem przed przeniesieniem do Kosza.
+- **Centrum Ciemni.** Parowanie kodem QR, trwała Kolejka Paczek, Historia, powiadomienia i diagnostyka. Znacznik „Na PC” pojawia się po potwierdzonym odbiorze. Albumy archiwizowane mogą automatycznie wysyłać nowe pliki, a „Usuń po potwierdzeniu odbioru” wstrzymuje retencję w Koszu do czasu odebrania pliku.
 
-Powiadomienie o postępie pozwala wstrzymać Paczkę. Przycisk „Wznów” w Centrum Ciemni podejmuje jej wysyłkę. Klisza powiadamia o potwierdzonym odbiorze i błędach wysyłki. Ustawienia → Powiadomienia prowadzą do kanałów Androida i pozwalają włączyć dodatkowe powiadomienie „Ciemnia dostępna”.
+### Ciemnia na Windows
 
-Centrum Ciemni pokazuje stan połączenia, wolne miejsce, folder zapisu i postęp wysyłki. W Kolejce można zmienić tryb, wysłać wybrany element, pominąć go lub usunąć z Kolejki. Historia pokazuje sposób odbioru i pozwala sprawdzić, czy odebrany plik nadal jest na PC, albo przejść do elementu w siatce.
+- **Zasobnik i parowanie.** Włączanie i wstrzymywanie odbierania, jednorazowy kod QR, powiadomienia i opcjonalny autostart.
+- **Odbieranie w sieci lokalnej.** Wykrywanie przez mDNS, przesyłanie przez TLS 1.3, wznowienie od zapisanego miejsca, sprawdzenie SHA-256 i deduplikacja.
+- **Zapis na PC.** Wybór folderu zapisu i układu podfolderów według daty lub albumu. Dziennik odbiorów pozwala Kliszy sprawdzić, czy kopia nadal jest na dysku.
 
-Karty błędów pokazują kod, przyczynę, radę i czas lub warunek ponowienia wysyłki. „Testuj połączenie” sprawdza kolejno sieć, dostęp do Ciemni i stan odbierania. Przepustowość można sprawdzić osobnym przyciskiem. „Kopiuj dziennik” kopiuje do schowka do 500 ostatnich zdarzeń transferu i diagnostyki wraz z danymi wersji i modelem telefonu.
+## Zrzuty ekranu
 
-Przeglądarka otwiera element z kafelka, pozwala przesuwać między sąsiadami w kolejności siatki i zamyka się gestem w dół. Zdjęcia można powiększać podwójnym tapnięciem i szczypaniem. GIF i animowany WebP odtwarzają się w pętli, a przytrzymanie zdjęcia ruchomego uruchamia osadzony klip. Filmy czekają na przycisk Odtwórz. Pasek klatek pozwala podejrzeć dowolny moment filmu bez odtwarzania. Można też wyciszyć film i zmienić prędkość, a Przeglądarka zapętla filmy do 30 s i pamięta pozycję w dłuższych.
+<table>
+  <tr>
+    <td><img src="docs/img/klisza-zdjecia.png" width="240" alt="Wstęga ze zdjęciami i filmami w siatce czterech kolumn"></td>
+    <td><img src="docs/img/klisza-przegladarka.png" width="240" alt="Pełnoekranowa Przeglądarka ze zdjęciem i paskiem akcji"></td>
+    <td><img src="docs/img/klisza-albumy.png" width="240" alt="Zakładka Albumy z kolekcjami i okładkami folderów"></td>
+  </tr>
+  <tr>
+    <td>Zdjęcia</td>
+    <td>Przeglądarka</td>
+    <td>Albumy</td>
+  </tr>
+</table>
 
-W Opcjach Przeglądarki można otworzyć Szczegóły, udostępnić element, przekazać go do innej aplikacji lub otworzyć systemowe kadrowanie tapety dla zdjęcia. Szczegóły pokazują metadane pliku i osobne daty z oznaczeniem rozbieżności.
+Zrzuty pochodzą z emulatora Androida 13 z Kliszą z wydania 0.11.0 i danymi z [generatora demonstracyjnego](tools/demo-media/README.md).
 
-W Przeglądarce i w trybie zaznaczania przycisk Ulubione dodaje lub zdejmuje serce. Siatka pokazuje zapisane serca na kafelkach. Przy mieszanym zaznaczeniu pierwszy tap uzupełnia brakujące serca, a kolejny zdejmuje je z całej grupy.
+## Architektura
 
-Znak wodny w Opcjach Przeglądarki i w trybie zaznaczania otwiera edytor tekstu z podglądem i presetami. Klisza zapisuje kopie obok oryginałów. Zapis wielu zdjęć można przerwać, a filmy są pomijane.
-
-Menedżer plików i inne aplikacje mogą otworzyć zdjęcie lub film w Kliszy. Przeglądarka pozwala przesuwać między elementami tego samego albumu, gdy rozpozna otwarty element w indeksie i ma dostęp do sąsiadów. Plik spoza indeksu otwiera się samodzielnie.
-
-Zakładka Albumy pokazuje kolekcje i grupuje foldery w sekcjach Aparat, Moje albumy i Pozostałe. Okładki można przeglądać w dwóch lub trzech kolumnach albo na liście. Wnętrze albumu ma własne sortowanie i korzysta z tej samej gęstości siatki co Zdjęcia. Zrzuty ekranu łączą zdjęcia i nagrania ekranu oraz pozwalają filtrować według aplikacji źródłowej.
-
-„Dodaj do albumu” w zaznaczeniu i Opcjach Przeglądarki pokazuje miniatury, foldery i ostatnio używane cele. W Ustawieniach można wybrać „Pytaj”, „Zawsze przenoś” albo „Zawsze kopiuj”. Okienko w trybie „Pytaj” pokazuje pomijane duplikaty i wolne miejsce. Po operacji przez osiem sekund można ją cofnąć lub przejść do albumu. Wybranie Ulubionych dodaje znaczniki z opcją „Cofnij”.
-
-„Nowy album” jest dostępny w Albumach i w arkuszu „Dodaj do albumu”. Można użyć zaznaczonych elementów, wybrać je z siatki lub zostawić album pusty. Folder w `Pictures` powstaje przy zapisie pierwszego elementu.
-
-Własny folder można przemianować z menu albumu. Opcje Przeglądarki pozwalają zmienić nazwę pliku z zachowaniem rozszerzenia. Okładkę można wybrać z siatki albumu albo ustawić z Przeglądarki. Klisza usuwa pusty własny folder po przeniesieniu ostatniego elementu, a „Cofnij” odtwarza folder razem z ustawieniami albumu.
-
-Menu albumu pozwala ukryć folder w Kliszy lub w całym telefonie. Przy jednym rozpoznanym właścicielu można też ukryć pliki tej aplikacji. Widoczność przywraca się w Ustawieniach w „Ukrytych folderach”. Albumy proponują ukrycie wykrytych folderów pamięci podręcznej, a opcjonalny filtr małych obrazków oczyszcza Wstęgę według wybranego progu.
-
-„Dodaj do albumu” przenosi pliki do Prywatnych na pamięci telefonu. Album otwiera się odciskiem palca lub blokadą ekranu telefonu i zamyka się po wyjściu, wygaszeniu ekranu albo 15 sekundach w tle. „Wyjmij z Prywatnych” pozwala wskazać album docelowy po odblokowaniu. Blokada chroni widok albumu w Kliszy. Pliki są przechowywane bez szyfrowania. Przed przesiadką z Galerii MIUI wyjmij pliki z jej albumu prywatnego, aby Klisza mogła je zobaczyć.
-
-W bieżącym kodzie Kliszy akcja „Usuń” w Przeglądarce i na pasku zaznaczenia przenosi elementy do kosza. Pasek „Przeniesiono do kosza” pozwala wybrać „Cofnij”. Przenoszenie wymaga dostępu do wszystkich plików, a w Prywatnych także odblokowania albumu.
-
-Klisza ostrzega przed usunięciem elementów czekających na wysyłkę lub z błędem. W Ustawieniach → Pliki można rozszerzyć ostrzeżenia na niewysłane elementy z albumów archiwizowanych lub na wszystkie bez odbioru. „Usuń po potwierdzeniu odbioru” od razu przenosi elementy do Kosza. Klisza może je wysłać z Kosza, a retencja rusza po odbiorze. Gdy oczekujący plik zostanie usunięty przez inną aplikację, Kolejka sygnalizuje brak kodem F1.
-
-W menu albumu można włączyć „Archiwizuj w Ciemni”, wysłać brakujące elementy albo przejść przez Sprzątacza, wysyłkę i opcjonalne zwolnienie miejsca. Przy nowych plikach Klisza może wyświetlać przypomnienie na okładce lub wysyłać je automatycznie. Statystyki → Kopia zapasowa pokazują postęp i datę ostatniego potwierdzonego odbioru. Przy pierwszym połączeniu z Ciemnią Klisza odtwarza znaczniki „Na PC” dla dostępnych kopii. W układzie „Według albumu” można po zmianie nazwy albumu zlecić zmianę nazwy folderu także na PC.
-
-Kosz w Albumach pokazuje pozostałe dni i stan Ciemni. „Przywróć” odtwarza oryginalny folder i zachowuje datę pliku. Elementy z Prywatnych są zebrane pod jednym kafelkiem z blokadą. Manifest na każdym wolumenie pozwala odtworzyć wpisy Kosza po ponownej instalacji Kliszy.
-
-W Ustawieniach → Pliki można zmienić retencję Kosza. Klisza ostrzega, jeśli skrócenie terminu od razu usunie część elementów. Przed upływem retencji pokazuje baner i, po uzyskaniu zgody, powiadomienie z akcjami „Otwórz kosz” i „Przywróć wszystkie”. Automatyczne wygasanie pomija elementy czekające na wysyłkę do Ciemni.
-
-„Usuń album” pokazuje liczbę i rozmiar elementów, okres retencji i stan odbioru w Ciemni. Klisza zachowuje folder systemowy lub folder aplikacji oraz pliki spoza siatki. Zaznaczenie w Koszu można usunąć na zawsze albo opróżnić bieżący widok po potwierdzeniu. Usunięcie elementów Prywatnych wymaga odblokowania ich części Kosza.
-
-W Kliszy Statystyki z menu galerii pokazują liczbę zdjęć i filmów, zajmowane miejsce, rekordy z miniaturami oraz informacje o Koszu i podejrzanych datach. Rekord można otworzyć w Przeglądarce albo wskazać w siatce jego albumu. Przełącznik „Uwzględnij ukryte” ma wspólną wartość ze swoim odpowiednikiem w Ustawieniach.
-
-Statystyki pokazują też rzeczywiste formaty elementów, rozdzielczości i klatkaż filmów, modele aparatów, największe foldery oraz źródła zrzutów ekranu. Wykresy obejmują lata, miesiące, dni tygodnia i godziny. Tapnięcie miesiąca przenosi do Wstęgi, a modele aparatów i klatkaż uzupełniają się w tle z widocznym postępem.
-
-Sprzątacz pokazuje osiem kategorii i szacuje, ile miejsca można odzyskać w całej galerii albo w wybranym albumie. W grupach Duplikatów i Podobnych oznacza egzemplarz do zachowania, a tapnięcie miniatury otwiera Przeglądarkę w obrębie grupy. Sugestie można ignorować, pokazać w siatce albumu albo po potwierdzeniu przenieść do kosza. Progi kategorii i czyszczenie listy ignorowanych są w Ustawieniach.
-
-Najnowsze wydanie obu aplikacji jest na stronie [Wydania](https://github.com/NightBossman/Klisza/releases). Bieżący etap i zadania właściciela są w [STATUS.md](STATUS.md), a zmiany w wydaniach w [CHANGELOG.md](CHANGELOG.md).
-
-## Instalacja Ciemni
-
-Ciemnia działa na Windows 10 22H2 i Windows 11 (x86_64) i nie wymaga instalowania Visual C++ Redistributable.
-
-1. Pobierz `ciemnia.exe` z najnowszego wydania na stronie [Wydania](https://github.com/NightBossman/Klisza/releases).
-2. Uruchom plik z dowolnego miejsca, np. z folderu Pobrane. Ciemnia kopiuje się do `%LOCALAPPDATA%\Ciemnia\`, włącza autostart, uruchamia zainstalowaną kopię i wita się powiadomieniem.
-3. Gdy Windows zapyta o zaporę, zezwól Ciemni na dostęp w sieciach prywatnych.
-4. Pliki trafiają domyślnie do `Obrazy\Ciemnia`. Ustawienia, certyfikat, dziennik odbiorów i logi są w `%APPDATA%\Ciemnia\`.
-
-Aktualizacja polega na uruchomieniu nowszego `ciemnia.exe`. Gdy trwa odbieranie, Ciemnia prosi o ponowienie aktualizacji po jego zakończeniu. Polecenie `ciemnia.exe --uninstall` usuwa autostart i program; dane w `%APPDATA%\Ciemnia\` usuwa dopiero po osobnym potwierdzeniu, a odebranych plików nie usuwa nigdy. `ciemnia.exe --version` wypisuje wersję aplikacji i protokołu.
-
-## Ikona Ciemni w Windows
-
-Windows 11 domyślnie ukrywa nowe ikony w obszarze przepełnienia zasobnika. Po uruchomieniu Ciemni kliknij strzałkę obok zegara i przeciągnij jej ikonę na pasek zadań. Możesz też otworzyć **Ustawienia → Personalizacja → Pasek zadań → Inne ikony zasobnika systemowego** i włączyć Ciemnię; nazwy sekcji zależą od wersji Windows. Szczegóły opisuje [pomoc Microsoft](https://support.microsoft.com/pl-pl/windows/experience/personalization/customize-the-taskbar-in-windows).
-
-Prawy przycisk od razu otwiera menu, a lewy otwiera je po upływie czasu dwukliku. Dwuklik otwiera folder zapisu w Eksploratorze. Menu pozwala włączyć lub wstrzymać odbieranie, sparować lub zapomnieć urządzenie, wybrać folder zapisu, układ podfolderów, tryb powiadomień, limit rozmiaru pliku i obsługę duplikatów oraz przełączyć autostart. Wybór nowego folderu nie przenosi plików już odebranych ani rozpoczętych odbiorów.
-
-„Sparuj nowe urządzenie…” otwiera okno z kodem parowania w postaci QR, ważnym przez 5 minut. „O programie Ciemnia” pokazuje wersję aplikacji, protokołu i licencje zależności, a „Otwórz dziennik zdarzeń” otwiera folder logów.
-
-## Struktura
-
-- `docs/` — specyfikacje, decyzje, słownik, plany i mapy testów.
-- `assets/` — wzorce ikon i grafiki projektu.
-- `android/` — moduły Kliszy, testy i generator Baseline Profile.
-- `desktop/` — rdzeń niezależny od Win32 i plik wykonywalny Ciemni.
-- `tools/` — generatory ikon, strażnik repozytorium, kontrole buildów oraz narzędzia do testowania protokołu i transferu.
-
-Szczegóły i dozwolone zależności opisuje [struktura repozytorium](docs/struktura.md).
-
-## Dokumentacja
-
-- [Instrukcje pracy](AGENTS.md)
-- [Słownik](docs/SLOWNIK.md)
-- [Decyzje](docs/DECISIONS.md)
-- [Plan pętli 1](docs/plans/LOOP-1.md)
-- [Specyfikacja Kliszy](docs/SPEC-KLISZA.md)
-- [Specyfikacja Ciemni](docs/SPEC-CIEMNIA.md)
-- [Protokół Klisza ↔ Ciemnia](docs/PROTOCOL.md)
-- [Testy zgodności protokołu](docs/TESTY-PROTOKOLU.md)
-- [Wygląd i język interfejsu](docs/DESIGN.md)
-- [Historia zmian](CHANGELOG.md)
-
-## Praca z repozytorium
-
-Po sklonowaniu repozytorium należy włączyć kontrolę przed commitami:
-
-```sh
-git config core.hooksPath .githooks
+```mermaid
+flowchart LR
+    subgraph Android["Android · Klisza"]
+        direction TB
+        Library["MediaStore i pliki"] --> Index["Indeks Room"]
+        Index --> Gallery["Galeria w Jetpack Compose"]
+        Gallery --> Queue["Kolejka Paczek i WorkManager"]
+    end
+    subgraph Windows["Windows · Ciemnia"]
+        direction TB
+        Receiver["Odbiornik w Rust"] --> Folder["Folder zapisu"]
+        Receiver --> Journal["Dziennik odbiorów"]
+    end
+    Queue -->|"Paczki przez TLS 1.3"| Receiver
+    Receiver -->|"Potwierdzenia odbioru"| Queue
+    Receiver -.->|"Wykrywanie przez mDNS"| Queue
 ```
 
-Hook uruchamia repo-guard w trybie --staged: sprawdza komentarze, długość STATUS.md i zakazane pliki w indeksie Gita. Generatory Lucide i ICO mają tryb --check, wykonywany także w CI.
+Przy parowaniu Klisza zapamiętuje odcisk certyfikatu Ciemni. Zasady wykrywania, parowania i wznowienia opisuje [protokół Klisza ↔ Ciemnia](docs/PROTOCOL.md).
 
-Pełna instrukcja instalacji obu aplikacji powstanie w kategorii W.
+## Wymagania
+
+- **Klisza** wymaga Androida 13 lub nowszego.
+- **Ciemnia** działa na Windows 10 22H2 i Windows 11 (x86_64). Pakiet Visual C++ Redistributable jest zbędny.
+- **Transfer** wymaga wspólnej sieci lokalnej. Telefon korzysta z Wi-Fi bez limitu danych. Komputer może być połączony z tą samą siecią przewodowo.
+
+## Instalacja i aktualizacja
+
+**Pobierz Kliszę i Ciemnię z tego samego wydania i aktualizuj obie razem.** Pliki `klisza.apk` i `ciemnia.exe` są na stronie [Wydania](https://github.com/NightBossman/Klisza/releases). Do prywatnego repozytorium trzeba zalogować się kontem z dostępem.
+
+### Klisza z wydania GitHub
+
+1. Na telefonie otwórz wybrane wydanie i pobierz `klisza.apk` z sekcji **Assets**.
+2. Otwórz APK. Jeśli Android zapyta o zgodę na instalowanie z tego źródła, zezwól aplikacji, z której otwierasz plik.
+3. Nowszy podpisany APK instaluj na obecnej Kliszy, aby zachować jej dane.
+
+### Klisza przez Obtainium
+
+1. Zainstaluj [Obtainium z oficjalnego wydania](https://github.com/ImranR98/Obtainium/releases).
+2. W Obtainium dodaj aplikację z adresem `https://github.com/NightBossman/Klisza`. Aby pobierać wydania 0.x, włącz uwzględnianie wydań wstępnych (pre-release).
+3. Dopóki repozytorium jest prywatne, ustaw w Obtainium token GitHub ograniczony do tego repozytorium, z uprawnieniem **Contents: Read-only**. [Instrukcja Obtainium dla GitHuba](https://wiki.obtainium.imranr.dev/sources/#github)
+4. Wybierz **Instaluj** lub **Aktualizuj**. Przy pierwszej instalacji Android może poprosić o zgodę na instalowanie APK przez Obtainium.
+
+### Klisza przez ADB
+
+Zainstaluj [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools), włącz **Debugowanie USB**, podłącz telefon i zaakceptuj komunikat o zaufaniu do komputera. Polecenia uruchom w katalogu z pobranym APK.
+
+```powershell
+adb devices
+adb install -r klisza.apk
+```
+
+Na Xiaomi przed instalacją sprawdź opcje z sekcji [MIUI](#miui). Potwierdź instalację na ekranie telefonu, gdy system wyświetli monit. [Dokumentacja ADB](https://developer.android.com/tools/adb)
+
+### Ciemnia z wydania GitHub
+
+1. Pobierz i uruchom `ciemnia.exe`. Ciemnia kopiuje się do `%LOCALAPPDATA%\Ciemnia\`, włącza autostart i uruchamia zainstalowaną kopię.
+2. Jeżeli SmartScreen zgłosi nierozpoznaną aplikację, upewnij się, że plik pochodzi z właściwego wydania. Jeśli Windows daje taką możliwość, wybierz **Więcej informacji → Uruchom mimo to**. [Dokumentacja SmartScreen](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation)
+3. Gdy Windows pyta o dostęp do sieci, zezwól Ciemni w sieciach prywatnych. Domyślny folder zapisu to `Obrazy\Ciemnia`. Ustawienia i dzienniki znajdziesz w `%APPDATA%\Ciemnia\`. [Pomoc dotycząca Zapory Windows](https://support.microsoft.com/en-us/windows/security/firewall/risks-of-allowing-apps-through-windows-firewall)
+
+Żeby zaktualizować Ciemnię, zakończ odbieranie i uruchom nowszy `ciemnia.exe`. Polecenie `ciemnia.exe --uninstall` usuwa program i autostart. O usunięcie ustawień pyta osobno, a odebrane pliki pozostają w folderze zapisu.
+
+## Pierwsze uruchomienie i parowanie
+
+1. Otwórz Kliszę. Nadaj dostęp do zdjęć i filmów. **Dostęp do wszystkich plików** jest potrzebny m.in. do Kosza, Prywatnych i zmiany nazw folderów. W kroku **Które foldery są twoje?** wskaż własne foldery i poczekaj na przygotowanie galerii.
+2. Jeśli przechodzisz z Galerii MIUI, Klisza zobaczy zwykłe zdjęcia i filmy z pamięci współdzielonej. Wyjmij wcześniej zdjęcia z prywatnego albumu Galerii MIUI do zwykłego folderu. W Kliszy możesz potem dodać je do Prywatnych.
+3. Kliknij ikonę Ciemni przy zegarze Windows i wybierz **Sparuj nowe urządzenie…**. Jeśli ikony nie widać, rozwiń ukryte ikony strzałką obok zegara.
+4. W Kliszy otwórz **Centrum Ciemni → Skanuj kod**, zeskanuj kod QR i wybierz **Sparuj** po sprawdzeniu nazwy komputera. Możesz też zeskanować kod aparatem systemowym i otworzyć go w Kliszy. Kod jest ważny 5 minut.
+5. Otwórz zdjęcie demonstracyjne w Przeglądarce i wybierz **Wyślij do Ciemni**. W trybie ręcznym użyj **Wyślij kolejkę** w Centrum Ciemni. Po odbiorze sprawdź znacznik **Na PC** i plik w folderze zapisu.
+
+## MIUI
+
+W czasie pierwszego uruchomienia Klisza prowadzi do trzech ustawień. Włącz **Autostart**, wybierz dla baterii **Bez ograniczeń** i włącz **powiadomienia wyskakujące**, w tym dla kanału **Błędy wysyłania**. Zaznacz w Kliszy potwierdzenie każdego ustawienia po jego sprawdzeniu.
+
+Przy instalacji przez ADB na Xiaomi w opcjach programistycznych sprawdź **Instaluj przez USB**. Do sterowania telefonem przez ADB może być też potrzebne **Debugowanie USB (ustawienia zabezpieczeń)**. Na MIUI 14 włączenie tych opcji wymaga zalogowania do konta Mi. Jeżeli instalacja została odrzucona, sprawdź także, czy monit na telefonie został potwierdzony na czas.
+
+## Rozwiązywanie problemów
+
+W **Centrum Ciemni** wybierz **Testuj połączenie**, aby sprawdzić sieć, dostęp do Ciemni i stan odbierania. **Kopiuj dziennik** zbiera ostatnie zdarzenia potrzebne do diagnozy. Kody w Kliszy są wyświetlane bez prefiksu `E-`.
+
+| Kod w Kliszy | Co sprawdzić |
+|---|---|
+| N1, N2 | Połącz telefon z domowym Wi-Fi. Jeśli korzystasz z VPN, zezwól w nim na ruch w sieci lokalnej. |
+| N3, N4 | Sprawdź, czy komputer działa, Ciemnia odbiera, a zapora dopuszcza ją w sieciach prywatnych. Gdy wykrywanie nie działa, użyj **Ustawienia → Ciemnia → Adres ręczny**. |
+| N5 | Przywróć połączenie. Klisza może wznowić wysyłkę od miejsca przerwania. |
+| S1, S2, S4 | Jeśli zmieniła się tożsamość zaufanej Ciemni, parowanie usunięto albo kod wygasł, otwórz nowy kod na właściwym PC i sparuj ponownie. |
+| S3 | Zaktualizuj Kliszę i Ciemnię z tego samego wydania. |
+| C1–C4 | Sprawdź, czy odbieranie jest włączone, a folder zapisu ma wolne miejsce i pozwala zapisywać pliki. |
+| F1 | Wyślij aktualną wersję elementu lub usuń poprzednią z Kolejki. |
+
+Pełne znaczenie kodów i warunki wznowienia są w [katalogu błędów protokołu](docs/PROTOCOL.md#9-katalog-błędów).
+
+## Budowanie ze źródeł
+
+Polecenia poniżej uruchom w PowerShellu 7 z katalogu głównego repozytorium. Klisza wymaga JDK 21, Android SDK 37 i Build Tools 37.0.0. Ciemnia wymaga MSVC Build Tools i Windows SDK. Rust i Gradle używają wersji przypiętych w repozytorium. [Konfiguracja środowiska i podpisywanie](docs/struktura.md#budowanie-androida-od-a2)
+
+```powershell
+git config core.hooksPath .githooks
+
+pwsh -NoProfile -File tools/run-local.ps1 gradle -q --console=plain assembleDebug test verifyModuleBoundaries :app:lintDebug
+pwsh -NoProfile -File tools/run-local.ps1 cargo build -q --locked --release -p ciemnia
+pwsh -NoProfile -File tools/run-local.ps1 cargo test -q --locked --workspace
+pwsh -NoProfile -File tools/run-local.ps1 cargo run -q --locked -p repo-guard
+```
+
+Debug APK powstaje w `android/app/build/outputs/apk/debug/`, a Ciemnia w `target/release/ciemnia.exe`. Androidowe `assembleRelease` wymaga klucza podpisującego. Do aktualizacji zainstalowanej Kliszy użyj podpisanego APK z wydania.
+
+## Struktura repozytorium
+
+| Katalog | Zawartość |
+|---|---|
+| [`android/`](android/) | Klisza, moduły Kotlin i Compose, testy oraz Baseline Profile. |
+| [`desktop/`](desktop/) | Ciemnia, przenośny rdzeń odbiornika i integracja z Windowsem. |
+| [`tools/`](tools/) | Generatory, strażnik repozytorium i narzędzia do prób protokołu. |
+| [`assets/`](assets/) | Źródła ikon i obrazu podglądu repozytorium. |
+| [`docs/`](docs/) | Specyfikacje, decyzje, dokumentacja testów i plan prac. |
+
+## Dokumentacja i pętle
+
+Prace są podzielone na pętle, kategorie oraz etapy z warunkami ukończenia i listami kontrolnymi właściciela. [STATUS.md](STATUS.md) wskazuje bieżący etap, [plan pętli 1](docs/plans/LOOP-1.md) opisuje zakres, a [CHANGELOG.md](CHANGELOG.md) zbiera zmiany widoczne w wydaniach.
+
+- [Specyfikacja Kliszy](docs/SPEC-KLISZA.md), [specyfikacja Ciemni](docs/SPEC-CIEMNIA.md) i [testy protokołu](docs/TESTY-PROTOKOLU.md)
+- [Wygląd i język interfejsu](docs/DESIGN.md), [słownik](docs/SLOWNIK.md) i [decyzje](docs/DECISIONS.md)
+- [Instrukcje pracy w repozytorium](AGENTS.md) i [struktura modułów](docs/struktura.md)
+
+### Ustawienia GitHuba dla właściciela
+
+1. Na stronie repozytorium wybierz koło zębate obok **About**. Wpisz opis `Klisza — galeria na Androida. Ciemnia — domowy odbiornik zdjęć i filmów na Windows.` i dodaj tematy `android`, `kotlin`, `jetpack-compose`, `photo-gallery`, `windows`, `rust` i `local-network`. [Pomoc GitHuba dotycząca tematów](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/classifying-your-repository-with-topics)
+2. Pobierz [obraz podglądu 1280 × 640](assets/social/social-preview.png). W **Settings → General → Social preview** wybierz **Edit → Upload an image…** i wskaż plik PNG. [Pomoc GitHuba dotycząca obrazu podglądu](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/customizing-your-repositorys-social-media-preview)
+
+## Licencja i podziękowania
+
+Wszelkie prawa do projektu zastrzeżone. [LICENSE](LICENSE)
+
+Podziękowania dla autorów Lucide i Feather za ikony, Instrument Sans za krój pisma oraz twórców bibliotek i narzędzi użytych w obu aplikacjach. [Licencje i źródła zależności](THIRD_PARTY_NOTICES.md)
