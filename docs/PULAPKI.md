@@ -32,6 +32,10 @@ Przy `RUST_TEST_THREADS=1` libtest może wypisać nazwę testu i jego komunikat 
 
 W lokalnej regresji po W1 `0xc0000409` przerwał proces testów bez nazwy testu w trybie cichym. `-- --format pretty` wskazało `actual_executable_installs_relaunches_and_updates_with_scoped_autostart`. Z `--nocapture` przeszły próba tego testu i powtórzenie całego zestawu. Po przerwaniu sprawdź, czy nie pozostały katalogi tej próby `ciemnia-install-*` w katalogu tymczasowym.
 
+W W3 test aktualizacji po raz pierwszy przekroczył limit oczekiwania na gotowość procesu. Przeszedł po uruchomieniu osobno. Próba dysku w katalogu tymczasowym Windows raz zgłosiła kod 5 z `MoveFileExW` przy zastępowaniu pliku. Obie próby dysku i pozostałe zestawy poza repo-guard przeszły z `TEMP` i `TMP` wskazującymi izolowany katalog pod `local/`. Po błędzie sprawdź także ukryte katalogi `ciemnia-native-disk-*`.
+
+Testy `repo-guard` uruchamiaj z katalogiem tymczasowym poza drzewem repozytorium. Katalog pod `local/` dziedziczy wykrywanie nadrzędnego repozytorium Git i workspace Cargo, co zmienia wynik dwóch prób CLI.
+
 ### Natychmiastowe ponowne parowanie może odczytać poprzednie zamknięcie
 
 W CI po W1 test `cancel_reopen_and_debug_logging_follow_the_window_lifetime` zatrzymał się na oczekiwaniu na otwarcie okna. Wątek UI może odebrać odpowiedź na anulowanie po ostatnim odczycie skrzynki zdarzeń. Wymuś zdarzenie zamknięcia w skrzynce przed ponownym parowaniem, a potem poczekaj na odpowiedź serwera przed odświeżeniem UI. Regresja odtwarza błąd bez wydłużania limitu oczekiwania (D-363).
@@ -47,6 +51,10 @@ Gradle zgłasza brak zadania dla `:app:verifyReleaseResources`. Uruchom `verifyR
 ### Zapis pamięci zależności może trafić na zmieniający się katalog Gradle
 
 W próbie podziału wydania po zakończeniu Gradle `tar` zgłosił `transforms: file changed as we read it` przy zapisie całego `~/.gradle/caches`. Sprawdź w logu osobne klucze `gradle-release-` i `gradle-task-outputs-release-prepared-`. Zapis klas dla zadania podpisu i ich odtworzenie przeszły. Zadanie przygotowania tylko odtwarza wspólną pamięć zależności, a zapisuje ją zadanie podpisu (D-327).
+
+### Cargo może zapisać blokadę przed błędem odczytu metadanych
+
+W W3 `cargo metadata --offline` po zmianie wersji zapisało `Cargo.lock`, po czym zgłosiło odmowę dostępu przy rozpakowywaniu zależności `wasi` we wspólnej pamięci Cargo. Sprawdź `git diff -- Cargo.lock` i wykonaj docelowy build z `--locked`. Do odczytu samych wersji pakietów wystarczy `cargo metadata --locked --format-version 1 --no-deps`.
 
 ## Android
 

@@ -1,6 +1,6 @@
 # STATUS — Klisza / Ciemnia
 
-Wersja: 0.11.0 · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
+Wersja: 1.0.0 · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
 Bieżący etap: W3 — Wydanie 1.0.0
 
 ## Kategorie
@@ -21,7 +21,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ ·
 - W3: wspólna wersja 1.0.0, changelog, tag i wydanie stabilne z APK i EXE.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- Metadane wspólnej wersji 1.0.0, CHANGELOG.md i README są gotowe do tagowania. Ustal stan `v1.0.0` i publikacji przed ponowieniem. Po sprawdzeniu obu plików z GitHuba zamknij W3 i pętlę w dokumentacji.
 
 ## Zadania właściciela (najwyżej 5)
 - W1–W2: obejrzyj README na GitHubie, w tym diagram, zrzuty i ikony. Próby odbioru są wskazane przy wymaganiach w docs/plans/LOOP-1-RAPORT.md. Ustaw opis, tematy i obraz podglądu według sekcji „Ustawienia GitHuba dla właściciela” w README. Lista T (0.11.0): na danych demonstracyjnych odbierz parowanie z obu aparatów, wskaźnik, adres ręczny i zapominanie. Sprawdź Paczki, wznowienie po przerwaniu Wi-Fi, „Na PC”, powiadomienia, Centrum Ciemni i diagnostykę. Odbierz ostrzeżenia usuwania, Kosz, archiwizację, zmianę folderu na PC i „Kopię zapasową”. Powtórz wskazane próby w obu motywach, przy tekście 200%, z czytnikiem i skalą animacji 0. Szczegóły w liście T w docs/plans/LOOP-1.md. POCO ma podpisaną kompilację 0.10.0 użytą w próbie. Lista H (0.10.0): sprawdź karty, sumę i odliczanie „Duże i nieotwierane”, egzemplarz „Zostaw” i Przeglądarkę grupy. Sprawdź „Pokaż w siatce”, „Uprzątnij album”, ignorowanie, cztery progi i przeniesienie do Kosza. Odbierz oba motywy, tekst 200%, czytnik ekranu i skalę animacji 0. Pełne listy w docs/plans/LOOP-1.md.

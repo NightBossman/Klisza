@@ -2174,3 +2174,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Każdy identyfikator z czterech specyfikacji ma własny wiersz z odnośnikiem do istniejącego testu lub konkretnej próby odbioru. Wskazanie próby ręcznej opisuje sposób odbioru. Pominięcie pojedynczej próby zapisujemy przy odpowiednim wierszu. Rozbieżność z literalnym wymaganiem oznaczamy jako odstępstwo także wtedy, gdy decyzja z wcześniejszego etapu opisuje warunki uznania wyniku.
 - **Dlaczego:** Odbiór właściciela, regresja na urządzeniu i pomiary wydajności dostarczają różnego rodzaju dowodów. Przypisanie ich do poszczególnych wymagań pozwala odtworzyć wynik pomiaru strumienia i trwałego odbioru, zakres prób emulatora oraz zachowanie funkcji z odstępstwami.
+
+### D-365 · Odbiór opublikowanej pary plików (etap W3)
+
+- **Decyzja:** Tag `v1.0.0` uruchamia istniejący workflow wydania. Pętlę zamyka osobny wpis po pobraniu obu plików ze stabilnego wydania i sprawdzeniu wersji oraz ciągłości podpisu Kliszy względem `v0.11.0`.
+- **Dlaczego:** Kontrola pobrania sprawdza pliki dostępne dla właściciela. Porównanie podpisów potwierdza zgodność klucza wymaganą do aktualizacji Kliszy na miejscu.

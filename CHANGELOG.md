@@ -4,6 +4,15 @@ Zmiany w Kliszy i Ciemni widoczne dla użytkownika. Format według [Keep a Chang
 
 ## [Nieopublikowane]
 
+## [1.0.0] - 2026-12-04
+
+### Dodano
+- Wydano stabilną Kliszę na Androida z Wstęgą zdjęć i filmów, Przeglądarką, Albumami, Prywatnymi i Koszem.
+- Udostępniono Statystyki galerii i Sprzątacza z podglądem elementów przed przeniesieniem do Kosza.
+- Udostępniono Centrum Ciemni z parowaniem kodem QR, Kolejką Paczek, Historią, diagnostyką i znacznikiem „Na PC”.
+- Udostępniono archiwizację albumów, automatyczną wysyłkę nowych elementów i zwalnianie miejsca po potwierdzonym odbiorze.
+- Wydano stabilną Ciemnię na Windows z obsługą w zasobniku, wyborem folderu zapisu, wznawianiem transferu i deduplikacją plików.
+
 ## [0.11.0] - 2026-12-03
 
 ### Dodano
