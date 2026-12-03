@@ -1,13 +1,14 @@
 # STATUS — Klisza / Ciemnia
 
-Wersja: 1.0.0 · Aktywna pętla: 1 (docs/plans/LOOP-1.md)
-Bieżący etap: W3 — Wydanie 1.0.0
+Wersja: 1.0.0 · Aktywna pętla: brak · Pętla 1 zamknięta (docs/plans/LOOP-1.md)
+Bieżący etap: brak · W3 zakończony
 
 ## Kategorie
-A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ · H ✅ · T ✅ · W ⏳
+A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ · H ✅ · T ✅ · W ✅
 
 ## Ostatnie etapy (najwyżej 8, najnowsze na górze)
 
+- W3 (2026-12-04): opublikowano stabilne [v1.0.0](https://github.com/NightBossman/Klisza/releases/tag/v1.0.0) z podpisanym APK i `ciemnia.exe`. Zaliczone buildy, testy JVM i Rust, 23 testy strażnika, 22 kontrole wydania i workflow Release. Sprawdzono pobrane pliki oraz zgodność podpisu Kliszy z v0.11.0 (D-365).
 - W2 (2026-12-03): raport zgodności obejmuje 323 wymagania, 15 pozycji z odstępstwem, dowody i próby odbioru oraz zestawienie pomiarów (D-364). Zaliczone 23 testy repo-guard i kontrola kompletności raportu oraz odnośników.
 - W1 (2026-12-03): pełne README z instrukcjami, diagramem i trzema zrzutami z wydania 0.11.0, LICENSE, wykaz licencji i instrukcja ustawień GitHuba (D-362). Zaliczone 31 testów narzędzi, kontrole generatorów, repo-guard i podpis APK. Poprawka CI porządkuje zdarzenia ponownego parowania Ciemni (D-363).
 - T7 (2026-12-03): 14 scenariuszy zgodności na emulatorze i pełna Paczka z POCO do Ciemni (D-360–361). Zaliczone 375 testów Rust, testy JVM, podpis, lint, granice modułów, zasoby i repo-guard. Wersja 0.11.0.
@@ -15,16 +16,15 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ ·
 - T5 (2026-12-02): Klisza ostrzega przed usunięciem, wysyła z Kosza ze wstrzymaną retencją i zgłasza F1 po usunięciu oczekującego pliku spoza Kliszy (D-352–354). Zaliczone buildy Androida, podpis, lint, granice modułów, zasoby, repo-guard, 68 uruchomień testów JVM, 83 próby zakresu i 267 prób regresji na POCO w pamięci telefonu.
 - T4 · część 2/2 (2026-12-02): Centrum pokazuje karty błędów i ponawia wybrany błąd Paczki. „Testuj połączenie” pokazuje wyniki kolejnych kontroli i opcjonalną przepustowość. Dziennik udostępnia do 500 zdarzeń (D-348–350). Zaliczone buildy, podpis, lint, granice modułów, zasoby, repo-guard, 157 testów JVM, 57 prób zakresu i 264 próby regresji na POCO. Próbę karty SD pominięto.
 - T4 · część 1/2 (2026-12-01): okno ciemni odświeża stan i mierzy opóźnienie. W toku, Kolejka i Historia pokazują Paczki oraz akcje, w tym obecność na PC (D-345–347). Zaliczone buildy, podpis, lint, granice modułów, zasoby, repo-guard, 153 testy JVM, 55 prób zakresu i 262 próby regresji na POCO. Próbę karty SD pominięto.
-- T3 · część 3/3 (2026-12-01): Klisza pokazuje postęp z „Wstrzymaj”, potwierdzony odbiór, błędy z kodem i opcjonalne „Ciemnia dostępna”. Ustawienia otwierają kanały Androida (D-342–344). Zaliczone buildy, podpis, lint, granice modułów, zasoby, repo-guard, 152 testy JVM, 64 próby zakresu i 261 prób regresji na POCO. Próbę karty SD pominięto.
 
 ## Następne
-- W3: wspólna wersja 1.0.0, changelog, tag i wydanie stabilne z APK i EXE.
+- Odbiór wydania 1.0.0 i obserwacje z pierwszego tygodnia używania.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- Metadane wspólnej wersji 1.0.0, CHANGELOG.md i README są gotowe do tagowania. Ustal stan `v1.0.0` i publikacji przed ponowieniem. Po sprawdzeniu obu plików z GitHuba zamknij W3 i pętlę w dokumentacji.
+- brak
 
 ## Zadania właściciela (najwyżej 5)
-- W1–W2: obejrzyj README na GitHubie, w tym diagram, zrzuty i ikony. Próby odbioru są wskazane przy wymaganiach w docs/plans/LOOP-1-RAPORT.md. Ustaw opis, tematy i obraz podglądu według sekcji „Ustawienia GitHuba dla właściciela” w README. Lista T (0.11.0): na danych demonstracyjnych odbierz parowanie z obu aparatów, wskaźnik, adres ręczny i zapominanie. Sprawdź Paczki, wznowienie po przerwaniu Wi-Fi, „Na PC”, powiadomienia, Centrum Ciemni i diagnostykę. Odbierz ostrzeżenia usuwania, Kosz, archiwizację, zmianę folderu na PC i „Kopię zapasową”. Powtórz wskazane próby w obu motywach, przy tekście 200%, z czytnikiem i skalą animacji 0. Szczegóły w liście T w docs/plans/LOOP-1.md. POCO ma podpisaną kompilację 0.10.0 użytą w próbie. Lista H (0.10.0): sprawdź karty, sumę i odliczanie „Duże i nieotwierane”, egzemplarz „Zostaw” i Przeglądarkę grupy. Sprawdź „Pokaż w siatce”, „Uprzątnij album”, ignorowanie, cztery progi i przeniesienie do Kosza. Odbierz oba motywy, tekst 200%, czytnik ekranu i skalę animacji 0. Pełne listy w docs/plans/LOOP-1.md.
+- Lista W (1.0.0): obejrzyj README na GitHubie, w tym diagram, zrzuty i ikony. Sprawdź instalację Kliszy przez Obtainium lub ADB oraz aktualizację Ciemni z tego samego wydania. Ustaw opis, tematy i obraz podglądu według instrukcji z README. Pierwszy tydzień używania zapisz w sekcji „Obserwacje” w `docs/backlog/PETLA-2-KANDYDACI.md`. Pozostałe próby odbioru są wskazane przy wymaganiach w `docs/plans/LOOP-1-RAPORT.md`. Lista T (0.11.0): na danych demonstracyjnych odbierz parowanie z obu aparatów, wskaźnik, adres ręczny i zapominanie. Sprawdź Paczki, wznowienie po przerwaniu Wi-Fi, „Na PC”, powiadomienia, Centrum Ciemni i diagnostykę. Odbierz ostrzeżenia usuwania, Kosz, archiwizację, zmianę folderu na PC i „Kopię zapasową”. Powtórz wskazane próby w obu motywach, przy tekście 200%, z czytnikiem i skalą animacji 0. Szczegóły w liście T w docs/plans/LOOP-1.md. POCO ma podpisaną kompilację 0.10.0 użytą w próbie. Lista H (0.10.0): sprawdź karty, sumę i odliczanie „Duże i nieotwierane”, egzemplarz „Zostaw” i Przeglądarkę grupy. Sprawdź „Pokaż w siatce”, „Uprzątnij album”, ignorowanie, cztery progi i przeniesienie do Kosza. Odbierz oba motywy, tekst 200%, czytnik ekranu i skalę animacji 0. Pełne listy w docs/plans/LOOP-1.md.
 - Lista G (0.9.0): sprawdź rekordy, przejścia „Otwórz” i „Pokaż w siatce”, wspólny przełącznik ukryć oraz izolację Prywatnych. Sprawdź podziały, aktualizację postępu i skok z miesiąca do Wstęgi. Wykresy i akcje odbierz w obu motywach, z tekstem 200%, czytnikiem ekranu i skalą animacji 0. Lista F (0.8.0): przywróć element na jego miejsce i sprawdź datę, skrócenie retencji i ostrzeżenia w debug, działanie albumów systemowych i klasy Aplikacji, przerwanie, opróżnianie Kosza i blokadę Prywatnych. Szczegóły w docs/plans/LOOP-1.md.
 - Lista E (0.7.0): sprawdź sekcje Albumów z Galerii MIUI, przenoszenie, kopiowanie, Cofnij i ostatnie cele w Dodaj do albumu, Nowy album, zmianę nazwy i okładkę oraz sugestię ukrycia grafik gry. Odbierz Prywatne odciskiem palca i PIN-em, blokadę po powrocie oraz izolację. Szczegóły w docs/TESTY-ZAKLADKI-ALBUMY.md i docs/TESTY-PRYWATNYCH.md, w tym oba motywy, tekst 200%, czytnik i skala animacji 0.
 - Lista D (0.6.0): sprawdź na podpisanym APK kolejność i powrót do kafelka, tryb immersyjny, czarne tło, skalę animacji 0, zdjęcie ≥50 MP, GIF/WebP i zdjęcie ruchome. Sprawdź Pasek klatek z pamięcią i haptyką, dźwięk, prędkość, pętlę i pozycję filmu, nagłówek zrzutu, Opcje i Szczegóły, Ulubione, Znak wodny oraz otwieranie z menedżera plików. Powtórz wskazane próby w obu motywach, z czytnikiem i tekstem 200%. Pełna lista D w docs/plans/LOOP-1.md. Na POCO zainstalowano podpisaną Kliszę 0.5.0 z Przeglądarką D1–D6.
@@ -32,12 +32,12 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ ·
 
 ## Pomiary (najwyżej 6 linii)
 
+- W3 (2026-12-04): opublikowany `klisza.apk` ma 7 265 862 B, a `ciemnia.exe` ma 2 805 760 B. Usunięto kopie pobranych plików. Katalog `target/` miał 7 914 345 780 B przed `cargo clean`.
 - W2 (2026-12-03): raport zebrał pomiary z C, D, E, R i T. Katalog `target/` ma 4 343 548 929 B.
 - W1 (2026-12-03): 23 elementy demonstracyjne w emulatorze Androida 13, trzy PNG 720 × 1600, obraz podglądu 1280 × 640. Usunięto tymczasowe SDK, AVD i pliki demonstracyjne. target/ 881862121 B.
 - T7 (2026-12-03): podpisana Klisza 0.10.0 na POCO i izolowana natywna Ciemnia release 0.10.0. Wi-Fi: 3 elementy, 524 409 B, 466 ms od rozpoczęcia do zakończenia Paczki, 1,125 MB/s. Zgodne SHA-256, 3 znaczniki „Na PC”, zero błędów. Uprzątnięto 3 demonstracyjne pliki, wpisy MediaStore i testowe parowanie. target/ 25886805 B.
 - T6 (2026-12-02): podpisany APK 7265858 B zawiera profil startowy i 0 zasobów demonstracyjnych. Z POCO usunięto 2 pakiety, 42 katalogi i 41 wpisów MediaStore. Usunięto pusty Kosz debug. Przywrócono ustawienie ekranu. Pozostało 0 nowych katalogów testowych. target/ 25888177 B.
 - T5 (2026-12-02): podpisany APK 7180798 B zawiera profil startowy i 0 zasobów demonstracyjnych. Z POCO usunięto 2 pakiety, Kosz debug, 59 katalogów i 58 wpisów MediaStore. Ustawienie ekranu przywrócono. Pozostało 0 nowych katalogów testowych. target/ 25888177 B.
-- T4 · część 2/2 (2026-12-02): podpisany APK 7129738 B zawiera profil startowy i 0 zasobów demonstracyjnych. Z POCO usunięto 2 pakiety, Kosz debug, 23 katalogi i 22 wpisy MediaStore. Przywrócono ustawienie ekranu. Pozostało 0 nowych katalogów testowych. target/ 25888177 B.
 
 ## Znane odstępstwa od planu (najwyżej 8)
 

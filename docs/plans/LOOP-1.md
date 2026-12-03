@@ -616,6 +616,7 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 - **W3 · Wydanie 1.0.0.**
   - `CHANGELOG.md` dostaje sekcję `[1.0.0]` z podsumowaniem pętli, `STATUS.md` oznacza pętlę 1 jako zamkniętą, powstaje tag `v1.0.0`, a wydanie nie jest już oznaczone jako pre-release.
   - Gotowe, gdy wydanie zawiera APK i `ciemnia.exe`, a README opisuje instalację przez Obtainium.
+  - Wynik (2026-12-04): opublikowano stabilne [v1.0.0](https://github.com/NightBossman/Klisza/releases/tag/v1.0.0) z podpisanym `klisza.apk` (kod wersji 10000) oraz `ciemnia.exe`. Zaliczone buildy, testy JVM i Rust, w tym 23 testy repo-guard, 22 kontrole wydania oraz [workflow Release](https://github.com/NightBossman/Klisza/actions/runs/47230752475). Pobrano oba pliki, potwierdzono ich wersje oraz zgodność podpisu Kliszy z poprzednim wydaniem, zaktualizowano instrukcję Obtainium i zamknięto pętlę (D-365).
 
 <a name="odbior-w"></a>
 
