@@ -73,6 +73,49 @@ impl Drop for Fixture {
         fs::remove_dir_all(&self.root).unwrap();
     }
 }
+
+#[test]
+#[ignore = "requires the reference phone on the same Wi-Fi network"]
+fn receive_reference_batch() {
+    let root = PathBuf::from(
+        std::env::var_os("KLISZA_T7_RECEIVER_DIR").expect("Set an unused absolute directory"),
+    );
+    assert!(root.is_absolute());
+    fs::create_dir(&root).expect("Use a new directory for the reference transfer");
+    let paths = AppPaths {
+        install_root: root.join("install"),
+        data_root: root.join("data"),
+        pictures_root: root.join("pictures"),
+        one_drive_roots: vec![],
+    };
+    let mut runtime = Runtime::new(paths).unwrap();
+    let session = runtime.server().begin_pairing(false).unwrap();
+    let addresses = local_addresses().unwrap();
+    assert!(!addresses.is_empty(), "Ciemnia needs a local IPv4 address");
+    let uri = pairing_uri(
+        &server_config().unwrap().name,
+        &addresses,
+        session.address.port(),
+        &session.code.token,
+        &runtime.server().qr_fingerprint,
+    );
+    let uri_path = root.join("pairing-uri.txt");
+    fs::write(&uri_path, uri).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(300);
+    let stop = root.join("done");
+    while !stop.exists() && Instant::now() < deadline {
+        runtime.process().unwrap();
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    fs::remove_file(uri_path).unwrap();
+    assert!(stop.exists(), "Timed out waiting for the reference batch");
+    assert!(
+        fs::metadata(root.join("data/receipts.jsonl"))
+            .is_ok_and(|receipt_log| receipt_log.len() > 0),
+        "The reference transfer did not record a receipt"
+    );
+}
+
 fn request(token: String) -> PairingRequest {
     PairingRequest {
         pairing_token: token,

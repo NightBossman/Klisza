@@ -133,12 +133,12 @@ impl Emulator {
             log.push('\n');
         }
         let status = process.wait().expect("Waiting for Android instrumentation");
-        assert_eq!(paused, scenario == "receiving_disabled_during_transfer");
         let complete = format!("INSTRUMENTATION_STATUS: t7Complete={scenario}");
         assert!(
             status.success()
                 && log.lines().any(|line| line == complete)
-                && log.contains("OK (1 test)"),
+                && log.contains("OK (1 test)")
+                && paused == (scenario == "receiving_disabled_during_transfer"),
             "{scenario} failed: {}",
             pairing.map_or_else(|| log.clone(), |value| log.replace(&value, "[redacted]"))
         );
@@ -146,9 +146,15 @@ impl Emulator {
 }
 
 fn pairing_uri(fixture: &Fixture) -> String {
-    let content = fs::read(fixture.directory.join("pairing.json")).unwrap();
-    let code: serde_json::Value = serde_json::from_slice(&content).unwrap();
-    code["uri"].as_str().unwrap().to_owned()
+    let server = fixture.server();
+    let session = server.begin_pairing(true).unwrap();
+    ciemnia_core::server::pairing_uri(
+        "Mock Ciemnia",
+        &[[10, 0, 2, 2].into()],
+        session.address.port(),
+        &session.code.token,
+        &server.qr_fingerprint,
+    )
 }
 
 fn assert_received(fixture: &Fixture, folder: &str, name: &str, bytes: &[u8]) {
@@ -159,7 +165,7 @@ fn assert_received(fixture: &Fixture, folder: &str, name: &str, bytes: &[u8]) {
 }
 
 fn run_scenario(emulator: &Emulator, scenario: &str) {
-    let mut args = vec!["--advertise", "10.0.2.2"];
+    let mut args = Vec::new();
     match scenario {
         "resume_after_interruption" | "resume_after_ciemnia_restart" => {
             args.extend(["--drop-after", "73"])
@@ -171,10 +177,8 @@ fn run_scenario(emulator: &Emulator, scenario: &str) {
     }
     let mut fixture = Fixture::new(&args);
     if scenario == "expired_pairing_code" {
-        fixture.restart_server(|options| {
-            options.advertise = [10, 0, 2, 2].into();
-            options.faults.pairing_lifetime = Some(Duration::ZERO);
-        });
+        fixture.pair();
+        fixture.restart(|options| options.faults.pairing_lifetime = Some(Duration::ZERO));
     }
     let mut uri = pairing_uri(&fixture);
     if scenario == "mismatched_certificate" {
@@ -195,7 +199,7 @@ fn run_scenario(emulator: &Emulator, scenario: &str) {
             let prefix = fixture.directory.join("received").join(PART);
             assert_eq!(fs::read(&prefix).unwrap(), &large[..73]);
             let original_pin = fixture.server().fingerprint;
-            fixture.restart_server(|options| options.advertise = [10, 0, 2, 2].into());
+            fixture.restart_server(|_| {});
             assert_eq!(fixture.server().fingerprint, original_pin);
             assert_eq!(fs::read(prefix).unwrap(), &large[..73]);
             emulator.run(&fixture, &fixture_id, "resume", None);
@@ -236,6 +240,10 @@ fn run_scenario(emulator: &Emulator, scenario: &str) {
         "incompatible_protocol_version" | "mismatched_certificate" => {
             assert!(fixture.server().snapshot().unwrap().pairing_open)
         }
+        "expired_pairing_code" => {
+            assert!(!fixture.server().snapshot().unwrap().pairing_open);
+            assert_eq!(fixture.query(&"0".repeat(64))["items"][0]["known"], false);
+        }
         _ => assert!(
             !fixture
                 .directory
@@ -249,7 +257,18 @@ fn run_scenario(emulator: &Emulator, scenario: &str) {
 #[ignore = "requires the Klisza APKs installed on an Android emulator with Wi-Fi"]
 fn klisza_android_conformance() {
     let emulator = Emulator::selected();
-    for scenario in SCENARIOS {
+    let selected = env::var("KLISZA_T7_SCENARIO").ok();
+    if let Some(scenario) = &selected {
+        assert!(
+            SCENARIOS.contains(&scenario.as_str()),
+            "Unknown T7 scenario"
+        );
+    }
+    for scenario in SCENARIOS.iter().copied().filter(|scenario| {
+        selected
+            .as_deref()
+            .is_none_or(|selected| selected == *scenario)
+    }) {
         run_scenario(&emulator, scenario);
         println!("{scenario}: OK");
     }

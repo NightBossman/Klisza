@@ -2154,3 +2154,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Sterownik Cargo uruchamia klienta Kliszy przez instrumentację i osobną instancję `mock-ciemnia` z DiskStorage dla każdego scenariusza PR-TEST-3. Po restarcie magazynu druga instrumentacja wznawia ten sam plik z zapisanym parowaniem. Przy wyłączeniu odbierania instrumentacja sygnalizuje etap między przesłaniem kawałków a zatwierdzeniem pliku.
 - **Dlaczego:** Próby używają rzeczywistej sieci emulatora, klienta Kliszy i magazynu Ciemni. Sterownik sprawdza odebrane bajty po stronie PC oraz może kontrolować awarie bez dodawania poleceń testowych do Kliszy i do protokołu.
+
+### D-361 · Odbiór referencyjnej Paczki w osobnej Ciemni (etap T7)
+
+- **Decyzja:** Podpisana Klisza 0.10.0 wysłała z POCO przez Wi-Fi trzy pliki demonstracyjne do natywnej Ciemni 0.10.0 zbudowanej jako release. Próba używała osobnych ustawień, folderu zapisu i tożsamości DPAPI. Przepustowość wynika z liczby odebranych bajtów i odstępu między początkiem a zakończeniem Paczki.
+- **Dlaczego:** Próba obejmuje cały transfer z aplikacji i porównanie SHA-256. Dane oraz tożsamość zainstalowanej Ciemni właściciela są poza katalogiem próby.

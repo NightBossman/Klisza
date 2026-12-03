@@ -70,3 +70,19 @@ pwsh -NoProfile -File tools/run-local.ps1 cargo test -q --locked -p mock-ciemnia
 ```
 
 Sterownik sprawdza, czy cel jest emulatorem, oraz czy instrumentacja zgłosiła wykonanie asercji w każdej próbie. W zwykłej regresji Androida próba wymagająca hosta kończy się pominięciem. `android_scenarios_match_protocol_inventory` porównuje listę prób emulatora z powyższą tabelą w zwykłych testach Cargo.
+
+Aby powtórzyć jedną próbę, ustaw `KLISZA_T7_SCENARIO` na nazwę testu z tabeli. Usuń tę zmienną przed uruchomieniem całego zestawu.
+
+Wynik T7 (2026-12-03): 13 scenariuszy zaliczono w pełnym przebiegu na emulatorze Androida 13. Pełny przebieg zatrzymał się na próbie wyłączenia odbierania bez zarejestrowanego sygnału wstrzymania. Osobne uruchomienie tej próby po rozszerzeniu diagnostyki przeszło wraz z kontrolą zawartości `.part` i braku potwierdzonego odbioru.
+
+## Próba POCO i Ciemni na Windows (T7)
+
+Ustaw `KLISZA_T7_RECEIVER_DIR` na nowy katalog testowy pod `local/`. Uruchom natywną Ciemnię z osobnym folderem zapisu i tożsamością DPAPI:
+
+```powershell
+pwsh -NoProfile -File tools/run-local.ps1 cargo test -q --locked --release -p ciemnia --lib receive_reference_batch -- --ignored
+```
+
+Na podpisanej Kliszy release użyj lokalnego adresu parowania z `pairing-uri.txt` w katalogu próby. Przez Wi-Fi prześlij jedną Paczkę z plikami demonstracyjnymi z `tools/demo-media/fixtures`. Sprawdź zgodność SHA-256 odebranych plików i znaczniki „Na PC”. Oblicz przepustowość Paczki z odebranych bajtów i odstępu między `batch started` a `batch finished` w dzienniku Ciemni. Utwórz plik `done` w katalogu próby, aby zakończyć odbiornik. Zapisz wynik w „Pomiarach” i usuń dane próbne, w tym testowe parowanie.
+
+Wynik T7 (2026-12-03): Klisza i Ciemnia 0.10.0. POCO wysłał przez Wi-Fi zdjęcie JPEG i dwa filmy (MP4 i WebM). Odebrano 524 409 B w 466 ms, czyli 1,125 MB/s dla tej Paczki. Porównanie SHA-256 i znaczniki „Na PC” potwierdziły wszystkie trzy pliki. Ciemnia zapisała 3 odbiory, 0 duplikatów i 0 błędów.
