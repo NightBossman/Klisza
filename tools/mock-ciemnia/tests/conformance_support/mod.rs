@@ -1,4 +1,5 @@
 use super::{app, cli, client, state, transfer};
+mod android;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use ciemnia_core::{protocol::*, server::*, storage::*};
 use mock_ciemnia::{MockServer, cli::Options};
@@ -230,6 +231,10 @@ impl Fixture {
         }
     }
     pub fn restart(&mut self, options: impl FnOnce(&mut Options)) {
+        self.restart_server(options);
+        self.refresh_address();
+    }
+    fn restart_server(&mut self, options: impl FnOnce(&mut Options)) {
         drop(self.mock.take());
         let mut config = Options {
             directory: self.directory.clone(),
@@ -238,7 +243,6 @@ impl Fixture {
         };
         options(&mut config);
         self.mock = Some(start(config));
-        self.refresh_address();
     }
     pub fn refresh_address(&self) {
         let mut saved = self.state();

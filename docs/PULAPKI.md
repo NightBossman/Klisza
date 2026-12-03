@@ -44,6 +44,10 @@ W próbie podziału wydania po zakończeniu Gradle `tar` zgłosił `transforms: 
 
 ## Android
 
+### AVD potrzebuje miejsca na dane nawet bez migawek
+
+W T7 emulator Androida 13 przeszedł wstępne sprawdzenie miejsca, po czym odmówił utworzenia `userdata`. Sprawdź końcówkę `emulator.log` i `disk.dataPartition.size` w `config.ini` danego AVD. Emulator podnosi mniejsze ustawienie do 6 GiB i wymaga około 7,2 GiB wolnego przy pierwszym starcie. Ustaw `ANDROID_AVD_HOME` przed utworzeniem AVD na woluminie z zapasem miejsca i po odbiorze usuń katalog próbny. [Kod sprawdzania miejsca w emulatorze](https://android.googlesource.com/platform/external/qemu/+/emu-master-dev/android-qemu2-glue/main.cpp).
+
 ### Brak wpisu MediaStore po przeniesieniu do Kosza
 
 Po przeniesieniu element znika z MediaStore, a synchronizacja może oznaczyć jego oryginalny rekord jako brakujący. Jeśli Kolejka zgłasza F1 po usunięciu z opcją „Usuń po potwierdzeniu odbioru”, sprawdź wpis i plik Kosza. Dla wpisu Kosza źródłem wysyłki jest jego ścieżka w manifeście, a nie bieżąca dostępność oryginalnego wpisu MediaStore.

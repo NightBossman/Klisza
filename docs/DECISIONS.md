@@ -2149,3 +2149,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Pytanie po lokalnej zmianie używa ostatniego potwierdzonego układu folderów danej Ciemni. Potwierdzone polecenie WorkManager zapisuje dla tej Ciemni i albumu, wykonuje po powrocie sieci i zachowuje kolejność zmian nazwy. Dziennik pokazuje wykonanie, brak mapowania albo kod błędu bez nazw folderów.
 - **Dlaczego:** Po odłączeniu nadal można zlecić zmianę w znanym układzie „Według albumu”. Przypisanie do Ciemni ogranicza wykonanie przy zmianie sparowania. Polecenie korzysta z istniejącego wywołania protokołu 7.6.
+
+### D-360 · Sterowanie próbami zgodności na emulatorze (etap T7)
+
+- **Decyzja:** Sterownik Cargo uruchamia klienta Kliszy przez instrumentację i osobną instancję `mock-ciemnia` z DiskStorage dla każdego scenariusza PR-TEST-3. Po restarcie magazynu druga instrumentacja wznawia ten sam plik z zapisanym parowaniem. Przy wyłączeniu odbierania instrumentacja sygnalizuje etap między przesłaniem kawałków a zatwierdzeniem pliku.
+- **Dlaczego:** Próby używają rzeczywistej sieci emulatora, klienta Kliszy i magazynu Ciemni. Sterownik sprawdza odebrane bajty po stronie PC oraz może kontrolować awarie bez dodawania poleceń testowych do Kliszy i do protokołu.

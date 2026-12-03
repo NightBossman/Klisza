@@ -54,3 +54,19 @@ R1 podłączył strażnik rozszerzenia/MIME do serwera oraz przyrostowy strażni
 R2 dodał DiskStorage i osobny zestaw tools/mock-ciemnia/tests/disk_transfer.rs: mock-phone wznawia przez HTTPS po restarcie od 73 bajtów, zachowuje tożsamość i metadane, następnie sprawdza rzeczywiste kopie i deduplikację. Mapa operacji na dysku jest w [TESTY-ZAPISU.md](TESTY-ZAPISU.md), a mapa indeksu, obecności i zmiany nazwy w [TESTY-ODBIOROW.md](TESTY-ODBIOROW.md).
 
 Testowy adapter DiskOps wykonuje rzeczywisty zapis, kopiowanie, przenoszenie i ustawianie dat; symuluje wyłącznie pojemność dysku, aby sprawdzić granicę zapasu 1 GiB. Adapter Windows ma osobne testy MoveFileExW, odmowy nadpisania i zmiany wielkości liter. Zwykłe CLI mock-ciemnia zachowuje symulowany magazyn P4; API start_with_storage pozwala zestawowi zgodności podłączyć pełny magazyn, bez nowego przełącznika i zmiany kontraktu. Błąd skrótu jest zapamiętany w metadanych dla podsumowania paczki, także po restarcie, i nie blokuje ponownej poprawnej wysyłki.
+
+## Klisza na emulatorze (T7)
+
+Zestaw KL-TEST-3 uruchamia wszystkie scenariusze z tabeli przez instrumentację `CiemniaConformanceTest`. Klisza korzysta ze swojego klienta, TLS i połączenia Wi-Fi emulatora. Osobna instancja `mock-ciemnia` z DiskStorage nasłuchuje na losowym porcie pętli zwrotnej komputera. Sterownik sprawdza odebrane bajty i katalogi obok asercji klienta. Po restarcie magazynu Klisza używa zachowanego parowania i wznawia ten sam plik od 73. bajtu. Próba wstrzymania zatrzymuje odbieranie po przesłaniu ostatniego kawałka, przed potwierdzeniem odbioru.
+
+Na uruchomionym emulatorze z Androidem 13 lub nowszym włącz Wi-Fi bez limitu danych. Skopiuj jego identyfikator z `adb devices` do `KLISZA_T7_EMULATOR` i ustaw `KLISZA_T7_ADB`, jeśli `adb` nie ma w `PATH`. Z katalogu głównego repozytorium zbuduj i zainstaluj APK debug oraz APK instrumentacji, po czym uruchom zestaw:
+
+```powershell
+pwsh -NoProfile -File tools/run-local.ps1 gradle -q --console=plain :app:assembleDebug :app:assembleDebugAndroidTest
+$adb = $env:KLISZA_T7_ADB ?? 'adb'
+& $adb -s $env:KLISZA_T7_EMULATOR install -r -t android/app/build/outputs/apk/debug/app-debug.apk
+& $adb -s $env:KLISZA_T7_EMULATOR install -r -t android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+pwsh -NoProfile -File tools/run-local.ps1 cargo test -q --locked -p mock-ciemnia --test conformance klisza_android_conformance -- --ignored --nocapture
+```
+
+Sterownik sprawdza, czy cel jest emulatorem, oraz czy instrumentacja zgłosiła wykonanie asercji w każdej próbie. W zwykłej regresji Androida próba wymagająca hosta kończy się pominięciem. `android_scenarios_match_protocol_inventory` porównuje listę prób emulatora z powyższą tabelą w zwykłych testach Cargo.
