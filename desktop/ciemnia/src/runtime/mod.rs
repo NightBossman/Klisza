@@ -629,6 +629,8 @@ impl Runtime {
                 };
                 if confirmed {
                     self.pairing_window.take();
+                    // The previous cancel sends its close event before completing.
+                    self.events.clear_pairing_closed();
                     self.pairing_pending = Some(
                         self.server()
                             .request_pairing(confirmed)

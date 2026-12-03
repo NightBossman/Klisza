@@ -8,7 +8,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ ·
 
 ## Ostatnie etapy (najwyżej 8, najnowsze na górze)
 
-- W1 (2026-12-03): pełne README z instrukcjami, diagramem i trzema zrzutami z wydania 0.11.0, LICENSE, wykaz licencji i instrukcja ustawień GitHuba (D-362). Zaliczone 31 testów narzędzi, kontrole generatorów, repo-guard i podpis APK.
+- W1 (2026-12-03): pełne README z instrukcjami, diagramem i trzema zrzutami z wydania 0.11.0, LICENSE, wykaz licencji i instrukcja ustawień GitHuba (D-362). Zaliczone 31 testów narzędzi, kontrole generatorów, repo-guard i podpis APK. Poprawka CI porządkuje zdarzenia ponownego parowania Ciemni (D-363).
 - T7 (2026-12-03): 14 scenariuszy zgodności na emulatorze i pełna Paczka z POCO do Ciemni (D-360–361). Zaliczone 375 testów Rust, testy JVM, podpis, lint, granice modułów, zasoby i repo-guard. Wersja 0.11.0.
 - T6 (2026-12-02): Klisza zapisuje ustawienia archiwizacji albumu, prowadzi przez Sprzątacza, wysyłkę i zwolnienie miejsca, zbiera nowe elementy w automatycznych Paczkach, odtwarza znaczniki „Na PC” i kolejkuje zmianę nazwy folderu na PC. Statystyki pokazują „Kopię zapasową” (D-355–359). Zaliczone buildy Androida, podpis, lint, granice modułów, zasoby, repo-guard, migracja Room 13→14 w SQLite, 160 uruchomień testów JVM, 84 próby zakresu i 270 prób regresji na POCO w pamięci telefonu.
 - T5 (2026-12-02): Klisza ostrzega przed usunięciem, wysyła z Kosza ze wstrzymaną retencją i zgłasza F1 po usunięciu oczekującego pliku spoza Kliszy (D-352–354). Zaliczone buildy Androida, podpis, lint, granice modułów, zasoby, repo-guard, 68 uruchomień testów JVM, 83 próby zakresu i 267 prób regresji na POCO w pamięci telefonu.

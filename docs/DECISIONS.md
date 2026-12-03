@@ -2164,3 +2164,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** README pokazuje Zdjęcia, Przeglądarkę i Albumy z APK opublikowanego w v0.11.0, na emulatorze Androida 13 z plikami z `demo-media`. Obraz podglądu 1280 × 640 i jego źródło SVG pochodzą z zestawu graficznego repozytorium.
 - **Dlaczego:** Te ekrany pokazują główne widoki galerii i akcję wysyłki. Użycie opublikowanego APK pozwala właścicielowi uzyskać ten sam interfejs po instalacji z wydania.
+
+### D-363 · Zdarzenie zamknięcia poprzedniej sesji (poprawka CI po W1)
+
+- **Decyzja:** Przy potwierdzonym żądaniu nowego parowania Ciemnia usuwa ze skrzynki flagę zamknięcia poprzedniej sesji. Zdarzenie zamknięcia odebrane po wysłaniu żądania nadal może zamknąć nowe okno. Test wymusza zaległą flagę przed ponownym otwarciem i sprawdza istniejące zachowanie okna oraz zapis diagnostyczny (CI-PAROWANIE-3).
+- **Dlaczego:** Serwer zapisuje zdarzenie zamknięcia przed odpowiedzią na anulowanie, ale UI może odczytać skrzynkę przed zdarzeniem i odebrać odpowiedź w tym samym odświeżeniu. Przy ponownym otwarciu poprzednia flaga mogła anulować już nową sesję. Regresja odtworzyła timeout z zadania `rust-windows-test`.

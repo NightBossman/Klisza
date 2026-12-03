@@ -62,7 +62,10 @@ impl Fixture {
             if runtime.pairing_open() == expected && !runtime.busy() {
                 break;
             }
-            assert!(Instant::now() < end);
+            assert!(
+                Instant::now() < end,
+                "pairing window did not reach open={expected}"
+            );
             std::thread::sleep(Duration::from_millis(2));
         }
     }
@@ -336,8 +339,12 @@ fn cancel_reopen_and_debug_logging_follow_the_window_lifetime() {
     assert!(!fixture.runtime().server().snapshot().unwrap().pairing_open);
     let log = fixture.root.join("data/logs/ciemnia.log");
     assert!(!fs::read_to_string(&log).unwrap().contains("ciemnia://"));
-    fixture.runtime().debug_pairing_uri = true;
-    fixture.runtime().action(MenuAction::Pair).unwrap();
+    let runtime = fixture.runtime();
+    runtime.debug_pairing_uri = true;
+    // The cancel reply can arrive before the UI drains its close event.
+    runtime.events.emit(ServerEvent::PairingClosed);
+    runtime.action(MenuAction::Pair).unwrap();
+    assert!(runtime.server().snapshot().unwrap().pairing_open);
     fixture.wait_for(true);
     assert_eq!(
         fs::read_to_string(fixture.root.join("data/pairing-debug.txt"))

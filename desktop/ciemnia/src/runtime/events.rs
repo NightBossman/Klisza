@@ -60,6 +60,13 @@ impl Events {
         mailbox.posted = false;
         std::mem::take(&mut mailbox.updates)
     }
+    pub fn clear_pairing_closed(&self) {
+        self.mailbox
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .updates
+            .pairing_closed = false;
+    }
     pub fn set_context(&self, mode: NotificationMode, device: Option<String>) {
         let mut mailbox = self
             .mailbox

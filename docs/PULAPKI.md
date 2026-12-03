@@ -30,6 +30,12 @@ W F4 testy autostartu, instalacji, odinstalowania i motywu Windows dostały kod 
 
 Przy `RUST_TEST_THREADS=1` libtest może wypisać nazwę testu i jego komunikat w tym samym wierszu. W teście usunięcia działającego EXE odczytuj `cleanup_pid=` jako token, a nie początek wiersza.
 
+W lokalnej regresji po W1 `0xc0000409` przerwał proces testów bez nazwy testu w trybie cichym. `-- --format pretty` wskazało `actual_executable_installs_relaunches_and_updates_with_scoped_autostart`. Z `--nocapture` przeszły próba tego testu i powtórzenie całego zestawu. Po przerwaniu sprawdź, czy nie pozostały katalogi tej próby `ciemnia-install-*` w katalogu tymczasowym.
+
+### Natychmiastowe ponowne parowanie może odczytać poprzednie zamknięcie
+
+W CI po W1 test `cancel_reopen_and_debug_logging_follow_the_window_lifetime` zatrzymał się na oczekiwaniu na otwarcie okna. Wątek UI może odebrać odpowiedź na anulowanie po ostatnim odczycie skrzynki zdarzeń. Wymuś zdarzenie zamknięcia w skrzynce przed ponownym parowaniem, a potem poczekaj na odpowiedź serwera przed odświeżeniem UI. Regresja odtwarza błąd bez wydłużania limitu oczekiwania (D-363).
+
 ### Build debug przepuszcza błędy linta Compose
 
 W D6 i E2 odczyt tekstu komunikatu przez `LocalContext.current` i `Context.getString()` przeszedł kompilację, a lint zgłosił `LocalContextGetResourceValueCall`. Do odczytu w kompozycji użyj `polishStringResource`. Dla komunikatu formatowanego dopiero po operacji przechwyć `LocalResources.current` w kompozycji i użyj jego `getString()` w obsłudze wyniku.
