@@ -2169,3 +2169,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Przy potwierdzonym żądaniu nowego parowania Ciemnia usuwa ze skrzynki flagę zamknięcia poprzedniej sesji. Zdarzenie zamknięcia odebrane po wysłaniu żądania nadal może zamknąć nowe okno. Test wymusza zaległą flagę przed ponownym otwarciem i sprawdza istniejące zachowanie okna oraz zapis diagnostyczny (CI-PAROWANIE-3).
 - **Dlaczego:** Serwer zapisuje zdarzenie zamknięcia przed odpowiedzią na anulowanie, ale UI może odczytać skrzynkę przed zdarzeniem i odebrać odpowiedź w tym samym odświeżeniu. Przy ponownym otwarciu poprzednia flaga mogła anulować już nową sesję. Regresja odtworzyła timeout z zadania `rust-windows-test`.
+
+### D-364 · Ocena dowodów w raporcie pętli (etap W2)
+
+- **Decyzja:** Każdy identyfikator z czterech specyfikacji ma własny wiersz z odnośnikiem do istniejącego testu lub konkretnej próby odbioru. Wskazanie próby ręcznej opisuje sposób odbioru. Pominięcie pojedynczej próby zapisujemy przy odpowiednim wierszu. Rozbieżność z literalnym wymaganiem oznaczamy jako odstępstwo także wtedy, gdy decyzja z wcześniejszego etapu opisuje warunki uznania wyniku.
+- **Dlaczego:** Odbiór właściciela, regresja na urządzeniu i pomiary wydajności dostarczają różnego rodzaju dowodów. Przypisanie ich do poszczególnych wymagań pozwala odtworzyć wynik pomiaru strumienia i trwałego odbioru, zakres prób emulatora oraz zachowanie funkcji z odstępstwami.

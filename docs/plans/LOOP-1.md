@@ -125,6 +125,8 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
   - Gotowe, gdy CI wykrywa ręczną zmianę pliku generowanego.
   Wynik (2026-10-09): Generatory Lucide 1.50.0 i resvg/usvg 0.48.1 utworzyły 47 ikon Compose z wariantami obrysów i wypełnień, 11 ICO oraz 2 PNG; Ciemnia ma osadzoną ikonę, a APK licencje ISC/Feather MIT (D-120). Przeszły pełne buildy i kontrole Android/Rust, 34 testy Rust (11 generatorów), 4 testy JVM, 9 kontroli CLI z 5 próbami negatywnymi oraz porównanie 7 klatek ikony w PE; [CI](https://github.com/NightBossman/Klisza/actions/runs/37869248303) potwierdziło zgodność generatorów na Windows i Linuksie. Kategorię A zamknięto [wydaniem v0.1.0](https://github.com/NightBossman/Klisza/releases/tag/v0.1.0): pobrany APK ma poprawny podpis zgodny z lokalnym, a ciemnia.exe zajmuje 225 792 B; testy telefonu z A2 nadal czekają na odblokowanie MIUI.
 
+<a name="odbior-a"></a>
+
 **Lista kontrolna właściciela (A):**
 - [ ] Repozytorium jest na GitHubie, prywatne, a CI jest zielone.
 - [ ] Keystore i hasła są w menedżerze haseł.
@@ -274,6 +276,8 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 
   Wynik (2026-10-14): Na polecenie właściciela opublikowano [v0.3.3](https://github.com/NightBossman/Klisza/releases/tag/v0.3.3) z tagu na fc279ce, sprawdzonego przez CI 38527996853; [workflow wydania 38556328446](https://github.com/NightBossman/Klisza/actions/runs/38556328446) zakończył wszystkie kontrole Androida, Rust na Windows i Linuksie oraz publikację sukcesem. Potwierdzono gotowe pliki ciemnia.exe (2805760 B) i podpisany klisza.apk (1277569 B); README oraz STATUS wskazują wydaną wersję, Przekazanie wyczyszczono. Ręczny odbiór R pozostaje właścicielowi, następny etap B1; target ma 25882711 B, sesja pozostawiła tylko małe raporty i dziennik publikacji w local/.
 
+<a name="odbior-r"></a>
+
 **Lista kontrolna właściciela (R):**
 - [ ] Uruchomienie `ciemnia.exe` z folderu Pobrane: ikona w zasobniku i powiadomienie powitalne.
 - [ ] Okno zapory Windows: zezwól w sieciach prywatnych.
@@ -318,6 +322,8 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
   Wynik (2026-10-16): Ukończono część 2/3: sygnatury wszystkich rodzin PROTOCOL 8, wymiary i orientacja obrazów/filmów, referencyjny ThumbHash, trwałe nazwy/ikony źródeł oraz transakcyjny zapis dla tej samej wersji pliku, bez zmiany schematu 3 (D-217–219, docs/TESTY-METADANYCH.md). Przeszły 44 testy JVM (9 nowych), 62 telefonu (11 nowych), 374 Rust, debug/release/oba benchmark, lint, granice modułów, release Ciemni, fmt/clippy, guard, generatory i PE; 23 testy strażnika powtórzono po przeniesieniu izolowanego katalogu poza nadrzędny Git/Cargo, bez zmian testów. Dane demonstracyjne i własne katalogi tymczasowe posprzątano, target 4639149858 B (<5 GB); fizyczny odczyt dat EXIF, kolejka i WorkManager pozostają w części 3/3, a prezentacja podglądów oraz metadanych w C3/D3.
 
   Wynik (2026-10-16): Ukończono część 3/3 i kategorię B: oryginalny EXIF z pliku, atomowy znacznik ukończenia, kolejka widoczne → najnowsze → pozostałe, dwie drogi WorkManagera realizujące OR zasilania i nadrabianie w STARTED, z izolowanym benchmarkiem (D-220–222, docs/TESTY-WZBOGACANIA.md). Przeszły 44 testy JVM, 80 telefonu (18 nowych), 374 Rust, wszystkie warianty/buildy, lint, granice, fmt/clippy, guard, generatory, podpis/profil/R8 APK, PE i 22 testy wydań; podstawowe metadane są gotowe, a obliczenia Sprzątacza pozostają w H1 i prezentacja w C3/D3. Wersja wspólna 0.4.0 (kod 400), changelog i lista odbioru B są zaktualizowane; dane demonstracyjne oraz katalog tymczasowy posprzątano, target >5 GB wyczyszczono do 25886785 B po guardzie.
+
+<a name="odbior-b"></a>
 
 **Lista kontrolna właściciela (B):**
 - [ ] Pierwsze uruchomienie przeprowadza przez wszystkie uprawnienia, a przyciski MIUI otwierają właściwe ekrany.
@@ -366,6 +372,8 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
   Wynik (2026-11-16): Ukończono część 1/2 (D-251–258): gotowość siatki wyznacza TTFD, JankStats jest tylko w wariantach wewnętrznych, wspólne scenariusze 4/12 i szczypania mają profile gestów/startu (22437/20094 reguły). Przeszły 95 JVM, 171 testów telefonu, wszystkie buildy Androida, lint/granice, guard i Lucide. Po korekcie procedury MIUI wykonano 7 Macrobenchmark po 3 powtórzenia bez reinstalacji; ręczne speed-profile/verify opisano z ograniczeniami w docs/TESTY-WYDAJNOSCI-SIATKI.md. Przy 60 Hz mediana TTFD z profilem 627,97 ms; P95 CPU przewijania 4/12: 23,18/32,16 ms, uchwytu 34,32/131,49 ms, szczypania 45,60 ms. Cele nie są spełnione; D-034, 120 Hz, prawdziwa galeria i poprawki pozostają w części 2/2. Zwykły release zainstalowano w osobno uzgodnionym momencie, dane posprzątano. Wersja 0.4.0, kategoria C otwarta.
   Wynik (2026-11-19): Ukończono C7 i kategorię C w wersji 0.5.0. D-259/D-260 zabezpieczyły odczyt dużego indeksu i zmniejszyły koszt zwykłego kafelka oraz pauzy kolejki. Pomiary syntetyczne i prawdziwej galerii przy 60/120 Hz wykazały odstępstwo D-262 od progów startu i klatek, a 4-kolumnowy pomiar uchwytu wymaga stabilniejszego odczytu położenia. Przeszły 95 testów JVM, 172 telefonu i 374 Rust, buildy Androida/Ciemni, lint, granice modułów i repo-guard. Wyniki, wyjątki i procedury są w docs/TESTY-WYDAJNOSCI-SIATKI.md.
 
+<a name="odbior-c"></a>
+
 **Lista kontrolna właściciela (C):**
 - [ ] Wstęga przewija się płynnie, także przy szarpnięciu przez kilka lat zdjęć.
 - [ ] Szczypanie przełącza 4, 8 i 12 kolumn bez gubienia miejsca.
@@ -403,6 +411,8 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
   Wynik (2026-11-22): Znak wodny ma podgląd na żywo i zapisuje presety, a z zaznaczenia tworzy kopie z postępem, przerwaniem i komunikatem o pominiętych filmach (D-282–283). Na POCO przeszło 202 testy i dodatkowa seria 27 prób zakresu, w tym kopia obróconego JPEG-a z normalną orientacją i oryginalną datą EXIF oraz PNG z przezroczystością. Po korekcie odczytu tekstu komunikatu przeszły 106 JVM, buildy Androida, lint, granice modułów, repo-guard, Lucide i 6 zadań CI, z najdłuższym czasem 5:17.
 - **D7 · Wydajność przeglądarki:** benchmark otwarcia i zamknięcia (KL-WYDAJNOSC-2).
   Wynik (2026-11-23): Oba scenariusze Macrobenchmark przeszły po trzy powtórzenia na POCO z speed-profile. Ruch zaczął się w trzeciej klatce, z medianą 62,90 ms przy otwarciu i 53,79 ms przy zamknięciu, a odstępstwo D-285 i próby w rzeczywistej galerii zapisano w docs/TESTY-WYDAJNOSCI-PRZEGLADARKI.md. Przeszło 106 testów JVM, buildy Androida, lint, granice modułów, repo-guard, CI 6/6 i Release 8/8, a kategorię D zamknięto opublikowanym wydaniem wstępnym v0.6.0.
+
+<a name="odbior-d"></a>
 
 **Lista kontrolna właściciela (D):**
 - [ ] Przeglądarka zachowuje kolejność sortowania siatki w obu kierunkach, a Wstecz przywraca miejsce w siatce. Tapnięcie ukrywa i przywraca interfejs. W trybie immersyjnym przeciągnięcie od krawędzi chwilowo pokazuje paski systemowe. „Stan startowy przeglądarki” obowiązuje przy ponownym otwarciu (KL-PRZEGLADARKA-1 i -2).
@@ -446,6 +456,8 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
   - Gotowe, gdy test instrumentacyjny potwierdza izolację na wszystkich ekranach z KL-PRYWATNE-5.
   Wynik (2026-11-26): Prywatne mają systemowe odblokowanie, blokadę po opuszczeniu, wygaszeniu albo 15 s w tle, siatkę z miniaturami w RAM, Przeglądarkę i przenoszenie przez „Dodaj do albumu” (D-303–305). Na POCO zaliczono izolację w dostępnych widokach, wyjęcie i zachowanie pliku oraz 228 prób regresji w dwóch przebiegach. Próbę SD pominięto. Przeszło 115 testów JVM, kompilacje, podpis, lint, granice modułów, CI 6/6 i Release 8/8. Pobrano oba pliki wydania wstępnego v0.7.0 i sprawdzono ich wersje oraz podpis APK.
 
+<a name="odbior-e"></a>
+
 **Lista kontrolna właściciela (E):**
 - [ ] Albumy z Galerii MIUI są w odpowiednich sekcjach.
 - [ ] „Dodaj do albumu”: przenieś, kopiuj i cofnij działają, a ostatnio używane są na górze.
@@ -471,6 +483,8 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 - **F4 · Usuwanie albumu i trwałe usuwanie** (KL-ORG-7, KL-KOSZ-8, D-055).
   - Wynik (2026-11-27): Usunięcie albumu pokazuje konkretne ostrzeżenie i postęp, da się przerwać i wznawia po przerwaniu przez system. Koordynator zachowuje folder systemowy, folder aplikacji i pliki spoza siatki, a Kosz pozwala po potwierdzeniu usunąć zaznaczenie lub opróżnić bieżący widok (D-313–314). Zaliczone buildy, lint, podpis, granice modułów, zasoby, repo-guard, generatory, testy Rust, 119 JVM, 47 prób zakresu i 238 regresji na POCO (po jednej pominiętej próbie SD), CI 6/6 i Release 8/8, oba pliki wydania wstępnego v0.8.0 pobrane i zweryfikowane.
 
+<a name="odbior-f"></a>
+
 **Lista kontrolna właściciela (F):**
 - [ ] Usunięcie i przywrócenie zwraca element na swoje miejsce z dawną datą.
 - [ ] Na plikach demonstracyjnych ustaw w debug retencję 1 dzień i przenieś elementy do kosza. Po około 2 minutach sprawdź baner i powiadomienie kanału Kosz. Sprawdź „Otwórz kosz”, a przy kolejnej próbie „Przywróć wszystkie”, także po odblokowaniu Prywatnych. Próbę bez przywracania zostaw do wygaśnięcia po około 4 minutach.
@@ -487,6 +501,8 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
   - Wynik (2026-11-27): Statystyki pokazują liczby, rekordy z miniaturami, Kosz i podejrzane daty, a wspólny przełącznik ukryć respektuje blokadę Prywatnych (D-315–316). „Otwórz” pokazuje rekord w Przeglądarce, a „Pokaż w siatce” przewija album i podświetla kafelek. Przeszły 122 testy JVM, 7 sprawdzeń SQL, 242 próby POCO, buildy, podpis, lint, granice modułów, zasoby i repo-guard, z jedną pominiętą próbą karty SD.
 - **G2 · Podziały i wykresy** (KL-STATY-3, KL-STATY-4, DS-EKRANY-10).
   - Wynik (2026-11-28): Statystyki pokazują podziały, postęp analizy i wykresy czasu z przejściem z miesiąca do Wstęgi (D-317–319). Zaliczone 125 testów JVM, 374 testy Rust i 55 prób zakresu na POCO oraz 242 próby regresji i jedna po powtórce, z pominiętą próbą karty SD. Przeszły buildy, podpis, lint, granice modułów, zasoby, repo-guard i zdalne kontrole, a oba pliki wydania wstępnego v0.9.0 zweryfikowano po pobraniu.
+
+<a name="odbior-g"></a>
 
 **Lista kontrolna właściciela (G):**
 - [ ] Rekordy mają sens: najstarsze zdjęcie nie pochodzi z 1970 roku, a najmniejsze nie jest ikonką z ukrytego folderu.
@@ -516,6 +532,8 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
 - **H2 · Interfejs** (KL-SPRZATACZ-1 do KL-SPRZATACZ-4, KL-SPRZATACZ-6, D-071, DS-EKRANY-10).
 
   Wynik (2026-11-29): Sprzątacz ma osiem kategorii, zakres albumu, grupy z Przeglądarką, „Ignoruj”, progi w Ustawieniach i przenoszenie do Kosza po potwierdzeniu (D-328–329). Zaliczone buildy 0.10.0, podpis, lint, granice modułów, zasoby, repo-guard, 131 testów JVM, 374 Rust, 64 próby zakresu i 254 próby regresji na POCO, z pominięciem próby karty SD w obu seriach. CI 7/7, Release 9/9, a oba pliki [wydania wstępnego v0.10.0](https://github.com/NightBossman/Klisza/releases/tag/v0.10.0) pobrano i zweryfikowano.
+
+<a name="odbior-h"></a>
 
 **Lista kontrolna właściciela (H):**
 - [ ] Duplikaty są prawdziwymi duplikatami, a egzemplarz do zachowania jest sensowny.
@@ -560,6 +578,8 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
   - Gotowe, gdy wynik testu od końca do końca, z przepustowością, jest w „Pomiarach”.
   Wynik (2026-12-03): Zaliczone wszystkie 14 scenariuszy KL-TEST-3/PR-TEST-3, w tym 13 we wspólnym przebiegu, a wstrzymanie odbierania osobno. POCO wysłał 3 elementy, 524 409 B w 466 ms (1,125 MB/s), z potwierdzeniem SHA-256 i „Na PC” (D-360–361). Zaliczone 375 testów Rust, testy JVM, podpisany APK, build Ciemni, lint, granice modułów, zasoby i repo-guard. Wersja 0.11.0.
 
+<a name="odbior-t"></a>
+
 **Lista kontrolna właściciela (T):**
 - [ ] W Centrum Ciemni „Skanuj kod” prosi o aparat dopiero po tapnięciu. Skan z okna Ciemni i ten sam kod otwarty z aparatu systemowego prowadzą do potwierdzenia komputera i parowania (KL-PAROWANIE-1/2, PR-PAROWANIE-7).
 - [ ] Kod wygasły i certyfikat z niezgodnym odciskiem pokazują właściwy błąd. Anulowanie zastąpienia pozostawia dotychczasową Ciemnię. Po zakończeniu procesu aplikacji sparowanie nadal działa (KL-PAROWANIE-2/3).
@@ -592,9 +612,12 @@ Te wymagania powstają w jednym etapie i od tego momentu obowiązują w każdym 
   - Wynik (2026-12-03): README opisuje obie aplikacje, instalację i aktualizację z tego samego wydania (PR-WERSJA-3), parowanie, diagnostykę, budowanie oraz konfigurację metadanych GitHuba. Dodano LICENSE, uporządkowano wykaz licencji zależności i wykonano trzy zrzuty z wydania v0.11.0 na emulatorze Androida 13 (D-362). Zaliczone 31 testów narzędzi, kontrole generatorów ikon, repo-guard, podpis APK, odnośniki lokalne i wymiary grafiki podglądu (DS-GRAFIKA-3).
   - Poprawka CI (2026-12-03): usunięto zależność nowej sesji parowania od zaległego zdarzenia zamknięcia poprzedniej. Test natywnego okna odtwarza kolejność zdarzeń i sprawdza ponowne otwarcie (D-363). Lokalnie zaliczono 326 testów zestawu Rust z zadania Windows.
 - **W2 · Raport zgodności.** `docs/plans/LOOP-1-RAPORT.md`: tabela wszystkich identyfikatorów `KL-`, `CI-`, `PR-` i `DS-` ze stanem (zrealizowane / odstępstwo / pominięte) i odnośnikiem do testu albo pozycji listy kontrolnej. Na końcu zbiorcze wyniki pomiarów.
+  - Wynik (2026-12-03): [Raport](LOOP-1-RAPORT.md) obejmuje wszystkie 323 wymagania, w tym 15 pozycji z odstępstwem. Zawiera dowody, konkretne próby odbioru i zestawienie pomiarów Kliszy, Ciemni i transferu (D-364). Zaliczone 23 testy strażnika repozytorium i kontrola kompletności raportu oraz odnośników. CI pominięte: tylko dokumentacja.
 - **W3 · Wydanie 1.0.0.**
   - `CHANGELOG.md` dostaje sekcję `[1.0.0]` z podsumowaniem pętli, `STATUS.md` oznacza pętlę 1 jako zamkniętą, powstaje tag `v1.0.0`, a wydanie nie jest już oznaczone jako pre-release.
   - Gotowe, gdy wydanie zawiera APK i `ciemnia.exe`, a README opisuje instalację przez Obtainium.
+
+<a name="odbior-w"></a>
 
 **Lista kontrolna właściciela (W):**
 - [ ] README wygląda profesjonalnie na GitHubie, z diagramem, zrzutami i ikonami. Zaleca aktualizację Kliszy i Ciemni z tego samego wydania (PR-WERSJA-3).

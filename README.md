@@ -121,6 +121,8 @@ Na Xiaomi przed instalacją sprawdź opcje z sekcji [MIUI](#miui). Potwierdź in
 4. W Kliszy otwórz **Centrum Ciemni → Skanuj kod**, zeskanuj kod QR i wybierz **Sparuj** po sprawdzeniu nazwy komputera. Możesz też zeskanować kod aparatem systemowym i otworzyć go w Kliszy. Kod jest ważny 5 minut.
 5. Otwórz zdjęcie demonstracyjne w Przeglądarce i wybierz **Wyślij do Ciemni**. W trybie ręcznym użyj **Wyślij kolejkę** w Centrum Ciemni. Po odbiorze sprawdź znacznik **Na PC** i plik w folderze zapisu.
 
+Windows 11 domyślnie umieszcza nowe ikony aplikacji wśród ukrytych ikon. Aby ikona Ciemni była zawsze widoczna, rozwiń ukryte ikony strzałką i przeciągnij ikonę Ciemni obok zegara. [Pomoc Microsoft dotycząca paska zadań](https://support.microsoft.com/en-us/windows/experience/personalization/customize-the-taskbar-in-windows)
+
 ## MIUI
 
 W czasie pierwszego uruchomienia Klisza prowadzi do trzech ustawień. Włącz **Autostart**, wybierz dla baterii **Bez ograniczeń** i włącz **powiadomienia wyskakujące**, w tym dla kanału **Błędy wysyłania**. Zaznacz w Kliszy potwierdzenie każdego ustawienia po jego sprawdzeniu.
@@ -171,6 +173,8 @@ Debug APK powstaje w `android/app/build/outputs/apk/debug/`, a Ciemnia w `target
 ## Dokumentacja i pętle
 
 Prace są podzielone na pętle, kategorie oraz etapy z warunkami ukończenia i listami kontrolnymi właściciela. [STATUS.md](STATUS.md) wskazuje bieżący etap, [plan pętli 1](docs/plans/LOOP-1.md) opisuje zakres, a [CHANGELOG.md](CHANGELOG.md) zbiera zmiany widoczne w wydaniach.
+
+[Raport zgodności pętli 1](docs/plans/LOOP-1-RAPORT.md) łączy wymagania z testami, próbami odbioru i wynikami pomiarów.
 
 - [Specyfikacja Kliszy](docs/SPEC-KLISZA.md), [specyfikacja Ciemni](docs/SPEC-CIEMNIA.md) i [testy protokołu](docs/TESTY-PROTOKOLU.md)
 - [Wygląd i język interfejsu](docs/DESIGN.md), [słownik](docs/SLOWNIK.md) i [decyzje](docs/DECISIONS.md)
