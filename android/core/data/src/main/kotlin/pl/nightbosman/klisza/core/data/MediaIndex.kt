@@ -10,13 +10,15 @@ import java.time.Instant
 import java.time.ZoneId
 import pl.nightbosman.klisza.core.model.DatePolicy
 import pl.nightbosman.klisza.core.model.FileNameParser
+import pl.nightbosman.klisza.core.model.FolderClass
+import pl.nightbosman.klisza.core.model.FolderPolicy
 
 @Database(
     entities = [AlbumEntity::class, MediaItemEntity::class, IndexSyncEntity::class, FavoriteEntity::class,
         HideRuleEntity::class, TrashEntity::class, BatchEntity::class, TransferQueueEntity::class,
         ReceiptEntity::class, MediaOpenEntity::class, CleanerIgnoreEntity::class, WatermarkPresetEntity::class,
         SourceAppEntity::class, EventLogEntity::class, VideoPositionEntity::class, ArchiveArrival::class],
-    version = 14,
+    version = 15,
     exportSchema = true,
 )
 abstract class MediaIndex : RoomDatabase() {
@@ -121,10 +123,67 @@ abstract class MediaIndex : RoomDatabase() {
                 db.execSQL("CREATE INDEX index_archive_arrivals_albumId ON archive_arrivals (albumId)")
             }
         }
+        val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Shared storage ignores letter case, so such albums are one folder; the larger one keeps its settings.
+                db.execSQL("""CREATE TEMP TABLE album_merge AS SELECT a.albumId AS loser, (
+                    SELECT k.albumId FROM albums k WHERE k.volumeName = a.volumeName AND k.path = a.path COLLATE NOCASE
+                    ORDER BY (SELECT COUNT(*) FROM media_items m WHERE m.albumId = k.albumId) DESC,
+                      k.missingSinceMs IS NOT NULL, k.albumId LIMIT 1) AS keeper FROM albums a""")
+                db.execSQL("DELETE FROM album_merge WHERE loser = keeper")
+                val merged = "SELECT %s FROM album_merge g JOIN albums l ON l.albumId = g.loser WHERE g.keeper = albums.albumId"
+                db.execSQL("""UPDATE albums SET
+                    folderClass = CASE WHEN folderClass = 'UNKNOWN' AND EXISTS (${merged.format("1")} AND l.folderClass = 'OWN')
+                      THEN 'OWN' ELSE folderClass END,
+                    coverMediaId = COALESCE(coverMediaId,
+                      (${merged.format("l.coverMediaId")} AND l.coverMediaId IS NOT NULL ORDER BY l.albumId LIMIT 1)),
+                    sortField = COALESCE(sortField,
+                      (${merged.format("l.sortField")} AND l.sortField IS NOT NULL ORDER BY l.albumId LIMIT 1)),
+                    sortDirection = CASE WHEN sortField IS NULL THEN
+                      (${merged.format("l.sortDirection")} AND l.sortField IS NOT NULL ORDER BY l.albumId LIMIT 1)
+                      ELSE sortDirection END,
+                    missingSinceMs = CASE WHEN EXISTS (${merged.format("1")} AND l.missingSinceMs IS NULL)
+                      THEN NULL ELSE missingSinceMs END,
+                    isDraft = CASE WHEN EXISTS (${merged.format("1")} AND l.isDraft = 0) THEN 0 ELSE isDraft END
+                    WHERE albumId IN (SELECT keeper FROM album_merge)""")
+                val keeper = "(SELECT keeper FROM album_merge WHERE loser = %s)"
+                db.execSQL("UPDATE media_items SET albumId = ${keeper.format("media_items.albumId")} " +
+                    "WHERE albumId IN (SELECT loser FROM album_merge)")
+                db.execSQL("UPDATE trash SET originalAlbumId = ${keeper.format("trash.originalAlbumId")} " +
+                    "WHERE originalAlbumId IN (SELECT loser FROM album_merge)")
+                db.execSQL("UPDATE archive_arrivals SET albumId = ${keeper.format("archive_arrivals.albumId")} " +
+                    "WHERE albumId IN (SELECT loser FROM album_merge)")
+                db.execSQL("DELETE FROM hide_rules WHERE albumId IN (SELECT loser FROM album_merge)")
+                db.execSQL("DELETE FROM albums WHERE albumId IN (SELECT loser FROM album_merge)")
+                db.execSQL("DROP TABLE album_merge")
+                db.execSQL("""CREATE TABLE albums_new (`albumId` TEXT NOT NULL, `volumeName` TEXT NOT NULL,
+                    `path` TEXT NOT NULL COLLATE NOCASE, `name` TEXT NOT NULL, `folderClass` TEXT NOT NULL, `coverMediaId` TEXT,
+                    `sortField` TEXT, `sortDirection` TEXT, `hideScope` TEXT, `archiveToCiemnia` INTEGER NOT NULL,
+                    `newItemsPolicy` TEXT NOT NULL, `missingSinceMs` INTEGER, `isDraft` INTEGER NOT NULL DEFAULT 0,
+                    PRIMARY KEY(`albumId`))""")
+                val columns = "albumId, volumeName, path, name, folderClass, coverMediaId, sortField, sortDirection, " +
+                    "hideScope, archiveToCiemnia, newItemsPolicy, missingSinceMs, isDraft"
+                db.execSQL("INSERT INTO albums_new ($columns) SELECT $columns FROM albums")
+                db.execSQL("DROP TABLE albums")
+                db.execSQL("ALTER TABLE albums_new RENAME TO albums")
+                db.execSQL("CREATE UNIQUE INDEX `index_albums_volumeName_path` ON `albums` (`volumeName`, `path`)")
+                val reclassified = mutableListOf<Pair<String, FolderClass>>()
+                db.query("SELECT albumId, path, folderClass FROM albums WHERE folderClass IN ('UNKNOWN', 'OWN')").use { rows ->
+                    while (rows.moveToNext()) {
+                        val current = FolderClass.valueOf(rows.getString(2))
+                        val updated = FolderPolicy.classify(rows.getString(1), current)
+                        if (updated != current) reclassified += rows.getString(0) to updated
+                    }
+                }
+                reclassified.forEach { (id, folderClass) ->
+                    db.execSQL("UPDATE albums SET folderClass = ? WHERE albumId = ?", arrayOf(folderClass.name, id))
+                }
+            }
+        }
         fun open(context: Context, name: String = "media-index.db"): MediaIndex =
             Room.databaseBuilder(context.applicationContext, MediaIndex::class.java, name)
                 .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
                     MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11,
-                    MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14).build()
+                    MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15).build()
     }
 }

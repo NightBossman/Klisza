@@ -166,7 +166,7 @@ private fun AddToAlbumHeader(request: AddToAlbumRequest, loadThumbnail: suspend 
     }
 }
 
-private fun AlbumTargetCard.isCamera() = albumPath == "DCIM/Camera/"
+private fun AlbumTargetCard.isCamera() = FolderPolicy.isCamera(albumPath)
 
 @Composable
 private fun FolderTarget(card: AlbumTargetCard, request: AddToAlbumRequest,

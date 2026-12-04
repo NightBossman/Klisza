@@ -126,7 +126,7 @@ class AlbumNames internal constructor(context: Context, private val store: Album
         val targetPath = siblingPath(album.path, name)
         if (FolderPolicy.classify(targetPath) != FolderClass.UNKNOWN ||
             dao.albumsOnVolume(album.volumeName).any {
-                !it.path.startsWith(album.path) && it.path.startsWith(targetPath, ignoreCase = true)
+                !it.path.startsWith(album.path, ignoreCase = true) && it.path.startsWith(targetPath, ignoreCase = true)
             }) return RenameResult.NameTaken
         val source = diskPath(album.volumeName, album.path)
         if (directoryNames(source.parent).isOccupied(name, source.fileName.toString())) return RenameResult.NameTaken

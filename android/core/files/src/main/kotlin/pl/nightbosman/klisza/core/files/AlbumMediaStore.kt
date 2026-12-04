@@ -96,7 +96,7 @@ internal class AlbumMediaStore(private val context: Context) {
 
     fun targetFiles(album: AlbumEntity): List<AlbumTransferFile<Uri>> {
         val files = MediaStore.Files.getContentUri(album.volumeName)
-        return resolver.query(files, arrayOf(_ID, DISPLAY_NAME, SIZE, MEDIA_TYPE), "$RELATIVE_PATH = ?",
+        return resolver.query(files, arrayOf(_ID, DISPLAY_NAME, SIZE, MEDIA_TYPE), "$RELATIVE_PATH = ? COLLATE NOCASE",
             arrayOf(album.path), null)?.use { rows ->
             buildList {
                 while (rows.moveToNext()) {

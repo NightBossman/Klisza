@@ -69,7 +69,7 @@ internal fun AlbumScreen(album: AlbumEntity?, collection: Collection?, selection
 
 @Composable
 internal fun albumTitle(album: AlbumEntity): String =
-    if (album.path == "DCIM/Camera/") stringResource(R.string.albums_camera) else album.name
+    if (FolderPolicy.isCamera(album.path)) stringResource(R.string.albums_camera) else album.name
 
 @Composable
 private fun AlbumMenu(album: AlbumEntity, name: String, sort: MediaSort, onSort: (MediaSort) -> Unit,

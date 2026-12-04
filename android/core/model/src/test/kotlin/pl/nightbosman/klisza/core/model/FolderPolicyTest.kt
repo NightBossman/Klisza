@@ -20,6 +20,16 @@ class FolderPolicyTest {
         }
     }
 
+    @Test fun letterCaseDoesNotChangeTheClass() {
+        listOf("pictures/screenshots/", "dcim/Camera", "DOWNLOAD").forEach {
+            assertEquals(FolderClass.SYSTEM, FolderPolicy.classify(it, FolderClass.OWN))
+        }
+        listOf("android/Media/com.example.game", "pictures/instagram/Sub").forEach {
+            assertEquals(FolderClass.APP, FolderPolicy.classify(it, FolderClass.OWN))
+        }
+        assertEquals(FolderClass.UNKNOWN, FolderPolicy.classify("pictures/Gallery/Demo"))
+    }
+
     @Test fun majorityCountsUnknownOwnersAndExcludesNeutralPackages() {
         fun classify(owners: Map<String?, Int>) = FolderPolicy.classify("Pictures/Game", owners = owners)
         assertEquals(FolderClass.APP, classify(mapOf("com.example.game" to 3, null to 2)))

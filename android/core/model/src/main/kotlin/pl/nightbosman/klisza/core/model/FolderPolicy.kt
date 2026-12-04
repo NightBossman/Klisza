@@ -10,6 +10,8 @@ object FolderPolicy {
         "com.android.fileexplorer", "com.google.android.apps.photos", "com.android.gallery3d",
         "com.google.android.documentsui", "com.android.documentsui", "com.google.android.apps.nbu.files")
 
+    fun isCamera(path: String) = path.equals("DCIM/Camera/", ignoreCase = true)
+
     fun normalize(path: String): String {
         val parts = path.trim('/').split('/').filter { it.isNotEmpty() }
         require(parts.none { it == "." || it == ".." || '\\' in it || '\u0000' in it })
@@ -18,11 +20,14 @@ object FolderPolicy {
 
     fun classify(path: String, current: FolderClass = FolderClass.UNKNOWN,
         owners: Map<String?, Int> = emptyMap()): FolderClass {
+        // Shared storage ignores letter case, so "pictures/X" names the same folder as "Pictures/X".
         val normalized = normalize(path).trimEnd('/')
-        if (normalized in systemPaths) return FolderClass.SYSTEM
+        if (systemPaths.any { it.equals(normalized, ignoreCase = true) }) return FolderClass.SYSTEM
         val segments = normalized.split('/')
-        if ((segments.size >= 3 && segments[0] == "Android" && segments[1] == "media") ||
-            appPaths.any { normalized == it || normalized.startsWith("$it/") }) return FolderClass.APP
+        if ((segments.size >= 3 && segments[0].equals("Android", ignoreCase = true) &&
+                segments[1].equals("media", ignoreCase = true)) ||
+            appPaths.any { normalized.equals(it, ignoreCase = true) || normalized.startsWith("$it/", ignoreCase = true) })
+            return FolderClass.APP
         if (current == FolderClass.OWN) return FolderClass.OWN
         val total = owners.values.sumOf { it.toLong() }
         if (owners.any { (owner, count) -> !owner.isNullOrBlank() && owner !in neutralPackages &&

@@ -376,6 +376,53 @@ class MediaIndexTest {
         assertEquals(4_000L, reopened.metadata().videoPosition(id, newGeneration, modifiedAt, size))
     }
 
+    @Test fun migrationMergesFoldersThatDifferOnlyInLetterCase() = runBlocking {
+        migrations.createDatabase(databaseName, 14).apply {
+            execSQL("INSERT INTO albums (albumId, volumeName, path, name, folderClass, coverMediaId, sortField, " +
+                "sortDirection, archiveToCiemnia, newItemsPolicy, missingSinceMs) VALUES " +
+                "('big', 'external_primary', 'Pictures/Demo/', 'Demo', 'UNKNOWN', NULL, NULL, NULL, 0, 'REMIND', NULL), " +
+                "('small', 'external_primary', 'pictures/Demo/', 'Demo', 'OWN', 'm3', 'SIZE', 'ASCENDING', 1, 'AUTO', 99), " +
+                "('other', 'external_primary', 'Pictures/Other/', 'Other', 'UNKNOWN', NULL, NULL, NULL, 0, 'REMIND', NULL), " +
+                "('shots', 'external_primary', 'dcim/Screenshots/', 'Screenshots', 'UNKNOWN', NULL, NULL, NULL, 0, 'REMIND', NULL)")
+            listOf("m1" to "big", "m2" to "big", "m3" to "small", "m4" to "other").forEachIndexed { index, (id, album) ->
+                val folder = if (album == "small") "pictures/Demo/" else if (album == "big") "Pictures/Demo/" else "Pictures/Other/"
+                execSQL("INSERT INTO media_items (mediaId, volumeName, mediaStoreId, path, displayName, mediaType, mimeType, " +
+                    "albumId, sizeBytes, width, height, rotationDegrees, modifiedAtMs, isSuspiciousDate, generationModified, " +
+                    "isPrivate, isMissing, enrichmentVersion) VALUES ('$id', 'external_primary', $index, '$folder$id.jpg', " +
+                    "'$id.jpg', 'IMAGE', 'image/jpeg', '$album', 1, 1, 1, 0, 1, 0, 1, 0, 0, 0)")
+            }
+            execSQL("INSERT INTO hide_rules VALUES ('rule', 'BY_FOLDER', 'small', NULL, 'APP')")
+            execSQL("INSERT INTO trash (mediaId, originalAlbumId, originalPath, originalDisplayName, trashedPath, trashedAtMs, " +
+                "isExpiryHeld) VALUES ('m3', 'small', 'pictures/Demo/m3.jpg', 'm3.jpg', 'Pictures/.trashed-m3.jpg', 1, 0)")
+            execSQL("INSERT INTO archive_arrivals VALUES ('m2', 'small', 1)")
+            close()
+        }
+        migrations.runMigrationsAndValidate(databaseName, 15, true, MediaIndex.MIGRATION_14_15).close()
+        val db = open()
+        val dao = db.media()
+        assertNull(dao.album("small"))
+        val merged = dao.album("big")!!
+        assertEquals("Pictures/Demo/", merged.path)
+        assertEquals(FolderClass.OWN, merged.folderClass)
+        assertEquals("m3", merged.coverMediaId)
+        assertEquals(SortField.SIZE to SortDirection.ASCENDING, merged.sortField to merged.sortDirection)
+        assertFalse(merged.archiveToCiemnia)
+        assertNull(merged.missingSinceMs)
+        assertEquals(listOf("big", "big", "big", "other"), listOf("m1", "m2", "m3", "m4").map { dao.item(it)?.albumId })
+        assertEquals("big", db.metadata().trash("m3")!!.originalAlbumId)
+        assertTrue(db.metadata().hideRules().isEmpty())
+        db.openHelper.readableDatabase.query("SELECT albumId FROM archive_arrivals WHERE mediaId = 'm2'").use {
+            assertTrue(it.moveToFirst())
+            assertEquals("big", it.getString(0))
+        }
+        assertEquals(FolderClass.SYSTEM, dao.album("shots")!!.folderClass)
+        assertEquals("big", dao.folder("external_primary", "PICTURES/demo/")?.albumId)
+        try {
+            dao.putAlbum(AlbumEntity("again", "external_primary", "PICTURES/DEMO/", "DEMO"))
+            fail("A folder differing only in letter case was accepted")
+        } catch (_: android.database.sqlite.SQLiteConstraintException) { }
+    }
+
     @Test fun migrationFromOnePreservesSettingsAndRequestsOwnerBackfill() = runBlocking {
         migrations.createDatabase(databaseName, 1).apply {
             execSQL("INSERT INTO albums (albumId, volumeName, path, name, folderClass, archiveToCiemnia, newItemsPolicy) VALUES ('old', 'demo', 'Pictures/Demo/', 'Demo', 'OWN', 1, 'AUTO')")
@@ -513,6 +560,8 @@ class MediaIndexTest {
             catch (_: android.database.sqlite.SQLiteConstraintException) { }
         }
         rejects { db.media().putAlbum(album().copy(albumId = "duplicate")) }
+        rejects { db.media().putAlbum(album().copy(albumId = "duplicate", path = "PICTURES/demo/")) }
+        assertEquals("album-a", db.media().folder("external_primary", "pictures/DEMO/")?.albumId)
         val rule = HideRuleEntity("rule-a", HideRuleType.BY_FOLDER, albumId = "album-a")
         db.metadata().putHideRule(rule)
         rejects { db.metadata().putHideRule(rule.copy(ruleId = "duplicate")) }

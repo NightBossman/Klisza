@@ -178,7 +178,7 @@ class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRe
 private fun Flow<List<GridMediaItem>>.gridUpdates() =
     throttleLatest(INDEX_UPDATE_PERIOD_MS).distinctUntilChanged()
 
-internal fun AlbumCard.isCamera() = albumPath == "DCIM/Camera/"
+internal fun AlbumCard.isCamera() = FolderPolicy.isCamera(albumPath)
 
 private fun sortAlbums(cards: List<AlbumCard>, sort: AlbumSort): List<AlbumCard> {
     val collator = Collator.getInstance(PolishFormats.locale).apply { strength = Collator.SECONDARY }

@@ -12,7 +12,7 @@ import pl.nightbosman.klisza.core.model.*
 data class AlbumEntity(
     @PrimaryKey val albumId: String,
     val volumeName: String,
-    val path: String,
+    @ColumnInfo(collate = ColumnInfo.NOCASE) val path: String,
     val name: String,
     val folderClass: FolderClass = FolderClass.UNKNOWN,
     val coverMediaId: String? = null,

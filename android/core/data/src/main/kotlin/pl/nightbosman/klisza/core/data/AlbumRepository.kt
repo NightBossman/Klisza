@@ -53,10 +53,10 @@ class AlbumRepository(private val database: MediaIndex, private val now: () -> L
         val path = FolderPolicy.normalize(newPath)
         check(album.path.isNotEmpty() && path.isNotEmpty() && FolderPolicy.classify(path) == FolderClass.UNKNOWN)
         if (path == album.path) return@withTransaction
-        val folders = dao.albumsOnVolume(album.volumeName).filter { it.path.startsWith(album.path) }
+        val folders = dao.albumsOnVolume(album.volumeName).filter { it.path.startsWith(album.path, ignoreCase = true) }
         dao.relocateFolderItems(album.volumeName, album.path, path)
         for (folder in folders) {
-            val updatedPath = path + folder.path.removePrefix(album.path)
+            val updatedPath = path + folder.path.substring(album.path.length)
             val updated = folder.copy(path = updatedPath)
             dao.putAlbum(if (folder.albumId == albumId) updated.copy(
                 name = path.trimEnd('/').substringAfterLast('/'), missingSinceMs = null) else updated)
