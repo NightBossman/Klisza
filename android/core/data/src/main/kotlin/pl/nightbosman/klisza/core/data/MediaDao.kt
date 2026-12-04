@@ -4,10 +4,13 @@ import androidx.room.Dao
 import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.map
 import pl.nightbosman.klisza.core.model.CleanerCategory
 import pl.nightbosman.klisza.core.model.Collection
 import pl.nightbosman.klisza.core.model.FolderClass
@@ -54,9 +57,15 @@ private const val ARCHIVE_MISSING = " FROM media_items m WHERE " + GRID_VISIBILI
 private const val AUTO_ARCHIVE_VISIBLE = GRID_VISIBILITY + " AND EXISTS (SELECT 1 FROM albums a " +
     "WHERE a.albumId = m.albumId AND a.archiveToCiemnia = 1 AND a.newItemsPolicy = 'AUTO' AND a.missingSinceMs IS NULL)"
 private const val GRID_ORDER = " ORDER BY m.takenAt DESC, m.mediaId"
+// The dated bound lets SQLite walk the takenAt index from the previous page; undated rows follow in id order.
+private const val DATED_PAGE = " AND m.takenAt <= :afterTime AND (m.takenAt < :afterTime OR m.mediaId > :afterId)" +
+    GRID_ORDER + " LIMIT :limit"
+private const val UNDATED_PAGE = " AND m.takenAt IS NULL AND m.mediaId > :afterId" + GRID_ORDER + " LIMIT :limit"
+private const val PHOTOS_GRID = GRID_ITEMS +
+    " AND (:minImagePx = 0 OR m.mediaType != 'IMAGE' OR m.width <= 0 OR m.height <= 0 OR MAX(m.width, m.height) >= :minImagePx)"
 private const val ALBUM_GRID = "SELECT " + GRID_COLUMNS + " FROM media_items m WHERE m.albumId = :albumId AND " +
     AVAILABLE_MEDIA + " AND (" + GRID_VISIBILITY + " OR (:showHidden AND NOT EXISTS (" +
-    "SELECT 1 FROM media_items m WHERE m.albumId = :albumId AND " + GRID_VISIBILITY + ")))" + GRID_ORDER
+    "SELECT 1 FROM media_items m WHERE m.albumId = :albumId AND " + GRID_VISIBILITY + ")))"
 private const val SCREENSHOTS = "m.albumId IN (SELECT albumId FROM albums WHERE path IN ('DCIM/Screenshots/', 'DCIM/ScreenRecorder/', 'Pictures/Screenshots/'))"
 private const val STATS_BREAKDOWN_COLUMNS = ", m.takenAtHasTime, m.cameraModel, m.videoFrameRate, m.enrichmentVersion, m.isMissing, " +
     "album.name AS folderName, album.path AS folderPath, m.sourceApp, s.label AS sourceLabel, " +
@@ -65,9 +74,11 @@ private const val STATS_BREAKDOWN_COLUMNS = ", m.takenAtHasTime, m.cameraModel, 
     "WHERE r.mediaId = m.mediaId) END AS lastArchiveAt"
 private const val COLLECTION_FILTER = " AND CASE :collection WHEN 'FAVORITES' THEN " + IS_FAVORITE +
     " WHEN 'VIDEOS' THEN m.mediaType = 'VIDEO' WHEN 'SCREENSHOTS' THEN " + SCREENSHOTS + " ELSE 0 END"
+private const val COLLECTION_GRID = GRID_ITEMS + COLLECTION_FILTER + " AND (:filterSource = 0 OR m.sourceApp = :sourceApp)"
+private val GRID_TABLES = arrayOf("favorites", "receipts", "media_items", "trash", "hide_rules", "albums")
 
 @Dao
-abstract class MediaDao {
+abstract class MediaDao(private val db: RoomDatabase) {
     @Insert protected abstract suspend fun insertAlbum(album: AlbumEntity)
     @Update protected abstract suspend fun updateAlbum(album: AlbumEntity): Int
     @Insert protected abstract suspend fun insertItem(item: MediaItemEntity)
@@ -294,10 +305,14 @@ abstract class MediaDao {
     abstract suspend fun visibleCount(): Int
     @Query("SELECT * FROM media_items WHERE isMissing = 0 AND isPrivate = 0 AND mediaId NOT IN (SELECT mediaId FROM trash) ORDER BY takenAt DESC, mediaId")
     abstract fun observeVisibleItems(): Flow<List<MediaItemEntity>>
-    // A cursor refill must see the same rows even when index sync changes visibility.
-    @Transaction
-    @Query(GRID_ITEMS + " AND (:minImagePx = 0 OR m.mediaType != 'IMAGE' OR m.width <= 0 OR m.height <= 0 OR MAX(m.width, m.height) >= :minImagePx)" + GRID_ORDER)
-    abstract fun observePhotos(minImagePx: Int = 0): Flow<List<GridMediaItem>>
+    fun observePhotos(minImagePx: Int = 0): Flow<List<GridMediaItem>> = observeGridPages("Photos") {
+        readGridPages({ time, id, limit -> photosDatedPage(minImagePx, time, id, limit) },
+            { id, limit -> photosUndatedPage(minImagePx, id, limit) })
+    }
+    @Query(PHOTOS_GRID + DATED_PAGE)
+    internal abstract suspend fun photosDatedPage(minImagePx: Int, afterTime: Long, afterId: String, limit: Int): List<GridMediaItem>
+    @Query(PHOTOS_GRID + UNDATED_PAGE)
+    internal abstract suspend fun photosUndatedPage(minImagePx: Int, afterId: String, limit: Int): List<GridMediaItem>
 
     @Transaction
     @Query("SELECT " + STATS_COLUMNS + STATS_BREAKDOWN_COLUMNS + " FROM media_items m " +
@@ -322,14 +337,16 @@ abstract class MediaDao {
         ORDER BY q.position LIMIT :limit
     """)
     internal abstract fun observeHubEntries(batchId: String, limit: Int, errorCode: String?): Flow<List<HubTransferEntry>>
-    @Transaction
-    @Query(ALBUM_GRID)
-    abstract fun observeAlbumGrid(albumId: String, showHidden: Boolean = false): Flow<List<GridMediaItem>>
-    // One cursor window is consistent without a transaction, so the read avoids the busy primary connection.
-    @Query(ALBUM_GRID + " LIMIT :limit")
-    abstract fun observeAlbumGridHead(albumId: String, showHidden: Boolean, limit: Int): Flow<List<GridMediaItem>>
-    @Query("SELECT COUNT(*) FROM media_items WHERE albumId = :albumId")
-    abstract fun observeAlbumSize(albumId: String): Flow<Int>
+    fun observeAlbumGrid(albumId: String, showHidden: Boolean = false): Flow<List<GridMediaItem>> = observeGridPages("Album") {
+        readGridPages({ time, id, limit -> albumDatedPage(albumId, showHidden, time, id, limit) },
+            { id, limit -> albumUndatedPage(albumId, showHidden, id, limit) })
+    }
+    @Query(ALBUM_GRID + DATED_PAGE)
+    internal abstract suspend fun albumDatedPage(albumId: String, showHidden: Boolean, afterTime: Long, afterId: String,
+        limit: Int): List<GridMediaItem>
+    @Query(ALBUM_GRID + UNDATED_PAGE)
+    internal abstract suspend fun albumUndatedPage(albumId: String, showHidden: Boolean, afterId: String,
+        limit: Int): List<GridMediaItem>
     @Query("SELECT a.* FROM albums a WHERE a.albumId = :albumId AND (:includeMissing OR a.missingSinceMs IS NULL) AND " +
         "(:showHidden OR " + FOLDER_HIDE_SCOPE + " IS NULL)")
     abstract fun observeAlbum(albumId: String, showHidden: Boolean = false, includeMissing: Boolean = false): Flow<AlbumEntity?>
@@ -339,9 +356,17 @@ abstract class MediaDao {
         "(:expectedAlbumId IS NULL OR albumId = :expectedAlbumId) AND albumId = " +
         "(SELECT m.albumId FROM media_items m WHERE m.mediaId = :mediaId AND " + GRID_VISIBILITY + ")")
     abstract suspend fun setAlbumCover(mediaId: String, expectedAlbumId: String? = null): Int
-    @Transaction
-    @Query(GRID_ITEMS + COLLECTION_FILTER + " AND (:filterSource = 0 OR m.sourceApp = :sourceApp)" + GRID_ORDER)
-    abstract fun observeCollectionGrid(collection: Collection, sourceApp: String?, filterSource: Boolean): Flow<List<GridMediaItem>>
+    fun observeCollectionGrid(collection: Collection, sourceApp: String?, filterSource: Boolean): Flow<List<GridMediaItem>> =
+        observeGridPages("Collection") {
+            readGridPages({ time, id, limit -> collectionDatedPage(collection, sourceApp, filterSource, time, id, limit) },
+                { id, limit -> collectionUndatedPage(collection, sourceApp, filterSource, id, limit) })
+        }
+    @Query(COLLECTION_GRID + DATED_PAGE)
+    internal abstract suspend fun collectionDatedPage(collection: Collection, sourceApp: String?, filterSource: Boolean,
+        afterTime: Long, afterId: String, limit: Int): List<GridMediaItem>
+    @Query(COLLECTION_GRID + UNDATED_PAGE)
+    internal abstract suspend fun collectionUndatedPage(collection: Collection, sourceApp: String?, filterSource: Boolean,
+        afterId: String, limit: Int): List<GridMediaItem>
     @Transaction
     @Query("SELECT " + GRID_COLUMNS + " FROM media_items m WHERE m.isPrivate = 1 AND m.isMissing = 0 " +
         "AND m.mediaId NOT IN (SELECT mediaId FROM trash)" + GRID_ORDER)
@@ -462,6 +487,10 @@ abstract class MediaDao {
     abstract suspend fun clearFolderHideRules(albumId: String)
     @Query("SELECT a.*, (SELECT COUNT(*) FROM media_items m WHERE m.albumId = a.albumId AND m.isMissing = 0 AND m.isPrivate = 0 AND m.mediaId NOT IN (SELECT mediaId FROM trash)) AS itemCount, COALESCE((SELECT c.mediaId FROM media_items c WHERE c.albumId = a.albumId AND c.mediaId = a.coverMediaId AND c.isMissing = 0 AND c.isPrivate = 0 AND c.mediaId NOT IN (SELECT mediaId FROM trash) LIMIT 1), (SELECT c.mediaId FROM media_items c WHERE c.albumId = a.albumId AND c.isMissing = 0 AND c.isPrivate = 0 AND c.mediaId NOT IN (SELECT mediaId FROM trash) ORDER BY c.takenAt DESC, c.mediaId LIMIT 1)) AS visibleCoverId FROM albums a WHERE a.missingSinceMs IS NULL AND a.hideScope IS NULL AND a.albumId NOT IN (SELECT albumId FROM hide_rules WHERE albumId IS NOT NULL) ORDER BY a.name COLLATE NOCASE, a.albumId")
     @Transaction abstract fun observeClaimFolders(): Flow<List<ClaimFolder>>
+
+    // Read transactions wait for the one primary connection; one-window pages go to the reader connections.
+    private fun observeGridPages(label: String, read: suspend () -> List<GridMediaItem>): Flow<List<GridMediaItem>> =
+        db.invalidationTracker.createFlow(*GRID_TABLES).conflate().map { traceGridRead(label, read) }
 }
 
 data class ContentHashCandidate(val mediaId: String, val sizeBytes: Long)

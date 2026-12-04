@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 1.0.2 · Aktywna pętla: brak · Pętla 1 zamknięta (docs/plans/LOOP-1.md)
-Bieżący etap: brak · wydanie 1.0.2 zakończone (D-368–371)
+Bieżący etap: poprawka po 1.0.2 · odczyt siatek bez transakcji (D-372)
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ · H ✅ · T ✅ · W ✅
@@ -21,7 +21,9 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ ·
 - Odbiór wydania 1.0.0 i obserwacje z pierwszego tygodnia używania.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- Kod D-372 w commicie: Wstęga, album i kolekcje czytają stronami keyset bez transakcji. Lokalnie przeszły testy JVM, granice modułów, lint, zasoby i buildy debug/release/benchmark.
+- Zostało: testy zakresu na POCO (PhotosIndexTest, MediaIndexTest, IndexSyncTest, siatka), atrace otwarcia dużego albumu przed i po aktualizacji oraz Macrobenchmark bazy 50a6930 i HEAD według D-258. Potem wynik w D-372, PULAPKI i STATUS.
+- Instalacje na MIUI uzgodnić z właścicielem: debug, debug.test, benchmark.tests, cel .benchmark bazy i HEAD, release jako aktualizacja.
 
 ## Zadania właściciela (najwyżej 5)
 - Zaktualizuj Ciemnię i Kliszę do 1.0.2: uruchom nowy `ciemnia.exe` z wydania, a Kliszę zaktualizuj przez Obtainium. Sprawdź, że Centrum Ciemni pokazuje folder zapisu bez `\\?\`. Warianty `pictures/…` i `Pictures/…` mają być jednym folderem w Albumach i w „Które foldery są twoje?”, a małe albumy mają się otwierać od razu (D-368–371). POCO ma już kompilację z tymi poprawkami (versionCode 10001), więc APK 1.0.2 zainstaluje się jako aktualizacja. Na telefonie zostały puste katalogi testowe `Klisza-E3-*`, `Klisza-E4-*` i `KliszaTest*` z 26.11 i 2.12 oraz ich osierocone wpisy MediaStore. Dzisiejsze katalogi testowe usunięto.

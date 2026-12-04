@@ -1,6 +1,7 @@
 package pl.nightbosman.klisza
 
 import androidx.lifecycle.ViewModelStore
+import androidx.room.withTransaction
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.UUID
 import kotlinx.coroutines.*
@@ -151,6 +152,56 @@ class PhotosIndexTest {
         }
         dao.putItems(items.takeLast(1000).map { it.copy(isMissing = true) })
         assertEquals(expected.drop(1000), updated.await().map { it.mediaId })
+    }
+
+    @Test fun pagedGridsKeepTheOrderAcrossPageBoundariesAndUndatedRows() = runBlocking {
+        val dao = db.media()
+        dao.putAlbum(AlbumEntity("big", "external_primary", "Pictures/Big/", "Big"))
+        val items = List(3_700) { index ->
+            item("demo-%04d".format(index), date = if (index < 2_600) index / 3L else null, album = "big").copy(
+                mediaStoreId = index.toLong(), mediaType = if (index % 2 == 0) MediaType.VIDEO else MediaType.IMAGE)
+        }
+        dao.putItems(items.shuffled(kotlin.random.Random(1)))
+        val expected = items.sortedWith(compareByDescending<MediaItemEntity> { it.takenAt }.thenBy { it.mediaId })
+            .map { it.mediaId }
+        assertEquals(expected, dao.observePhotos().first().map { it.mediaId })
+        assertEquals(expected, dao.observeAlbumGrid("big").first().map { it.mediaId })
+        val videos = items.filter { it.mediaType == MediaType.VIDEO }.map { it.mediaId }.toSet()
+        assertEquals(expected.filter { it in videos }, dao.observeCollectionGrid(
+            pl.nightbosman.klisza.core.model.Collection.VIDEOS, null, false).first().map { it.mediaId })
+    }
+
+    @Test fun gridsDoNotWaitForATransactionOnThePrimaryConnection() = runBlocking {
+        val dao = db.media()
+        dao.putAlbum(AlbumEntity("big", "external_primary", "Pictures/Big/", "Big"))
+        dao.putItems(List(1_500) { index ->
+            item("demo-%04d".format(index), date = index.toLong(), album = "big").copy(mediaStoreId = index.toLong())
+        })
+        // The open Albums tab keeps the grid tables observed, so a new grid flow needs no trigger setup.
+        val observing = CompletableDeferred<Unit>()
+        val cards = launch(Dispatchers.Default) { dao.observeAlbumCards().collect { observing.complete(Unit) } }
+        val inTransaction = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val writer = launch(Dispatchers.Default) {
+            observing.await()
+            db.withTransaction {
+                dao.putItems(listOf(item("w", album = "big").copy(mediaStoreId = 9_999)))
+                inTransaction.complete(Unit)
+                release.await()
+            }
+        }
+        try {
+            withTimeout(10_000) { inTransaction.await() }
+            withTimeout(5_000) {
+                assertEquals(1_500, dao.observePhotos().first().size)
+                assertEquals(1_500, dao.observeAlbumGrid("big").first().size)
+            }
+        } finally {
+            release.complete(Unit)
+            writer.join()
+            cards.cancelAndJoin()
+        }
+        assertEquals(1_501, dao.observePhotos().first().size)
     }
 
     @Test fun privateTrashMissingDetachedAndHiddenItemsNeverEnterPhotos() = runBlocking {

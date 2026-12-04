@@ -103,7 +103,7 @@ class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRe
 
     fun album(albumId: String): Flow<AlbumContent> = readContent {
         showHidden.flatMapLatest { include ->
-            combine(dao.observeAlbum(albumId, include).distinctUntilChanged(), albumGrid(albumId, include).gridUpdates(),
+            combine(dao.observeAlbum(albumId, include).distinctUntilChanged(), dao.observeAlbumGrid(albumId, include).gridUpdates(),
                 defaultSort) { album, items, fallback ->
                 val sort = MediaSort(album?.sortField ?: fallback.field, album?.sortDirection ?: fallback.direction)
                 AlbumContent(PhotosState(sort.sorted(items.takeIf { album != null }.orEmpty()), loading = false, sort = sort), album)
@@ -173,13 +173,6 @@ class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRe
     private fun collectionCover(collection: Collection) =
         dao.observeCollectionCover(collection).throttleLatest(INDEX_UPDATE_PERIOD_MS).distinctUntilChanged()
 
-    // Read transactions share the one primary connection that full-library refreshes keep busy; one window needs none.
-    private fun albumGrid(albumId: String, include: Boolean) = dao.observeAlbumSize(albumId)
-        .map { it > SINGLE_WINDOW_ROWS }.distinctUntilChanged().flatMapLatest { large ->
-            if (large) dao.observeAlbumGrid(albumId, include)
-            else dao.observeAlbumGridHead(albumId, include, SINGLE_WINDOW_ROWS + 1).filter { it.size <= SINGLE_WINDOW_ROWS }
-        }
-
     private fun readContent(load: () -> Flow<AlbumContent>) = reload.flatMapLatest {
         load().catch { emit(AlbumContent(PhotosState(loading = false, failed = true))) }
     }.flowOn(Dispatchers.Default)
@@ -189,9 +182,6 @@ private fun Flow<List<GridMediaItem>>.gridUpdates() =
     throttleLatest(INDEX_UPDATE_PERIOD_MS).distinctUntilChanged()
 
 internal fun AlbumCard.isCamera() = FolderPolicy.isCamera(albumPath)
-
-// About 3000 grid rows fill a 2 MB cursor window on the reference phone; a third keeps long paths in one window.
-private const val SINGLE_WINDOW_ROWS = 1000
 
 private fun sortAlbums(cards: List<AlbumCard>, sort: AlbumSort): List<AlbumCard> {
     val collator = Collator.getInstance(PolishFormats.locale).apply { strength = Collator.SECONDARY }
