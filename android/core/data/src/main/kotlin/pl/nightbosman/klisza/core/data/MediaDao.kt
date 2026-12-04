@@ -54,6 +54,9 @@ private const val ARCHIVE_MISSING = " FROM media_items m WHERE " + GRID_VISIBILI
 private const val AUTO_ARCHIVE_VISIBLE = GRID_VISIBILITY + " AND EXISTS (SELECT 1 FROM albums a " +
     "WHERE a.albumId = m.albumId AND a.archiveToCiemnia = 1 AND a.newItemsPolicy = 'AUTO' AND a.missingSinceMs IS NULL)"
 private const val GRID_ORDER = " ORDER BY m.takenAt DESC, m.mediaId"
+private const val ALBUM_GRID = "SELECT " + GRID_COLUMNS + " FROM media_items m WHERE m.albumId = :albumId AND " +
+    AVAILABLE_MEDIA + " AND (" + GRID_VISIBILITY + " OR (:showHidden AND NOT EXISTS (" +
+    "SELECT 1 FROM media_items m WHERE m.albumId = :albumId AND " + GRID_VISIBILITY + ")))" + GRID_ORDER
 private const val SCREENSHOTS = "m.albumId IN (SELECT albumId FROM albums WHERE path IN ('DCIM/Screenshots/', 'DCIM/ScreenRecorder/', 'Pictures/Screenshots/'))"
 private const val STATS_BREAKDOWN_COLUMNS = ", m.takenAtHasTime, m.cameraModel, m.videoFrameRate, m.enrichmentVersion, m.isMissing, " +
     "album.name AS folderName, album.path AS folderPath, m.sourceApp, s.label AS sourceLabel, " +
@@ -320,10 +323,13 @@ abstract class MediaDao {
     """)
     internal abstract fun observeHubEntries(batchId: String, limit: Int, errorCode: String?): Flow<List<HubTransferEntry>>
     @Transaction
-    @Query("SELECT " + GRID_COLUMNS + " FROM media_items m WHERE m.albumId = :albumId AND " + AVAILABLE_MEDIA +
-        " AND (" + GRID_VISIBILITY + " OR (:showHidden AND NOT EXISTS (" +
-        "SELECT 1 FROM media_items m WHERE m.albumId = :albumId AND " + GRID_VISIBILITY + ")))" + GRID_ORDER)
+    @Query(ALBUM_GRID)
     abstract fun observeAlbumGrid(albumId: String, showHidden: Boolean = false): Flow<List<GridMediaItem>>
+    // One cursor window is consistent without a transaction, so the read avoids the busy primary connection.
+    @Query(ALBUM_GRID + " LIMIT :limit")
+    abstract fun observeAlbumGridHead(albumId: String, showHidden: Boolean, limit: Int): Flow<List<GridMediaItem>>
+    @Query("SELECT COUNT(*) FROM media_items WHERE albumId = :albumId")
+    abstract fun observeAlbumSize(albumId: String): Flow<Int>
     @Query("SELECT a.* FROM albums a WHERE a.albumId = :albumId AND (:includeMissing OR a.missingSinceMs IS NULL) AND " +
         "(:showHidden OR " + FOLDER_HIDE_SCOPE + " IS NULL)")
     abstract fun observeAlbum(albumId: String, showHidden: Boolean = false, includeMissing: Boolean = false): Flow<AlbumEntity?>
@@ -340,7 +346,6 @@ abstract class MediaDao {
     @Query("SELECT " + GRID_COLUMNS + " FROM media_items m WHERE m.isPrivate = 1 AND m.isMissing = 0 " +
         "AND m.mediaId NOT IN (SELECT mediaId FROM trash)" + GRID_ORDER)
     abstract fun observePrivateGrid(): Flow<List<GridMediaItem>>
-    @Transaction
     @Query("SELECT " + GRID_COLUMNS + ", COUNT(*) OVER () AS itemCount" + GRID_FROM + COLLECTION_FILTER + GRID_ORDER + " LIMIT 1")
     abstract fun observeCollectionCover(collection: Collection): Flow<CollectionCover?>
     @Query("SELECT DISTINCT m.sourceApp AS packageName, COALESCE(s.label, m.sourceApp) AS label, s.icon" +

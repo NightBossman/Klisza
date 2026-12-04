@@ -133,6 +133,22 @@ class IndexSyncTest {
         assertEquals(1, db.media().visibleCount())
     }
 
+    @Test fun folderPathsDifferingOnlyInLetterCaseShareOneAlbumAndOneWindowRead() = runBlocking {
+        source.rows = listOf(record(1), record(2).copy(path = "pictures/Demo/2.png"), record(3).copy(path = "PICTURES/demo/3.png"),
+            record(4).copy(path = "dcim/Screenshots/4.png"))
+        sync.synchronize()
+        val albumIds = (1L..3L).map { db.media().storeItem("demo", it)!!.albumId }.toSet()
+        assertEquals(1, albumIds.size)
+        val albumId = albumIds.single()!!
+        assertEquals("Pictures/Demo/", db.media().album(albumId)!!.path)
+        assertEquals(FolderClass.SYSTEM, db.media().album(db.media().storeItem("demo", 4)!!.albumId!!)!!.folderClass)
+        assertEquals(3, db.media().observeAlbumSize(albumId).first())
+        val full = db.media().observeAlbumGrid(albumId).first()
+        assertEquals(3, full.size)
+        assertEquals(full, db.media().observeAlbumGridHead(albumId, false, 4).first())
+        assertEquals(full.take(2), db.media().observeAlbumGridHead(albumId, false, 2).first())
+    }
+
     private fun record(id: Long, generation: Long = 1) = MediaStoreRecord(id, "Pictures/Demo/$id.png",
         "$id.png", MediaType.IMAGE, "image/png", 100, modifiedAtMs = 1000, generation = generation)
 
