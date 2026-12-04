@@ -8,7 +8,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ ·
 
 ## Ostatnie etapy (najwyżej 8, najnowsze na górze)
 
-- Wydanie 1.0.1 (2026-12-04): opublikowano [v1.0.1](https://github.com/NightBossman/Klisza/releases/tag/v1.0.1) z poprawką nagłówka powiadomień Ciemni. Toasty mają nadawcę zapisanego w rejestrze, więc nagłówek „Ciemnia” nie zależy od istnienia ikony. Ikona ma GUID wyliczany ze ścieżki EXE, a odinstalowanie usuwa wpis i plik ikony (D-366–367). Zaliczone testy Ciemni (także z czterema wątkami), clippy, rustfmt, repo-guard, kontrole EXE release, 22 kontrole wydania, CI i workflow Release. Prawdziwy dymek potwierdził identyfikator nadawcy.
+- Wydanie 1.0.1 (2026-12-04): opublikowano [v1.0.1](https://github.com/NightBossman/Klisza/releases/tag/v1.0.1) z poprawką nagłówka powiadomień Ciemni. Toasty mają nadawcę zapisanego w rejestrze, więc nagłówek „Ciemnia” nie zależy od istnienia ikony. Ikona ma GUID wyliczany ze ścieżki EXE, a odinstalowanie usuwa wpis i plik ikony (D-366–367). Zaliczone testy Ciemni (także z czterema wątkami), clippy, rustfmt, repo-guard, kontrole EXE release, 22 kontrole wydania, CI i workflow Release. Prawdziwy dymek potwierdził identyfikator nadawcy. Pobrany APK ma `versionCode` 10001 i ten sam certyfikat podpisu co 1.0.0.
 - W3 (2026-12-04): opublikowano stabilne [v1.0.0](https://github.com/NightBossman/Klisza/releases/tag/v1.0.0) z podpisanym APK i `ciemnia.exe`. Zaliczone buildy, testy JVM i Rust, 23 testy strażnika, 22 kontrole wydania i workflow Release. Sprawdzono pobrane pliki oraz zgodność podpisu Kliszy z v0.11.0 (D-365).
 - W2 (2026-12-03): raport zgodności obejmuje 323 wymagania, 15 pozycji z odstępstwem, dowody i próby odbioru oraz zestawienie pomiarów (D-364). Zaliczone 23 testy repo-guard i kontrola kompletności raportu oraz odnośników.
 - W1 (2026-12-03): pełne README z instrukcjami, diagramem i trzema zrzutami z wydania 0.11.0, LICENSE, wykaz licencji i instrukcja ustawień GitHuba (D-362). Zaliczone 31 testów narzędzi, kontrole generatorów, repo-guard i podpis APK. Poprawka CI porządkuje zdarzenia ponownego parowania Ciemni (D-363).
@@ -32,7 +32,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ ·
 
 ## Pomiary (najwyżej 6 linii)
 
-- 1.0.1 (2026-12-04): opublikowany `ciemnia.exe` ma 2 814 976 B, a `klisza.apk` 7 265 862 B, tyle samo co w 1.0.0. Katalog `target/` ma 1 937 552 907 B.
+- 1.0.1 (2026-12-04): opublikowany `ciemnia.exe` ma 2 814 976 B, a `klisza.apk` 7 265 862 B, tyle samo co w 1.0.0. Oba pobrane APK usunięto. Katalog `target/` ma 1 937 552 907 B.
 - W3 (2026-12-04): opublikowany `klisza.apk` ma 7 265 862 B, a `ciemnia.exe` ma 2 805 760 B. Usunięto kopie pobranych plików. Katalog `target/` miał 7 914 345 780 B przed `cargo clean`.
 - W2 (2026-12-03): raport zebrał pomiary z C, D, E, R i T. Katalog `target/` ma 4 343 548 929 B.
 - W1 (2026-12-03): 23 elementy demonstracyjne w emulatorze Androida 13, trzy PNG 720 × 1600, obraz podglądu 1280 × 640. Usunięto tymczasowe SDK, AVD i pliki demonstracyjne. target/ 881862121 B.
