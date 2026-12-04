@@ -111,7 +111,7 @@ Na Xiaomi przed instalacją sprawdź opcje z sekcji [MIUI](#miui). Potwierdź in
 2. Jeżeli SmartScreen zgłosi nierozpoznaną aplikację, upewnij się, że plik pochodzi z właściwego wydania. Jeśli Windows daje taką możliwość, wybierz **Więcej informacji → Uruchom mimo to**. [Dokumentacja SmartScreen](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation)
 3. Gdy Windows pyta o dostęp do sieci, zezwól Ciemni w sieciach prywatnych. Domyślny folder zapisu to `Obrazy\Ciemnia`. Ustawienia i dzienniki znajdziesz w `%APPDATA%\Ciemnia\`. [Pomoc dotycząca Zapory Windows](https://support.microsoft.com/en-us/windows/security/firewall/risks-of-allowing-apps-through-windows-firewall)
 
-Żeby zaktualizować Ciemnię, zakończ odbieranie i uruchom nowszy `ciemnia.exe`. Polecenie `ciemnia.exe --uninstall` usuwa program i autostart. O usunięcie ustawień pyta osobno, a odebrane pliki pozostają w folderze zapisu.
+Żeby zaktualizować Ciemnię, zakończ odbieranie i uruchom nowszy `ciemnia.exe`. Polecenie `ciemnia.exe --uninstall` usuwa program, autostart i nazwę nadawcy powiadomień zapisaną w rejestrze. O usunięcie ustawień pyta osobno, a odebrane pliki pozostają w folderze zapisu.
 
 ## Pierwsze uruchomienie i parowanie
 

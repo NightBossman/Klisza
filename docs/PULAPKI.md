@@ -36,6 +36,12 @@ W W3 test aktualizacji po raz pierwszy przekroczył limit oczekiwania na gotowo�
 
 Testy `repo-guard` uruchamiaj z katalogiem tymczasowym poza drzewem repozytorium. Katalog pod `local/` dziedziczy wykrywanie nadrzędnego repozytorium Git i workspace Cargo, co zmienia wynik dwóch prób CLI.
 
+### Toast z dymka Ciemni może mieć nagłówek z surowym identyfikatorem
+
+Objaw: nagłówek `Microsoft.Explorer.Notification.{GUID}` zamiast „Ciemnia”. Występuje, gdy ikona zniknęła przed wyświetleniem toastu, a dla tego identyfikatora brakuje wpisu w `HKCU\Software\Classes\AppUserModelId` (D-366). Każda ścieżka EXE bez `NIF_GUID` jest osobnym nadawcą w `HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings`. Klucz z najnowszym `LastNotificationAddedTime` wskazuje nadawcę ostatniego dymka. Tak można to sprawdzić bez patrzenia na ekran. Ten sam GUID z innej ścieżki daje `NIM_ADD` = 0, a po zabitym procesie GUID trzyma ikona-duch.
+
+Toastów nie da się obejrzeć z poziomu agenta. W nocy zaplanowane „Wspomaganie koncentracji” albo blokada ekranu wyciszają toasty. Win32 i UI Automation z procesów agenta nie widzą okien toastów ani Centrum akcji. Nie proś o sterowanie pulpitem, żeby je zobaczyć: wygląd toastu sprawdza właściciel.
+
 ### Natychmiastowe ponowne parowanie może odczytać poprzednie zamknięcie
 
 W CI po W1 test `cancel_reopen_and_debug_logging_follow_the_window_lifetime` zatrzymał się na oczekiwaniu na otwarcie okna. Wątek UI może odebrać odpowiedź na anulowanie po ostatnim odczycie skrzynki zdarzeń. Wymuś zdarzenie zamknięcia w skrzynce przed ponownym parowaniem, a potem poczekaj na odpowiedź serwera przed odświeżeniem UI. Regresja odtwarza błąd bez wydłużania limitu oczekiwania (D-363).
