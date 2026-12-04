@@ -1,6 +1,6 @@
 # STATUS — Klisza / Ciemnia
 
-Wersja: 1.0.0 · Aktywna pętla: brak · Pętla 1 zamknięta (docs/plans/LOOP-1.md)
+Wersja: 1.0.1 · Aktywna pętla: brak · Pętla 1 zamknięta (docs/plans/LOOP-1.md)
 Bieżący etap: brak · W3 zakończony
 
 ## Kategorie

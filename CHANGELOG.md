@@ -4,6 +4,11 @@ Zmiany w Kliszy i Ciemni widoczne dla użytkownika. Format według [Keep a Chang
 
 ## [Nieopublikowane]
 
+## [1.0.1] - 2026-12-04
+
+### Poprawiono
+- Naprawiono nagłówek powiadomień Ciemni, który czasem pokazywał techniczny identyfikator zamiast nazwy „Ciemnia”.
+
 ## [1.0.0] - 2026-12-04
 
 ### Dodano
