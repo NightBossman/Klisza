@@ -3,6 +3,7 @@ use crate::{
     app_data::AppPaths,
     platform::{self, Autostart},
     strings,
+    tray::NotificationSenders,
 };
 use base64::Engine;
 use ciemnia_core::data::reject_link;
@@ -13,7 +14,12 @@ use std::{
     process::{Child, Command, Stdio},
 };
 
-const PROGRAM_FILES: &[&str] = &["ciemnia.exe", "ciemnia.exe.new", "ciemnia.exe.previous"];
+const PROGRAM_FILES: &[&str] = &[
+    "ciemnia.exe",
+    "ciemnia.exe.new",
+    "ciemnia.exe.previous",
+    "ciemnia.png",
+];
 const DATA_FILES: &[&str] = &[
     "config.toml",
     "config.toml.bak",
@@ -45,7 +51,12 @@ pub fn uninstall() -> io::Result<()> {
         let _ = log.sync();
     }
     let purge = platform::message(0, strings::UNINSTALL_DATA, 4 | 0x20 | 0x100);
-    remove(&paths, purge, &Autostart::default())
+    remove(
+        &paths,
+        purge,
+        &Autostart::default(),
+        &NotificationSenders::default(),
+    )
 }
 pub fn show_uninstall_error() {
     platform::message(0, strings::UNINSTALL_FAILED, 0x10);
@@ -57,7 +68,12 @@ fn stop_instance(instance: &str, window: &str) -> io::Result<NamedMutex> {
     request_stop(window)?;
     NamedMutex::acquire(instance, 0)?.ok_or_else(|| io::ErrorKind::WouldBlock.into())
 }
-fn remove(paths: &AppPaths, purge: bool, autostart: &Autostart) -> io::Result<()> {
+fn remove(
+    paths: &AppPaths,
+    purge: bool,
+    autostart: &Autostart,
+    senders: &NotificationSenders,
+) -> io::Result<()> {
     validate_root(&paths.install_root)?;
     validate_root(&paths.data_root)?;
     for relative in PROGRAM_FILES {
@@ -75,6 +91,8 @@ fn remove(paths: &AppPaths, purge: bool, autostart: &Autostart) -> io::Result<()
         }
     }
     autostart.set(&paths.install_root.join("ciemnia.exe"), false)?;
+    // A leftover toast name is harmless and must not block removing the program.
+    let _ = senders.unregister(&paths.install_root.join("ciemnia.exe"));
     let current = fs::canonicalize(std::env::current_exe()?)?;
     let installed = paths.install_root.join("ciemnia.exe");
     let self_removal = installed.try_exists()?

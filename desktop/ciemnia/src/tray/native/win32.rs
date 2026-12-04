@@ -18,6 +18,8 @@ pub(super) const NIM_ADD: u32 = 0;
 pub(super) const NIM_MODIFY: u32 = 1;
 pub(super) const NIM_DELETE: u32 = 2;
 pub(super) const NIM_SETVERSION: u32 = 4;
+pub(super) const NIF_INFO: u32 = 0x10;
+pub(super) const NIF_GUID: u32 = 0x20;
 pub(super) const TRAY_ID: u32 = 1;
 
 #[repr(C)]

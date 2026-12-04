@@ -233,6 +233,7 @@ struct Call {
     title: String,
     info_flags: u32,
     balloon_icon: usize,
+    guid: [u8; 16],
 }
 
 struct Observations {
@@ -241,6 +242,7 @@ struct Observations {
     resources: Vec<(u16, (i32, i32))>,
     calls: Vec<Call>,
     fail_once: Option<u32>,
+    refused_adds: usize,
 }
 
 struct TestShell(Rc<RefCell<Observations>>);
@@ -272,7 +274,12 @@ impl Shell for TestShell {
             .unwrap(),
             info_flags: data.info_flags,
             balloon_icon: data.balloon_icon as usize,
+            guid: data.guid,
         });
+        if operation == NIM_ADD && observations.refused_adds > 0 {
+            observations.refused_adds -= 1;
+            return Err(io::Error::other("Injected refusal"));
+        }
         if observations.fail_once == Some(operation) {
             observations.fail_once = None;
             Err(io::Error::other("Injected shell failure"))
@@ -283,16 +290,26 @@ impl Shell for TestShell {
 }
 
 fn test_tray(fail_once: Option<u32>) -> (TrayIcon, Rc<RefCell<Observations>>) {
+    guid_tray(None, 0, fail_once)
+}
+
+fn guid_tray(
+    guid: Option<[u8; 16]>,
+    refused_adds: usize,
+    fail_once: Option<u32>,
+) -> (TrayIcon, Rc<RefCell<Observations>>) {
     let observations = Rc::new(RefCell::new(Observations {
         theme: TaskbarTheme::Light,
         size: (16, 16),
         resources: vec![],
         calls: vec![],
         fail_once,
+        refused_adds,
     }));
     let tray = TrayIcon::with_shell(
         TrayStatus::Unpaired,
         Box::new(TestShell(observations.clone())),
+        guid,
     )
     .unwrap();
     (tray, observations)
@@ -722,7 +739,7 @@ fn native_shell_accepts_icon_updates_and_deletion_or_reports_missing_desktop() {
         size: size_of::<IconIdentifier>() as u32,
         window,
         id: TRAY_ID,
-        guid: [0; 16],
+        guid: tray.notification_guid().unwrap_or_default(),
     };
     let mut rect = [0; 4];
     assert!(unsafe { Shell_NotifyIconGetRect(&identifier, &mut rect) } >= 0);
@@ -748,4 +765,57 @@ fn native_shell_accepts_icon_updates_and_deletion_or_reports_missing_desktop() {
     assert!(unsafe { Shell_NotifyIconGetRect(&identifier, &mut rect) } >= 0);
     drop(tray);
     assert!(unsafe { Shell_NotifyIconGetRect(&identifier, &mut rect) } < 0);
+}
+
+#[test]
+fn icon_guid_identifies_every_call_including_notifications() {
+    let guid = [7; 16];
+    let (mut tray, observations) = guid_tray(Some(guid), 0, None);
+    tray.notify(Notification::essential("test")).unwrap();
+    let calls = &observations.borrow().calls;
+    assert_eq!(
+        calls.iter().map(|call| call.operation).collect::<Vec<_>>(),
+        [NIM_ADD, NIM_SETVERSION, NIM_MODIFY]
+    );
+    assert!(
+        calls
+            .iter()
+            .all(|call| call.flags & NIF_GUID != 0 && call.guid == guid)
+    );
+    assert_eq!(calls[2].flags, NIF_INFO | NIF_GUID);
+    assert_eq!(tray.notification_guid(), Some(guid));
+}
+
+#[test]
+fn refused_icon_guid_falls_back_to_window_identity() {
+    let (tray, observations) = guid_tray(Some([7; 16]), 1, None);
+    assert!(tray.is_present());
+    assert_eq!(tray.notification_guid(), None);
+    let calls = &observations.borrow().calls;
+    assert_eq!(
+        calls.iter().map(|call| call.operation).collect::<Vec<_>>(),
+        [NIM_ADD, NIM_ADD, NIM_SETVERSION]
+    );
+    assert_ne!(calls[0].flags & NIF_GUID, 0);
+    assert!(
+        calls[1..]
+            .iter()
+            .all(|call| call.flags & NIF_GUID == 0 && call.guid == [0; 16])
+    );
+}
+
+#[test]
+fn absent_explorer_keeps_icon_guid_for_the_next_taskbar() {
+    let (mut tray, observations) = guid_tray(Some([7; 16]), 2, None);
+    assert!(!tray.is_present());
+    assert!(tray.take_error().is_some());
+    assert_eq!(tray.notification_guid(), Some([7; 16]));
+    unsafe { SendMessageW(tray.context.window, tray.context.taskbar_created, 0, 0) };
+    assert!(tray.is_present());
+    let calls = &observations.borrow().calls;
+    assert_eq!(
+        calls.iter().map(|call| call.operation).collect::<Vec<_>>(),
+        [NIM_ADD, NIM_ADD, NIM_ADD, NIM_SETVERSION]
+    );
+    assert!(calls[2..].iter().all(|call| call.guid == [7; 16]));
 }

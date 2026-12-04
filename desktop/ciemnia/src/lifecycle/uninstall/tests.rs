@@ -38,6 +38,9 @@ impl Fixture {
     fn autostart(&self) -> Autostart {
         Autostart::testing(self.key.clone())
     }
+    fn senders(&self) -> NotificationSenders {
+        NotificationSenders::testing(format!("{}-senders", self.key))
+    }
     fn populate(&self) {
         for relative in PROGRAM_FILES {
             fs::write(self.paths.install_root.join(relative), b"program").unwrap();
@@ -58,6 +61,10 @@ impl Drop for Fixture {
             .autostart()
             .set(&self.paths.install_root.join("ciemnia.exe"), false);
         unsafe {
+            RegDeleteTreeW(
+                0x80000001u32 as i32 as isize as *mut _,
+                wide(&format!("{}-senders", self.key)).as_ptr(),
+            );
             RegDeleteKeyW(
                 0x80000001u32 as i32 as isize as *mut _,
                 wide(&self.key).as_ptr(),
@@ -74,7 +81,13 @@ impl Drop for Fixture {
 fn uninstall_keeps_all_data_without_separate_confirmation() {
     let fixture = Fixture::new();
     fixture.populate();
-    remove(&fixture.paths, false, &fixture.autostart()).unwrap();
+    remove(
+        &fixture.paths,
+        false,
+        &fixture.autostart(),
+        &fixture.senders(),
+    )
+    .unwrap();
     assert!(!fixture.paths.install_root.exists());
     assert!(
         !fixture
@@ -88,6 +101,47 @@ fn uninstall_keeps_all_data_without_separate_confirmation() {
             b"metadata"
         );
     }
+}
+#[test]
+fn uninstall_forgets_only_the_installed_toast_name_and_removes_its_icon() {
+    let fixture = Fixture::new();
+    fixture.populate();
+    let installed = fixture.paths.install_root.join("ciemnia.exe");
+    let other = std::env::current_exe().unwrap();
+    let senders = fixture.senders();
+    senders.register([1; 16], &installed, None).unwrap();
+    senders.register([2; 16], &other, None).unwrap();
+    let sender = |guid| {
+        format!(
+            "{}-senders\\{}",
+            fixture.key,
+            crate::tray::notification_app_id(&guid)
+        )
+    };
+    assert!(registry_value(&sender([1; 16]), "DisplayName").is_some());
+    remove(&fixture.paths, false, &fixture.autostart(), &senders).unwrap();
+    assert!(registry_value(&sender([1; 16]), "DisplayName").is_none());
+    assert_eq!(
+        registry_value(&sender([2; 16]), "CiemniaExecutable").as_deref(),
+        Some(other.to_str().unwrap())
+    );
+    assert!(!fixture.paths.install_root.join("ciemnia.png").exists());
+}
+fn registry_value(key: &str, name: &str) -> Option<String> {
+    let mut data = vec![0u16; 32768];
+    let mut size = (data.len() * 2) as u32;
+    let result = unsafe {
+        RegGetValueW(
+            0x80000001u32 as i32 as isize as *mut _,
+            wide(key).as_ptr(),
+            wide(name).as_ptr(),
+            2,
+            std::ptr::null_mut(),
+            data.as_mut_ptr().cast(),
+            &mut size,
+        )
+    };
+    (result == 0).then(|| String::from_utf16(&data[..size as usize / 2 - 1]).unwrap())
 }
 #[test]
 fn confirmed_uninstall_preserves_media_even_inside_application_directories() {
@@ -105,7 +159,13 @@ fn confirmed_uninstall_preserves_media_even_inside_application_directories() {
         fs::write(&path, crate::test_media::jpeg_payload(4096)).unwrap();
         media.push(path);
     }
-    remove(&fixture.paths, true, &fixture.autostart()).unwrap();
+    remove(
+        &fixture.paths,
+        true,
+        &fixture.autostart(),
+        &fixture.senders(),
+    )
+    .unwrap();
     for relative in DATA_FILES {
         assert!(!fixture.paths.data_root.join(relative).exists());
     }
@@ -115,13 +175,25 @@ fn confirmed_uninstall_preserves_media_even_inside_application_directories() {
             crate::test_media::jpeg_payload(4096)
         );
     }
-    remove(&fixture.paths, true, &fixture.autostart()).unwrap();
+    remove(
+        &fixture.paths,
+        true,
+        &fixture.autostart(),
+        &fixture.senders(),
+    )
+    .unwrap();
 }
 #[test]
 fn confirmed_uninstall_removes_empty_data_directory() {
     let fixture = Fixture::new();
     fixture.populate();
-    remove(&fixture.paths, true, &fixture.autostart()).unwrap();
+    remove(
+        &fixture.paths,
+        true,
+        &fixture.autostart(),
+        &fixture.senders(),
+    )
+    .unwrap();
     assert!(!fixture.paths.data_root.exists());
     assert!(!fixture.paths.install_root.exists());
 }
@@ -189,4 +261,14 @@ unsafe extern "system" {
 #[link(name = "advapi32")]
 unsafe extern "system" {
     fn RegDeleteKeyW(key: *mut std::ffi::c_void, subkey: *const u16) -> i32;
+    fn RegDeleteTreeW(key: *mut std::ffi::c_void, subkey: *const u16) -> i32;
+    fn RegGetValueW(
+        key: *mut std::ffi::c_void,
+        subkey: *const u16,
+        value: *const u16,
+        flags: u32,
+        kind: *mut u32,
+        data: *mut std::ffi::c_void,
+        size: *mut u32,
+    ) -> i32;
 }

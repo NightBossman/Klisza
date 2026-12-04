@@ -21,7 +21,7 @@ try {
         }
         $ancestor = [IO.Path]::GetDirectoryName($ancestor)
     }
-    foreach ($name in @('ciemnia.exe', 'ciemnia.exe.new', 'ciemnia.exe.previous')) {
+    foreach ($name in @('ciemnia.exe', 'ciemnia.exe.new', 'ciemnia.exe.previous', 'ciemnia.png')) {
         $target = [IO.Path]::GetFullPath([IO.Path]::Combine($root, $name))
         if ([IO.Path]::GetDirectoryName($target) -ne [IO.Path]::GetFullPath($root)) { throw 'Invalid target' }
         if (Test-Path -LiteralPath $target) {

@@ -14,7 +14,7 @@ use crate::{
     platform::{self, Apartment, Autostart},
     strings,
     tray::{
-        TransferProgress, TrayError, TrayIcon, TrayInteraction, TrayStatus,
+        NotificationSenders, TransferProgress, TrayError, TrayIcon, TrayInteraction, TrayStatus,
         menu::{self, MenuAction},
     },
 };
@@ -72,12 +72,13 @@ impl Runtime {
         let shutdown = self.server().shutdown_handle();
         let log = self.log.clone();
         let tray_window = self.tray.window();
+        let tray_guid = self.tray.notification_guid();
         self.attach_lifecycle(Endpoint::with_shutdown(
             name,
             Some(Box::new(move || {
                 let _ = log.record("INFO", "shutdown reason=session");
                 shutdown.stop();
-                crate::tray::remove_for_shutdown(tray_window);
+                crate::tray::remove_for_shutdown(tray_window, tray_guid);
                 let _ = log.sync();
             })),
         )?);
@@ -122,6 +123,18 @@ impl Runtime {
         let rendered_status =
             TrayStatus::from_conditions(config.receiving, device.as_deref(), None, None);
         let tray = TrayIcon::new(rendered_status.clone())?;
+        if let Some(guid) = tray.notification_guid() {
+            let icon = crate::tray::write_notification_icon(&data.paths.install_root).ok();
+            let registered = std::env::current_exe().and_then(|executable| {
+                NotificationSenders::default().register(guid, &executable, icon.as_deref())
+            });
+            if let Err(error) = registered {
+                let _ = log.record(
+                    "ERROR",
+                    &format!("notification sender kind={:?}", error.kind()),
+                );
+            }
+        }
         let events = Arc::new(Events::with_log(tray.window(), log.clone()));
         events.set_context(config.notifications, device.clone());
         let storage = ManagedStorage::new(

@@ -1,5 +1,10 @@
+mod identity;
 mod menu;
 mod win32;
+
+#[cfg(test)]
+pub(crate) use identity::app_id as notification_app_id;
+pub use identity::{NotificationSenders, write_notification_icon};
 
 use super::{TaskbarTheme, TrayStatus};
 use crate::{
@@ -35,13 +40,17 @@ trait Shell {
 
 struct WindowsShell;
 
-pub fn remove_for_shutdown(window: usize) {
-    let data = NotifyIconData {
+pub fn remove_for_shutdown(window: usize, guid: Option<[u8; 16]>) {
+    let mut data = NotifyIconData {
         size: size_of::<NotifyIconData>() as u32,
         window: window as Handle,
         id: TRAY_ID,
         ..unsafe { std::mem::zeroed() }
     };
+    if let Some(guid) = guid {
+        data.flags = NIF_GUID;
+        data.guid = guid;
+    }
     unsafe { Shell_NotifyIconW(NIM_DELETE, &data) };
 }
 
@@ -155,6 +164,7 @@ struct Context {
     notifications: VecDeque<Notification>,
     active_notification: Option<Notification>,
     notification_icon: Option<Icon>,
+    guid: Option<[u8; 16]>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -177,7 +187,7 @@ impl Context {
         }
         let notification = self.notifications.front().unwrap();
         let mut data = self.data();
-        data.flags = 0x10;
+        data.flags = NIF_INFO | (data.flags & NIF_GUID);
         data.info = text_utf16(&notification.text);
         data.info_title = text_utf16(strings::APP_TITLE);
         data.info_flags = 4 | 0x20 | 0x80;
@@ -205,7 +215,7 @@ impl Context {
             size: size_of::<NotifyIconData>() as u32,
             window: self.window,
             id: TRAY_ID,
-            flags: 1 | 2 | 4 | 0x80,
+            flags: 1 | 2 | 4 | 0x80 | self.guid.map_or(0, |_| NIF_GUID),
             callback_message: WM_TRAY_CALLBACK,
             icon: self.icon.as_ref().map_or(ptr::null_mut(), |icon| icon.0),
             tip: self.status.tooltip_utf16(),
@@ -215,9 +225,27 @@ impl Context {
             version: 4,
             info_title: [0; 64],
             info_flags: 0,
-            guid: [0; 16],
+            guid: self.guid.unwrap_or_default(),
             balloon_icon: ptr::null_mut(),
         }
+    }
+
+    fn add(&mut self) -> io::Result<()> {
+        let data = self.data();
+        let Err(error) = self.shell.notify(NIM_ADD, &data) else {
+            return Ok(());
+        };
+        let Some(guid) = self.guid.take() else {
+            return Err(error);
+        };
+        // Explorer refuses a GUID held by a crashed instance's icon or bound to another
+        // path; the window and ID still identify the icon, only without a known toast name.
+        let data = self.data();
+        if self.shell.notify(NIM_ADD, &data).is_ok() {
+            return Ok(());
+        }
+        self.guid = Some(guid);
+        Err(error)
     }
 
     fn refresh(&mut self) -> io::Result<()> {
@@ -230,8 +258,8 @@ impl Context {
             self.icon = Some(icon);
             self.resource = Some(resource);
         }
-        let data = self.data();
         if self.present {
+            let data = self.data();
             let result = self.shell.notify(NIM_MODIFY, &data);
             if result.is_ok() {
                 return result;
@@ -240,7 +268,8 @@ impl Context {
             self.present = false;
             return result;
         }
-        self.shell.notify(NIM_ADD, &data)?;
+        self.add()?;
+        let data = self.data();
         if let Err(error) = self.shell.notify(NIM_SETVERSION, &data) {
             let _ = self.shell.notify(NIM_DELETE, &data);
             return Err(error);
@@ -286,14 +315,26 @@ impl Context {
 pub struct TrayIcon {
     context: Box<Context>,
     thread_owner: PhantomData<Rc<()>>,
+    _slot: Option<identity::Slot>,
 }
 
 impl TrayIcon {
     pub fn new(status: TrayStatus) -> io::Result<Self> {
-        Self::with_shell(status, Box::new(WindowsShell))
+        let slot = identity::Slot::acquire();
+        let guid = slot
+            .as_ref()
+            .zip(std::env::current_exe().ok())
+            .map(|(slot, executable)| slot.guid(&executable));
+        let mut tray = Self::with_shell(status, Box::new(WindowsShell), guid)?;
+        tray._slot = slot;
+        Ok(tray)
     }
 
-    fn with_shell(status: TrayStatus, shell: Box<dyn Shell>) -> io::Result<Self> {
+    fn with_shell(
+        status: TrayStatus,
+        shell: Box<dyn Shell>,
+        guid: Option<[u8; 16]>,
+    ) -> io::Result<Self> {
         let class_name = wide("CiemniaTray");
         let instance = unsafe { GetModuleHandleW(ptr::null()) };
         static CLASS: OnceLock<Result<(), i32>> = OnceLock::new();
@@ -342,6 +383,7 @@ impl TrayIcon {
             notifications: VecDeque::new(),
             active_notification: None,
             notification_icon: None,
+            guid,
         });
         // Explorer and theme broadcasts do not reach message-only windows.
         let window = unsafe {
@@ -372,6 +414,7 @@ impl TrayIcon {
         let mut tray = Self {
             context,
             thread_owner: PhantomData,
+            _slot: None,
         };
         tray.context.last_error = tray.context.refresh().err();
         Ok(tray)
@@ -391,6 +434,11 @@ impl TrayIcon {
 
     pub fn window(&self) -> usize {
         self.context.window as usize
+    }
+
+    /// The GUID that names this icon's toasts, or none while Explorer only knows the window.
+    pub fn notification_guid(&self) -> Option<[u8; 16]> {
+        self.context.guid
     }
 
     pub fn take_interaction(&mut self) -> Option<TrayInteraction> {
