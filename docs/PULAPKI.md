@@ -68,6 +68,16 @@ W W3 `cargo metadata --offline` po zmianie wersji zapisało `Cargo.lock`, po czy
 
 ## Android
 
+### Odczyt w transakcji Room czeka na jedno główne połączenie SQLite
+
+Objaw: mały album otwiera się z pustą siatką przez 1–3 s, gdy trwa wzbogacanie albo synchronizacja dużej galerii. Na Androidzie 13 framework wykonuje każdą transakcję na jednym głównym połączeniu, także odczyt oznaczony `@Transaction`. Długie odczyty całej biblioteki w transakcji kolejkują wtedy pozostałe zapytania `@Transaction` i zapisy. Zapytania bez transakcji idą równolegle przez połączenia pomocnicze (D-370).
+
+Diagnoza bez instalowania APK: na zwykłym release uruchom `atrace --async_start -b 65536 -a pl.nightbosman.klisza database sched gfx view input`. Chwile działań zaznacz przez `echo probe > /sys/kernel/tracing/trace_marker`, bo powłoka ADB ma prawo zapisu. Zakończ przez `atrace --async_stop -o /data/local/tmp/plik.trace` i przeanalizuj tekst skryptem. Szukaj wycinków `executeForCursorWindow` z wątkiem `arch_disk_io_*` oraz par `BEGIN;`/`COMMIT;`. Atrace obcina SQL do około 230 znaków, więc zapytania siatki o wspólnym początku rozróżniaj czasem trwania i liczbą okien. Kolejne okna jednego kursora trwają coraz dłużej, na przykład 106→357 ms, bo każde przechodzi wynik od początku. Plik śladu ma około 250 MB, więc po analizie usuń go z telefonu i z komputera.
+
+### Po świeżej instalacji wzbogacanie działa tylko przy otwartej Kliszy
+
+Na POCO MIUI odrzuca start `SystemJobService` w tle (`AutoStartManagerService: MIUILOG- Reject service`). WorkManager wznawia wtedy wzbogacanie dopiero po otwarciu aplikacji. Przy galerii z około 21 tys. elementów odświeżanie widoków trwa przez wiele godzin używania, a GC co kilka sekund zwalnia około 20 MB. Zanim ocenisz płynność na telefonie właściciela, sprawdź w logcat `Starting work for pl.nightbosman.klisza.MediaEnrichmentWorker` i datę instalacji (`dumpsys package … | grep firstInstallTime`).
+
 ### AVD potrzebuje miejsca na dane nawet bez migawek
 
 W T7 emulator Androida 13 przeszedł wstępne sprawdzenie miejsca, po czym odmówił utworzenia `userdata`. Sprawdź końcówkę `emulator.log` i `disk.dataPartition.size` w `config.ini` danego AVD. Emulator podnosi mniejsze ustawienie do 6 GiB i wymaga około 7,2 GiB wolnego przy pierwszym starcie. Ustaw `ANDROID_AVD_HOME` przed utworzeniem AVD na woluminie z zapasem miejsca i po odbiorze usuń katalog próbny. [Kod sprawdzania miejsca w emulatorze](https://android.googlesource.com/platform/external/qemu/+/emu-master-dev/android-qemu2-glue/main.cpp).
