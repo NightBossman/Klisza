@@ -4,6 +4,13 @@ Zmiany w Kliszy i Ciemni widoczne dla użytkownika. Format według [Keep a Chang
 
 ## [Nieopublikowane]
 
+## [1.0.2] - 2026-12-04
+
+### Poprawiono
+- Usunięto zbędny prefiks `\\?\` ze ścieżki folderu zapisu w Centrum Ciemni.
+- Połączono w jeden album foldery różniące się tylko wielkością liter, na przykład `pictures` i `Pictures`.
+- Usunięto opóźnienie przy otwieraniu małych albumów, gdy Klisza analizuje dużą galerię.
+
 ## [1.0.1] - 2026-12-04
 
 ### Poprawiono

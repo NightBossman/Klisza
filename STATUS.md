@@ -1,14 +1,14 @@
 # STATUS — Klisza / Ciemnia
 
-Wersja: 1.0.1 · Aktywna pętla: brak · Pętla 1 zamknięta (docs/plans/LOOP-1.md)
-Bieżący etap: brak · poprawki po 1.0.1 zakończone (D-368–370)
+Wersja: 1.0.2 · Aktywna pętla: brak · Pętla 1 zamknięta (docs/plans/LOOP-1.md)
+Bieżący etap: brak · wydanie 1.0.2 w toku (D-368–371)
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ · H ✅ · T ✅ · W ✅
 
 ## Ostatnie etapy (najwyżej 8, najnowsze na górze)
 
-- Poprawki po 1.0.1 (2026-12-04): Centrum Ciemni pokazuje folder zapisu bez prefiksu `\\?\` (D-368). Foldery różniące się tylko wielkością liter, np. `pictures/…` i `Pictures/…`, są jednym albumem. Migracja indeksu 14→15 scala istniejące duplikaty (D-369). Małe albumy otwierają się bez czekania na odświeżanie całej galerii (D-370). Zaliczone testy Rust i JVM, clippy, rustfmt, lint, granice modułów, zasoby, buildy, podpis release i 108 prób zakresu na POCO bez pominięć. Na galerii właściciela siatka małego albumu pojawia się po 0,11–0,15 s zamiast 2,7–3,0 s.
+- Poprawki po 1.0.1 i wydanie 1.0.2 (2026-12-04): Centrum Ciemni pokazuje folder zapisu bez prefiksu `\\?\` (D-368). Foldery różniące się tylko wielkością liter, np. `pictures/…` i `Pictures/…`, są jednym albumem. Migracja indeksu 14→15 scala istniejące duplikaty (D-369). Małe albumy otwierają się bez czekania na odświeżanie całej galerii (D-370). Zaliczone testy Rust i JVM, clippy, rustfmt, lint, granice modułów, zasoby, buildy, podpis release i 108 prób zakresu na POCO bez pominięć. Na galerii właściciela siatka małego albumu pojawia się po 0,11–0,15 s zamiast 2,7–3,0 s. Wersja 1.0.2 z `versionCode` 10002 przeszła 22 kontrole wydania i kontrole EXE (D-371).
 - Wydanie 1.0.1 (2026-12-04): opublikowano [v1.0.1](https://github.com/NightBossman/Klisza/releases/tag/v1.0.1) z poprawką nagłówka powiadomień Ciemni. Toasty mają nadawcę zapisanego w rejestrze, więc nagłówek „Ciemnia” nie zależy od istnienia ikony. Ikona ma GUID wyliczany ze ścieżki EXE, a odinstalowanie usuwa wpis i plik ikony (D-366–367). Zaliczone testy Ciemni (także z czterema wątkami), clippy, rustfmt, repo-guard, kontrole EXE release, 22 kontrole wydania, CI i workflow Release. Prawdziwy dymek potwierdził identyfikator nadawcy. Pobrany APK ma `versionCode` 10001 i ten sam certyfikat podpisu co 1.0.0.
 - W3 (2026-12-04): opublikowano stabilne [v1.0.0](https://github.com/NightBossman/Klisza/releases/tag/v1.0.0) z podpisanym APK i `ciemnia.exe`. Zaliczone buildy, testy JVM i Rust, 23 testy strażnika, 22 kontrole wydania i workflow Release. Sprawdzono pobrane pliki oraz zgodność podpisu Kliszy z v0.11.0 (D-365).
 - W2 (2026-12-03): raport zgodności obejmuje 323 wymagania, 15 pozycji z odstępstwem, dowody i próby odbioru oraz zestawienie pomiarów (D-364). Zaliczone 23 testy repo-guard i kontrola kompletności raportu oraz odnośników.
