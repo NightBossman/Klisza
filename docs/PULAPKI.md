@@ -36,6 +36,10 @@ W W3 test aktualizacji po raz pierwszy przekroczył limit oczekiwania na gotowo�
 
 Testy `repo-guard` uruchamiaj z katalogiem tymczasowym poza drzewem repozytorium. Katalog pod `local/` dziedziczy wykrywanie nadrzędnego repozytorium Git i workspace Cargo, co zmienia wynik dwóch prób CLI.
 
+### Przebieg CI po pushu może pojawić się z dużym opóźnieniem
+
+Po pushu `0d44d8c` (00:57 UTC 2026-12-04) przez 15 minut nie było przebiegu CI, a `gh api "repos/NightBossman/Klisza/actions/runs?head_sha=…"` zwracało 0. Ręczne `gh workflow run CI` o 01:12 UTC utworzyło przebieg. 12 s później pojawił się spóźniony przebieg z pushu, więc ten sam commit przeszedł CI dwa razy. Ręczne uruchomienie uzgodnij z właścicielem i uprzedź o możliwym duplikacie. Potem sprawdź `gh run list` i anuluj zbędny przebieg przez `gh run cancel`.
+
 ### Toast z dymka Ciemni może mieć nagłówek z surowym identyfikatorem
 
 Objaw: nagłówek `Microsoft.Explorer.Notification.{GUID}` zamiast „Ciemnia”. Występuje, gdy ikona zniknęła przed wyświetleniem toastu, a dla tego identyfikatora brakuje wpisu w `HKCU\Software\Classes\AppUserModelId` (D-366). Każda ścieżka EXE bez `NIF_GUID` jest osobnym nadawcą w `HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings`. Klucz z najnowszym `LastNotificationAddedTime` wskazuje nadawcę ostatniego dymka. Tak można to sprawdzić bez patrzenia na ekran. Ten sam GUID z innej ścieżki daje `NIM_ADD` = 0, a po zabitym procesie GUID trzyma ikona-duch.
