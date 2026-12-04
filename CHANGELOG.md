@@ -4,6 +4,11 @@ Zmiany w Kliszy i Ciemni widoczne dla użytkownika. Format według [Keep a Chang
 
 ## [Nieopublikowane]
 
+## [1.0.3] - 2026-12-04
+
+### Poprawiono
+- Usunięto opóźnienie przy otwieraniu dużych albumów i kolekcji, gdy Klisza analizuje dużą galerię.
+
 ## [1.0.2] - 2026-12-04
 
 ### Poprawiono
