@@ -61,6 +61,8 @@ fn date_layouts_publish_and_find_receipts_after_restart_with_canonical_roots() {
         {
             assert!(root.as_os_str().to_string_lossy().starts_with(r"\\?\"));
             assert!(!target.as_os_str().to_string_lossy().contains('/'));
+            let shown = store.status().unwrap().save_root_display;
+            assert_eq!(format!(r"\\?\{shown}"), root.as_os_str().to_string_lossy());
         }
         assert_eq!(fs::read(&target).unwrap(), bytes);
         drop(store);

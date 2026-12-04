@@ -130,3 +130,39 @@ pub(crate) fn suffixed_name(name: &str, number: u32, file: bool) -> String {
         .collect();
     format!("{base}{suffix}")
 }
+
+/// Canonical roots carry the Windows verbatim prefix, which is noise for people reading the path.
+pub(crate) fn display_path(path: &Path) -> String {
+    let text = path.display().to_string();
+    if let Some(share) = text.strip_prefix(r"\\?\UNC\") {
+        return format!(r"\\{share}");
+    }
+    match text.strip_prefix(r"\\?\") {
+        Some(rest)
+            if rest.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
+                && rest.as_bytes().get(1) == Some(&b':') =>
+        {
+            rest.to_owned()
+        }
+        _ => text,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::display_path;
+    use std::path::Path;
+
+    #[test]
+    fn display_path_drops_only_the_verbatim_prefix() {
+        for (raw, shown) in [
+            (r"\\?\D:\Zdjęcia\Z telefonu", r"D:\Zdjęcia\Z telefonu"),
+            (r"\\?\UNC\serwer\udział\Zdjęcia", r"\\serwer\udział\Zdjęcia"),
+            (r"\\?\Volume{0b6c}\Zdjęcia", r"\\?\Volume{0b6c}\Zdjęcia"),
+            (r"D:\Zdjęcia", r"D:\Zdjęcia"),
+            (r"\\serwer\udział", r"\\serwer\udział"),
+        ] {
+            assert_eq!(display_path(Path::new(raw)), shown);
+        }
+    }
+}

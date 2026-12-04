@@ -603,7 +603,7 @@ impl Storage for DiskStorage {
     }
     fn status(&self) -> StorageResult<StorageStatus> {
         Ok(StorageStatus {
-            save_root_display: self.root.display().to_string(),
+            save_root_display: display_path(&self.root),
             free_bytes: self.disk.free_bytes(&self.root).map_err(io_error)?,
             subfolder_layout: self.layout,
         })
