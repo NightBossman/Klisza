@@ -155,3 +155,19 @@ Przy uchwycie 12 kolumn wątek UI użył czasu odpowiadającego 93% jednego rdze
 Przeszło 95 testów JVM, 172 testy aplikacji na POCO i 374 testy Rust. Przeszły lint, granice modułów oraz buildy aplikacji Android i Ciemni. Zwykły APK 0.5.0 ma podpis v2, profil bazowy i 3 094 583 B. Pomiary telefonu dotyczą kodu tego wydania z metadanymi 0.4.0. Aby ograniczyć monity MIUI, na telefonie pozostał sprawdzony APK z tym kodem. Zsynchronizowana wersja Kliszy i Ciemni do pobrania ma numer 0.5.0.
 
 Usunięto cztery pakiety testowe oraz ich ślady. MediaStore po zakończeniu sprzątania zwrócił zero rekordów należących do pakietów lub znanych folderów testowych. Usunięto 40 643 981 B lokalnych plików profilowania, pozostawiając podsumowania, zapytanie i raporty. Zmierzony `target/` przekroczył 5 GB. Odstępstwo D-262 obejmuje zimny start i budżet klatek, a osobna pozycja długu obejmuje powtarzalność pomiaru uchwytu 4 kolumn.
+
+## Odczyt siatek stronami (D-372, 2026-12-04)
+
+Procedura D-258 bez reinstalacji, z ręcznym speed-profile, po trzy powtórzenia każdej metody. Telefon przy 60 Hz, stan termiczny 0, bateria 35,2–35,7°C podczas ładowania. Najpierw seria HEAD 221b95b, potem baza 50a6930 zainstalowana jako aktualizacja tego samego pakietu `.benchmark`. Skrypt uruchomiono z kopii roboczej z poprawką dla Windows PowerShell 5.1 (PULAPKI).
+
+| Metryka | Baza 50a6930 | HEAD 221b95b |
+|---|---:|---:|
+| Zimny start: gotowa siatka [ms] | 788,84 / 760,91 / 747,17 | 711,06 / 724,21 / 752,09 |
+| Zimny start: pierwsze wyświetlenie [ms] | 320,87 / 303,35 / 307,31 | 335,56 / 332,61 / 330,94 |
+| Przewijanie 4 kolumny: P95 CPU / CPU >8,3 ms / po terminie | 14,59 ms / 79,07% / 16,29% | 14,88 ms / 78,73% / 15,26% |
+| Uchwyt 4 kolumny: P95 CPU / CPU >8,3 ms / po terminie | 37,96 ms / 98,37% / 95,21% | 33,61 ms / 98,29% / 95,15% |
+| Przewijanie albumu: P95 CPU / CPU >8,3 ms / po terminie | 10,27 ms / 26,31% / 0,68% | 9,90 ms / 17,18% / 0,80% |
+
+Wersje nie różnią się w sposób wskazujący regresję. Obie mają znacznie gorsze wartości bezwzględne niż serie z C4 i C7, więc ta różnica wynika ze stanu telefonu lub danych, a nie z D-372. Przyczyny nie badano. Raporty JSON zostały poza repozytorium, a APK usunięto.
+
+Atrace na galerii właściciela przy trwającym wzbogacaniu pokazał, że odczyt albumu z 3168 elementami zaczyna się 116–118 ms po dotknięciu zamiast 0,7–1,7 s. Pierwsza klatka po odczycie pojawia się po 351–403 ms. Odświeżenie Wstęgi stronami trwało 0,57–0,86 s poza głównym połączeniem, a wcześniej około 1,6 s w transakcji.
