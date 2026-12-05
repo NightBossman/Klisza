@@ -2328,3 +2328,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Uchwyt szybkiego przewijania ma 20×48 dp zamiast 40×48 dp, z tym samym celem dotyku 48 dp i 4 dp od krawędzi. Wysuwa się zza prawej krawędzi i chowa za nią sprężyną efektów M3 zamiast znikać od razu. Znaczniki lat przenikają razem z nim. Nagłówek albumu i kolekcji oraz pasek zaznaczenia w albumie mają 48 dp zamiast 64 dp.
 - **Dlaczego:** Właściciel uznał uchwyt za zbyt szeroki i zbyt nagły. W albumie Kpop przy 4 kolumnach czwarty rząd z 29 czerwca kończył się 12,4 dp pod krawędzią widoku. Po zmianie zostaje 3,6 dp zapasu. Pasek zaznaczenia ma tę samą wysokość, żeby siatka nie przesuwała się przy wejściu w zaznaczanie.
+
+### D-394 · Wydanie 1.0.6 z poprawkami po 1.0.5 (po W3)
+
+- **Decyzja:** Zmiany D-388–393 trafiają do wydania 1.0.6 z `versionCode` 10006, sekcjami „Dodano”, „Zmieniono” i „Poprawiono” w CHANGELOG oraz tagiem `v1.0.6` jako wydaniem stabilnym. Właściciel zlecił wydanie po 122 próbach zakresu na POCO. Ciemnia 1.0.6 zmienia powiadomienia, linię stanu, menu i przyjmuje nowe opcjonalne pola paczki. Klisza 1.0.5 i Ciemnia 1.0.6 (oraz odwrotnie) nadal się porozumiewają, bo pola są opcjonalne. Bez migracji indeksu.
+- **Dlaczego:** Tak jak przy D-387 poprawki zlecane przez właściciela wychodzą jako kolejne patche, a nowa Ciemnia trafia do właściciela tylko przez wydanie.

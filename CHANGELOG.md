@@ -4,6 +4,29 @@ Zmiany w Kliszy i Ciemni widoczne dla użytkownika. Format według [Keep a Chang
 
 ## [Nieopublikowane]
 
+## [1.0.6] - 2026-12-05
+
+### Dodano
+- Dodano kopiowanie zdjęcia do schowka przez przytrzymanie go w Przeglądarce przez 1,5 s, z błyskiem i delikatnym wciśnięciem zdjęcia.
+- Dodano przycisk „Edytuj” w dolnym pasku Przeglądarki jako zapowiedź edytora zdjęć.
+- Dodano w Ciemni nazwę handlową telefonu, np. „POCO X3 Pro”, zamiast kodu modelu.
+
+### Zmieniono
+- Wyłączono domyślnie powiadomienie Ciemni o rozpoczęciu odbioru, które można włączyć w menu Powiadomienia.
+- Uzupełniono powiadomienie Ciemni po odbiorze o rodzaj multimediów i rozmiar z dwoma miejscami po przecinku, np. „Odebrano 7 obrazów (11,53 MB)”.
+- Zmieniono linię stanu Ciemni na „Ciemnia · Online” i pozycję menu na „Autostart”.
+- Ustawiono w dolnym pasku Przeglądarki stałe cztery przyciski: Wyślij do Ciemni, Ulubione, Edytuj i Kosz, a Opcje przeniesiono do prawego górnego rogu.
+- Usunięto nagłówek sekcji Aparatu w Albumach i odsunięto tę sekcję od sąsiednich.
+- Wyróżniono sumę w Sprzątaczu i przyciemniono karty kategorii.
+- Zwężono uchwyt szybkiego przewijania i dodano jego płynne wysuwanie z prawej krawędzi.
+- Obniżono nagłówek albumu, żeby zmieściło się więcej zdjęć.
+
+### Poprawiono
+- Uruchomiono kategorię „Duże i nieotwierane” w Sprzątaczu od pierwszego dnia, z miniaturami i listą elementów.
+- Zsynchronizowano chowanie interfejsu Przeglądarki z paskami telefonu i usunięto miganie przycisków.
+- Usunięto miganie daty i źródła w nagłówku Przeglądarki przy przesuwaniu zdjęć.
+- Naprawiono ucinanie podpisu „Dodaj album”.
+
 ## [1.0.5] - 2026-12-05
 
 ### Dodano
