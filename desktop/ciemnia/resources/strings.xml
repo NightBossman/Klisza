@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="tray_idle">Ciemnia · gotowa · {device}</string>
+    <string name="tray_idle">Ciemnia · Online · {device}</string>
     <string name="tray_receiving">Ciemnia · odbieranie {received}/{total} · {speed} MB/s</string>
     <string name="tray_paused">Ciemnia · wstrzymana</string>
     <string name="tray_unpaired">Ciemnia · niesparowana</string>
@@ -18,7 +18,7 @@
     <string name="menu_duplicates">Duplikaty z innych folderów</string>
     <string name="menu_open_log">Otwórz dziennik zdarzeń</string>
     <string name="menu_about">O programie Ciemnia</string>
-    <string name="menu_autostart">Uruchamiaj razem z Windowsem</string>
+    <string name="menu_autostart">Autostart</string>
     <string name="menu_pair">Sparuj nowe urządzenie…</string>
     <string name="menu_forget">Zapomnij urządzenie ({device})</string>
     <string name="menu_forget_empty">Zapomnij urządzenie</string>
@@ -60,6 +60,15 @@
     <string name="notify_files_one">{count} plik</string>
     <string name="notify_files_few">{count} pliki</string>
     <string name="notify_files_many">{count} plików</string>
+    <string name="notify_images_one">{count} obraz</string>
+    <string name="notify_images_few">{count} obrazy</string>
+    <string name="notify_images_many">{count} obrazów</string>
+    <string name="notify_videos_one">{count} film</string>
+    <string name="notify_videos_few">{count} filmy</string>
+    <string name="notify_videos_many">{count} filmów</string>
+    <string name="notify_media_one">{count} multimedium</string>
+    <string name="notify_media_few">{count} multimedia</string>
+    <string name="notify_media_many">{count} multimediów</string>
     <string name="notify_dedup_one">{count} duplikat pominięto</string>
     <string name="notify_dedup_few">{count} duplikaty pominięto</string>
     <string name="notify_dedup_many">{count} duplikatów pominięto</string>
@@ -69,6 +78,7 @@
     <string name="notify_bytes">{size} B</string>
     <string name="notify_kilobytes">{size} KB</string>
     <string name="notify_megabytes">{size} MB</string>
+    <string name="notify_gigabytes">{size} GB</string>
     <string name="notify_already_running">Ciemnia już działa</string>
     <string name="install_busy">Trwa odbieranie plików. Uruchom aktualizację po jego zakończeniu.</string>
     <string name="install_older">Zainstalowana Ciemnia ma nowszą wersję. Ta wersja nie zostanie uruchomiona.</string>

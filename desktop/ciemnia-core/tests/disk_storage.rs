@@ -26,6 +26,8 @@ fn open(store: &mut DiskStorage, request: &DeclareFileRequest) {
             batch_id: request.batch_id.clone(),
             item_count: 10,
             total_bytes: 10_000_000,
+            video_count: None,
+            device_name: None,
         })
         .unwrap();
 }
@@ -581,6 +583,7 @@ fn batch_notifications_use_durable_receipts_after_restart_and_skip_repeated_open
             rejected: vec![],
             result,
             received_bytes: 128,
+            received_videos: 0,
             folder: fs::canonicalize(dir.0.join("Wakacje")).unwrap(),
         })
     );
@@ -632,6 +635,7 @@ fn mixed_and_empty_batches_open_save_root_and_failed_receipts_add_no_bytes() {
             rejected: vec![],
             result,
             received_bytes: 256,
+            received_videos: 0,
             folder: fs::canonicalize(&dir.0).unwrap(),
         })
     );
@@ -642,6 +646,8 @@ fn mixed_and_empty_batches_open_save_root_and_failed_receipts_add_no_bytes() {
             batch_id: empty_id.clone(),
             item_count: 0,
             total_bytes: 0,
+            video_count: None,
+            device_name: None,
         })
         .unwrap();
     let result = store.finish_batch(&empty_id).unwrap();
@@ -651,6 +657,7 @@ fn mixed_and_empty_batches_open_save_root_and_failed_receipts_add_no_bytes() {
             rejected: vec![],
             result,
             received_bytes: 0,
+            received_videos: 0,
             folder: fs::canonicalize(&dir.0).unwrap(),
         })
     );

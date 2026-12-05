@@ -120,6 +120,8 @@ fn open(client: &mut client::Client, request: &DeclareFileRequest) {
                 batch_id: request.batch_id.clone(),
                 item_count: 1,
                 total_bytes: request.size,
+                video_count: None,
+                device_name: None,
             },
             201,
         )
@@ -446,6 +448,8 @@ fn received_data_stays_immutable_and_invalid_offsets_return_actual_length() {
             batch_id: request.batch_id.clone(),
             item_count: 1,
             total_bytes: 128,
+            video_count: None,
+            device_name: None,
         })
         .unwrap();
     storage.declare_file(request.clone()).unwrap();
@@ -482,6 +486,8 @@ fn storage_limits_reservations_and_cancellation_releases_capacity() {
             batch_id: request.batch_id.clone(),
             item_count: 2,
             total_bytes: request.size + 1,
+            video_count: None,
+            device_name: None,
         })
         .unwrap();
     storage.declare_file(request.clone()).unwrap();
@@ -505,6 +511,8 @@ fn failed_hash_verification_never_creates_receipt() {
             batch_id: request.batch_id.clone(),
             item_count: 1,
             total_bytes: 64,
+            video_count: None,
+            device_name: None,
         })
         .unwrap();
     storage.declare_file(request.clone()).unwrap();
@@ -616,6 +624,8 @@ fn metadata_limits_also_bound_zero_byte_declarations() {
             batch_id: request.batch_id.clone(),
             item_count: 4096,
             total_bytes: 0,
+            video_count: None,
+            device_name: None,
         })
         .unwrap();
     for _ in 0..4096 {
@@ -630,6 +640,8 @@ fn metadata_limits_also_bound_zero_byte_declarations() {
                 batch_id: state::uuid().unwrap(),
                 item_count: 0,
                 total_bytes: 0,
+                video_count: None,
+                device_name: None,
             })
             .unwrap();
     }
@@ -637,7 +649,9 @@ fn metadata_limits_also_bound_zero_byte_declarations() {
         storage.open_batch(OpenBatchRequest {
             batch_id: state::uuid().unwrap(),
             item_count: 0,
-            total_bytes: 0
+            total_bytes: 0,
+            video_count: None,
+            device_name: None,
         }),
         Err(ErrorCode::X1.into())
     );

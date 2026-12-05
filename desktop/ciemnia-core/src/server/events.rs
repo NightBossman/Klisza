@@ -31,6 +31,9 @@ pub enum ServerEvent {
     Paired {
         device_name: String,
     },
+    DeviceRenamed {
+        device_name: String,
+    },
     DeviceForgotten,
     Failed,
     ListenerFailed(ListenerFailure),
@@ -46,11 +49,13 @@ pub enum ServerEvent {
     TransferIdle,
     BatchStarted {
         item_count: u64,
+        video_count: Option<u64>,
     },
     BatchFinished {
         result: crate::protocol::FinishBatchResponse,
         rejected: Vec<(crate::protocol::ErrorCode, u64)>,
         received_bytes: u64,
+        received_videos: u64,
         folder: PathBuf,
     },
     FileNameWithMultipleExtensions {

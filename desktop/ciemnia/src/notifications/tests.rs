@@ -13,6 +13,7 @@ fn finish() -> ServerEvent {
         },
         rejected: vec![],
         received_bytes: 312_000_000,
+        received_videos: 0,
         folder: PathBuf::from("Demo"),
     }
 }
@@ -64,7 +65,10 @@ fn all_modes_gate_only_batch_notifications() {
     ] {
         assert_eq!(
             Notification::from_event(
-                ServerEvent::BatchStarted { item_count: 14 },
+                ServerEvent::BatchStarted {
+                    item_count: 14,
+                    video_count: None,
+                },
                 mode,
                 Some("Demo phone")
             )
@@ -93,7 +97,7 @@ fn summary_matches_specification_and_preserves_click_folder() {
     let notification = Notification::from_event(finish(), NotificationMode::All, None).unwrap();
     assert_eq!(
         notification.text,
-        "Odebrano 14 plików (312 MB)\n1 duplikat pominięto · 1 plik odrzucono (F3)"
+        "Odebrano 14 obrazów (312,00 MB)\n1 duplikat pominięto · 1 plik odrzucono (F3)"
     );
     assert_eq!(
         notification.action,
@@ -129,14 +133,39 @@ fn polish_counts_sizes_and_device_sanitization_cover_boundaries() {
     for (bytes, expected) in [
         (0, "0 B"),
         (128, "128 B"),
-        (1000, "1 KB"),
-        (1001, "2 KB"),
-        (1_000_000, "1 MB"),
+        (999, "999 B"),
+        (1000, "1,00 KB"),
+        (1005, "1,01 KB"),
+        (999_994, "999,99 KB"),
+        (999_995, "1,00 MB"),
+        (1_000_000, "1,00 MB"),
+        (4_000_000, "4,00 MB"),
+        (11_534_000, "11,53 MB"),
+        (2_345_678_901, "2,35 GB"),
+        (u64::MAX, "18446744073,71 GB"),
     ] {
         assert_eq!(size_text(bytes), expected);
     }
+    for (count, videos, expected) in [
+        (7, Some(0), "7 obrazów"),
+        (1, Some(0), "1 obraz"),
+        (3, Some(0), "3 obrazy"),
+        (2, Some(2), "2 filmy"),
+        (1, Some(1), "1 film"),
+        (5, Some(5), "5 filmów"),
+        (2, Some(1), "2 multimedia"),
+        (5, Some(2), "5 multimediów"),
+        (22, Some(3), "22 multimedia"),
+        (0, Some(0), "0 plików"),
+        (4, None, "4 pliki"),
+    ] {
+        assert_eq!(media(count, videos), expected);
+    }
     let notification = Notification::from_event(
-        ServerEvent::BatchStarted { item_count: 1 },
+        ServerEvent::BatchStarted {
+            item_count: 1,
+            video_count: None,
+        },
         NotificationMode::All,
         Some("Demo\nphone\0"),
     )
@@ -172,7 +201,10 @@ fn queue_bounds_memory_and_prioritizes_completion_and_essential_messages() {
         push_bounded(
             &mut queue,
             Notification::from_event(
-                ServerEvent::BatchStarted { item_count: 1 },
+                ServerEvent::BatchStarted {
+                    item_count: 1,
+                    video_count: None,
+                },
                 NotificationMode::All,
                 None,
             )
@@ -188,7 +220,10 @@ fn queue_bounds_memory_and_prioritizes_completion_and_essential_messages() {
     push_bounded(
         &mut queue,
         Notification::from_event(
-            ServerEvent::BatchStarted { item_count: 1 },
+            ServerEvent::BatchStarted {
+                item_count: 1,
+                video_count: None,
+            },
             NotificationMode::All,
             None,
         )
@@ -196,4 +231,41 @@ fn queue_bounds_memory_and_prioritizes_completion_and_essential_messages() {
     );
     assert_eq!(queue.len(), 256);
     assert!(queue.iter().all(|n| n.kind == NotificationKind::Essential));
+}
+
+#[test]
+fn received_kind_and_size_name_the_batch() {
+    let mut event = finish();
+    if let ServerEvent::BatchFinished {
+        result,
+        received_bytes,
+        ..
+    } = &mut event
+    {
+        result.received = 7;
+        result.deduplicated = 0;
+        result.failed.clear();
+        *received_bytes = 11_534_000;
+    }
+    let notice =
+        Notification::from_event(event.clone(), NotificationMode::CompletionOnly, None).unwrap();
+    assert_eq!(notice.text, "Odebrano 7 obrazów (11,53 MB)");
+    if let ServerEvent::BatchFinished {
+        received_videos, ..
+    } = &mut event
+    {
+        *received_videos = 3;
+    }
+    let notice = Notification::from_event(event, NotificationMode::CompletionOnly, None).unwrap();
+    assert_eq!(notice.text, "Odebrano 7 multimediów (11,53 MB)");
+    let start = Notification::from_event(
+        ServerEvent::BatchStarted {
+            item_count: 2,
+            video_count: Some(2),
+        },
+        NotificationMode::All,
+        Some("POCO X3 Pro"),
+    )
+    .unwrap();
+    assert_eq!(start.text, "Odbieram 2 filmy z POCO X3 Pro…");
 }

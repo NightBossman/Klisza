@@ -22,6 +22,8 @@ fn upload(store: &mut DiskStorage, request: &DeclareFileRequest, bytes: &[u8]) {
             batch_id: request.batch_id.clone(),
             item_count: 10,
             total_bytes: 10000,
+            video_count: None,
+            device_name: None,
         })
         .unwrap();
     if matches!(
@@ -378,6 +380,8 @@ fn failed_hash_survives_restart_in_batch_summary_and_can_be_retried() {
             batch_id: req.batch_id.clone(),
             item_count: 1,
             total_bytes: req.size,
+            video_count: None,
+            device_name: None,
         })
         .unwrap();
     store.declare_file(req.clone()).unwrap();

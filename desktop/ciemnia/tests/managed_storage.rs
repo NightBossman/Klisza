@@ -100,6 +100,8 @@ fn streaming_progress_is_bounded_and_completion_is_reported_immediately() {
             batch_id: request.batch_id.clone(),
             item_count: 1,
             total_bytes: request.size,
+            video_count: None,
+            device_name: None,
         })
         .unwrap();
     storage.declare_file(request.clone()).unwrap();
@@ -156,6 +158,8 @@ fn progress_recovers_thousands_of_receipts_without_retaining_completed_identifie
         batch_id: request.batch_id.clone(),
         item_count: 4100,
         total_bytes: 4100 * 1024,
+        video_count: None,
+        device_name: None,
     };
     storage.open_batch(batch.clone()).unwrap();
     storage.declare_file(request.clone()).unwrap();
@@ -328,6 +332,8 @@ fn progress_counts_receipts_once_and_settings_leave_declared_files_in_old_root()
             batch_id: request.batch_id.clone(),
             item_count: 1,
             total_bytes: 1024,
+            video_count: None,
+            device_name: None,
         })
         .unwrap();
     storage.declare_file(request.clone()).unwrap();

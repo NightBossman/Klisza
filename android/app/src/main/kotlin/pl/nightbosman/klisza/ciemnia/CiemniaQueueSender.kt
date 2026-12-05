@@ -25,6 +25,7 @@ import pl.nightbosman.klisza.core.data.TransferQueueEntity
 import pl.nightbosman.klisza.core.data.TransferSource
 import pl.nightbosman.klisza.core.files.TransferMediaReader
 import pl.nightbosman.klisza.core.files.DeleteCoordinator
+import pl.nightbosman.klisza.core.model.MediaType
 import pl.nightbosman.klisza.core.model.TransferState
 import pl.nightbosman.klisza.core.transfer.CiemniaAddress
 import pl.nightbosman.klisza.core.transfer.CiemniaClient
@@ -45,6 +46,7 @@ internal class CiemniaQueueSender(
     private val privateAlbumName: String,
     private val rootAlbumName: String,
     private val onTrashReleased: () -> Unit = {},
+    private val deviceName: () -> String? = { null },
 ) {
     suspend fun nextBatch(immediate: Boolean) = deleteCoordinator.nextTransferBatch(immediate)
 
@@ -75,7 +77,8 @@ internal class CiemniaQueueSender(
             queue.putRunningBatch(batch)
             var session: CiemniaUploadSession? = null
             val failure = try {
-                val opened = client.openBatch(device, addresses(), batch.batchId, entries.size, totalBytes)
+                val videos = entries.count { queue.source(it.mediaId)?.item?.mediaType == MediaType.VIDEO }
+                val opened = client.openBatch(device, addresses(), batch.batchId, entries.size, totalBytes, videos, deviceName())
                 session = opened
                 batch = batch.copy(state = TransferState.SENDING, ciemniaId = device.ciemniaId)
                 queue.putRunningBatch(batch)

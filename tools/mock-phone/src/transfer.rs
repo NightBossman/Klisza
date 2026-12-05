@@ -119,6 +119,8 @@ pub fn prepare(state: &mut State, paths: Vec<PathBuf>, album_name: String) -> Re
             batch_id,
             item_count: files.len() as u64,
             total_bytes,
+            video_count: None,
+            device_name: None,
         },
         files,
         opened: false,

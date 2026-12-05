@@ -13,6 +13,14 @@ class CiemniaUploadsTest {
     private val file = FileDeclaration(UUID.randomUUID().toString(), UUID.randomUUID().toString(),
         "a".repeat(64), 8, "demo.png", "image/png", 123, "2026-11-30", UUID.randomUUID().toString(), "Demo")
 
+    @Test fun batchCarriesOptionalVideoCountAndDeviceNameOnlyWhenKnown() {
+        assertEquals("""{"batchId":"b","itemCount":3,"totalBytes":9}""", batchRequest("b", 3, 9).decodeToString())
+        assertEquals("""{"batchId":"b","itemCount":3,"totalBytes":9,"videoCount":1,"deviceName":"POCO X3 Pro"}""",
+            batchRequest("b", 3, 9, 1, "POCO X3 Pro").decodeToString())
+        assertEquals("""{"batchId":"b","itemCount":3,"totalBytes":9,"videoCount":0}""",
+            batchRequest("b", 3, 9, 0, " ").decodeToString())
+    }
+
     @Test fun resumesAfterInterruptionAndUsesTheOffsetFromAConflict() = runBlocking {
         val sent = ByteArrayOutputStream()
         val offsets = mutableListOf<Long>()

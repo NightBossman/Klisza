@@ -168,7 +168,7 @@ mod tests {
                 device_name: "POCO X3 Pro".into()
             }
             .tooltip(),
-            "Ciemnia · gotowa · POCO X3 Pro"
+            "Ciemnia · Online · POCO X3 Pro"
         );
         assert_eq!(
             TrayStatus::Receiving(TransferProgress {

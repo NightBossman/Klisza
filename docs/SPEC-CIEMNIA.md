@@ -97,7 +97,7 @@ Ciemnia to komponent Windows, który odbiera pliki z Kliszy i zapisuje je na dys
 
   Każdy stan ma warianty dla jasnego i ciemnego paska zadań. Motyw paska pochodzi z wartości `SystemUsesLightTheme` (a nie `AppsUseLightTheme`) i jest odczytywany ponownie po komunikacie `WM_SETTINGCHANGE`.
 - **CI-ZASOBNIK-2** Podpowiedź ma najwyżej 127 znaków:
-  - „Ciemnia · gotowa · POCO X3 Pro”,
+  - „Ciemnia · Online · POCO X3 Pro” (nazwa handlowa telefonu z ostatniej paczki, D-389),
   - „Ciemnia · odbieranie 6/14 · 46 MB/s”,
   - „Ciemnia · wstrzymana”,
   - „Ciemnia · niesparowana”,
@@ -105,18 +105,18 @@ Ciemnia to komponent Windows, który odbiera pliki z Kliszy i zapisuje je na dys
 - **CI-ZASOBNIK-3** Lewy i prawy klik otwierają menu, a dwuklik otwiera folder zapisu.
 - **CI-ZASOBNIK-4** Menu:
   ```
-  ● Gotowa · sparowano: POCO X3 Pro            (linia stanu, nieaktywna)
+    Ciemnia · Online · POCO X3 Pro             (linia stanu, nieaktywna)
   ─────────────────────────────────────────
   ✓ Odbieranie włączone
     Otwórz folder odebranych
     Folder zapisu: D:\Zdjęcia\Z telefonu…
     Układ podfolderów        ► ○ Brak / ○ Rok\Miesiąc / ○ Rok\Miesiąc\Dzień / ● Według albumu
-    Powiadomienia            ► ● Wszystkie / ○ Tylko zakończenie / ○ Wyłączone
+    Powiadomienia            ► ○ Wszystkie / ● Tylko zakończenie / ○ Wyłączone
     Więcej                   ► Limit rozmiaru pliku ► 1 / 2 / ● 4 / 8 / 16 GB
                                Duplikaty z innych folderów ► ● Kopiuj / ○ Twarde dowiązanie
                                Otwórz dziennik zdarzeń
                                O programie Ciemnia
-  ✓ Uruchamiaj razem z Windowsem
+  ✓ Autostart
   ─────────────────────────────────────────
     Sparuj nowe urządzenie…
     Zapomnij urządzenie (POCO X3 Pro)
@@ -159,7 +159,7 @@ Ciemnia to komponent Windows, który odbiera pliki z Kliszy i zapisuje je na dys
 - **CI-DANE-5** Wartości domyślne:
   - odbieranie włączone;
   - układ „Według albumu” (D-076);
-  - powiadomienia „Wszystkie”;
+  - powiadomienia „Tylko zakończenie”, a wartość `ALL` zapisana w `config.toml` przez wcześniejsze wersje też oznacza „Tylko zakończenie” (D-388);
   - limit pliku 4 GB;
   - duplikaty „Kopiuj”;
   - port 50850.
@@ -256,8 +256,10 @@ Ciemnia to komponent Windows, który odbiera pliki z Kliszy i zapisuje je na dys
 
 | Zdarzenie | Tryb | Tekst | Kliknięcie |
 |---|---|---|---|
-| Start paczki | Wszystkie | „Odbieram 14 plików z POCO X3 Pro…” | — |
-| Koniec paczki | Wszystkie, Tylko zakończenie | „Odebrano 14 plików (312 MB)”, druga linia: „1 duplikat pominięto · 1 plik odrzucono (F3)” | Otwiera folder: wspólny folder paczki albo folder zapisu |
+| Start paczki | Wszystkie | „Odbieram 14 obrazów z POCO X3 Pro…” | — |
+| Koniec paczki | Wszystkie, Tylko zakończenie | „Odebrano 14 obrazów (312,48 MB)”, druga linia: „1 duplikat pominięto · 1 plik odrzucono (F3)” | Otwiera folder: wspólny folder paczki albo folder zapisu |
+
+  Rodzaj: same zdjęcia to obrazy, same filmy to filmy, a mieszanka to multimedia, np. „Odebrano 7 multimediów (11,53 MB)”. Gdy Klisza nie podała liczby filmów, start paczki mówi o plikach. Rozmiar ma dwa miejsca po przecinku w KB, MB albo GB (D-388).
 | Sparowano | zawsze | „Sparowano z POCO X3 Pro” | — |
 | Błąd krytyczny | zawsze | np. „Folder zapisu niedostępny (C3). Odbieranie wstrzymane.” | Otwiera menu |
 | Powitanie | raz, przy instalacji | „Ciemnia działa w zasobniku. Gdy Windows zapyta o zaporę, zezwól w sieciach prywatnych.” | Otwiera menu |

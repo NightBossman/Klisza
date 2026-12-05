@@ -19,6 +19,7 @@ import pl.nightbosman.klisza.albums.CacheFolderSuggestions
 import pl.nightbosman.klisza.cleaner.DuplicateAnalysis
 import pl.nightbosman.klisza.cleaner.Cleaner
 import pl.nightbosman.klisza.ciemnia.CiemniaQueueSender
+import pl.nightbosman.klisza.ciemnia.deviceDisplayName
 import pl.nightbosman.klisza.ciemnia.CiemniaTransferWork
 import pl.nightbosman.klisza.ciemnia.TransferNotifications
 
@@ -35,7 +36,7 @@ class KliszaApplication : Application(), Configuration.Provider {
     internal val transferWork by lazy {
         val sender = CiemniaQueueSender(transferQueue, TransferMediaReader(this), albumTransfers.deleteCoordinator,
             transferNotifications, getString(R.string.albums_private), getString(R.string.ciemnia_root_album),
-            { TrashExpiryWork.scheduleAfterReceipt(this) })
+            { TrashExpiryWork.scheduleAfterReceipt(this) }, { deviceDisplayName(this) })
         CiemniaTransferWork(this, transferQueue, settings, pairingStore, sender, transferNotifications)
     }
     val albums: AlbumRepository by lazy { AlbumRepository(mediaIndex) }

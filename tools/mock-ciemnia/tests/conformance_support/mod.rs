@@ -200,6 +200,8 @@ impl Fixture {
                     batch_id: request.batch_id.clone(),
                     item_count: 1,
                     total_bytes: request.size,
+                    video_count: None,
+                    device_name: None,
                 },
                 201,
             )

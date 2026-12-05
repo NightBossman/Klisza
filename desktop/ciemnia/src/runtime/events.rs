@@ -131,6 +131,10 @@ impl EventSink for Events {
                     push_bounded(&mut mailbox.updates.notifications, notice);
                 }
             }
+            ServerEvent::DeviceRenamed { device_name } => {
+                mailbox.device = Some(device_name);
+                mailbox.updates.changed = true;
+            }
             ServerEvent::StorageBlocked(code) => mailbox.updates.storage_error = Some(code),
             ServerEvent::DeviceForgotten => {
                 mailbox.device = None;
@@ -194,10 +198,20 @@ mod tests {
         events.emit(ServerEvent::Paired {
             device_name: "Demo phone".into(),
         });
-        events.emit(ServerEvent::BatchStarted { item_count: 14 });
+        events.emit(ServerEvent::BatchStarted {
+            item_count: 14,
+            video_count: None,
+        });
         assert_eq!(events.take().notifications.len(), 1);
         events.set_mode(NotificationMode::All);
-        events.emit(ServerEvent::BatchStarted { item_count: 14 });
+        events.emit(ServerEvent::DeviceRenamed {
+            device_name: "POCO X3 Pro".into(),
+        });
+        assert!(events.take().changed);
+        events.emit(ServerEvent::BatchStarted {
+            item_count: 14,
+            video_count: Some(0),
+        });
         for received in 0..1000 {
             events.emit(ServerEvent::TransferProgress {
                 received,
@@ -208,7 +222,7 @@ mod tests {
         let updates = events.take();
         assert_eq!(
             updates.notifications.front().unwrap().text,
-            "Odbieram 14 plików z Demo phone…"
+            "Odbieram 14 obrazów z POCO X3 Pro…"
         );
         assert_eq!(updates.progress.unwrap().unwrap().received, 999);
         events.emit(ServerEvent::StorageBlocked(ErrorCode::C4));

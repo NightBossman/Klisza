@@ -410,7 +410,16 @@ async fn dispatch(
             let request: OpenBatchRequest = read_json(request).await?;
             validate_uuid(&request.batch_id)?;
             authorized(&state, generation)?;
-            state.borrow_mut().storage.open_batch(request)?;
+            let mut state = state.borrow_mut();
+            if let Some(name) = request.device_name.as_deref()
+                && state.pairing.rename(name)
+            {
+                let device_name = name.trim().to_string();
+                state
+                    .events
+                    .emit(ServerEvent::DeviceRenamed { device_name });
+            }
+            state.storage.open_batch(request)?;
             Ok(empty(201))
         }
         ("POST", "/v1/files") => {

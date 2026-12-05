@@ -159,21 +159,32 @@ fn https_pairing_batch_receipts_and_preflight_rejections_reach_notification_mail
         batch_id: "10000000-0000-4000-8000-000000000000".into(),
         item_count: 4,
         total_bytes: 512,
+        video_count: Some(0),
+        device_name: Some("POCO X3 Pro".into()),
     };
-    for _ in 0..2 {
+    let retry = OpenBatchRequest {
+        video_count: None,
+        device_name: None,
+        ..batch.clone()
+    };
+    for attempt in [&batch, &retry] {
         assert_eq!(
             client
                 .raw(
                     "POST",
                     "/v1/batches",
                     JSON_CONTENT_TYPE,
-                    &serde_json::to_vec(&batch).unwrap()
+                    &serde_json::to_vec(attempt).unwrap()
                 )
                 .unwrap()
                 .0,
             201
         );
     }
+    assert_eq!(
+        fixture.runtime().server().snapshot().unwrap().device_name,
+        Some("POCO X3 Pro".into())
+    );
     let bytes = media::jpeg_payload(128);
     let first = DeclareFileRequest {
         file_id: "20000000-0000-4000-8000-000000000000".into(),
@@ -258,14 +269,13 @@ fn https_pairing_batch_receipts_and_preflight_rejections_reach_notification_mail
         .unwrap();
     assert_eq!((result.received, result.deduplicated), (1, 1));
     let notifications = fixture.runtime().events.take().notifications;
-    assert_eq!(notifications.len(), 2);
-    assert_eq!(notifications[0].text, "Odbieram 4 pliki z Demo phone…");
+    assert_eq!(notifications.len(), 1);
     assert_eq!(
-        notifications[1].text,
-        "Odebrano 1 plik (128 B)\n1 duplikat pominięto · 1 plik odrzucono (F3) · 1 plik odrzucono (F4)"
+        notifications[0].text,
+        "Odebrano 1 obraz (128 B)\n1 duplikat pominięto · 1 plik odrzucono (F3) · 1 plik odrzucono (F4)"
     );
     assert!(
-        matches!(&notifications[1].action, NotificationAction::Folder(folder) if folder.is_dir())
+        matches!(&notifications[0].action, NotificationAction::Folder(folder) if folder.is_dir())
     );
     let log = fs::read_to_string(fixture.root.join("data/logs/ciemnia.log")).unwrap();
     for required in [
@@ -275,6 +285,7 @@ fn https_pairing_batch_receipts_and_preflight_rejections_reach_notification_mail
         "via=DEDUP",
         "code=E-F3",
         "code=E-F4",
+        "device renamed",
         &first.batch_id,
         &first.file_id,
     ] {

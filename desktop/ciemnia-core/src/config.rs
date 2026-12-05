@@ -12,8 +12,11 @@ use std::{
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum NotificationMode {
-    #[default]
+    /// The old default was stored as `ALL`, so only an explicit choice keeps the start notice.
+    #[serde(rename = "START_AND_COMPLETION")]
     All,
+    #[default]
+    #[serde(alias = "ALL")]
     CompletionOnly,
     Off,
 }
@@ -36,7 +39,7 @@ impl Default for Config {
             receiving: true,
             save_root: PathBuf::new(),
             subfolder_layout: SubfolderLayout::ByAlbum,
-            notifications: NotificationMode::All,
+            notifications: NotificationMode::CompletionOnly,
             max_file_bytes: 4 * 1024 * 1024 * 1024,
             duplicate_strategy: DuplicateStrategy::Copy,
             preferred_port: 50850,

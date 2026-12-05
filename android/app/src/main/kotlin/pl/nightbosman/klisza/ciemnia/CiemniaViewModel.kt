@@ -2,7 +2,6 @@ package pl.nightbosman.klisza.ciemnia
 
 import android.content.Context
 import android.database.sqlite.SQLiteException
-import android.os.Build
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -93,6 +92,7 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
     private val queue: TransferQueue? = null, private val transferWork: CiemniaTransferWork? = null,
     private val settings: SettingsRepository? = null) : ViewModel() {
     private val client = CiemniaClient(context)
+    private val deviceName = context.applicationContext.let { app -> { deviceDisplayName(app) } }
     private val preferences = context.getSharedPreferences("ciemnia-ui", Context.MODE_PRIVATE)
     private val mutableState = MutableStateFlow(CiemniaState(loading = true, opened = preferences.getBoolean("opened", false)))
     val state = mutableState.asStateFlow()
@@ -326,8 +326,7 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
         viewModelScope.launch {
             var oldDevice: PairedDevice? = null
             try {
-                val name = listOf(Build.MANUFACTURER, Build.MODEL).distinct().joinToString(" ").trim()
-                when (val result = client.pair(code, name.ifBlank { "Android" }, BuildConfig.VERSION_NAME,
+                when (val result = client.pair(code, deviceName(), BuildConfig.VERSION_NAME,
                     onConnect = { mutableState.update { it.copy(step = PairingStep.Connecting) } },
                     onVerify = { mutableState.update { it.copy(step = PairingStep.Verifying) } })) {
                     is PairingResult.Failed -> mutableState.update { it.copy(step = PairingStep.Failure(result.code)) }

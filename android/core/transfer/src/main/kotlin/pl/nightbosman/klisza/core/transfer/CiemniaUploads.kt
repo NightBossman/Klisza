@@ -59,10 +59,13 @@ data class FileDeclaration(
 data class Receipt(val fileId: String, val sha256: String, val relativePath: String,
     val receivedAt: Instant, val via: ReceiptVia)
 
-internal fun batchRequest(id: String, itemCount: Int, totalBytes: Long): ByteArray = buildJsonObject {
+internal fun batchRequest(id: String, itemCount: Int, totalBytes: Long, videoCount: Int? = null,
+    deviceName: String? = null): ByteArray = buildJsonObject {
     put("batchId", id)
     put("itemCount", itemCount)
     put("totalBytes", totalBytes)
+    if (videoCount != null) put("videoCount", videoCount)
+    if (!deviceName.isNullOrBlank()) put("deviceName", deviceName)
 }.toString().encodeToByteArray()
 
 internal fun readOffset(body: ByteArray): Long = (readObject(body) ?: throw ProtocolFailure()).uploadOffset()

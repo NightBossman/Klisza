@@ -142,6 +142,30 @@ impl Pairing {
         })
     }
 
+    /// Returns whether the stored name changed; an unusable name keeps the previous one.
+    pub fn rename(&mut self, name: &str) -> bool {
+        let name = name.trim();
+        let Some(device) = self.device.as_ref() else {
+            return false;
+        };
+        if name.is_empty()
+            || name.len() > 1024
+            || name.chars().any(char::is_control)
+            || device.device_name == name
+        {
+            return false;
+        }
+        let renamed = PairedDevice {
+            device_name: name.into(),
+            ..device.clone()
+        };
+        if self.store.save_device(Some(&renamed)).is_err() {
+            return false;
+        }
+        self.device = Some(renamed);
+        true
+    }
+
     pub fn forget(&mut self) -> Result<(), ErrorCode> {
         self.store.save_device(None).map_err(|_| ErrorCode::C6)?;
         self.device = None;

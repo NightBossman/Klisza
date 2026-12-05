@@ -683,7 +683,7 @@ fn absent_explorer_preserves_status_and_recovers_on_taskbar_created() {
     assert!(tray.take_error().is_none());
     assert_eq!(
         observations.borrow().calls.last().unwrap().tooltip,
-        "Ciemnia · gotowa · Test phone"
+        "Ciemnia · Online · Test phone"
     );
 }
 

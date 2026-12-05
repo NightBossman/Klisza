@@ -218,7 +218,7 @@ mod tests {
         assert!(!items[0].enabled);
         assert!(items[2].checked);
         assert!(items[5].children[3].checked);
-        assert!(items[6].children[0].checked);
+        assert!(items[6].children[1].checked);
         assert!(items[7].children[0].children[2].checked);
         assert!(!items[11].enabled);
         fn check(items: &[MenuItem], ids: &mut Vec<u32>) {

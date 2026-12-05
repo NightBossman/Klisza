@@ -210,7 +210,7 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Strażnik plików | `file_guard` | Kontrola typu, zawartości i nazwy każdego odbieranego pliku. |
 | Lista dozwolonych typów | `ALLOWED_TYPES` | Jedyne formaty, które Ciemnia przyjmuje. |
 | Dziennik odbiorów | `receipt_log` | Skróty i ścieżki odebranych plików, do deduplikacji i sprawdzania obecności. |
-| Uruchamiaj razem z Windowsem | `autostart` | Wpis w kluczu autostartu bieżącego użytkownika. |
+| Autostart | `autostart` | Wpis w kluczu autostartu bieżącego użytkownika. Dawniej „Uruchamiaj razem z Windowsem” (D-389). |
 | Konfiguracja Ciemni | `Config`, `ConfigStore` | Ustawienia PC zapisane atomowo w `config.toml`. (R5) |
 | O programie Ciemnia | `AboutWindow` | Okno z wersją aplikacji i protokołu oraz czytelnymi licencjami zależności. (R11) |
 | Tryb powiadomień | `NotificationMode` (`All`, `CompletionOnly`, `Off`) | Wszystkie / Tylko zakończenie / Wyłączone. (R5) |

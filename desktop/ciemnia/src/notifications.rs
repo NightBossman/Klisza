@@ -54,9 +54,12 @@ impl Notification {
         device: Option<&str>,
     ) -> Option<Self> {
         let (text, action, kind) = match event {
-            ServerEvent::BatchStarted { item_count } if mode == NotificationMode::All => (
+            ServerEvent::BatchStarted {
+                item_count,
+                video_count,
+            } if mode == NotificationMode::All => (
                 strings::NOTIFY_START
-                    .replace("{files}", &files(item_count))
+                    .replace("{files}", &media(item_count, video_count))
                     .replace(
                         "{device}",
                         &clean_device(device.unwrap_or(strings::NOTIFY_KLISZA)),
@@ -68,6 +71,7 @@ impl Notification {
                 result,
                 mut rejected,
                 received_bytes,
+                received_videos,
                 folder,
             } if mode != NotificationMode::Off => {
                 for failure in result.failed {
@@ -101,7 +105,7 @@ impl Notification {
                     );
                 }
                 let mut text = strings::NOTIFY_FINISH
-                    .replace("{files}", &files(result.received))
+                    .replace("{files}", &media(result.received, Some(received_videos)))
                     .replace("{size}", &size_text(received_bytes));
                 if !details.is_empty() {
                     text.push('\n');
@@ -166,15 +170,48 @@ fn files(count: u64) -> String {
         strings::NOTIFY_FILES_MANY,
     )
 }
-fn size_text(bytes: u64) -> String {
-    let (value, pattern) = if bytes < 1000 {
-        (bytes, strings::NOTIFY_BYTES)
-    } else if bytes < 1_000_000 {
-        (bytes.div_ceil(1000), strings::NOTIFY_KILOBYTES)
-    } else {
-        (bytes.div_ceil(1_000_000), strings::NOTIFY_MEGABYTES)
+/// Names the kind when Klisza reported it: images, videos or, for a mix, multimedia.
+fn media(count: u64, videos: Option<u64>) -> String {
+    let (one, few, many) = match videos {
+        Some(0) if count > 0 => (
+            strings::NOTIFY_IMAGES_ONE,
+            strings::NOTIFY_IMAGES_FEW,
+            strings::NOTIFY_IMAGES_MANY,
+        ),
+        Some(videos) if count > 0 && videos >= count => (
+            strings::NOTIFY_VIDEOS_ONE,
+            strings::NOTIFY_VIDEOS_FEW,
+            strings::NOTIFY_VIDEOS_MANY,
+        ),
+        Some(_) if count > 0 => (
+            strings::NOTIFY_MEDIA_ONE,
+            strings::NOTIFY_MEDIA_FEW,
+            strings::NOTIFY_MEDIA_MANY,
+        ),
+        _ => return files(count),
     };
-    pattern.replace("{size}", &value.to_string())
+    count_text(count, one, few, many)
+}
+fn size_text(bytes: u64) -> String {
+    if bytes < 1000 {
+        return strings::NOTIFY_BYTES.replace("{size}", &bytes.to_string());
+    }
+    let units = [
+        (1_000u128, strings::NOTIFY_KILOBYTES),
+        (1_000_000, strings::NOTIFY_MEGABYTES),
+        (1_000_000_000, strings::NOTIFY_GIGABYTES),
+    ];
+    let mut unit = units
+        .iter()
+        .rposition(|(size, _)| u128::from(bytes) >= *size)
+        .unwrap_or(0);
+    let mut hundredths = (u128::from(bytes) * 100 + units[unit].0 / 2) / units[unit].0;
+    if hundredths >= 100_000 && unit + 1 < units.len() {
+        unit += 1;
+        hundredths = (u128::from(bytes) * 100 + units[unit].0 / 2) / units[unit].0;
+    }
+    let value = format!("{},{:02}", hundredths / 100, hundredths % 100);
+    units[unit].1.replace("{size}", &value)
 }
 
 pub(crate) fn push_bounded(queue: &mut VecDeque<Notification>, notification: Notification) {

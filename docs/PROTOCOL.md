@@ -134,9 +134,12 @@ Każda odpowiedź z kodem HTTP 4xx lub 5xx (poza 409 z sekcji 7.4) ma treść:
 
 `POST /v1/batches` → 201
 ```json
-{ "batchId": "…", "itemCount": 14, "totalBytes": 327155712 }
+{ "batchId": "…", "itemCount": 14, "totalBytes": 327155712, "videoCount": 3, "deviceName": "POCO X3 Pro" }
 ```
-Ciemnia pokazuje powiadomienie startowe (D-079).
+Ciemnia pokazuje powiadomienie startowe, jeśli użytkownik je włączył (D-079, D-388).
+- `videoCount` i `deviceName` są opcjonalne (PR-ZMIANY-1). `videoCount` to liczba filmów w paczce. Ciemnia nazywa nim rodzaj multimediów w powiadomieniu startowym.
+- `deviceName` to nazwa handlowa telefonu w chwili wysyłki. Poprawna nazwa, inna od zapamiętanej, zastępuje nazwę sparowanego urządzenia.
+- Ponowne otwarcie tej samej paczki porównuje tylko `batchId`, `itemCount` i `totalBytes`.
 
 `POST /v1/batches/{batchId}/finish` → 200
 ```json

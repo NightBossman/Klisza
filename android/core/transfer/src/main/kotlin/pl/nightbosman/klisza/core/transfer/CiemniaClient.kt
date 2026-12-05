@@ -126,7 +126,7 @@ class CiemniaClient(context: Context) {
     }
 
     suspend fun openBatch(device: PairedDevice, discovered: List<CiemniaAddress>, batchId: String,
-        itemCount: Int, totalBytes: Long): CiemniaUploadSession {
+        itemCount: Int, totalBytes: Long, videoCount: Int? = null, deviceName: String? = null): CiemniaUploadSession {
         val route = network.route()
         if (!route.unmeteredWifi) throw ProtocolFailure(ErrorCode.N1)
         val transport = PinnedCiemniaTransport(device.fingerprint)
@@ -134,7 +134,7 @@ class CiemniaClient(context: Context) {
             val status = transport.exchange(address, route::newSocket) { http, _ ->
                 val status = readStatus(http.send(CiemniaRequest.STATUS, device.credentials))
                 if (!status.receiving) throw ProtocolFailure(ErrorCode.C1)
-                http.send(CiemniaRequest.OPEN_BATCH, device.credentials, batchRequest(batchId, itemCount, totalBytes))
+                http.send(CiemniaRequest.OPEN_BATCH, device.credentials, batchRequest(batchId, itemCount, totalBytes, videoCount, deviceName))
                 status
             }
             CiemniaUploadSession(transport, address, route::newSocket, device.credentials, status)

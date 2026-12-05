@@ -32,7 +32,10 @@ fn first_start_persists_all_defaults_and_redirected_pictures() {
     );
     assert!(loaded.config.receiving);
     assert_eq!(loaded.config.subfolder_layout, SubfolderLayout::ByAlbum);
-    assert_eq!(loaded.config.notifications, NotificationMode::All);
+    assert_eq!(
+        loaded.config.notifications,
+        NotificationMode::CompletionOnly
+    );
     assert_eq!(loaded.config.max_file_bytes, 4 << 30);
     assert_eq!(loaded.config.duplicate_strategy, DuplicateStrategy::Copy);
     assert_eq!(loaded.config.preferred_port, 50850);
@@ -84,6 +87,33 @@ fn partial_config_uses_defaults_but_explicit_empty_root_is_corruption() {
     assert!(!loaded.recovered);
     fs::write(&path, "save_root = ''").unwrap();
     assert!(store.load().unwrap().recovered);
+}
+
+#[test]
+fn old_default_all_drops_the_start_notice_but_an_explicit_choice_keeps_it() {
+    let directory = Directory::new();
+    let store = store(&directory);
+    let path = directory.0.join("data/config.toml");
+    store.load().unwrap();
+    fs::write(&path, "notifications = 'ALL'\n").unwrap();
+    let loaded = store.load().unwrap();
+    assert!(!loaded.recovered);
+    assert_eq!(
+        loaded.config.notifications,
+        NotificationMode::CompletionOnly
+    );
+    let mut config = loaded.config;
+    config.notifications = NotificationMode::All;
+    store.save(&config).unwrap();
+    assert!(
+        fs::read_to_string(&path)
+            .unwrap()
+            .contains("START_AND_COMPLETION")
+    );
+    assert_eq!(
+        store.load().unwrap().config.notifications,
+        NotificationMode::All
+    );
 }
 
 #[test]

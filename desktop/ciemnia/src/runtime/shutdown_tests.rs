@@ -59,6 +59,8 @@ fn run_scenario(session_shutdown: bool) {
         batch_id: "10000000-0000-4000-8000-000000000000".into(),
         item_count: 14,
         total_bytes: bytes.len() as u64,
+        video_count: None,
+        device_name: None,
     };
     let _: () = client.json("POST", "/v1/batches", &batch, 201).unwrap();
     let file = DeclareFileRequest {

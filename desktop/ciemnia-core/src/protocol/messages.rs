@@ -70,6 +70,19 @@ pub struct OpenBatchRequest {
     pub batch_id: String,
     pub item_count: u64,
     pub total_bytes: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub video_count: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub device_name: Option<String>,
+}
+
+impl OpenBatchRequest {
+    /// Retries may carry a different name or count; only these fields identify the batch.
+    pub fn same_batch(&self, other: &Self) -> bool {
+        self.batch_id == other.batch_id
+            && self.item_count == other.item_count
+            && self.total_bytes == other.total_bytes
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

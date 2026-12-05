@@ -194,6 +194,7 @@ impl EventLog {
             ListenerFailed(failure) => ("ERROR", format!("listener code=E-X1 reason={failure:?}")),
             PairingClosed => ("INFO", "pairing closed".into()),
             Paired { .. } => ("INFO", "pairing completed".into()),
+            DeviceRenamed { .. } => ("INFO", "device renamed".into()),
             DeviceForgotten => ("INFO", "device forgotten".into()),
             NetworkRefreshed => ("INFO", "network refreshed".into()),
             SaveRootAvailable(available) => (
@@ -201,7 +202,9 @@ impl EventLog {
                 format!("save-root available={available}"),
             ),
             StorageBlocked(code) => ("ERROR", format!("storage code=E-{code:?}")),
-            BatchStarted { item_count } => ("INFO", format!("batch started count={item_count}")),
+            BatchStarted { item_count, .. } => {
+                ("INFO", format!("batch started count={item_count}"))
+            }
             BatchFinished {
                 result,
                 received_bytes,

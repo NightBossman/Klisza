@@ -614,7 +614,7 @@ impl Storage for DiskStorage {
             return Err(ErrorCode::X1.into());
         }
         if let Some(previous) = self.batches.get(&request.batch_id) {
-            return if previous == &request {
+            return if previous.same_batch(&request) {
                 Ok(())
             } else {
                 Err(ErrorCode::X1.into())
@@ -624,7 +624,7 @@ impl Storage for DiskStorage {
             return Err(ErrorCode::X1.into());
         }
         let mut batches = self.batches.clone();
-        let item_count = request.item_count;
+        let (item_count, video_count) = (request.item_count, request.video_count);
         batches.insert(request.batch_id.clone(), request);
         atomic_json(
             self.disk.as_ref(),
@@ -632,7 +632,10 @@ impl Storage for DiskStorage {
             &batches,
         )?;
         self.batches = batches;
-        self.events.emit(ServerEvent::BatchStarted { item_count });
+        self.events.emit(ServerEvent::BatchStarted {
+            item_count,
+            video_count,
+        });
         Ok(())
     }
     fn finish_batch(&mut self, batch_id: &str) -> StorageResult<FinishBatchResponse> {
@@ -646,6 +649,7 @@ impl Storage for DiskStorage {
             failed: vec![],
         };
         let mut received_bytes = 0u64;
+        let mut received_videos = 0u64;
         let mut common_folder = None;
         let mut mixed_folders = false;
         let mut rejected: HashMap<_, _> = self
@@ -662,6 +666,9 @@ impl Storage for DiskStorage {
                 } else {
                     response.received += 1;
                     received_bytes = received_bytes.saturating_add(entry.size);
+                    if entry.request.mime_type.starts_with("video/") {
+                        received_videos += 1;
+                    }
                 }
                 let path = entry.save_root.join(&entry.receipt.relative_path);
                 let folder = path.parent().unwrap_or(&entry.save_root).to_path_buf();
@@ -715,6 +722,7 @@ impl Storage for DiskStorage {
             result: response.clone(),
             rejected: rejection_counts,
             received_bytes,
+            received_videos,
             folder: if mixed_folders {
                 self.root.clone()
             } else {
