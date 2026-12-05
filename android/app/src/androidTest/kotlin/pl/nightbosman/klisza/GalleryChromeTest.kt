@@ -22,10 +22,12 @@ import java.text.Collator
 import pl.nightbosman.klisza.albums.AlbumScreen
 import pl.nightbosman.klisza.albums.AlbumsState
 import pl.nightbosman.klisza.albums.AlbumsTab
+import pl.nightbosman.klisza.core.data.AlbumCard
 import pl.nightbosman.klisza.core.data.AlbumEntity
 import pl.nightbosman.klisza.core.model.Collection
 import pl.nightbosman.klisza.core.model.FolderClass
 import pl.nightbosman.klisza.core.model.MediaSort
+import pl.nightbosman.klisza.core.model.NewItemsPolicy
 import pl.nightbosman.klisza.ciemnia.DarkroomStatusCard
 import pl.nightbosman.klisza.core.designsystem.KliszaTheme
 import pl.nightbosman.klisza.core.model.PolishFormats
@@ -62,9 +64,31 @@ class GalleryChromeTest {
         }
     }
 
+    @Test fun cameraSectionStandsApartAndTheThirdAlbumRowStartsBelowTheFold() {
+        fun card(id: String, path: String, folderClass: FolderClass) =
+            AlbumCard(id, id, path, folderClass, false, NewItemsPolicy.NONE, 12, 0, null, null)
+        val own = (1..9).map { card("own$it", "Pictures/Own$it/", FolderClass.OWN) }
+        val state = AlbumsState(listOf(card("camera", "DCIM/Camera/", FolderClass.SYSTEM)) + own, loading = false)
+        show { GalleryShell(GalleryTab.ALBUMS, {}, {}, {}, photos = {}, albums = { AlbumsTab(state, onNewAlbum = {}) }) }
+        compose.onNodeWithText(text(R.string.albums_capture)).assertDoesNotExist()
+        val density = compose.activity.resources.displayMetrics.density
+        fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).getBoundsInRoot()
+        val shortcuts = bounds("album_collections")
+        val camera = bounds("album_card_camera")
+        val heading = compose.onNodeWithText(text(R.string.albums_own)).getBoundsInRoot()
+        assertEquals(20f, (camera.top - shortcuts.bottom).value, 1f)
+        assertEquals(40f, (heading.top - camera.bottom).value, 1f)
+        val insets = androidx.core.view.ViewCompat.getRootWindowInsets(compose.activity.window.decorView)!!
+        val navigation = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).bottom / density
+        val fold = compose.onRoot().getBoundsInRoot().bottom.value - navigation
+        assertTrue("second row must fit", bounds("album_card_own6").bottom.value <= fold)
+        assertTrue("third row must stay below", compose.onAllNodesWithTag("album_card_own7").fetchSemanticsNodes()
+            .all { it.boundsInRoot.top / density >= fold })
+    }
+
     @Test fun videosAndScreenshotsJoinTheCameraSection() {
         show { AlbumsTab(AlbumsState(loading = false)) }
-        compose.onNodeWithText(text(R.string.albums_capture)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.albums_capture)).assertDoesNotExist()
         val row = hasAnyAncestor(hasTestTag("album_collections"))
         for (tag in listOf("collection_VIDEOS", "collection_SCREENSHOTS")) {
             compose.onNodeWithTag(tag).assertIsDisplayed()

@@ -309,8 +309,8 @@
     <string name="cleaner_videos">Największe filmy</string>
     <string name="cleaner_recover">Możesz odzyskać</string>
     <string name="cleaner_empty">Nic do posprzątania</string>
-    <string name="cleaner_collecting_one">Zbieram dane, gotowe za 1 dzień</string>
-    <string name="cleaner_collecting">Zbieram dane, gotowe za %1$s dni</string>
+    <string name="cleaner_unopened_since">Otwarcia liczone od %1$s</string>
+    <string name="cleaner_unopened_since_pattern" translatable="false">d MMMM</string>
     <string name="cleaner_category_summary">Liczba elementów: %1$s · %2$s</string>
     <string name="cleaner_unknown_source">Nieznane źródło</string>
     <string name="cleaner_keep">Zostaw</string>

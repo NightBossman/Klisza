@@ -63,22 +63,22 @@ internal fun AlbumsTab(state: AlbumsState = AlbumsState(loading = false), column
         horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid),
         verticalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid)) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Row(Modifier.fillMaxWidth().testTag("album_collections")) {
+            Row(Modifier.fillMaxWidth().padding(bottom = CaptureGapAbove).testTag("album_collections")) {
                 for (collection in PinnedCollections) {
                     if (collection == Collection.TRASH && onNewAlbum != null) ShortcutTile(stringResource(R.string.albums_add),
-                        KliszaIcons.FolderPlus, Modifier.weight(1f).testTag("albums_new"), onClick = onNewAlbum)
+                        KliszaIcons.FolderPlus, Modifier.weight(1f).testTag("albums_new"), onClick = onNewAlbum) { CountLine() }
                     CollectionTile(collection, state.covers[collection], loadThumbnail, Modifier.weight(1f)) { onCollection(collection) }
                 }
             }
         }
         if (suggestion != null) item(key = "cache_suggestion", span = { GridItemSpan(maxLineSpan) }) { suggestion() }
-        item(key = "section_capture", span = { GridItemSpan(maxLineSpan) }) { SectionHeading(R.string.albums_capture) }
         items(sections[R.string.albums_capture].orEmpty(), key = { it.albumId }, contentType = { "album" }) { card ->
             AlbumTile(card, list, loadThumbnail) { onAlbum(card.albumId) }
         }
         items(CaptureCollections, key = { "collection_${it.name}" }, contentType = { "album" }) { collection ->
             CollectionAlbumTile(collection, state.covers[collection], list, loadThumbnail) { onCollection(collection) }
         }
+        item(key = "capture_end", span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(CaptureGapBelow)) }
         when {
             state.loading -> item(span = { GridItemSpan(maxLineSpan) }) {
                 Box(Modifier.fillMaxWidth().padding(KliszaSpacing.section), contentAlignment = Alignment.Center) {
@@ -104,10 +104,16 @@ internal fun AlbumsTab(state: AlbumsState = AlbumsState(loading = false), column
 }
 
 private val CaptureCollections = listOf(Collection.VIDEOS, Collection.SCREENSHOTS)
+
+/** Aparat, Filmy and Zrzuty stand about 40 dp from their neighbours, counting the empty count line and grid spacing;
+ *  at 1080 x 2400 and 480 dpi the third row of Moje albumy then starts just below the fold. */
+private val CaptureGapAbove = 8.dp
+private val CaptureGapBelow = 16.dp
 private val PinnedCollections = listOf(Collection.FAVORITES, Collection.PRIVATE, Collection.TRASH)
 
 /** Small bottom corners keep the ripple clip away from the first glyph of the count. */
 private val AlbumTileShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomEnd = 4.dp, bottomStart = 4.dp)
+private val ShortcutTileShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomEnd = 4.dp, bottomStart = 4.dp)
 
 @Composable
 private fun SectionHeading(label: Int) {
@@ -123,15 +129,21 @@ private fun CollectionTile(collection: Collection, cover: CollectionCover?,
                 if (cover != null) CollectionBadge(collection, Modifier.align(Alignment.BottomCenter))
             }
         }, onClick = onClick) {
-        if (cover != null) AlbumCount(cover.itemCount)
+        if (cover != null) AlbumCount(cover.itemCount) else CountLine()
     }
+}
+
+/** Keeps the shortcut row one height whether or not a collection shows its count. */
+@Composable
+private fun CountLine() {
+    Text("", style = MaterialTheme.typography.labelMedium)
 }
 
 /** One of the evenly spaced shortcuts above the album sections. */
 @Composable
 private fun ShortcutTile(label: String, icon: ImageVector, modifier: Modifier,
     cover: (@Composable (Shape) -> Unit)? = null, onClick: () -> Unit, extra: @Composable () -> Unit = {}) {
-    Column(modifier.clip(KliszaShapes.collection).clickable(role = Role.Button, onClick = onClick),
+    Column(modifier.clip(ShortcutTileShape).clickable(role = Role.Button, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (cover != null) cover(KliszaShapes.collection)
         else Box(Modifier.size(72.dp).clip(KliszaShapes.collection).background(MaterialTheme.colorScheme.surfaceContainerHigh),

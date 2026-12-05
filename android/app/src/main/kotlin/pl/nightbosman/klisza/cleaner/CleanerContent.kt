@@ -18,8 +18,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.time.Instant
+import java.time.ZoneId
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.albums.CoverImage
 import pl.nightbosman.klisza.core.designsystem.*
@@ -27,6 +30,9 @@ import pl.nightbosman.klisza.core.designsystem.icons.*
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.model.*
 import pl.nightbosman.klisza.photos.MediaGrid
+
+/** One tone darker than before, so the cards read as containers on the light surface. */
+private val CleanerCardColor @Composable get() = MaterialTheme.colorScheme.surfaceContainer
 
 internal val CleanerCategory.cleanerLabel: Int get() = when (this) {
     CleanerCategory.EXACT_DUPLICATES -> R.string.cleaner_duplicates
@@ -45,17 +51,23 @@ internal fun CleanerOverview(snapshot: CleanerSnapshot, scroll: LazyListState,
     LazyColumn(Modifier.fillMaxSize().testTag("cleaner_overview"), state = scroll,
         contentPadding = PaddingValues(KliszaSpacing.screen), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item(key = "summary") {
-            Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                Text(PolishFormats.bytes(snapshot.bytes), style = MaterialTheme.typography.displayMedium)
-                Text(stringResource(R.string.cleaner_recover), style = MaterialTheme.typography.bodyLarge)
+            Surface(Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag("cleaner_summary"), shape = KliszaShapes.darkroom,
+                color = MaterialTheme.colorScheme.primaryContainer) {
+                Column(Modifier.padding(horizontal = KliszaSpacing.screen, vertical = KliszaSpacing.section),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(PolishFormats.bytes(snapshot.bytes), style = MaterialTheme.typography.displayMedium,
+                        textAlign = TextAlign.Center)
+                    Text(stringResource(R.string.cleaner_recover), style = MaterialTheme.typography.bodyLarge,
+                        textAlign = TextAlign.Center)
+                }
             }
         }
-        items(snapshot.categories.sortedBy { it.count == 0 && it.daysRemaining == 0 }, key = { it.category.name }) { result ->
+        items(snapshot.categories.sortedBy { it.count == 0 }, key = { it.category.name }) { result ->
             val tag = Modifier.fillMaxWidth().testTag("cleaner_category_" + result.category.name)
             if (result.count > 0) Surface({ open(result.category) }, tag,
-                shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                shape = MaterialTheme.shapes.large, color = CleanerCardColor) {
                 CleanerSummary(result, loadThumbnail)
-            } else Surface(tag, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+            } else Surface(tag, shape = MaterialTheme.shapes.large, color = CleanerCardColor) {
                 CleanerSummary(result, loadThumbnail)
             }
         }
@@ -76,13 +88,19 @@ private fun CleanerSummary(result: CleanerCategoryResult, loadThumbnail: suspend
         Column(Modifier.weight(1f)) {
             Text(stringResource(result.category.cleanerLabel), style = MaterialTheme.typography.titleMedium)
             val description = when {
-                result.daysRemaining == 1 -> stringResource(R.string.cleaner_collecting_one)
-                result.daysRemaining > 1 -> stringResource(R.string.cleaner_collecting, PolishFormats.number().format(result.daysRemaining))
                 result.count == 0 -> stringResource(R.string.cleaner_empty)
                 else -> stringResource(R.string.cleaner_category_summary, PolishFormats.number().format(result.count),
                     PolishFormats.bytes(result.bytes))
             }
             Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            result.countedSinceMs?.let { since ->
+                val pattern = stringResource(R.string.cleaner_unopened_since_pattern)
+                val date = remember(since, pattern) {
+                    PolishFormats.date(pattern).format(Instant.ofEpochMilli(since).atZone(ZoneId.systemDefault()))
+                }
+                Text(stringResource(R.string.cleaner_unopened_since, date), Modifier.testTag("cleaner_counted_since"),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
@@ -156,7 +174,7 @@ internal fun CleanerCategoryContent(result: CleanerCategoryResult, selected: Set
 private fun CleanerGroupCard(group: CleanerGroup, category: CleanerCategory, selected: Set<String>,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, select: (Set<String>) -> Unit,
     open: (GridMediaItem, CleanerGroup) -> Unit, ignore: (Set<String>) -> Unit, reveal: (String) -> Unit) {
-    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+    Surface(shape = MaterialTheme.shapes.large, color = CleanerCardColor) {
         Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag("cleaner_group"),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (category == CleanerCategory.OLD_SCREENSHOTS)
@@ -190,7 +208,7 @@ private fun CleanerTile(item: GridMediaItem, group: CleanerGroup, selected: Set<
         haptics.play(if (selected.isEmpty()) KliszaHaptic.SELECTION_START else KliszaHaptic.SELECTION_TICK)
     }
     var menu by remember { mutableStateOf(false) }
-    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
+    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Column(Modifier.padding(KliszaSpacing.unit)) {
             CoverImage(item, Modifier.fillMaxWidth().aspectRatio(1f)
                 .combinedClickable(role = Role.Button, onLongClickLabel = selectLabel, onLongClick = toggle) { open(item, group) }

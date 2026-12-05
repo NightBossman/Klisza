@@ -48,8 +48,11 @@ class CleanerCandidatesTest {
         val collecting = cleaner(now).observe(settings, null).first().categories
             .single { it.category == CleanerCategory.UNOPENED_LARGE }
         assertEquals(60, collecting.daysRemaining)
-        assertEquals(0, collecting.count)
+        assertEquals(now, collecting.countedSinceMs)
+        assertEquals(listOf("demo-3", "demo-4", "demo-2"), collecting.suggested.map { it.mediaId }.toList())
         assertEquals(listOf("demo-3", "demo-4", "demo-2"), ids(CleanerCategory.UNOPENED_LARGE))
+        assertEquals(null, active.observe(settings, null).first().categories
+            .single { it.category == CleanerCategory.UNOPENED_LARGE }.countedSinceMs)
         assertEquals(listOf("demo-1"), ids(CleanerCategory.OLD_SCREENSHOTS, screenshots.albumId))
         assertTrue(ids(CleanerCategory.OLD_SCREENSHOTS, camera.albumId).isEmpty())
         assertEquals(listOf("demo-3", "demo-4"), ids(CleanerCategory.LARGE_VIDEOS))

@@ -7,7 +7,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -31,6 +30,7 @@ internal data class CleanerCategoryResult(
     val category: CleanerCategory,
     val groups: List<CleanerGroup>,
     val daysRemaining: Int = 0,
+    val countedSinceMs: Long? = null,
 ) {
     val suggested get() = groups.asSequence().flatMap { it.suggested }
     val count = suggested.count()
@@ -65,18 +65,16 @@ internal class Cleaner(database: MediaIndex, private val duplicates: DuplicateAn
             .map { rows -> singles(CleanerCategory.LARGE_VIDEOS, rows.map { it.item }) },
     ) { results -> CleanerSnapshot(results.toList()) }.flowOn(Dispatchers.Default)
 
-    private fun observeUnopened(settings: AppSettings, albumId: String?) = flow {
-        while (true) {
-            val remaining = cleanerDaysRemaining(installedAtMs, clock(), settings.cleanerUnopenedDays)
-            if (remaining == 0) break
-            emit(CleanerCategoryResult(CleanerCategory.UNOPENED_LARGE, emptyList(), remaining))
-            delay(60_000)
-        }
-        emitAll(observeAtCutoff(settings.cleanerUnopenedDays) { cutoff ->
+    /** Before X days have passed, "not opened" means not opened since installation. */
+    private fun observeUnopened(settings: AppSettings, albumId: String?) =
+        observeAtCutoff(settings.cleanerUnopenedDays) { cutoff ->
             media.observeCleanerCandidates(CleanerCategory.UNOPENED_LARGE, albumId, cutoff, settings.cleanerLargeBytes)
-                .map { rows -> singles(CleanerCategory.UNOPENED_LARGE, rows.map { it.item }) }
-        })
-    }.distinctUntilChanged()
+                .map { rows ->
+                    val remaining = cleanerDaysRemaining(installedAtMs, clock(), settings.cleanerUnopenedDays)
+                    singles(CleanerCategory.UNOPENED_LARGE, rows.map { it.item })
+                        .copy(daysRemaining = remaining, countedSinceMs = installedAtMs.takeIf { remaining > 0 })
+                }
+        }.distinctUntilChanged()
 
     private fun observeScreenshots(settings: AppSettings, albumId: String?) =
         observeAtCutoff(settings.cleanerScreenshotDays) { cutoff ->
