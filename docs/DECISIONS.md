@@ -2249,3 +2249,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** `tools/run-local.ps1` przypina siebie i procesy potomne do dwóch ostatnich rdzeni procesora (na czterech rdzeniach maska 0xC). Lokalny Gradle dostaje `-Xmx6g` z wiersza poleceń, a `gradle.properties` i CI zostają przy 4 GB. Priorytet poniżej normalnego, jeden wątek Gradle i `ActiveProcessorCount=2` zostają.
 - **Dlaczego:** Właściciel zgłosił, że pełny build obciążał około 72% procesora, bo JIT, odśmiecanie, lint i R8 wychodziły poza dwa rdzenie widziane przez JVM. Pamięci ma w zapasie, więc pozwolił na 6 GB. Większa sterta zmniejsza pracę odśmiecania. Runner CI ma mniej pamięci, dlatego zmiana dotyczy tylko komputera właściciela.
+
+### D-379 · Wydanie 1.0.4 z poprawkami wyglądu (po W3)
+
+- **Decyzja:** Zmiany D-374–377 trafiają do wydania 1.0.4 z `versionCode` 10004, sekcjami „Dodano”, „Zmieniono” i „Poprawiono” w CHANGELOG oraz tagiem `v1.0.4` jako wydaniem stabilnym. Numer zaproponowałem w pytaniu po 68 zaliczonych próbach zakresu na POCO, a właściciel go przyjął i zlecił wydanie. Ciemnia zmienia tylko numer wersji.
+- **Dlaczego:** Według SemVer nowy przycisk „Rozłącz Kliszę” uzasadniałby wersję 1.1.0. Pętla 1 jest jednak zamknięta i nie ma tabeli wersji na kolejne zmiany, a wydania po W3 to drobne poprawki zlecane przez właściciela jako kolejne patche. Wydanie pozwala zainstalować na POCO dokładnie opublikowany APK zamiast lokalnej kompilacji.

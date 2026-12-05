@@ -4,6 +4,21 @@ Zmiany w Kliszy i Ciemni widoczne dla użytkownika. Format według [Keep a Chang
 
 ## [Nieopublikowane]
 
+## [1.0.4] - 2026-12-05
+
+### Dodano
+- Dodano w Centrum Ciemni przycisk „Rozłącz Kliszę”, który po potwierdzeniu usuwa sparowanie z Ciemnią.
+
+### Zmieniono
+- Zastąpiono przycisk „Wstecz” strzałką w linii nagłówka na wszystkich ekranach.
+- Przeniesiono Filmy i Zrzuty ekranu do sekcji „Aparat, filmy i zrzuty” w Albumach.
+- Przeniesiono „Nowy album” do górnego paska zakładki Albumy.
+- Wyróżniono przycisk „Testuj połączenie” i powiększono kropkę stanu na ikonie Ciemni.
+- Pogrubiono nazwy albumów i wyszarzono liczby elementów pod nimi.
+
+### Poprawiono
+- Naprawiono ucinanie liczby elementów pod okładką albumu.
+
 ## [1.0.3] - 2026-12-04
 
 ### Poprawiono
