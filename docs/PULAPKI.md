@@ -124,6 +124,10 @@ W H2 odpięcie i ponowne podłączenie do tego samego portu ustabilizowało ADB.
 
 W T2 `uiautomator dump /dev/tty` przez ADB wypisał komunikat o ukończeniu bez XML. Zapisz hierarchię pod unikatową ścieżką w `/data/local/tmp`, odczytaj ją przez `adb shell cat` i usuń plik w bloku sprzątania. Tekst przycisku Compose może znaleźć się w węźle potomnym, a sprawdzalne granice dotyku w klikalnym rodzicu.
 
+### Ścieżki telefonu w poleceniach ADB z Git Bash
+
+Po testach z 2026-12-05 `adb shell content call … --arg /storage/emulated/0/…` wypisał tylko pomoc `content`, bo Git Bash zamienia argumenty zaczynające się od `/` na ścieżki Windows. Przekaż całe polecenie jako jeden napis: `adb shell "content call --uri content://media/external/file --method scan_file --arg $P"`. Skan nieistniejącej już ścieżki usuwa jej wiersz z MediaStore. W pętli `while read` każde `adb shell` czyta resztę wejścia pętli, więc wykonuje się tylko pierwsza iteracja. Dodaj `</dev/null` do `adb shell` i sprawdź wynik zapytaniem `content query`.
+
 ### ADB dla Windows może odrzucić filtr `ANDROID_LOG_TAGS`
 
 W T3 `adb.exe` zakończył działanie na `unsupported '*:S' in ANDROID_LOG_TAGS`, a skrypt testów zgłosił brak pakietu. Usuń tę zmienną z uruchomienia i powtórz test na tych samych APK. Wynik `Success` instalatora nadal obowiązuje.
