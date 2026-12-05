@@ -135,7 +135,7 @@ Gdzie szukać, gdy etap wymaga szerszego kontekstu:
 ## Środowisko
 
 - Pracujesz na komputerze właściciela z Windows. Szczegóły narzędzi są w `docs/struktura.md`.
-- Z katalogu głównego uruchamiaj lokalne kompilacje i testy przez `pwsh -NoProfile -File tools/run-local.ps1 gradle …` lub `pwsh -NoProfile -File tools/run-local.ps1 cargo …`. Commity uruchamiaj przez ten sam skrypt w trybie `git commit …`, bo hook uruchamia Cargo. Skrypt obniża priorytet procesów, ogranicza równoległość i uruchamia Gradle i Kotlin w jednorazowym procesie.
+- Z katalogu głównego uruchamiaj lokalne kompilacje i testy przez `pwsh -NoProfile -File tools/run-local.ps1 gradle …` lub `pwsh -NoProfile -File tools/run-local.ps1 cargo …`. Commity uruchamiaj przez ten sam skrypt w trybie `git commit …`, bo hook uruchamia Cargo. Skrypt obniża priorytet procesów, przypina je do dwóch rdzeni, ogranicza równoległość i uruchamia Gradle i Kotlin w jednorazowym procesie z pamięcią do 6 GB (D-378).
 - Prowadź tylko jedną kompilację, serię testów lub pomiar naraz. Śledź ją do zakończenia i po przerwaniu sprawdź, czy uruchomione przez ciebie procesy się zamknęły. Pomiary wymagające pełnych zasobów komputera uzgodnij z właścicielem.
 - Telefon referencyjny (POCO X3 Pro, Android 13, MIUI 14) jest podłączony przez USB. Instalujesz, testujesz i uruchamiasz benchmarki sam, przez `adb`.
 - Regresję na POCO uruchamiaj przez `tools/test-android-device.ps1`. Odbiór na POCO obejmuje pamięć telefonu (D-351).

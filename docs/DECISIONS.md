@@ -2244,3 +2244,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Kropka stanu wskaźnika Ciemni ma 8 dp zamiast 6 dp i obwódkę 2 dp w kolorze `surface`. Jej środek leży na prawym górnym rogu znaku Ciemni, więc kropka zakrywa ten róg. Wskaźnik jest jednym komponentem używanym w górnym pasku galerii i w nagłówku albumu, więc zmiana obejmuje oba miejsca.
 - **Dlaczego:** Właściciel chciał wyraźniejszej kropki, która zasłania róg ikony. Obwódka oddziela kropkę od linii znaku, które przechodzą pod nią.
+
+### D-378 · Lokalne buildy na dwóch rdzeniach i z pamięcią do 6 GB (poprawka po W3)
+
+- **Decyzja:** `tools/run-local.ps1` przypina siebie i procesy potomne do dwóch ostatnich rdzeni procesora (na czterech rdzeniach maska 0xC). Lokalny Gradle dostaje `-Xmx6g` z wiersza poleceń, a `gradle.properties` i CI zostają przy 4 GB. Priorytet poniżej normalnego, jeden wątek Gradle i `ActiveProcessorCount=2` zostają.
+- **Dlaczego:** Właściciel zgłosił, że pełny build obciążał około 72% procesora, bo JIT, odśmiecanie, lint i R8 wychodziły poza dwa rdzenie widziane przez JVM. Pamięci ma w zapasie, więc pozwolił na 6 GB. Większa sterta zmniejsza pracę odśmiecania. Runner CI ma mniej pamięci, dlatego zmiana dotyczy tylko komputera właściciela.
