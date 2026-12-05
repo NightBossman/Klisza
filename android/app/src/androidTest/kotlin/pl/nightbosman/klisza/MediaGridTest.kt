@@ -124,7 +124,7 @@ class MediaGridTest {
         compose.onNodeWithContentDescription(PolishFormats.text(compose.activity.getString(R.string.gallery_menu))).performClick()
         compose.onAllNodesWithText(compose.activity.getString(R.string.settings_title)).onLast().performClick()
         compose.onNodeWithText(compose.activity.getString(R.string.settings_appearance)).assertIsDisplayed()
-        compose.onNodeWithText(compose.activity.getString(R.string.onboarding_back)).performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.navigation_back)).performClick()
         compose.waitUntil(5000) { visible.value.firstOrNull() == "demo-201" }
         compose.onNodeWithTag("tile_demo-201").assertIsDisplayed()
     }

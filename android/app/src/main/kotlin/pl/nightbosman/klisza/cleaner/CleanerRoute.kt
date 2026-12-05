@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import pl.nightbosman.klisza.BackButton
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.albums.AlbumSnackbarHost
 import pl.nightbosman.klisza.albums.rememberMoveToTrash
@@ -107,7 +108,7 @@ internal fun CleanerRoute(cleaner: Cleaner, settings: AppSettings, albumName: St
             .testTag("cleaner_screen")) {
             Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = KliszaSpacing.unit),
                 verticalAlignment = Alignment.CenterVertically) {
-                KliszaTextButton({ navigation.back() }) { Text(stringResource(R.string.onboarding_back)) }
+                BackButton({ navigation.back() })
                 Column(Modifier.weight(1f).padding(horizontal = KliszaSpacing.unit)) {
                     Text(stringResource(category?.cleanerLabel ?: R.string.cleaner_title),
                         Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)

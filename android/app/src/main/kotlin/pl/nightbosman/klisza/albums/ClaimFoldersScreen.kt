@@ -22,6 +22,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.distinctUntilChanged
+import pl.nightbosman.klisza.BackButton
+import pl.nightbosman.klisza.BackButtonInset
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.data.ClaimFolder
 import pl.nightbosman.klisza.core.designsystem.icons.*
@@ -53,9 +55,7 @@ fun ClaimFoldersScreen(state: ClaimFoldersState, index: InitialIndexState, onTog
         }.distinctUntilChanged().collect { visibleCallback(it) }
     }
     Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 16.dp)) {
-        TextButton(onClick = onBack, enabled = !state.saving, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text(stringResource(R.string.onboarding_back))
-        }
+        BackButton(onBack, Modifier.offset(x = -BackButtonInset), enabled = !state.saving)
         LazyVerticalGrid(columns = GridCells.Adaptive(if (LocalDensity.current.fontScale >= 1.5f) 152.dp else 108.dp), state = grid,
             modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 24.dp)) {

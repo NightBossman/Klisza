@@ -121,6 +121,8 @@ Na Xiaomi przed instalacją sprawdź opcje z sekcji [MIUI](#miui). Potwierdź in
 4. W Kliszy otwórz **Centrum Ciemni → Skanuj kod**, zeskanuj kod QR i wybierz **Sparuj** po sprawdzeniu nazwy komputera. Możesz też zeskanować kod aparatem systemowym i otworzyć go w Kliszy. Kod jest ważny 5 minut.
 5. Otwórz zdjęcie demonstracyjne w Przeglądarce i wybierz **Wyślij do Ciemni**. W trybie ręcznym użyj **Wyślij kolejkę** w Centrum Ciemni. Po odbiorze sprawdź znacznik **Na PC** i plik w folderze zapisu.
 
+Aby odłączyć telefon od komputera, wybierz w **Centrum Ciemni** przycisk **Rozłącz Kliszę** i potwierdź. Ciemnia zapomni telefon, a przed kolejną wysyłką trzeba go sparować ponownie. To samo robi **Ustawienia → Ciemnia → Zapomnij Ciemnię**.
+
 Windows 11 domyślnie umieszcza nowe ikony aplikacji wśród ukrytych ikon. Aby ikona Ciemni była zawsze widoczna, rozwiń ukryte ikony strzałką i przeciągnij ikonę Ciemni obok zegara. [Pomoc Microsoft dotycząca paska zadań](https://support.microsoft.com/en-us/windows/experience/personalization/customize-the-taskbar-in-windows)
 
 ## MIUI

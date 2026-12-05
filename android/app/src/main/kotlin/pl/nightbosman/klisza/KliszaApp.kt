@@ -458,7 +458,7 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                                     { albumsViewModel?.retry() }, navigation::openAlbum, { collection ->
                                         navigation.openCollection(collection)
                                         if (collection == Collection.PRIVATE) privateAccess?.unlock()
-                                    }, addToAlbum?.newAlbum,
+                                    },
                                     suggestion = if (cacheSuggestions != null && suggestedCards.isNotEmpty()) ({
                                         CacheSuggestionCard(suggestedCards, loadThumbnail, writingSuggestions, ::reviewSuggestions,
                                             onHide = {
@@ -496,7 +496,7 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                             onAlbumsDisplay = if (state.saving) null else ({ displayPicker = true }),
                             onStats = stats?.let { { navigation.open(GalleryScreen.STATS) } },
                             onCleaner = cleaner?.let { { navigation.open(GalleryScreen.CLEANER) } },
-                            ciemnia = ciemniaState.indicator)
+                            ciemnia = ciemniaState.indicator, onNewAlbum = addToAlbum?.newAlbum)
                     }
                 }
                 if (viewer != null) Viewer(currentGrid.items, viewer, viewerOpening, viewerAnchor::tile,

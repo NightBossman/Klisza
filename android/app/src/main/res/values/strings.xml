@@ -16,6 +16,7 @@
     <string name="app_name">Klisza</string>
     <string name="albums_title">Albumy</string>
     <string name="albums_camera">Aparat</string>
+    <string name="albums_capture">Aparat, filmy i zrzuty</string>
     <string name="albums_own">Moje albumy</string>
     <string name="albums_other">Pozostałe</string>
     <string name="albums_favorites">Ulubione</string>
@@ -532,6 +533,8 @@
     <string name="ciemnia_permissions">Otwórz ustawienia Kliszy</string>
     <string name="ciemnia_forget">Zapomnij Ciemnię</string>
     <string name="ciemnia_forget_confirm">Usunąć sparowanie? Przed kolejną wysyłką trzeba sparować Kliszę z Ciemnią.</string>
+    <string name="ciemnia_disconnect">Rozłącz Kliszę</string>
+    <string name="ciemnia_disconnect_confirm">Czy na pewno chcesz rozłączyć Kliszę z Ciemnią? Ciemnia zapomni ten telefon, a przed kolejną wysyłką trzeba będzie ponownie zeskanować kod parowania.</string>
     <string name="ciemnia_manual_address">Adres ręczny</string>
     <string name="ciemnia_address_hint">Adres IPv4 i port</string>
     <string name="ciemnia_address_optional">Zostaw puste, jeśli Klisza ma używać znanych adresów.</string>
@@ -560,6 +563,7 @@
     <string name="ciemnia_hub_batch_size">%1$s · %2$s</string>
     <string name="ciemnia_hub_cancel_batch">Anuluj Paczkę</string>
     <string name="ciemnia_hub_cancel_detail">Czy zakończyć wysyłkę tej Paczki?</string>
+    <string name="ciemnia_hub_keep_batch">Nie anuluj</string>
     <string name="ciemnia_hub_resume">Wznów</string>
     <string name="ciemnia_hub_retry_failed">Ponów nieudane</string>
     <string name="ciemnia_hub_skip">Pomiń</string>
@@ -621,7 +625,7 @@
     <string name="onboarding_ready_description">Uprawnienia zostały sprawdzone, a pominięte dostępy możesz nadać później w Ustawieniach.</string>
     <string name="onboarding_satisfied">Spełnione</string>
     <string name="onboarding_next">Dalej</string>
-    <string name="onboarding_back">Wstecz</string>
+    <string name="navigation_back">Wstecz</string>
     <string name="onboarding_skip">Pomiń</string>
     <string name="onboarding_grant">Nadaj dostęp</string>
     <string name="onboarding_app_settings">Otwórz ustawienia aplikacji</string>

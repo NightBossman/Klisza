@@ -18,6 +18,7 @@ import java.io.IOException
 import kotlin.math.ceil
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
+import pl.nightbosman.klisza.BackTitle
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.ciemnia.CiemniaViewModel
 import pl.nightbosman.klisza.core.data.AlbumEntity
@@ -81,8 +82,7 @@ internal fun ArchiveFlow(albumId: String, album: AlbumEntity?, gridLoading: Bool
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(KliszaSpacing.screen),
             verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit * 2)) {
-            KliszaTextButton(goBack, enabled = !saving) { Text(stringResource(R.string.onboarding_back)) }
-            Text(stringResource(R.string.album_archive_flow), Modifier.semantics { heading() },
+            BackTitle(stringResource(R.string.album_archive_flow), goBack, enabled = !saving,
                 style = MaterialTheme.typography.headlineSmall)
             if (album != null) Text(albumTitle(album), style = MaterialTheme.typography.titleMedium)
             when {

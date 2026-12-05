@@ -19,6 +19,8 @@ import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringRes
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import pl.nightbosman.klisza.BackButton
+import pl.nightbosman.klisza.BackButtonInset
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.designsystem.icons.*
 import pl.nightbosman.klisza.core.designsystem.*
@@ -43,9 +45,7 @@ fun OnboardingScreen(
         horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
             if (state.step != OnboardingStep.WELCOME || state.reviewing) {
-                TextButton(onClick = onBack, enabled = !state.saving, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.onboarding_back))
-                }
+                BackButton(onBack, Modifier.offset(x = -BackButtonInset), enabled = !state.saving)
             } else Spacer(Modifier.height(48.dp))
         }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 24.dp),

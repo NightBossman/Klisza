@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.designsystem.*
@@ -27,9 +28,10 @@ import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringRes
 import pl.nightbosman.klisza.core.model.PolishFormats
 import pl.nightbosman.klisza.core.transfer.CiemniaConnection
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun DarkroomStatusCard(name: String, connection: CiemniaConnection.Connected?, sending: Boolean, onDiagnose: () -> Unit) {
+internal fun DarkroomStatusCard(name: String, connection: CiemniaConnection.Connected?, sending: Boolean, onDiagnose: () -> Unit,
+    onDisconnect: (() -> Unit)? = null, disconnectEnabled: Boolean = true) {
     val target = if (sending) KliszaSpecialColors.darkroomSendingGlow else KliszaSpecialColors.darkroomIdleGlow
     val glow = if (LocalKliszaAnimationsEnabled.current) {
         animateColorAsState(target, MaterialTheme.motionScheme.defaultEffectsSpec()).value
@@ -66,10 +68,24 @@ internal fun DarkroomStatusCard(name: String, connection: CiemniaConnection.Conn
                     style = MaterialTheme.typography.bodySmall)
             }
             val content = KliszaSpecialColors.darkroomContent
-            OutlinedButton(onClick = onDiagnose, modifier = Modifier.heightIn(min = KliszaSpacing.touchTarget),
-                shapes = KliszaShapes.buttonShapes, border = BorderStroke(1.dp, content),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = content)) {
-                Text(stringResource(R.string.ciemnia_diagnostics_title))
+            FlowRow(Modifier.padding(top = KliszaSpacing.unit * 2),
+                horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.unit * 2),
+                verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit * 2)) {
+                OutlinedButton(onClick = onDiagnose, modifier = Modifier.heightIn(min = KliszaSpacing.touchTarget)
+                    .testTag("ciemnia_diagnose"), shapes = KliszaShapes.buttonShapes,
+                    border = BorderStroke(1.dp, KliszaBrand.lamp), colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = KliszaBrand.lamp.copy(alpha = .16f), contentColor = content)) {
+                    Text(stringResource(R.string.ciemnia_diagnostics_title))
+                }
+                if (onDisconnect != null) {
+                    val disabled = content.copy(alpha = .38f)
+                    OutlinedButton(onClick = onDisconnect, enabled = disconnectEnabled,
+                        modifier = Modifier.heightIn(min = KliszaSpacing.touchTarget).testTag("ciemnia_disconnect"),
+                        shapes = KliszaShapes.buttonShapes, border = BorderStroke(1.dp, if (disconnectEnabled) content else disabled),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = content, disabledContentColor = disabled)) {
+                        Text(stringResource(R.string.ciemnia_disconnect))
+                    }
+                }
             }
         }
     }

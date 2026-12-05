@@ -132,7 +132,7 @@ class GridPinchTest {
         pinch(point, .6f)
         assertAnchor(id, point)
         compose.runOnIdle { settings = true }
-        compose.onNodeWithText(compose.activity.getString(R.string.onboarding_back)).performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.navigation_back)).performClick()
         assertAnchor(id, point)
         compose.runOnIdle { tab = GalleryTab.ALBUMS }
         compose.runOnIdle { tab = GalleryTab.PHOTOS }

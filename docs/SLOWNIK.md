@@ -244,7 +244,7 @@ Te napisy mają brzmieć dokładnie tak w każdym miejscu interfejsu.
 | Kosz: przechowuj przez | Pliki w Ustawieniach (F3) |
 | Powiadomienia Kosza | Powiadomienia w Ustawieniach (F3) |
 | Przejdź | Pasek po przeniesieniu albo skopiowaniu do albumu (E2) |
-| Nowy album | Albumy i arkusz Dodaj do albumu (E2) |
+| Nowy album | Górny pasek zakładki Albumy i arkusz Dodaj do albumu (E2, D-376) |
 | Zmień nazwę | Menu własnego albumu i Opcje Przeglądarki (E3) |
 | Ustaw okładkę | Menu albumu (E3) |
 | Ustaw jako okładkę albumu | Opcje Przeglądarki (E3) |
@@ -255,7 +255,8 @@ Te napisy mają brzmieć dokładnie tak w każdym miejscu interfejsu.
 | Pomiń prywatne · Wyślij mimo to | Ostrzeżenie przy wysyłce elementów z Prywatnych |
 | Oznacz jako mój folder | Menu albumu klasy Nieznany |
 | Ukryj zamiast usuwać | Ostrzeżenie przy usuwaniu albumu klasy Aplikacji |
-| Testuj połączenie | Centrum Ciemni |
+| Testuj połączenie · Rozłącz Kliszę | Okno ciemni w Centrum Ciemni. „Rozłącz Kliszę” usuwa sparowanie tak jak „Zapomnij Ciemnię” w Ustawieniach (D-374) |
+| Aparat, filmy i zrzuty | Pierwsza sekcja Albumów: albumy aparatu, Filmy i Zrzuty ekranu (D-376) |
 | Ponów | Centrum Ciemni, ponowienie nieudanych transferów (T3) |
 | Wyślij kolejkę | Centrum Ciemni, wysyłka oczekujących Paczek w trybie ręcznym (T4) |
 | Wstrzymaj · Wznów · Anuluj · Ponów nieudane | Centrum Ciemni, akcje Paczki (T4) |

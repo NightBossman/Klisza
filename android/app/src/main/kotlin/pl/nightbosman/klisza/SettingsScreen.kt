@@ -49,8 +49,7 @@ internal fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed:
     var deleteWarningPicker by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(KliszaSpacing.screen),
         verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
-        KliszaTextButton(onBack) { Text(stringResource(R.string.onboarding_back)) }
-        Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium)
+        BackTitle(stringResource(R.string.settings_title), onBack)
         Text(stringResource(R.string.settings_appearance), style = MaterialTheme.typography.titleSmall)
         KliszaTextButton({ themePicker = true }, enabled = !saving) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {

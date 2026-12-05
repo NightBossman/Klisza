@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import pl.nightbosman.klisza.BackButton
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.VisibilitySwitch
 import pl.nightbosman.klisza.albums.CoverImage
@@ -61,9 +62,9 @@ internal fun StatsRoute(repository: StatsRepository, settings: AppSettings, allF
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets.systemBarsIgnoringVisibility))
             .then(if (viewer == null) Modifier else Modifier.clearAndSetSemantics { hideFromAccessibility() }).testTag("stats_screen")) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = KliszaSpacing.screen),
+            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = KliszaSpacing.unit, end = KliszaSpacing.screen),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
-                KliszaTextButton(onBack) { Text(stringResource(R.string.onboarding_back)) }
+                BackButton(onBack)
                 Text(stringResource(R.string.stats_title), Modifier.weight(1f).semantics { heading() },
                     style = MaterialTheme.typography.headlineSmall)
             }

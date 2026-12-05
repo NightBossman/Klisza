@@ -17,6 +17,8 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.catch
+import pl.nightbosman.klisza.BackButton
+import pl.nightbosman.klisza.BackButtonInset
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.albums.AlbumsViewModel
 import pl.nightbosman.klisza.albums.rememberAddToAlbum
@@ -82,17 +84,15 @@ internal fun ExternalViewer(uri: Uri?, mime: String?, state: OnboardingUiState, 
             allFiles = state.access.allFiles, onPrivateMove = onClose)?.open
         if (pages == null) {
             BackHandler(onBack = onClose)
-            Column(Modifier.fillMaxSize().systemBarsPadding().padding(KliszaSpacing.screen),
-                verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                if (content == null) KliszaLoadingIndicator(Modifier.size(48.dp))
-                else {
-                    Text(stringResource(R.string.viewer_external_unavailable), Modifier.testTag("viewer_external_error"),
+            Box(Modifier.fillMaxSize().systemBarsPadding().padding(KliszaSpacing.screen)) {
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (content == null) KliszaLoadingIndicator(Modifier.size(48.dp))
+                    else Text(stringResource(R.string.viewer_external_unavailable), Modifier.testTag("viewer_external_error"),
                         textAlign = TextAlign.Center)
-                    TextButton(onClick = onClose, colors = ButtonDefaults.textButtonColors(
-                        contentColor = KliszaSpecialColors.viewerContent)) {
-                        Text(stringResource(R.string.onboarding_back))
-                    }
                 }
+                if (content != null) BackButton(onClose, Modifier.offset(x = -BackButtonInset),
+                    contentColor = KliszaSpecialColors.viewerContent)
             }
         } else key(pages.startId) {
             val send = rememberCiemniaSend(ciemnia.takeIf { pages.indexed }, notice, onOpenHub, thumbnails::load)

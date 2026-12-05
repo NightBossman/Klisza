@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.semantics
 import java.time.Instant
 import java.time.ZoneId
 import pl.nightbosman.klisza.BuildConfig
+import pl.nightbosman.klisza.BackTitle
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.data.EventLogEntity
 import pl.nightbosman.klisza.core.data.TransferEvent
@@ -60,8 +61,7 @@ internal fun CiemniaEventLog(entries: List<EventLogEntity>, writeFailed: Boolean
         verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
         item("heading") {
             Column(verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
-                KliszaTextButton(onBack) { Text(stringResource(R.string.onboarding_back)) }
-                Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
+                BackTitle(title, onBack)
                 KliszaButton(onClick = {
                     val text = formatEventLog(listOf(version, device, protocol), events) { resources.getString(it.label()) }
                     clipboard?.setPrimaryClip(ClipData.newPlainText(title, text))

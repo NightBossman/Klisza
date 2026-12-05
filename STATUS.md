@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 1.0.3 · Aktywna pętla: brak · Pętla 1 zamknięta (docs/plans/LOOP-1.md)
-Bieżący etap: brak · wydanie 1.0.3 zakończone (D-372–373)
+Bieżący etap: poprawki wyglądu po 1.0.3 (D-374–378)
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ · H ✅ · T ✅ · W ✅
@@ -21,7 +21,9 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ ·
 - Odbiór wydania 1.0.0 i obserwacje z pierwszego tygodnia używania.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- Zrobione w kodzie: „Rozłącz Kliszę” i wyróżnione „Testuj połączenie” (D-374), strzałka wstecz (D-375), sekcja „Aparat, filmy i zrzuty”, „Nowy album” w pasku i podpisy okładek (D-376), kropka wskaźnika (D-377), lokalny build na 2 rdzeniach i do 6 GB (D-378).
+- Zaliczone: test, verifyModuleBoundaries, assembleDebug/DebugAndroidTest/Release, lintDebug, verifyReleaseResources, repo-guard, lucide-gen --check.
+- Zostało: instalacja debug i testów na POCO (2 monity MIUI), próby zakresu `GalleryChromeTest`, `NavigationScreenTest`, `GridPinchTest`, `MediaGridTest`, `OnboardingScreenTest`, `SettingsScreenTest`, `CleanerScreenTest`, potem wpis w „Ostatnich etapach”.
 
 ## Zadania właściciela (najwyżej 5)
 - Zaktualizuj Ciemnię i Kliszę do 1.0.2: uruchom nowy `ciemnia.exe` z wydania, a Kliszę zaktualizuj przez Obtainium. Sprawdź, że Centrum Ciemni pokazuje folder zapisu bez `\\?\`. Warianty `pictures/…` i `Pictures/…` mają być jednym folderem w Albumach i w „Które foldery są twoje?”, a małe albumy mają się otwierać od razu (D-368–371). POCO ma zainstalowane wydanie 1.0.3: plik identyczny z `klisza.apk` z GitHuba, `versionCode` 10003. Ciemnia 1.0.3 różni się od 1.0.2 tylko numerem wersji. Na telefonie zostały puste katalogi testowe `Klisza-E3-*`, `Klisza-E4-*` i `KliszaTest*` z 26.11 i 2.12 oraz ich osierocone wpisy MediaStore. Dzisiejsze katalogi testowe usunięto.

@@ -179,6 +179,7 @@ Wartości referencyjne. Agent może je wygenerować w Material Theme Builder z z
 | Sprzątacz / Statystyki / Ustawienia | `sparkles` / `chart-column` / `settings` |
 | Archiwizuj w Ciemni | `archive` |
 | Sortuj | `arrow-up-down` |
+| Wstecz | `arrow-left` |
 | Odtwórz / Wstrzymaj / Prędkość | `play` / `pause` / `gauge` |
 | Dźwięk: włączony / wyciszony / brak ścieżki | `volume-2` / `volume-x` / `volume-off` |
 | Na PC / Czeka / Błąd | `monitor-check` / `clock` / `triangle-alert` |
@@ -223,13 +224,15 @@ Gdy przypięta wersja nie zna danego typu, agent używa najbliższego dostępneg
 
 ```
 ┌──────────────────────────────────────────────┐
-│ ( Zdjęcia │ Albumy )            [◫•]   [⋮]   │
+│ ( Zdjęcia │ Albumy )       [◫•]   [⋮]   [+] │
 └──────────────────────────────────────────────┘
 ```
 
 - Wysokość 64 dp, tło `surface`.
 - Zakładki to połączona grupa przycisków z segmentami po 40 dp wysokości. Wybrany segment ma tło `primaryContainer`, a tekst labelLarge.
-- `[◫•]` to wskaźnik Ciemni (znak Ciemni z kropką stanu lub pierścieniem postępu), z celem dotyku 48 dp.
+- `[◫•]` to wskaźnik Ciemni (znak Ciemni z kropką stanu lub pierścieniem postępu), z celem dotyku 48 dp. Kropka stanu ma 8 dp i obwódkę 2 dp w kolorze `surface`, a jej środek leży na prawym górnym rogu znaku, który zakrywa (D-377). Ten sam wskaźnik jest w nagłówku albumu.
+- `[+]` to „Nowy album” (`folder-plus`), widoczny tylko na zakładce Albumy, skrajny po prawej (D-376).
+- Ekrany otwierane z galerii (Centrum Ciemni, Ustawienia, album, Kosz, Statystyki, Sprzątacz i pozostałe) mają w linii nagłówka strzałkę `arrow-left` z celem dotyku 48 dp. Strzałka stoi przy lewej krawędzi treści. Tekstowego przycisku „Wstecz” nie ma nigdzie w aplikacji (D-375).
 
 ### DS-EKRANY-2 · Zdjęcia
 
@@ -272,10 +275,18 @@ Piątek, 2 października
 ### DS-EKRANY-5 · Albumy
 
 ```
- ┌────┐ ┌────┐ ┌────┐ ┌────┐ ┌────┐
- │ ♥  │ │ 🎞 │ │ 📱 │ │ 🗑 │ │ 🔒 │   ← kolekcje (przewijane)
- └────┘ └────┘ └────┘ └────┘ └────┘
- Ulubione Filmy  Zrzuty  Kosz  Prywatne
+ ┌────┐ ┌────┐ ┌────┐
+ │ ♥  │ │ 🗑 │ │ 🔒 │   ← kolekcje (przewijane)
+ └────┘ └────┘ └────┘
+ Ulubione Kosz  Prywatne
+
+ Aparat, filmy i zrzuty
+ ┌───────┐ ┌───────┐ ┌───────┐
+ │okładka│ │okładka│ │okładka│
+ │       │ │  🎞   │ │  📱   │
+ └───────┘ └───────┘ └───────┘
+ Aparat     Filmy     Zrzuty ekranu
+ 412        96        58
 
  Moje albumy
  ┌───────┐ ┌───────┐ ┌───────┐
@@ -287,10 +298,11 @@ Piątek, 2 października
  568                  302
 ```
 
-- **Kolekcje:** kafelki 72 dp z zaokrągleniem 20 dp. Ulubione, Filmy i Zrzuty mają miniaturę najnowszego elementu z ikoną na pigułce. Kosz ma samą ikonę na `surfaceContainerHigh`, a Prywatne samą kłódkę.
+- **Kolekcje:** kafelki 72 dp z zaokrągleniem 20 dp. Ulubione ma miniaturę najnowszego elementu z ikoną na pigułce. Kosz ma samą ikonę na `surfaceContainerHigh`, a Prywatne samą kłódkę.
+- **Aparat, filmy i zrzuty** to pierwsza sekcja: albumy aparatu, a po nich Filmy i Zrzuty ekranu jako okładki albumów z miniaturą najnowszego elementu i ikoną na pigułce (D-376).
 - **Okładki albumów:**
-  - zaokrąglenie 16 dp;
-  - nazwa w bodyMedium, najwyżej 2 linie, a pod nią liczba w labelMedium `onSurfaceVariant`;
+  - zaokrąglenie 16 dp; obszar dotyku ma u dołu zaokrąglenie 4 dp, żeby nie ucinał podpisu;
+  - nazwa w titleSmall (pogrubiona), najwyżej 2 linie, a pod nią liczba w labelMedium `onSurfaceVariant` z kryciem 78% (kontrast co najmniej 4,5:1 w obu motywach);
   - album archiwizowany ma w lewym dolnym rogu okładki pigułkę z małym pierścieniem postępu i „412/430” (cyfry tabelaryczne);
   - plakietka „18 nowych” ma tło `primaryContainer`.
 
@@ -342,7 +354,8 @@ Piątek, 2 października
 │  NIGHT-PC                            │     (w obu motywach!)
 │  ● Połączono · Wi-Fi · 4 ms          │
 │  Wolne 412 GB · Ciemnia 0.6.0        │
-│  ( Testuj połączenie )               │
+│                                      │
+│  (Testuj połączenie) (Rozłącz Kliszę)│
 ╰──────────────────────────────────────╯
  W toku
  [miniatury]  9/14 · 46 MB/s · ~12 s  ═══〰〰〰═══
@@ -351,7 +364,8 @@ Piątek, 2 października
 - **Okno ciemni** to karta z zaokrągleniem 28 dp i tłem `darkroom.room`.
   - Poświata to gradient promienisty koloru Lampy od prawego górnego narożnika, z kryciem według DS-RUCH-2.
   - Tekst ma kolor `darkroom.content`: nazwa komputera titleLarge, reszta bodySmall.
-  - Przycisk jest obrysowany w `darkroom.content`.
+  - Przyciski stoją w jednym rzędzie, 12 dp pod tekstem, z lewą krawędzią na linii tekstu; przy dużym tekście drugi przechodzi do nowej linii.
+  - „Testuj połączenie” ma obrys w kolorze Lampy i tło Lampy z kryciem 16%. „Rozłącz Kliszę” jest obrysowany w `darkroom.content` i pyta o potwierdzenie (D-374).
 - **Reszta Centrum** podlega motywowi.
 - **Postęp paczki** to falisty pasek postępu M3 Expressive w kolorze `primary`.
 - **Karty błędów** mają tło `errorContainer`, a kod błędu jest w pigułce obok tytułu.

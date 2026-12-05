@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import pl.nightbosman.klisza.BackButton
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.TrashExpiryWindow
 import pl.nightbosman.klisza.TrashRetention
@@ -181,10 +182,10 @@ private fun TrashScreen(entries: List<TrashTile>?, showPrivate: Boolean, onBack:
     }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).testTag("trash_screen")) {
         if (chosen.isEmpty()) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                KliszaTextButton(back, enabled = !writing) { Text(stringResource(R.string.onboarding_back)) }
+            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 4.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                BackButton(back, enabled = !writing)
                 Text(stringResource(if (showPrivate) R.string.albums_private else R.string.albums_trash),
-                    Modifier.padding(horizontal = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                    Modifier.padding(start = 4.dp, end = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             }
         } else SelectionTopBar(SelectionSummary(chosen.size, chosen.fold(0L) { bytes, item ->
             bytes + item.sizeBytes.coerceIn(0, Long.MAX_VALUE - bytes)

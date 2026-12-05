@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
+import pl.nightbosman.klisza.BackTitle
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.data.AlbumCard
 import pl.nightbosman.klisza.core.data.HiddenOwnerCard
@@ -87,11 +88,7 @@ internal fun HiddenFoldersScreen(model: AlbumsViewModel, onBack: () -> Unit,
     }
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         Column(Modifier.fillMaxSize()) {
-            KliszaTextButton(onBack, Modifier.padding(horizontal = KliszaSpacing.screen)) {
-                Text(stringResource(R.string.onboarding_back))
-            }
-            Text(stringResource(R.string.hidden_folders),
-                Modifier.padding(KliszaSpacing.screen).semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
+            BackTitle(stringResource(R.string.hidden_folders), onBack, Modifier.padding(KliszaSpacing.screen))
             LazyVerticalGrid(GridCells.Adaptive(140.dp), contentPadding = PaddingValues(KliszaSpacing.screen),
                 horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid),
                 verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {

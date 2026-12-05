@@ -790,7 +790,7 @@ class NavigationScreenTest {
             indicator.assert(new).performClick()
             compose.onNodeWithText(text(R.string.ciemnia_unpaired_description)).assertIsDisplayed()
             compose.onNodeWithText(text(R.string.ciemnia_scan)).assertHasClickAction()
-            compose.onNodeWithText(text(R.string.onboarding_back)).performClick()
+            compose.onNodeWithContentDescription(text(R.string.navigation_back)).performClick()
             compose.onNodeWithTag("tab_ALBUMS").assertIsSelected()
             indicator.assert(!new)
         } finally {

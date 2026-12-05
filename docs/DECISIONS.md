@@ -2224,3 +2224,23 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Poprawka D-372 trafia do wydania 1.0.3 według D-008: wersja patch, `versionCode` 10003 i sekcja „Poprawiono” w CHANGELOG. Tag `v1.0.3` uruchamia istniejący workflow wydania jako wydanie stabilne. Wydanie zlecił właściciel po zielonym CI commita z D-372.
 - **Dlaczego:** Kompilacja testowa z D-372 na POCO miała numer 1.0.2 (`versionCode` 10002), choć opublikowane 1.0.2 nie zawiera tej poprawki. Obtainium nie zaproponowałoby wtedy aktualizacji. Wydanie 1.0.3 przywraca zgodność numeru z kodem i zainstaluje się na telefonie jako zwykła aktualizacja.
+
+### D-374 · „Rozłącz Kliszę” i wyróżnione „Testuj połączenie” w oknie ciemni (poprawka po W3)
+
+- **Decyzja:** Na prośbę właściciela okno ciemni ma pod tekstem rząd dwóch przycisków, 12 dp niżej niż dotąd, z lewą krawędzią na linii tekstu. „Testuj połączenie” ma obrys Lampy i tło Lampy z kryciem 16%, a nowe „Rozłącz Kliszę” zachowuje dawny obrys w `darkroom.content`. „Rozłącz Kliszę” pyta „Czy na pewno…?” i wykonuje to samo co „Zapomnij Ciemnię” w Ustawieniach: usuwa sparowanie w Kliszy i prosi Ciemnię o zapomnienie urządzenia. Etykieta jest wyjątkiem od zakazu synonimów, bo nazwę podał właściciel.
+- **Dlaczego:** Klisza nie utrzymuje stałego połączenia, które dałoby się tylko przerwać. Jedynym trwałym powiązaniem z Ciemnią jest sparowanie, a pytanie o potwierdzenie pasuje do działania, które wymaga ponownego skanowania kodu. Rząd przycisków zawija się przy tekście 200%, więc oba pozostają czytelne.
+
+### D-375 · Strzałka wstecz zamiast przycisku „Wstecz” (poprawka po W3)
+
+- **Decyzja:** Każdy tekstowy przycisk „Wstecz” zastąpiła ikona `arrow-left` z Lucide (nowy wiersz DS-IKONY-3) z opisem „Wstecz” dla czytnika ekranu. Na ekranach z nagłówkiem strzałka stoi w jego linii, a jej rysunek, nie cel dotyku 48 dp, leży na lewej krawędzi treści. Pierwsze uruchomienie, „Które foldery są twoje?” i błąd zewnętrznej Przeglądarki mają samą strzałkę w lewym górnym rogu, bo ich nagłówki są wyśrodkowane. W okienku anulowania Paczki przycisk rezygnacji ma teraz etykietę „Nie anuluj”. Właściciel napisał „strzałka skierowana w prawo”, ale przykład „(<-) Centrum ciemni” i kierunek powrotu wskazują strzałkę w lewo.
+- **Dlaczego:** Właściciel uznał tekstowy przycisk za brzydki i zlecił usunięcie go z całej aplikacji. Wspólne `BackButton` i `BackTitle` trzymają ten sam wygląd na wszystkich ekranach.
+
+### D-376 · Sekcja „Aparat, filmy i zrzuty”, „Nowy album” w pasku i podpisy okładek (poprawka po W3)
+
+- **Decyzja:** Filmy i Zrzuty ekranu przeszły z rzędu kolekcji do pierwszej sekcji Albumów, za albumy aparatu, jako okładki albumów z ikoną na pigułce. Sekcja nazywa się „Aparat, filmy i zrzuty”, bo wylicza wszystkie trzy grupy. Rząd kolekcji ma Ulubione, Kosz i Prywatne. „Nowy album” jest ikoną `folder-plus` w górnym pasku zakładki Albumy, na prawo od menu. Nazwa albumu ma styl titleSmall (14 sp, waga 600), a liczba `onSurfaceVariant` z kryciem 78%: kontrast 4,8:1 w motywie jasnym i około 7:1 w ciemnym. Obszar dotyku okładki ma u dołu zaokrąglenie 4 dp zamiast 16 dp.
+- **Dlaczego:** Liczba pod nazwą była ucięta, bo cały kafelek był przycięty do kształtu okładki z promieniem 16 dp, a dolny lewy narożnik ścinał pierwszą cyfrę. Ikona `folder-plus` zostaje, bo tak wyglądał dotychczasowy przycisk „Nowy album”, a sam `plus` w pasku nie mówi, co tworzy.
+
+### D-377 · Większa kropka stanu na wskaźniku Ciemni (poprawka po W3)
+
+- **Decyzja:** Kropka stanu wskaźnika Ciemni ma 8 dp zamiast 6 dp i obwódkę 2 dp w kolorze `surface`. Jej środek leży na prawym górnym rogu znaku Ciemni, więc kropka zakrywa ten róg. Wskaźnik jest jednym komponentem używanym w górnym pasku galerii i w nagłówku albumu, więc zmiana obejmuje oba miejsca.
+- **Dlaczego:** Właściciel chciał wyraźniejszej kropki, która zasłania róg ikony. Obwódka oddziela kropkę od linii znaku, które przechodzą pod nią.

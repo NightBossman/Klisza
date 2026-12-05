@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -40,11 +41,11 @@ import pl.nightbosman.klisza.photos.request
 @Composable
 internal fun AlbumsTab(state: AlbumsState = AlbumsState(loading = false), columns: Int = 3, list: Boolean = false,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap? = { null }, onRetry: () -> Unit = {},
-    onAlbum: (String) -> Unit = {}, onCollection: (Collection) -> Unit = {}, onNewAlbum: (() -> Unit)? = null,
+    onAlbum: (String) -> Unit = {}, onCollection: (Collection) -> Unit = {},
     suggestion: (@Composable () -> Unit)? = null) {
     val sections = remember(state.cards) { state.cards.groupBy { card ->
         when {
-            card.isCamera() -> R.string.albums_camera
+            card.isCamera() -> R.string.albums_capture
             card.folderClass == FolderClass.OWN -> R.string.albums_own
             else -> R.string.albums_other
         }
@@ -55,18 +56,18 @@ internal fun AlbumsTab(state: AlbumsState = AlbumsState(loading = false), column
         verticalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid)) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             LazyRow(Modifier.testTag("album_collections"), horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid)) {
-                items(Collection.entries, key = { it.name }) { collection ->
+                items(PinnedCollections, key = { it.name }) { collection ->
                     CollectionTile(collection, state.covers[collection], loadThumbnail) { onCollection(collection) }
                 }
             }
         }
         if (suggestion != null) item(key = "cache_suggestion", span = { GridItemSpan(maxLineSpan) }) { suggestion() }
-        if (onNewAlbum != null) item(span = { GridItemSpan(maxLineSpan) }) {
-            KliszaTextButton(onNewAlbum, Modifier.testTag("albums_new")) {
-                Icon(KliszaIcons.FolderPlus, null)
-                Spacer(Modifier.width(KliszaSpacing.unit))
-                Text(stringResource(R.string.new_album))
-            }
+        item(key = "section_capture", span = { GridItemSpan(maxLineSpan) }) { SectionHeading(R.string.albums_capture) }
+        items(sections[R.string.albums_capture].orEmpty(), key = { it.albumId }, contentType = { "album" }) { card ->
+            AlbumTile(card, list, loadThumbnail) { onAlbum(card.albumId) }
+        }
+        items(CaptureCollections, key = { "collection_${it.name}" }, contentType = { "album" }) { collection ->
+            CollectionAlbumTile(collection, state.covers[collection], list, loadThumbnail) { onCollection(collection) }
         }
         when {
             state.loading -> item(span = { GridItemSpan(maxLineSpan) }) {
@@ -82,17 +83,25 @@ internal fun AlbumsTab(state: AlbumsState = AlbumsState(loading = false), column
                 }
             }
         }
-        for (section in listOf(R.string.albums_camera, R.string.albums_own, R.string.albums_other)) {
+        for (section in listOf(R.string.albums_own, R.string.albums_other)) {
             val cards = sections[section] ?: continue
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Text(stringResource(section), Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium)
-            }
+            item(span = { GridItemSpan(maxLineSpan) }) { SectionHeading(section) }
             items(cards, key = { it.albumId }, contentType = { "album" }) { card ->
                 AlbumTile(card, list, loadThumbnail) { onAlbum(card.albumId) }
             }
         }
     }
+}
+
+private val CaptureCollections = listOf(Collection.VIDEOS, Collection.SCREENSHOTS)
+private val PinnedCollections = Collection.entries - CaptureCollections
+
+/** Small bottom corners keep the ripple clip away from the first glyph of the count. */
+private val AlbumTileShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomEnd = 4.dp, bottomStart = 4.dp)
+
+@Composable
+private fun SectionHeading(label: Int) {
+    Text(stringResource(label), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
 }
 
 @Composable
@@ -102,39 +111,59 @@ private fun CollectionTile(collection: Collection, cover: CollectionCover?,
         .clickable(role = Role.Button, onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
         CoverImage(cover?.cover, Modifier.size(72.dp), KliszaShapes.collection, collection.icon, loadThumbnail) {
-            if (cover != null) Surface(Modifier.align(Alignment.BottomCenter).padding(4.dp), KliszaShapes.button,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                Icon(collection.icon, null, Modifier.padding(horizontal = 8.dp, vertical = 3.dp).size(16.dp))
-            }
+            if (cover != null) CollectionBadge(collection, Modifier.align(Alignment.BottomCenter))
         }
-        Text(stringResource(collection.label), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+        Text(stringResource(collection.label), style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
         if (cover != null) AlbumCount(cover.itemCount)
     }
 }
 
 @Composable
-private fun AlbumTile(card: AlbumCard, list: Boolean, loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onClick: () -> Unit) {
-    val tile = Modifier.fillMaxWidth().clip(KliszaShapes.albumCover).testTag("album_card_${card.albumId}")
-        .clickable(role = Role.Button, onClick = onClick)
-    val name = if (card.isCamera()) stringResource(R.string.albums_camera) else card.albumName
+private fun CollectionBadge(collection: Collection, modifier: Modifier) {
+    Surface(modifier.padding(4.dp), KliszaShapes.button, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Icon(collection.icon, null, Modifier.padding(horizontal = 8.dp, vertical = 3.dp).size(16.dp))
+    }
+}
+
+@Composable
+private fun CollectionAlbumTile(collection: Collection, cover: CollectionCover?, list: Boolean,
+    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onClick: () -> Unit) {
+    AlbumTileLayout(Modifier.testTag("collection_${collection.name}"), list, onClick, cover = { modifier ->
+        CoverImage(cover?.cover, modifier, KliszaShapes.albumCover, collection.icon, loadThumbnail) {
+            if (cover != null) CollectionBadge(collection, Modifier.align(Alignment.BottomCenter))
+        }
+    }) {
+        AlbumName(stringResource(collection.label))
+        if (cover != null) AlbumCount(cover.itemCount)
+    }
+}
+
+@Composable
+private fun AlbumTileLayout(modifier: Modifier, list: Boolean, onClick: () -> Unit,
+    cover: @Composable (Modifier) -> Unit, labels: @Composable () -> Unit) {
+    val tile = modifier.fillMaxWidth().clip(AlbumTileShape).clickable(role = Role.Button, onClick = onClick)
     if (list) Row(tile, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        CoverImage(card.cover, Modifier.size(72.dp), KliszaShapes.albumCover, KliszaIcons.Image, loadThumbnail) {
-            if (card.hiddenScope != null) HiddenBadge(Modifier.align(Alignment.TopEnd))
-        }
-        Column {
-            AlbumName(name)
-            AlbumTileCount(card.itemCount)
-            if (card.archiveToCiemnia && card.itemCount > 0) ArchiveProgress(card)
-        }
+        cover(Modifier.size(72.dp))
+        Column { labels() }
     } else Column(tile, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        CoverImage(card.cover, Modifier.fillMaxWidth().aspectRatio(1f), KliszaShapes.albumCover, KliszaIcons.Image, loadThumbnail) {
+        cover(Modifier.fillMaxWidth().aspectRatio(1f))
+        labels()
+    }
+}
+
+@Composable
+private fun AlbumTile(card: AlbumCard, list: Boolean, loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onClick: () -> Unit) {
+    val name = if (card.isCamera()) stringResource(R.string.albums_camera) else card.albumName
+    val archived = card.archiveToCiemnia && card.itemCount > 0
+    AlbumTileLayout(Modifier.testTag("album_card_${card.albumId}"), list, onClick, cover = { modifier ->
+        CoverImage(card.cover, modifier, KliszaShapes.albumCover, KliszaIcons.Image, loadThumbnail) {
             if (card.hiddenScope != null) HiddenBadge(Modifier.align(Alignment.TopEnd))
-            if (card.archiveToCiemnia && card.itemCount > 0) {
-                Box(Modifier.align(Alignment.BottomStart).padding(4.dp)) { ArchiveProgress(card) }
-            }
+            if (archived && !list) Box(Modifier.align(Alignment.BottomStart).padding(4.dp)) { ArchiveProgress(card) }
         }
+    }) {
         AlbumName(name)
         AlbumTileCount(card.itemCount)
+        if (archived && list) ArchiveProgress(card)
     }
 }
 
@@ -148,23 +177,26 @@ private fun HiddenBadge(modifier: Modifier) {
 @Composable
 private fun AlbumTileCount(count: Int) {
     if (count == 0) Text(stringResource(R.string.album_empty_card), style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant)
+        color = albumCountColor())
     else AlbumCount(count)
 }
 
 @Composable
 private fun AlbumName(name: String) {
-    Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+    Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
 }
 
 @Composable
 private fun AlbumCount(count: Int) {
     val formatted = PolishFormats.number().format(count)
     val description = stringResource(R.string.claim_folders_count, formatted)
-    Text(formatted, style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    Text(formatted, style = MaterialTheme.typography.labelMedium, color = albumCountColor(),
         modifier = Modifier.semantics { contentDescription = description })
 }
+
+/** Lighter than onSurfaceVariant so the count reads as grey, still above 4.5:1 on surface in both themes. */
+@Composable
+private fun albumCountColor() = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .78f)
 
 @Composable
 private fun ArchiveProgress(card: AlbumCard) {

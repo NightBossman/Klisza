@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import pl.nightbosman.klisza.MediaSortDialog
+import pl.nightbosman.klisza.BackButton
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.data.AlbumEntity
 import pl.nightbosman.klisza.core.data.ScreenshotSource
@@ -46,10 +47,10 @@ internal fun AlbumScreen(album: AlbumEntity?, collection: Collection?, selection
     val insets = WindowInsets.safeDrawing.union(WindowInsets.systemBarsIgnoringVisibility)
     Column(Modifier.fillMaxSize().windowInsetsPadding(insets).testTag("album_detail")) {
         if (selection == null) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 8.dp),
+            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 4.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                KliszaTextButton(onBack) { Text(stringResource(R.string.onboarding_back)) }
-                Text(title, Modifier.weight(1f).padding(horizontal = 8.dp).semantics { heading() },
+                BackButton(onBack)
+                Text(title, Modifier.weight(1f).padding(start = 4.dp, end = 8.dp).semantics { heading() },
                     maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
                 ciemniaAction?.invoke()
                 if (album != null && showAlbumMenu)
