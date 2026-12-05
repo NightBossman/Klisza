@@ -70,6 +70,10 @@ W W3 `cargo metadata --offline` po zmianie wersji zapisało `Cargo.lock`, po czy
 
 Po dodaniu `arrow-left` (D-375) `lucide-gen --check` przeszedł lokalnie, a CI i workflow wydania 1.0.4 padły na `design_table_and_brand_are_complete`, bo test ma wpisaną liczbę wygenerowanych plików. Wydanie nie powstało, a tag trzeba było przenieść na commit z poprawką. Po każdej zmianie w tabeli DS-IKONY-3 albo w `assets/lucide` uruchom `cargo test -q --locked -p lucide-gen` i popraw liczbę w `tools/lucide-gen/tests/generator.rs`. Przed tagiem wydania uruchom wszystkie polecenia Rust z zadania `rust-windows-test`, nie tylko kontrole EXE.
 
+### Parametr Gradle z kropką rozpada się w PowerShell 5.1
+
+Po błędzie kompilacji `powershell -File tools/run-local.ps1 gradle -Pkotlin.incremental=false …` wpisane bez cudzysłowu skończyło się po 29 s komunikatem `Task '.incremental=false' not found`. PowerShell 5.1 dzieli słowo `-Pkotlin.incremental=false` na `-Pkotlin` i `.incremental=false`. Podawaj takie parametry w apostrofach: `'-Pkotlin.incremental=false'`.
+
 ### Lokalna seria testów Ciemni może raz przerwać się kodem 0xC0000409
 
 Przy wydaniu 1.0.4 pierwsza lokalna seria `cargo test --workspace` zakończyła się na `-p ciemnia --lib` kodem `STATUS_STACK_BUFFER_OVERRUN`. Przerwanie nastąpiło w trakcie `actual_executable_installs_relaunches_and_updates_with_scoped_autostart`, po świeżym buildzie z nową wersją. Ten test osobno z `--nocapture` i powtórzona cała biblioteka (98 zaliczonych, 1 pominięty, jak w CI) przeszły, a procesów testowych Ciemni nie zostało. Przed powtórką sprawdź procesy z `ciemnia` w nazwie. Pamiętaj, że Cargo po awarii nie uruchamia testów kolejnych pakietów, więc powtórz całe polecenie.

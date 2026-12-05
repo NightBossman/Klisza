@@ -172,6 +172,21 @@ class GalleryChromeTest {
         assertEquals(before.toFloat(), brightness().toFloat(), 2f)
     }
 
+    @Test fun albumContentStartsOneTouchTargetBelowTheStatusBar() {
+        show {
+            AlbumScreen(null, Collection.VIDEOS, null, {}, {}, MediaSort(), {}, {}, emptyList(), null, {}, null,
+                onPickCover = null, onRename = null, selectionActions = {}) {
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().testTag("album_grid"))
+            }
+        }
+        val density = compose.activity.resources.displayMetrics.density
+        val insets = androidx.core.view.ViewCompat.getRootWindowInsets(compose.activity.window.decorView)!!
+        val status = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars()).top / density
+        val grid = compose.onNodeWithTag("album_grid").getBoundsInRoot()
+        assertEquals(status + 48f, grid.top.value, 1f)
+        compose.onNodeWithContentDescription(text(R.string.navigation_back)).assertIsDisplayed()
+    }
+
     @Test fun backArrowSitsInTheHeadingLine() {
         var backs = 0
         show { BackTitle("Centrum Ciemni", { backs++ }) }

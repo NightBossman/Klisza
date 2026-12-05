@@ -593,7 +593,20 @@ class NavigationScreenTest {
         compose.onNodeWithTag("viewer_bottom_bar").assertDoesNotExist()
         compose.onNodeWithTag("viewer_page_screen").performTouchInput { click(center) }
         compose.onNodeWithTag("viewer_header").assertIsDisplayed()
-        compose.onNodeWithContentDescription(text(R.string.viewer_hide_chrome)).performClick()
+        val bar = compose.onNodeWithTag("viewer_bottom_bar").assertIsDisplayed()
+        val buttons = listOf("viewer_send", "viewer_favorite", "viewer_edit", "viewer_trash")
+            .map { compose.onNodeWithTag(it).assertIsDisplayed().getBoundsInRoot() }
+        assertEquals(buttons.sortedBy { it.left }, buttons)
+        val gaps = buttons.zipWithNext { left, right -> (right.left - left.right).value }
+        gaps.forEach { assertEquals(gaps.first(), it, 1f) }
+        compose.onNodeWithContentDescription(text(R.string.viewer_hide_chrome)).assertDoesNotExist()
+        val options = compose.onNodeWithTag("viewer_options").assertIsDisplayed().getBoundsInRoot()
+        val root = compose.onRoot().getBoundsInRoot()
+        assertTrue(options.right.value > root.right.value - 64f && options.top.value < 120f)
+        assertTrue(bar.getBoundsInRoot().top > options.bottom)
+        compose.onNodeWithTag("viewer_edit").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(text(R.string.viewer_edit_soon)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("viewer_page_screen").performTouchInput { click(center) }
         compose.onNodeWithTag("viewer_bottom_bar").assertDoesNotExist()
         back()
         compose.onNodeWithTag("tile_first").assertIsDisplayed().performClick()
@@ -602,6 +615,28 @@ class NavigationScreenTest {
         compose.onNodeWithTag("tile_first").performTouchInput { longClick() }
         compose.waitUntil(5_000) { navigation.state.value.selected == setOf("first") }
         compose.onNodeWithTag("viewer").assertDoesNotExist()
+    }
+
+    @Test fun holdingAPhotoForOneAndAHalfSecondsCopiesItAndKeepsTheControls() {
+        fun item(id: String, storeId: Long) = MediaItemEntity(id, "demo", storeId, "Pictures/Demo/$id.jpg", "$id.jpg",
+            MediaType.IMAGE, "image/jpeg", null, 42, modifiedAtMs = 0)
+        renderApp(listOf(item("first", 1), item("second", 2)))
+        val clipboard = compose.activity.getSystemService(android.content.ClipboardManager::class.java)
+        compose.runOnUiThread { clipboard.clearPrimaryClip() }
+        compose.onNodeWithTag("tile_first").performClick()
+        val page = compose.onNodeWithTag("viewer_page_first").assertIsDisplayed()
+        page.performTouchInput { down(center); advanceEventTime(800); up() }
+        compose.runOnIdle { assertEquals(null, clipboard.primaryClip) }
+        compose.onNodeWithTag("viewer_bottom_bar").assertIsDisplayed()
+        page.performTouchInput { down(center); advanceEventTime(1_700); up() }
+        compose.runOnIdle {
+            val clip = requireNotNull(clipboard.primaryClip)
+            assertEquals("first.jpg", clip.description.label)
+            assertEquals("image/jpeg", clip.description.getMimeType(0))
+            assertEquals("content", clip.getItemAt(0).uri.scheme)
+        }
+        compose.onNodeWithTag("viewer_bottom_bar").assertIsDisplayed()
+        assertEquals("first", navigation.state.value.viewer?.mediaId)
     }
 
     @Test fun filmstripTapDragAndAccessibilitySeekKeepTheVideoPaused() {
@@ -641,7 +676,7 @@ class NavigationScreenTest {
             compose.waitUntil(5_000) { position() == 1_250f }
             compose.onNodeWithContentDescription(text(R.string.viewer_video_play)).assertIsDisplayed()
 
-            compose.onNodeWithContentDescription(text(R.string.viewer_hide_chrome)).performClick()
+            compose.onNodeWithTag("viewer_page_film").performTouchInput { click(Offset(centerX, height * .35f)) }
             filmstrip.assertDoesNotExist()
             compose.onNodeWithTag("viewer_page_film").performTouchInput { click(center) }
             filmstrip.assertIsDisplayed()

@@ -1,0 +1,108 @@
+package pl.nightbosman.klisza.viewer
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import kotlin.math.abs
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+import pl.nightbosman.klisza.R
+import pl.nightbosman.klisza.core.designsystem.KliszaIconSizes
+import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
+import pl.nightbosman.klisza.core.designsystem.KliszaSpecialColors
+import pl.nightbosman.klisza.core.designsystem.LocalKliszaAnimationsEnabled
+import pl.nightbosman.klisza.core.designsystem.icons.Ciemnia
+import pl.nightbosman.klisza.core.designsystem.icons.KliszaIcons
+import pl.nightbosman.klisza.core.designsystem.icons.Pencil
+import pl.nightbosman.klisza.core.designsystem.icons.Trash2
+import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
+import pl.nightbosman.klisza.core.model.GridMediaItem
+import pl.nightbosman.klisza.photos.FavoriteIcon
+
+/** System bars usually start moving within a frame; if they never reach the target, Klisza animates on its own. */
+private const val SYSTEM_BARS_TIMEOUT_MS = 1_000L
+
+/** 1 when the controls are fully shown. When Klisza drives the system bars, this follows the status bar's own
+ *  animation, so the controls and the bars move as one; otherwise it animates by itself. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun viewerChromeProgress(visible: Boolean, followSystemBars: Boolean): State<Float> {
+    val animations = LocalKliszaAnimationsEnabled.current
+    val density = LocalDensity.current
+    val bars = WindowInsets.statusBars
+    val full = WindowInsets.statusBarsIgnoringVisibility
+    val target = if (visible) 1f else 0f
+    val own = remember { Animatable(target) }
+    var followBars by remember { mutableStateOf(followSystemBars && animations) }
+    val barsFraction = remember(bars, full, density) {
+        { full.getTop(density).takeIf { it > 0 }?.let { (bars.getTop(density).toFloat() / it).coerceIn(0f, 1f) } }
+    }
+    val spec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    LaunchedEffect(target, followSystemBars, animations) {
+        if (followSystemBars && animations && barsFraction() != null) {
+            followBars = true
+            val reached = withTimeoutOrNull(SYSTEM_BARS_TIMEOUT_MS) {
+                snapshotFlow { barsFraction() }.first { it == null || abs(it - target) < .001f }
+            }
+            if (reached != null) { own.snapTo(target); return@LaunchedEffect }
+            own.snapTo(barsFraction() ?: own.value)
+        }
+        followBars = false
+        if (animations) own.animateTo(target, spec) else own.snapTo(target)
+    }
+    return remember(barsFraction) { derivedStateOf { if (followBars) barsFraction() ?: own.value else own.value } }
+}
+
+/** Four fixed actions; one that does not apply here stays in place, disabled, so the bar never shifts. */
+@Composable
+internal fun ViewerBottomBar(modifier: Modifier = Modifier, enabled: Boolean, favoriteItem: GridMediaItem?,
+    onToggleFavorite: (String) -> Unit, onSend: (() -> Unit)?, onEdit: () -> Unit, onTrash: (() -> Unit)?,
+    aboveActions: @Composable () -> Unit) {
+    Column(modifier.fillMaxWidth()
+        .windowInsetsPadding(viewerStableInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+        .padding(horizontal = KliszaSpacing.screen)) {
+        aboveActions()
+        Row(Modifier.fillMaxWidth().testTag("viewer_bottom_bar"), horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically) {
+            ViewerBarButton(KliszaIcons.Ciemnia, stringResource(R.string.ciemnia_send_to), enabled && onSend != null,
+                Modifier.testTag("viewer_send")) { onSend?.invoke() }
+            val favorite = favoriteItem?.isFavorite == true
+            val state = stringResource(if (favorite) R.string.favorite_on else R.string.favorite_off)
+            IconToggleButton(checked = favorite, onCheckedChange = { favoriteItem?.let { onToggleFavorite(it.mediaId) } },
+                enabled = enabled && favoriteItem != null, modifier = Modifier.size(KliszaSpacing.touchTarget)
+                    .testTag("viewer_favorite").semantics { stateDescription = state }) {
+                FavoriteIcon(favorite, stringResource(R.string.favorites), Modifier.size(KliszaIconSizes.action),
+                    viewerActionTint(enabled && favoriteItem != null))
+            }
+            ViewerBarButton(KliszaIcons.Pencil, stringResource(R.string.viewer_edit), enabled,
+                Modifier.testTag("viewer_edit"), onEdit)
+            ViewerBarButton(KliszaIcons.Trash2, stringResource(R.string.trash_action), enabled && onTrash != null,
+                Modifier.testTag("viewer_trash")) { onTrash?.invoke() }
+        }
+    }
+}
+
+@Composable
+private fun ViewerBarButton(icon: ImageVector, label: String, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    IconButton(onClick, enabled = enabled, modifier = modifier.size(KliszaSpacing.touchTarget)) {
+        Icon(icon, label, Modifier.size(KliszaIconSizes.action), tint = viewerActionTint(enabled))
+    }
+}
+
+private fun viewerActionTint(enabled: Boolean) =
+    if (enabled) KliszaSpecialColors.viewerContent else KliszaSpecialColors.viewerContent.copy(alpha = .38f)
+
+/** Insets that do not change while the bars hide, so the controls slide instead of jumping. */
+internal val viewerStableInsets: WindowInsets
+    @OptIn(ExperimentalLayoutApi::class) @Composable get() = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout)

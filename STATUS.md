@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 1.0.5 · Aktywna pętla: brak · Pętla 1 zamknięta (docs/plans/LOOP-1.md)
-Bieżący etap: brak · wydanie 1.0.5 zakończone (D-380–387)
+Bieżący etap: 20 poprawek po 1.0.5 (D-388–393), w toku
 
 ## Kategorie
 A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ · H ✅ · T ✅ · W ✅
@@ -21,7 +21,9 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ ·
 - Odbiór wydania 1.0.0 i obserwacje z pierwszego tygodnia używania.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- Zacommitowane: Ciemnia i protokół (89450ac, D-388–389), Albumy i Sprzątacz (3e49369, D-390–391). Bez commita: Przeglądarka (D-392), suwak i nagłówek albumu (D-393), dokumenty.
+- Zostało: pełny build Androida, testy lucide-gen, instalacja debug+testów na POCO (2 monity), próby zakresu.
+- Uwaga: w PS 5.1 parametr `-Pkotlin.incremental=false` musi być w cudzysłowie, inaczej Gradle szuka zadania.
 
 ## Zadania właściciela (najwyżej 5)
 - POCO ma wydanie 1.0.5: plik identyczny z `klisza.apk` z GitHuba, `versionCode` 10005. Ciemnia 1.0.5 różni się od 1.0.4 tylko numerem wersji. Obejrzyj w obu motywach i przy tekście 200%: trzy kropki w Filmach, Zrzutach ekranu, Ulubionych i Prywatnych, przyciemnienie po otwarciu menu, ikony i kolejność w menu albumu, znaczniki w lewym dolnym rogu na jasnych zdjęciach, równe kafelki, rząd skrótów z „Dodaj album”, okładki bez ikon i ostrość okładki Aparatu. Sprawdź „+N” po dodaniu zdjęcia do albumu i jego zanikanie o północy. Skopiuj zdjęcie przez „Kopiuj”, zamknij Kliszę i wklej je w komunikatorze. Napisz, czy MIUI pokazuje własne potwierdzenie skopiowania, bo Klisza go nie wyświetla. - POCO ma wydanie 1.0.4: plik identyczny z `klisza.apk` z GitHuba, `versionCode` 10004. Obejrzyj w obu motywach i przy tekście 200%: strzałkę wstecz na ekranach, okno ciemni z „Testuj połączenie” i „Rozłącz Kliszę” (z potwierdzeniem), sekcję „Aparat, filmy i zrzuty”, „Nowy album” w pasku, podpisy okładek i kropkę wskaźnika (D-374–377). Ciemnia 1.0.4 różni się od 1.0.2 tylko numerem wersji. Zaktualizuj Ciemnię i Kliszę do 1.0.2: uruchom nowy `ciemnia.exe` z wydania, a Kliszę zaktualizuj przez Obtainium. Sprawdź, że Centrum Ciemni pokazuje folder zapisu bez `\\?\`. Warianty `pictures/…` i `Pictures/…` mają być jednym folderem w Albumach i w „Które foldery są twoje?”, a małe albumy mają się otwierać od razu (D-368–371). Na telefonie zostały puste katalogi testowe `Klisza-E3-*`, `Klisza-E4-*` i `KliszaTest*` z 26.11 i 2.12 oraz ich osierocone wpisy MediaStore. Dzisiejsze katalogi testowe usunięto.

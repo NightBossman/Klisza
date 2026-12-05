@@ -25,6 +25,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.drop
 import pl.nightbosman.klisza.R
@@ -97,10 +98,11 @@ internal fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettin
 }
 
 @Composable
-internal fun SelectionTopBar(selection: SelectionSummary, onClear: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SelectionTopBar(selection: SelectionSummary, onClear: () -> Unit, modifier: Modifier = Modifier,
+    minHeight: Dp = 64.dp) {
     val size = PolishFormats.bytes(selection.sizeBytes)
     Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface) {
-        Row(Modifier.heightIn(min = 64.dp).padding(horizontal = KliszaSpacing.screen), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.heightIn(min = minHeight).padding(horizontal = KliszaSpacing.screen), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.selection_count, PolishFormats.number().format(selection.count), size,
                 PolishFormats.number().format(selection.onPc)), Modifier.weight(1f).testTag("selection_count")
                 .semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.labelLarge)

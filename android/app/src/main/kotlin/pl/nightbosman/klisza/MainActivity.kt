@@ -216,7 +216,7 @@ class MainActivity : ComponentActivity() {
                             startedForView = false
                             externalView = null
                             navigation.open(GalleryScreen.CIEMNIA)
-                        }) { chrome ->
+                        }, followSystemBars = true) { chrome ->
                         LaunchedEffect(chrome) { applyViewerSystemBars(darkTheme = true, chrome = chrome) }
                     }
                 } else screens.SaveableStateProvider("galleryEntry") {
@@ -227,7 +227,7 @@ class MainActivity : ComponentActivity() {
                         stats = stats, cleaner = dependencies.cleaner,
                         ciemnia = if (BenchmarkMediaSetup.isolated) null else ciemnia,
                         restoreTrashRequested = restoreTrashRequested,
-                        consumeTrashRestore = { restoreTrashRequested = false }) { chrome ->
+                        consumeTrashRestore = { restoreTrashRequested = false }, followSystemBars = true) { chrome ->
                         LaunchedEffect(darkTheme, chrome) { applyViewerSystemBars(darkTheme, chrome) }
                     }
                 }
@@ -295,8 +295,15 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
     }
 
+    private var appliedDarkBars: Boolean? = null
+
+    /** Restyling only when the style changes leaves a viewer tap as a single hide or show request to the system. */
     private fun applyViewerSystemBars(darkTheme: Boolean, chrome: ViewerChrome?) {
-        applySystemBars(darkTheme || chrome != null)
+        val dark = darkTheme || chrome != null
+        if (appliedDarkBars != dark) {
+            applySystemBars(dark)
+            appliedDarkBars = dark
+        }
         val bars = WindowCompat.getInsetsController(window, window.decorView)
         if (chrome == ViewerChrome.HIDDEN) {
             bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE

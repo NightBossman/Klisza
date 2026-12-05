@@ -278,10 +278,11 @@ Te napisy mają brzmieć dokładnie tak w każdym miejscu interfejsu.
 | O programie Ciemnia | Menu zasobnika i tytuł okna informacji Ciemni |
 | Powiększ · Oddal | Akcje czytnika ekranu na zdjęciu w Przeglądarce |
 | Odtwórz zdjęcie ruchome | Akcja przytrzymania dostępna w czytniku ekranu w Przeglądarce |
-| Opcje | Dolny pasek Przeglądarki i tytuł arkusza |
+| Opcje | Trzy pionowe kropki w prawym górnym rogu Przeglądarki i tytuł arkusza (D-392) |
 | Ulubione | Dolny pasek Przeglądarki i pasek akcji zaznaczania |
 | Ustaw jako tapetę | Opcje Przeglądarki dla zdjęcia |
-| Kopiuj | Opcje Przeglądarki dla zdjęcia poza Prywatnymi: zdjęcie trafia do schowka (D-386) |
+| Kopiuj | Opcje Przeglądarki dla zdjęcia poza Prywatnymi i przytrzymanie zdjęcia przez 1,5 s: zdjęcie trafia do schowka (D-386, D-392) |
+| Edytuj | Dolny pasek Przeglądarki; do czasu edytora komunikat o kolejnej wersji (D-392) |
 | Udostępnij | Opcje Przeglądarki |
 | Otwórz za pomocą | Opcje Przeglądarki |
 | Znak wodny | Opcje Przeglądarki i pasek akcji zaznaczania (D6) |

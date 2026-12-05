@@ -15,19 +15,18 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -45,13 +44,13 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterNotNull
@@ -64,17 +63,11 @@ import pl.nightbosman.klisza.albums.galleryUri
 import pl.nightbosman.klisza.albums.inPrivateAlbum
 import pl.nightbosman.klisza.core.data.IndexedViewerDetails
 import pl.nightbosman.klisza.core.data.ViewerMetadata
-import pl.nightbosman.klisza.core.designsystem.KliszaIconSizes
-import pl.nightbosman.klisza.core.designsystem.KliszaButton
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
+import pl.nightbosman.klisza.core.designsystem.KliszaHaptic
 import pl.nightbosman.klisza.core.designsystem.KliszaSpecialColors
 import pl.nightbosman.klisza.core.designsystem.LocalKliszaAnimationsEnabled
-import pl.nightbosman.klisza.core.designsystem.kliszaColorScheme
-import pl.nightbosman.klisza.core.designsystem.icons.Ciemnia
-import pl.nightbosman.klisza.core.designsystem.icons.EyeOff
-import pl.nightbosman.klisza.core.designsystem.icons.Ellipsis
-import pl.nightbosman.klisza.core.designsystem.icons.KliszaIcons
-import pl.nightbosman.klisza.core.designsystem.icons.Trash2
+import pl.nightbosman.klisza.core.designsystem.rememberKliszaHaptics
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.media.ThumbHashPreview
 import pl.nightbosman.klisza.core.media.MotionPhoto
@@ -86,7 +79,6 @@ import pl.nightbosman.klisza.core.model.GridMediaItem
 import pl.nightbosman.klisza.core.model.MediaType
 import pl.nightbosman.klisza.core.model.ViewerChrome
 import pl.nightbosman.klisza.navigation.ViewerState
-import pl.nightbosman.klisza.photos.FavoriteIcon
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -102,7 +94,7 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
     onAddToAlbum: ((GridMediaItem) -> Unit)? = null, onSetCover: ((String) -> Unit)? = null,
     onRename: ((String) -> Unit)? = null, onTrash: ((String) -> Unit)? = null,
     localUris: Map<String, Uri> = emptyMap(), onOpen: ((String) -> Unit)? = null,
-    onSend: ((GridMediaItem) -> Unit)? = null) {
+    onSend: ((GridMediaItem) -> Unit)? = null, followSystemBars: Boolean = false) {
     val animations = LocalKliszaAnimationsEnabled.current
     val scheme = MaterialTheme.motionScheme
     val tileBackground = MaterialTheme.colorScheme.surfaceContainer
@@ -148,6 +140,12 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
             }
             val size = Size(constraints.maxWidth.coerceAtLeast(1), constraints.maxHeight.coerceAtLeast(1))
             val visible = state.chrome == ViewerChrome.VISIBLE
+            val chromeProgress = viewerChromeProgress(visible, followSystemBars)
+            val chromeShown by remember { derivedStateOf { chromeProgress.value > 0f } }
+            val metadataCache = remember(observeMetadata) { mutableStateMapOf<String, ViewerMetadata?>() }
+            val haptics = rememberKliszaHaptics()
+            val copyFailed = stringResource(ViewerAction.COPY.failure)
+            val editSoon = stringResource(R.string.viewer_edit_soon)
             val toggleLabel = stringResource(if (visible) R.string.viewer_hide_chrome else R.string.viewer_show_chrome)
             val settledItem = items.getOrNull(pager.settledPage)
             val privateAlbum = items.first().inPrivateAlbum
@@ -187,46 +185,56 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                 val recordOpen = onOpen?.takeIf {
                     settled && active && sheetFor == null && countedId != item.mediaId && !BenchmarkMediaSetup.isolated
                 }
+                if (observeMetadata != null) CollectMetadata(item.mediaId, observeMetadata, metadataCache)
+                // A clip outlives the Private lock, so private items are only shared on purpose.
+                val copy: (() -> Unit)? = if (item.mediaType == MediaType.IMAGE && !privateAlbum && item.mediaId !in localUris) {
+                    {
+                        if (launchViewerAction(context, item, uri, ViewerAction.COPY)) haptics.play(KliszaHaptic.CONFIRM)
+                        else scope.launch { notice.showSnackbar(copyFailed) }
+                    }
+                } else null
                 ViewerPage(item, uri, size, opening?.takeIf { it.mediaId == item.mediaId }?.bitmap, motion,
                     zoom.takeIf { settled }, toggleLabel, onToggleChrome,
                     active = settled && active, video = video.takeIf { settled }, external = originalUri?.first == item.mediaId,
-                    onOpened = recordOpen?.let { open -> { countedId = item.mediaId; open(item.mediaId) } })
+                    onOpened = recordOpen?.let { open -> { countedId = item.mediaId; open(item.mediaId) } },
+                    onCopy = copy.takeIf { settled && active })
             }
-            if (visible) {
+            var bottomHeight by remember { mutableIntStateOf(0) }
+            if (visible || chromeShown) {
                 val item = items.getOrNull(pager.currentPage)
-                val chrome = Modifier.graphicsLayer { alpha = motion.opacity }
-                if (item != null) key(item.mediaId) {
-                    val metadata by remember(observeMetadata) { observeMetadata?.invoke(item.mediaId) ?: flowOf(null) }
-                        .collectAsStateWithLifecycle(initialValue = null)
-                    ViewerHeader(item, metadata, Modifier.align(Alignment.TopCenter).then(chrome))
+                val fade = Modifier.graphicsLayer { alpha = motion.opacity * chromeProgress.value }
+                fun Modifier.slide(direction: Float) = graphicsLayer {
+                    alpha = motion.opacity * chromeProgress.value
+                    translationY = direction * (1f - chromeProgress.value) * this.size.height
                 }
+                if (item != null) ViewerHeader(item, metadataCache[item.mediaId], Modifier.align(Alignment.TopCenter).slide(-1f),
+                    onOptions = {
+                        showDetails = false
+                        sheetFor = settledItem?.mediaId
+                    }, optionsEnabled = active)
                 val scrim = KliszaSpecialColors.viewerScrimBottom
-                Spacer(Modifier.align(Alignment.BottomCenter).then(chrome).fillMaxWidth()
+                Spacer(Modifier.align(Alignment.BottomCenter).then(fade).fillMaxWidth()
                     .height(KliszaSpacing.viewerScrimBottom).background(
                         Brush.verticalGradient(0f to Color.Transparent, .6f to scrim, 1f to scrim)))
-                var bottomHeight by remember { mutableIntStateOf(0) }
                 val playableVideo = video?.takeUnless { it.failed }
                 if (playableVideo != null) {
                     ViewerVideoControls(playableVideo, onVideoMuted, with(LocalDensity.current) { bottomHeight.toDp() },
-                        Modifier.fillMaxSize().then(chrome))
+                        Modifier.fillMaxSize().then(fade))
                 }
-                ViewerBottomBar(toggleLabel, onToggleChrome, {
-                    showDetails = false
-                    sheetFor = settledItem?.mediaId
-                },
-                    Modifier.align(Alignment.BottomCenter).then(chrome).onSizeChanged { bottomHeight = it.height },
-                    enabled = motion.interactive, optionsEnabled = active,
-                    favoriteItem = settledItem.takeIf { onToggleFavorite != null },
+                ViewerBottomBar(Modifier.align(Alignment.BottomCenter).slide(1f).onSizeChanged { bottomHeight = it.height },
+                    enabled = active, favoriteItem = settledItem.takeIf { onToggleFavorite != null },
                     onToggleFavorite = { onToggleFavorite?.invoke(it) },
                     onSend = settledItem?.let { item -> onSend?.let { send -> { send(item) } } },
+                    onEdit = { scope.launch { notice.showSnackbar(editSoon) } },
                     onTrash = settledItem?.let { item -> onTrash?.let { move -> { move(item.mediaId) } } }) {
                     if (playableVideo != null && videoItem != null && videoUri != null) {
                         Filmstrip(playableVideo, videoUri, videoItem)
                     }
                 }
-                AlbumSnackbarHost(notice, Modifier.align(Alignment.BottomCenter)
-                    .padding(bottom = with(LocalDensity.current) { bottomHeight.toDp() }))
             }
+            val noticeBottom = if (visible) with(LocalDensity.current) { bottomHeight.toDp() }
+                else viewerStableInsets.asPaddingValues().calculateBottomPadding()
+            AlbumSnackbarHost(notice, Modifier.align(Alignment.BottomCenter).padding(bottom = noticeBottom))
             val sheetItem = settledItem?.takeIf { it.mediaId == sheetFor && visible && motion.interactive }
             LaunchedEffect(sheetItem?.mediaId) {
                 if (sheetItem == null) sheetFor = null
@@ -261,7 +269,7 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private fun ViewerPage(item: GridMediaItem, uri: Uri, size: Size, openingPreview: Bitmap?, motion: ViewerMotion,
     zoom: ViewerZoom?, toggleLabel: String, onToggle: () -> Unit, active: Boolean,
-    video: ViewerVideoPlayback?, external: Boolean, onOpened: (() -> Unit)?) {
+    video: ViewerVideoPlayback?, external: Boolean, onOpened: (() -> Unit)?, onCopy: (() -> Unit)? = null) {
     val context = LocalContext.current
     val (displayed, failed) = key(uri, item.generationModified, item.modifiedAtMs, item.sizeBytes, size) {
         val result by produceState(openingPreview?.let { ViewerImage(it) } to false) {
@@ -311,26 +319,38 @@ private fun ViewerPage(item: GridMediaItem, uri: Uri, size: Size, openingPreview
     val zoomLabel = stringResource(if (zoom?.zoomed == true) R.string.viewer_zoom_out else R.string.viewer_zoom_in)
     val playLabel = stringResource(R.string.viewer_play_motion_photo)
     val startMotion by rememberUpdatedState { playing = true }
-    val taps = if (motion.interactive) Modifier.pointerInput(zoom, canZoom, canPlay, animations, scheme) {
+    val canCopy = onCopy != null
+    val currentCopy by rememberUpdatedState(onCopy)
+    val copyLabel = stringResource(ViewerAction.COPY.label)
+    val copyEffect = remember { ViewerCopyEffect() }
+    val taps = if (motion.interactive) Modifier.pointerInput(zoom, canZoom, canPlay, canCopy, animations, scheme) {
         detectTapGestures(
             onDoubleTap = if (zoom != null && canZoom) { position ->
                 zoom.toggle(scope, position, if (animations) scheme.defaultSpatialSpec() else null)
             } else null,
-            onLongPress = if (canPlay) { _ -> startMotion() } else null,
+            // A hold that is heading for a copy must not end as a tap that hides the controls.
+            onLongPress = if (canPlay) { _ -> startMotion() } else if (canCopy) { _ -> } else null,
             onTap = { toggle() })
-    } else Modifier
+    }.then(if (canCopy) Modifier.holdToCopy(copyEffect, animations, scope) { currentCopy?.invoke() } else Modifier)
+    else Modifier
     Box(Modifier.fillMaxSize().clipToBounds().testTag("viewer_page_${item.mediaId}")
         .semantics {
             contentDescription = item.displayName
             if (motion.interactive) {
                 onClick(toggleLabel) { toggle(); true }
                 if (canPlay) onLongClick(playLabel) { startMotion(); true }
-                if (zoom != null && canZoom) customActions = listOf(CustomAccessibilityAction(zoomLabel) {
-                    zoom.toggle(scope, zoom.center, if (animations) scheme.defaultSpatialSpec() else null)
-                    true
-                })
+                customActions = listOfNotNull(
+                    CustomAccessibilityAction(zoomLabel) {
+                        zoom?.toggle(scope, zoom.center, if (animations) scheme.defaultSpatialSpec() else null)
+                        true
+                    }.takeIf { zoom != null && canZoom },
+                    CustomAccessibilityAction(copyLabel) { currentCopy?.invoke(); true }.takeIf { canCopy })
             }
-        }.then(taps),
+        }.then(taps).graphicsLayer {
+            val scale = 1f - VIEWER_PRESS_SCALE * copyEffect.press.value
+            scaleX = scale
+            scaleY = scale
+        },
         contentAlignment = Alignment.Center) {
         if (!videoVisible && animation != null) {
             key(animation) { AnimatedViewerImage(animation, Modifier.fillMaxSize().viewerPlaybackLayer(zoom, motion)) }
@@ -364,7 +384,26 @@ private fun ViewerPage(item: GridMediaItem, uri: Uri, size: Size, openingPreview
                 Modifier.background(KliszaSpecialColors.viewerScrimBottom).padding(KliszaSpacing.screen),
                 color = KliszaSpecialColors.viewerContent, style = MaterialTheme.typography.bodyMedium)
         }
+        if (canCopy) Canvas(Modifier.fillMaxSize()) {
+            val flash = copyEffect.flash.value
+            if (flash > 0f) {
+                val area = zoom?.frame ?: image?.let { fittedViewerImage(Rect(Offset.Zero, this.size), it.width, it.height) }
+                    ?: Rect(Offset.Zero, this.size)
+                drawRect(Color.White, area.topLeft, area.size, alpha = VIEWER_FLASH_ALPHA * flash)
+            }
+        }
     }
+}
+
+/** Neighbouring pages load their metadata ahead, so the header changes with the page without a blank frame. */
+@Composable
+private fun CollectMetadata(mediaId: String, observe: (String) -> Flow<ViewerMetadata?>,
+    cache: SnapshotStateMap<String, ViewerMetadata?>) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(mediaId, observe, cache) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { observe(mediaId).collect { cache[mediaId] = it } }
+    }
+    DisposableEffect(mediaId, cache) { onDispose { cache.remove(mediaId) } }
 }
 
 @Composable
@@ -390,51 +429,3 @@ private fun Modifier.viewerPlaybackLayer(zoom: ViewerZoom?, motion: ViewerMotion
         translationX = zoom?.offset?.x ?: 0f
         translationY = (zoom?.offset?.y ?: 0f) + motion.imageVerticalOffset(size.height)
     }
-
-@Composable
-private fun ViewerBottomBar(label: String, onHide: () -> Unit, onOptions: () -> Unit, modifier: Modifier = Modifier,
-    enabled: Boolean, optionsEnabled: Boolean, favoriteItem: GridMediaItem?, onToggleFavorite: (String) -> Unit,
-    onTrash: (() -> Unit)?, onSend: (() -> Unit)?, aboveActions: @Composable () -> Unit) {
-    Column(modifier.fillMaxWidth()
-        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
-        .padding(horizontal = KliszaSpacing.screen)) {
-        aboveActions()
-        FlowRow(Modifier.fillMaxWidth().testTag("viewer_bottom_bar"),
-            horizontalArrangement = if (onSend == null) Arrangement.End else Arrangement.SpaceBetween,
-            itemVerticalAlignment = Alignment.CenterVertically) {
-            if (onSend != null) MaterialTheme(colorScheme = kliszaColorScheme(darkTheme = true)) {
-                KliszaButton(onSend, Modifier.testTag("viewer_send"), enabled = optionsEnabled) {
-                    Icon(KliszaIcons.Ciemnia, null, Modifier.size(KliszaIconSizes.action))
-                    Spacer(Modifier.width(KliszaSpacing.unit))
-                    Text(stringResource(R.string.ciemnia_send_to))
-                }
-            }
-            Row {
-                IconButton(onHide, enabled = enabled, modifier = Modifier.size(KliszaSpacing.touchTarget)) {
-                    Icon(KliszaIcons.EyeOff, label, Modifier.size(KliszaIconSizes.action), tint = KliszaSpecialColors.viewerContent)
-                }
-                if (favoriteItem != null) key(favoriteItem.mediaId) {
-                    val favorite = favoriteItem.isFavorite
-                    val state = stringResource(if (favorite) R.string.favorite_on else R.string.favorite_off)
-                    IconToggleButton(checked = favorite, onCheckedChange = { onToggleFavorite(favoriteItem.mediaId) },
-                        enabled = optionsEnabled, modifier = Modifier.size(KliszaSpacing.touchTarget)
-                            .testTag("viewer_favorite").semantics { stateDescription = state }) {
-                        FavoriteIcon(favorite, stringResource(R.string.favorites), Modifier.size(KliszaIconSizes.action),
-                            KliszaSpecialColors.viewerContent)
-                    }
-                }
-                if (onTrash != null) {
-                    IconButton(onTrash, enabled = optionsEnabled, modifier = Modifier.size(KliszaSpacing.touchTarget)
-                        .testTag("viewer_trash")) {
-                        Icon(KliszaIcons.Trash2, stringResource(R.string.trash_action), Modifier.size(KliszaIconSizes.action),
-                            tint = KliszaSpecialColors.viewerContent)
-                    }
-                }
-                IconButton(onOptions, enabled = optionsEnabled, modifier = Modifier.size(KliszaSpacing.touchTarget)) {
-                    Icon(KliszaIcons.Ellipsis, stringResource(R.string.viewer_options), Modifier.size(KliszaIconSizes.action),
-                        tint = KliszaSpecialColors.viewerContent)
-                }
-            }
-        }
-    }
-}

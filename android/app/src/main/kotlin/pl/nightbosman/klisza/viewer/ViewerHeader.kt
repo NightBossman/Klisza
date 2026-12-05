@@ -4,6 +4,8 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,8 +26,11 @@ import java.time.Instant
 import java.time.ZoneId
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.data.ViewerMetadata
+import pl.nightbosman.klisza.core.designsystem.KliszaIconSizes
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
 import pl.nightbosman.klisza.core.designsystem.KliszaSpecialColors
+import pl.nightbosman.klisza.core.designsystem.icons.EllipsisVertical
+import pl.nightbosman.klisza.core.designsystem.icons.KliszaIcons
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.model.FileNameKind
 import pl.nightbosman.klisza.core.model.FileNameParser
@@ -33,7 +38,8 @@ import pl.nightbosman.klisza.core.model.GridMediaItem
 import pl.nightbosman.klisza.core.model.PolishFormats
 
 @Composable
-internal fun ViewerHeader(item: GridMediaItem, metadata: ViewerMetadata?, modifier: Modifier = Modifier) {
+internal fun ViewerHeader(item: GridMediaItem, metadata: ViewerMetadata?, modifier: Modifier = Modifier,
+    onOptions: (() -> Unit)? = null, optionsEnabled: Boolean = true) {
     val fade = 32.dp
     Box(modifier.fillMaxWidth().heightIn(min = KliszaSpacing.viewerScrimTop).drawWithCache {
         val scrim = KliszaSpecialColors.viewerScrimTop
@@ -41,39 +47,45 @@ internal fun ViewerHeader(item: GridMediaItem, metadata: ViewerMetadata?, modifi
             startY = size.height - fade.toPx(), endY = size.height)
         onDrawBehind { drawRect(brush) }
     }.testTag("viewer_header")) {
-        Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
-            .padding(start = KliszaSpacing.screen, end = KliszaSpacing.screen, top = 8.dp, bottom = fade),
-            verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
-            val datePattern = stringResource(R.string.viewer_date_pattern)
-            val timePattern = stringResource(R.string.viewer_time_pattern)
-            val zone = ZoneId.systemDefault()
-            val timestamp = metadata?.takenAt ?: item.takenAt.takeIf { metadata == null }
-            val parts = remember(timestamp, metadata?.takenAtHasTime, zone, datePattern, timePattern) {
-                timestamp?.let { viewerDate(it, metadata?.takenAtHasTime == true, zone, datePattern, timePattern) }
-            }
-            val time = parts?.second
-            val date = when {
-                parts == null -> stringResource(R.string.date_header_undated)
-                time == null -> parts.first
-                else -> stringResource(R.string.viewer_date_time, parts.first, time)
-            }
-            Text(date, Modifier.semantics { heading() }, color = KliszaSpecialColors.viewerContent,
-                style = MaterialTheme.typography.titleMedium)
-            val source = remember(item.path, item.displayName, metadata?.sourceApp, metadata?.sourceLabel) {
-                viewerSource(item.path, item.displayName, metadata?.sourceApp, metadata?.sourceLabel)
-            }
-            if (source != null) {
-                val label = if (source.appLabel == null) stringResource(source.resourceId)
-                    else stringResource(source.resourceId, source.appLabel)
-                val icon = metadata?.sourceIcon.takeIf { source.appLabel != null || source.resourceId == R.string.viewer_source_camera }
-                Row(horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.unit),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    if (icon != null) {
-                        val bitmap = remember(icon) { BitmapFactory.decodeByteArray(icon, 0, icon.size)?.asImageBitmap() }
-                        if (bitmap != null) Image(bitmap, null, Modifier.size(16.dp).clip(RoundedCornerShape(4.dp)))
-                    }
-                    Text(label, color = KliszaSpecialColors.viewerSecondary, style = MaterialTheme.typography.bodySmall)
+        Row(Modifier.windowInsetsPadding(viewerStableInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))) {
+            Column(Modifier.weight(1f).padding(start = KliszaSpacing.screen, end = KliszaSpacing.unit, top = 8.dp, bottom = fade),
+                verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
+                val datePattern = stringResource(R.string.viewer_date_pattern)
+                val timePattern = stringResource(R.string.viewer_time_pattern)
+                val zone = ZoneId.systemDefault()
+                val timestamp = metadata?.takenAt ?: item.takenAt.takeIf { metadata == null }
+                val parts = remember(timestamp, metadata?.takenAtHasTime, zone, datePattern, timePattern) {
+                    timestamp?.let { viewerDate(it, metadata?.takenAtHasTime == true, zone, datePattern, timePattern) }
                 }
+                val time = parts?.second
+                val date = when {
+                    parts == null -> stringResource(R.string.date_header_undated)
+                    time == null -> parts.first
+                    else -> stringResource(R.string.viewer_date_time, parts.first, time)
+                }
+                Text(date, Modifier.semantics { heading() }, color = KliszaSpecialColors.viewerContent,
+                    style = MaterialTheme.typography.titleMedium)
+                val source = remember(item.path, item.displayName, metadata?.sourceApp, metadata?.sourceLabel) {
+                    viewerSource(item.path, item.displayName, metadata?.sourceApp, metadata?.sourceLabel)
+                }
+                if (source != null) {
+                    val label = if (source.appLabel == null) stringResource(source.resourceId)
+                        else stringResource(source.resourceId, source.appLabel)
+                    val icon = metadata?.sourceIcon.takeIf { source.appLabel != null || source.resourceId == R.string.viewer_source_camera }
+                    Row(horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.unit),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        if (icon != null) {
+                            val bitmap = remember(icon) { BitmapFactory.decodeByteArray(icon, 0, icon.size)?.asImageBitmap() }
+                            if (bitmap != null) Image(bitmap, null, Modifier.size(16.dp).clip(RoundedCornerShape(4.dp)))
+                        }
+                        Text(label, color = KliszaSpecialColors.viewerSecondary, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            if (onOptions != null) IconButton(onOptions, enabled = optionsEnabled,
+                modifier = Modifier.padding(end = KliszaSpacing.unit).size(KliszaSpacing.touchTarget).testTag("viewer_options")) {
+                Icon(KliszaIcons.EllipsisVertical, stringResource(R.string.viewer_options), Modifier.size(KliszaIconSizes.action),
+                    tint = KliszaSpecialColors.viewerContent)
             }
         }
     }

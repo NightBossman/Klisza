@@ -1,5 +1,6 @@
 package pl.nightbosman.klisza.photos
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.focusable
@@ -14,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -29,6 +31,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.designsystem.KliszaShapes
+import pl.nightbosman.klisza.core.designsystem.LocalKliszaAnimationsEnabled
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.model.*
 import kotlin.math.roundToInt
@@ -98,7 +101,15 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline?, de
         else if (date == null) stringResource(R.string.date_header_undated)
         else remember(pattern, date) { PolishFormats.dateTitle(pattern, requireNotNull(date)) }
     val description = stringResource(R.string.photos_fast_scroll)
-    if (!running || !scrollable || (!shown && !focused)) return
+    val animations = LocalKliszaAnimationsEnabled.current
+    val revealTarget = if (shown || focused) 1f else 0f
+    val reveal = remember { Animatable(revealTarget) }
+    val revealSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    LaunchedEffect(revealTarget, animations) {
+        if (animations) reveal.animateTo(revealTarget, revealSpec) else reveal.snapTo(revealTarget)
+    }
+    val hidden by remember { derivedStateOf { reveal.value == 0f } }
+    if (!running || !scrollable || (revealTarget == 0f && hidden)) return
     BoxWithConstraints(Modifier.fillMaxSize().testTag("photos_fast_scroll_track")) {
         val handleHeight = with(units) { 48.dp.toPx() }
         val travel = (constraints.maxHeight - handleHeight).coerceAtLeast(1f)
@@ -110,7 +121,8 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline?, de
                 if (top - previous >= markerHeight + with(units) { 4.dp.toPx() }) {
                     previous = top
                     Text(marker.year.toString(), Modifier.align(Alignment.TopEnd).offset { IntOffset(0, top.roundToInt()) }
-                        .padding(end = 50.dp).testTag("photos_year_${marker.year}")
+                        .graphicsLayer { alpha = reveal.value }
+                        .padding(end = 32.dp).testTag("photos_year_${marker.year}")
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh, KliszaShapes.button).padding(4.dp),
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface)
                 }
@@ -120,7 +132,7 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline?, de
             var bubbleHeight by remember { mutableIntStateOf(0) }
             Surface(Modifier.align(Alignment.TopEnd).offset {
                 IntOffset(0, (fraction.value * travel).roundToInt().coerceAtMost((constraints.maxHeight - bubbleHeight).coerceAtLeast(0)))
-            }.padding(end = 56.dp).widthIn(max = maxWidth - 72.dp).onSizeChanged { bubbleHeight = it.height }
+            }.padding(end = 36.dp).widthIn(max = maxWidth - 52.dp).onSizeChanged { bubbleHeight = it.height }
                 .testTag("photos_fast_scroll_bubble"), shape = RoundedCornerShape(28.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                 Text(label, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.titleSmall,
@@ -129,7 +141,9 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline?, de
         }
         val currentFraction by rememberUpdatedState(fraction)
         val currentTravel by rememberUpdatedState(travel)
-        Box(Modifier.align(Alignment.TopEnd).offset { IntOffset(0, (fraction.value * travel).roundToInt()) }.size(48.dp)
+        // The handle slides in from and back out past the right edge instead of popping in and out.
+        Box(Modifier.align(Alignment.TopEnd).offset { IntOffset(0, (fraction.value * travel).roundToInt()) }
+            .graphicsLayer { translationX = (1f - reveal.value) * this.size.width }.size(48.dp)
             .testTag("photos_fast_scroll_handle").semantics {
                 contentDescription = description
                 stateDescription = label
@@ -149,14 +163,14 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline?, de
                     position = (position + delta / currentTravel).coerceIn(0f, 1f)
                     requests.trySend(position)
                 }
-            }, contentAlignment = Alignment.Center) {
+            }, contentAlignment = Alignment.CenterEnd) {
             val pressed = dragging || focused
-            Surface(Modifier.size(40.dp, 48.dp).testTag("photos_fast_scroll_thumb"), shape = KliszaShapes.button,
+            Surface(Modifier.padding(end = 4.dp).size(20.dp, 48.dp).testTag("photos_fast_scroll_thumb"), shape = KliszaShapes.button,
                 color = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
                 border = if (pressed) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 shadowElevation = 2.dp) {
                 Box(contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(4.dp, 20.dp).background(
+                    Box(Modifier.size(3.dp, 18.dp).background(
                         if (pressed) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                         KliszaShapes.button))
                 }

@@ -52,7 +52,7 @@ private data class ExternalViewerContent(val media: ExternalMedia?, val album: L
 internal fun ExternalViewer(uri: Uri?, mime: String?, state: OnboardingUiState, dao: MediaDao,
     photos: PhotosViewModel, albums: AlbumsViewModel, thumbnails: ThumbnailLoader, transfers: AlbumTransfers,
     setVideoMuted: (Boolean) -> Unit, onClose: () -> Unit, onOpenAlbum: (String) -> Unit,
-    ciemnia: CiemniaViewModel? = null, onOpenHub: () -> Unit = {},
+    ciemnia: CiemniaViewModel? = null, onOpenHub: () -> Unit = {}, followSystemBars: Boolean = false,
     systemBars: @Composable (ViewerChrome?) -> Unit) {
     val context = LocalContext.current
     val unnamed = stringResource(R.string.viewer_external_element)
@@ -116,7 +116,8 @@ internal fun ExternalViewer(uri: Uri?, mime: String?, state: OnboardingUiState, 
                 onRename = rename?.file,
                 onSend = send?.let { add -> { add(listOf(it)) } },
                 originalUri = pages.startId to requireNotNull(content?.media).uri,
-                onWatermark = { item, uri -> openWatermark(WatermarkRequest(listOf(WatermarkSource(uri, item.takenAt)))) })
+                onWatermark = { item, uri -> openWatermark(WatermarkRequest(listOf(WatermarkSource(uri, item.takenAt)))) },
+                followSystemBars = followSystemBars)
         }
     }
 }

@@ -47,7 +47,7 @@ internal fun AlbumScreen(album: AlbumEntity?, collection: Collection?, selection
     val insets = WindowInsets.safeDrawing.union(WindowInsets.systemBarsIgnoringVisibility)
     Column(Modifier.fillMaxSize().windowInsetsPadding(insets).testTag("album_detail")) {
         if (selection == null) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 4.dp, end = 8.dp),
+            Row(Modifier.fillMaxWidth().heightIn(min = AlbumTopBarHeight).padding(start = 4.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 BackButton(onBack)
                 Text(title, Modifier.weight(1f).padding(start = 4.dp, end = 8.dp).semantics { heading() },
@@ -60,7 +60,7 @@ internal fun AlbumScreen(album: AlbumEntity?, collection: Collection?, selection
             }
             if (collection == Collection.SCREENSHOTS && (sources.isNotEmpty() || source != null))
                 SourceFilters(sources, source, onSource)
-        } else SelectionTopBar(selection, onClearSelection)
+        } else SelectionTopBar(selection, onClearSelection, minHeight = AlbumTopBarHeight)
         Box(Modifier.weight(1f)) {
             grid()
             if (notice != null) AlbumSnackbarHost(notice, Modifier.align(Alignment.BottomCenter))
@@ -68,6 +68,9 @@ internal fun AlbumScreen(album: AlbumEntity?, collection: Collection?, selection
         if (selection != null) selectionActions()
     }
 }
+
+/** One touch target tall, so a 4-column album shows its fourth row whole on the reference phone. */
+private val AlbumTopBarHeight = 48.dp
 
 @Composable
 internal fun albumTitle(album: AlbumEntity): String =

@@ -73,7 +73,7 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
     cleaner: Cleaner? = null,
     ciemnia: CiemniaViewModel? = null,
     restoreTrashRequested: Boolean = false, consumeTrashRestore: () -> Unit = {},
-    systemBars: @Composable (ViewerChrome?) -> Unit = {}) {
+    followSystemBars: Boolean = false, systemBars: @Composable (ViewerChrome?) -> Unit = {}) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val haptics = rememberKliszaHaptics()
     val screens = rememberSaveableStateHolder()
@@ -516,7 +516,7 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                     localUris = albumContent.localUris,
                     onWatermark = if (inPrivate || readOnlyAlbum) null else { item, uri ->
                         openWatermark(WatermarkRequest(listOf(WatermarkSource(uri, item.takenAt))))
-                    })
+                    }, followSystemBars = followSystemBars)
             }
         }
     }

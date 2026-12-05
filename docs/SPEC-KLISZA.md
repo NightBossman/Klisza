@@ -229,11 +229,11 @@ Dotyczy wszystkich siatek elementów: Zdjęć, albumów, kolekcji, kosza, Prywat
 ## 9. Przeglądarka
 
 - **KL-PRZEGLADARKA-1** Otwarcie z kafelka to przejście współdzielonego elementu: miniatura z pamięci płynnie rośnie do pełnego ekranu, a pełna rozdzielczość podmienia ją po zdekodowaniu (D-033). Przesuwanie w bok przechodzi do sąsiednich elementów w kolejności siatki źródłowej. Sąsiedzi są ładowani wstępnie.
-- **KL-PRZEGLADARKA-2** Stan startowy jest ustawieniem (domyślnie z interfejsem). Tapnięcie przełącza stany. Tryb immersyjny chowa paski systemowe, które wysuwają się na chwilę po przeciągnięciu od krawędzi (D-041).
+- **KL-PRZEGLADARKA-2** Stan startowy jest ustawieniem (domyślnie z interfejsem). Tapnięcie przełącza stany. Tryb immersyjny chowa paski systemowe, które wysuwają się na chwilę po przeciągnięciu od krawędzi (D-041). Interfejs Kliszy chowa się i wraca razem z paskami systemu, w tym samym ruchu (D-392).
 - **KL-PRZEGLADARKA-3** Nagłówek w stanie z interfejsem:
   - **linia 1:** data i godzina według polityki dat, np. „Sobota, 3 października 2026 · 03:50”. Dla elementu bez godziny (data tylko z nazwy WhatsAppa) sama data;
   - **linia 2:** źródło z ikoną aplikacji, np. „Zrzut ekranu · Instagram”, „Zapisane przez WhatsApp”, „Aparat”, „Pobrane · Chrome”. Przy nieznanym źródle linia jest pusta.
-- **KL-PRZEGLADARKA-4** Dolny pasek: „Wyślij do Ciemni”, „Ulubione”, „Usuń”, „Opcje”. Ulubione przełącza się z animacją wypełnienia serca. Usunięcie przechodzi przez koordynator usuwania (sekcja 16) i przechodzi do następnego elementu.
+- **KL-PRZEGLADARKA-4** Dolny pasek ma zawsze cztery przyciski: „Wyślij do Ciemni”, „Ulubione”, „Edytuj” (do czasu edytora komunikat o kolejnej wersji) i „Usuń”. „Opcje” to trzy pionowe kropki w prawym górnym rogu nagłówka (D-392). Ulubione przełącza się z animacją wypełnienia serca. Usunięcie przechodzi przez koordynator usuwania (sekcja 16) i przechodzi do następnego elementu.
 - **KL-PRZEGLADARKA-5** Arkusz „Opcje”:
   - „Dodaj do albumu”;
   - „Ustaw jako okładkę albumu”;
@@ -247,7 +247,8 @@ Dotyczy wszystkich siatek elementów: Zdjęć, albumów, kolekcji, kosza, Prywat
   - przeciągnięcie w dół zamyka przeglądarkę z animacją powrotu do kafelka;
   - podwójne tapnięcie przybliża do punktu albo oddala;
   - szczypanie przybliża z sub-samplingiem, bez wyczerpania pamięci przy zdjęciach 50 MP i większych;
-  - przytrzymanie zdjęcia ruchomego odtwarza jego wideo.
+  - przytrzymanie zdjęcia ruchomego odtwarza jego wideo;
+  - przytrzymanie zdjęcia przez 1,5 s kopiuje je do schowka, z płynnym wciśnięciem zdjęcia i błyskiem; poza filmami i Prywatnymi (D-392).
 - **KL-PRZEGLADARKA-7** Tło jest zawsze czarne. GIF i animowany WebP odtwarzają się automatycznie, w pętli.
 - **KL-PRZEGLADARKA-8** Szczegóły według D-043 jako arkusz wysuwany od dołu. Daty z różnych źródeł są wymienione osobno, a rozbieżność większa niż 1 minuta jest oznaczona.
 
@@ -443,7 +444,7 @@ Dotyczy wszystkich siatek elementów: Zdjęć, albumów, kolekcji, kosza, Prywat
   - suma „Możesz odzyskać X GB”;
   - karty kategorii z trzema miniaturami, liczbą elementów i możliwym zyskiem;
   - kategoria bez wyników jest zwinięta na dole z dopiskiem „Nic do posprzątania”;
-  - „Duże i nieotwierane” przed zebraniem danych pokazuje „Zbieram dane, gotowe za N dni” (D-069).
+  - „Duże i nieotwierane” przez pierwsze X dni od instalacji pokazuje elementy nieotwarte od instalacji i datę początku liczenia otwarć (D-069, D-390).
 - **KL-SPRZATACZ-3** Grupy duplikatów i podobnych to rzędy miniatur obok siebie. Egzemplarz do zachowania ma plakietkę „Zostaw”, a pozostałe są proponowane do usunięcia. „Zaznacz sugerowane” zaznacza wszystkie poza egzemplarzami do zachowania. Tapnięcie miniatury otwiera przeglądarkę ograniczoną do grupy.
 - **KL-SPRZATACZ-4** Usunięcie zawsze trafia do kosza, przez koordynator. „Ignoruj” na elemencie albo grupie wyklucza je z przyszłych sugestii, a listę ignorowanych można wyczyścić w Ustawieniach.
 - **KL-SPRZATACZ-5** Ciemne zdjęcie to średnia jasność poniżej 8% skali. Rozmazane zdjęcie to wariancja laplasjanu poniżej progu ustalonego na zestawie testowym, z obrazami ostrymi i rozmazanymi z generatora demonstracyjnego. Oba progi trafiają do dziennika decyzji.

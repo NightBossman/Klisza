@@ -307,7 +307,7 @@ internal fun ViewerVideoControls(playback: ViewerVideoPlayback, onMuted: ((Boole
     val notice = remember { SnackbarHostState() }
     val volumeMessage = stringResource(R.string.viewer_video_system_muted)
     BoxWithConstraints(modifier) {
-        val safe = WindowInsets.safeDrawing.asPaddingValues()
+        val safe = viewerStableInsets.asPaddingValues()
         val end = safe.calculateEndPadding(LocalLayoutDirection.current)
         val bottom = safe.calculateBottomPadding()
         val aspect = playback.videoSize.aspectRatio

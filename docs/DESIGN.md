@@ -173,7 +173,7 @@ Wartości referencyjne. Agent może je wygenerować w Material Theme Builder z z
 | Szczegóły | `info` |
 | Znak wodny | `stamp` |
 | Udostępnij / Otwórz za pomocą | `share-2` / `square-arrow-out-up-right` |
-| Zmień nazwę | `pencil` |
+| Zmień nazwę, Edytuj | `pencil` |
 | Przywróć / Ponów / Cofnij | `rotate-ccw` / `refresh-cw` / `undo-2` |
 | Ukryj / Pokaż | `eye-off` / `eye` |
 | Prywatne / odblokuj | `lock` / `fingerprint` |
@@ -253,7 +253,8 @@ Piątek, 2 października
 ```
 
 - Nagłówki dni (labelLarge 600, `onSurface`) i miesięcy (titleMedium), bez tła i linii.
-- Uchwyt szybkiego przewijania to pigułka 40×48 dp przy prawej krawędzi. Dymek z datą jest pigułką `surfaceContainerHigh` z titleSmall.
+- Uchwyt szybkiego przewijania to pigułka 20×48 dp, 4 dp od prawej krawędzi, z celem dotyku 48 dp. Pojawia się i znika płynnie, wysuwając się zza prawej krawędzi i chowając za nią (sprężyna efektów M3, bez skoku). Dymek z datą jest pigułką `surfaceContainerHigh` z titleSmall (D-393).
+- Nagłówek albumu i kolekcji (strzałka, nazwa, wskaźnik Ciemni, menu) ma 48 dp wysokości, tak samo pasek zaznaczenia w albumie (D-393).
 - Przy 12 kolumnach na torze uchwytu są znaczniki lat (labelSmall).
 
 ### DS-EKRANY-3 · Kafelek i znaczki
@@ -286,8 +287,7 @@ Piątek, 2 października
  └────┘   └────┘   └────┘   └────┘
  Ulubione Prywatne  Dodaj    Kosz
                     album
-
- Aparat, filmy i zrzuty
+                                        ← większy odstęp, bez nagłówka
  ┌───────┐ ┌───────┐ ┌───────┐
  │okładka│ │okładka│ │okładka│
  │       │ │       │ │       │
@@ -306,7 +306,8 @@ Piątek, 2 października
 ```
 
 - **Skróty:** Ulubione, Prywatne, „Dodaj album” (`folder-plus`) i Kosz w jednym rzędzie, każdy w równej części szerokości. Kafelki 72 dp z zaokrągleniem 20 dp. Ulubione ma miniaturę najnowszego elementu z ikoną na pigułce. Kosz, Prywatne i „Dodaj album” mają samą ikonę na `surfaceContainerHigh` (D-383).
-- **Aparat, filmy i zrzuty** to pierwsza sekcja: albumy aparatu, a po nich Filmy i Zrzuty ekranu jako okładki albumów z miniaturą najnowszego elementu, bez ikony na okładce (D-376, D-383).
+- Pod każdym skrótem jest miejsce na linię liczby, także gdy jej nie ma, więc rząd skrótów ma stałą wysokość. Kafelek skrótu ma u dołu zaokrąglenie 4 dp, żeby nie ucinał podpisu (D-391).
+- **Aparat, Filmy i Zrzuty ekranu** to pierwsza sekcja, bez nagłówka: albumy aparatu, a po nich Filmy i Zrzuty ekranu jako okładki albumów z miniaturą najnowszego elementu, bez ikony na okładce. Od skrótów i od „Moje albumy” dzieli ją około 40 dp zamiast zwykłych 12 dp. Na telefonie referencyjnym trzeci rząd „Moje albumy” zaczyna się pod paskiem nawigacji (D-376, D-383, D-391).
 - **Okładka ma miniaturę w swoim rozmiarze:** okładka większa od kafelka 4 kolumn zamawia krawędź zaokrągloną w górę do 90 px. Gdy miniatura MediaStore jest mniejsza, Klisza dekoduje oryginał zamiast ją rozciągać (D-385).
 - **Okładki albumów:**
   - zaokrąglenie 16 dp; obszar dotyku ma u dołu zaokrąglenie 4 dp, żeby nie ucinał podpisu;
@@ -319,18 +320,20 @@ Piątek, 2 października
 
 ```
 ┌──────────────────────────────────────┐
-│ Sobota, 3 października 2026 · 03:50  │  ← titleMedium, biały
+│ Sobota, 3 października 2026 · 03:50 ⋮│  ← titleMedium, biały; ⋮ Opcje
 │ [ig] Zrzut ekranu · Instagram        │  ← bodySmall, biały 80%
 │                                      │
 │              (zdjęcie)               │
 │                                      │
 │ ▕▒▒▒▒▒▒▒▒▒▒▒│▒▒▒▒▒▒▒▒▒▒▕   0:03 / 0:42│  ← pasek klatek (film)
-│ [◫ Wyślij do Ciemni]  [♥] [🗑] [⋯]    │
+│    [◫]      [♥]      [✎]      [🗑]    │
 └──────────────────────────────────────┘
 ```
 
-- **Tło i nagłówek:** tło `viewer.background`, gradienty `viewer.scrimTop` i `viewer.scrimBottom`. Ikona aplikacji źródłowej ma 16 dp i zaokrąglenie 4 dp.
-- **„Wyślij do Ciemni”** to jedyny przycisk z tekstem: wypełniona pigułka w kolorze `primary` motywu ciemnego, czyli bursztyn. Pozostałe akcje są ikonami 24 dp z celem 48 dp.
+- **Tło i nagłówek:** tło `viewer.background`, gradienty `viewer.scrimTop` i `viewer.scrimBottom`. Ikona aplikacji źródłowej ma 16 dp i zaokrąglenie 4 dp. Opcje to pionowe trzy kropki `ellipsis-vertical` w prawym górnym rogu, jak na innych ekranach (D-392).
+- **Dolny pasek** ma zawsze cztery ikony 24 dp z celem 48 dp, równo rozmieszczone: Wyślij do Ciemni (znak Ciemni), Ulubione, Edytuj (`pencil`) i Kosz. Akcja niedostępna w danym miejscu jest wyszarzona, ale zostaje na swoim miejscu. „Edytuj” na razie pokazuje komunikat, że edycja pojawi się w kolejnej wersji. Przycisku ukrywania interfejsu nie ma: interfejs chowa tapnięcie zdjęcia (D-392).
+- **Chowanie interfejsu:** nagłówek wyjeżdża w górę, a dolny pasek w dół, razem z przenikaniem. Ruch podąża za animacją pasków systemu, więc interfejs Kliszy i paski telefonu chowają się i wracają jednocześnie. Kontrolki mają stałe wcięcia, więc nie skaczą przy zmianie pasków (D-392).
+- **Kopiowanie przytrzymaniem:** przytrzymanie zdjęcia przez 1,5 s kopiuje je do schowka. Po 0,25 s zdjęcie płynnie się wciska (do 96%), a po skopiowaniu wraca sprężyście i nad zdjęciem przechodzi biały błysk (60% krycia, 0,5 s), z haptyką potwierdzenia. Nie dotyczy filmów ani Prywatnych (D-392).
 - **Pasek klatek:**
   - wysokość 48 dp, klatki w kontenerze z zaokrągleniem 8 dp;
   - znacznik pozycji: biała linia 3 dp z cieniem i uchwytem 12 dp;
@@ -386,8 +389,8 @@ Piątek, 2 października
   - rekordy jako wiersze z miniaturą 56 dp (zaokrąglenie 12 dp), wartością titleMedium i opisem bodySmall;
   - wykresy słupkowe w kolorze `primary`, słupki zaokrąglone 4 dp u góry, odstęp 2 dp, etykiety labelSmall.
 - **Sprzątacz:**
-  - na górze wielka liczba odzyskiwanego miejsca (displayMedium) i pod nią „możesz odzyskać” (bodyLarge);
-  - karty kategorii ze stosem 3 miniatur przesuniętych o 8 dp, liczbą i zyskiem;
+  - na górze wyśrodkowany kontener `primaryContainer` z zaokrągleniem 28 dp: wielka liczba odzyskiwanego miejsca (displayMedium) i pod nią „Możesz odzyskać” (bodyLarge), 24 dp od pierwszej karty;
+  - karty kategorii na `surfaceContainer` ze stosem 3 miniatur przesuniętych o 8 dp, liczbą i zyskiem; „Duże i nieotwierane” przez pierwsze X dni ma pod opisem „Otwarcia liczone od 4 grudnia” (D-390);
   - plakietka „Zostaw” ma tło `tertiaryContainer`.
 - **Kosz:**
   - baner o jutrzejszym usunięciu na `secondaryContainer`;

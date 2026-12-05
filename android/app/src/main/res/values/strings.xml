@@ -833,6 +833,8 @@
     <string name="viewer_hide_chrome">Ukryj interfejs przeglądarki</string>
     <string name="viewer_show_chrome">Pokaż interfejs przeglądarki</string>
     <string name="viewer_options">Opcje</string>
+    <string name="viewer_edit">Edytuj</string>
+    <string name="viewer_edit_soon">Edycja zdjęć pojawi się w kolejnej wersji Kliszy.</string>
     <string name="viewer_wallpaper">Ustaw jako tapetę</string>
     <string name="viewer_share">Udostępnij</string>
     <string name="viewer_copy">Kopiuj</string>
