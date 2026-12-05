@@ -37,8 +37,6 @@ object KliszaSpacing {
     val touchTarget = 48.dp
     val viewerScrimTop = 120.dp
     val viewerScrimBottom = 180.dp
-    val badgeShadow = 1.dp
-    const val badgeScrimFraction = .4f
 }
 
 object KliszaIconSizes {

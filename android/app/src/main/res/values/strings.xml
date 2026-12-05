@@ -63,6 +63,9 @@
     <string name="ciemnia_log_album_rename_unmapped">Ciemnia nie ma przypisanego folderu albumu</string>
     <string name="ciemnia_log_album_rename_failed">Błąd zmiany nazwy folderu albumu na PC</string>
     <string name="new_album">Nowy album</string>
+    <string name="albums_add">Dodaj album</string>
+    <string name="albums_added_today_badge">+%1$s</string>
+    <string name="albums_added_today">Dziś dodano: %1$s</string>
     <string name="new_album_name">Nazwa albumu</string>
     <string name="new_album_create">Utwórz</string>
     <string name="new_album_pick">Wybierz elementy do „%1$s”</string>
@@ -832,6 +835,8 @@
     <string name="viewer_options">Opcje</string>
     <string name="viewer_wallpaper">Ustaw jako tapetę</string>
     <string name="viewer_share">Udostępnij</string>
+    <string name="viewer_copy">Kopiuj</string>
+    <string name="viewer_copy_unavailable">Nie można skopiować zdjęcia. Sprawdź, czy plik jest dostępny.</string>
     <string name="viewer_open_with">Otwórz za pomocą</string>
     <string name="viewer_details">Szczegóły</string>
     <string name="viewer_wallpaper_unavailable">Nie można otworzyć kadrowania tapety. Sprawdź, czy zdjęcie jest dostępne.</string>

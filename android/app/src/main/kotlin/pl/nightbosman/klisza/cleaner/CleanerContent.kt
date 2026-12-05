@@ -216,11 +216,11 @@ private fun CleanerTile(item: GridMediaItem, group: CleanerGroup, selected: Set<
                     IconButton({ menu = true }, Modifier.size(KliszaSpacing.touchTarget).testTag("cleaner_options_" + id)) {
                         Icon(KliszaIcons.EllipsisVertical, stringResource(R.string.cleaner_item_options, item.displayName))
                     }
-                    DropdownMenu(menu, { menu = false }) {
-                        DropdownMenuItem(text = { Text(stringResource(R.string.show_in_grid)) },
-                            onClick = { menu = false; reveal(id) })
-                        DropdownMenuItem(text = { Text(stringResource(R.string.cleaner_ignore)) },
-                            onClick = { menu = false; ignore(setOf(id)) })
+                    KliszaDropdownMenu(menu, { menu = false }) {
+                        KliszaMenuItem(KliszaMenuEntry(stringResource(R.string.show_in_grid), KliszaIcons.Grid3x3) { reveal(id) },
+                            { menu = false })
+                        KliszaMenuItem(KliszaMenuEntry(stringResource(R.string.cleaner_ignore), KliszaIcons.Ban) { ignore(setOf(id)) },
+                            { menu = false })
                     }
                 }
             }

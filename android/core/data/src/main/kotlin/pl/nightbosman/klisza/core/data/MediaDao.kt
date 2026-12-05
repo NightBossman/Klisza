@@ -25,6 +25,7 @@ private const val IS_FAVORITE = "EXISTS(SELECT 1 FROM favorites f WHERE f.mediaI
 private const val IS_ON_PC = "EXISTS(SELECT 1 FROM receipts r WHERE r.mediaId = m.mediaId)"
 private const val GRID_MEDIA_COLUMNS = "m.mediaId, m.volumeName, m.mediaStoreId, m.path, m.displayName, m.mediaType, m.sizeBytes, m.generationModified, m.modifiedAtMs, m.takenAt, m.durationMs, m.width, m.height, m.thumbHash, m.mimeType, m.detectedFormat, m.isAnimated, m.isMotionPhoto, m.isHdr"
 private const val GRID_COLUMNS = GRID_MEDIA_COLUMNS + ", " + IS_FAVORITE + " AS isFavorite, " + IS_ON_PC + " AS isOnPc"
+private const val NOW_MS = "CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)"
 private const val AVAILABLE_MEDIA = "m.isMissing = 0 AND m.isPrivate = 0 AND m.mediaStoreId IS NOT NULL AND m.mediaId NOT IN (SELECT mediaId FROM trash)"
 private const val APP_HIDDEN = "EXISTS (SELECT 1 FROM hide_rules h WHERE h.type = 'BY_APP' AND h.sourceApp = m.ownerPackageName)"
 private const val DIRECT_HIDE_SCOPE = "COALESCE(a.hideScope, (SELECT h.scope FROM hide_rules h WHERE h.albumId = a.albumId))"
@@ -169,7 +170,7 @@ abstract class MediaDao(private val db: RoomDatabase) {
 
     @Query("SELECT mediaId, sizeBytes, isPrivate FROM media_items WHERE mediaId IN (:ids) AND isMissing = 0")
     internal abstract suspend fun transferCandidates(ids: List<String>): List<TransferCandidate>
-    @Query("UPDATE media_items SET albumId = :albumId, volumeName = :volume, mediaStoreId = :storeId, path = :path, displayName = :name, generationModified = :generation, isMissing = 0 WHERE mediaId = :mediaId AND isPrivate = 0")
+    @Query("UPDATE media_items SET albumAddedAtMs = CASE WHEN albumId IS :albumId THEN albumAddedAtMs ELSE " + NOW_MS + " END, albumId = :albumId, volumeName = :volume, mediaStoreId = :storeId, path = :path, displayName = :name, generationModified = :generation, isMissing = 0 WHERE mediaId = :mediaId AND isPrivate = 0")
     protected abstract suspend fun updateItemLocation(mediaId: String, albumId: String, volume: String, storeId: Long,
         path: String, name: String, generation: Long): Int
     @Transaction
@@ -188,7 +189,8 @@ abstract class MediaDao(private val db: RoomDatabase) {
     abstract suspend fun moveToPrivate(mediaId: String, volume: String, path: String): Int
     @Query("""
         UPDATE media_items SET albumId = :albumId, volumeName = :volume, mediaStoreId = :storeId, path = :path,
-            displayName = :name, generationModified = :generation, isPrivate = 0, isMissing = 0
+            displayName = :name, generationModified = :generation, isPrivate = 0, isMissing = 0,
+            albumAddedAtMs = CASE WHEN isPrivate = 1 THEN """ + NOW_MS + """ ELSE albumAddedAtMs END
         WHERE mediaId = :mediaId AND (isPrivate = 1 OR (volumeName = :volume AND mediaStoreId = :storeId AND path = :path))
           AND mediaId NOT IN (SELECT mediaId FROM trash)
     """)
@@ -371,8 +373,10 @@ abstract class MediaDao(private val db: RoomDatabase) {
     @Query("SELECT " + GRID_COLUMNS + " FROM media_items m WHERE m.isPrivate = 1 AND m.isMissing = 0 " +
         "AND m.mediaId NOT IN (SELECT mediaId FROM trash)" + GRID_ORDER)
     abstract fun observePrivateGrid(): Flow<List<GridMediaItem>>
-    @Query("SELECT " + GRID_COLUMNS + ", COUNT(*) OVER () AS itemCount" + GRID_FROM + COLLECTION_FILTER + GRID_ORDER + " LIMIT 1")
-    abstract fun observeCollectionCover(collection: Collection): Flow<CollectionCover?>
+    @Query("SELECT " + GRID_COLUMNS + ", COUNT(*) OVER () AS itemCount, " +
+        "SUM(CASE WHEN m.addedAtMs >= :dayStart THEN 1 ELSE 0 END) OVER () AS addedToday" +
+        GRID_FROM + COLLECTION_FILTER + GRID_ORDER + " LIMIT 1")
+    abstract fun observeCollectionCover(collection: Collection, dayStart: Long = Long.MAX_VALUE): Flow<CollectionCover?>
     @Query("SELECT DISTINCT m.sourceApp AS packageName, COALESCE(s.label, m.sourceApp) AS label, s.icon" +
         " FROM media_items m LEFT JOIN source_apps s ON s.sourceApp = m.sourceApp WHERE " +
         GRID_VISIBILITY + " AND " + SCREENSHOTS + " AND m.sourceApp IS NOT NULL")
@@ -383,7 +387,8 @@ abstract class MediaDao(private val db: RoomDatabase) {
           SELECT a.*, """ + FOLDER_HIDE_SCOPE + """ AS folderScope,
             """ + DIRECT_HIDE_SCOPE + """ AS directScope FROM albums a
         ), item_visibility AS (
-          SELECT m.mediaId, m.albumId, m.takenAt, a.coverMediaId, a.archiveToCiemnia, """ + APP_HIDDEN + """ AS ownerHidden
+          SELECT m.mediaId, m.albumId, m.takenAt, a.coverMediaId, a.archiveToCiemnia, """ + APP_HIDDEN + """ AS ownerHidden,
+            COALESCE(m.albumAddedAtMs, m.addedAtMs) AS arrivedAt
           FROM media_items m JOIN album_visibility a ON a.albumId = m.albumId
           WHERE (a.missingSinceMs IS NULL AND """ + AVAILABLE_MEDIA + """)
             OR (:showHidden AND a.folderScope = 'SYSTEM' AND m.isPrivate = 0
@@ -397,13 +402,14 @@ abstract class MediaDao(private val db: RoomDatabase) {
               WHERE p.mediaId = m.mediaId AND p.albumId = m.albumId) AND NOT """ + IS_ON_PC + """
               THEN 1 ELSE 0 END) OVER (PARTITION BY m.albumId, m.ownerHidden) AS reminderCount,
             MAX(m.takenAt) OVER (PARTITION BY m.albumId, m.ownerHidden) AS latest,
+            SUM(CASE WHEN m.arrivedAt >= :dayStart THEN 1 ELSE 0 END) OVER (PARTITION BY m.albumId, m.ownerHidden) AS addedToday,
             ROW_NUMBER() OVER (PARTITION BY m.albumId ORDER BY m.ownerHidden,
               CASE WHEN m.mediaId = m.coverMediaId THEN 0 ELSE 1 END, m.takenAt DESC, m.mediaId) AS coverPosition
           FROM item_visibility m
         )
         SELECT a.albumId, a.name AS albumName, a.path AS albumPath, a.folderClass, a.archiveToCiemnia,
           a.newItemsPolicy, COALESCE(ranked.itemCount, 0) AS itemCount, COALESCE(ranked.onPcCount, 0) AS onPcCount,
-          COALESCE(ranked.reminderCount, 0) AS reminderCount,
+          COALESCE(ranked.reminderCount, 0) AS reminderCount, COALESCE(ranked.addedToday, 0) AS addedToday,
           ranked.latest, COALESCE(a.folderScope, CASE WHEN ranked.ownerHidden THEN 'APP' END) AS hiddenScope,
           a.directScope AS restorableScope, """ + GRID_MEDIA_COLUMNS + """,
           CASE WHEN m.mediaId IS NOT NULL THEN """ + IS_FAVORITE + """ END AS isFavorite,
@@ -414,7 +420,7 @@ abstract class MediaDao(private val db: RoomDatabase) {
           AND (m.mediaId IS NOT NULL OR (a.isDraft = 1 AND a.missingSinceMs IS NULL)
             OR (:showHidden AND a.directScope IS NOT NULL))
         """)
-    abstract fun observeAlbumCards(showHidden: Boolean = false): Flow<List<AlbumCard>>
+    abstract fun observeAlbumCards(showHidden: Boolean = false, dayStart: Long = Long.MAX_VALUE): Flow<List<AlbumCard>>
     @Transaction
     @Query("""
         SELECT a.albumId, a.name AS albumName, a.path AS albumPath, a.volumeName AS albumVolume,
@@ -524,7 +530,8 @@ data class AlbumCard(val albumId: String, val albumName: String, val albumPath: 
     val folderClass: pl.nightbosman.klisza.core.model.FolderClass, val archiveToCiemnia: Boolean,
     val newItemsPolicy: pl.nightbosman.klisza.core.model.NewItemsPolicy, val itemCount: Int,
     val onPcCount: Int, val latest: Long?, @Embedded val cover: GridMediaItem?,
-    val hiddenScope: HideScope? = null, val restorableScope: HideScope? = null, val reminderCount: Int = 0)
+    val hiddenScope: HideScope? = null, val restorableScope: HideScope? = null, val reminderCount: Int = 0,
+    val addedToday: Int = 0)
 
 data class ArchiveMissing(val count: Int, val bytes: Long)
 
@@ -539,7 +546,7 @@ data class CacheFolderCandidate(val albumId: String, val volumeName: String, val
 data class CacheFolderMedia(val displayName: String, val width: Int, val height: Int, val sizeBytes: Long,
     val mimeType: String, val mediaStoreId: Long?)
 
-data class CollectionCover(@Embedded val cover: GridMediaItem, val itemCount: Int)
+data class CollectionCover(@Embedded val cover: GridMediaItem, val itemCount: Int, val addedToday: Int = 0)
 
 data class AlbumTargetCard(val albumId: String, val albumName: String, val albumPath: String, val albumVolume: String,
     val folderClass: FolderClass, @Embedded val cover: GridMediaItem?)

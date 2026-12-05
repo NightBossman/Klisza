@@ -28,12 +28,12 @@ class GridZoomTest {
         }
     }
 
-    @Test fun unevenPixelColumnsAndOutOfBoundsFingersStayValid() {
+    @Test fun leftoverPixelsDoNotWidenAColumnAndOutOfBoundsFingersStayValid() {
         val first = GridZoom.reflow(99, 12, 1080, 5, -10f, 0f, -2f)
         val last = GridZoom.reflow(99, 12, 1080, 5, 2000f, 1500f, 2f)
         assertEquals(0, first.scrollIndex % 12)
         assertEquals(11, last.scrollIndex % 12)
-        assertEquals(86, first.edge)
+        assertEquals(85, first.edge)
         assertEquals(85, last.edge)
         assertEquals(0, first.scrollOffset)
         assertEquals(-1415, last.scrollOffset)

@@ -144,9 +144,9 @@ private fun ClaimFolderTile(folder: ClaimFolder, selected: Boolean, enabled: Boo
                     IconButton(onClick = { menu = true }, enabled = enabled) {
                         Icon(KliszaIcons.Ellipsis, stringResource(R.string.claim_folder_menu, name))
                     }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text(stringResource(R.string.claim_folder_undo)) },
-                            onClick = { menu = false; onUnclaim() })
+                    KliszaDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        KliszaMenuItem(KliszaMenuEntry(stringResource(R.string.claim_folder_undo), KliszaIcons.Undo2,
+                            onClick = onUnclaim), { menu = false })
                     }
                 }
             }

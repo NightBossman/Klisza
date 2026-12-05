@@ -244,7 +244,9 @@ Te napisy mają brzmieć dokładnie tak w każdym miejscu interfejsu.
 | Kosz: przechowuj przez | Pliki w Ustawieniach (F3) |
 | Powiadomienia Kosza | Powiadomienia w Ustawieniach (F3) |
 | Przejdź | Pasek po przeniesieniu albo skopiowaniu do albumu (E2) |
-| Nowy album | Górny pasek zakładki Albumy i arkusz Dodaj do albumu (E2, D-376) |
+| Nowy album | Arkusz Dodaj do albumu i tytuł okna nazywania albumu (E2) |
+| Dodaj album | Rząd skrótów zakładki Albumy, między Prywatnymi a Koszem. Etykietę podał właściciel (D-383) |
+| +N | Obok liczby pod okładką albumu: elementy dodane do folderu od północy. Czytnik ekranu czyta „Dziś dodano: N” (D-384) |
 | Zmień nazwę | Menu własnego albumu i Opcje Przeglądarki (E3) |
 | Ustaw okładkę | Menu albumu (E3) |
 | Ustaw jako okładkę albumu | Opcje Przeglądarki (E3) |
@@ -279,6 +281,7 @@ Te napisy mają brzmieć dokładnie tak w każdym miejscu interfejsu.
 | Opcje | Dolny pasek Przeglądarki i tytuł arkusza |
 | Ulubione | Dolny pasek Przeglądarki i pasek akcji zaznaczania |
 | Ustaw jako tapetę | Opcje Przeglądarki dla zdjęcia |
+| Kopiuj | Opcje Przeglądarki dla zdjęcia poza Prywatnymi: zdjęcie trafia do schowka (D-386) |
 | Udostępnij | Opcje Przeglądarki |
 | Otwórz za pomocą | Opcje Przeglądarki |
 | Znak wodny | Opcje Przeglądarki i pasek akcji zaznaczania (D6) |

@@ -72,6 +72,8 @@ data class MediaItemEntity(
     @ColumnInfo(defaultValue = "0") val hasExif: Boolean = false,
     val meanBrightness: Double? = null,
     val laplacianVariance: Double? = null,
+    /** When the item moved into its current album; null means since MediaStore added it. */
+    val albumAddedAtMs: Long? = null,
 ) {
     @get:Ignore val pixelArea: Long get() = width.toLong() * height
     @get:Ignore val undated: Boolean get() = takenAt == null

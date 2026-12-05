@@ -92,6 +92,16 @@ class ThumbnailLoader(context: Context, memoryBytes: Int = defaultMemoryBytes(co
         }
 
     companion object {
+        private fun decodeCovering(source: ImageDecoder.Source, edge: Int): Bitmap =
+            ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                val scale = edge.toDouble() / minOf(info.size.width, info.size.height)
+                val width = maxOf(edge, (info.size.width * scale).toInt())
+                val height = maxOf(edge, (info.size.height * scale).toInt())
+                decoder.setTargetSize(width, height)
+                decoder.crop = Rect((width - edge) / 2, (height - edge) / 2, (width + edge) / 2, (height + edge) / 2)
+            }
+
         fun defaultMemoryBytes(context: Context): Int {
             val manager = context.getSystemService(ActivityManager::class.java)
             return ThumbnailMemory.budgetBytes(manager.memoryClass, manager.isLowRamDevice)
@@ -103,15 +113,16 @@ class ThumbnailLoader(context: Context, memoryBytes: Int = defaultMemoryBytes(co
             val source = if (uri.scheme == "file") {
                 val file = File(requireNotNull(uri.path))
                 if (request.mediaType == MediaType.VIDEO) ThumbnailUtils.createVideoThumbnail(file, Size(edge, edge), cancellation)
-                else ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
-                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                    val scale = edge.toDouble() / minOf(info.size.width, info.size.height)
-                    val width = maxOf(edge, (info.size.width * scale).toInt())
-                    val height = maxOf(edge, (info.size.height * scale).toInt())
-                    decoder.setTargetSize(width, height)
-                    decoder.crop = Rect((width - edge) / 2, (height - edge) / 2, (width + edge) / 2, (height + edge) / 2)
-                }
-            } else context.contentResolver.loadThumbnail(uri, Size(edge, edge), cancellation)
+                else decodeCovering(ImageDecoder.createSource(file), edge)
+            } else {
+                val stored = context.contentResolver.loadThumbnail(uri, Size(edge, edge), cancellation)
+                // MediaStore keeps one small thumbnail; stretching it would blur large album covers.
+                if (request.mediaType == MediaType.IMAGE && minOf(stored.width, stored.height) < edge) {
+                    stored.recycle()
+                    cancellation.throwIfCanceled()
+                    decodeCovering(ImageDecoder.createSource(context.contentResolver, uri), edge)
+                } else stored
+            }
             val drawable = if (source.config == Bitmap.Config.HARDWARE) {
                 try { source.copy(Bitmap.Config.ARGB_8888, false) } finally { source.recycle() }
             } else source

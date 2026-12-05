@@ -10,6 +10,8 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import pl.nightbosman.klisza.core.designsystem.*
@@ -47,6 +49,31 @@ class TileBadgesScreenTest {
             compose.onNodeWithTag("tile_demo-${index + 1}").assert(SemanticsMatcher.expectValue(TileBadgeDescription, badge))
         }
     }
+    @Test fun typeBadgeSitsBottomLeftWithAHaloAndTheCornersStayUndarkened() {
+        render()
+        val tile = compose.onNodeWithTag("tile_demo-1").captureToImage().asAndroidBitmap()
+        fun luminance(x: Int, y: Int) = tile.getPixel(x, y).let { (android.graphics.Color.red(it) + android.graphics.Color.green(it) + android.graphics.Color.blue(it)) / 3 }
+        val w = tile.width
+        val h = tile.height
+        assertTrue("bottom-right corner must stay white", luminance(w - 2, h - 2) > 245)
+        assertTrue("top corners must stay white", luminance(1, 1) > 245 && luminance(w - 2, 1) > 245)
+        val left = (h * 3 / 4 until h).flatMap { y -> (0 until w / 2).map { x -> luminance(x, y) } }
+        val right = (h * 3 / 4 until h).flatMap { y -> (w * 85 / 100 until w).map { x -> luminance(x, y) } }
+        assertTrue("the halo darkens pixels next to the badge", left.min() < 200)
+        assertTrue("the bottom-right corner has no badge", right.min() > 245)
+    }
+
+    @Test fun everyTileHasTheSameSquareEdgeAtEachDensity() {
+        render()
+        for (level in GridDensity.entries) {
+            compose.runOnIdle { density.value = level }
+            compose.waitForIdle()
+            val sizes = rows.indices.map { compose.onNodeWithTag("tile_demo-$it").fetchSemanticsNode().size }
+            assertEquals("$level: $sizes", 1, sizes.toSet().size)
+            assertEquals(sizes.first().width, sizes.first().height)
+        }
+    }
+
     @Test fun allDensitiesAndThemesRenderAtTwoHundredPercentOnWhiteImages() {
         render()
         for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) for (level in GridDensity.entries) {

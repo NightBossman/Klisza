@@ -20,8 +20,8 @@ Klisza porządkuje zdjęcia i filmy zapisane na telefonie. Gdy chcesz zachować 
 
 ### Klisza na Androida
 
-- **Zdjęcia i Przeglądarka.** Wstęga z nagłówkami dat, szybkie przewijanie, siatka 4/8/12 kolumn i zaznaczanie przeciąganiem. Przeglądarka obsługuje zdjęcia ruchome, animowane GIF i WebP oraz filmy z Paskiem klatek i regulacją prędkości.
-- **Albumy.** Własne foldery i okładki, Ulubione, Zrzuty ekranu, przenoszenie i kopiowanie z opcją „Cofnij”, ukrywanie folderów oraz Znak wodny zapisywany na kopii zdjęcia.
+- **Zdjęcia i Przeglądarka.** Wstęga z nagłówkami dat, szybkie przewijanie, siatka 4/8/12 kolumn i zaznaczanie przeciąganiem. Przeglądarka obsługuje zdjęcia ruchome, animowane GIF i WebP oraz filmy z Paskiem klatek i regulacją prędkości. Zdjęcie można skopiować do schowka i wkleić w innej aplikacji.
+- **Albumy.** Własne foldery i okładki, liczba elementów dodanych od północy, Ulubione, Zrzuty ekranu, przenoszenie i kopiowanie z opcją „Cofnij”, ukrywanie folderów oraz Znak wodny zapisywany na kopii zdjęcia.
 - **Prywatne i Kosz.** Dostęp do Prywatnych przez odcisk palca lub blokadę ekranu telefonu. Pliki w Prywatnych są przechowywane bez szyfrowania. Kosz przywraca element w oryginalnym folderze i ma konfigurowalną retencję.
 - **Statystyki i Sprzątacz.** Rekordy galerii, podziały według źródeł i formatów oraz wykresy. Sprzątacz wyszukuje m.in. Duplikaty, Podobne i stare zrzuty ekranu, z podglądem przed przeniesieniem do Kosza.
 - **Centrum Ciemni.** Parowanie kodem QR, trwała Kolejka Paczek, Historia, powiadomienia i diagnostyka. Znacznik „Na PC” pojawia się po potwierdzonym odbiorze. Albumy archiwizowane mogą automatycznie wysyłać nowe pliki, a „Usuń po potwierdzeniu odbioru” wstrzymuje retencję w Koszu do czasu odebrania pliku.

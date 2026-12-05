@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -213,7 +214,7 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
         .pointerInput(zoom, running) {
         if (running) detectGridPinch({ zoom.setPinching(it) }, { scale, point -> zoom.request(scale, point) })
     }) {
-        LazyVerticalGrid(GridCells.Fixed(zoom.density.columns), Modifier.fillMaxSize().testTag("photos_content")
+        LazyVerticalGrid(EqualColumns(zoom.density.columns), Modifier.fillMaxSize().testTag("photos_content")
             .onGloballyPositioned {
                 viewerAnchor?.update(it, grid)
                 if (it.size.height > 0 && grid.layoutInfo.visibleItemsInfo.isNotEmpty()) onGridPlaced()
@@ -228,7 +229,8 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
                     transformOrigin = TransformOrigin(change.point.x / size.width, change.point.y / size.height)
                 } ?: run { scaleX = 1f; scaleY = 1f; alpha = 1f }
             }, state = grid, userScrollEnabled = !selection.dragging && !zoom.pinching && zoom.transition == null && zoom.pending == null,
-            horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (timeline == null) {
                 items(zoom.leadingSlots, key = { it }, contentType = { "spacing" }) {
                     Spacer(Modifier.fillMaxWidth().aspectRatio(1f))
@@ -265,6 +267,16 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
     }
 }
 
-internal fun GridMediaItem.request(context: android.content.Context, density: GridDensity, uri: Uri? = null) =
-    ThumbnailRequest((uri ?: galleryUri(context)).toString(), mediaId,
-        generationModified, modifiedAtMs, sizeBytes, density, mediaType)
+/** Every column gets the same whole-pixel edge; the leftover pixels go to the two outer margins. */
+internal class EqualColumns(private val count: Int) : GridCells {
+    override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> {
+        val edge = ((availableSize - spacing * (count - 1)) / count).coerceAtLeast(0)
+        return List(count) { edge }
+    }
+    override fun equals(other: Any?) = other is EqualColumns && other.count == count
+    override fun hashCode() = count
+}
+
+internal fun GridMediaItem.request(context: android.content.Context, density: GridDensity, uri: Uri? = null,
+    coverEdgePx: Int? = null) = ThumbnailRequest((uri ?: galleryUri(context)).toString(), mediaId,
+        generationModified, modifiedAtMs, sizeBytes, density, mediaType, coverEdgePx)

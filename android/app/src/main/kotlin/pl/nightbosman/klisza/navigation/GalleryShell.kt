@@ -46,7 +46,7 @@ internal fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettin
     onClearSelection: () -> Unit = {}, sort: MediaSort = MediaSort(), onSort: ((MediaSort) -> Unit)? = null,
     selectionActions: @Composable () -> Unit = {}, notice: SnackbarHostState? = null,
     onAlbumsDisplay: (() -> Unit)? = null, onStats: (() -> Unit)? = null, onCleaner: (() -> Unit)? = null,
-    ciemnia: CiemniaIndicator = CiemniaIndicator(), onNewAlbum: (() -> Unit)? = null) {
+    ciemnia: CiemniaIndicator = CiemniaIndicator()) {
     val selecting = selection != null
     val currentSelecting by rememberUpdatedState(selecting)
     BackHandler(enabled = selecting, onBack = onClearSelection)
@@ -82,8 +82,7 @@ internal fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettin
                 layout(placeable.width, placeable.height + offset) { placeable.placeRelative(0, offset) }
             }.onSizeChanged { barHeight = it.height }
         if (selection == null) GalleryTopBar(tab, onTab, onSettings, onCiemnia, barModifier, sort,
-            onSort.takeIf { tab == GalleryTab.PHOTOS }, onAlbumsDisplay.takeIf { tab == GalleryTab.ALBUMS }, onStats, onCleaner, ciemnia,
-            onNewAlbum.takeIf { tab == GalleryTab.ALBUMS })
+            onSort.takeIf { tab == GalleryTab.PHOTOS }, onAlbumsDisplay.takeIf { tab == GalleryTab.ALBUMS }, onStats, onCleaner, ciemnia)
         else SelectionTopBar(selection, onClearSelection, barModifier)
         indexProgress()
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -116,20 +115,19 @@ internal fun SelectionTopBar(selection: SelectionSummary, onClear: () -> Unit, m
 @Composable
 private fun GalleryTopBar(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettings: () -> Unit,
     onCiemnia: () -> Unit, modifier: Modifier, sort: MediaSort, onSort: ((MediaSort) -> Unit)?,
-    onAlbumsDisplay: (() -> Unit)?, onStats: (() -> Unit)?, onCleaner: (() -> Unit)?, ciemnia: CiemniaIndicator,
-    onNewAlbum: (() -> Unit)?) {
+    onAlbumsDisplay: (() -> Unit)?, onStats: (() -> Unit)?, onCleaner: (() -> Unit)?, ciemnia: CiemniaIndicator) {
     val largeText = LocalDensity.current.fontScale > 1.3f
     Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface) {
         if (largeText) Column(Modifier.padding(horizontal = KliszaSpacing.screen, vertical = 8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                GalleryActions(onSettings, onCiemnia, sort, onSort, onAlbumsDisplay, onStats, onCleaner, ciemnia, onNewAlbum)
+                GalleryActions(onSettings, onCiemnia, sort, onSort, onAlbumsDisplay, onStats, onCleaner, ciemnia)
             }
             GalleryTabs(tab, onTab, Modifier.fillMaxWidth())
         } else Row(Modifier.heightIn(min = 64.dp).padding(horizontal = KliszaSpacing.screen),
             verticalAlignment = Alignment.CenterVertically) {
             GalleryTabs(tab, onTab, Modifier.weight(1f))
             Spacer(Modifier.width(8.dp))
-            GalleryActions(onSettings, onCiemnia, sort, onSort, onAlbumsDisplay, onStats, onCleaner, ciemnia, onNewAlbum)
+            GalleryActions(onSettings, onCiemnia, sort, onSort, onAlbumsDisplay, onStats, onCleaner, ciemnia)
         }
     }
 }
@@ -172,34 +170,25 @@ private fun GalleryTabs(tab: GalleryTab, onTab: (GalleryTab) -> Unit, modifier: 
 
 @Composable
 private fun GalleryActions(onSettings: () -> Unit, onCiemnia: () -> Unit, sort: MediaSort, onSort: ((MediaSort) -> Unit)?,
-    onAlbumsDisplay: (() -> Unit)?, onStats: (() -> Unit)?, onCleaner: (() -> Unit)?, ciemnia: CiemniaIndicator,
-    onNewAlbum: (() -> Unit)?) {
+    onAlbumsDisplay: (() -> Unit)?, onStats: (() -> Unit)?, onCleaner: (() -> Unit)?, ciemnia: CiemniaIndicator) {
     var menu by rememberSaveable { mutableStateOf(false) }
     var sortPicker by rememberSaveable { mutableStateOf(false) }
     if (sortPicker && onSort != null) MediaSortDialog(sort, { sortPicker = false }, { onSort(it); sortPicker = false })
     BackHandler(enabled = menu) { menu = false }
     CiemniaStatusIcon(ciemnia, onCiemnia)
+    val entries = buildList {
+        if (onSort != null) add(KliszaMenuEntry(stringResource(R.string.sort_title), KliszaIcons.ArrowUpDown) { sortPicker = true })
+        if (onAlbumsDisplay != null) add(KliszaMenuEntry(stringResource(R.string.albums_display), KliszaIcons.LayoutGrid, onClick = onAlbumsDisplay))
+        if (onCleaner != null) add(KliszaMenuEntry(stringResource(R.string.cleaner_title), KliszaIcons.Sparkles, onClick = onCleaner))
+        if (onStats != null) add(KliszaMenuEntry(stringResource(R.string.stats_title), KliszaIcons.ChartColumn, onClick = onStats))
+        add(KliszaMenuEntry(stringResource(R.string.settings_title), KliszaIcons.Settings, onClick = onSettings))
+    }
     Box {
         IconButton({ menu = true }, Modifier.size(KliszaSpacing.touchTarget)) {
             Icon(KliszaIcons.EllipsisVertical, stringResource(R.string.gallery_menu), Modifier.size(KliszaIconSizes.action))
         }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            if (onSort != null) DropdownMenuItem(text = { Text(stringResource(R.string.sort_title)) },
-                onClick = { menu = false; sortPicker = true }, modifier = Modifier.heightIn(min = KliszaSpacing.touchTarget),
-                leadingIcon = { Icon(KliszaIcons.ArrowUpDown, null, Modifier.size(KliszaIconSizes.action)) })
-            if (onAlbumsDisplay != null) DropdownMenuItem(text = { Text(stringResource(R.string.albums_display)) },
-                onClick = { menu = false; onAlbumsDisplay() }, modifier = Modifier.heightIn(min = KliszaSpacing.touchTarget))
-            if (onCleaner != null) DropdownMenuItem(text = { Text(stringResource(R.string.cleaner_title)) },
-                onClick = { menu = false; onCleaner() }, modifier = Modifier.heightIn(min = KliszaSpacing.touchTarget))
-            if (onStats != null) DropdownMenuItem(text = { Text(stringResource(R.string.stats_title)) },
-                onClick = { menu = false; onStats() }, modifier = Modifier.heightIn(min = KliszaSpacing.touchTarget),
-                leadingIcon = { Icon(KliszaIcons.ChartColumn, null, Modifier.size(KliszaIconSizes.action)) })
-            DropdownMenuItem(text = { Text(stringResource(R.string.settings_title)) },
-                onClick = { menu = false; onSettings() }, modifier = Modifier.heightIn(min = KliszaSpacing.touchTarget),
-                leadingIcon = { Icon(KliszaIcons.Settings, null, Modifier.size(KliszaIconSizes.action)) })
+        KliszaDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            entries.forEach { KliszaMenuItem(it, { menu = false }) }
         }
-    }
-    if (onNewAlbum != null) IconButton(onNewAlbum, Modifier.size(KliszaSpacing.touchTarget).testTag("albums_new")) {
-        Icon(KliszaIcons.FolderPlus, stringResource(R.string.new_album), Modifier.size(KliszaIconSizes.action))
     }
 }

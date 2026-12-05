@@ -2254,3 +2254,38 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Zmiany D-374–377 trafiają do wydania 1.0.4 z `versionCode` 10004, sekcjami „Dodano”, „Zmieniono” i „Poprawiono” w CHANGELOG oraz tagiem `v1.0.4` jako wydaniem stabilnym. Numer zaproponowałem w pytaniu po 68 zaliczonych próbach zakresu na POCO, a właściciel go przyjął i zlecił wydanie. Ciemnia zmienia tylko numer wersji.
 - **Dlaczego:** Według SemVer nowy przycisk „Rozłącz Kliszę” uzasadniałby wersję 1.1.0. Pętla 1 jest jednak zamknięta i nie ma tabeli wersji na kolejne zmiany, a wydania po W3 to drobne poprawki zlecane przez właściciela jako kolejne patche. Wydanie pozwala zainstalować na POCO dokładnie opublikowany APK zamiast lokalnej kompilacji.
+
+### D-380 · Menu trzech kropek: wszędzie przy wskaźniku, z przyciemnieniem, ikonami i porządkiem (poprawka po W3)
+
+- **Decyzja:** Trzy kropki stoją na prawo od wskaźnika Ciemni także w kolekcjach Ulubione, Filmy, Zrzuty ekranu i Prywatne oraz w albumie otwartym ze Statystyk w trybie tylko do odczytu. Mają tam jedną pozycję, „Sortuj”. Kolekcje dotąd szły za kolejnością Zdjęć, więc teraz każda zapamiętuje własną w ustawieniach, a przed pierwszym wyborem nadal idzie za Zdjęciami. Każde menu trzech kropek przyciemnia ekran warstwą z tym samym `backgroundDimAmount` motywu, którego używa okno dialogowe („Rozłącz Kliszę”), i ze sprężyną efektów M3. Warstwa leży w `KliszaTheme` pod oknami menu. Każda pozycja ma ikonę Lucide. Nowe ikony: `folder-check` (Oznacz jako mój folder), `layout-grid` (Układ i sortowanie albumów), `grid-3x3` (Pokaż w siatce), `ban` (Ignoruj). „Wyślij brakujące” ma znak Ciemni, „Archiwizuj album” ma `package`, a „Uprzątnij album” ma `sparkles`. Menu albumu jest w porządku alfabetycznym według polskiego porządku sortowania, a „Usuń album” stoi na końcu pod linią 1 dp `outlineVariant`. Menu galerii zachowuje dotychczasową kolejność.
+- **Dlaczego:** Właściciel wskazał brak menu w Filmach i kazał sprawdzić inne miejsca. Porządek alfabetyczny zlecił dla menu albumu („tu”), więc menu galerii nie zmienia kolejności. Ta sama wartość przyciemnienia co w oknie dialogowym daje identyczny efekt bez osobnego okna.
+
+### D-381 · Znacznik typu w lewym dolnym rogu z poświatą wzdłuż obrysu (poprawka po W3)
+
+- **Decyzja:** Znacznik typu (ikona i czas filmu) przeszedł do lewego dolnego rogu, a serce Ulubionych do prawego. Zniknęły obrys tekstu 2 dp, powiększona kopia ikony i przesunięty cień, przez które znacznik wyglądał na pogrubiony i rozmazany. Zniknął też gradient z rogu kafelka. Zamiast nich każda biała ikona i tekst mają miękką poświatę `#00000099`: tekst przez cień bez przesunięcia, ikona przez rozmytą maskę własnego kształtu, liczoną raz dla ikony i rozmiaru. Promień rozmycia wynosi 3, 2 i 1,5 dp przy 4, 8 i 12 kolumnach.
+- **Dlaczego:** Właściciel chciał przyciemnienia wokół krawędzi ikony i czasu zamiast przyciemnionego rogu zdjęcia. Serce zamienia się miejscem ze znacznikiem typu, bo oba stały w dolnych rogach.
+
+### D-382 · Równe kolumny siatki (poprawka po W3)
+
+- **Decyzja:** Siatka mediów ma własny podział kolumn: każda dostaje tę samą krawędź w całych pikselach, a reszta szerokości trafia do dwóch zewnętrznych marginesów (`spacedBy` z wyśrodkowaniem). Model powiększania i uchwyt przewijania liczą tę samą krawędź.
+- **Dlaczego:** Pomiar zrzutu właściciela pokazał kafelki 222/223/222/222 px po skalowaniu. Na POCO 1062 px treści dzieli się na 266, 266, 265 i 265 px, bo domyślny podział oddaje resztę pierwszym kolumnom. Właściciel wymaga identycznej szerokości i wysokości wszystkich kafelków. Różnica nie przekraczała jednego piksela, ale teraz jest zerowa.
+
+### D-383 · „Dodaj album” w rzędzie skrótów i okładki bez ikon (poprawka po W3)
+
+- **Decyzja:** Rząd skrótów nad sekcjami Albumów ma kolejność Ulubione, Prywatne, „Dodaj album”, Kosz. Każdy skrót zajmuje równą część szerokości, a rząd się nie przewija. Przycisk `folder-plus` zniknął z górnego paska (zmiana D-376). Etykieta „Dodaj album” pochodzi od właściciela. Okno nazywania nadal ma tytuł „Nowy album”. Okładki Filmów i Zrzutów ekranu nie mają już ikony na pigułce.
+- **Dlaczego:** Właściciel zlecił tę kolejność i równe rozmieszczenie. Etykieta czasownikowa opisuje akcję w rzędzie, w którym pozostałe kafelki otwierają kolekcje.
+
+### D-384 · „+N” dzisiejszych dodań pod okładką albumu (poprawka po W3)
+
+- **Decyzja:** Obok liczby elementów albumu stoi „+N”: liczba elementów, które trafiły do folderu od lokalnej północy. Nowy plik liczy się od daty dodania w MediaStore. Element przeniesiony do albumu liczy się od chwili przeniesienia. Indeks zapisuje ją w nowej kolumnie `albumAddedAtMs` (migracja 15→16). Ustawiają ją przeniesienia Kliszy, wyjęcie z Prywatnych i synchronizacja, gdy element zmienia album. Ponowne podłączenie wiersza po zmianie wersji MediaStore nie jest przeniesieniem. Filmy i Zrzuty ekranu liczą nowe pliki. Granica dnia to `LocalDate.atStartOfDay` w strefie telefonu: doba przy zmianie czasu ma 23 albo 25 godzin, a nieistniejąca północ przesuwa się na pierwszą istniejącą chwilę. Przepływ budzi się o północy i co najmniej raz na minutę, więc wykrywa ręczną zmianę zegara i strefy. O północy „+N” zanika liniowo przez 2 s, a przy wyłączonych animacjach znika od razu. Kolor to zieleń kropki Ciemni: w ciemnym motywie `#73CC94` (9,6:1), a w jasnym ten sam odcień przyciemniony do `#257A4B` (5,1:1). Sama kropka `#2E8B57` ma na tle tylko 4,1:1, za mało dla tekstu 12 sp.
+- **Dlaczego:** Właściciel pytał, ile rzeczy dodano danego dnia do folderu. Usunięcia nie odejmują, bo „+N” mówi o dodaniach, a stan z północy nie jest zapisywany. Bez osobnej daty przeniesienia element przeniesiony dziś do albumu nie byłby widoczny w „+N”.
+
+### D-385 · Miniatura okładki w rozmiarze okładki (poprawka po W3)
+
+- **Decyzja:** Okładka większa od kafelka 4 kolumn zamawia miniaturę o krawędzi równej swojemu rozmiarowi, zaokrąglonej w górę do 90 px (okładka Albumów na POCO: 360 px). Gdy MediaStore zwraca dla zdjęcia miniaturę o krótszym boku mniejszym niż zamówiona krawędź, loader dekoduje oryginał z docelowym rozmiarem zamiast rozciągać miniaturę. Filmy nadal biorą miniaturę z MediaStore.
+- **Dlaczego:** Okładki brały miniaturę 270 px, a mają około 320 px. Środek zdjęcia 4:3 był więc powiększany z około 200 px. Właściciel zauważył słabą jakość okładki Aparatu.
+
+### D-386 · „Kopiuj” w Opcjach Przeglądarki (poprawka po W3)
+
+- **Decyzja:** Opcje Przeglądarki mają dla zdjęcia pozycję „Kopiuj” (`copy`), przed „Udostępnij”. Do schowka trafia adres treści MediaStore z nazwą pliku i typem MIME. Schowek należy do systemu, więc zawartość zostaje po zamknięciu Kliszy. Prawo odczytu dla aplikacji, w której użytkownik wkleja, system nadaje dopiero przy wklejeniu. Pozycji nie ma dla filmów ani w Prywatnych. Klisza nie pokazuje własnego potwierdzenia, bo od Androida 13 robi to system.
+- **Dlaczego:** Właściciel chce od razu wklejać zdjęcie w innej aplikacji. Wpis w schowku przeżywa blokadę Prywatnych, a wklejanie filmów obsługuje niewiele aplikacji.

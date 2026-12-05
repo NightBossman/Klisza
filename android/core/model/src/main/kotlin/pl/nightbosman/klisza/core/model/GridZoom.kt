@@ -13,11 +13,10 @@ object GridZoom {
         fractionY: Float, alignColumn: Boolean = true): GridReflow {
         require(index >= 0 && columns > 0 && width > gap * (columns - 1) && gap >= 0)
         val available = width - gap * (columns - 1)
-        val base = available / columns
-        val remainder = available % columns
-        val column = if (alignColumn) (0 until columns).lastOrNull { it * (base + gap) + minOf(it, remainder) <= x } ?: 0
+        val edge = available / columns
+        val margin = available % columns / 2
+        val column = if (alignColumn) (0 until columns).lastOrNull { margin + it * (edge + gap) <= x } ?: 0
             else index % columns
-        val edge = base + if (column < remainder) 1 else 0
         val leadingSlots = if (alignColumn) Math.floorMod(column - index % columns, columns) else 0
         return GridReflow(leadingSlots, index + leadingSlots, (fractionY.coerceIn(0f, 1f) * edge - y).roundToInt(), edge)
     }

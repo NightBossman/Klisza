@@ -14,7 +14,7 @@ import pl.nightbosman.klisza.core.model.SourceAppPolicy
 import pl.nightbosman.klisza.core.model.PRIVATE_ALBUM_PATH
 import pl.nightbosman.klisza.core.model.isTrashPath
 
-class IndexSyncStore(private val database: MediaIndex,
+class IndexSyncStore(private val database: MediaIndex, private val now: () -> Long = System::currentTimeMillis,
     private val datePolicy: () -> DatePolicy = { DatePolicy(Instant.now(), ZoneId.systemDefault()) }) {
     private val dao = database.media()
     private val albums = AlbumRepository(database)
@@ -26,6 +26,7 @@ class IndexSyncStore(private val database: MediaIndex,
 
     suspend fun apply(volume: String, records: List<MediaStoreRecord>, trackArrivals: Boolean = true) = database.withTransaction {
         val policy = datePolicy()
+        val syncedAt = now()
         val arrivals = mutableListOf<String>()
         val items = records.mapNotNull { record ->
             if (record.path.startsWith(PRIVATE_ALBUM_PATH, ignoreCase = true) ||
@@ -44,6 +45,8 @@ class IndexSyncStore(private val database: MediaIndex,
                 album.archiveToCiemnia && album.newItemsPolicy != NewItemsPolicy.NONE) {
                 arrivals += base.mediaId
             }
+            // A detached row has no album yet, so reattaching it is not a move into a folder.
+            val movedIn = old?.albumId != null && old.albumId != album.albumId
             val changed = old != null && (old.generationModified != record.generation ||
                 old.sizeBytes != record.sizeBytes || old.modifiedAtMs != record.modifiedAtMs ||
                 old.mediaType != record.mediaType || old.mimeType != record.mimeType)
@@ -77,7 +80,8 @@ class IndexSyncStore(private val database: MediaIndex,
                 meanBrightness = base.meanBrightness.takeUnless { changed },
                 laplacianVariance = base.laplacianVariance.takeUnless { changed },
                 enrichmentVersion = if (changed) 0 else base.enrichmentVersion,
-                ownerPackageName = record.ownerPackageName)
+                ownerPackageName = record.ownerPackageName,
+                albumAddedAtMs = if (movedIn) syncedAt else base.albumAddedAtMs)
         }
         dao.putItems(items)
         albums.reconcile(volume, FolderPresence { _, _ -> null })

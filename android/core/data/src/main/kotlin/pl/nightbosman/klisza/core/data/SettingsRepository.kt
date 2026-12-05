@@ -7,6 +7,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import pl.nightbosman.klisza.core.model.*
+import pl.nightbosman.klisza.core.model.Collection
 
 private val Context.settingsDataStore by preferencesDataStore(name = "settings")
 
@@ -40,6 +41,20 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     suspend fun setArchiveStep(albumId: String, step: ArchiveStep) {
         val key = stringPreferencesKey("archive_step_$albumId")
         store.edit { if (step == ArchiveStep.CLEAN) it.remove(key) else it[key] = step.name }
+    }
+
+    /** A collection keeps its own order once the user picks one; until then it follows the gallery order. */
+    fun collectionSort(collection: Collection) = store.data.map { preferences ->
+        val field = enumValues<SortField>().firstOrNull { it.name == preferences.read(collectionSortField(collection)) }
+        val direction = enumValues<SortDirection>().firstOrNull { it.name == preferences.read(collectionSortDirection(collection)) }
+        if (field != null && direction != null) MediaSort(field, direction) else null
+    }.distinctUntilChanged()
+
+    suspend fun setCollectionSort(collection: Collection, sort: MediaSort) {
+        store.edit {
+            it[collectionSortField(collection)] = sort.field.name
+            it[collectionSortDirection(collection)] = sort.direction.name
+        }
     }
 
     companion object {
@@ -79,6 +94,9 @@ private object Keys {
     val miuiBattery = booleanPreferencesKey("miui_battery_confirmed")
     val miuiPopups = booleanPreferencesKey("miui_popups_confirmed")
 }
+
+private fun collectionSortField(collection: Collection) = stringPreferencesKey("collection_sort_field_${collection.name}")
+private fun collectionSortDirection(collection: Collection) = stringPreferencesKey("collection_sort_direction_${collection.name}")
 
 private inline fun <reified T> Preferences.read(key: Preferences.Key<T>): T? =
     asMap()[key] as? T

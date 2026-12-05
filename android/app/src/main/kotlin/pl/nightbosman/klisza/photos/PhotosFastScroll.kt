@@ -43,7 +43,7 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline?, de
     val viewportSize by remember(grid) { derivedStateOf { grid.layoutInfo.viewportSize } }
     val spacing = with(units) { 2.dp.roundToPx() }
     val width = viewportSize.width
-    val tile = ((width - spacing * (density.columns - 1) + density.columns - 1) / density.columns).coerceAtLeast(1)
+    val tile = ((width - spacing * (density.columns - 1)) / density.columns).coerceAtLeast(1)
     val style = if (timeline?.header == DateHeader.DAY) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium
     val header = with(units) { (style.lineHeight.toDp() + 24.dp).roundToPx() }
     val metrics = remember(timeline, tile, header, spacing, headerHeights, items.size, density, leadingSlots) {

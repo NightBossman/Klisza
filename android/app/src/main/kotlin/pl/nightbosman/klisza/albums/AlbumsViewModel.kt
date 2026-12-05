@@ -12,6 +12,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import pl.nightbosman.klisza.INDEX_UPDATE_PERIOD_MS
+import pl.nightbosman.klisza.localDayStarts
 import pl.nightbosman.klisza.core.data.*
 import pl.nightbosman.klisza.core.files.SystemFolderHiding
 import pl.nightbosman.klisza.core.model.*
@@ -33,20 +34,22 @@ data class AlbumContent(val grid: PhotosState = PhotosState(), val album: AlbumE
 @OptIn(ExperimentalCoroutinesApi::class)
 class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRepository,
     private val preferences: SettingsRepository, private val sourceApps: SourceAppRepository? = null,
-    private val systemHiding: SystemFolderHiding? = null) : ViewModel() {
+    private val systemHiding: SystemFolderHiding? = null,
+    private val dayStarts: Flow<Long> = localDayStarts()) : ViewModel() {
     private val settings = preferences.settings
     private val reload = MutableStateFlow(0)
     private val defaultSort = settings.map { MediaSort(it.sortField, it.sortDirection) }.distinctUntilChanged()
     private val showHidden = settings.map { it.showHidden }.distinctUntilChanged()
-    val state = reload.flatMapLatest {
-        combine(showHidden.flatMapLatest { dao.observeAlbumCards(it).throttleLatest(INDEX_UPDATE_PERIOD_MS) }.distinctUntilChanged(),
+    val state = reload.flatMapLatest { dayStarts.flatMapLatest { day ->
+        combine(showHidden.flatMapLatest { dao.observeAlbumCards(it, day).throttleLatest(INDEX_UPDATE_PERIOD_MS) }.distinctUntilChanged(),
             settings.map { it.albumSort }.distinctUntilChanged(),
-            collectionCover(Collection.FAVORITES), collectionCover(Collection.VIDEOS),
-            collectionCover(Collection.SCREENSHOTS)) { cards, sort, favorites, videos, screenshots ->
+            collectionCover(Collection.FAVORITES, day), collectionCover(Collection.VIDEOS, day),
+            collectionCover(Collection.SCREENSHOTS, day)) { cards, sort, favorites, videos, screenshots ->
             AlbumsState(sortAlbums(cards, sort), mapOf(Collection.FAVORITES to favorites,
                 Collection.VIDEOS to videos, Collection.SCREENSHOTS to screenshots), loading = false)
-        }.catch { emit(AlbumsState(loading = false, failed = true)) }
-    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(), AlbumsState())
+        }
+    }.catch { emit(AlbumsState(loading = false, failed = true)) } }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), AlbumsState())
 
     internal val hiddenFolders = reload.flatMapLatest {
         combine(dao.observeAlbumCards(true), dao.observeHiddenOwners()) { cards, owners ->
@@ -123,14 +126,23 @@ class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRe
     }
 
     fun collection(collection: Collection, source: String?): Flow<AlbumContent> = readContent {
-        combine(dao.observeCollectionGrid(collection, source, source != null).gridUpdates(), defaultSort) { items, sort ->
+        combine(dao.observeCollectionGrid(collection, source, source != null).gridUpdates(), collectionSort(collection)) { items, sort ->
             AlbumContent(PhotosState(sort.sorted(items), loading = false, sort = sort))
         }
     }
 
     internal fun privateAlbum(): Flow<AlbumContent> = readContent {
-        combine(dao.observePrivateGrid().distinctUntilChanged(), defaultSort) { items, sort ->
+        combine(dao.observePrivateGrid().distinctUntilChanged(), collectionSort(Collection.PRIVATE)) { items, sort ->
             AlbumContent(PhotosState(sort.sorted(items), loading = false, sort = sort))
+        }
+    }
+
+    private fun collectionSort(collection: Collection) =
+        combine(preferences.collectionSort(collection), defaultSort) { own, fallback -> own ?: fallback }.distinctUntilChanged()
+
+    fun setCollectionSort(collection: Collection, sort: MediaSort, result: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            result(try { preferences.setCollectionSort(collection, sort); true } catch (_: IOException) { false })
         }
     }
 
@@ -170,8 +182,8 @@ class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRe
     }
 
     // Each cover scans the whole index, so it follows enrichment writes at the same pace as the album cards.
-    private fun collectionCover(collection: Collection) =
-        dao.observeCollectionCover(collection).throttleLatest(INDEX_UPDATE_PERIOD_MS).distinctUntilChanged()
+    private fun collectionCover(collection: Collection, dayStart: Long) =
+        dao.observeCollectionCover(collection, dayStart).throttleLatest(INDEX_UPDATE_PERIOD_MS).distinctUntilChanged()
 
     private fun readContent(load: () -> Flow<AlbumContent>) = reload.flatMapLatest {
         load().catch { emit(AlbumContent(PhotosState(loading = false, failed = true))) }

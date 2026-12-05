@@ -3,6 +3,8 @@ package pl.nightbosman.klisza.viewer
 import android.app.WallpaperManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -25,6 +27,7 @@ import pl.nightbosman.klisza.albums.privateShareUri
 import pl.nightbosman.klisza.core.designsystem.KliszaIconSizes
 import pl.nightbosman.klisza.core.designsystem.KliszaShapes
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
+import pl.nightbosman.klisza.core.designsystem.icons.Copy
 import pl.nightbosman.klisza.core.designsystem.icons.FolderPlus
 import pl.nightbosman.klisza.core.designsystem.icons.FolderInput
 import pl.nightbosman.klisza.core.designsystem.icons.Image
@@ -41,6 +44,7 @@ import pl.nightbosman.klisza.core.model.MediaType
 
 internal enum class ViewerAction(val label: Int, val failure: Int) {
     WALLPAPER(R.string.viewer_wallpaper, R.string.viewer_wallpaper_unavailable),
+    COPY(R.string.viewer_copy, R.string.viewer_copy_unavailable),
     SHARE(R.string.viewer_share, R.string.viewer_share_unavailable),
     OPEN_WITH(R.string.viewer_open_with, R.string.viewer_open_with_unavailable),
 }
@@ -60,6 +64,10 @@ internal fun ViewerOptionsSheet(type: MediaType, onDismiss: () -> Unit, onDetail
         }
         ViewerOption(R.string.viewer_details, KliszaIcons.Info, onDetails)
         if (type == MediaType.IMAGE && onWatermark != null) ViewerOption(R.string.watermark, KliszaIcons.Stamp, onWatermark)
+        // A clip outlives the Private lock, so private items are only shared on purpose.
+        if (systemActions && type == MediaType.IMAGE && !fromPrivate) ViewerOption(ViewerAction.COPY.label, KliszaIcons.Copy) {
+            onAction(ViewerAction.COPY)
+        }
         if (systemActions) {
             ViewerOption(ViewerAction.SHARE.label, KliszaIcons.Share2) { onAction(ViewerAction.SHARE) }
             ViewerOption(ViewerAction.OPEN_WITH.label, KliszaIcons.SquareArrowOutUpRight) { onAction(ViewerAction.OPEN_WITH) }
@@ -96,6 +104,7 @@ internal fun viewerMediaIntent(action: ViewerAction, uri: Uri, mime: String): In
         ViewerAction.SHARE -> Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri)
         ViewerAction.OPEN_WITH -> Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
         ViewerAction.WALLPAPER -> error("Wallpaper requires the platform crop activity")
+        ViewerAction.COPY -> error("Copying goes to the clipboard")
     }
     return intent.withMediaReadAccess(uri)
 }
@@ -107,9 +116,11 @@ internal fun launchViewerAction(context: Context, item: GridMediaItem, sourceUri
     return try {
         val uri = item.privateShareUri(context) ?: sourceUri
         if (uri.scheme != "content") return false
+        if (action == ViewerAction.COPY) return copyToClipboard(context, item, uri)
         val intent = when (action) {
             ViewerAction.WALLPAPER -> WallpaperManager.getInstance(context).getCropAndSetWallpaperIntent(uri)
                 .withMediaReadAccess(uri)
+            ViewerAction.COPY -> return false
             ViewerAction.SHARE, ViewerAction.OPEN_WITH -> {
                 val mime = item.mimeType.takeUnless { it.isBlank() || it == "application/octet-stream" }
                     ?: if (item.mediaType == MediaType.IMAGE) "image/*" else "video/*"
@@ -130,4 +141,12 @@ internal fun launchViewerAction(context: Context, item: GridMediaItem, sourceUri
     } catch (_: IllegalArgumentException) {
         false
     }
+}
+
+/** The clipboard keeps the content URI after Klisza closes; the system grants read access to the app that pastes. */
+private fun copyToClipboard(context: Context, item: GridMediaItem, uri: Uri): Boolean {
+    val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return false
+    val mime = item.mimeType.takeUnless { it.isBlank() || it == "application/octet-stream" } ?: "image/*"
+    clipboard.setPrimaryClip(ClipData(ClipDescription(item.displayName, arrayOf(mime)), ClipData.Item(uri)))
+    return true
 }

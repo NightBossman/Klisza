@@ -423,6 +423,23 @@ class MediaIndexTest {
         } catch (_: android.database.sqlite.SQLiteConstraintException) { }
     }
 
+    @Test fun migrationAddsAnEmptyAlbumArrivalTimeAndKeepsTheAddedDate() = runBlocking {
+        migrations.createDatabase(databaseName, 15).apply {
+            execSQL("INSERT INTO albums (albumId, volumeName, path, name, folderClass, coverMediaId, sortField, " +
+                "sortDirection, archiveToCiemnia, newItemsPolicy, missingSinceMs) VALUES " +
+                "('demo', 'external_primary', 'Pictures/Demo/', 'Demo', 'UNKNOWN', NULL, NULL, NULL, 0, 'REMIND', NULL)")
+            execSQL("INSERT INTO media_items (mediaId, volumeName, mediaStoreId, path, displayName, mediaType, mimeType, " +
+                "albumId, sizeBytes, width, height, rotationDegrees, modifiedAtMs, addedAtMs, isSuspiciousDate, " +
+                "generationModified, isPrivate, isMissing, enrichmentVersion) VALUES ('m1', 'external_primary', 1, " +
+                "'Pictures/Demo/m1.jpg', 'm1.jpg', 'IMAGE', 'image/jpeg', 'demo', 1, 1, 1, 0, 1, 5000, 0, 1, 0, 0, 0)")
+            close()
+        }
+        migrations.runMigrationsAndValidate(databaseName, 16, true, MediaIndex.MIGRATION_15_16).close()
+        val item = open().media().item("m1")!!
+        assertNull(item.albumAddedAtMs)
+        assertEquals(5000L, item.addedAtMs)
+    }
+
     @Test fun migrationFromOnePreservesSettingsAndRequestsOwnerBackfill() = runBlocking {
         migrations.createDatabase(databaseName, 1).apply {
             execSQL("INSERT INTO albums (albumId, volumeName, path, name, folderClass, archiveToCiemnia, newItemsPolicy) VALUES ('old', 'demo', 'Pictures/Demo/', 'Demo', 'OWN', 1, 'AUTO')")

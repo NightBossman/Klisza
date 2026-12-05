@@ -56,6 +56,7 @@ internal fun AlbumScreen(album: AlbumEntity?, collection: Collection?, selection
                 if (album != null && showAlbumMenu)
                     AlbumMenu(album, title, sort, onSort, onClaim, onPickCover, onRename, onHide, onDeleteAlbum,
                         onCleaner, onArchiveSettings, onSendMissing, onArchive)
+                else SortMenu(title, sort, onSort)
             }
             if (collection == Collection.SCREENSHOTS && (sources.isNotEmpty() || source != null))
                 SourceFilters(sources, source, onSource)
@@ -80,54 +81,37 @@ private fun AlbumMenu(album: AlbumEntity, name: String, sort: MediaSort, onSort:
     var expanded by remember { mutableStateOf(false) }
     var sorting by rememberSaveable { mutableStateOf(false) }
     var confirming by rememberSaveable { mutableStateOf(false) }
+    val entries = buildList {
+        add(KliszaMenuEntry(stringResource(R.string.sort_title), KliszaIcons.ArrowUpDown) { sorting = true })
+        add(KliszaMenuEntry(stringResource(R.string.album_set_cover), KliszaIcons.Image, enabled = onPickCover != null) {
+            onPickCover?.invoke()
+        })
+        if (onRename != null && FolderPolicy.operations(album.folderClass).canRename)
+            add(KliszaMenuEntry(stringResource(R.string.rename_action), KliszaIcons.Pencil, onClick = onRename))
+        when (album.folderClass) {
+            FolderClass.UNKNOWN -> add(KliszaMenuEntry(stringResource(R.string.claim_folder_action), KliszaIcons.FolderCheck) {
+                confirming = true
+            })
+            FolderClass.OWN -> add(KliszaMenuEntry(stringResource(R.string.claim_folder_undo), KliszaIcons.Undo2) { onClaim(false) })
+            else -> Unit
+        }
+        if (onHide != null && album.hideScope == null)
+            add(KliszaMenuEntry(stringResource(R.string.album_hide), KliszaIcons.EyeOff, onClick = onHide))
+        if (onArchiveSettings != null) add(KliszaMenuEntry(stringResource(if (album.archiveToCiemnia)
+            R.string.album_archive_settings else R.string.album_archive_enable), KliszaIcons.Archive, onClick = onArchiveSettings))
+        if (onSendMissing != null && album.archiveToCiemnia)
+            add(KliszaMenuEntry(stringResource(R.string.album_archive_send_missing), KliszaIcons.Ciemnia, onClick = onSendMissing))
+        if (onArchive != null && album.archiveToCiemnia)
+            add(KliszaMenuEntry(stringResource(R.string.album_archive_flow), KliszaIcons.Package, onClick = onArchive))
+        if (onCleaner != null) add(KliszaMenuEntry(stringResource(R.string.cleaner_album_action), KliszaIcons.Sparkles, onClick = onCleaner))
+    }
+    val delete = onDeleteAlbum?.let { KliszaMenuEntry(stringResource(R.string.album_delete_action), KliszaIcons.Trash2, tag = "album_delete", onClick = it) }
     Box {
         IconButton({ expanded = true }, Modifier.size(KliszaSpacing.touchTarget)) {
             Icon(KliszaIcons.EllipsisVertical, stringResource(R.string.claim_folder_menu, name))
         }
-        DropdownMenu(expanded, { expanded = false }) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.sort_title)) },
-                onClick = { expanded = false; sorting = true })
-            DropdownMenuItem(text = { Text(stringResource(R.string.album_set_cover)) }, enabled = onPickCover != null,
-                onClick = { expanded = false; onPickCover?.invoke() })
-            if (onRename != null && FolderPolicy.operations(album.folderClass).canRename) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.rename_action)) },
-                    onClick = { expanded = false; onRename() })
-            }
-            when (album.folderClass) {
-                FolderClass.UNKNOWN -> DropdownMenuItem(text = { Text(stringResource(R.string.claim_folder_action)) },
-                    onClick = { expanded = false; confirming = true })
-                FolderClass.OWN -> DropdownMenuItem(text = { Text(stringResource(R.string.claim_folder_undo)) },
-                    onClick = { expanded = false; onClaim(false) })
-                else -> Unit
-            }
-            if (onHide != null && album.hideScope == null) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.album_hide)) },
-                    leadingIcon = { Icon(KliszaIcons.EyeOff, null) },
-                    onClick = { expanded = false; onHide() })
-            }
-            if (onArchiveSettings != null) {
-                DropdownMenuItem(text = { Text(stringResource(if (album.archiveToCiemnia)
-                    R.string.album_archive_settings else R.string.album_archive_enable)) },
-                    leadingIcon = { Icon(KliszaIcons.Archive, null) },
-                    onClick = { expanded = false; onArchiveSettings() })
-            }
-            if (onSendMissing != null && album.archiveToCiemnia) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.album_archive_send_missing)) },
-                    onClick = { expanded = false; onSendMissing() })
-            }
-            if (onArchive != null && album.archiveToCiemnia) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.album_archive_flow)) },
-                    onClick = { expanded = false; onArchive() })
-            }
-            if (onCleaner != null) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.cleaner_album_action)) },
-                    onClick = { expanded = false; onCleaner() })
-            }
-            if (onDeleteAlbum != null) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.album_delete_action), color = MaterialTheme.colorScheme.error) },
-                    leadingIcon = { Icon(KliszaIcons.Trash2, null, tint = MaterialTheme.colorScheme.error) },
-                    onClick = { expanded = false; onDeleteAlbum() }, modifier = Modifier.testTag("album_delete"))
-            }
+        KliszaDropdownMenu(expanded, { expanded = false }) {
+            KliszaSortedMenuItems(entries, { expanded = false }, delete)
         }
     }
     if (sorting) MediaSortDialog(sort, { sorting = false }) { sorting = false; onSort(it) }
@@ -138,6 +122,24 @@ private fun AlbumMenu(album: AlbumEntity, name: String, sort: MediaSort, onSort:
         }, dismissButton = {
             KliszaTextButton({ confirming = false }) { Text(stringResource(R.string.claim_folders_cancel)) }
         })
+}
+
+/** Collections and read-only albums keep the menu next to the indicator, with sorting as the only option. */
+@Composable
+private fun SortMenu(name: String, sort: MediaSort, onSort: (MediaSort) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    var sorting by rememberSaveable { mutableStateOf(false) }
+    Box {
+        IconButton({ expanded = true }, Modifier.size(KliszaSpacing.touchTarget).testTag("album_menu")) {
+            Icon(KliszaIcons.EllipsisVertical, stringResource(R.string.claim_folder_menu, name))
+        }
+        KliszaDropdownMenu(expanded, { expanded = false }) {
+            KliszaSortedMenuItems(listOf(KliszaMenuEntry(stringResource(R.string.sort_title), KliszaIcons.ArrowUpDown) {
+                sorting = true
+            }), { expanded = false })
+        }
+    }
+    if (sorting) MediaSortDialog(sort, { sorting = false }) { sorting = false; onSort(it) }
 }
 
 @Composable

@@ -33,7 +33,7 @@ fun KliszaTheme(themeMode: ThemeMode = ThemeMode.LIGHT, dynamicColors: Boolean =
     CompositionLocalProvider(LocalKliszaAnimationsEnabled provides animationsEnabled) {
         MaterialExpressiveTheme(
             colorScheme = kliszaColorScheme(darkTheme, wallpaper), motionScheme = MotionScheme.expressive(),
-            shapes = KliszaShapes.material, typography = KliszaTypography, content = content,
+            shapes = KliszaShapes.material, typography = KliszaTypography, content = { MenuScrimHost(content) },
         )
     }
 }

@@ -2,10 +2,13 @@ package pl.nightbosman.klisza.core.model
 
 import java.security.MessageDigest
 
+/** Covers larger than a 4-column tile ask for their own edge, rounded up to a 90 px step to keep cache keys stable. */
+fun coverEdgePx(sizePx: Int): Int? = if (sizePx <= 1080 / GridDensity.COLS_4.columns) null else (sizePx + 89) / 90 * 90
+
 data class ThumbnailRequest(val uri: String, val mediaId: String, val generation: Long,
     val modifiedAtMs: Long, val sizeBytes: Long, val density: GridDensity = GridDensity.COLS_4,
-    val mediaType: MediaType = MediaType.IMAGE) {
-    val edgePx: Int get() = 1080 / density.columns
+    val mediaType: MediaType = MediaType.IMAGE, val coverEdgePx: Int? = null) {
+    val edgePx: Int get() = coverEdgePx ?: (1080 / density.columns)
     val cacheKey: String get() {
         val digest = MessageDigest.getInstance("SHA-256")
         listOf("1", uri, mediaId, generation.toString(), modifiedAtMs.toString(), sizeBytes.toString(),

@@ -12,8 +12,20 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
+import java.text.Collator
+import pl.nightbosman.klisza.albums.AlbumScreen
 import pl.nightbosman.klisza.albums.AlbumsState
 import pl.nightbosman.klisza.albums.AlbumsTab
+import pl.nightbosman.klisza.core.data.AlbumEntity
+import pl.nightbosman.klisza.core.model.Collection
+import pl.nightbosman.klisza.core.model.FolderClass
+import pl.nightbosman.klisza.core.model.MediaSort
 import pl.nightbosman.klisza.ciemnia.DarkroomStatusCard
 import pl.nightbosman.klisza.core.designsystem.KliszaTheme
 import pl.nightbosman.klisza.core.model.PolishFormats
@@ -62,17 +74,78 @@ class GalleryChromeTest {
         compose.onNodeWithText(text(R.string.new_album)).assertDoesNotExist()
     }
 
-    @Test fun newAlbumIsTheRightmostActionOnlyOnAlbums() {
-        var tab by mutableStateOf(GalleryTab.ALBUMS)
+    @Test fun addAlbumIsTheThirdOfFourEvenlySpacedShortcuts() {
         var created = 0
-        show { GalleryShell(tab, { tab = it }, {}, {}, photos = {}, albums = {}, onNewAlbum = { created++ }) }
-        val menu = compose.onNodeWithContentDescription(text(R.string.gallery_menu)).getBoundsInRoot()
-        val newAlbum = compose.onNodeWithTag("albums_new").assertContentDescriptionEquals(text(R.string.new_album))
-        assertTrue(newAlbum.getBoundsInRoot().left >= menu.right - 1.dp)
-        newAlbum.performClick()
+        show { AlbumsTab(AlbumsState(loading = false), onNewAlbum = { created++ }) }
+        val tags = listOf("collection_FAVORITES", "collection_PRIVATE", "albums_new", "collection_TRASH")
+        val bounds = tags.map { compose.onNodeWithTag(it).assertIsDisplayed().getBoundsInRoot() }
+        assertEquals(tags, tags.sortedBy { tag -> bounds[tags.indexOf(tag)].left.value })
+        val widths = bounds.map { (it.right - it.left).value }
+        widths.forEach { assertEquals(widths.first(), it, 1f) }
+        val gaps = bounds.zipWithNext { left, right -> (right.left - left.right).value }
+        gaps.forEach { assertEquals(gaps.first(), it, 1f) }
+        compose.onNodeWithTag("albums_new").assertTextEquals(text(R.string.albums_add)).performClick()
         compose.runOnIdle { assertEquals(1, created) }
-        compose.onNodeWithTag("tab_PHOTOS").performClick()
+        show { GalleryShell(GalleryTab.ALBUMS, {}, {}, {}, photos = {}, albums = {}) }
         compose.onNodeWithTag("albums_new").assertDoesNotExist()
+    }
+
+    @Test fun albumMenuIsAlphabeticalWithIconsAndDeleteBelowALine() {
+        val album = AlbumEntity("a", "external_primary", "Pictures/Demo/", "Demo", FolderClass.OWN, archiveToCiemnia = true)
+        show {
+            AlbumScreen(album, null, null, {}, {}, MediaSort(), {}, {}, emptyList(), null, {}, null, onPickCover = {},
+                onRename = {}, selectionActions = {}, onHide = {}, onDeleteAlbum = {}, onCleaner = {},
+                onArchiveSettings = {}, onSendMissing = {}, onArchive = {}) {}
+        }
+        compose.onNodeWithContentDescription(PolishFormats.text(compose.activity.getString(R.string.claim_folder_menu, "Demo")))
+            .performClick()
+        compose.waitForIdle()
+        val rows = compose.onAllNodes(hasClickAction() and hasAnyAncestor(isPopup())).fetchSemanticsNodes()
+            .sortedBy { it.boundsInRoot.top }
+        val labels = rows.map { node -> node.config[SemanticsProperties.Text].joinToString("") { it.text } }
+        val collator = Collator.getInstance(PolishFormats.locale)
+        assertEquals(text(R.string.album_delete_action), labels.last())
+        assertEquals(labels.dropLast(1).sortedWith(collator), labels.dropLast(1))
+        assertTrue(labels.size >= 9)
+        val line = compose.onNodeWithTag("menu_divider", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue(line.top >= rows[rows.size - 2].boundsInRoot.bottom - 1f)
+        assertTrue(line.bottom <= rows.last().boundsInRoot.top + 1f)
+    }
+
+    @Test fun collectionsKeepAMenuNextToTheIndicator() {
+        var sorted: MediaSort? = null
+        show {
+            AlbumScreen(null, Collection.VIDEOS, null, {}, {}, MediaSort(), { sorted = it }, {}, emptyList(), null, {}, null,
+                onPickCover = null, onRename = null, selectionActions = {},
+                ciemniaAction = { androidx.compose.foundation.layout.Spacer(Modifier.size(48.dp).testTag("indicator")) }) {}
+        }
+        val indicator = compose.onNodeWithTag("indicator").getBoundsInRoot()
+        val menu = compose.onNodeWithTag("album_menu").assertIsDisplayed()
+        assertTrue(menu.getBoundsInRoot().left >= indicator.right - 1.dp)
+        menu.performClick()
+        compose.onNode(hasText(text(R.string.sort_title)) and hasAnyAncestor(isPopup())).performClick()
+        compose.onNode(isDialog()).assertExists()
+        compose.runOnIdle { assertEquals(null, sorted) }
+    }
+
+    @Test fun openingAThreeDotMenuDimsTheScreenAndClosingRestoresIt() {
+        show {
+            GalleryShell(GalleryTab.PHOTOS, {}, {}, {}, photos = {
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().testTag("photos_area"))
+            }, albums = {})
+        }
+        fun brightness() = compose.onNodeWithTag("photos_area").captureToImage().asAndroidBitmap().let {
+            val pixel = it.getPixel(it.width / 2, it.height / 2)
+            (android.graphics.Color.red(pixel) + android.graphics.Color.green(pixel) + android.graphics.Color.blue(pixel)) / 3
+        }
+        val before = brightness()
+        compose.onNodeWithContentDescription(text(R.string.gallery_menu)).performClick()
+        compose.waitForIdle()
+        val open = brightness()
+        assertTrue("$before -> $open", open < before * .7)
+        compose.onNode(hasText(text(R.string.settings_title)) and hasAnyAncestor(isPopup())).performClick()
+        compose.waitForIdle()
+        assertEquals(before.toFloat(), brightness().toFloat(), 2f)
     }
 
     @Test fun backArrowSitsInTheHeadingLine() {

@@ -89,12 +89,13 @@ Wartości referencyjne. Agent może je wygenerować w Material Theme Builder z z
 | `viewer.content` | `#FFFFFF`, drugorzędny `#FFFFFFCC` | Tekst i ikony przeglądarki |
 | `viewer.scrimTop` | gradient `#0000008C` → przezroczysty, 120 dp | Pod nagłówkiem przeglądarki |
 | `viewer.scrimBottom` | przezroczysty → `#000000A6`, 180 dp | Pod paskiem klatek i dolnym paskiem |
-| `badge.content` | `#FFFFFF` z cieniem 1 dp `#00000066` | Znaczki na kafelkach |
-| `badge.scrim` | gradient z narożnika `#00000073` → przezroczysty, na 40% boku kafelka | Pod znaczkami |
+| `badge.content` | `#FFFFFF` | Znaczki na kafelkach |
+| `badge.halo` | `#00000099` rozmyte wzdłuż obrysu ikony i tekstu: 3 dp, 2 dp i 1,5 dp przy 4, 8 i 12 kolumnach | Pod znaczkami (D-381) |
 | `darkroom.room` | `#120D0C` | Okno ciemni w obu motywach |
 | `darkroom.glow` | `#F2542D`, krycie 14% w spoczynku, 32% podczas wysyłki | Poświata okna ciemni |
 | `darkroom.content` | `#F3E9E2`, drugorzędny `#C9BDB4` | Tekst w oknie ciemni |
 | `status.connected` | jasny `#2E8B57`, ciemny `#73CC94` | Kropka „połączono” we wskaźniku Ciemni |
+| `status.addedToday` | jasny `#257A4B`, ciemny `#73CC94` | „+N” pod okładką albumu. W jasnym motywie odcień ciemniejszy od kropki, bo tekst 12 sp wymaga 4,5:1 (D-384) |
 
 ## 4. Typografia
 
@@ -161,11 +162,12 @@ Wartości referencyjne. Agent może je wygenerować w Material Theme Builder z z
 
 | Akcja lub znaczenie | Ikona |
 |---|---|
-| Wyślij do Ciemni, wskaźnik Ciemni | znak Ciemni (własny) |
+| Wyślij do Ciemni, Wyślij brakujące, wskaźnik Ciemni | znak Ciemni (własny) |
 | Ulubione | `heart` (wypełnione, gdy aktywne) |
 | Usuń, Kosz | `trash-2` |
 | Opcje / menu | `ellipsis` / `ellipsis-vertical` |
-| Dodaj do albumu / Nowy album | `folder-plus` / `plus` |
+| Dodaj do albumu, Dodaj album / Nowy album | `folder-plus` / `plus` |
+| Oznacz jako mój folder / Cofnij oznaczenie | `folder-check` / `undo-2` |
 | Przenieś / Kopiuj | `folder-input` / `copy` |
 | Ustaw jako okładkę / tapetę | `image` / `wallpaper` |
 | Szczegóły | `info` |
@@ -176,8 +178,9 @@ Wartości referencyjne. Agent może je wygenerować w Material Theme Builder z z
 | Ukryj / Pokaż | `eye-off` / `eye` |
 | Prywatne / odblokuj | `lock` / `fingerprint` |
 | Filmy / Zrzuty ekranu | `clapperboard` / `smartphone` |
-| Sprzątacz / Statystyki / Ustawienia | `sparkles` / `chart-column` / `settings` |
-| Archiwizuj w Ciemni | `archive` |
+| Sprzątacz, Uprzątnij album / Statystyki / Ustawienia | `sparkles` / `chart-column` / `settings` |
+| Układ i sortowanie albumów / Pokaż w siatce / Ignoruj | `layout-grid` / `grid-3x3` / `ban` |
+| Archiwizuj w Ciemni, Ustawienia archiwizacji / Archiwizuj album | `archive` / `package` |
 | Sortuj | `arrow-up-down` |
 | Wstecz | `arrow-left` |
 | Odtwórz / Wstrzymaj / Prędkość | `play` / `pause` / `gauge` |
@@ -224,14 +227,16 @@ Gdy przypięta wersja nie zna danego typu, agent używa najbliższego dostępneg
 
 ```
 ┌──────────────────────────────────────────────┐
-│ ( Zdjęcia │ Albumy )       [◫•]   [⋮]   [+] │
+│ ( Zdjęcia │ Albumy )             [◫•]   [⋮] │
 └──────────────────────────────────────────────┘
 ```
 
 - Wysokość 64 dp, tło `surface`.
 - Zakładki to połączona grupa przycisków z segmentami po 40 dp wysokości. Wybrany segment ma tło `primaryContainer`, a tekst labelLarge.
 - `[◫•]` to wskaźnik Ciemni (znak Ciemni z kropką stanu lub pierścieniem postępu), z celem dotyku 48 dp. Kropka stanu ma 8 dp i obwódkę 2 dp w kolorze `surface`, a jej środek leży na prawym górnym rogu znaku, który zakrywa (D-377). Ten sam wskaźnik jest w nagłówku albumu.
-- `[+]` to „Nowy album” (`folder-plus`), widoczny tylko na zakładce Albumy, skrajny po prawej (D-376).
+- „Dodaj album” jest w rzędzie skrótów zakładki Albumy, a nie w pasku (DS-EKRANY-5, D-383).
+- `[⋮]` stoi na prawo od wskaźnika Ciemni na każdym ekranie, który ma wskaźnik: w galerii, w albumie i w kolekcjach Ulubione, Filmy, Zrzuty ekranu i Prywatne. Kolekcja ma w menu „Sortuj”, a jej kolejność jest zapamiętana osobno (D-380).
+- **Menu trzech kropek:** otwarcie przyciemnia ekran płynnie, tak samo jak okno dialogowe (czarna warstwa z `backgroundDimAmount` motywu, sprężyna efektów M3). Każda pozycja ma ikonę Lucide 24 dp. W menu albumu pozycje są w porządku alfabetycznym, a „Usuń album” stoi na końcu pod linią 1 dp `outlineVariant` (D-380).
 - Ekrany otwierane z galerii (Centrum Ciemni, Ustawienia, album, Kosz, Statystyki, Sprzątacz i pozostałe) mają w linii nagłówka strzałkę `arrow-left` z celem dotyku 48 dp. Strzałka stoi przy lewej krawędzi treści. Tekstowego przycisku „Wstecz” nie ma nigdzie w aplikacji (D-375).
 
 ### DS-EKRANY-2 · Zdjęcia
@@ -261,8 +266,9 @@ Piątek, 2 października
   | Odsunięcie od krawędzi | 6 dp | 4 dp | 3 dp |
   | Czas filmu | obok ikony, labelSmall | brak | brak |
 
-- **Rogi:** prawy dolny to typ, lewy dolny serce, lewy górny „na PC”, prawy górny pole zaznaczenia.
-- **Tło znaczka:** `badge.scrim` jest rysowany tylko w rogach, w których jest znaczek.
+- **Rogi:** lewy dolny to typ (ikona, a obok czas filmu), prawy dolny serce, lewy górny „na PC”, prawy górny pole zaznaczenia (D-381).
+- **Tło znaczka:** zamiast tła w rogu `badge.halo`, czyli miękka ciemna poświata wzdłuż obrysu ikony i tekstu. Znaczek nie ma obrysu ani przesuniętego cienia, a róg zdjęcia nie jest przyciemniany (D-381).
+- **Rozmiar:** wszystkie kolumny siatki mają tę samą krawędź w całych pikselach, a kafelek jest kwadratem. Resztę szerokości ekranu dzielą zewnętrzne marginesy (D-382).
 - **Kosz:** w lewym dolnym rogu plakietka „3 dni” albo „czeka na wysyłkę” (pigułka `#000000A6`, labelSmall).
 
 ### DS-EKRANY-4 · Zaznaczanie
@@ -275,18 +281,19 @@ Piątek, 2 października
 ### DS-EKRANY-5 · Albumy
 
 ```
- ┌────┐ ┌────┐ ┌────┐
- │ ♥  │ │ 🗑 │ │ 🔒 │   ← kolekcje (przewijane)
- └────┘ └────┘ └────┘
- Ulubione Kosz  Prywatne
+ ┌────┐   ┌────┐   ┌────┐   ┌────┐
+ │ ♥  │   │ 🔒 │   │ +▭ │   │ 🗑 │   ← skróty, równo rozmieszczone
+ └────┘   └────┘   └────┘   └────┘
+ Ulubione Prywatne  Dodaj    Kosz
+                    album
 
  Aparat, filmy i zrzuty
  ┌───────┐ ┌───────┐ ┌───────┐
  │okładka│ │okładka│ │okładka│
- │       │ │  🎞   │ │  📱   │
+ │       │ │       │ │       │
  └───────┘ └───────┘ └───────┘
  Aparat     Filmy     Zrzuty ekranu
- 412        96        58
+ 412 +3     96        58 +1
 
  Moje albumy
  ┌───────┐ ┌───────┐ ┌───────┐
@@ -298,11 +305,13 @@ Piątek, 2 października
  568                  302
 ```
 
-- **Kolekcje:** kafelki 72 dp z zaokrągleniem 20 dp. Ulubione ma miniaturę najnowszego elementu z ikoną na pigułce. Kosz ma samą ikonę na `surfaceContainerHigh`, a Prywatne samą kłódkę.
-- **Aparat, filmy i zrzuty** to pierwsza sekcja: albumy aparatu, a po nich Filmy i Zrzuty ekranu jako okładki albumów z miniaturą najnowszego elementu i ikoną na pigułce (D-376).
+- **Skróty:** Ulubione, Prywatne, „Dodaj album” (`folder-plus`) i Kosz w jednym rzędzie, każdy w równej części szerokości. Kafelki 72 dp z zaokrągleniem 20 dp. Ulubione ma miniaturę najnowszego elementu z ikoną na pigułce. Kosz, Prywatne i „Dodaj album” mają samą ikonę na `surfaceContainerHigh` (D-383).
+- **Aparat, filmy i zrzuty** to pierwsza sekcja: albumy aparatu, a po nich Filmy i Zrzuty ekranu jako okładki albumów z miniaturą najnowszego elementu, bez ikony na okładce (D-376, D-383).
+- **Okładka ma miniaturę w swoim rozmiarze:** okładka większa od kafelka 4 kolumn zamawia krawędź zaokrągloną w górę do 90 px. Gdy miniatura MediaStore jest mniejsza, Klisza dekoduje oryginał zamiast ją rozciągać (D-385).
 - **Okładki albumów:**
   - zaokrąglenie 16 dp; obszar dotyku ma u dołu zaokrąglenie 4 dp, żeby nie ucinał podpisu;
   - nazwa w titleSmall (pogrubiona), najwyżej 2 linie, a pod nią liczba w labelMedium `onSurfaceVariant` z kryciem 78% (kontrast co najmniej 4,5:1 w obu motywach);
+  - obok liczby „+N” w labelMedium z wagą 600 w `status.addedToday`: elementy, które trafiły do folderu od lokalnej północy (nowe pliki i przeniesione do albumu). Filmy i Zrzuty ekranu liczą nowe pliki. O północy, także przy otwartej zakładce, „+N” zanika liniowo przez 2 s. Doba to dzień kalendarzowy według zegara telefonu, więc przy zmianie czasu trwa 23 albo 25 godzin (D-384);
   - album archiwizowany ma w lewym dolnym rogu okładki pigułkę z małym pierścieniem postępu i „412/430” (cyfry tabelaryczne);
   - plakietka „18 nowych” ma tło `primaryContainer`.
 

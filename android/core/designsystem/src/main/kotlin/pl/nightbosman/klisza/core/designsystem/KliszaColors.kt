@@ -25,13 +25,15 @@ object KliszaSpecialColors {
     val viewerAudioScrim = Color(0x6C000000)
     val viewerAudioUnavailable = Color(0xFFB3B3B3)
     val badgeContent = Color.White
-    val badgeShadow = Color(0x66000000)
-    val badgeScrim = Color(0x73000000)
+    /** Blurred along the badge outline only, so photo corners stay undarkened. */
+    val badgeHalo = Color(0x99000000)
     val darkroomContent = Color(0xFFF3E9E2)
     val darkroomSecondary = Color(0xFFC9BDB4)
     val darkroomIdleGlow = KliszaBrand.lamp.copy(alpha = .14f)
     val darkroomSendingGlow = KliszaBrand.lamp.copy(alpha = .32f)
     fun connected(darkTheme: Boolean) = if (darkTheme) Color(0xFF73CC94) else Color(0xFF2E8B57)
+    /** The connected green; in the light theme one shade darker, because 12 sp text needs 4.5:1 on surface. */
+    fun addedToday(darkTheme: Boolean) = if (darkTheme) Color(0xFF73CC94) else Color(0xFF257A4B)
 }
 
 fun kliszaColorScheme(darkTheme: Boolean, wallpaper: ColorScheme? = null): ColorScheme {

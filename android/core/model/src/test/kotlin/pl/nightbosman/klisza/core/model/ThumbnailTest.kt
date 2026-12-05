@@ -18,6 +18,12 @@ class ThumbnailTest {
         assertNotEquals(request.copy(uri = "ab", mediaId = "c").cacheKey,
             request.copy(uri = "a", mediaId = "bc").cacheKey)
     }
+    @Test fun coversLargerThanAFourColumnTileAskForTheirOwnEdge() {
+        assertEquals(listOf(null, null, 360, 360, 540), listOf(198, 270, 271, 319, 480).map(::coverEdgePx))
+        val cover = request.copy(coverEdgePx = coverEdgePx(319))
+        assertEquals(360, cover.edgePx)
+        assertNotEquals(request.cacheKey, cover.cacheKey)
+    }
     @Test fun memoryBudgetScalesWithDeviceAndKeepsBounds() {
         assertEquals(32 * 1024 * 1024, ThumbnailMemory.budgetBytes(256, false))
         assertEquals(16 * 1024 * 1024, ThumbnailMemory.budgetBytes(256, true))

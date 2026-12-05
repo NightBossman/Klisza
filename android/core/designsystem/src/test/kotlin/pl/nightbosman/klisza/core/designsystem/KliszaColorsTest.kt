@@ -55,6 +55,7 @@ class KliszaColorsTest {
             }
             assertTrue(contrast(scheme.outline, scheme.surface) >= 3.0)
             assertTrue(contrast(KliszaSpecialColors.connected(dark), scheme.surface) >= 3.0)
+            assertTrue(contrast(KliszaSpecialColors.addedToday(dark), scheme.surface) >= 4.5)
             assertNotEquals(KliszaBrand.lamp, scheme.error)
         }
         assertTrue(contrast(KliszaSpecialColors.viewerContent, KliszaSpecialColors.viewerBackground) >= 4.5)

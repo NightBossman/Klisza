@@ -372,7 +372,6 @@ class NavigationScreenTest {
 
     private fun openTrash() {
         compose.onNodeWithTag("tab_ALBUMS").performClick()
-        compose.onNodeWithTag("album_collections").performScrollToNode(hasTestTag("collection_TRASH"))
         compose.onNodeWithTag("collection_TRASH").performClick()
         waitForTag("trash_screen")
     }

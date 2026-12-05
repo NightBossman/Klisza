@@ -1,13 +1,18 @@
 package pl.nightbosman.klisza.albums
 
 import android.graphics.Bitmap
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.*
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -16,14 +21,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -42,7 +50,7 @@ import pl.nightbosman.klisza.photos.request
 internal fun AlbumsTab(state: AlbumsState = AlbumsState(loading = false), columns: Int = 3, list: Boolean = false,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap? = { null }, onRetry: () -> Unit = {},
     onAlbum: (String) -> Unit = {}, onCollection: (Collection) -> Unit = {},
-    suggestion: (@Composable () -> Unit)? = null) {
+    suggestion: (@Composable () -> Unit)? = null, onNewAlbum: (() -> Unit)? = null) {
     val sections = remember(state.cards) { state.cards.groupBy { card ->
         when {
             card.isCamera() -> R.string.albums_capture
@@ -55,9 +63,11 @@ internal fun AlbumsTab(state: AlbumsState = AlbumsState(loading = false), column
         horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid),
         verticalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid)) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-            LazyRow(Modifier.testTag("album_collections"), horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid)) {
-                items(PinnedCollections, key = { it.name }) { collection ->
-                    CollectionTile(collection, state.covers[collection], loadThumbnail) { onCollection(collection) }
+            Row(Modifier.fillMaxWidth().testTag("album_collections")) {
+                for (collection in PinnedCollections) {
+                    if (collection == Collection.TRASH && onNewAlbum != null) ShortcutTile(stringResource(R.string.albums_add),
+                        KliszaIcons.FolderPlus, Modifier.weight(1f).testTag("albums_new"), onClick = onNewAlbum)
+                    CollectionTile(collection, state.covers[collection], loadThumbnail, Modifier.weight(1f)) { onCollection(collection) }
                 }
             }
         }
@@ -94,7 +104,7 @@ internal fun AlbumsTab(state: AlbumsState = AlbumsState(loading = false), column
 }
 
 private val CaptureCollections = listOf(Collection.VIDEOS, Collection.SCREENSHOTS)
-private val PinnedCollections = Collection.entries - CaptureCollections
+private val PinnedCollections = listOf(Collection.FAVORITES, Collection.PRIVATE, Collection.TRASH)
 
 /** Small bottom corners keep the ripple clip away from the first glyph of the count. */
 private val AlbumTileShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomEnd = 4.dp, bottomStart = 4.dp)
@@ -106,15 +116,28 @@ private fun SectionHeading(label: Int) {
 
 @Composable
 private fun CollectionTile(collection: Collection, cover: CollectionCover?,
-    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onClick: () -> Unit) {
-    Column(Modifier.width(92.dp).clip(KliszaShapes.collection).testTag("collection_${collection.name}")
-        .clickable(role = Role.Button, onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        CoverImage(cover?.cover, Modifier.size(72.dp), KliszaShapes.collection, collection.icon, loadThumbnail) {
-            if (cover != null) CollectionBadge(collection, Modifier.align(Alignment.BottomCenter))
-        }
-        Text(stringResource(collection.label), style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
+    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, modifier: Modifier, onClick: () -> Unit) {
+    ShortcutTile(stringResource(collection.label), collection.icon, modifier.testTag("collection_${collection.name}"),
+        cover = { shape ->
+            CoverImage(cover?.cover, Modifier.size(72.dp), shape, collection.icon, loadThumbnail) {
+                if (cover != null) CollectionBadge(collection, Modifier.align(Alignment.BottomCenter))
+            }
+        }, onClick = onClick) {
         if (cover != null) AlbumCount(cover.itemCount)
+    }
+}
+
+/** One of the evenly spaced shortcuts above the album sections. */
+@Composable
+private fun ShortcutTile(label: String, icon: ImageVector, modifier: Modifier,
+    cover: (@Composable (Shape) -> Unit)? = null, onClick: () -> Unit, extra: @Composable () -> Unit = {}) {
+    Column(modifier.clip(KliszaShapes.collection).clickable(role = Role.Button, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (cover != null) cover(KliszaShapes.collection)
+        else Box(Modifier.size(72.dp).clip(KliszaShapes.collection).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            contentAlignment = Alignment.Center) { Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Text(label, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
+        extra()
     }
 }
 
@@ -129,12 +152,10 @@ private fun CollectionBadge(collection: Collection, modifier: Modifier) {
 private fun CollectionAlbumTile(collection: Collection, cover: CollectionCover?, list: Boolean,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onClick: () -> Unit) {
     AlbumTileLayout(Modifier.testTag("collection_${collection.name}"), list, onClick, cover = { modifier ->
-        CoverImage(cover?.cover, modifier, KliszaShapes.albumCover, collection.icon, loadThumbnail) {
-            if (cover != null) CollectionBadge(collection, Modifier.align(Alignment.BottomCenter))
-        }
+        CoverImage(cover?.cover, modifier, KliszaShapes.albumCover, collection.icon, loadThumbnail)
     }) {
         AlbumName(stringResource(collection.label))
-        if (cover != null) AlbumCount(cover.itemCount)
+        if (cover != null) AlbumTileCount(cover.itemCount, cover.addedToday)
     }
 }
 
@@ -162,7 +183,7 @@ private fun AlbumTile(card: AlbumCard, list: Boolean, loadThumbnail: suspend (Th
         }
     }) {
         AlbumName(name)
-        AlbumTileCount(card.itemCount)
+        AlbumTileCount(card.itemCount, card.addedToday)
         if (archived && list) ArchiveProgress(card)
     }
 }
@@ -175,11 +196,34 @@ private fun HiddenBadge(modifier: Modifier) {
 }
 
 @Composable
-private fun AlbumTileCount(count: Int) {
-    if (count == 0) Text(stringResource(R.string.album_empty_card), style = MaterialTheme.typography.labelMedium,
-        color = albumCountColor())
-    else AlbumCount(count)
+private fun AlbumTileCount(count: Int, addedToday: Int) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (count == 0) Text(stringResource(R.string.album_empty_card), style = MaterialTheme.typography.labelMedium,
+            color = albumCountColor())
+        else AlbumCount(count)
+        AddedToday(addedToday)
+    }
 }
+
+/** Items that reached the folder since local midnight; at midnight the label fades out over two seconds. */
+@Composable
+private fun AddedToday(count: Int) {
+    val shown = remember { object { var value = count } }
+    if (count > 0) shown.value = count
+    val animations = LocalKliszaAnimationsEnabled.current
+    val enter = if (animations) fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) else EnterTransition.None
+    AnimatedVisibility(count > 0, enter = enter,
+        exit = if (animations) fadeOut(tween(ADDED_TODAY_FADE_MS, easing = LinearEasing)) else ExitTransition.None) {
+        val formatted = PolishFormats.number().format(shown.value)
+        val description = stringResource(R.string.albums_added_today, formatted)
+        Text(stringResource(R.string.albums_added_today_badge, formatted), Modifier.padding(start = 6.dp)
+            .testTag("added_today").semantics { contentDescription = description },
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = KliszaSpecialColors.addedToday(MaterialTheme.colorScheme.surface.luminance() < .5f))
+    }
+}
+
+internal const val ADDED_TODAY_FADE_MS = 2_000
 
 @Composable
 private fun AlbumName(name: String) {
@@ -221,7 +265,10 @@ internal fun CoverImage(cover: GridMediaItem?, modifier: Modifier, shape: Shape,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, uri: android.net.Uri? = null,
     overlay: @Composable BoxScope.() -> Unit = {}) {
     val context = LocalContext.current
-    val request = remember(context, cover, uri) { cover?.request(context, GridDensity.COLS_4, uri) }
+    var sizePx by remember { mutableIntStateOf(0) }
+    val request = remember(context, cover, uri, sizePx) {
+        cover?.takeIf { sizePx > 0 }?.request(context, GridDensity.COLS_4, uri, coverEdgePx(sizePx))
+    }
     val hash = cover?.thumbHash
     var preview by remember(hash) { mutableStateOf(hash?.let(ThumbHashPreview::cached)) }
     var image by remember(request) { mutableStateOf<Bitmap?>(null) }
@@ -229,7 +276,8 @@ internal fun CoverImage(cover: GridMediaItem?, modifier: Modifier, shape: Shape,
         if (image == null && preview == null && hash != null) preview = ThumbHashPreview.load(hash)
     }
     LaunchedEffect(request) { image = request?.let { loadThumbnail(it) } }
-    Box(modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+    Box(modifier.onSizeChanged { sizePx = maxOf(it.width, it.height) }.clip(shape)
+        .background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
         val bitmap = image ?: preview
         if (bitmap == null) Icon(fallback, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         else Image(bitmap.asImageBitmap(), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)

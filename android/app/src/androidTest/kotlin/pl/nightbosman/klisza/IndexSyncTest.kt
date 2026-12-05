@@ -145,6 +145,32 @@ class IndexSyncTest {
         assertEquals(3, db.media().observeAlbumGrid(albumId).first().size)
     }
 
+    @Test fun albumsCountWhatReachedTheFolderSinceMidnightIncludingMoves() = runBlocking {
+        val midnight = System.currentTimeMillis() - 60_000
+        val yesterday = midnight - 86_400_000
+        suspend fun added(path: String) = db.media().observeAlbumCards(dayStart = midnight).first()
+            .single { it.albumPath == path }.addedToday
+        source.rows = listOf(record(1).copy(addedAtMs = yesterday), record(2).copy(addedAtMs = midnight + 1),
+            record(3).copy(path = "Pictures/Other/3.png", addedAtMs = yesterday),
+            record(4).copy(path = "Pictures/Other/4.png", addedAtMs = yesterday))
+        sync.synchronize()
+        assertEquals(1, added("Pictures/Demo/"))
+        assertEquals(0, added("Pictures/Other/"))
+        assertEquals(0, db.media().observeAlbumCards().first().sumOf { it.addedToday })
+        source.current = MediaStoreVersion("v1", 2)
+        source.rows = source.rows.map { if (it.id == 3L) it.copy(path = "Pictures/Demo/3.png", generation = 2) else it }
+        sync.synchronize()
+        assertEquals(2, added("Pictures/Demo/"))
+        val other = db.media().storeItem("demo", 4)!!.albumId!!
+        val first = db.media().storeItem("demo", 1)!!
+        db.media().relocateItem(first.mediaId, other, "demo", 1, "Pictures/Other/1.png", "1.png", 3)
+        assertEquals(1, added("Pictures/Other/"))
+        source.current = MediaStoreVersion("v2", 3)
+        source.rows = source.rows.map { if (it.id == 1L) it.copy(path = "Pictures/Other/1.png", generation = 3) else it }
+        sync.synchronize()
+        assertEquals("A version reset reattaches rows without moving them", 0, added("Pictures/Other/"))
+    }
+
     private fun record(id: Long, generation: Long = 1) = MediaStoreRecord(id, "Pictures/Demo/$id.png",
         "$id.png", MediaType.IMAGE, "image/png", 100, modifiedAtMs = 1000, generation = generation)
 

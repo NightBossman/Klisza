@@ -85,7 +85,7 @@ class PhotosTimelineTest {
             assertEquals(0, layout.leadingSlots)
             assertEquals(index, layout.scrollIndex)
             val available = 1080 - 6 * (columns - 1)
-            val edge = available / columns + if (index % columns < available % columns) 1 else 0
+            val edge = available / columns
             assertEquals(edge, layout.edge)
             assertEquals((edge * .5f - 800f).toInt(), layout.scrollOffset)
         }

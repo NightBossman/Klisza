@@ -397,9 +397,9 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                         AlbumScreen(albumContent.album, collection, selectionSummary,
                             { navigation.back() }, { navigation.select(emptySet()) },
                             currentGrid.sort, { sort ->
-                                if (albumId != null) albumsViewModel?.setSort(albumId, sort) { written ->
-                                    if (!written) scope.launch { notice.showSnackbar(sortFailed) }
-                                }
+                                val written: (Boolean) -> Unit = { if (!it) scope.launch { notice.showSnackbar(sortFailed) } }
+                                if (albumId != null) albumsViewModel?.setSort(albumId, sort, written)
+                                else if (collection != null) albumsViewModel?.setCollectionSort(collection, sort, written)
                             }, { claimed ->
                                 if (albumId != null) albumsViewModel?.setClaimed(albumId, claimed) { written ->
                                     if (written) haptics.play(KliszaHaptic.CONFIRM)
@@ -474,7 +474,7 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                                                     writingSuggestions = false
                                                 }
                                             })
-                                    }) else null)
+                                    }) else null, onNewAlbum = addToAlbum?.newAlbum)
                                 if (reviewCache && destination.tab == GalleryTab.ALBUMS && suggestedCards.isNotEmpty()) {
                                     CacheSuggestionReview(suggestedCards, loadThumbnail, { reviewCache = false }) {
                                         reviewCache = false
@@ -496,7 +496,7 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                             onAlbumsDisplay = if (state.saving) null else ({ displayPicker = true }),
                             onStats = stats?.let { { navigation.open(GalleryScreen.STATS) } },
                             onCleaner = cleaner?.let { { navigation.open(GalleryScreen.CLEANER) } },
-                            ciemnia = ciemniaState.indicator, onNewAlbum = addToAlbum?.newAlbum)
+                            ciemnia = ciemniaState.indicator)
                     }
                 }
                 if (viewer != null) Viewer(currentGrid.items, viewer, viewerOpening, viewerAnchor::tile,
