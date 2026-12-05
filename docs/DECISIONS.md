@@ -2289,3 +2289,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Opcje Przeglądarki mają dla zdjęcia pozycję „Kopiuj” (`copy`), przed „Udostępnij”. Do schowka trafia adres treści MediaStore z nazwą pliku i typem MIME. Schowek należy do systemu, więc zawartość zostaje po zamknięciu Kliszy. Prawo odczytu dla aplikacji, w której użytkownik wkleja, system nadaje dopiero przy wklejeniu. Pozycji nie ma dla filmów ani w Prywatnych. Klisza nie pokazuje własnego potwierdzenia, bo od Androida 13 robi to system.
 - **Dlaczego:** Właściciel chce od razu wklejać zdjęcie w innej aplikacji. Wpis w schowku przeżywa blokadę Prywatnych, a wklejanie filmów obsługuje niewiele aplikacji.
+
+### D-387 · Wydanie 1.0.5 z poprawkami po 1.0.4 (po W3)
+
+- **Decyzja:** Zmiany D-380–386 trafiają do wydania 1.0.5 z `versionCode` 10005, sekcjami „Dodano”, „Zmieniono” i „Poprawiono” w CHANGELOG oraz tagiem `v1.0.5` jako wydaniem stabilnym. Właściciel zlecił wydanie po 168 zaliczonych próbach zakresu na POCO. Ciemnia zmienia tylko numer wersji. Migracja indeksu 15→16 dodaje pustą kolumnę, więc aktualizacja z 1.0.4 nie przelicza istniejących danych.
+- **Dlaczego:** Tak jak przy D-379 pętla 1 jest zamknięta, a poprawki zlecane przez właściciela wychodzą jako kolejne patche. Wydanie pozwala zainstalować na POCO dokładnie opublikowany APK.

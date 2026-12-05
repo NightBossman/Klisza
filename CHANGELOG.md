@@ -4,6 +4,25 @@ Zmiany w Kliszy i Ciemni widoczne dla użytkownika. Format według [Keep a Chang
 
 ## [Nieopublikowane]
 
+## [1.0.5] - 2026-12-05
+
+### Dodano
+- Dodano opcję „Kopiuj”, która kopiuje zdjęcie z Przeglądarki do schowka.
+- Dodano pod okładkami albumów zieloną liczbę elementów dodanych od północy.
+- Dodano menu z sortowaniem w kolekcjach Ulubione, Filmy, Zrzuty ekranu i Prywatne.
+
+### Zmieniono
+- Przeniesiono „Dodaj album” do rzędu skrótów między Prywatnymi a Koszem.
+- Przyciemniono ekran przy otwartym menu i dodano ikony do wszystkich pozycji menu.
+- Ułożono menu albumu alfabetycznie, z „Usuń album” na końcu.
+- Przeniesiono znaczek rodzaju elementu do lewego dolnego rogu kafelka i zastąpiono przyciemniony róg delikatną poświatą.
+- Usunięto ikony z okładek Filmów i Zrzutów ekranu.
+
+### Poprawiono
+- Naprawiono rozmazany wygląd czasu filmu i ikon na kafelkach.
+- Wyrównano szerokość wszystkich kafelków siatki.
+- Poprawiono ostrość okładek albumów.
+
 ## [1.0.4] - 2026-12-05
 
 ### Dodano
