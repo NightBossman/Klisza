@@ -63,7 +63,7 @@ class CleanerScreenTest {
             } }
         } }
         val card = compose.onNodeWithTag("cleaner_category_UNOPENED_LARGE")
-        compose.onNodeWithTag("cleaner_counted_since").assertTextEquals("Otwarcia liczone od 4 grudnia")
+        compose.onNodeWithTag("cleaner_counted_since", useUnmergedTree = true).assertTextEquals("Otwarcia liczone od 4 grudnia")
         val cards = listOf("cleaner_category_UNOPENED_LARGE", "cleaner_category_DARK")
             .map { compose.onNodeWithTag(it).getBoundsInRoot().top.value }
         assertEquals(cards.sorted(), cards)

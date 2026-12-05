@@ -28,6 +28,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -136,7 +137,7 @@ private fun CollectionTile(collection: Collection, cover: CollectionCover?,
 /** Keeps the shortcut row one height whether or not a collection shows its count. */
 @Composable
 private fun CountLine() {
-    Text("", style = MaterialTheme.typography.labelMedium)
+    Text("", Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelMedium)
 }
 
 /** One of the evenly spaced shortcuts above the album sections. */

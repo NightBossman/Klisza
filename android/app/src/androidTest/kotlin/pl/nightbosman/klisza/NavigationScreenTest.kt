@@ -618,25 +618,51 @@ class NavigationScreenTest {
     }
 
     @Test fun holdingAPhotoForOneAndAHalfSecondsCopiesItAndKeepsTheControls() {
-        fun item(id: String, storeId: Long) = MediaItemEntity(id, "demo", storeId, "Pictures/Demo/$id.jpg", "$id.jpg",
-            MediaType.IMAGE, "image/jpeg", null, 42, modifiedAtMs = 0)
-        renderApp(listOf(item("first", 1), item("second", 2)))
+        val resolver = compose.activity.contentResolver
+        val volume = MediaStore.VOLUME_EXTERNAL_PRIMARY
+        val name = "KliszaCopy-${UUID.randomUUID()}.jpg"
+        val folder = "Pictures/KliszaViewerTests/"
+        val uri = checkNotNull(resolver.insert(MediaStore.Images.Media.getContentUri(volume), ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
+        }))
         val clipboard = compose.activity.getSystemService(android.content.ClipboardManager::class.java)
-        compose.runOnUiThread { clipboard.clearPrimaryClip() }
-        compose.onNodeWithTag("tile_first").performClick()
-        val page = compose.onNodeWithTag("viewer_page_first").assertIsDisplayed()
-        page.performTouchInput { down(center); advanceEventTime(800); up() }
-        compose.runOnIdle { assertEquals(null, clipboard.primaryClip) }
-        compose.onNodeWithTag("viewer_bottom_bar").assertIsDisplayed()
-        page.performTouchInput { down(center); advanceEventTime(1_700); up() }
-        compose.runOnIdle {
-            val clip = requireNotNull(clipboard.primaryClip)
-            assertEquals("first.jpg", clip.description.label)
-            assertEquals("image/jpeg", clip.description.getMimeType(0))
-            assertEquals("content", clip.getItemAt(0).uri.scheme)
+        var previous: android.content.ClipData? = null
+        try {
+            checkNotNull(resolver.openOutputStream(uri)).use { output ->
+                val bitmap = android.graphics.Bitmap.createBitmap(64, 48, android.graphics.Bitmap.Config.ARGB_8888)
+                bitmap.eraseColor(android.graphics.Color.rgb(200, 120, 40))
+                check(bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, output))
+            }
+            val photo = MediaItemEntity("photo", volume, ContentUris.parseId(uri), "$folder$name", name,
+                MediaType.IMAGE, "image/jpeg", null, 1, modifiedAtMs = 0)
+            val neighbor = MediaItemEntity("next", "demo", 1, "Pictures/Demo/Next.jpg", "Next.jpg",
+                MediaType.IMAGE, "image/jpeg", null, 42, modifiedAtMs = 0)
+            renderApp(listOf(photo, neighbor))
+            compose.runOnUiThread { previous = clipboard.primaryClip; clipboard.clearPrimaryClip() }
+            compose.onNodeWithTag("tile_photo").performClick()
+            val page = compose.onNodeWithTag("viewer_page_photo").assertIsDisplayed()
+            page.performTouchInput { down(center); advanceEventTime(800); up() }
+            compose.runOnIdle { assertEquals(null, clipboard.primaryClip) }
+            compose.onNodeWithTag("viewer_bottom_bar").assertIsDisplayed()
+            page.performTouchInput { down(center); advanceEventTime(1_700); up() }
+            compose.runOnIdle {
+                val clip = requireNotNull(clipboard.primaryClip)
+                assertEquals(name, clip.description.label)
+                assertEquals("image/jpeg", clip.description.getMimeType(0))
+                assertEquals(ContentUris.parseId(uri), ContentUris.parseId(clip.getItemAt(0).uri))
+            }
+            compose.onNodeWithTag("viewer_bottom_bar").assertIsDisplayed()
+            assertEquals("photo", navigation.state.value.viewer?.mediaId)
+            back()
+        } finally {
+            compose.runOnUiThread {
+                val restored = previous?.let { runCatching { clipboard.setPrimaryClip(it) }.isSuccess } == true
+                if (!restored) clipboard.clearPrimaryClip()
+            }
+            check(resolver.delete(uri, null, null) == 1)
         }
-        compose.onNodeWithTag("viewer_bottom_bar").assertIsDisplayed()
-        assertEquals("first", navigation.state.value.viewer?.mediaId)
     }
 
     @Test fun filmstripTapDragAndAccessibilitySeekKeepTheVideoPaused() {
