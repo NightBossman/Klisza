@@ -16,13 +16,14 @@ import pl.nightbosman.klisza.albums.AlbumsState
 import pl.nightbosman.klisza.albums.AlbumsTab
 import pl.nightbosman.klisza.ciemnia.DarkroomStatusCard
 import pl.nightbosman.klisza.core.designsystem.KliszaTheme
+import pl.nightbosman.klisza.core.model.PolishFormats
 import pl.nightbosman.klisza.navigation.GalleryTab
 import pl.nightbosman.klisza.navigation.GalleryShell
 
 class GalleryChromeTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
-    private fun text(id: Int) = compose.activity.getString(id)
+    private fun text(id: Int) = PolishFormats.text(compose.activity.getString(id))
 
     private fun show(content: @androidx.compose.runtime.Composable () -> Unit) {
         compose.runOnUiThread { compose.activity.setContent { KliszaTheme { Surface { content() } } } }

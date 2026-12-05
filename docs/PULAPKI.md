@@ -124,6 +124,10 @@ W T3 `adb.exe` zakończył działanie na `unsupported '*:S' in ANDROID_LOG_TAGS`
 
 W H2 `CleanerScreenTest` wypisał start próby i czekał w `ActivityScenario`. Launcher pozostał na wierzchu, a `dumpsys trust` podał `deviceLocked=0`. Flaga `showingAndNotOccluded` z polityki okien sama nie rozstrzyga, czy telefon jest zablokowany. Dodaj klasę korzystającą z `MainActivity` do listy w `tools/test-android-device.ps1`, jeśli obserwujesz ten objaw. Skrypt uruchamia właściwy intent z powłoki bez zmiany asercji.
 
+### Tekst z jednoliterowym słowem nie pasuje do surowego `getString`
+
+Po D-374–377 `GalleryChromeTest` nie znalazł nagłówka „Aparat, filmy i zrzuty”. `polishStringResource` przepuszcza tekst przez `PolishFormats.text`, które wstawia twardą spację po jednoliterowym słowie i między grupami cyfr. `assertIsDisplayed` dla nieistniejącego węzła zgłasza „is not displayed”, a nie brak węzła, co łatwo wziąć za problem z aktywnością. W testach porównuj z `PolishFormats.text(getString(id))`. Klasa testów z `MainActivity` musi być na liście aktywacji w `tools/test-android-device.ps1`: bez niej start aktywności zawiesił się na 120 s. Po zawieszeniu zatrzymaj `pl.nightbosman.klisza.debug.test` i `pl.nightbosman.klisza.debug` przez `am force-stop`.
+
 ### Świeża instalacja debug może pominąć próby operacji na plikach
 
 W H1 po instalacji obu APK instrumentacja zgłosiła `All-files access is required` w próbach Albumów i Kosza. Podsumowanie JUnit nadal mogło kończyć się `OK`. Sprawdź kody `-4` w logu oraz `adb shell appops get --uid pl.nightbosman.klisza.debug MANAGE_EXTERNAL_STORAGE` przed serią. Dla pakietu debug ustaw `adb shell appops set --uid pl.nightbosman.klisza.debug MANAGE_EXTERNAL_STORAGE allow`, sprawdź stan `allow` i powtórz pominięty zakres na już zainstalowanych APK. Przy sprzątaniu przywróć stan `default`. Osobne pominięcie `Removable shared storage is required` oznacza brak karty SD.
