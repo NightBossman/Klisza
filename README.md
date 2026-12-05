@@ -20,7 +20,7 @@ Klisza porządkuje zdjęcia i filmy zapisane na telefonie. Gdy chcesz zachować 
 
 ### Klisza na Androida
 
-- **Zdjęcia i Przeglądarka.** Wstęga z nagłówkami dat, szybkie przewijanie, siatka 4/8/12 kolumn i zaznaczanie przeciąganiem. Przeglądarka obsługuje zdjęcia ruchome, animowane GIF i WebP oraz filmy z Paskiem klatek i regulacją prędkości. Zdjęcie można skopiować do schowka i wkleić w innej aplikacji.
+- **Zdjęcia i Przeglądarka.** Wstęga z nagłówkami dat, szybkie przewijanie, siatka 4/8/12 kolumn i zaznaczanie przeciąganiem. Przeglądarka obsługuje zdjęcia ruchome, animowane GIF i WebP oraz filmy z Paskiem klatek i regulacją prędkości. Zdjęcie można skopiować do schowka, także przytrzymując je przez 1,5 s, i wkleić w innej aplikacji.
 - **Albumy.** Własne foldery i okładki, liczba elementów dodanych od północy, Ulubione, Zrzuty ekranu, przenoszenie i kopiowanie z opcją „Cofnij”, ukrywanie folderów oraz Znak wodny zapisywany na kopii zdjęcia.
 - **Prywatne i Kosz.** Dostęp do Prywatnych przez odcisk palca lub blokadę ekranu telefonu. Pliki w Prywatnych są przechowywane bez szyfrowania. Kosz przywraca element w oryginalnym folderze i ma konfigurowalną retencję.
 - **Statystyki i Sprzątacz.** Rekordy galerii, podziały według źródeł i formatów oraz wykresy. Sprzątacz wyszukuje m.in. Duplikaty, Podobne i stare zrzuty ekranu, z podglądem przed przeniesieniem do Kosza.
@@ -28,7 +28,7 @@ Klisza porządkuje zdjęcia i filmy zapisane na telefonie. Gdy chcesz zachować 
 
 ### Ciemnia na Windows
 
-- **Zasobnik i parowanie.** Włączanie i wstrzymywanie odbierania, jednorazowy kod QR, powiadomienia i opcjonalny autostart.
+- **Zasobnik i parowanie.** Włączanie i wstrzymywanie odbierania, jednorazowy kod QR, nazwa handlowa telefonu, powiadomienia (domyślnie tylko o zakończeniu odbioru, z rodzajem i rozmiarem plików) i opcjonalny autostart.
 - **Odbieranie w sieci lokalnej.** Wykrywanie przez mDNS, przesyłanie przez TLS 1.3, wznowienie od zapisanego miejsca, sprawdzenie SHA-256 i deduplikacja.
 - **Zapis na PC.** Wybór folderu zapisu i układu podfolderów według daty lub albumu. Dziennik odbiorów pozwala Kliszy sprawdzić, czy kopia nadal jest na dysku.
 
