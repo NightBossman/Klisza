@@ -66,6 +66,14 @@ W próbie podziału wydania po zakończeniu Gradle `tar` zgłosił `transforms: 
 
 W W3 `cargo metadata --offline` po zmianie wersji zapisało `Cargo.lock`, po czym zgłosiło odmowę dostępu przy rozpakowywaniu zależności `wasi` we wspólnej pamięci Cargo. Sprawdź `git diff -- Cargo.lock` i wykonaj docelowy build z `--locked`. Do odczytu samych wersji pakietów wystarczy `cargo metadata --locked --format-version 1 --no-deps`.
 
+### Nowa ikona Lucide zmienia liczbę ikon w teście generatora
+
+Po dodaniu `arrow-left` (D-375) `lucide-gen --check` przeszedł lokalnie, a CI i workflow wydania 1.0.4 padły na `design_table_and_brand_are_complete`, bo test ma wpisaną liczbę wygenerowanych plików. Wydanie nie powstało, a tag trzeba było przenieść na commit z poprawką. Po każdej zmianie w tabeli DS-IKONY-3 albo w `assets/lucide` uruchom `cargo test -q --locked -p lucide-gen` i popraw liczbę w `tools/lucide-gen/tests/generator.rs`. Przed tagiem wydania uruchom wszystkie polecenia Rust z zadania `rust-windows-test`, nie tylko kontrole EXE.
+
+### Lokalna seria testów Ciemni może raz przerwać się kodem 0xC0000409
+
+Przy wydaniu 1.0.4 pierwsza lokalna seria `cargo test --workspace` zakończyła się na `-p ciemnia --lib` kodem `STATUS_STACK_BUFFER_OVERRUN`. Przerwanie nastąpiło w trakcie `actual_executable_installs_relaunches_and_updates_with_scoped_autostart`, po świeżym buildzie z nową wersją. Ten test osobno z `--nocapture` i powtórzona cała biblioteka (98 zaliczonych, 1 pominięty, jak w CI) przeszły, a procesów testowych Ciemni nie zostało. Przed powtórką sprawdź procesy z `ciemnia` w nazwie. Pamiętaj, że Cargo po awarii nie uruchamia testów kolejnych pakietów, więc powtórz całe polecenie.
+
 ## Android
 
 ### Odczyt w transakcji Room czeka na jedno główne połączenie SQLite

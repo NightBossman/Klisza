@@ -21,7 +21,7 @@ A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ ·
 - Odbiór wydania 1.0.0 i obserwacje z pierwszego tygodnia używania.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- Wydanie 1.0.4 (D-379): wersja, CHANGELOG i README gotowe; metadane, 22 kontrole wydania, EXE 2 816 000 B z kontrolami i clippy zaliczone. Tag `v1.0.4` wypchnięty razem z main.
+- Wydanie 1.0.4 (D-379): wersja, CHANGELOG i README gotowe; metadane, 22 kontrole wydania, EXE 2 816 000 B z kontrolami i clippy zaliczone. Pierwszy tag padł w CI na liczbie ikon w teście `lucide-gen` i wydanie nie powstało. Po poprawce przeszły lokalnie wszystkie polecenia Rust z `rust-windows-test`, a tag przeniesiono na commit z poprawką.
 - Zostało: zielone CI i Release, pobranie `klisza.apk` (suma, certyfikat 9f30…697d, `versionCode` 10004), instalacja na POCO jako aktualizacja i wpis wyników.
 
 ## Zadania właściciela (najwyżej 5)
