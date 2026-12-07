@@ -47,16 +47,23 @@ data class PhotosState(val items: List<GridMediaItem> = emptyList(), val loading
         failed.hashCode()) * 31 + sort.hashCode()) * 31 + System.identityHashCode(layout)
 }
 
+data class PreloadedPhotos(val minImagePx: Int, val state: PhotosState)
+
+interface StartupPhotos {
+    val current: PreloadedPhotos?
+    suspend fun awaitReady(): PreloadedPhotos?
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class PhotosViewModel(private val dao: MediaDao, settings: Flow<AppSettings> = flowOf(AppSettings()),
     private val metadata: MetadataDao? = null,
-    private val initialState: PhotosState? = null,
-    private val initialFilter: Int? = null,
+    private val preloaded: StartupPhotos? = null,
     private val beforeFullLoad: suspend () -> Unit = {},
     private val zone: () -> ZoneId = ZoneId::systemDefault) : ViewModel() {
     private val reload = MutableStateFlow(0)
     private val videoPositions = Mutex()
     val state: StateFlow<PhotosState> = reload.flatMapLatest { attempt ->
+        var reused: PhotosState? = null
         val items = settings.map { if (it.smallImageFilter) it.smallImageThresholdPx else 0 }
             .distinctUntilChanged().flatMapLatest { minPx ->
                 flow {
@@ -64,9 +71,12 @@ class PhotosViewModel(private val dao: MediaDao, settings: Flow<AppSettings> = f
                     val defaultOrder = snapshot.sortField == SortField.DATE &&
                         snapshot.sortDirection == SortDirection.DESCENDING
                     if (defaultOrder) {
-                        // Emit a fast first viewport before walking the entire multi-page library.
-                        if (attempt == 0 && initialState != null && initialFilter == minPx) emit(initialState.items)
-                        else emit(dao.photosInitialPage(minPx, initialPhotosLimit(snapshot.gridDensity)))
+                        // Reuse the application-level initial page when ready, otherwise fetch one fast page directly.
+                        val ready = if (attempt == 0) preloaded?.awaitReady()?.takeIf { it.minImagePx == minPx } else null
+                        if (ready != null) {
+                            reused = ready.state
+                            emit(ready.state.items)
+                        } else emit(dao.photosInitialPage(minPx, initialPhotosLimit(snapshot.gridDensity)))
                         beforeFullLoad()
                     }
                     emitAll(dao.observePhotos(minPx).throttleLatest(INDEX_UPDATE_PERIOD_MS))
@@ -76,9 +86,10 @@ class PhotosViewModel(private val dao: MediaDao, settings: Flow<AppSettings> = f
             settings.map { MediaSort(it.sortField, it.sortDirection) }.distinctUntilChanged(),
             settings.map { it.gridDensity }.distinctUntilChanged()) { rows, sort, density ->
             val currentZone = zone()
-            if (initialState != null && rows === initialState.items && sort == initialState.sort &&
-                initialState.layout?.density == density && initialState.layout.zone == currentZone) {
-                initialState
+            val seed = reused ?: preloaded?.current?.state
+            if (seed != null && rows === seed.items && sort == seed.sort &&
+                seed.layout?.density == density && seed.layout.zone == currentZone) {
+                seed
             } else {
                 val ordered = sort.sorted(rows)
                 PhotosState(ordered, loading = false, sort = sort,
@@ -87,7 +98,7 @@ class PhotosViewModel(private val dao: MediaDao, settings: Flow<AppSettings> = f
         }
             .catch { emit(PhotosState(loading = false, failed = true)) }
             .flowOn(Dispatchers.Default)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), initialState ?: PhotosState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preloaded?.current?.state ?: PhotosState())
     fun retry() { reload.value++ }
     fun viewerMetadata(mediaId: String) = dao.observeViewerMetadata(mediaId)
     fun viewerDetails(mediaId: String) = dao.observeViewerDetails(mediaId).catch { error ->

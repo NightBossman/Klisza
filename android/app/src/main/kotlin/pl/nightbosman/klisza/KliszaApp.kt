@@ -60,6 +60,21 @@ import pl.nightbosman.klisza.watermark.rememberWatermarkFlow
 @Composable
 private fun SettingsLoading() { KliszaLoadingIndicator(Modifier.size(48.dp)) }
 
+internal class LazyAppDependencies(
+    val folders: Lazy<ClaimFoldersViewModel>,
+    val albums: Lazy<AlbumsViewModel>,
+    val albumTransfers: Lazy<AlbumTransfers>,
+    val cacheSuggestions: Lazy<CacheFolderSuggestions>,
+    val trashMaintenance: Lazy<TrashMaintenance>,
+    val stats: Lazy<StatsRepository>,
+    val cleaner: Lazy<Cleaner>,
+    val ciemnia: Lazy<CiemniaViewModel>?,
+    val settled: Boolean,
+    val onFirstGridPlaced: () -> Unit,
+)
+
+private fun <T> Lazy<T>.resolveWhen(needed: Boolean): T? = if (needed || isInitialized()) value else null
+
 @Composable
 internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep) -> Unit,
     foldersViewModel: ClaimFoldersViewModel? = null, onVisibleItems: (List<String>) -> Unit = {},
@@ -73,13 +88,14 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
     cleaner: Cleaner? = null,
     ciemnia: CiemniaViewModel? = null,
     restoreTrashRequested: Boolean = false, consumeTrashRestore: () -> Unit = {},
-    followSystemBars: Boolean = false, systemBars: @Composable (ViewerChrome?) -> Unit = {}) {
+    followSystemBars: Boolean = false,
+    lazyDeps: LazyAppDependencies? = null,
+    systemBars: @Composable (ViewerChrome?) -> Unit = {}) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val haptics = rememberKliszaHaptics()
     val screens = rememberSaveableStateHolder()
     val destination by navigation.state.collectAsStateWithLifecycle()
-    val ciemniaState = ciemnia?.state?.collectAsStateWithLifecycle()?.value ?: CiemniaState()
-    val requestTransferNotifications = if (ciemnia?.canSendInBackground == true) rememberTransferNotificationPermission() else null
+    val settled = lazyDeps?.settled == true
     val inPrivate = destination.collection == Collection.PRIVATE
     val openCiemnia = {
         if (inPrivate) privateAccess?.lock()
@@ -87,6 +103,28 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
     }
     val privateThumbnails = if (inPrivate) privateAccess?.session?.collectAsState()?.value else null
     val privateLocked = inPrivate && privateThumbnails == null
+    val viewer = destination.viewer.takeIf { !privateLocked && state.settings?.onboardingCompleted == true &&
+        !state.reviewing && state.access.canReadMedia }
+    val resolvedCiemnia = ciemnia ?: lazyDeps?.ciemnia?.resolveWhen(settled ||
+        destination.screen == GalleryScreen.CIEMNIA || destination.screen == GalleryScreen.SETTINGS ||
+        destination.screen == GalleryScreen.ARCHIVE || viewer != null || destination.selected.isNotEmpty())
+    val ciemniaState = resolvedCiemnia?.state?.collectAsStateWithLifecycle()?.value
+        ?: if (lazyDeps?.ciemnia != null) CiemniaState(opened = true) else CiemniaState()
+    val requestTransferNotifications = if (resolvedCiemnia?.canSendInBackground == true) rememberTransferNotificationPermission() else null
+    val resolvedAlbums = albumsViewModel ?: lazyDeps?.albums?.resolveWhen(settled ||
+        destination.tab == GalleryTab.ALBUMS || destination.inAlbum ||
+        destination.screen == GalleryScreen.HIDDEN_FOLDERS || destination.screen == GalleryScreen.ARCHIVE ||
+        viewer != null || destination.selected.isNotEmpty())
+    val resolvedAlbumTransfers = albumTransfers ?: lazyDeps?.albumTransfers?.resolveWhen(settled ||
+        destination.collection == Collection.TRASH || destination.screen == GalleryScreen.CLEANER ||
+        destination.screen == GalleryScreen.ARCHIVE || destination.inAlbum ||
+        viewer != null || destination.selected.isNotEmpty())
+    val resolvedCacheSuggestions = cacheSuggestions ?: lazyDeps?.cacheSuggestions?.resolveWhen(settled)
+    val resolvedStats = stats ?: lazyDeps?.stats?.resolveWhen(destination.screen == GalleryScreen.STATS)
+    val resolvedCleaner = cleaner ?: lazyDeps?.cleaner?.resolveWhen(destination.screen == GalleryScreen.CLEANER)
+    val hasStats = stats != null || lazyDeps != null
+    val hasCleaner = cleaner != null || lazyDeps != null
+    val hasAlbums = resolvedAlbums != null || lazyDeps != null
     if (inPrivate) {
         DisposableEffect(privateAccess) {
             onDispose {
@@ -103,15 +141,15 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
         photosViewModel?.state?.collectAsStateWithLifecycle()?.value ?: PhotosState(loading = false)
     val albumContent = key(destination.albumId, destination.collection, destination.screenshotSource, destination.includeHiddenAlbum) {
         val canLoad = state.settings?.onboardingCompleted == true && state.access.canReadMedia
-        val flow = remember(albumsViewModel, canLoad, privateLocked, state.access.allFiles) {
+        val flow = remember(resolvedAlbums, canLoad, privateLocked, state.access.allFiles) {
             when {
-                !canLoad || albumsViewModel == null -> null
+                !canLoad || resolvedAlbums == null -> null
                 destination.albumId != null && destination.includeHiddenAlbum ->
-                    albumsViewModel.albumIncludingHidden(requireNotNull(destination.albumId), state.access.allFiles)
-                destination.albumId != null -> albumsViewModel.album(requireNotNull(destination.albumId))
-                inPrivate && !privateLocked -> albumsViewModel.privateAlbum()
+                    resolvedAlbums.albumIncludingHidden(requireNotNull(destination.albumId), state.access.allFiles)
+                destination.albumId != null -> resolvedAlbums.album(requireNotNull(destination.albumId))
+                inPrivate && !privateLocked -> resolvedAlbums.privateAlbum()
                 destination.collection in listOf(Collection.FAVORITES, Collection.VIDEOS, Collection.SCREENSHOTS) ->
-                    albumsViewModel.collection(requireNotNull(destination.collection), destination.screenshotSource)
+                    resolvedAlbums.collection(requireNotNull(destination.collection), destination.screenshotSource)
                 else -> null
             }
         }
@@ -131,10 +169,8 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
         else -> photosState
     }
     val screenshotSources = if (destination.collection == Collection.SCREENSHOTS)
-        albumsViewModel?.screenshotSources?.collectAsStateWithLifecycle(initialValue = emptyList())?.value.orEmpty()
+        resolvedAlbums?.screenshotSources?.collectAsStateWithLifecycle(initialValue = emptyList())?.value.orEmpty()
     else emptyList()
-    val viewer = destination.viewer.takeIf { !privateLocked && state.settings?.onboardingCompleted == true &&
-        !state.reviewing && state.access.canReadMedia }
     val viewerAnchor = remember(privateThumbnails) { GridViewerAnchor() }
     var viewerOpening by remember(privateThumbnails) { mutableStateOf<ViewerOpening?>(null) }
     systemBars(viewer?.chrome)
@@ -143,6 +179,16 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
         state.settings != null && (state.settings?.onboardingCompleted != true ||
             !state.access.canReadMedia || currentGrid.failed || gridPlaced ||
             (!currentGrid.loading && currentGrid.items.isEmpty() && state.index is pl.nightbosman.klisza.core.model.InitialIndexState.Ready))
+    }
+    val gridReady = gridPlaced || (state.settings?.onboardingCompleted == true && state.access.canReadMedia &&
+        (currentGrid.failed || (!currentGrid.loading && currentGrid.items.isEmpty())))
+    LaunchedEffect(gridReady, lazyDeps != null) {
+        if (gridReady && lazyDeps != null) {
+            // Release deferred startup work after the initial gallery frames commit.
+            withFrameNanos { }
+            withFrameNanos { }
+            lazyDeps.onFirstGridPlaced()
+        }
     }
     val selectionSummary = remember(currentGrid.items, destination.selected) {
         SelectionSummary.from(currentGrid.items, destination.selected).takeIf { it.count > 0 }
@@ -163,8 +209,13 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
             !currentGrid.loading && !currentGrid.failed && selectionSummary == null &&
             navigation.state.value.selected.isNotEmpty()) navigation.select(emptySet())
     }
-    val foldersState = foldersViewModel?.state?.collectAsStateWithLifecycle()?.value ?: ClaimFoldersState()
-    fun closeFolders() { foldersViewModel?.clearSelection(); navigation.back() }
+    val foldersNeeded = destination.screen == GalleryScreen.CLAIM_FOLDERS ||
+        (state.visible && (state.settings?.onboardingCompleted != true || state.reviewing) &&
+            state.step == OnboardingStep.CLAIM_FOLDERS)
+    val resolvedFolders = foldersViewModel ?: lazyDeps?.folders?.resolveWhen(foldersNeeded)
+    val foldersState = if (foldersNeeded) resolvedFolders?.state?.collectAsStateWithLifecycle()?.value ?: ClaimFoldersState()
+        else ClaimFoldersState()
+    fun closeFolders() { resolvedFolders?.clearSelection(); navigation.back() }
     Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
         when {
             state.settings == null -> Column(Modifier.fillMaxSize().systemBarsPadding().padding(16.dp),
@@ -176,7 +227,7 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                     OnboardingButton(viewModel::readSettings) { Text(stringResource(R.string.onboarding_retry)) }
                 } else SettingsLoading()
             }
-            destination.screen == GalleryScreen.CIEMNIA -> CiemniaRoute(ciemnia, { navigation.back() },
+            destination.screen == GalleryScreen.CIEMNIA -> CiemniaRoute(resolvedCiemnia, { navigation.back() },
                 loadThumbnail = { thumbnails?.load(it) }, onReveal = navigation::revealInGrid)
             state.visible && (state.settings?.onboardingCompleted != true || state.reviewing) -> {
                 BackHandler(enabled = state.step != OnboardingStep.WELCOME || state.reviewing) {
@@ -184,55 +235,60 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                 }
                 if (state.step == OnboardingStep.CLAIM_FOLDERS) {
                     val steps = Onboarding.steps(state.access.miui)
-                    ClaimFoldersScreen(foldersState, state.index, { foldersViewModel?.toggle(it) },
-                        { foldersViewModel?.claim { haptics.play(KliszaHaptic.CONFIRM); viewModel.next() } }, { foldersViewModel?.unclaim(it) },
-                        { viewModel.next() }, { foldersViewModel?.clearSelection(); viewModel.next(true) },
-                        viewModel::back, { foldersViewModel?.reload(); viewModel.retryIndex() }, onboarding = true,
+                    ClaimFoldersScreen(foldersState, state.index, { resolvedFolders?.toggle(it) },
+                        { resolvedFolders?.claim { haptics.play(KliszaHaptic.CONFIRM); viewModel.next() } }, { resolvedFolders?.unclaim(it) },
+                        { viewModel.next() }, { resolvedFolders?.clearSelection(); viewModel.next(true) },
+                        viewModel::back, { resolvedFolders?.reload(); viewModel.retryIndex() }, onboarding = true,
                         steps = steps.size, onVisibleItems = onVisibleItems)
                 } else OnboardingScreen(state, viewModel::next, viewModel::back, onGrant, viewModel::open,
                     viewModel::confirmMiui, viewModel::finish, viewModel::retryIndex)
             }
             destination.screen == GalleryScreen.CLAIM_FOLDERS -> {
                 BackHandler { if (!foldersState.saving) closeFolders() }
-                ClaimFoldersScreen(foldersState, state.index, { foldersViewModel?.toggle(it) },
-                    { foldersViewModel?.claim { haptics.play(KliszaHaptic.CONFIRM); closeFolders() } }, { foldersViewModel?.unclaim(it) },
+                ClaimFoldersScreen(foldersState, state.index, { resolvedFolders?.toggle(it) },
+                    { resolvedFolders?.claim { haptics.play(KliszaHaptic.CONFIRM); closeFolders() } }, { resolvedFolders?.unclaim(it) },
                     { closeFolders() }, { closeFolders() }, { closeFolders() },
-                    { foldersViewModel?.reload(); viewModel.retryIndex() }, onVisibleItems = onVisibleItems)
+                    { resolvedFolders?.reload(); viewModel.retryIndex() }, onVisibleItems = onVisibleItems)
             }
             destination.screen == GalleryScreen.SETTINGS -> {
                 BackHandler { navigation.back() }
                 SettingsScreen(state.settings!!, state.saving, state.problem == OnboardingProblem.WRITE_SETTINGS,
                     { navigation.back() }, viewModel::setThemeMode, viewModel::setDynamicColors,
-                    { foldersViewModel?.clearSelection(); navigation.open(GalleryScreen.CLAIM_FOLDERS) }, viewModel::review,
+                    {
+                        (foldersViewModel ?: lazyDeps?.folders?.takeIf { it.isInitialized() }?.value)?.clearSelection()
+                        navigation.open(GalleryScreen.CLAIM_FOLDERS)
+                    }, viewModel::review,
                     onGridDensity = viewModel::setGridDensity, onSparseBadges = viewModel::setSparseBadges,
                     onSort = viewModel::setSort, onViewerChrome = viewModel::setViewerChrome,
                     onAlbumsDisplay = viewModel::setAlbumsDisplay, onAddToAlbumAction = viewModel::setAddToAlbumAction,
                     onSmallImageFilter = viewModel::setSmallImageFilter, onSmallImageThreshold = viewModel::setSmallImageThreshold,
-                    onShowHidden = viewModel::setShowHidden, onHiddenFolders = albumsViewModel?.let {
+                    onShowHidden = viewModel::setShowHidden, onHiddenFolders = if (hasAlbums) {
                         { navigation.open(GalleryScreen.HIDDEN_FOLDERS) }
-                    }, onTrashRetention = trashMaintenance?.let { it::changeRetention },
+                    } else null, onTrashRetention = trashMaintenance?.let { it::changeRetention }
+                        ?: lazyDeps?.let { deps -> { days, accepted -> deps.trashMaintenance.value.changeRetention(days, accepted) } },
                     onDeleteWarningLevel = viewModel::setDeleteWarningLevel,
                     onIncludeHiddenInStats = viewModel::setIncludeHiddenInStats,
-                    onCleanerThreshold = cleaner?.let { viewModel::setCleanerThreshold },
-                    onClearCleanerIgnores = cleaner?.let { it::clearIgnores }, ciemniaSettings = {
-                        if (ciemnia != null) CiemniaSettings(ciemniaState, ciemnia)
+                    onCleanerThreshold = if (hasCleaner) viewModel::setCleanerThreshold else null,
+                    onClearCleanerIgnores = cleaner?.let { it::clearIgnores }
+                        ?: lazyDeps?.let { deps -> { deps.cleaner.value.clearIgnores() } }, ciemniaSettings = {
+                        if (resolvedCiemnia != null) CiemniaSettings(ciemniaState, resolvedCiemnia)
                     })
             }
-            destination.screen == GalleryScreen.HIDDEN_FOLDERS && albumsViewModel != null -> {
+            destination.screen == GalleryScreen.HIDDEN_FOLDERS && resolvedAlbums != null -> {
                 BackHandler { navigation.back() }
-                HiddenFoldersScreen(albumsViewModel, { navigation.back() }, { thumbnails?.load(it) })
+                HiddenFoldersScreen(resolvedAlbums, { navigation.back() }, { thumbnails?.load(it) })
             }
-            destination.screen == GalleryScreen.STATS && stats != null -> screens.SaveableStateProvider("stats") {
-                StatsRoute(stats, state.settings!!, state.access.allFiles, state.access.canReadMedia,
+            destination.screen == GalleryScreen.STATS && resolvedStats != null -> screens.SaveableStateProvider("stats") {
+                StatsRoute(resolvedStats, state.settings!!, state.access.allFiles, state.access.canReadMedia,
                     onGrantMedia = { onGrant(OnboardingStep.MEDIA) }, saving = state.saving,
                     writeFailed = state.problem == OnboardingProblem.WRITE_SETTINGS,
                     setIncludeHidden = viewModel::setIncludeHiddenInStats, navigation = navigation,
                     viewer = viewer, photos = photosViewModel, loadThumbnail = { thumbnails?.load(it) },
                     setVideoMuted = viewModel::setVideoMuted.takeUnless { state.saving })
             }
-            destination.screen == GalleryScreen.CLEANER && cleaner != null -> {
-                CleanerRoute(cleaner, state.settings!!, albumContent.album?.let { albumTitle(it) }, state.access.canReadMedia,
-                    onGrantMedia = { onGrant(OnboardingStep.MEDIA) }, coordinator = albumTransfers?.deleteCoordinator
+            destination.screen == GalleryScreen.CLEANER && resolvedCleaner != null -> {
+                CleanerRoute(resolvedCleaner, state.settings!!, albumContent.album?.let { albumTitle(it) }, state.access.canReadMedia,
+                    onGrantMedia = { onGrant(OnboardingStep.MEDIA) }, coordinator = resolvedAlbumTransfers?.deleteCoordinator
                         .takeUnless { BenchmarkMediaSetup.isolated }, allFiles = state.access.allFiles,
                     onGrantFiles = { onGrant(OnboardingStep.ALL_FILES) }, navigation = navigation,
                     destination = destination, viewer = viewer, photos = photosViewModel, loadThumbnail = { thumbnails?.load(it) },
@@ -240,23 +296,23 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                     onTransferQueued = requestTransferNotifications)
             }
             destination.screen == GalleryScreen.ARCHIVE && destination.albumId != null &&
-                albumsViewModel != null && ciemnia != null -> key(destination.albumId) {
+                resolvedAlbums != null && resolvedCiemnia != null -> key(destination.albumId) {
                 val archiveNotice = remember { SnackbarHostState() }
                 val archiveItems = currentGrid.items
-                val move = rememberMoveToTrash(albumTransfers?.deleteCoordinator
+                val move = rememberMoveToTrash(resolvedAlbumTransfers?.deleteCoordinator
                     .takeUnless { BenchmarkMediaSetup.isolated || !state.access.canReadMedia },
                     archiveNotice, state.settings!!.trashRetention, state.settings!!.deleteWarningLevel, state.access.allFiles,
                     privateUnlocked = { false }, loadThumbnail = { thumbnails?.load(it) },
                     expectedItems = { archiveItems.associateBy { it.mediaId } },
                     onTransferQueued = requestTransferNotifications, confirmedAfterReceipt = true, onMoved = {})
-                ArchiveFlow(destination.albumId!!, albumContent.album, currentGrid.loading, albumsViewModel, ciemnia,
+                ArchiveFlow(destination.albumId!!, albumContent.album, currentGrid.loading, resolvedAlbums, resolvedCiemnia,
                     archiveNotice, move != null && archiveItems.isNotEmpty(),
                     onFreeSpace = { move?.invoke(archiveItems.mapTo(linkedSetOf()) { it.mediaId }) },
                     onTransferQueued = requestTransferNotifications,
-                    onCleaner = cleaner?.let { navigation::openArchiveCleaner }, onBack = { navigation.back() })
+                    onCleaner = if (hasCleaner) navigation::openArchiveCleaner else null, onBack = { navigation.back() })
             }
             destination.collection == Collection.TRASH -> key(destination.screen) {
-                TrashRoute(albumTransfers?.deleteCoordinator, privateAccess, destination.screen == GalleryScreen.PRIVATE_TRASH,
+                TrashRoute(resolvedAlbumTransfers?.deleteCoordinator, privateAccess, destination.screen == GalleryScreen.PRIVATE_TRASH,
                     state.access.allFiles, { navigation.back() }, { navigation.open(GalleryScreen.PRIVATE_TRASH) },
                     { onGrant(OnboardingStep.ALL_FILES) }, state.settings!!.trashRetention,
                     restoreTrashRequested, consumeTrashRestore)
@@ -274,27 +330,29 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                 val claimFailed = stringResource(R.string.claim_folders_failed)
                 val hideFailed = stringResource(R.string.album_hide_failed)
                 val cacheFailure = stringResource(R.string.cache_suggestion_write_failed)
-                val candidates = cacheSuggestions?.suggestions?.collectAsStateWithLifecycle(emptyList())?.value.orEmpty()
-                val suggestions = if (candidates.isEmpty() || albumsViewModel == null) emptyList() else {
-                    val cards = albumsViewModel.state.collectAsStateWithLifecycle().value.cards
+                val candidates = resolvedCacheSuggestions?.suggestions?.collectAsStateWithLifecycle(emptyList())?.value.orEmpty()
+                val suggestions = if (candidates.isEmpty() || resolvedAlbums == null) emptyList() else {
+                    val cards = resolvedAlbums.state.collectAsStateWithLifecycle().value.cards
                     remember(candidates, cards) {
                         val visible = cards.filter { it.hiddenScope == null }.mapTo(mutableSetOf()) { it.albumId }
                         candidates.filter { it.albumId in visible }
                     }
                 }
-                val setCover = rememberSetAlbumCover(albumsViewModel.takeUnless { readOnlyAlbum }, notice)
-                val rename = rememberAlbumRename(albumTransfers?.names.takeUnless { readOnlyAlbum }, notice, ciemnia)
+                val setCover = rememberSetAlbumCover(resolvedAlbums.takeUnless { readOnlyAlbum }, notice)
+                val rename = rememberAlbumRename(resolvedAlbumTransfers?.names.takeUnless { readOnlyAlbum }, notice, resolvedCiemnia)
                 val settingsFailed = stringResource(R.string.onboarding_write_failed)
-                val loadThumbnail: suspend (ThumbnailRequest) -> Bitmap? = { request ->
-                    (if (request.uri.startsWith("file:") && android.net.Uri.parse(request.uri).path.orEmpty()
+                val thumbnailLoaderFor: (ThumbnailRequest) -> ThumbnailLoader? = { request ->
+                    if (request.uri.startsWith("file:") && android.net.Uri.parse(request.uri).path.orEmpty()
                             .contains("/$PRIVATE_ALBUM_PATH")) privateThumbnails
-                        else thumbnails)?.load(request)
+                    else thumbnails
                 }
-                val send = rememberCiemniaSend(ciemnia.takeUnless { privateLocked || readOnlyAlbum }, notice,
+                val peekThumbnail: (ThumbnailRequest) -> Bitmap? = { request -> thumbnailLoaderFor(request)?.peek(request) }
+                val loadThumbnail: suspend (ThumbnailRequest) -> Bitmap? = { request -> thumbnailLoaderFor(request)?.load(request) }
+                val send = rememberCiemniaSend(resolvedCiemnia.takeUnless { privateLocked || readOnlyAlbum }, notice,
                     openCiemnia, loadThumbnail) { inPrivate && privateAccess?.unlocked == true }
-                val sendMissingArchive = rememberSendMissingArchive(ciemnia, notice, openCiemnia, requestTransferNotifications)
+                val sendMissingArchive = rememberSendMissingArchive(resolvedCiemnia, notice, openCiemnia, requestTransferNotifications)
                 val addToAlbum = rememberAddToAlbum(photosViewModel.takeIf { state.access.canReadMedia && !privateLocked && !readOnlyAlbum },
-                    albumsViewModel, albumTransfers, notice, settings, navigation::openAlbum, loadThumbnail,
+                    resolvedAlbums, resolvedAlbumTransfers, notice, settings, navigation::openAlbum, loadThumbnail,
                     fromPrivate = inPrivate, privateAccess = privateAccess, allFiles = state.access.allFiles,
                     onPrivateMove = {
                         val current = navigation.state.value
@@ -305,7 +363,7 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                         }
                     })
                 val openAddToAlbum = addToAlbum?.open
-                val moveToTrash = rememberMoveToTrash(albumTransfers?.deleteCoordinator
+                val moveToTrash = rememberMoveToTrash(resolvedAlbumTransfers?.deleteCoordinator
                     .takeIf { !BenchmarkMediaSetup.isolated && state.access.canReadMedia && !privateLocked && !readOnlyAlbum },
                     notice, settings.trashRetention, settings.deleteWarningLevel, state.access.allFiles,
                     privateUnlocked = { inPrivate && privateAccess?.unlocked == true }, loadThumbnail = loadThumbnail,
@@ -335,7 +393,7 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                 val showGrid: @Composable (Boolean) -> Unit = { active ->
                     PhotosTab(currentGrid, active = active && viewer == null, loadThumbnail = loadThumbnail,
                         onVisibleItems = if (inPrivate) ({}) else onVisibleItems, onRetry = {
-                            if (destination.inAlbum) albumsViewModel?.retry() else photosViewModel?.retry()
+                            if (destination.inAlbum) resolvedAlbums?.retry() else photosViewModel?.retry()
                         }, density = settings.gridDensity, densityEnabled = !state.saving, onDensityChange = viewModel::setGridDensity,
                         densityWriteFailed = state.problem == OnboardingProblem.WRITE_SETTINGS && !state.sortWriteFailed && !destination.inAlbum,
                         sortWriteFailed = state.problem == OnboardingProblem.WRITE_SETTINGS && state.sortWriteFailed && !destination.inAlbum,
@@ -358,7 +416,7 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                             if (BenchmarkMediaSetup.isolated) markViewerFrame("ViewerOpenInput")
                             viewerOpening = ViewerOpening(item.mediaId, preview, viewerAnchor.tile(item.mediaId))
                             navigation.openViewer(item.mediaId, settings.viewerChrome)
-                        })
+                        }, peekThumbnail = peekThumbnail)
                 }
                 BackHandler(enabled = viewer == null && destination.handlesBack) { navigation.back() }
                 Box(if (viewer == null) Modifier else Modifier.clearAndSetSemantics { hideFromAccessibility() }) {
@@ -369,15 +427,15 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                         var pickingCover by rememberSaveable { mutableStateOf(false) }
                         var hiding by rememberSaveable { mutableStateOf(false) }
                         var archiveSettings by rememberSaveable { mutableStateOf(false) }
-                        val deleteAlbum = rememberDeleteAlbum(albumTransfers?.deleteCoordinator
+                        val deleteAlbum = rememberDeleteAlbum(resolvedAlbumTransfers?.deleteCoordinator
                             .takeUnless { BenchmarkMediaSetup.isolated || !state.access.canReadMedia || readOnlyAlbum },
                             albumId, settings.showHidden, settings.trashRetention, settings.deleteWarningLevel,
                             state.access.allFiles, scope, notice, loadThumbnail, onTransferQueued = requestTransferNotifications,
                             onHide = { hiding = true }, onCompleted = {
                                 if (navigation.state.value.albumId == albumId) navigation.back()
                             })
-                        if (hiding && albumId != null && albumContent.album != null && albumsViewModel != null) {
-                            HideAlbumSheet(albumId, albumsViewModel, { hiding = false }) { success ->
+                        if (hiding && albumId != null && albumContent.album != null && resolvedAlbums != null) {
+                            HideAlbumSheet(albumId, resolvedAlbums, { hiding = false }) { success ->
                                 hiding = false
                                 if (success) {
                                     haptics.play(KliszaHaptic.CONFIRM)
@@ -391,17 +449,17 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                                 setCover(it, albumId)
                             }
                         }
-                        if (archiveSettings && albumContent.album != null && albumsViewModel != null) {
-                            ArchiveSettingsSheet(albumContent.album, albumsViewModel) { archiveSettings = false }
+                        if (archiveSettings && albumContent.album != null && resolvedAlbums != null) {
+                            ArchiveSettingsSheet(albumContent.album, resolvedAlbums) { archiveSettings = false }
                         }
                         AlbumScreen(albumContent.album, collection, selectionSummary,
                             { navigation.back() }, { navigation.select(emptySet()) },
                             currentGrid.sort, { sort ->
                                 val written: (Boolean) -> Unit = { if (!it) scope.launch { notice.showSnackbar(sortFailed) } }
-                                if (albumId != null) albumsViewModel?.setSort(albumId, sort, written)
-                                else if (collection != null) albumsViewModel?.setCollectionSort(collection, sort, written)
+                                if (albumId != null) resolvedAlbums?.setSort(albumId, sort, written)
+                                else if (collection != null) resolvedAlbums?.setCollectionSort(collection, sort, written)
                             }, { claimed ->
-                                if (albumId != null) albumsViewModel?.setClaimed(albumId, claimed) { written ->
+                                if (albumId != null) resolvedAlbums?.setClaimed(albumId, claimed) { written ->
                                     if (written) haptics.play(KliszaHaptic.CONFIRM)
                                     else scope.launch { notice.showSnackbar(claimFailed) }
                                 }
@@ -409,17 +467,19 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                             notice.takeIf { viewer == null },
                             onPickCover = setCover?.takeIf { currentGrid.items.isNotEmpty() }?.let { { pickingCover = true } },
                             onRename = rename?.folder?.let { open -> albumId?.let { id -> { open(id) } } },
-                            selectionActions, onHide = if (albumsViewModel != null) ({ hiding = true }) else null,
+                            selectionActions, onHide = if (resolvedAlbums != null) ({ hiding = true }) else null,
                             onDeleteAlbum = deleteAlbum, showAlbumMenu = !readOnlyAlbum,
-                            onCleaner = cleaner?.let { { navigation.open(GalleryScreen.CLEANER) } },
-                            onArchiveSettings = if (albumsViewModel != null) ({ archiveSettings = true }) else null,
+                            onCleaner = if (hasCleaner) ({ navigation.open(GalleryScreen.CLEANER) }) else null,
+                            onArchiveSettings = if (resolvedAlbums != null) ({ archiveSettings = true }) else null,
                             onSendMissing = if (albumId != null && sendMissingArchive != null) ({
                                 sendMissingArchive(albumId)
                             }) else null,
                             onArchive = if (albumId != null && sendMissingArchive != null) ({
                                 navigation.open(GalleryScreen.ARCHIVE)
                             }) else null,
-                            ciemniaAction = ciemnia?.let { { CiemniaStatusIcon(ciemniaState.indicator, openCiemnia) } }) {
+                            ciemniaAction = if (resolvedCiemnia != null || lazyDeps?.ciemnia != null) {
+                                { CiemniaStatusIcon(ciemniaState.indicator, openCiemnia) }
+                            } else null) {
                             if (privateLocked) {
                                 val error = privateAccess?.error?.collectAsState()?.value
                                 PhotosEmptyState(KliszaIcons.Lock, stringResource(error ?: R.string.private_locked),
@@ -448,29 +508,30 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                             { navigation.open(GalleryScreen.SETTINGS) }, openCiemnia,
                             photos = { showGrid(destination.tab == GalleryTab.PHOTOS) },
                             albums = {
-                                val catalog = albumsViewModel?.state?.collectAsStateWithLifecycle()?.value ?: AlbumsState(loading = false)
+                                val tabAlbums = resolvedAlbums ?: lazyDeps?.albums?.value
+                                val catalog = tabAlbums?.state?.collectAsStateWithLifecycle()?.value ?: AlbumsState(loading = false)
                                 val suggestedIds = remember(suggestions) { suggestions.mapTo(mutableSetOf()) { it.albumId } }
                                 val suggestedCards = remember(catalog.cards, suggestedIds) {
                                     catalog.cards.filter { it.hiddenScope == null && it.albumId in suggestedIds }
                                 }
                                 var writingSuggestions by remember { mutableStateOf(false) }
                                 AlbumsTab(catalog, settings.albumColumns, settings.albumList, loadThumbnail,
-                                    { albumsViewModel?.retry() }, navigation::openAlbum, { collection ->
+                                    { tabAlbums?.retry() }, navigation::openAlbum, { collection ->
                                         navigation.openCollection(collection)
                                         if (collection == Collection.PRIVATE) privateAccess?.unlock()
                                     },
-                                    suggestion = if (cacheSuggestions != null && suggestedCards.isNotEmpty()) ({
+                                    suggestion = if (resolvedCacheSuggestions != null && suggestedCards.isNotEmpty()) ({
                                         CacheSuggestionCard(suggestedCards, loadThumbnail, writingSuggestions, ::reviewSuggestions,
                                             onHide = {
                                                 writingSuggestions = true
                                                 scope.launch {
-                                                    if (!cacheSuggestions.hide(suggestions)) notice.showSnackbar(cacheFailure)
+                                                    if (!resolvedCacheSuggestions.hide(suggestions)) notice.showSnackbar(cacheFailure)
                                                     writingSuggestions = false
                                                 }
                                             }, onDismiss = {
                                                 writingSuggestions = true
                                                 scope.launch {
-                                                    if (!cacheSuggestions.dismiss(suggestions)) notice.showSnackbar(cacheFailure)
+                                                    if (!resolvedCacheSuggestions.dismiss(suggestions)) notice.showSnackbar(cacheFailure)
                                                     writingSuggestions = false
                                                 }
                                             })
@@ -494,8 +555,8 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                             },
                             selectionActions = selectionActions, notice = notice.takeIf { viewer == null },
                             onAlbumsDisplay = if (state.saving) null else ({ displayPicker = true }),
-                            onStats = stats?.let { { navigation.open(GalleryScreen.STATS) } },
-                            onCleaner = cleaner?.let { { navigation.open(GalleryScreen.CLEANER) } },
+                            onStats = if (hasStats) ({ navigation.open(GalleryScreen.STATS) }) else null,
+                            onCleaner = if (hasCleaner) ({ navigation.open(GalleryScreen.CLEANER) }) else null,
                             ciemnia = ciemniaState.indicator)
                     }
                 }

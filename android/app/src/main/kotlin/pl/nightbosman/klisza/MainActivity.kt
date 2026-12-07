@@ -1,6 +1,7 @@
 package pl.nightbosman.klisza
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -27,9 +28,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.coroutineScope
 import pl.nightbosman.klisza.core.media.mediaStoreChanges
 import pl.nightbosman.klisza.core.designsystem.KliszaTheme
 import pl.nightbosman.klisza.core.designsystem.isDark
@@ -62,9 +65,12 @@ class MainActivity : ComponentActivity() {
     private val dependencies get() = application as KliszaApplication
     private var pendingTrashAction by mutableStateOf<TrashNotificationAction?>(null)
     private var restoreTrashRequested by mutableStateOf(false)
+    private val startupSettled = CompletableDeferred<Unit>()
+    private var settledForUi by mutableStateOf(false)
+    private var pendingVisibleItems: List<String>? = null
     private val privateAccess by lazy { PrivateAlbumAccess(this, lifecycleScope) }
     private val access by lazy { AndroidPermissionAccess(this) }
-    private val ciemnia by lazy {
+    private val ciemniaDelegate = lazy {
         ViewModelProvider(this, object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 @Suppress("UNCHECKED_CAST")
@@ -73,21 +79,23 @@ class MainActivity : ComponentActivity() {
             }
         })[CiemniaViewModel::class.java]
     }
+    private val ciemnia by ciemniaDelegate
     private val onboarding by lazy {
         ViewModelProvider(this, object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
                 @Suppress("UNCHECKED_CAST")
                 return OnboardingViewModel(dependencies.settings, access,
-                    extras.createSavedStateHandle(), dependencies.indexSync.state,
-                    retryIndex = dependencies.indexSync::synchronize,
-                    visibleCount = dependencies.mediaIndex.media().observeVisibleCount()) as T
+                    extras.createSavedStateHandle(), dependencies.indexState,
+                    retryIndex = { dependencies.indexSync.synchronize() },
+                    visibleCount = flow { emitAll(dependencies.mediaIndex.media().observeVisibleCount()) },
+                    initialSettings = dependencies.startupPreload.settingsOrPeek()) as T
             }
         })[OnboardingViewModel::class.java]
     }
     private val runtimePermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         onboarding.runtimeResult()
     }
-    private val claimFolders by lazy {
+    private val claimFoldersDelegate = lazy {
         ViewModelProvider(this, object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
                 @Suppress("UNCHECKED_CAST")
@@ -98,14 +106,21 @@ class MainActivity : ComponentActivity() {
     private val photos by lazy {
         ViewModelProvider(this, object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                // Start from the startup settings snapshot so the first page does not wait on DataStore disk I/O.
+                val fastSettings = flow {
+                    dependencies.startupPreload.settingsOrPeek()?.let { emit(it) }
+                    emitAll(dependencies.settings.settings)
+                }.distinctUntilChanged()
                 @Suppress("UNCHECKED_CAST")
-                return PhotosViewModel(dependencies.mediaIndex.media(), dependencies.settings.settings,
-                    dependencies.mediaIndex.metadata()) as T
+                return PhotosViewModel(dependencies.mediaIndex.media(), fastSettings,
+                    dependencies.mediaIndex.metadata(),
+                    preloaded = dependencies.startupPreload,
+                    beforeFullLoad = { startupSettled.await() }) as T
             }
         })[PhotosViewModel::class.java]
     }
-    private val stats by lazy { StatsRepository(dependencies.mediaIndex, dependencies.albumTransfers.hiding) }
-    private val albums by lazy {
+    private val statsDelegate = lazy { StatsRepository(dependencies.mediaIndex, dependencies.albumTransfers.hiding) }
+    private val albumsDelegate = lazy {
         ViewModelProvider(this, object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 @Suppress("UNCHECKED_CAST")
@@ -113,6 +128,21 @@ class MainActivity : ComponentActivity() {
                     dependencies.settings, dependencies.sourceApps, dependencies.albumTransfers.hiding) as T
             }
         })[AlbumsViewModel::class.java]
+    }
+    private val albums by albumsDelegate
+    private val albumTransfersDelegate = lazy { dependencies.albumTransfers }
+    private val cacheSuggestionsDelegate = lazy { dependencies.cacheFolderSuggestions }
+    private val trashMaintenanceDelegate = lazy { dependencies.trashMaintenance }
+    private val cleanerDelegate = lazy { dependencies.cleaner }
+
+    private fun markStartupSettled() {
+        if (startupSettled.complete(Unit)) {
+            settledForUi = true
+            pendingVisibleItems?.let { ids ->
+                pendingVisibleItems = null
+                dependencies.enrichmentQueue.setVisible(ids)
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -132,33 +162,49 @@ class MainActivity : ComponentActivity() {
             externalSequence = savedInstanceState.getInt("externalSequence")
             startedForView = savedInstanceState.getBoolean("startedForView")
         }
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
-        )
+        val systemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val initialDark = externalView != null ||
+            (dependencies.startupPreload.settingsOrPeek()?.themeMode?.isDark(systemDark) == true)
+        applySystemBars(initialDark)
+        appliedDarkBars = initialDark
         window.attributes = window.attributes.apply { preferredRefreshRate = 120f }
         if (BenchmarkMediaSetup.prepare(this)) return
+        if (externalView != null || openingPairing || openingTransferHub || pendingTrashAction != null) markStartupSettled()
         lifecycle.addObserver(privateAccess)
+        lifecycleScope.launch {
+            delay(450)
+            markStartupSettled()
+        }
+        lifecycleScope.launch {
+            onboarding.state.first { it.settings != null && (it.settings.onboardingCompleted != true || !it.access.canReadMedia || it.reviewing) }
+            markStartupSettled()
+        }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 if (!BenchmarkMediaSetup.isolated) {
+                    startupSettled.await()
                     ciemnia.foreground(true)
                     try { kotlinx.coroutines.awaitCancellation() } finally { ciemnia.foreground(false) }
                 }
             }
         }
         lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.RESUMED) { dependencies.trashMaintenance.observeWhileOpen() }
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                startupSettled.await()
+                dependencies.trashMaintenance.observeWhileOpen()
+            }
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                onboarding.state.map { it.access.canReadMedia || BenchmarkMediaSetup.isolated }
-                    .distinctUntilChanged().collectLatest { allowed ->
+                onboarding.state.map { (it.access.canReadMedia || BenchmarkMediaSetup.isolated) to (it.settings?.onboardingCompleted == true) }
+                    .distinctUntilChanged().collectLatest { (allowed, onboarded) ->
                         if (allowed) {
+                            // Let the first gallery frame and thumbnails paint before starting background sync and WorkManager.
+                            if (onboarded && !BenchmarkMediaSetup.isolated) startupSettled.await()
                             EnrichmentWork.schedule(this@MainActivity)
                             try {
                                 coroutineScope {
-                                    launch { dependencies.enrichmentQueue.observe(dependencies.indexSync.state) }
+                                    launch { dependencies.enrichmentQueue.observe(dependencies.indexState) }
                                     if (BenchmarkMediaSetup.isolated) dependencies.indexSync.synchronize()
                                     else dependencies.indexSync.observe(mediaStoreChanges(contentResolver))
                                 }
@@ -220,14 +266,24 @@ class MainActivity : ComponentActivity() {
                         LaunchedEffect(chrome) { applyViewerSystemBars(darkTheme = true, chrome = chrome) }
                     }
                 } else screens.SaveableStateProvider("galleryEntry") {
-                    KliszaApp(onboarding, ::grantAccess, claimFolders, dependencies.enrichmentQueue::setVisible,
-                        navigation = navigation, photosViewModel = photos, thumbnails = dependencies.thumbnails, albumsViewModel = albums,
-                        albumTransfers = dependencies.albumTransfers, cacheSuggestions = dependencies.cacheFolderSuggestions,
-                        privateAccess = privateAccess, trashMaintenance = dependencies.trashMaintenance,
-                        stats = stats, cleaner = dependencies.cleaner,
-                        ciemnia = if (BenchmarkMediaSetup.isolated) null else ciemnia,
+                    KliszaApp(onboarding, ::grantAccess, onVisibleItems = { ids ->
+                        if (settledForUi) dependencies.enrichmentQueue.setVisible(ids) else pendingVisibleItems = ids
+                    }, navigation = navigation, photosViewModel = photos, thumbnails = dependencies.thumbnails,
+                        privateAccess = privateAccess,
                         restoreTrashRequested = restoreTrashRequested,
-                        consumeTrashRestore = { restoreTrashRequested = false }, followSystemBars = true) { chrome ->
+                        consumeTrashRestore = { restoreTrashRequested = false }, followSystemBars = true,
+                        lazyDeps = LazyAppDependencies(
+                            folders = claimFoldersDelegate,
+                            albums = albumsDelegate,
+                            albumTransfers = albumTransfersDelegate,
+                            cacheSuggestions = cacheSuggestionsDelegate,
+                            trashMaintenance = trashMaintenanceDelegate,
+                            stats = statsDelegate,
+                            cleaner = cleanerDelegate,
+                            ciemnia = if (BenchmarkMediaSetup.isolated) null else ciemniaDelegate,
+                            settled = settledForUi,
+                            onFirstGridPlaced = ::markStartupSettled,
+                        )) { chrome ->
                         LaunchedEffect(darkTheme, chrome) { applyViewerSystemBars(darkTheme, chrome) }
                     }
                 }
@@ -238,6 +294,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        markStartupSettled()
         if (openPairingLink(intent)) return
         if (intent.opensTransferHub()) {
             privateAccess.lock()

@@ -2,6 +2,8 @@ package pl.nightbosman.klisza
 
 import android.app.Application
 import androidx.work.Configuration
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import pl.nightbosman.klisza.core.data.MediaIndex
 import pl.nightbosman.klisza.core.data.SettingsRepository
@@ -10,6 +12,7 @@ import pl.nightbosman.klisza.core.data.AlbumRepository
 import pl.nightbosman.klisza.core.media.AndroidFolderPresence
 import pl.nightbosman.klisza.core.media.AndroidSourceApps
 import pl.nightbosman.klisza.core.media.FilmstripLoader
+import pl.nightbosman.klisza.core.model.InitialIndexState
 import pl.nightbosman.klisza.core.transfer.PairingStore
 import pl.nightbosman.klisza.core.data.SourceAppRepository
 import pl.nightbosman.klisza.core.files.AlbumTransfers
@@ -24,6 +27,7 @@ import pl.nightbosman.klisza.ciemnia.CiemniaTransferWork
 import pl.nightbosman.klisza.ciemnia.TransferNotifications
 
 class KliszaApplication : Application(), Configuration.Provider {
+    internal val startupPreload by lazy { StartupPreload(this) }
     private val thumbnailLoader = lazy { pl.nightbosman.klisza.core.media.ThumbnailLoader(this) }
     val thumbnails by thumbnailLoader
     private val filmstripLoader = lazy { FilmstripLoader(this) }
@@ -64,14 +68,22 @@ class KliszaApplication : Application(), Configuration.Provider {
     val cacheFolderSuggestions by lazy {
         CacheFolderSuggestions(mediaIndex.media(), albums, settings, contentResolver, androidSourceApps::isGame)
     }
+    private val mutableIndexState = MutableStateFlow<InitialIndexState>(InitialIndexState.Idle)
+    val indexState = mutableIndexState.asStateFlow()
     val indexSync: IndexSync by lazy {
         IndexSync(mediaIndex, BenchmarkMediaSetup.indexSource(this), AndroidFolderPresence(this), sourceApps,
             storageMutex, albumTransfers::recoverInterruptedChanges,
             { if (!BenchmarkMediaSetup.isolated) cacheFolderSuggestions.refresh() },
-            { if (!BenchmarkMediaSetup.isolated) transferWork.checkMissingSources(it) })
+            { if (!BenchmarkMediaSetup.isolated) transferWork.checkMissingSources(it) },
+            mutableIndexState)
     }
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(EnrichmentWorkerFactory { enrichInBackground() }).build()
+
+    override fun onCreate() {
+        super.onCreate()
+        startupPreload.start()
+    }
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)

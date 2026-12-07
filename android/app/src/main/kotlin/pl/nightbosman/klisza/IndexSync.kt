@@ -17,9 +17,9 @@ class IndexSync(private val database: MediaIndex, private val source: MediaStore
     private val sourceApps: SourceAppRepository? = null, private val mutex: Mutex = Mutex(),
     private val recoverAlbumChanges: suspend () -> Set<String> = { emptySet() },
     private val refreshCacheSuggestions: suspend () -> Unit = {},
-    private val onVolumesScanned: (Set<String>) -> Unit = {}) {
+    private val onVolumesScanned: (Set<String>) -> Unit = {},
+    private val mutableState: MutableStateFlow<InitialIndexState> = MutableStateFlow(InitialIndexState.Idle)) {
     private val store = IndexSyncStore(database)
-    private val mutableState = MutableStateFlow<InitialIndexState>(InitialIndexState.Idle)
     val state = mutableState.asStateFlow()
 
     fun reportFailure() { mutableState.value = InitialIndexState.Failed }
