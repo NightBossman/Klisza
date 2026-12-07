@@ -274,4 +274,55 @@ class PhotosIndexTest {
             assertFalse(state.failed)
         } finally { job.cancelAndJoin(); instrumentation.runOnMainSync { store.clear() } }
     }
+
+    @Test fun progressiveStartupEmitsInitialPageBeforeFullLoadReleases() = runBlocking {
+        val dao = db.media()
+        val rows = List(145) { index -> item("d-%03d".format(index), 1_000L + index).copy(mediaStoreId = index + 1L) } +
+            List(5) { index -> item("u-%03d".format(index), null).copy(mediaStoreId = 200L + index) }
+        dao.putItems(rows)
+        val releaseFull = CompletableDeferred<Unit>()
+        lateinit var model: PhotosViewModel
+        val store = ViewModelStore()
+        instrumentation.runOnMainSync {
+            model = PhotosViewModel(dao, beforeFullLoad = { releaseFull.await() })
+            store.put("photos", model)
+        }
+        val job = launch { model.state.collect() }
+        try {
+            val initial = withTimeout(5000) { model.state.first { !it.loading } }
+            assertEquals(120, initial.items.size)
+            assertEquals("d-144", initial.items.first().mediaId)
+            assertNotNull(initial.layout?.timeline)
+            releaseFull.complete(Unit)
+            val full = withTimeout(5000) { model.state.first { it.items.size == 150 } }
+            assertEquals("u-004", full.items.last().mediaId)
+            assertEquals(150, full.layout?.positions?.size)
+        } finally { job.cancelAndJoin(); instrumentation.runOnMainSync { store.clear() } }
+    }
+
+    @Test fun unchangedSyncCompletionSkipsRedundantMediaInvalidation() = runBlocking {
+        val dao = db.media()
+        val syncStore = IndexSyncStore(db)
+        val rows = listOf(item("a", 20).copy(mediaStoreId = 1L), item("b", 10).copy(mediaStoreId = 2L))
+        dao.putItems(rows)
+        val sync = IndexSyncEntity("external_primary", "v1", 7L)
+        dao.putSync(sync)
+        val emissions = mutableListOf<Int>()
+        val firstReady = CompletableDeferred<Unit>()
+        val collector = launch {
+            dao.observePhotos().collect { list ->
+                emissions += list.size
+                firstReady.complete(Unit)
+            }
+        }
+        try {
+            withTimeout(5000) { firstReady.await() }
+            syncStore.complete(sync, setOf(1L, 2L))
+            delay(350)
+            assertEquals(1, emissions.size)
+            syncStore.complete(sync.copy(generation = 8L), setOf(1L))
+            withTimeout(5000) { while (emissions.last() != 1) delay(20) }
+            assertEquals(listOf(2, 1), emissions)
+        } finally { collector.cancelAndJoin() }
+    }
 }
