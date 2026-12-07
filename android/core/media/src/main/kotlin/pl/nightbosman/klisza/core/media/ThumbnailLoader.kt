@@ -37,36 +37,56 @@ class ThumbnailLoader(context: Context, memoryBytes: Int = defaultMemoryBytes(co
     fun peek(request: ThumbnailRequest): Bitmap? = memory.get(request.cacheKey)
     fun clearMemory() = memory.evictAll()
 
-    suspend fun load(request: ThumbnailRequest): Bitmap? = withContext(Dispatchers.IO) {
-        val key = request.cacheKey
-        memory.get(key)?.let { return@withContext it }
-        permits.withPermit {
-            currentCoroutineContext().ensureActive()
-            memory.get(key)?.let { return@withPermit it }
-            try {
-                if (disk == null) return@withPermit publish(key, fetchCancellable(request))
-                val cached = try { disk.read(key) } catch (_: IOException) { null }
-                if (cached != null) {
-                    try { return@withPermit publish(key, decode(cached, request.edgePx)) }
-                    catch (_: IOException) { disk.remove(key) }
-                }
-                val source = fetchCancellable(request)
-                val encoded = try {
+    // Startup pre-warm only decodes already cached disk thumbnails so it never blocks on MediaStore.
+    suspend fun preloadCached(requests: List<ThumbnailRequest>) = coroutineScope {
+        val cache = disk ?: return@coroutineScope
+        requests.forEach { request ->
+            val key = request.cacheKey
+            if (memory.get(key) == null) launch(Dispatchers.IO) {
+                permits.withPermit {
                     currentCoroutineContext().ensureActive()
-                    ByteArrayOutputStream().use { output ->
-                        check(source.compress(Bitmap.CompressFormat.WEBP_LOSSLESS, 100, output))
-                        output.toByteArray()
-                    }
-                } finally { source.recycle() }
-                val result = decode(encoded, request.edgePx)
+                    if (memory.get(key) != null) return@withPermit
+                    val cached = try { cache.read(key) } catch (_: IOException) { null } ?: return@withPermit
+                    try { publish(key, decode(cached, request.edgePx)) }
+                    catch (_: IOException) { cache.remove(key) }
+                    catch (_: IllegalArgumentException) { }
+                }
+            }
+        }
+    }
+
+    suspend fun load(request: ThumbnailRequest): Bitmap? {
+        val key = request.cacheKey
+        memory.get(key)?.let { return it }
+        return withContext(Dispatchers.IO) {
+            permits.withPermit {
                 currentCoroutineContext().ensureActive()
-                try { disk.write(key, encoded) } catch (_: IOException) { }
-                publish(key, result)
-            } catch (cancelled: CancellationException) { throw cancelled }
-                catch (_: OperationCanceledException) { currentCoroutineContext().ensureActive(); null }
-                catch (_: IOException) { null }
-                catch (_: SecurityException) { null }
-                catch (_: IllegalArgumentException) { null }
+                memory.get(key)?.let { return@withPermit it }
+                try {
+                    if (disk == null) return@withPermit publish(key, fetchCancellable(request))
+                    val cached = try { disk.read(key) } catch (_: IOException) { null }
+                    if (cached != null) {
+                        try { return@withPermit publish(key, decode(cached, request.edgePx)) }
+                        catch (_: IOException) { disk.remove(key) }
+                    }
+                    val source = fetchCancellable(request)
+                    val encoded = try {
+                        currentCoroutineContext().ensureActive()
+                        ByteArrayOutputStream().use { output ->
+                            check(source.compress(Bitmap.CompressFormat.WEBP_LOSSLESS, 100, output))
+                            output.toByteArray()
+                        }
+                    } finally { source.recycle() }
+                    val result = decode(encoded, request.edgePx)
+                    currentCoroutineContext().ensureActive()
+                    try { disk.write(key, encoded) } catch (_: IOException) { }
+                    publish(key, result)
+                } catch (cancelled: CancellationException) { throw cancelled }
+                    catch (_: OperationCanceledException) { currentCoroutineContext().ensureActive(); null }
+                    catch (_: IOException) { null }
+                    catch (_: SecurityException) { null }
+                    catch (_: IllegalArgumentException) { null }
+            }
         }
     }
 
