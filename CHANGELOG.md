@@ -4,6 +4,15 @@ Zmiany w Kliszy i Ciemni widoczne dla użytkownika. Format według [Keep a Chang
 
 ## [Nieopublikowane]
 
+## [1.0.7] - 2026-12-07
+
+### Zmieniono
+- Przyspieszono uruchamianie Kliszy: Zdjęcia pokazują siatkę z ostrymi miniaturami po około 0,3 s zamiast ponad sekundy, bez ekranu ładowania.
+- Przesunięto synchronizację galerii i pracę w tle na moment po pokazaniu siatki, żeby nie spowalniały pierwszych klatek.
+
+### Poprawiono
+- Usunięto zbędne ponowne wczytywanie całej Wstęgi po każdym uruchomieniu, gdy w galerii nic się nie zmieniło.
+
 ## [1.0.6] - 2026-12-05
 
 ### Dodano
