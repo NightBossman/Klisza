@@ -161,6 +161,14 @@ cargo run -p icon-gen -- --check
 cargo run -p lucide-gen -- --check
 ```
 
+## Gemini
+
+Jeśli jesteś Gemini i pracujesz w worktree (D-397):
+
+- Twój folder to `gemini/` w głównym katalogu roboczym repozytorium, nie w worktree. Ścieżkę głównego katalogu podaje pierwsza pozycja `git worktree list`. Folder jest w `.gitignore` i należy tylko do ciebie: trzymasz w nim wszystkie swoje skrypty, notatki, logi i wyniki. Inni agenci go nie ruszają.
+- Na początku sesji czytasz `gemini/GEMINI.md`, a po każdym zadaniu dopisujesz tam krótki raport: co, kiedy i dlaczego.
+- Commitujesz tylko na własnej gałęzi. Nie scalasz do `main` i nie robisz wydań (wersja, tag, GitHub Release). Swojej gałęzi nie wypychasz bez polecenia właściciela, mimo `git push` w regule 3. Scalenie i wydanie zleca właściciel.
+
 ## Dziennik decyzji
 
 Twoje decyzje dopisujesz na końcu `docs/DECISIONS.md`, w sekcji „Dziennik decyzji pętli 1”:

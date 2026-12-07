@@ -2349,3 +2349,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Zmiany D-395 trafiają do wydania 1.0.7 z `versionCode` 10007, sekcjami „Zmieniono” i „Poprawiono” w CHANGELOG oraz tagiem `v1.0.7` jako wydaniem stabilnym. Właściciel zlecił wydanie po sprawdzeniu pracy z osobnego worktree (gałąź `optimize_klisza_startup` scalona do main bez konfliktów, fast-forward). Ciemnia 1.0.7 różni się od 1.0.6 tylko numerem wersji. Bez migracji indeksu (schemat 16) i bez zmian protokołu.
 - **Dlaczego:** Tak jak przy D-394 poprawki zlecane przez właściciela wychodzą jako kolejne patche. Na POCO po pomiarach D-395 została lokalna kompilacja z numerem 1.0.6, więc telefon ma dostać opublikowany APK o nowym numerze.
+
+### D-397 · Własny folder Gemini (po W3)
+
+- **Decyzja:** Na polecenie właściciela Gemini dostaje ignorowany folder `gemini/` w głównym katalogu roboczym repozytorium, z dziennikiem `gemini/GEMINI.md` (krótkie raporty: co, kiedy i dlaczego). Folder należy tylko do niego. Gemini commituje wyłącznie na własnej gałęzi w worktree, nie scala do `main`, nie robi wydań i nie wypycha gałęzi bez polecenia właściciela. Zasady są w AGENTS.md, sekcja „Gemini”.
+- **Dlaczego:** Worktree Gemini znikają po scaleniu, a narzędzia i raporty mają zostać w jednym miejscu poza repozytorium. Scalenie i wydanie zleca właściciel po sprawdzeniu gałęzi, tak jak przy D-396; każdy push gałęzi uruchamia CI.
