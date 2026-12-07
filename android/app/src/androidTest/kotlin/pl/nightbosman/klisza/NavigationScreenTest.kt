@@ -791,9 +791,11 @@ class NavigationScreenTest {
                     KliszaTheme(theme) {
                         CompositionLocalProvider(LocalKliszaAnimationsEnabled provides animations) {
                             Surface { GalleryShell(state.tab, navigation::selectTab, {}, {}, photos = {
-                                if (longContent) LazyColumn(Modifier.fillMaxSize().testTag("scroll_photos")) {
+                                if (longContent) LazyColumn(Modifier.fillMaxSize().testTag("scroll_photos"),
+                                    contentPadding = PaddingValues(top = LocalGalleryTopPadding.current),
+                                    flingBehavior = rememberKliszaFlingBehavior()) {
                                     items(100) { Text(compose.activity.getString(R.string.onboarding_index_ready, "$it"),
-                                        Modifier.fillMaxWidth().padding(KliszaSpacing.section)) }
+                                        Modifier.fillMaxWidth().padding(KliszaSpacing.section).testTag("scroll_item_$it")) }
                                 } else PhotosTab()
                             }, albums = { AlbumsTab() }) }
                         }
@@ -890,9 +892,19 @@ class NavigationScreenTest {
         val initial = compose.onNodeWithTag("gallery_bar").fetchSemanticsNode().boundsInRoot.height
         val density = compose.activity.resources.displayMetrics.density
         assertEquals(64f * density, initial, 2f)
-        compose.onNodeWithTag("scroll_photos").performTouchInput { swipeUp() }
+        val beforeItem = compose.onNodeWithTag("scroll_item_4").fetchSemanticsNode().boundsInRoot.top
+        val drag = initial * 1.25f
+        compose.onNodeWithTag("scroll_photos").performTouchInput {
+            down(center)
+            moveBy(Offset(0f, -drag), delayMillis = 300)
+            advanceEventTime(150)
+            up()
+        }
+        compose.waitForIdle()
         val hidden = compose.onNodeWithTag("gallery_bar").fetchSemanticsNode().boundsInRoot.height
-        assertEquals(0f, hidden, 1f)
+        assertEquals(0f, hidden, 2f)
+        val moved = beforeItem - compose.onNodeWithTag("scroll_item_4").fetchSemanticsNode().boundsInRoot.top
+        assertTrue("Expected 1:1 drag without top-bar double shift (moved=$moved, drag=$drag)", moved in (drag * 0.5f)..(drag + 12f))
         compose.onNodeWithTag("scroll_photos").performTouchInput { swipeDown() }
         assertTrue(compose.onNodeWithTag("gallery_bar").fetchSemanticsNode().boundsInRoot.height > 0f)
     }

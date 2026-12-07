@@ -48,9 +48,11 @@ internal fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed:
     var smallImagePicker by rememberSaveable { mutableStateOf(false) }
     var deleteWarningPicker by rememberSaveable { mutableStateOf(false) }
     val fling = rememberKliszaFlingBehavior()
-    Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState(), flingBehavior = fling)
-        .padding(KliszaSpacing.screen),
-        verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
+    val scroll = rememberScrollState()
+    Box(Modifier.fillMaxSize().systemBarsPadding()) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll, flingBehavior = fling)
+            .padding(KliszaSpacing.screen),
+            verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
         BackTitle(stringResource(R.string.settings_title), onBack)
         Text(stringResource(R.string.settings_appearance), style = MaterialTheme.typography.titleSmall)
         KliszaTextButton({ themePicker = true }, enabled = !saving) {
@@ -143,6 +145,8 @@ internal fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed:
         }
         Text(stringResource(R.string.settings_system), style = MaterialTheme.typography.titleSmall)
         KliszaTextButton(onReviewAccess) { Text(stringResource(R.string.settings_check_access)) }
+        }
+        KliszaVerticalScrollbar(scroll)
     }
     if (sortPicker) MediaSortDialog(MediaSort(settings.sortField, settings.sortDirection),
         { sortPicker = false }, { onSort(it); sortPicker = false })

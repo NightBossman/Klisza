@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -57,9 +58,11 @@ internal fun CiemniaEventLog(entries: List<EventLogEntity>, writeFailed: Boolean
     val protocol = stringResource(R.string.ciemnia_log_protocol, PROTOCOL_VERSION)
     val clipboard = remember(context) { context.getSystemService(ClipboardManager::class.java) }
 
-    LazyColumn(Modifier.fillMaxSize().systemBarsPadding(), contentPadding = PaddingValues(KliszaSpacing.screen),
-        flingBehavior = rememberKliszaFlingBehavior(),
-        verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
+    val list = rememberLazyListState()
+    Box(Modifier.fillMaxSize().systemBarsPadding()) {
+        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(KliszaSpacing.screen),
+            flingBehavior = rememberKliszaFlingBehavior(),
+            verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
         item("heading") {
             Column(verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
                 BackTitle(title, onBack)
@@ -88,6 +91,8 @@ internal fun CiemniaEventLog(entries: List<EventLogEntity>, writeFailed: Boolean
                 Text(event.code?.let { stringResource(R.string.ciemnia_log_with_code, label, it.name) } ?: label)
             }
         }
+        }
+        KliszaVerticalScrollbar(list)
     }
 }
 

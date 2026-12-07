@@ -47,6 +47,7 @@ import pl.nightbosman.klisza.core.model.*
 import pl.nightbosman.klisza.core.model.Collection
 import pl.nightbosman.klisza.navigation.LocalGalleryRevealTopBar
 import pl.nightbosman.klisza.navigation.LocalGalleryTopPadding
+import pl.nightbosman.klisza.navigation.LocalGalleryVisibleTopInset
 import pl.nightbosman.klisza.photos.request
 import kotlinx.coroutines.flow.distinctUntilChanged
 
@@ -70,12 +71,13 @@ internal fun AlbumsTab(state: AlbumsState = AlbumsState(loading = false), column
             if (atTop) revealTopBar()
         }
     }
-    LazyVerticalGrid(GridCells.Fixed(if (list) 1 else columns), Modifier.fillMaxSize().testTag("albums_content"),
-        state = grid, flingBehavior = rememberKliszaFlingBehavior(),
-        contentPadding = PaddingValues(start = KliszaSpacing.screen, end = KliszaSpacing.screen,
-            top = topPadding + KliszaSpacing.albumGrid, bottom = KliszaSpacing.albumGrid),
-        horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid),
-        verticalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid)) {
+    Box(Modifier.fillMaxSize()) {
+        LazyVerticalGrid(GridCells.Fixed(if (list) 1 else columns), Modifier.fillMaxSize().testTag("albums_content"),
+            state = grid, flingBehavior = rememberKliszaFlingBehavior(),
+            contentPadding = PaddingValues(start = KliszaSpacing.screen, end = KliszaSpacing.screen,
+                top = topPadding + KliszaSpacing.albumGrid, bottom = KliszaSpacing.albumGrid),
+            horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid),
+            verticalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid)) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Row(Modifier.fillMaxWidth().padding(bottom = CaptureGapAbove).testTag("album_collections")) {
                 for (collection in PinnedCollections) {
@@ -114,6 +116,8 @@ internal fun AlbumsTab(state: AlbumsState = AlbumsState(loading = false), column
                 AlbumTile(card, list, loadThumbnail) { onAlbum(card.albumId) }
             }
         }
+        }
+        KliszaVerticalScrollbar(grid, topInsetPx = LocalGalleryVisibleTopInset.current)
     }
 }
 

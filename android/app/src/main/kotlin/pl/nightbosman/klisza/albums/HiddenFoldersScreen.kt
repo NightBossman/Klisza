@@ -90,10 +90,13 @@ internal fun HiddenFoldersScreen(model: AlbumsViewModel, onBack: () -> Unit,
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         Column(Modifier.fillMaxSize()) {
             BackTitle(stringResource(R.string.hidden_folders), onBack, Modifier.padding(KliszaSpacing.screen))
-            LazyVerticalGrid(GridCells.Adaptive(140.dp), contentPadding = PaddingValues(KliszaSpacing.screen),
-                flingBehavior = rememberKliszaFlingBehavior(),
-                horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid),
-                verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
+            val grid = rememberLazyGridState()
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                LazyVerticalGrid(GridCells.Adaptive(140.dp), Modifier.fillMaxSize(), state = grid,
+                    contentPadding = PaddingValues(KliszaSpacing.screen),
+                    flingBehavior = rememberKliszaFlingBehavior(),
+                    horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid),
+                    verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
                 when {
                     state.loading -> item(span = { GridItemSpan(maxLineSpan) }) { KliszaLoadingIndicator(Modifier.size(48.dp)) }
                     state.failed -> item(span = { GridItemSpan(maxLineSpan) }) {
@@ -117,6 +120,8 @@ internal fun HiddenFoldersScreen(model: AlbumsViewModel, onBack: () -> Unit,
                     HiddenCard(card.ownerLabel, R.string.hidden_scope_owner, card.cover, card.ownerIcon,
                         R.string.hidden_remove_rule, loadThumbnail) { model.removeOwnerRule(card.ruleId, onResult) }
                 }
+                }
+                KliszaVerticalScrollbar(grid)
             }
         }
         AlbumSnackbarHost(notice, Modifier.align(Alignment.BottomCenter))

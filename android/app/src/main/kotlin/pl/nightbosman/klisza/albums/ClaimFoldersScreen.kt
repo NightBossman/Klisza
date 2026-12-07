@@ -56,10 +56,11 @@ fun ClaimFoldersScreen(state: ClaimFoldersState, index: InitialIndexState, onTog
     }
     Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 16.dp)) {
         BackButton(onBack, Modifier.offset(x = -BackButtonInset), enabled = !state.saving)
-        LazyVerticalGrid(columns = GridCells.Adaptive(if (LocalDensity.current.fontScale >= 1.5f) 152.dp else 108.dp), state = grid,
-            flingBehavior = rememberKliszaFlingBehavior(),
-            modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 24.dp)) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            LazyVerticalGrid(columns = GridCells.Adaptive(if (LocalDensity.current.fontScale >= 1.5f) 152.dp else 108.dp), state = grid,
+                flingBehavior = rememberKliszaFlingBehavior(),
+                modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 24.dp)) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.size(72.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
@@ -88,6 +89,8 @@ fun ClaimFoldersScreen(state: ClaimFoldersState, index: InitialIndexState, onTog
                 ClaimFolderTile(folder, folder.album.albumId in state.selected, !state.saving,
                     { onToggle(folder.album.albumId) }, { onUnclaim(folder.album.albumId) })
             }
+            }
+            KliszaVerticalScrollbar(grid)
         }
         if (onboarding) Box(Modifier.align(Alignment.CenterHorizontally)) { OnboardingProgress(steps - 2, steps) }
         if (onboarding) TextButton(onClick = onSkip, enabled = !state.saving,

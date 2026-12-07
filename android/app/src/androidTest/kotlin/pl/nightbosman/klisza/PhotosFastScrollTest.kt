@@ -77,8 +77,8 @@ class PhotosFastScrollTest {
         val bounds = compose.onNodeWithTag("photos_fast_scroll_handle").getUnclippedBoundsInRoot()
         assertTrue((bounds.right - bounds.left).value >= 48 && (bounds.bottom - bounds.top).value >= 48)
         val thumb = compose.onNodeWithTag("photos_fast_scroll_thumb").getUnclippedBoundsInRoot()
-        assertEquals(20f, (thumb.right - thumb.left).value, .5f)
-        assertEquals(48f, (thumb.bottom - thumb.top).value, .5f)
+        assertEquals(12f, (thumb.right - thumb.left).value, .5f)
+        assertEquals(44f, (thumb.bottom - thumb.top).value, .5f)
         assertEquals(4f, (bounds.right - thumb.right).value, .5f)
         seek(1f)
         compose.onNodeWithTag("tile_demo-1199").assertIsDisplayed()
@@ -106,6 +106,9 @@ class PhotosFastScrollTest {
         compose.onNodeWithTag("photos_fast_scroll_handle").performTouchInput { down(center); moveBy(Offset(0f, 150f)) }
         compose.waitUntil(5000) { cancelled.containsAll(started) }
         compose.onNodeWithTag("photos_fast_scroll_bubble").assertIsDisplayed()
+        val activeThumb = compose.onNodeWithTag("photos_fast_scroll_thumb").getUnclippedBoundsInRoot()
+        assertEquals(22f, (activeThumb.right - activeThumb.left).value, .5f)
+        assertEquals(52f, (activeThumb.bottom - activeThumb.top).value, .5f)
         assertTrue(grid.firstVisibleItemIndex > before)
         compose.mainClock.advanceTimeBy(2000)
         compose.onNodeWithTag("photos_fast_scroll_handle").assertIsDisplayed()
@@ -121,6 +124,9 @@ class PhotosFastScrollTest {
         compose.onNodeWithTag("photos_fast_scroll_handle").performTouchInput { moveBy(Offset(0f, -200f)) }
         compose.runOnIdle { assertTrue("The held drag did not reverse", grid.firstVisibleItemIndex < thirdMove) }
         compose.onNodeWithTag("photos_fast_scroll_handle").performTouchInput { up() }
+        val releasedThumb = compose.onNodeWithTag("photos_fast_scroll_thumb").getUnclippedBoundsInRoot()
+        assertEquals(12f, (releasedThumb.right - releasedThumb.left).value, .5f)
+        assertEquals(44f, (releasedThumb.bottom - releasedThumb.top).value, .5f)
         compose.runOnIdle { active = false }
         compose.onNodeWithTag("photos_fast_scroll_handle").assertDoesNotExist()
     }

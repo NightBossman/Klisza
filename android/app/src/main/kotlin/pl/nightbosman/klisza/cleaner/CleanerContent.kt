@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -48,9 +49,10 @@ internal val CleanerCategory.cleanerLabel: Int get() = when (this) {
 @Composable
 internal fun CleanerOverview(snapshot: CleanerSnapshot, scroll: LazyListState,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, open: (CleanerCategory) -> Unit) {
-    LazyColumn(Modifier.fillMaxSize().testTag("cleaner_overview"), state = scroll,
-        flingBehavior = rememberKliszaFlingBehavior(),
-        contentPadding = PaddingValues(KliszaSpacing.screen), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize().testTag("cleaner_overview"), state = scroll,
+            flingBehavior = rememberKliszaFlingBehavior(),
+            contentPadding = PaddingValues(KliszaSpacing.screen), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item(key = "summary") {
             Surface(Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag("cleaner_summary"), shape = KliszaShapes.darkroom,
                 color = MaterialTheme.colorScheme.primaryContainer) {
@@ -72,6 +74,8 @@ internal fun CleanerOverview(snapshot: CleanerSnapshot, scroll: LazyListState,
                 CleanerSummary(result, loadThumbnail)
             }
         }
+        }
+        KliszaVerticalScrollbar(scroll)
     }
 }
 
@@ -126,12 +130,16 @@ internal fun CleanerCategoryContent(result: CleanerCategoryResult, selected: Set
                 Text(stringResource(R.string.cleaner_empty), style = MaterialTheme.typography.bodyLarge)
             }
         } else key(category) {
-            if (grouped) LazyColumn(Modifier.weight(1f).testTag("cleaner_results"),
-                flingBehavior = rememberKliszaFlingBehavior(),
-                contentPadding = PaddingValues(KliszaSpacing.screen), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(result.groups, key = { it.items.first().mediaId }) { group ->
-                    CleanerGroupCard(group, category, selected, loadThumbnail, select, open, ignore, reveal)
+            if (grouped) Box(Modifier.weight(1f).fillMaxWidth()) {
+                val resultsScroll = rememberLazyListState()
+                LazyColumn(Modifier.fillMaxSize().testTag("cleaner_results"), state = resultsScroll,
+                    flingBehavior = rememberKliszaFlingBehavior(),
+                    contentPadding = PaddingValues(KliszaSpacing.screen), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(result.groups, key = { it.items.first().mediaId }) { group ->
+                        CleanerGroupCard(group, category, selected, loadThumbnail, select, open, ignore, reveal)
+                    }
                 }
+                KliszaVerticalScrollbar(resultsScroll)
             } else Box(Modifier.weight(1f).testTag("cleaner_results")) {
                 val groups = remember(result) { result.groups.associateBy { it.items.single().mediaId } }
                 val items = remember(result) { result.groups.map { it.items.single() } }

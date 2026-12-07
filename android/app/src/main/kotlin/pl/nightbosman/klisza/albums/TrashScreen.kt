@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -256,10 +257,12 @@ private fun TrashGrid(entries: List<TrashTile>, privateCount: Int, selection: Se
     openPrivate: (() -> Unit)?, load: suspend (TrashTile) -> Bitmap?, now: Long,
     window: TrashExpiryWindow?, onSelect: (String) -> Unit) {
     val minimum = if (LocalDensity.current.fontScale > 1.3f) 190.dp else 148.dp
-    LazyVerticalGrid(GridCells.Adaptive(minimum), Modifier.fillMaxSize().testTag("trash_grid"),
-        flingBehavior = rememberKliszaFlingBehavior(),
-        contentPadding = PaddingValues(KliszaSpacing.screen), horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val grid = rememberLazyGridState()
+    Box(Modifier.fillMaxSize()) {
+        LazyVerticalGrid(GridCells.Adaptive(minimum), Modifier.fillMaxSize().testTag("trash_grid"),
+            state = grid, flingBehavior = rememberKliszaFlingBehavior(),
+            contentPadding = PaddingValues(KliszaSpacing.screen), horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (privateCount > 0) item(key = "private", span = { GridItemSpan(maxLineSpan) }) {
             Surface(onClick = { openPrivate?.invoke() }, enabled = !writing && selection.isEmpty() && openPrivate != null,
                 modifier = Modifier.testTag("trash_private"), color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -286,6 +289,8 @@ private fun TrashGrid(entries: List<TrashTile>, privateCount: Int, selection: Se
         items(entries, key = { "media_${it.mediaId}" }) { entry ->
             TrashTileCard(entry, now, entry.mediaId in selection, !writing, load) { onSelect(entry.mediaId) }
         }
+        }
+        KliszaVerticalScrollbar(grid)
     }
 }
 

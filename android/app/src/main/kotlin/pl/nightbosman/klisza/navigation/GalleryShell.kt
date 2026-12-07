@@ -40,7 +40,7 @@ import kotlin.math.roundToInt
 import pl.nightbosman.klisza.core.model.*
 
 internal val LocalGalleryTopPadding = compositionLocalOf { 0.dp }
-internal val LocalGalleryVisibleTopInset = compositionLocalOf { 0 }
+internal val LocalGalleryVisibleTopInset = compositionLocalOf<() -> Int> { { 0 } }
 internal val LocalGalleryRevealTopBar = compositionLocalOf<() -> Unit> { {} }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -88,8 +88,10 @@ internal fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettin
     Column(Modifier.fillMaxSize().windowInsetsPadding(topInsets)
         .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)) {
         val topPadding = with(density) { (barHeight + progressHeight).toDp() }
-        val visibleTopInset = ((barHeight + barOffset.coerceIn(-barHeight.toFloat(), 0f)).roundToInt() + progressHeight)
-            .coerceAtLeast(0)
+        // Lambda defers barOffset reads to scrollbar layout/draw so scrolling triggers zero recompositions.
+        val visibleTopInset = remember {
+            { ((barHeight + barOffset.coerceIn(-barHeight.toFloat(), 0f)).roundToInt() + progressHeight).coerceAtLeast(0) }
+        }
         // Overlay keeps the pager fixed so bar collapse never doubles tile speed or shifts touch coordinates.
         Box(Modifier.weight(1f).fillMaxWidth()) {
             CompositionLocalProvider(

@@ -14,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -139,22 +140,26 @@ private fun CiemniaHub(state: CiemniaState, model: CiemniaViewModel?, cameraProb
         remember(model, expanded) { expanded?.let { model?.batchEntries(it) } }
             ?.collectAsStateWithLifecycle(emptyList())?.value.orEmpty()
     }
-    LazyColumn(Modifier.fillMaxSize().systemBarsPadding(), contentPadding = PaddingValues(KliszaSpacing.screen),
-        flingBehavior = rememberKliszaFlingBehavior(),
-        verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
-        item("title") { BackTitle(stringResource(R.string.ciemnia_hub_title), onBack) }
-        item("connection") {
-            HubConnection(state, cameraProblem, onScan, onPermissions, onDiagnose,
-                onDisconnect = model?.let { { disconnecting = true } })
-        }
-        if (model != null && (state.device != null || batches.isNotEmpty())) {
-            ciemniaBatches(batches, state, model, expanded, entries, { expanded = it }, { cancelBatch = it }, loadThumbnail, onReveal) {
-                ciemniaErrors(state, model, batches, errors, loadThumbnail)
+    val list = rememberLazyListState()
+    Box(Modifier.fillMaxSize().systemBarsPadding()) {
+        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(KliszaSpacing.screen),
+            flingBehavior = rememberKliszaFlingBehavior(),
+            verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
+            item("title") { BackTitle(stringResource(R.string.ciemnia_hub_title), onBack) }
+            item("connection") {
+                HubConnection(state, cameraProblem, onScan, onPermissions, onDiagnose,
+                    onDisconnect = model?.let { { disconnecting = true } })
+            }
+            if (model != null && (state.device != null || batches.isNotEmpty())) {
+                ciemniaBatches(batches, state, model, expanded, entries, { expanded = it }, { cancelBatch = it }, loadThumbnail, onReveal) {
+                    ciemniaErrors(state, model, batches, errors, loadThumbnail)
+                }
+            }
+            if (model != null) item("event_log") {
+                KliszaTextButton(onShowLog) { Text(stringResource(R.string.ciemnia_event_log)) }
             }
         }
-        if (model != null) item("event_log") {
-            KliszaTextButton(onShowLog) { Text(stringResource(R.string.ciemnia_event_log)) }
-        }
+        KliszaVerticalScrollbar(list)
     }
     cancelBatch?.let { batchId ->
         AlertDialog(onDismissRequest = { cancelBatch = null }, shape = KliszaShapes.dialog,
@@ -214,11 +219,15 @@ private fun HubConnection(state: CiemniaState, cameraProblem: Int?, onScan: (() 
 
 @Composable
 private fun PairingPage(title: Int, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().systemBarsPadding()
-        .verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior())
-        .padding(KliszaSpacing.screen), verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
-        BackTitle(stringResource(title), onBack)
-        content()
+    val scroll = rememberScrollState()
+    Box(Modifier.fillMaxSize().systemBarsPadding()) {
+        Column(Modifier.fillMaxSize()
+            .verticalScroll(scroll, flingBehavior = rememberKliszaFlingBehavior())
+            .padding(KliszaSpacing.screen), verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
+            BackTitle(stringResource(title), onBack)
+            content()
+        }
+        KliszaVerticalScrollbar(scroll)
     }
 }
 

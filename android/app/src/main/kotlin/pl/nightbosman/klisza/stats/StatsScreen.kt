@@ -77,10 +77,11 @@ internal fun StatsRoute(repository: StatsRepository, settings: AppSettings, allF
                     stringResource(R.string.onboarding_grant), onAction = onGrantMedia)
                 StatsRead.Failed -> PhotosEmptyState(KliszaIcons.TriangleAlert, stringResource(R.string.stats_read_failed),
                     stringResource(R.string.onboarding_retry), onAction = { attempt++ }, error = true)
-                is StatsRead.Ready -> LazyColumn(state = scroll, modifier = Modifier.fillMaxSize().testTag("stats_scroll"),
-                    flingBehavior = rememberKliszaFlingBehavior(),
-                    contentPadding = PaddingValues(KliszaSpacing.screen),
-                    verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
+                is StatsRead.Ready -> Box(Modifier.fillMaxSize()) {
+                    LazyColumn(state = scroll, modifier = Modifier.fillMaxSize().testTag("stats_scroll"),
+                        flingBehavior = rememberKliszaFlingBehavior(),
+                        contentPadding = PaddingValues(KliszaSpacing.screen),
+                        verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
                     item {
                         VisibilitySwitch(settings.includeHiddenInStats, saving, R.string.stats_include_hidden, setIncludeHidden)
                         if (writeFailed) Text(stringResource(R.string.onboarding_write_failed), color = MaterialTheme.colorScheme.error)
@@ -114,6 +115,8 @@ internal fun StatsRoute(repository: StatsRepository, settings: AppSettings, allF
                             StatsValue(R.string.stats_suspicious_dates, PolishFormats.number().format(gallery.suspiciousDates))
                         }
                     }
+                    }
+                    KliszaVerticalScrollbar(scroll)
                 }
             }
         }

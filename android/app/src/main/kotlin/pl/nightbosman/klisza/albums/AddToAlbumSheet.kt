@@ -59,12 +59,14 @@ internal fun AddToAlbumSheet(request: AddToAlbumRequest, targets: AddToAlbumTarg
     ModalBottomSheet(onDismissRequest = onDismiss, shape = KliszaShapes.sheet,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         val fling = rememberKliszaFlingBehavior()
-        LazyVerticalGrid(columns, Modifier.fillMaxWidth().testTag("add_album_sheet"),
-            flingBehavior = fling,
-            contentPadding = PaddingValues(start = KliszaSpacing.screen, end = KliszaSpacing.screen,
-                bottom = KliszaSpacing.section),
-            horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid),
-            verticalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid)) {
+        val grid = rememberLazyGridState()
+        Box(Modifier.fillMaxWidth()) {
+            LazyVerticalGrid(columns, Modifier.fillMaxWidth().testTag("add_album_sheet"), state = grid,
+                flingBehavior = fling,
+                contentPadding = PaddingValues(start = KliszaSpacing.screen, end = KliszaSpacing.screen,
+                    bottom = KliszaSpacing.section),
+                horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid),
+                verticalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid)) {
             item(span = { GridItemSpan(maxLineSpan) }) { AddToAlbumHeader(request, loadThumbnail) }
             if (onNewAlbum != null || (filter.isEmpty() && recent.isNotEmpty())) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
@@ -126,6 +128,8 @@ internal fun AddToAlbumSheet(request: AddToAlbumRequest, targets: AddToAlbumTarg
             if (filter.isNotEmpty() && matching.isEmpty() && !showFavorites && !showPrivate) {
                 item(span = { GridItemSpan(maxLineSpan) }) { Text(stringResource(R.string.add_album_no_results)) }
             }
+            }
+            KliszaVerticalScrollbar(grid, Modifier.matchParentSize())
         }
     }
 }
