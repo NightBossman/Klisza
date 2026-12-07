@@ -5,6 +5,7 @@ import java.text.Collator
 
 data class MediaSort(val field: SortField = SortField.DATE, val direction: SortDirection = SortDirection.DESCENDING) {
     fun sorted(items: List<GridMediaItem>): List<GridMediaItem> {
+        if (items.size <= 1 || isAlreadySorted(items)) return items
         val names = if (field == SortField.NAME) {
             val collator = Collator.getInstance(PolishFormats.locale).apply {
                 strength = Collator.SECONDARY
@@ -20,6 +21,21 @@ data class MediaSort(val field: SortField = SortField.DATE, val direction: SortD
                 compare(a.width.toLong(), b.width.toLong()) else 0
             if (order != 0) order else if (widthOrder != 0) widthOrder else a.mediaId.compareTo(b.mediaId)
         }
+    }
+
+    // SQLite already returns the default grid order; verifying linearly avoids copying and sorting 20k rows.
+    private fun isAlreadySorted(items: List<GridMediaItem>): Boolean {
+        if (field == SortField.NAME) return false
+        for (index in 1 until items.size) {
+            val a = items[index - 1]
+            val b = items[index]
+            val order = compare(value(a), value(b))
+            val widthOrder = if (order == 0 && field == SortField.PIXEL_AREA && value(a) != null)
+                compare(a.width.toLong(), b.width.toLong()) else 0
+            val result = if (order != 0) order else if (widthOrder != 0) widthOrder else a.mediaId.compareTo(b.mediaId)
+            if (result > 0) return false
+        }
+        return true
     }
 
     private fun value(item: GridMediaItem): Long? = when (field) {

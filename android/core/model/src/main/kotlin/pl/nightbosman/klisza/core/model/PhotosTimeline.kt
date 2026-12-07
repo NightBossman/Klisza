@@ -42,14 +42,35 @@ class PhotosTimeline private constructor(val header: DateHeader, val groups: Lis
     companion object {
         fun create(items: List<GridMediaItem>, density: GridDensity, zone: ZoneId): PhotosTimeline {
             val header = if (density == GridDensity.COLS_4) DateHeader.DAY else DateHeader.MONTH
-            val groups = mutableListOf<PhotosTimelineGroup>()
-            items.forEachIndexed { index, item ->
-                val date = item.takenAt?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
-                    ?.let { if (header == DateHeader.MONTH) it.withDayOfMonth(1) else it }
-                val previous = groups.lastOrNull()
-                if (previous == null || previous.date != date) groups += PhotosTimelineGroup(date, index, index + 1)
-                else groups[groups.lastIndex] = previous.copy(endExclusive = index + 1)
+            val groups = ArrayList<PhotosTimelineGroup>()
+            var hasGroup = false
+            var groupDate: LocalDate? = null
+            var groupStart = 0
+            var bucketDate: LocalDate? = null
+            var bucketStartMs = 0L
+            var bucketEndMs = 0L
+            for (index in items.indices) {
+                val takenAt = items[index].takenAt
+                // Chronological rows mostly share a day or month; cached zone bounds avoid per-item Instant conversion.
+                val date = if (takenAt == null) null
+                else if (bucketDate != null && takenAt >= bucketStartMs && takenAt < bucketEndMs) bucketDate
+                else {
+                    val local = Instant.ofEpochMilli(takenAt).atZone(zone).toLocalDate()
+                    val bucket = if (header == DateHeader.MONTH) local.withDayOfMonth(1) else local
+                    bucketStartMs = bucket.atStartOfDay(zone).toInstant().toEpochMilli()
+                    bucketEndMs = (if (header == DateHeader.MONTH) bucket.plusMonths(1) else bucket.plusDays(1))
+                        .atStartOfDay(zone).toInstant().toEpochMilli()
+                    bucketDate = bucket
+                    bucket
+                }
+                if (!hasGroup) {
+                    hasGroup = true; groupDate = date; groupStart = index
+                } else if (groupDate != date) {
+                    groups += PhotosTimelineGroup(groupDate, groupStart, index)
+                    groupDate = date; groupStart = index
+                }
             }
+            if (hasGroup) groups += PhotosTimelineGroup(groupDate, groupStart, items.size)
             val entries = ArrayList<PhotosTimelineEntry>(items.size + groups.size)
             val positions = IntArray(items.size)
             var row = 0

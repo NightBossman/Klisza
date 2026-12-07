@@ -88,11 +88,15 @@ class IndexSyncStore(private val database: MediaIndex, private val now: () -> Lo
         arrivals.forEach { dao.markArchiveArrival(it) }
     }
 
-    suspend fun complete(sync: IndexSyncEntity, present: Set<Long>) = database.withTransaction {
-        present.toList().chunked(256).forEach { dao.markPresent(sync.volumeName, it) }
-        dao.storeIds(sync.volumeName).filter { it !in present }.chunked(256).forEach {
-            dao.markMissing(sync.volumeName, it)
+    // Unchanged syncs stay read-only so they neither acquire the write connection nor invalidate grids.
+    suspend fun complete(sync: IndexSyncEntity, present: Set<Long>) {
+        val toRestore = dao.missingStoreIds(sync.volumeName).filter { it in present }
+        val toMarkMissing = dao.presentStoreIds(sync.volumeName).filter { it !in present }
+        if (toRestore.isEmpty() && toMarkMissing.isEmpty() && dao.sync(sync.volumeName) == sync) return
+        database.withTransaction {
+            toRestore.chunked(256).forEach { dao.markPresent(sync.volumeName, it) }
+            toMarkMissing.chunked(256).forEach { dao.markMissing(sync.volumeName, it) }
+            dao.putSync(sync)
         }
-        dao.putSync(sync)
     }
 }

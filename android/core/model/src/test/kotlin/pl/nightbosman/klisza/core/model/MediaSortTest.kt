@@ -61,4 +61,11 @@ class MediaSortTest {
         for (field in SortField.entries) assertEquals(listOf("a", "b"),
             ids(listOf(item("b", "same"), item("a", "same")), field, false))
     }
+
+    @Test fun alreadySortedDefaultOrderReturnsTheSameListInstance() {
+        val ordered = listOf(item("a", date = 30), item("b", date = 30), item("c", date = 10), item("d", date = null))
+        assertSame(ordered, MediaSort().sorted(ordered))
+        val tieBroken = listOf(item("b", date = 30), item("a", date = 30))
+        assertEquals(listOf("a", "b"), MediaSort().sorted(tieBroken).map { it.mediaId })
+    }
 }

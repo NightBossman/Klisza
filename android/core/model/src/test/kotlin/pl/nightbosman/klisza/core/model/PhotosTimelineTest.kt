@@ -104,4 +104,16 @@ class PhotosTimelineTest {
         assertEquals("Sobota, 3 października", PolishFormats.dateTitle("EEEE, d MMMM", LocalDate.of(2026, 10, 3)))
         assertEquals("Piątek, 3 października 2025", PolishFormats.dateTitle("EEEE, d MMMM uuuu", LocalDate.of(2025, 10, 3)))
     }
+
+    @Test fun cachedDayAndMonthBoundsHandleNullTransitionsAndSpringDst() {
+        val spring = listOf("2026-03-29T00:30:00Z", "2026-03-29T21:59:59Z", "2026-03-29T22:00:00Z")
+            .mapIndexed { i, t -> item(i, null).copy(takenAt = java.time.Instant.parse(t).toEpochMilli()) }
+        val interleaved = listOf(spring[0], item(9, null), spring[1], spring[2])
+        val day = PhotosTimeline.create(interleaved, GridDensity.COLS_4, zone)
+        assertEquals(listOf(LocalDate.parse("2026-03-29"), null, LocalDate.parse("2026-03-29"), LocalDate.parse("2026-03-30")),
+            day.groups.map { it.date })
+        val month = PhotosTimeline.create(interleaved, GridDensity.COLS_8, zone)
+        assertEquals(listOf(LocalDate.parse("2026-03-01"), null, LocalDate.parse("2026-03-01")),
+            month.groups.map { it.date })
+    }
 }

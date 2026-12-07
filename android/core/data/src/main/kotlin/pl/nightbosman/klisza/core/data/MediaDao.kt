@@ -293,11 +293,15 @@ abstract class MediaDao(private val db: RoomDatabase) {
     abstract suspend fun folder(volume: String, path: String): AlbumEntity?
     @Query("SELECT mediaStoreId FROM media_items WHERE volumeName = :volume AND mediaStoreId IS NOT NULL AND isPrivate = 0")
     abstract suspend fun storeIds(volume: String): List<Long>
+    @Query("SELECT mediaStoreId FROM media_items WHERE volumeName = :volume AND mediaStoreId IS NOT NULL AND isPrivate = 0 AND isMissing = 1")
+    abstract suspend fun missingStoreIds(volume: String): List<Long>
+    @Query("SELECT mediaStoreId FROM media_items WHERE volumeName = :volume AND mediaStoreId IS NOT NULL AND isPrivate = 0 AND isMissing = 0")
+    abstract suspend fun presentStoreIds(volume: String): List<Long>
     @Query("SELECT volumeName FROM index_sync")
     abstract suspend fun syncedVolumes(): List<String>
-    @Query("UPDATE media_items SET isMissing = 0 WHERE volumeName = :volume AND mediaStoreId IN (:ids) AND isPrivate = 0 AND mediaId NOT IN (SELECT mediaId FROM trash)")
+    @Query("UPDATE media_items SET isMissing = 0 WHERE volumeName = :volume AND mediaStoreId IN (:ids) AND isPrivate = 0 AND isMissing = 1 AND mediaId NOT IN (SELECT mediaId FROM trash)")
     abstract suspend fun markPresent(volume: String, ids: List<Long>)
-    @Query("UPDATE media_items SET isMissing = 1 WHERE volumeName = :volume AND mediaStoreId IN (:ids) AND isPrivate = 0")
+    @Query("UPDATE media_items SET isMissing = 1 WHERE volumeName = :volume AND mediaStoreId IN (:ids) AND isPrivate = 0 AND isMissing = 0")
     abstract suspend fun markMissing(volume: String, ids: List<Long>)
     @Query("UPDATE media_items SET mediaStoreId = NULL, isMissing = 1 WHERE volumeName = :volume AND mediaStoreId IS NOT NULL AND isPrivate = 0")
     abstract suspend fun detachVolume(volume: String)
@@ -307,6 +311,10 @@ abstract class MediaDao(private val db: RoomDatabase) {
     abstract suspend fun visibleCount(): Int
     @Query("SELECT * FROM media_items WHERE isMissing = 0 AND isPrivate = 0 AND mediaId NOT IN (SELECT mediaId FROM trash) ORDER BY takenAt DESC, mediaId")
     abstract fun observeVisibleItems(): Flow<List<MediaItemEntity>>
+    suspend fun photosInitialPage(minImagePx: Int = 0, limit: Int = 120): List<GridMediaItem> = traceGridRead("PhotosInitial") {
+        val dated = photosDatedPage(minImagePx, Long.MAX_VALUE, "", limit)
+        if (dated.size >= limit) dated else dated + photosUndatedPage(minImagePx, "", limit - dated.size)
+    }
     fun observePhotos(minImagePx: Int = 0): Flow<List<GridMediaItem>> = observeGridPages("Photos") {
         readGridPages({ time, id, limit -> photosDatedPage(minImagePx, time, id, limit) },
             { id, limit -> photosUndatedPage(minImagePx, id, limit) })
