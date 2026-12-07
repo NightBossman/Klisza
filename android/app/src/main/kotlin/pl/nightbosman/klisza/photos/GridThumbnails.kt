@@ -9,6 +9,7 @@ import pl.nightbosman.klisza.core.model.*
 
 internal class GridThumbnails(private val scope: CoroutineScope,
     private val onLoaded: (ThumbnailRequest, Bitmap?) -> Unit = { _, _ -> },
+    private val peek: (ThumbnailRequest) -> Bitmap? = { null },
     private val load: suspend (ThumbnailRequest) -> Bitmap?) {
     val bitmaps = mutableMapOf<ThumbnailRequest, Bitmap?>()
     private val jobs = mutableMapOf<ThumbnailRequest, Job>()
@@ -27,10 +28,10 @@ internal class GridThumbnails(private val scope: CoroutineScope,
             }
         }
         bitmaps.keys.retainAll(retained)
-        val foreground = visible.map { start(it) }
+        val foreground = visible.mapNotNull { start(it) }
         prefetch = scope.launch {
             foreground.joinAll()
-            ahead.forEach { request -> ensureActive(); start(request).join() }
+            ahead.forEach { request -> ensureActive(); start(request)?.join() }
         }
     }
 
@@ -39,16 +40,25 @@ internal class GridThumbnails(private val scope: CoroutineScope,
         jobs.values.forEach { it.cancel() }; jobs.clear(); bitmaps.clear()
     }
 
-    private fun start(request: ThumbnailRequest): Job = jobs.getOrPut(request) {
-        scope.launch(start = CoroutineStart.LAZY) {
-            if (!bitmaps.containsKey(request)) {
-                val bitmap = load(request)
-                ensureActive()
-                bitmaps[request] = bitmap
-                onLoaded(request, bitmap)
+    private fun start(request: ThumbnailRequest): Job? {
+        if (!bitmaps.containsKey(request)) {
+            peek(request)?.let { cached ->
+                bitmaps[request] = cached
+                onLoaded(request, cached)
+                return null
             }
         }
-    }.also { it.start() }
+        return jobs.getOrPut(request) {
+            scope.launch(start = CoroutineStart.LAZY) {
+                if (!bitmaps.containsKey(request)) {
+                    val bitmap = load(request)
+                    ensureActive()
+                    bitmaps[request] = bitmap
+                    onLoaded(request, bitmap)
+                }
+            }
+        }.also { it.start() }
+    }
 }
 
 internal fun ThumbnailRequest.matches(item: GridMediaItem) = generation == item.generationModified &&

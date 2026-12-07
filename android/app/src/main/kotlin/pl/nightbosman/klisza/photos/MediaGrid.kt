@@ -50,7 +50,8 @@ internal fun PhotosTab(state: PhotosState = PhotosState(loading = false), active
     onOpen: ((GridMediaItem, Bitmap?) -> Unit)? = null, viewerAnchor: GridViewerAnchor? = null,
     emptyMessage: Int = R.string.photos_empty, gridTarget: String? = null,
     onGridTargetReached: (String) -> Unit = {}, localUris: Map<String, Uri> = emptyMap(),
-    monthTarget: YearMonth? = null, onMonthReached: (YearMonth, Boolean) -> Unit = { _, _ -> }) {
+    monthTarget: YearMonth? = null, onMonthReached: (YearMonth, Boolean) -> Unit = { _, _ -> },
+    peekThumbnail: (ThumbnailRequest) -> Bitmap? = { null }) {
     val calendar = rememberPhotosCalendar(active)
     LaunchedEffect(active, monthTarget, canReadMedia, state.failed, state.loading, state.items.isEmpty(), indexing) {
         if (active && monthTarget != null && canReadMedia && !state.failed && !state.loading && state.items.isEmpty() && !indexing)
@@ -84,7 +85,8 @@ internal fun PhotosTab(state: PhotosState = PhotosState(loading = false), active
                 selected = selected, onSelection = onSelection, sort = state.sort, onGridPlaced = onGridPlaced,
                 onOpen = onOpen, viewerAnchor = viewerAnchor, gridTarget = gridTarget,
                 onGridTargetReached = onGridTargetReached, localUris = localUris,
-                monthTarget = monthTarget, onMonthReached = onMonthReached)
+                monthTarget = monthTarget, onMonthReached = onMonthReached,
+                precomputedLayout = state.layout, peekThumbnail = peekThumbnail)
         }
     }
 }
@@ -99,7 +101,8 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
     onGridPlaced: () -> Unit = {}, onOpen: ((GridMediaItem, Bitmap?) -> Unit)? = null,
     viewerAnchor: GridViewerAnchor? = null, gridTarget: String? = null,
     onGridTargetReached: (String) -> Unit = {}, localUris: Map<String, Uri> = emptyMap(),
-    monthTarget: YearMonth? = null, onMonthReached: (YearMonth, Boolean) -> Unit = { _, _ -> }) {
+    monthTarget: YearMonth? = null, onMonthReached: (YearMonth, Boolean) -> Unit = { _, _ -> },
+    precomputedLayout: GridLayoutCache? = null, peekThumbnail: (ThumbnailRequest) -> Bitmap? = { null }) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val labels = remember(resources) { TileLabels(resources) }
@@ -123,12 +126,18 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
             appliedSort = sortKey
         }
     }
-    val dates = remember(items) { items.map { it.takenAt } }
-    val ids = remember(items) { items.map { it.mediaId } }
-    val timeline = remember(dates, zoom.density, dateHeaders, zone) {
-        if (dateHeaders) PhotosTimeline.create(items, zoom.density, zone) else null
+    val timeline = if (!dateHeaders) null
+        else if (precomputedLayout != null && precomputedLayout.density == zoom.density && precomputedLayout.zone == zone)
+            precomputedLayout.timeline
+        else {
+            val dates = remember(items) { items.map { it.takenAt } }
+            remember(dates, zoom.density, zone) { PhotosTimeline.create(items, zoom.density, zone) }
+        }
+    val positions = precomputedLayout?.positions ?: remember(items) {
+        HashMap<String, Int>(items.size * 2).apply {
+            for (index in items.indices) this[items[index].mediaId] = index
+        }
     }
-    val positions = remember(ids) { ids.mapIndexed { index, id -> id to index }.toMap() }
     var highlighted by remember { mutableStateOf<String?>(null) }
     val reportTargetReached by rememberUpdatedState(onGridTargetReached)
     LaunchedEffect(running, gridTarget, positions, timeline, zoom.leadingSlots) {
@@ -167,11 +176,15 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
     val reusePools = zoom.density.columns * zoom.density.columns * 3 / 7 + 1
     val motion = rememberGridMotion(grid, zoom.density, running && !zoom.pinching && zoom.pending == null && zoom.transition == null)
     val load by rememberUpdatedState(loadThumbnail)
+    val peek by rememberUpdatedState(peekThumbnail)
+    val currentLocalUris by rememberUpdatedState(localUris)
+    images.peek = remember(images, context, zoom.density) {
+        { item -> peek(item.request(context, zoom.density, currentLocalUris[item.mediaId])) }
+    }
     val thumbnails = remember(grid, running, zoom.density, zoom.leadingSlots) {
-        GridThumbnails(scope, images::publish) { load(it) }.also { images.thumbnails = it }
+        GridThumbnails(scope, images::publish, { peek(it) }) { load(it) }.also { images.thumbnails = it }
     }
     val currentItems by rememberUpdatedState(items)
-    val currentLocalUris by rememberUpdatedState(localUris)
     val currentPositions by rememberUpdatedState(positions)
     val currentTimeline by rememberUpdatedState(timeline)
     val currentMotion by rememberUpdatedState(motion)

@@ -65,6 +65,7 @@ internal class TileImages(private val scope: CoroutineScope) {
     private var wanted: List<GridMediaItem> = emptyList()
     private var previews: Job? = null
     var thumbnails: GridThumbnails? = null
+    var peek: ((GridMediaItem) -> Bitmap?)? = null
 
     fun thumbnail(mediaId: String): Bitmap? = slots[mediaId]?.thumbnail?.asAndroidBitmap()
 
@@ -80,7 +81,8 @@ internal class TileImages(private val scope: CoroutineScope) {
             while (true) {
                 val (slot, hash) = wanted.firstNotNullOfOrNull { item ->
                     val hash = item.thumbHash
-                    slots[item.mediaId]?.takeIf { hash != null && it.needs(hash) }?.let { it to requireNotNull(hash) }
+                    slots[item.mediaId]?.takeIf { it.thumbnail == null && hash != null && it.needs(hash) }
+                        ?.let { it to requireNotNull(hash) }
                 } ?: break
                 slot.offerPreview(hash, ThumbHashPreview.load(hash))
             }
@@ -96,7 +98,7 @@ internal class TileImages(private val scope: CoroutineScope) {
 }
 
 internal class TileSlot(private val images: TileImages, val item: GridMediaItem) : RememberObserver {
-    var thumbnail by mutableStateOf(images.thumbnails?.loaded(item)?.asImageBitmap())
+    var thumbnail by mutableStateOf((images.thumbnails?.loaded(item) ?: images.peek?.invoke(item))?.asImageBitmap())
     private var preview by mutableStateOf<Pair<ByteArray, ImageBitmap?>?>(item.thumbHash?.let { hash ->
         ThumbHashPreview.cached(hash)?.let { hash to it.asImageBitmap() }
     })

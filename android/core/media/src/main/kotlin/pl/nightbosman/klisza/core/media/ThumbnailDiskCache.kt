@@ -49,11 +49,8 @@ class ThumbnailDiskCache(private val directory: File, private val maxBytes: Long
     }
 
     fun remove(key: String) {
-        val file = entry(key)
         synchronized(lock) {
-            if (file.delete() || !file.exists()) {
-                if (initialized) bytes -= entries.remove(key) ?: 0
-            }
+            if (entry(key).delete() || !entry(key).exists()) bytes -= entries.remove(key) ?: 0
         }
     }
 

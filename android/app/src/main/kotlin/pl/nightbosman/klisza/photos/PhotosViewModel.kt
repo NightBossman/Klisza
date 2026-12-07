@@ -4,6 +4,7 @@ import android.database.sqlite.SQLiteException
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
@@ -16,30 +17,77 @@ import pl.nightbosman.klisza.core.data.MetadataDao
 import pl.nightbosman.klisza.throttleLatest
 import pl.nightbosman.klisza.core.model.*
 
+class GridLayoutCache(
+    val positions: Map<String, Int>,
+    val timeline: PhotosTimeline?,
+    val density: GridDensity,
+    val zone: ZoneId,
+)
+
+internal fun initialPhotosLimit(density: GridDensity): Int = when (density) {
+    GridDensity.COLS_4 -> 120
+    GridDensity.COLS_8 -> 180
+    GridDensity.COLS_12 -> 300
+}
+
+internal fun buildGridLayout(items: List<GridMediaItem>, sort: MediaSort, density: GridDensity,
+    zone: ZoneId): GridLayoutCache {
+    val positions = HashMap<String, Int>(items.size * 2)
+    for (index in items.indices) positions[items[index].mediaId] = index
+    val timeline = if (sort.field == SortField.DATE) PhotosTimeline.create(items, density, zone) else null
+    return GridLayoutCache(positions, timeline, density, zone)
+}
+
 data class PhotosState(val items: List<GridMediaItem> = emptyList(), val loading: Boolean = true,
-    val failed: Boolean = false, val sort: MediaSort = MediaSort()) {
+    val failed: Boolean = false, val sort: MediaSort = MediaSort(), val layout: GridLayoutCache? = null) {
     // The view model already compared the lists off the main thread; equal content arrives as the same list.
     override fun equals(other: Any?) = other is PhotosState && items === other.items &&
-        loading == other.loading && failed == other.failed && sort == other.sort
-    override fun hashCode() = ((System.identityHashCode(items) * 31 + loading.hashCode()) * 31 + failed.hashCode()) * 31 + sort.hashCode()
+        loading == other.loading && failed == other.failed && sort == other.sort && layout === other.layout
+    override fun hashCode() = (((System.identityHashCode(items) * 31 + loading.hashCode()) * 31 +
+        failed.hashCode()) * 31 + sort.hashCode()) * 31 + System.identityHashCode(layout)
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PhotosViewModel(private val dao: MediaDao, settings: Flow<AppSettings> = flowOf(AppSettings()),
-    private val metadata: MetadataDao? = null) : ViewModel() {
+    private val metadata: MetadataDao? = null,
+    private val initialState: PhotosState? = null,
+    private val initialFilter: Int? = null,
+    private val beforeFullLoad: suspend () -> Unit = {},
+    private val zone: () -> ZoneId = ZoneId::systemDefault) : ViewModel() {
     private val reload = MutableStateFlow(0)
     private val videoPositions = Mutex()
-    val state: StateFlow<PhotosState> = reload.flatMapLatest {
+    val state: StateFlow<PhotosState> = reload.flatMapLatest { attempt ->
         val items = settings.map { if (it.smallImageFilter) it.smallImageThresholdPx else 0 }
-            .distinctUntilChanged().flatMapLatest { dao.observePhotos(it).throttleLatest(INDEX_UPDATE_PERIOD_MS) }
-            .distinctUntilChanged()
+            .distinctUntilChanged().flatMapLatest { minPx ->
+                flow {
+                    val snapshot = settings.first()
+                    val defaultOrder = snapshot.sortField == SortField.DATE &&
+                        snapshot.sortDirection == SortDirection.DESCENDING
+                    if (defaultOrder) {
+                        // Emit a fast first viewport before walking the entire multi-page library.
+                        if (attempt == 0 && initialState != null && initialFilter == minPx) emit(initialState.items)
+                        else emit(dao.photosInitialPage(minPx, initialPhotosLimit(snapshot.gridDensity)))
+                        beforeFullLoad()
+                    }
+                    emitAll(dao.observePhotos(minPx).throttleLatest(INDEX_UPDATE_PERIOD_MS))
+                }.distinctUntilChanged()
+            }
         combine(items,
-            settings.map { MediaSort(it.sortField, it.sortDirection) }.distinctUntilChanged()) { items, sort ->
-            PhotosState(sort.sorted(items), loading = false, sort = sort)
+            settings.map { MediaSort(it.sortField, it.sortDirection) }.distinctUntilChanged(),
+            settings.map { it.gridDensity }.distinctUntilChanged()) { rows, sort, density ->
+            val currentZone = zone()
+            if (initialState != null && rows === initialState.items && sort == initialState.sort &&
+                initialState.layout?.density == density && initialState.layout.zone == currentZone) {
+                initialState
+            } else {
+                val ordered = sort.sorted(rows)
+                PhotosState(ordered, loading = false, sort = sort,
+                    layout = buildGridLayout(ordered, sort, density, currentZone))
+            }
         }
             .catch { emit(PhotosState(loading = false, failed = true)) }
             .flowOn(Dispatchers.Default)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), PhotosState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), initialState ?: PhotosState())
     fun retry() { reload.value++ }
     fun viewerMetadata(mediaId: String) = dao.observeViewerMetadata(mediaId)
     fun viewerDetails(mediaId: String) = dao.observeViewerDetails(mediaId).catch { error ->
