@@ -202,7 +202,8 @@ Wartości referencyjne. Agent może je wygenerować w Material Theme Builder z z
   - **zaznaczenie:** kafelek kurczy się do 88% z zaokrągleniem 12 dp, a znacznik pojawia się ze sprężyną;
   - **ulubione:** serce wypełnia się ze skalą 1 → 1,2 → 1;
   - **zakładki:** podświetlenie segmentu przesuwa się i morfuje;
-  - **górny pasek:** chowa się razem z przewijaniem, sterowany przewinięciem, a nie czasem;
+  - **górny pasek:** chowa się razem z przewijaniem, sterowany przewinięciem w stosunku 1:1 bez przyspieszania kafelków ani przesuwania układu siatki (D-398);
+  - **przewijanie (bezwładność):** po puszczeniu palca treść hamuje wykładniczo i liniowo względem prędkości gestu, zbliżenie do Galerii MIUI (D-398), bez gwałtownego urywania krótkich ruchów i bez nieczytelnego rozpędzania długich machnięć;
   - **wysyłka:** wskaźnik Ciemni pokazuje falisty wskaźnik postępu M3 Expressive, a poświata okna ciemni przechodzi z 14% do 32% krycia. Lampa się zapala, gdy „wywołuje”;
   - **ładowanie bez znanego postępu**, np. pierwsze indeksowanie: wskaźnik z morfującymi kształtami M3 Expressive.
 - **DS-RUCH-3** Przy wyłączonych animacjach w systemie (skala animacji 0) przejścia są natychmiastowe albo krótkie przenikania, a falisty wskaźnik staje się zwykłym paskiem.
@@ -253,7 +254,8 @@ Piątek, 2 października
 ```
 
 - Nagłówki dni (labelLarge 600, `onSurface`) i miesięcy (titleMedium), bez tła i linii.
-- Uchwyt szybkiego przewijania to pigułka 20×48 dp, 4 dp od prawej krawędzi, z celem dotyku 48 dp. Pojawia się i znika płynnie, wysuwając się zza prawej krawędzi i chowając za nią (sprężyna efektów M3, bez skoku). Dymek z datą jest pigułką `surfaceContainerHigh` z titleSmall (D-393).
+- Uchwyt szybkiego przewijania to smukła kapsuła 12×44 dp, 4 dp od prawej krawędzi, z celem dotyku 48×52 dp, na delikatnej szynie 2 dp (`outlineVariant`). W spoczynku ma neutralne tło motywu z cienkim obrysem i pionowym rdzeniem `primary` (Maska); po chwyceniu lub fokusie morfuje sprężyną przestrzenną M3 w asymetryczną zakładkę 22×52 dp w kolorze `primary` z parą szewronów `onPrimary` i lekką haptyką. Pojawia się bez opóźnienia (sprężyna `fastEffectsSpec`), znika po 0,9 s bezczynności (`defaultEffectsSpec`), a asymetryczny dymek z datą/sortowaniem (`surfaceContainerHigh`, akcent `primary` 3 dp, `titleSmall`) płynnie się pojawia i znika po puszczeniu palca (D-399).
+- Pozostałe ekrany przewijane (Albumy, Kosz, Sprzątacz, Statystyki, Centrum Ciemni, Dziennik zdarzeń, Ustawienia, foldery ukryte i oznaczane oraz arkusz „Dodaj do albumu”) pokazują spójny, smukły pasek krawędziowy 4 dp w kolorze `primary` z obwódką `surface` na szynie 2 dp, pojawiający się i znikający bez opóźnień (D-399).
 - Nagłówek albumu i kolekcji (strzałka, nazwa, wskaźnik Ciemni, menu) ma 48 dp wysokości, tak samo pasek zaznaczenia w albumie (D-393).
 - Przy 12 kolumnach na torze uchwytu są znaczniki lat (labelSmall).
 
