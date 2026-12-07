@@ -39,6 +39,7 @@ import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringRes
 import pl.nightbosman.klisza.core.model.*
 import pl.nightbosman.klisza.navigation.LocalGalleryRevealTopBar
 import pl.nightbosman.klisza.navigation.LocalGalleryTopPadding
+import pl.nightbosman.klisza.navigation.LocalGalleryVisibleTopInset
 
 @Composable
 internal fun PhotosTab(state: PhotosState = PhotosState(loading = false), active: Boolean = true,
@@ -196,12 +197,19 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
     val currentPositions by rememberUpdatedState(positions)
     val currentTimeline by rememberUpdatedState(timeline)
     val currentMotion by rememberUpdatedState(motion)
+    val visibleTopInset = LocalGalleryVisibleTopInset.current
+    fun exposedItems(): List<LazyGridItemInfo> {
+        val info = grid.layoutInfo
+        // Exclude tiles completely tucked behind the opaque top bar overlay.
+        val threshold = visibleTopInset() - info.beforeContentPadding
+        return info.visibleItemsInfo.filter { it.offset.y + it.size.height > threshold }
+    }
     LaunchedEffect(grid, running, zoom.density, zoom.leadingSlots) {
         try {
             if (running) snapshotFlow {
                 val observedMotion = currentMotion
                 if (observedMotion.paused || fastScrolling) return@snapshotFlow emptyList<ThumbnailRequest>() to emptyList()
-                val indices = grid.layoutInfo.visibleItemsInfo.mapNotNull { currentPositions[it.key] }
+                val indices = exposedItems().mapNotNull { currentPositions[it.key] }
                 val grouped = currentTimeline
                 val ahead = grouped?.prefetch(indices.map { grouped.gridIndex(it) }, observedMotion.direction)
                     ?: gridPrefetch(indices, currentItems.size, zoom.density.columns, observedMotion.direction)
@@ -217,7 +225,7 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
     LaunchedEffect(grid, running) {
         try {
             if (running) snapshotFlow {
-                grid.layoutInfo.visibleItemsInfo.mapNotNull { info -> currentPositions[info.key]?.let { currentItems[it] } }
+                exposedItems().mapNotNull { info -> currentPositions[info.key]?.let { currentItems[it] } }
             }.distinctUntilChanged().collect(images::requestPreviews)
         } finally { images.close() }
     }
@@ -226,7 +234,7 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
             // Tiles passing under the handle are not worth prioritising for enrichment.
             if (running) snapshotFlow {
                 if (fastScrolling) null
-                else grid.layoutInfo.visibleItemsInfo.mapNotNull { (it.key as? String)?.takeIf(currentPositions::containsKey) }
+                else exposedItems().mapNotNull { (it.key as? String)?.takeIf(currentPositions::containsKey) }
             }.filterNotNull().distinctUntilChanged().collect { ids -> reportVisible(ids) }
         } finally { reportVisible(emptyList()) }
     }

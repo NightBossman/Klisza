@@ -53,11 +53,12 @@ class GridPinchTest {
     private fun focus(): Pair<String, Offset> {
         var result: Pair<String, Offset>? = null
         compose.runOnIdle {
+            val topPad = grid.layoutInfo.beforeContentPadding
             val center = Offset(grid.layoutInfo.viewportSize.width / 2f, grid.layoutInfo.viewportSize.height / 2f)
             val tile = grid.layoutInfo.visibleItemsInfo.filter { it.key is String }.minBy {
-                (Offset(it.offset.x + it.size.width / 2f, it.offset.y + it.size.height / 2f) - center).getDistanceSquared()
+                (Offset(it.offset.x + it.size.width / 2f, it.offset.y + topPad + it.size.height / 2f) - center).getDistanceSquared()
             }
-            result = tile.key as String to Offset(tile.offset.x + tile.size.width / 2f, tile.offset.y + tile.size.height / 2f)
+            result = tile.key as String to Offset(tile.offset.x + tile.size.width / 2f, tile.offset.y + topPad + tile.size.height / 2f)
         }
         return result!!
     }
@@ -78,13 +79,15 @@ class GridPinchTest {
 
     private fun assertAnchor(id: String, point: Offset) {
         compose.runOnIdle {
+            val topPad = grid.layoutInfo.beforeContentPadding
             val tile = grid.layoutInfo.visibleItemsInfo.single { it.key == id }
+            val tileTop = tile.offset.y + topPad
             val gap = compose.activity.resources.displayMetrics.density * 2f
-            assertTrue("anchor x $point in ${tile.offset}, ${tile.size}, gap $gap",
+            assertTrue("anchor x $point in (${tile.offset.x}, $tileTop), ${tile.size}, gap $gap",
                 point.x >= tile.offset.x - gap && point.x <= tile.offset.x + tile.size.width + gap)
-            assertTrue("anchor y $point in ${tile.offset}, ${tile.size}",
-                point.y >= tile.offset.y - 1 && point.y <= tile.offset.y + tile.size.height + 1)
-            assertEquals(point.y, tile.offset.y + tile.size.height / 2f, 1.1f)
+            assertTrue("anchor y $point in (${tile.offset.x}, $tileTop), ${tile.size}",
+                point.y >= tileTop - 1 && point.y <= tileTop + tile.size.height + 1)
+            assertEquals(point.y, tileTop + tile.size.height / 2f, 1.1f)
         }
         compose.onNodeWithTag("tile_$id").assertIsDisplayed()
     }
