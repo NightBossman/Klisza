@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.io.IOException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -26,6 +27,7 @@ data class OnboardingUiState(
     val sortWriteFailed: Boolean = false,
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class OnboardingViewModel(
     private val repository: SettingsRepository,
     private val permissions: PermissionAccess,
@@ -33,20 +35,31 @@ class OnboardingViewModel(
     initialIndex: Flow<InitialIndexState> = flowOf(InitialIndexState.Idle),
     private val retryIndex: suspend () -> Unit = {},
     visibleCount: Flow<Int> = flowOf(0),
+    initialSettings: AppSettings? = null,
 ) : ViewModel() {
-    private val mutableState = MutableStateFlow(OnboardingUiState(
-        access = permissions.snapshot(),
-        step = saved.get<String>("step")?.let { name -> OnboardingStep.entries.find { it.name == name } }
-            ?: OnboardingStep.WELCOME,
-        reviewing = saved["reviewing"] ?: false,
-    ))
+    private val mutableState = MutableStateFlow(initialUiState(initialSettings))
     val state: StateFlow<OnboardingUiState> = mutableState.asStateFlow()
     private var settingsJob: Job? = null
 
     init {
         readSettings()
         viewModelScope.launch { initialIndex.collect { index -> mutableState.update { it.copy(index = index) } } }
-        viewModelScope.launch { visibleCount.collect { count -> mutableState.update { it.copy(visibleCount = count) } } }
+        // Counting the whole index is only shown during onboarding; skip it on normal gallery launches.
+        viewModelScope.launch {
+            state.map { it.visible }.distinctUntilChanged()
+                .flatMapLatest { active -> if (active) visibleCount else emptyFlow() }
+                .collect { count -> mutableState.update { it.copy(visibleCount = count) } }
+        }
+    }
+
+    private fun initialUiState(initialSettings: AppSettings?): OnboardingUiState {
+        val access = permissions.snapshot()
+        val reviewing = saved["reviewing"] ?: false
+        val savedStep = saved.get<String>("step")?.let { name -> OnboardingStep.entries.find { it.name == name } }
+            ?: OnboardingStep.WELCOME
+        val base = OnboardingUiState(settings = initialSettings, access = access, step = savedStep, reviewing = reviewing)
+        val step = guardedStep(base, access, initialSettings)
+        return base.copy(step = step, visible = initialSettings?.onboardingCompleted != true || reviewing || !access.canReadMedia)
     }
 
     fun retryIndex() {
@@ -60,7 +73,7 @@ class OnboardingViewModel(
         settingsJob = viewModelScope.launch {
             repository.settings.catch { error ->
                 if (error !is IOException) throw error
-                mutableState.update { it.copy(problem = OnboardingProblem.READ_SETTINGS) }
+                mutableState.update { it.copy(settings = null, problem = OnboardingProblem.READ_SETTINGS) }
             }.collect { settings ->
                 mutableState.update { current ->
                     val step = guardedStep(current, current.access, settings)

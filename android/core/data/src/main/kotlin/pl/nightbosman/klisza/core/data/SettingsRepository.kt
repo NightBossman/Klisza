@@ -1,24 +1,36 @@
 package pl.nightbosman.klisza.core.data
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import pl.nightbosman.klisza.core.model.*
 import pl.nightbosman.klisza.core.model.Collection
 
 private val Context.settingsDataStore by preferencesDataStore(name = "settings")
 
-class SettingsRepository(private val store: DataStore<Preferences>) {
-    val settings = store.data.map(::decode).distinctUntilChanged()
+class SettingsRepository(private val store: DataStore<Preferences>,
+    private val snapshot: StartupSettingsCache? = null) {
+    val settings = store.data.map(::decode).distinctUntilChanged().onEach { snapshot?.write(it) }
     val cacheSuggestionDismissals = store.data.map { it.read(Keys.cacheSuggestionDismissals).orEmpty() }.distinctUntilChanged()
     val recentAlbumTargets = store.data.map { it.read(Keys.recentTargets).orEmpty().lineSequence()
         .filter(String::isNotEmpty).distinct().take(8).toList() }.distinctUntilChanged()
 
+    // Lets cold start render the user's theme and grid before DataStore finishes async disk I/O.
+    fun peekStartupSettings(): AppSettings? = snapshot?.read()
+
     suspend fun update(transform: (AppSettings) -> AppSettings) {
-        store.edit { preferences -> encode(transform(decode(preferences)), preferences) }
+        var updated: AppSettings? = null
+        store.edit { preferences ->
+            val next = transform(decode(preferences))
+            encode(next, preferences)
+            updated = next
+        }
+        updated?.let { snapshot?.write(it) }
     }
 
     suspend fun dismissCacheSuggestions(paths: Set<String>) {
@@ -58,8 +70,100 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     }
 
     companion object {
-        fun open(context: Context) = SettingsRepository(context.applicationContext.settingsDataStore)
+        fun open(context: Context): SettingsRepository {
+            val app = context.applicationContext
+            return SettingsRepository(app.settingsDataStore, StartupSettingsCache(app))
+        }
     }
+}
+
+class StartupSettingsCache internal constructor(private val readPrefs: () -> SharedPreferences) {
+    constructor(context: Context) : this({ context.getSharedPreferences("settings-startup", Context.MODE_PRIVATE) })
+    @Volatile private var cached: AppSettings? = null
+
+    fun read(): AppSettings? {
+        cached?.let { return it }
+        val prefs = readPrefs()
+        if (!prefs.getBoolean(SAVED, false)) return null
+        val default = AppSettings()
+        val retention = prefs.getInt(Keys.trashRetention.name, default.trashRetention ?: 0)
+        return AppSettings(
+            themeMode = prefs.enum(Keys.theme.name, default.themeMode),
+            gridDensity = prefs.enum(Keys.grid.name, default.gridDensity),
+            albumColumns = prefs.getInt(Keys.albumColumns.name, default.albumColumns).takeIf { it in 2..3 } ?: default.albumColumns,
+            albumList = prefs.getBoolean(Keys.albumList.name, default.albumList),
+            viewerChrome = prefs.enum(Keys.viewer.name, default.viewerChrome),
+            sortField = prefs.enum(Keys.sortField.name, default.sortField),
+            sortDirection = prefs.enum(Keys.sortDirection.name, default.sortDirection),
+            albumSort = prefs.enum(Keys.albumSort.name, default.albumSort),
+            sparseBadges = prefs.getBoolean(Keys.sparseBadges.name, default.sparseBadges),
+            dynamicColors = prefs.getBoolean(Keys.dynamicColors.name, default.dynamicColors),
+            showHidden = prefs.getBoolean(Keys.showHidden.name, default.showHidden),
+            includeHiddenInStats = prefs.getBoolean(Keys.includeHiddenInStats.name, default.includeHiddenInStats),
+            smallImageFilter = prefs.getBoolean(Keys.smallImageFilter.name, default.smallImageFilter),
+            smallImageThresholdPx = prefs.getInt(Keys.smallImageThreshold.name, default.smallImageThresholdPx)
+                .takeIf { it > 0 } ?: default.smallImageThresholdPx,
+            trashRetention = if (retention == 0) null else retention.takeIf { it > 0 } ?: default.trashRetention,
+            addToAlbumAction = prefs.enum(Keys.addAction.name, default.addToAlbumAction),
+            deleteWarningLevel = prefs.enum(Keys.warning.name, default.deleteWarningLevel),
+            cleanerLargeBytes = prefs.getLong(Keys.cleanerLarge.name, default.cleanerLargeBytes)
+                .takeIf { it > 0 } ?: default.cleanerLargeBytes,
+            cleanerUnopenedDays = prefs.getInt(Keys.cleanerUnopened.name, default.cleanerUnopenedDays)
+                .takeIf { it > 0 } ?: default.cleanerUnopenedDays,
+            cleanerScreenshotDays = prefs.getInt(Keys.cleanerScreenshot.name, default.cleanerScreenshotDays)
+                .takeIf { it > 0 } ?: default.cleanerScreenshotDays,
+            cleanerTinyPx = prefs.getInt(Keys.cleanerTiny.name, default.cleanerTinyPx)
+                .takeIf { it > 0 } ?: default.cleanerTinyPx,
+            queueMode = prefs.enum(Keys.queue.name, default.queueMode),
+            manualAddress = prefs.getString(Keys.manualAddress.name, default.manualAddress) ?: default.manualAddress,
+            onboardingCompleted = prefs.getBoolean(Keys.onboarding.name, default.onboardingCompleted),
+            miuiAutostartConfirmed = prefs.getBoolean(Keys.miuiAutostart.name, default.miuiAutostartConfirmed),
+            miuiBatteryConfirmed = prefs.getBoolean(Keys.miuiBattery.name, default.miuiBatteryConfirmed),
+            miuiPopupsConfirmed = prefs.getBoolean(Keys.miuiPopups.name, default.miuiPopupsConfirmed),
+            videoMuted = prefs.getBoolean(Keys.videoMuted.name, default.videoMuted),
+        ).also { cached = it }
+    }
+
+    fun write(settings: AppSettings) {
+        if (cached == settings) return
+        cached = settings
+        readPrefs().edit()
+            .putBoolean(SAVED, true)
+            .putString(Keys.theme.name, settings.themeMode.name)
+            .putString(Keys.grid.name, settings.gridDensity.name)
+            .putInt(Keys.albumColumns.name, settings.albumColumns)
+            .putBoolean(Keys.albumList.name, settings.albumList)
+            .putString(Keys.viewer.name, settings.viewerChrome.name)
+            .putBoolean(Keys.videoMuted.name, settings.videoMuted)
+            .putString(Keys.sortField.name, settings.sortField.name)
+            .putString(Keys.sortDirection.name, settings.sortDirection.name)
+            .putString(Keys.albumSort.name, settings.albumSort.name)
+            .putBoolean(Keys.sparseBadges.name, settings.sparseBadges)
+            .putBoolean(Keys.dynamicColors.name, settings.dynamicColors)
+            .putBoolean(Keys.showHidden.name, settings.showHidden)
+            .putBoolean(Keys.includeHiddenInStats.name, settings.includeHiddenInStats)
+            .putBoolean(Keys.smallImageFilter.name, settings.smallImageFilter)
+            .putInt(Keys.smallImageThreshold.name, settings.smallImageThresholdPx)
+            .putInt(Keys.trashRetention.name, settings.trashRetention ?: 0)
+            .putString(Keys.addAction.name, settings.addToAlbumAction.name)
+            .putString(Keys.warning.name, settings.deleteWarningLevel.name)
+            .putLong(Keys.cleanerLarge.name, settings.cleanerLargeBytes)
+            .putInt(Keys.cleanerUnopened.name, settings.cleanerUnopenedDays)
+            .putInt(Keys.cleanerScreenshot.name, settings.cleanerScreenshotDays)
+            .putInt(Keys.cleanerTiny.name, settings.cleanerTinyPx)
+            .putString(Keys.queue.name, settings.queueMode.name)
+            .putString(Keys.manualAddress.name, settings.manualAddress)
+            .putBoolean(Keys.onboarding.name, settings.onboardingCompleted)
+            .putBoolean(Keys.miuiAutostart.name, settings.miuiAutostartConfirmed)
+            .putBoolean(Keys.miuiBattery.name, settings.miuiBatteryConfirmed)
+            .putBoolean(Keys.miuiPopups.name, settings.miuiPopupsConfirmed)
+            .apply()
+    }
+
+    private inline fun <reified T : Enum<T>> SharedPreferences.enum(key: String, default: T): T =
+        enumValues<T>().firstOrNull { it.name == getString(key, null) } ?: default
+
+    private companion object { const val SAVED = "startup_saved" }
 }
 
 private object Keys {
