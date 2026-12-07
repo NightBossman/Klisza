@@ -4,6 +4,18 @@ Zmiany w Kliszy i Ciemni widoczne dla użytkownika. Format według [Keep a Chang
 
 ## [Nieopublikowane]
 
+## [1.0.8] - 2026-12-07
+
+### Dodano
+- Dodano smukły pasek przewijania w Albumach, Koszu, Sprzątaczu, Statystykach, Centrum Ciemni, Dzienniku zdarzeń, Ustawieniach, na listach folderów i w arkuszu „Dodaj do albumu”.
+
+### Zmieniono
+- Wygładzono hamowanie przewijania na wzór Galerii MIUI: delikatny ruch nie urywa się po ułamku sekundy, a mocne machnięcie nie przeskakuje o tygodnie zdjęć.
+- Przebudowano uchwyt szybkiego przewijania: smuklejsza kapsuła na cienkiej szynie pojawia się od razu przy pierwszym ruchu, po chwyceniu poszerza się, pokazuje strzałki i lekko wibruje, a dymek z datą płynnie się pojawia i znika.
+
+### Poprawiono
+- Usunięto podwójną prędkość siatki przy chowaniu i pokazywaniu górnego paska, także przy zmianie kierunku przewijania.
+
 ## [1.0.7] - 2026-12-07
 
 ### Zmieniono

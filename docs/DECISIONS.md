@@ -2328,6 +2328,7 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Uchwyt szybkiego przewijania ma 20×48 dp zamiast 40×48 dp, z tym samym celem dotyku 48 dp i 4 dp od krawędzi. Wysuwa się zza prawej krawędzi i chowa za nią sprężyną efektów M3 zamiast znikać od razu. Znaczniki lat przenikają razem z nim. Nagłówek albumu i kolekcji oraz pasek zaznaczenia w albumie mają 48 dp zamiast 64 dp.
 - **Dlaczego:** Właściciel uznał uchwyt za zbyt szeroki i zbyt nagły. W albumie Kpop przy 4 kolumnach czwarty rząd z 29 czerwca kończył się 12,4 dp pod krawędzią widoku. Po zmianie zostaje 3,6 dp zapasu. Pasek zaznaczenia ma tę samą wysokość, żeby siatka nie przesuwała się przy wejściu w zaznaczanie.
+- **ZASTĄPIONA w części przez D-399:** uchwyt szybkiego przewijania to kapsuła 12×44 dp na szynie 2 dp, która pojawia się bez opóźnienia i po chwyceniu poszerza się do 22×52 dp. Nagłówek albumu i pasek zaznaczenia (48 dp) bez zmian.
 
 ### D-394 · Wydanie 1.0.6 z poprawkami po 1.0.5 (po W3)
 
@@ -2370,3 +2371,8 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
   - Wygląd odpowiada kierunkowi „Papier i Ciemnia”: delikatna szyna `2 dp` (`outlineVariant`), smukła kapsuła `12×44 dp` (4 dp od prawej krawędzi, cel dotyku `48×52 dp`) z neutralnym tłem motywu i pionowym rdzeniem `primary` (Maska). Chwycenie lub fokus uruchamia haptykę (`SELECTION_TICK`) i morfuje uchwyt (`fastSpatialSpec`) w asymetryczną zakładkę `22×52 dp` w kolorze `primary` z parą szewronów `onPrimary` rysowanych w `Canvas`. Dymek daty/sortowania zyskuje asymetryczny kształt wskazujący uchwyt, pasek akcentu `3 dp` i płynne pojawianie/znikanie (`220 ms` po puszczeniu palca).
   - Nowy komponent `KliszaVerticalScrollbar` (`:core:designsystem`, czyste `drawBehind` bez rekompozycji na klatkę) dodaje ten sam spójny, bezopóźnieniowy wskaźnik krawędziowy (`4 dp` `primary` z obwódką `surface` na szynie `2 dp`) do pozostałych głównych ekranów przewijanych (`AlbumsTab`, `TrashScreen`, `Cleaner`, `Stats`, `Settings`, `CiemniaHub`, `CiemniaEventLog`, `ClaimFolders`, `HiddenFolders`, `AddToAlbumSheet`).
 - **Dlaczego:** Dotychczasowy uchwyt `20×48 dp` niszczył podkompozycję `BoxWithConstraints` w spoczynku (4–5 klatek zimnego opóźnienia przy każdym geście), wisiał nieruchomo przez `1500 ms` razem z nieanimowanym dymkiem i nie istniał na pozostałych ekranach przewijanych. Nowa konstrukcja zachowuje pełną dostępność (cel ≥48 dp, `SetProgress`, 200% tekstu, brak ikon Material, szacunek dla skali animacji 0) i nie dodaje rekompozycji podczas przewijania.
+
+### D-400 · Wydanie 1.0.8 z fizyką przewijania i nowym uchwytem (po W3)
+
+- **Decyzja:** Zmiany D-398–399 trafiają do wydania 1.0.8 z `versionCode` 10008, sekcjami „Dodano”, „Zmieniono” i „Poprawiono” w CHANGELOG oraz tagiem `v1.0.8` jako wydaniem stabilnym. Właściciel zlecił wydanie po sprawdzeniu pracy Gemini z osobnego worktree (gałąź `miui_scroll_physics_gallery` scalona do main bez konfliktów, fast-forward). Ciemnia 1.0.8 różni się od 1.0.7 tylko numerem wersji. Bez migracji indeksu (schemat 16) i bez zmian protokołu.
+- **Dlaczego:** Tak jak przy D-396 poprawki zlecane przez właściciela wychodzą jako kolejne patche. Na POCO po pomiarach D-398 został lokalnie zbudowany `app-release.apk` z numerem 1.0.7, więc telefon ma dostać opublikowany APK o nowym numerze.
