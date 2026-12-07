@@ -146,7 +146,8 @@ private fun ConfirmAlbumDeletion(plan: AlbumDeletionPreview, retentionDays: Int?
     AlertDialog(onDismiss, shape = KliszaShapes.dialog, modifier = Modifier.testTag("album_delete_dialog"),
         title = { Text(stringResource(R.string.album_delete_title, albumTitle(plan.album))) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(PolishFormats.text(pluralStringResource(R.plurals.album_delete_summary, plan.count,
                     number.format(plan.count), PolishFormats.bytes(plan.bytes))))
                 Text(retention)

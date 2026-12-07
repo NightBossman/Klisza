@@ -42,7 +42,8 @@ internal fun HideAlbumSheet(albumId: String, model: AlbumsViewModel, onDismiss: 
     LaunchedEffect(albumId, model) { systemAvailable = model.canHideInSystem(albumId) }
     ModalBottomSheet({ if (!saving) onDismiss() }, shape = KliszaShapes.sheet,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(KliszaSpacing.screen),
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior())
+            .padding(KliszaSpacing.screen),
             verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
             Text(stringResource(R.string.album_hide), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             KliszaButton({
@@ -90,6 +91,7 @@ internal fun HiddenFoldersScreen(model: AlbumsViewModel, onBack: () -> Unit,
         Column(Modifier.fillMaxSize()) {
             BackTitle(stringResource(R.string.hidden_folders), onBack, Modifier.padding(KliszaSpacing.screen))
             LazyVerticalGrid(GridCells.Adaptive(140.dp), contentPadding = PaddingValues(KliszaSpacing.screen),
+                flingBehavior = rememberKliszaFlingBehavior(),
                 horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid),
                 verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
                 when {

@@ -196,7 +196,8 @@ private fun FolderTransferDialog(folder: FolderTransfer, transfers: AlbumTransfe
 private fun FolderTransferDetails(preview: AlbumTransferPreview) {
     val count = PolishFormats.number()
     val style = MaterialTheme.typography.bodyLarge
-    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
+    Column(Modifier.verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior()),
+        verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
         if (preview.alreadyInAlbum > 0) Text(PolishFormats.text(pluralStringResource(R.plurals.add_album_duplicates,
             preview.alreadyInAlbum, count.format(preview.alreadyInAlbum))), style = style)
         if (preview.repeatedInSelection > 0) Text(PolishFormats.text(pluralStringResource(R.plurals.add_album_repeated,

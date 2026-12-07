@@ -80,7 +80,8 @@ internal fun ArchiveFlow(albumId: String, album: AlbumEntity?, gridLoading: Bool
     }
 
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(KliszaSpacing.screen),
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior())
+            .padding(KliszaSpacing.screen),
             verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit * 2)) {
             BackTitle(stringResource(R.string.album_archive_flow), goBack, enabled = !saving,
                 style = MaterialTheme.typography.headlineSmall)

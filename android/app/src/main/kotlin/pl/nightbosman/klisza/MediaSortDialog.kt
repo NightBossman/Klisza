@@ -23,7 +23,7 @@ internal fun MediaSortDialog(sort: MediaSort, onDismiss: () -> Unit, onApply: (M
     var direction by rememberSaveable { mutableStateOf(sort.direction) }
     AlertDialog(onDismissRequest = onDismiss, shape = KliszaShapes.dialog,
         title = { Text(stringResource(R.string.sort_title)) }, text = {
-            Column(Modifier.verticalScroll(rememberScrollState()).testTag("sort_choices")) {
+            Column(Modifier.verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior()).testTag("sort_choices")) {
                 Column(Modifier.selectableGroup()) {
                     SortField.entries.forEach { option ->
                         SortChoice(stringResource(sortFieldLabel(option)), option == field, "sort_${option.name}") { field = option }

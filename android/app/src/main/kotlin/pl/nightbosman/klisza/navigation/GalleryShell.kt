@@ -39,6 +39,10 @@ import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringRes
 import kotlin.math.roundToInt
 import pl.nightbosman.klisza.core.model.*
 
+internal val LocalGalleryTopPadding = compositionLocalOf { 0.dp }
+internal val LocalGalleryVisibleTopInset = compositionLocalOf { 0 }
+internal val LocalGalleryRevealTopBar = compositionLocalOf<() -> Unit> { {} }
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettings: () -> Unit,
@@ -53,16 +57,23 @@ internal fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettin
     BackHandler(enabled = selecting, onBack = onClearSelection)
     val pager = rememberPagerState(initialPage = tab.ordinal, pageCount = { GalleryTab.entries.size })
     val animations = LocalKliszaAnimationsEnabled.current
+    val density = LocalDensity.current
+    val defaultBarHeight = with(density) { 64.dp.roundToPx() }
     var barOffset by rememberSaveable { mutableFloatStateOf(0f) }
-    var barHeight by remember { mutableIntStateOf(0) }
+    var barHeight by remember { mutableIntStateOf(defaultBarHeight) }
+    var progressHeight by remember { mutableIntStateOf(0) }
     val scroll = remember {
         object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (!currentSelecting) barOffset = (barOffset + available.y).coerceIn(-barHeight.toFloat(), 0f)
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                val delta = consumed.y + available.y.coerceAtLeast(0f)
+                if (!currentSelecting && delta != 0f) {
+                    barOffset = (barOffset + delta).coerceIn(-barHeight.toFloat(), 0f)
+                }
                 return Offset.Zero
             }
         }
     }
+    val revealTopBar = remember { { barOffset = 0f } }
     LaunchedEffect(tab, selecting) {
         barOffset = 0f
         if (pager.currentPage != tab.ordinal) {
@@ -76,20 +87,33 @@ internal fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettin
         .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     Column(Modifier.fillMaxSize().windowInsetsPadding(topInsets)
         .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)) {
-        val barModifier = Modifier.testTag("gallery_bar").clipToBounds()
-            .layout { measurable, constraints ->
-                val placeable = measurable.measure(constraints)
-                val offset = barOffset.coerceIn(-placeable.height.toFloat(), 0f).roundToInt()
-                layout(placeable.width, placeable.height + offset) { placeable.placeRelative(0, offset) }
-            }.onSizeChanged { barHeight = it.height }
-        if (selection == null) GalleryTopBar(tab, onTab, onSettings, onCiemnia, barModifier, sort,
-            onSort.takeIf { tab == GalleryTab.PHOTOS }, onAlbumsDisplay.takeIf { tab == GalleryTab.ALBUMS }, onStats, onCleaner, ciemnia)
-        else SelectionTopBar(selection, onClearSelection, barModifier)
-        indexProgress()
+        val topPadding = with(density) { (barHeight + progressHeight).toDp() }
+        val visibleTopInset = ((barHeight + barOffset.coerceIn(-barHeight.toFloat(), 0f)).roundToInt() + progressHeight)
+            .coerceAtLeast(0)
+        // Overlay keeps the pager fixed so bar collapse never doubles tile speed or shifts touch coordinates.
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            HorizontalPager(pager, Modifier.fillMaxSize().testTag("gallery_pages").nestedScroll(scroll),
-                userScrollEnabled = !selecting, key = { GalleryTab.entries[it].name }) { page ->
-                if (page == GalleryTab.PHOTOS.ordinal) photos() else albums()
+            CompositionLocalProvider(
+                LocalGalleryTopPadding provides topPadding,
+                LocalGalleryVisibleTopInset provides visibleTopInset,
+                LocalGalleryRevealTopBar provides revealTopBar,
+            ) {
+                HorizontalPager(pager, Modifier.fillMaxSize().testTag("gallery_pages").nestedScroll(scroll),
+                    userScrollEnabled = !selecting, key = { GalleryTab.entries[it].name }) { page ->
+                    if (page == GalleryTab.PHOTOS.ordinal) photos() else albums()
+                }
+            }
+            Column(Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
+                val barModifier = Modifier.testTag("gallery_bar").clipToBounds()
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints)
+                        if (barHeight != placeable.height) barHeight = placeable.height
+                        val offset = barOffset.coerceIn(-placeable.height.toFloat(), 0f).roundToInt()
+                        layout(placeable.width, placeable.height + offset) { placeable.placeRelative(0, offset) }
+                    }
+                if (selection == null) GalleryTopBar(tab, onTab, onSettings, onCiemnia, barModifier, sort,
+                    onSort.takeIf { tab == GalleryTab.PHOTOS }, onAlbumsDisplay.takeIf { tab == GalleryTab.ALBUMS }, onStats, onCleaner, ciemnia)
+                else SelectionTopBar(selection, onClearSelection, barModifier)
+                Box(Modifier.fillMaxWidth().onSizeChanged { progressHeight = it.height }) { indexProgress() }
             }
             if (notice != null) AlbumSnackbarHost(notice, Modifier.align(Alignment.BottomCenter))
         }

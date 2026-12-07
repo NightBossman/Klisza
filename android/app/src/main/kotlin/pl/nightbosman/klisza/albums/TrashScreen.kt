@@ -232,7 +232,8 @@ private fun ConfirmTrashDeletion(targets: List<TrashTile>, privateRemain: Boolea
     AlertDialog(onDismiss, shape = KliszaShapes.dialog, modifier = Modifier.testTag("trash_delete_dialog"),
         title = { Text(stringResource(R.string.trash_delete)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(PolishFormats.text(pluralStringResource(R.plurals.trash_delete_summary, targets.size,
                     PolishFormats.number().format(targets.size))))
                 if (unreceived > directed) Text(PolishFormats.text(pluralStringResource(R.plurals.trash_delete_no_receipt,
@@ -256,6 +257,7 @@ private fun TrashGrid(entries: List<TrashTile>, privateCount: Int, selection: Se
     window: TrashExpiryWindow?, onSelect: (String) -> Unit) {
     val minimum = if (LocalDensity.current.fontScale > 1.3f) 190.dp else 148.dp
     LazyVerticalGrid(GridCells.Adaptive(minimum), Modifier.fillMaxSize().testTag("trash_grid"),
+        flingBehavior = rememberKliszaFlingBehavior(),
         contentPadding = PaddingValues(KliszaSpacing.screen), horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (privateCount > 0) item(key = "private", span = { GridItemSpan(maxLineSpan) }) {

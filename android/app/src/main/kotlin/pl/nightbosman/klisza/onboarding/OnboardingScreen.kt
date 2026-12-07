@@ -48,7 +48,8 @@ fun OnboardingScreen(
                 BackButton(onBack, Modifier.offset(x = -BackButtonInset), enabled = !state.saving)
             } else Spacer(Modifier.height(48.dp))
         }
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 24.dp),
+        Column(Modifier.weight(1f).fillMaxWidth()
+            .verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior()).padding(vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             if (state.step == OnboardingStep.WELCOME) {
                 Box(Modifier.size(96.dp).clip(RoundedCornerShape(24.dp))) {

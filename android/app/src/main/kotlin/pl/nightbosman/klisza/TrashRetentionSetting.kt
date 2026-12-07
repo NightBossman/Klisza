@@ -72,7 +72,8 @@ internal fun TrashRetentionSetting(current: Int?, enabled: Boolean, onChange: su
         AlertDialog(onDismissRequest = ::closePicker, shape = KliszaShapes.dialog,
             title = { Text(stringResource(R.string.settings_trash_retention)) },
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
+                Column(Modifier.verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior()),
+                    verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
                     if (failed) Text(stringResource(R.string.trash_retention_failed), color = MaterialTheme.colorScheme.error)
                     when {
                         toExpire > 0 -> Text(PolishFormats.text(pluralStringResource(R.plurals.trash_retention_warning,

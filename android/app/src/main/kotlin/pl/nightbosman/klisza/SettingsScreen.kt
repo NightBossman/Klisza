@@ -47,7 +47,9 @@ internal fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed:
     var addToAlbumPicker by rememberSaveable { mutableStateOf(false) }
     var smallImagePicker by rememberSaveable { mutableStateOf(false) }
     var deleteWarningPicker by rememberSaveable { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(KliszaSpacing.screen),
+    val fling = rememberKliszaFlingBehavior()
+    Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState(), flingBehavior = fling)
+        .padding(KliszaSpacing.screen),
         verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
         BackTitle(stringResource(R.string.settings_title), onBack)
         Text(stringResource(R.string.settings_appearance), style = MaterialTheme.typography.titleSmall)
@@ -165,7 +167,7 @@ internal fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed:
     }
     if (viewerPicker) AlertDialog(onDismissRequest = { viewerPicker = false }, shape = KliszaShapes.dialog,
         title = { Text(stringResource(R.string.settings_viewer_chrome)) }, text = {
-            Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
+            Column(Modifier.selectableGroup().verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior())) {
                 ViewerChrome.entries.forEach { chrome ->
                     val selected = chrome == settings.viewerChrome
                     Row(Modifier.fillMaxWidth().heightIn(min = KliszaSpacing.touchTarget)
@@ -183,7 +185,7 @@ internal fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed:
         })
     if (themePicker) AlertDialog(onDismissRequest = { themePicker = false }, shape = KliszaShapes.dialog,
         title = { Text(stringResource(R.string.settings_theme)) }, text = {
-            Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
+            Column(Modifier.selectableGroup().verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior())) {
                 ThemeMode.entries.forEach { mode ->
                     Row(Modifier.fillMaxWidth().heightIn(min = KliszaSpacing.touchTarget)
                         .selectable(selected = mode == settings.themeMode, enabled = !saving, role = Role.RadioButton,
@@ -200,7 +202,7 @@ internal fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed:
         })
     if (densityPicker) AlertDialog(onDismissRequest = { densityPicker = false }, shape = KliszaShapes.dialog,
         title = { Text(stringResource(R.string.settings_grid_density)) }, text = {
-            Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
+            Column(Modifier.selectableGroup().verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior())) {
                 GridDensity.entries.forEach { density ->
                     Row(Modifier.fillMaxWidth().heightIn(min = KliszaSpacing.touchTarget)
                         .selectable(selected = density == settings.gridDensity, enabled = !saving, role = Role.RadioButton,
@@ -254,7 +256,7 @@ private fun <T> SettingChoiceDialog(title: Int, options: List<T>, current: T, sa
     AlertDialog(onDismissRequest = onDismiss, shape = KliszaShapes.dialog,
         title = { Text(stringResource(title), style = MaterialTheme.typography.titleLarge) },
         text = {
-            Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
+            Column(Modifier.selectableGroup().verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior())) {
                 if (detail != null) Text(stringResource(detail), style = MaterialTheme.typography.bodyMedium)
                 for (action in options) {
                     val selected = action == current

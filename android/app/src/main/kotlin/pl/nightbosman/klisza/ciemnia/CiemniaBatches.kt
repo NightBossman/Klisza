@@ -142,7 +142,8 @@ private fun HubBatchCard(
                 if (progress.entireBatch) summary.remainingBytes else summary.priorityRemainingBytes)
             else Text(stringResource(if (finished || batch.state == TransferState.PAUSED) batch.state.label()
                 else R.string.ciemnia_hub_queued), style = MaterialTheme.typography.bodySmall)
-            if (previews.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()).semantics { hideFromAccessibility() },
+            if (previews.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState(),
+                flingBehavior = rememberKliszaFlingBehavior()).semantics { hideFromAccessibility() },
                 horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
                 for (entry in previews) HubThumbnail(entry, 40.dp, loadThumbnail)
             }

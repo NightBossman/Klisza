@@ -20,6 +20,7 @@ import pl.nightbosman.klisza.core.designsystem.KliszaShapes
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
 import pl.nightbosman.klisza.core.designsystem.KliszaTextButton
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
+import pl.nightbosman.klisza.core.designsystem.rememberKliszaFlingBehavior
 import pl.nightbosman.klisza.core.model.PolishFormats
 import pl.nightbosman.klisza.core.model.Watermark
 import pl.nightbosman.klisza.core.model.WatermarkPreset
@@ -45,7 +46,7 @@ internal fun WatermarkEditor(
         } else BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = KliszaSpacing.screen)) {
             val compact = maxHeight < 400.dp
             val previewHeight = (maxHeight * .32f).coerceIn(88.dp, 260.dp)
-            val scroll = Modifier.verticalScroll(rememberScrollState())
+            val scroll = Modifier.verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior())
             Column(Modifier.fillMaxWidth().then(if (compact) scroll else Modifier)
                 .padding(bottom = KliszaSpacing.screen), verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
                 WatermarkTitle()
@@ -131,7 +132,8 @@ private fun PresetDialog(presets: List<WatermarkPreset>, onDismiss: () -> Unit, 
 
 @Composable
 private fun WatermarkProgress(completed: Int, total: Int, stopping: Boolean, onStop: () -> Unit) {
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(KliszaSpacing.screen),
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior())
+        .padding(KliszaSpacing.screen),
         verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit * 2)) {
         WatermarkTitle()
         Text(when {

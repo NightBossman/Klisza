@@ -64,6 +64,7 @@ internal fun CacheSuggestionReview(folders: List<AlbumCard>, loadThumbnail: susp
     ModalBottomSheet(onDismissRequest = onDismiss, shape = KliszaShapes.sheet,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(KliszaSpacing.screen),
+            flingBehavior = rememberKliszaFlingBehavior(),
             verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
             item {
                 Text(stringResource(R.string.cache_suggestion_title), Modifier.semantics { heading() },

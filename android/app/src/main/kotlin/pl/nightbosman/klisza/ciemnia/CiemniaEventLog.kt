@@ -58,6 +58,7 @@ internal fun CiemniaEventLog(entries: List<EventLogEntity>, writeFailed: Boolean
     val clipboard = remember(context) { context.getSystemService(ClipboardManager::class.java) }
 
     LazyColumn(Modifier.fillMaxSize().systemBarsPadding(), contentPadding = PaddingValues(KliszaSpacing.screen),
+        flingBehavior = rememberKliszaFlingBehavior(),
         verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
         item("heading") {
             Column(verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {

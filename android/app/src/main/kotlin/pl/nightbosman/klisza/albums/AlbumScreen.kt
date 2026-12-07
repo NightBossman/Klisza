@@ -148,6 +148,7 @@ private fun SortMenu(name: String, sort: MediaSort, onSort: (MediaSort) -> Unit)
 @Composable
 private fun SourceFilters(sources: List<ScreenshotSource>, source: String?, onSource: (String?) -> Unit) {
     LazyRow(Modifier.fillMaxWidth().testTag("screenshot_sources"),
+        flingBehavior = rememberKliszaFlingBehavior(),
         contentPadding = PaddingValues(horizontal = KliszaSpacing.screen), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             FilterChip(source == null, { onSource(null) },

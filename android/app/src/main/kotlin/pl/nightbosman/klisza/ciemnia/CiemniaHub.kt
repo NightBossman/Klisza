@@ -140,6 +140,7 @@ private fun CiemniaHub(state: CiemniaState, model: CiemniaViewModel?, cameraProb
             ?.collectAsStateWithLifecycle(emptyList())?.value.orEmpty()
     }
     LazyColumn(Modifier.fillMaxSize().systemBarsPadding(), contentPadding = PaddingValues(KliszaSpacing.screen),
+        flingBehavior = rememberKliszaFlingBehavior(),
         verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
         item("title") { BackTitle(stringResource(R.string.ciemnia_hub_title), onBack) }
         item("connection") {
@@ -213,7 +214,8 @@ private fun HubConnection(state: CiemniaState, cameraProblem: Int?, onScan: (() 
 
 @Composable
 private fun PairingPage(title: Int, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState())
+    Column(Modifier.fillMaxSize().systemBarsPadding()
+        .verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior())
         .padding(KliszaSpacing.screen), verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
         BackTitle(stringResource(title), onBack)
         content()

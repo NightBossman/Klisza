@@ -58,7 +58,9 @@ internal fun AddToAlbumSheet(request: AddToAlbumRequest, targets: AddToAlbumTarg
     val columns = GridCells.Adaptive(if (LocalDensity.current.fontScale >= 1.5f) 136.dp else 96.dp)
     ModalBottomSheet(onDismissRequest = onDismiss, shape = KliszaShapes.sheet,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        val fling = rememberKliszaFlingBehavior()
         LazyVerticalGrid(columns, Modifier.fillMaxWidth().testTag("add_album_sheet"),
+            flingBehavior = fling,
             contentPadding = PaddingValues(start = KliszaSpacing.screen, end = KliszaSpacing.screen,
                 bottom = KliszaSpacing.section),
             horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid),
@@ -69,6 +71,7 @@ internal fun AddToAlbumSheet(request: AddToAlbumRequest, targets: AddToAlbumTarg
                     Column(verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
                         if (filter.isEmpty() && recent.isNotEmpty()) TargetHeading(stringResource(R.string.add_album_recent))
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid),
+                            flingBehavior = fling,
                             modifier = Modifier.testTag("add_album_recent")) {
                             if (onNewAlbum != null) item {
                                 TargetTile(stringResource(R.string.new_album), null, KliszaIcons.FolderPlus, loadThumbnail,

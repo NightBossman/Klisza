@@ -22,6 +22,7 @@ import java.time.format.TextStyle
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
+import pl.nightbosman.klisza.core.designsystem.rememberKliszaFlingBehavior
 import pl.nightbosman.klisza.core.model.DetectedFormat
 import pl.nightbosman.klisza.core.model.PolishFormats
 
@@ -129,7 +130,8 @@ private fun StatsChart(bars: List<StatsBar>) {
     val color = MaterialTheme.colorScheme.primary
     val barShape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)
     val format = remember { PolishFormats.number() }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior()),
+        horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         bars.forEach { bar ->
             val count = format.format(bar.count)
             val description = stringResource(R.string.stats_label_value, bar.description, count)

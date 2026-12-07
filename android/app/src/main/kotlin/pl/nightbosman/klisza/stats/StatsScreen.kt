@@ -78,6 +78,7 @@ internal fun StatsRoute(repository: StatsRepository, settings: AppSettings, allF
                 StatsRead.Failed -> PhotosEmptyState(KliszaIcons.TriangleAlert, stringResource(R.string.stats_read_failed),
                     stringResource(R.string.onboarding_retry), onAction = { attempt++ }, error = true)
                 is StatsRead.Ready -> LazyColumn(state = scroll, modifier = Modifier.fillMaxSize().testTag("stats_scroll"),
+                    flingBehavior = rememberKliszaFlingBehavior(),
                     contentPadding = PaddingValues(KliszaSpacing.screen),
                     verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
                     item {

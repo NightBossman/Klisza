@@ -18,10 +18,12 @@ internal class GridViewerAnchor {
 
     fun tile(mediaId: String): ViewerTile? {
         val coordinates = coordinates?.takeIf { it.isAttached } ?: return null
-        val item = grid?.layoutInfo?.visibleItemsInfo?.firstOrNull { it.key == mediaId } ?: return null
-        val start = coordinates.localToRoot(Offset(item.offset.x.toFloat(), item.offset.y.toFloat()))
+        val info = grid?.layoutInfo ?: return null
+        val item = info.visibleItemsInfo.firstOrNull { it.key == mediaId } ?: return null
+        val topPad = info.beforeContentPadding.toFloat()
+        val start = coordinates.localToRoot(Offset(item.offset.x.toFloat(), item.offset.y + topPad))
         val end = coordinates.localToRoot(Offset((item.offset.x + item.size.width).toFloat(),
-            (item.offset.y + item.size.height).toFloat()))
+            item.offset.y + topPad + item.size.height))
         val frame = Rect(start, end)
         val visible = frame.intersect(coordinates.boundsInRoot())
         return if (visible.isEmpty) null else ViewerTile(frame, visible)

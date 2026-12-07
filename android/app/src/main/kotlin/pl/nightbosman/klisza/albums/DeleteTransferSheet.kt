@@ -33,11 +33,12 @@ internal fun DeleteTransferSheet(review: DeleteTransferReview, total: Int,
     val warnings = review.warnings
     ModalBottomSheet(onDismissRequest = onDismiss, shape = KliszaShapes.sheet,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(KliszaSpacing.screen)
+        val fling = rememberKliszaFlingBehavior()
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState(), flingBehavior = fling).padding(KliszaSpacing.screen)
             .testTag("delete_transfer_review"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.delete_transfer_title), Modifier.semantics { heading() },
                 style = MaterialTheme.typography.titleLarge)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), flingBehavior = fling) {
                 items(warnings.size.coerceAtMost(6)) { index ->
                     val item = warnings[index].item
                     Box(Modifier.size(48.dp)) {

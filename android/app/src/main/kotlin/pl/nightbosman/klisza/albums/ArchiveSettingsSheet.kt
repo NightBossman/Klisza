@@ -29,7 +29,8 @@ internal fun ArchiveSettingsSheet(album: AlbumEntity, model: AlbumsViewModel, on
     var failed by remember { mutableStateOf(false) }
     ModalBottomSheet({ if (!saving) onDismiss() }, shape = KliszaShapes.sheet,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(KliszaSpacing.screen),
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior())
+            .padding(KliszaSpacing.screen),
             verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
             Text(stringResource(R.string.album_archive_settings), Modifier.semantics { heading() },
                 style = MaterialTheme.typography.titleLarge)

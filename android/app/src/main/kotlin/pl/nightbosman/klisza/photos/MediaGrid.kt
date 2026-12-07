@@ -37,6 +37,8 @@ import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.designsystem.icons.*
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.model.*
+import pl.nightbosman.klisza.navigation.LocalGalleryRevealTopBar
+import pl.nightbosman.klisza.navigation.LocalGalleryTopPadding
 
 @Composable
 internal fun PhotosTab(state: PhotosState = PhotosState(loading = false), active: Boolean = true,
@@ -66,27 +68,33 @@ internal fun PhotosTab(state: PhotosState = PhotosState(loading = false), active
         state.loading -> Box(Modifier.fillMaxSize().testTag("photos_content"), contentAlignment = Alignment.Center) {
             KliszaLoadingIndicator(Modifier.size(48.dp))
         }
-        state.items.isEmpty() && indexing -> Column(Modifier.fillMaxSize().testTag("photos_content").padding(KliszaSpacing.screen),
+        state.items.isEmpty() && indexing -> Column(Modifier.fillMaxSize().testTag("photos_content")
+            .padding(top = LocalGalleryTopPadding.current).padding(KliszaSpacing.screen),
             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             KliszaLoadingIndicator(Modifier.size(48.dp))
             Spacer(Modifier.height(KliszaSpacing.section))
             Text(stringResource(R.string.photos_indexing), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
         }
         state.items.isEmpty() -> PhotosEmptyState(KliszaIcons.Image, stringResource(emptyMessage))
-        else -> Column {
-            if (sortWriteFailed) Text(stringResource(R.string.sort_write_failed),
-                Modifier.padding(KliszaSpacing.screen), color = MaterialTheme.colorScheme.error)
-            if (densityWriteFailed) Text(stringResource(R.string.grid_density_write_failed),
-                Modifier.padding(KliszaSpacing.screen), color = MaterialTheme.colorScheme.error)
-            MediaGrid(state.items, active, loadThumbnail, onVisibleItems, density = density,
-                densityEnabled = densityEnabled, onDensityChange = onDensityChange,
-                dateHeaders = dateHeaders && state.sort.field == SortField.DATE,
-                today = calendar.first, zone = calendar.second, sparseBadges = sparseBadges,
-                selected = selected, onSelection = onSelection, sort = state.sort, onGridPlaced = onGridPlaced,
-                onOpen = onOpen, viewerAnchor = viewerAnchor, gridTarget = gridTarget,
-                onGridTargetReached = onGridTargetReached, localUris = localUris,
-                monthTarget = monthTarget, onMonthReached = onMonthReached,
-                precomputedLayout = state.layout, peekThumbnail = peekThumbnail)
+        else -> {
+            val hasBanners = sortWriteFailed || densityWriteFailed
+            Column(if (hasBanners) Modifier.padding(top = LocalGalleryTopPadding.current) else Modifier) {
+                if (sortWriteFailed) Text(stringResource(R.string.sort_write_failed),
+                    Modifier.padding(KliszaSpacing.screen), color = MaterialTheme.colorScheme.error)
+                if (densityWriteFailed) Text(stringResource(R.string.grid_density_write_failed),
+                    Modifier.padding(KliszaSpacing.screen), color = MaterialTheme.colorScheme.error)
+                CompositionLocalProvider(LocalGalleryTopPadding provides if (hasBanners) 0.dp else LocalGalleryTopPadding.current) {
+                    MediaGrid(state.items, active, loadThumbnail, onVisibleItems, density = density,
+                        densityEnabled = densityEnabled, onDensityChange = onDensityChange,
+                        dateHeaders = dateHeaders && state.sort.field == SortField.DATE,
+                        today = calendar.first, zone = calendar.second, sparseBadges = sparseBadges,
+                        selected = selected, onSelection = onSelection, sort = state.sort, onGridPlaced = onGridPlaced,
+                        onOpen = onOpen, viewerAnchor = viewerAnchor, gridTarget = gridTarget,
+                        onGridTargetReached = onGridTargetReached, localUris = localUris,
+                        monthTarget = monthTarget, onMonthReached = onMonthReached,
+                        precomputedLayout = state.layout, peekThumbnail = peekThumbnail)
+                }
+            }
         }
     }
 }
@@ -222,6 +230,14 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
             }.filterNotNull().distinctUntilChanged().collect { ids -> reportVisible(ids) }
         } finally { reportVisible(emptyList()) }
     }
+    val topPadding = LocalGalleryTopPadding.current
+    val revealTopBar = LocalGalleryRevealTopBar.current
+    val fling = rememberKliszaFlingBehavior()
+    LaunchedEffect(grid, running) {
+        if (running) snapshotFlow { !grid.canScrollBackward }.distinctUntilChanged().collect { atTop ->
+            if (atTop) revealTopBar()
+        }
+    }
     Box(Modifier.fillMaxSize().clipToBounds().gridSelection(selection,
         running && onSelection != null && !fastScrolling && !zoom.pinching && zoom.pending == null && zoom.transition == null)
         .pointerInput(zoom, running) {
@@ -241,7 +257,8 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
                     alpha = zoom.effects.value.coerceIn(0f, 1f)
                     transformOrigin = TransformOrigin(change.point.x / size.width, change.point.y / size.height)
                 } ?: run { scaleX = 1f; scaleY = 1f; alpha = 1f }
-            }, state = grid, userScrollEnabled = !selection.dragging && !zoom.pinching && zoom.transition == null && zoom.pending == null,
+            }, state = grid, contentPadding = PaddingValues(top = topPadding), flingBehavior = fling,
+            userScrollEnabled = !selection.dragging && !zoom.pinching && zoom.transition == null && zoom.pending == null,
             horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (timeline == null) {

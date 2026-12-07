@@ -26,7 +26,7 @@ internal fun AlbumsDisplayDialog(settings: AppSettings, onDismiss: () -> Unit,
     var sort by rememberSaveable { mutableStateOf(settings.albumSort) }
     AlertDialog(onDismissRequest = onDismiss, shape = KliszaShapes.dialog,
         title = { Text(stringResource(R.string.albums_display)) }, text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column(Modifier.verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior())) {
                 Column(Modifier.selectableGroup()) {
                     for (option in 2..3) AlbumChoice(albumColumnsLabel(option), !list && columns == option) {
                         columns = option

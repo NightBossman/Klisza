@@ -25,14 +25,16 @@ internal class GridSelection(private val grid: LazyGridState, private val haptic
     var onSelection: ((Set<String>) -> Unit)? = null
 
     private fun hit(point: Offset, nearest: Boolean): String? {
-        val visible = grid.layoutInfo.visibleItemsInfo.filter { it.key is String }
+        val layout = grid.layoutInfo
+        val topPad = layout.beforeContentPadding
+        val visible = layout.visibleItemsInfo.filter { it.key is String }
         val info = if (nearest) visible.minByOrNull {
             val x = point.x.coerceIn(it.offset.x.toFloat(), (it.offset.x + it.size.width).toFloat())
-            val y = point.y.coerceIn(it.offset.y.toFloat(), (it.offset.y + it.size.height).toFloat())
+            val y = point.y.coerceIn((it.offset.y + topPad).toFloat(), (it.offset.y + topPad + it.size.height).toFloat())
             abs(point.x - x) + abs(point.y - y)
         } else visible.firstOrNull {
             point.x >= it.offset.x && point.x < it.offset.x + it.size.width &&
-                point.y >= it.offset.y && point.y < it.offset.y + it.size.height
+                point.y >= it.offset.y + topPad && point.y < it.offset.y + topPad + it.size.height
         }
         return info?.key as? String
     }

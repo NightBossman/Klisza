@@ -56,7 +56,8 @@ private fun NewAlbumDialog(transfers: AlbumTransfers, onDismiss: () -> Unit, onC
     AlertDialog(cancel, shape = KliszaShapes.dialog, modifier = Modifier.testTag("new_album_dialog"),
         title = { Text(stringResource(R.string.new_album), style = MaterialTheme.typography.titleLarge) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
+            Column(Modifier.verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior()),
+                verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
                 OutlinedTextField(name, { name = it; failure = null }, Modifier.fillMaxWidth().testTag("new_album_name"),
                     label = { Text(stringResource(R.string.new_album_name)) }, enabled = !saving, singleLine = true,
                     isError = error != null, supportingText = {

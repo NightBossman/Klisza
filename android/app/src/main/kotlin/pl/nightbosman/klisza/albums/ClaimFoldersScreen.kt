@@ -57,6 +57,7 @@ fun ClaimFoldersScreen(state: ClaimFoldersState, index: InitialIndexState, onTog
     Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 16.dp)) {
         BackButton(onBack, Modifier.offset(x = -BackButtonInset), enabled = !state.saving)
         LazyVerticalGrid(columns = GridCells.Adaptive(if (LocalDensity.current.fontScale >= 1.5f) 152.dp else 108.dp), state = grid,
+            flingBehavior = rememberKliszaFlingBehavior(),
             modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 24.dp)) {
             item(span = { GridItemSpan(maxLineSpan) }) {

@@ -23,12 +23,15 @@ import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.model.*
+import pl.nightbosman.klisza.navigation.LocalGalleryTopPadding
 
 @Composable
 internal fun PhotosEmptyState(icon: ImageVector, message: String, action: String? = null, onAction: () -> Unit = {},
     error: Boolean = false) {
-    Column(Modifier.fillMaxSize().testTag("photos_content").verticalScroll(rememberScrollState())
-        .padding(KliszaSpacing.screen), verticalArrangement = Arrangement.Center,
+    Column(Modifier.fillMaxSize().testTag("photos_content")
+        .verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior())
+        .padding(top = LocalGalleryTopPadding.current).padding(KliszaSpacing.screen),
+        verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(96.dp).testTag("photos_empty_icon")
             .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape), contentAlignment = Alignment.Center) {

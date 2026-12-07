@@ -69,15 +69,16 @@ internal fun rememberGridZoom(grid: LazyGridState, items: List<GridMediaItem>, d
         zoom.request = request@{ scale, point ->
             if (!running || !enabled || zoom.pending != null || zoom.transition != null) return@request false
             val target = GridZoom.target(zoom.density, scale) ?: return@request false
+            val topPad = grid.layoutInfo.beforeContentPadding
             val tiles = grid.layoutInfo.visibleItemsInfo.filter { it.key is String }
             val anchor = tiles.minByOrNull { tile ->
                 val dx = maxOf(tile.offset.x - point.x, 0f, point.x - tile.offset.x - tile.size.width)
-                val dy = maxOf(tile.offset.y - point.y, 0f, point.y - tile.offset.y - tile.size.height)
+                val dy = maxOf(tile.offset.y + topPad - point.y, 0f, point.y - (tile.offset.y + topPad) - tile.size.height)
                 dx * dx + dy * dy
             } ?: return@request false
             zoom.pending = GridZoomChange(target, anchor.key as String, point,
-                ((point.y - anchor.offset.y) / anchor.size.height).coerceIn(0f, 1f), anchor.size.width,
-                tiles.map { GridZoomTile(it.offset, it.size, thumbnail(it.key as String)) })
+                ((point.y - (anchor.offset.y + topPad)) / anchor.size.height).coerceIn(0f, 1f), anchor.size.width,
+                tiles.map { GridZoomTile(IntOffset(it.offset.x, it.offset.y + topPad), it.size, thumbnail(it.key as String)) })
             onDensityChange(target)
             true
         }
@@ -85,16 +86,18 @@ internal fun rememberGridZoom(grid: LazyGridState, items: List<GridMediaItem>, d
     LaunchedEffect(density) {
         if (density == zoom.density) return@LaunchedEffect
         val gesture = zoom.pending?.takeIf { it.target == density }
+        val topPad = grid.layoutInfo.beforeContentPadding
         val tiles = grid.layoutInfo.visibleItemsInfo.filter { it.key is String }
         val change = gesture ?: tiles.firstOrNull()?.let { anchor ->
-            GridZoomChange(density, anchor.key as String, Offset(anchor.offset.x.toFloat(), anchor.offset.y.toFloat()),
-                0f, anchor.size.width, tiles.map { GridZoomTile(it.offset, it.size, thumbnail(it.key as String)) })
+            GridZoomChange(density, anchor.key as String, Offset(anchor.offset.x.toFloat(), (anchor.offset.y + topPad).toFloat()),
+                0f, anchor.size.width,
+                tiles.map { GridZoomTile(IntOffset(it.offset.x, it.offset.y + topPad), it.size, thumbnail(it.key as String)) })
         }
         val index = change?.let { value -> items.indexOfFirst { it.mediaId == value.anchor } } ?: -1
         if (change != null && index >= 0 && grid.layoutInfo.viewportSize.width > gap * (density.columns - 1)) {
             val timeline = if (dateHeaders) PhotosTimeline.create(items, density, zone) else null
             val layout = GridZoom.reflow(index - (timeline?.groupStart(index) ?: 0), density.columns,
-                grid.layoutInfo.viewportSize.width, gap, change.point.x, change.point.y, change.fractionY,
+                grid.layoutInfo.viewportSize.width, gap, change.point.x, change.point.y - topPad, change.fractionY,
                 alignColumn = timeline == null)
             zoom.spatial.snapTo(0f)
             zoom.effects.snapTo(0f)

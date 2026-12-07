@@ -27,6 +27,7 @@ import pl.nightbosman.klisza.albums.privateShareUri
 import pl.nightbosman.klisza.core.designsystem.KliszaIconSizes
 import pl.nightbosman.klisza.core.designsystem.KliszaShapes
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
+import pl.nightbosman.klisza.core.designsystem.rememberKliszaFlingBehavior
 import pl.nightbosman.klisza.core.designsystem.icons.Copy
 import pl.nightbosman.klisza.core.designsystem.icons.FolderPlus
 import pl.nightbosman.klisza.core.designsystem.icons.FolderInput
@@ -80,7 +81,8 @@ internal fun ViewerOptionsSheet(type: MediaType, onDismiss: () -> Unit, onDetail
 internal fun ViewerSheet(title: Int, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), shape = KliszaShapes.sheet) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = KliszaSpacing.screen)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior())
+            .padding(bottom = KliszaSpacing.screen)) {
             Text(stringResource(title), Modifier.padding(horizontal = KliszaSpacing.screen)
                 .padding(bottom = KliszaSpacing.unit).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             content()

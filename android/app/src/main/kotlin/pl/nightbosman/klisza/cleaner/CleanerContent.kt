@@ -49,6 +49,7 @@ internal val CleanerCategory.cleanerLabel: Int get() = when (this) {
 internal fun CleanerOverview(snapshot: CleanerSnapshot, scroll: LazyListState,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, open: (CleanerCategory) -> Unit) {
     LazyColumn(Modifier.fillMaxSize().testTag("cleaner_overview"), state = scroll,
+        flingBehavior = rememberKliszaFlingBehavior(),
         contentPadding = PaddingValues(KliszaSpacing.screen), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item(key = "summary") {
             Surface(Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag("cleaner_summary"), shape = KliszaShapes.darkroom,
@@ -126,6 +127,7 @@ internal fun CleanerCategoryContent(result: CleanerCategoryResult, selected: Set
             }
         } else key(category) {
             if (grouped) LazyColumn(Modifier.weight(1f).testTag("cleaner_results"),
+                flingBehavior = rememberKliszaFlingBehavior(),
                 contentPadding = PaddingValues(KliszaSpacing.screen), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(result.groups, key = { it.items.first().mediaId }) { group ->
                     CleanerGroupCard(group, category, selected, loadThumbnail, select, open, ignore, reveal)
@@ -180,7 +182,8 @@ private fun CleanerGroupCard(group: CleanerGroup, category: CleanerCategory, sel
             if (category == CleanerCategory.OLD_SCREENSHOTS)
                 Text(group.source ?: stringResource(R.string.cleaner_unknown_source),
                     Modifier.padding(horizontal = 12.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-            LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                flingBehavior = rememberKliszaFlingBehavior()) {
                 items(group.items, key = { it.mediaId }) { item ->
                     CleanerTile(item, group, selected, loadThumbnail, select, open, ignore, reveal, Modifier.width(144.dp))
                 }

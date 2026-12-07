@@ -118,7 +118,8 @@ private fun PrivateSendDialog(count: Int, previews: List<GridMediaItem>,
             Column(verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit * 2)) {
                 Text(message)
                 if (previews.isNotEmpty()) Row(
-                    Modifier.horizontalScroll(rememberScrollState()).semantics { hideFromAccessibility() },
+                    Modifier.horizontalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior())
+                        .semantics { hideFromAccessibility() },
                     horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.unit),
                 ) {
                     previews.take(6).forEachIndexed { index, item ->

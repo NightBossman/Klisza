@@ -134,7 +134,8 @@ private fun RenameDialog(names: AlbumNames, subject: RenameSubject, onDismiss: (
     AlertDialog(cancel, shape = KliszaShapes.dialog, modifier = Modifier.testTag("rename_dialog"),
         title = { Text(stringResource(if (parts == null) R.string.rename_album_title else R.string.rename_file_title)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
+            Column(Modifier.verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior()),
+                verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
                 OutlinedTextField(input, {
                     input = it
                     validatedInput = null
