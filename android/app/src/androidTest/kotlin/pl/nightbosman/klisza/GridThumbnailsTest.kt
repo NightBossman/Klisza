@@ -49,6 +49,28 @@ class GridThumbnailsTest {
         }
     }
 
+    @Test fun pauseCancelsPendingReadsWhileKeepingLoadedBitmaps() = runBlocking {
+        withContext(Dispatchers.Main) {
+            val a = request("a"); val b = request("b")
+            val loaded = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
+            val cancelled = mutableSetOf<ThumbnailRequest>()
+            val queue = GridThumbnails(this) {
+                if (it == a) loaded else try { awaitCancellation() } finally { cancelled += it }
+            }
+            try {
+                queue.update(listOf(a), listOf(b))
+                delay(30)
+                queue.pause()
+                yield()
+                assertTrue(b in cancelled)
+                assertSame(loaded, queue.bitmaps[a])
+            } finally {
+                queue.close()
+                loaded.recycle()
+            }
+        }
+    }
+
     @Test fun newDensityAndVersionReplaceRequestsAndNoWorkSurvivesExit() = runBlocking {
         withContext(Dispatchers.Main) {
             val a = request("a")

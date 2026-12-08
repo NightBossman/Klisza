@@ -41,16 +41,54 @@ internal class GridThumbnails(private val scope: CoroutineScope,
                 if (byMedia[request.mediaId]?.first == request) byMedia.remove(request.mediaId)
             }
         }
-        val foreground = visible.mapNotNull { start(it) }
+        val pending = ArrayList<ThumbnailRequest>(visible.size)
+        for (i in visible.indices) {
+            val request = visible[i]
+            if (!bitmaps.containsKey(request)) {
+                val cached = peek(request)
+                if (cached != null) {
+                    store(request, cached)
+                    onLoaded(request, cached)
+                } else pending += request
+            }
+        }
+        val activeJobs = ArrayList<Job>()
+        val unstarted = ArrayList<ThumbnailRequest>()
+        for (i in pending.indices) {
+            val request = pending[i]
+            val existing = jobs[request]
+            if (existing != null && existing.isActive) activeJobs += existing else unstarted += request
+        }
+        // Cap concurrent foreground coroutines to match IO/fetch permits and avoid 300+ main-thread jobs at 12 cols.
+        val directCount = minOf(8, unstarted.size)
+        for (i in 0 until directCount) start(unstarted[i])?.let(activeJobs::add)
         prefetch = scope.launch {
-            foreground.joinAll()
+            if (unstarted.size > directCount) {
+                var cursor = directCount
+                val workers = List(minOf(8, unstarted.size - directCount)) {
+                    launch {
+                        while (cursor < unstarted.size) {
+                            val next = unstarted[cursor++]
+                            ensureActive()
+                            start(next)?.join()
+                        }
+                    }
+                }
+                workers.joinAll()
+            }
+            activeJobs.joinAll()
             ahead.forEach { request -> ensureActive(); start(request)?.join() }
         }
     }
 
-    fun close() {
+    // Cancels pending reads without discarding loaded bitmaps during fast scroll or brief screen switches.
+    fun pause() {
         prefetch?.cancel(); prefetch = null
-        jobs.values.forEach { it.cancel() }; jobs.clear(); bitmaps.clear(); byMedia.clear()
+        jobs.values.forEach { it.cancel() }; jobs.clear()
+    }
+
+    fun close() {
+        pause(); bitmaps.clear(); byMedia.clear()
     }
 
     private fun store(request: ThumbnailRequest, bitmap: Bitmap?) {
@@ -126,7 +164,10 @@ internal fun rememberGridMotionState(grid: LazyGridState, density: GridDensity, 
                     }
                 }
                 previousOffsets.clear()
-                for (i in visible.indices) previousOffsets[visible[i].key] = visible[i].offset.y
+                val headCount = minOf(24, visible.size)
+                for (i in 0 until headCount) previousOffsets[visible[i].key] = visible[i].offset.y
+                val tailStart = maxOf(headCount, visible.size - 12)
+                for (i in tailStart until visible.size) previousOffsets[visible[i].key] = visible[i].offset.y
                 hasPrevious = visible.isNotEmpty()
                 if (hasPrevious) {
                     previousFirstRow = visible[0].row

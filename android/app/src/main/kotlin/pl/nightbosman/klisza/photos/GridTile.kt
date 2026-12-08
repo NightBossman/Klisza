@@ -167,12 +167,21 @@ internal class TileLabels(resources: Resources) {
     }
 }
 
+// Holds grid selection and highlight state so per-tile derived reads recompose only changed tiles.
+@Stable
+internal class GridTileSelection {
+    var selected by mutableStateOf(emptySet<String>())
+    var highlighted by mutableStateOf<String?>(null)
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun GridTile(item: GridMediaItem, images: TileImages, background: Color, labels: TileLabels,
-    badges: TileBadges, sparse: Boolean = false, selectionMode: Boolean = false, selected: Boolean = false,
-    onSelect: ((String) -> Unit)? = null, onOpen: ((GridMediaItem, Bitmap?) -> Unit)? = null,
-    highlighted: Boolean = false) {
+    badges: TileBadges, selection: GridTileSelection, sparse: Boolean = false,
+    onSelect: ((String) -> Unit)? = null, onOpen: ((GridMediaItem, Bitmap?) -> Unit)? = null) {
+    val selectionMode by remember(selection) { derivedStateOf { selection.selected.isNotEmpty() } }
+    val selected by remember(selection, item.mediaId) { derivedStateOf { item.mediaId in selection.selected } }
+    val highlighted by remember(selection, item.mediaId) { derivedStateOf { selection.highlighted == item.mediaId } }
     val slot = remember(item.mediaId, item.volumeName, item.mediaStoreId, item.path, item.generationModified,
         item.modifiedAtMs, item.sizeBytes, item.mediaType) { TileSlot(images, item) }
     // Never replace an already-loaded sharp thumbnail with ThumbHash while scrolling.

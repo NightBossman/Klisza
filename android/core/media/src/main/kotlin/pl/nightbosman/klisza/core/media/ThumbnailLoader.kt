@@ -41,11 +41,12 @@ class ThumbnailLoader(context: Context, memoryBytes: Int = defaultMemoryBytes(co
         fetchThumbnail(context.applicationContext, request, cancellation)
     }) {
     private val fetchPermits = Semaphore(4)
-    private val diskPermits = Semaphore(8)
+    private val diskPermits = Semaphore(4)
+    private val entryOverheadBytes = if (memoryBytes >= 8 * 1024 * 1024) 32 * 1024 else 0
     private val indexLock = Any()
     private val byMedia = HashMap<String, MutableList<MemoryKey>>()
     private val memory = object : LruCache<MemoryKey, Bitmap>(memoryBytes) {
-        override fun sizeOf(key: MemoryKey, value: Bitmap) = value.allocationByteCount
+        override fun sizeOf(key: MemoryKey, value: Bitmap) = value.allocationByteCount + entryOverheadBytes
         override fun entryRemoved(evicted: Boolean, key: MemoryKey, oldValue: Bitmap, newValue: Bitmap?) {
             if (newValue != null) return
             synchronized(indexLock) {

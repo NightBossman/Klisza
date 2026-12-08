@@ -29,8 +29,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
@@ -40,6 +40,7 @@ import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.designsystem.icons.*
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.model.*
+import pl.nightbosman.klisza.navigation.LocalGalleryBottomPadding
 import pl.nightbosman.klisza.navigation.LocalGalleryRevealTopBar
 import pl.nightbosman.klisza.navigation.LocalGalleryTopPadding
 import pl.nightbosman.klisza.navigation.LocalGalleryVisibleTopInset
@@ -128,6 +129,8 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
             for (index in items.indices) this[items[index].mediaId] = index
         }
     }
+    val tileSelection = remember { GridTileSelection() }
+    tileSelection.selected = selected
     val selection = rememberGridSelection(grid, items, positions, selected, onSelection, running)
     val onSelect: ((String) -> Unit)? = remember(selection, onSelection != null) {
         if (onSelection == null) null else selection::toggle
@@ -154,13 +157,12 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
             val dates = remember(items) { items.map { it.takenAt } }
             remember(dates, zoom.density, zone) { PhotosTimeline.create(items, zoom.density, zone) }
         }
-    var highlighted by remember { mutableStateOf<String?>(null) }
     val reportTargetReached by rememberUpdatedState(onGridTargetReached)
     LaunchedEffect(running, gridTarget, positions, timeline, zoom.leadingSlots) {
         val index = gridTarget?.let(positions::get)
         if (running && gridTarget != null && index != null) {
             grid.scrollToItem(timeline?.gridIndex(index) ?: index + zoom.leadingSlots)
-            highlighted = gridTarget
+            tileSelection.highlighted = gridTarget
             reportTargetReached(gridTarget)
         }
     }
@@ -172,10 +174,10 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
             reportMonthReached(monthTarget, group?.date?.let(YearMonth::from) == monthTarget)
         }
     }
-    LaunchedEffect(highlighted) {
-        if (highlighted != null) {
+    LaunchedEffect(tileSelection.highlighted) {
+        if (tileSelection.highlighted != null) {
             kotlinx.coroutines.delay(1_200)
-            highlighted = null
+            tileSelection.highlighted = null
         }
     }
     var headerHeights by remember(timeline, androidx.compose.ui.platform.LocalDensity.current) { mutableStateOf(emptyMap<Long, Int>()) }
@@ -198,9 +200,15 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
     images.peek = remember(images, context, zoom.density) {
         { item -> peekDisplay(item.request(context, zoom.density, currentLocalUris[item.mediaId])) }
     }
-    // Keep GridThumbnails alive across running toggles so opening the viewer or switching tabs does not rebuild it.
+    // Keep GridThumbnails alive across running toggles; only clear bitmaps when the grid leaves composition.
     val thumbnails = remember(grid) {
         GridThumbnails(scope, images::publish, { peekExact(it) }) { load(it) }.also { images.thumbnails = it }
+    }
+    DisposableEffect(grid) {
+        onDispose {
+            thumbnails.close()
+            images.close()
+        }
     }
     val currentItems by rememberUpdatedState(items)
     val currentPositions by rememberUpdatedState(positions)
@@ -233,7 +241,7 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
                 old === new || (old != null && new != null && old.direction == new.direction &&
                     old.items === new.items && old.timeline === new.timeline && old.indices == new.indices)
             }.collect { state ->
-                if (state == null) thumbnails.update(emptyList(), emptyList())
+                if (state == null) thumbnails.pause()
                 else {
                     val (indices, direction, snapshot, grouped) = state
                     val ahead = grouped?.prefetch(indices.map { grouped.gridIndex(it) }, direction)
@@ -245,31 +253,30 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
                     thumbnails.update(indices.map(::request), ahead.map(::request))
                 }
             }
-        } finally { thumbnails.close() }
+        } finally { thumbnails.pause() }
     }
     val reportVisible by rememberUpdatedState(onVisibleItems)
     LaunchedEffect(grid, running) {
         try {
-            if (running) snapshotFlow { exposedIndices() to currentItems }
-                .distinctUntilChanged { a, b -> a.second === b.second && a.first == b.first }
-                .collect { (indices, snapshot) ->
-                    images.requestPreviews(indices.map { snapshot[it] })
+            if (running) snapshotFlow { Triple(exposedIndices(), currentItems, fastScrolling || grid.isScrollInProgress) }
+                .distinctUntilChanged { a, b ->
+                    a.second === b.second && a.third == b.third && a.first == b.first
+                }.collectLatest { (indices, snapshot, scrolling) ->
+                    val exposed = indices.map { snapshot[it] }
+                    images.requestPreviews(exposed)
+                    // Defer enrichment visibility updates while flinging to avoid 60 fps main-thread churn at 12 cols.
+                    if (!fastScrolling) {
+                        if (scrolling) kotlinx.coroutines.delay(120)
+                        reportVisible(exposed.map { it.mediaId })
+                    }
                 }
-        } finally { images.close() }
-    }
-    LaunchedEffect(grid, running) {
-        try {
-            // Tiles passing under the handle are not worth prioritising for enrichment.
-            if (running) snapshotFlow {
-                if (fastScrolling) null else exposedIndices() to currentItems
-            }.filterNotNull()
-                .distinctUntilChanged { a, b -> a.second === b.second && a.first == b.first }
-                .collect { (indices, snapshot) ->
-                    reportVisible(indices.map { snapshot[it].mediaId })
-                }
-        } finally { reportVisible(emptyList()) }
+        } finally {
+            images.close()
+            reportVisible(emptyList())
+        }
     }
     val topPadding = LocalGalleryTopPadding.current
+    val bottomPadding = LocalGalleryBottomPadding.current
     val revealTopBar = LocalGalleryRevealTopBar.current
     val fling = rememberKliszaFlingBehavior()
     LaunchedEffect(grid, running) {
@@ -315,7 +322,7 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
                     alpha = zoom.effects.value.coerceIn(0f, 1f)
                     transformOrigin = TransformOrigin(change.point.x / size.width, change.point.y / size.height)
                 } ?: run { scaleX = 1f; scaleY = 1f; alpha = 1f }
-            }, state = grid, contentPadding = PaddingValues(top = topPadding), flingBehavior = fling,
+            }, state = grid, contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding), flingBehavior = fling,
             userScrollEnabled = !selection.dragging && !zoom.pinching && zoom.transition == null && zoom.pending == null,
             horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -324,8 +331,7 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
                     Spacer(Modifier.fillMaxWidth().aspectRatio(1f))
                 }
                 itemsIndexed(items, key = { _, item -> item.mediaId }, contentType = { index, _ -> index % reusePools }) { _, item ->
-                    GridTile(item, images, tileBackground, labels, badges, sparseBadges,
-                        selected.isNotEmpty(), item.mediaId in selected, onSelect, onOpen, highlighted == item.mediaId)
+                    GridTile(item, images, tileBackground, labels, badges, tileSelection, sparseBadges, onSelect, onOpen)
                 }
             } else {
                 items(timeline.entries.size, key = { index ->
@@ -343,8 +349,7 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
                         })) { key, height ->
                         if (height != defaultHeaderHeight && headerHeights[key] != height) headerHeights = headerHeights + (key to height)
                         else if (height == defaultHeaderHeight && key in headerHeights) headerHeights = headerHeights - key
-                    } else GridTile(item, images, tileBackground, labels, badges, sparseBadges,
-                        selected.isNotEmpty(), item.mediaId in selected, onSelect, onOpen, highlighted == item.mediaId)
+                    } else GridTile(item, images, tileBackground, labels, badges, tileSelection, sparseBadges, onSelect, onOpen)
                 }
             }
         }

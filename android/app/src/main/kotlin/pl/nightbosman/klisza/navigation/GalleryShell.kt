@@ -43,6 +43,7 @@ import kotlin.math.roundToInt
 import pl.nightbosman.klisza.core.model.*
 
 internal val LocalGalleryTopPadding = compositionLocalOf { 0.dp }
+internal val LocalGalleryBottomPadding = compositionLocalOf { 0.dp }
 internal val LocalGalleryVisibleTopInset = compositionLocalOf<() -> Int> { { 0 } }
 internal val LocalGalleryRevealTopBar = compositionLocalOf<() -> Unit> { {} }
 
@@ -54,7 +55,8 @@ internal fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettin
     onClearSelection: () -> Unit = {}, sort: MediaSort = MediaSort(), onSort: ((MediaSort) -> Unit)? = null,
     selectionActions: @Composable () -> Unit = {}, notice: SnackbarHostState? = null,
     onAlbumsDisplay: (() -> Unit)? = null, onStats: (() -> Unit)? = null, onCleaner: (() -> Unit)? = null,
-    ciemnia: CiemniaIndicator = CiemniaIndicator(), keepPagesWarm: Boolean = false) {
+    ciemnia: CiemniaIndicator = CiemniaIndicator(), keepPagesWarm: Boolean = false,
+    showNotice: () -> Boolean = { true }) {
     val selecting = selection != null
     val currentSelecting by rememberUpdatedState(selecting)
     BackHandler(enabled = selecting, onBack = onClearSelection)
@@ -65,6 +67,7 @@ internal fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettin
     var barOffset by rememberSaveable { mutableFloatStateOf(0f) }
     var barHeight by remember { mutableIntStateOf(defaultBarHeight) }
     var progressHeight by remember { mutableIntStateOf(0) }
+    var selectionBarHeight by remember { mutableIntStateOf(0) }
     val scroll = remember {
         object : NestedScrollConnection {
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
@@ -91,14 +94,16 @@ internal fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettin
     Column(Modifier.fillMaxSize().windowInsetsPadding(topInsets)
         .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)) {
         val topPadding = with(density) { (barHeight + progressHeight).toDp() }
+        val bottomPadding = with(density) { if (selecting) selectionBarHeight.toDp() else 0.dp }
         // Lambda defers barOffset reads to scrollbar layout/draw so scrolling triggers zero recompositions.
         val visibleTopInset = remember {
             { ((barHeight + barOffset.coerceIn(-barHeight.toFloat(), 0f)).roundToInt() + progressHeight).coerceAtLeast(0) }
         }
-        // Overlay keeps the pager fixed so bar collapse never doubles tile speed or shifts touch coordinates.
+        // Overlays keep the pager fixed so bar collapse or selection mode never resizes both tabs.
         Box(Modifier.weight(1f).fillMaxWidth()) {
             CompositionLocalProvider(
                 LocalGalleryTopPadding provides topPadding,
+                LocalGalleryBottomPadding provides bottomPadding,
                 LocalGalleryVisibleTopInset provides visibleTopInset,
                 LocalGalleryRevealTopBar provides revealTopBar,
             ) {
@@ -123,10 +128,19 @@ internal fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettin
                 else SelectionTopBar(selection, onClearSelection, barModifier)
                 Box(Modifier.fillMaxWidth().onSizeChanged { progressHeight = it.height }) { indexProgress() }
             }
-            if (notice != null) AlbumSnackbarHost(notice, Modifier.align(Alignment.BottomCenter))
+            GallerySnackbar(notice, showNotice, bottomPadding, Modifier.align(Alignment.BottomCenter))
+            if (selecting) {
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { selectionBarHeight = it.height }) {
+                    selectionActions()
+                }
+            }
         }
-        if (selecting) selectionActions()
     }
+}
+
+@Composable
+private fun GallerySnackbar(notice: SnackbarHostState?, visible: () -> Boolean, bottomPadding: Dp, modifier: Modifier) {
+    if (notice != null && visible()) AlbumSnackbarHost(notice, modifier.padding(bottom = bottomPadding))
 }
 
 @Composable

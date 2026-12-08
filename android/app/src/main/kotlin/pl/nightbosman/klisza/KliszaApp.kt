@@ -427,7 +427,7 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                     }
                 }
                 val showGrid: @Composable (PhotosState, Boolean, Boolean) -> Unit = { gridState, active, albumGrid ->
-                    PhotosTab(gridState, active = active && viewer == null, loadThumbnail = loadThumbnail,
+                    PhotosTab(gridState, active = active, loadThumbnail = loadThumbnail,
                         onVisibleItems = if (albumGrid && inPrivate) ({}) else onVisibleItems, onRetry = {
                             if (albumGrid) resolvedAlbums?.retry() else photosViewModel?.retry()
                         }, density = settings.gridDensity, densityEnabled = !state.saving, onDensityChange = viewModel::setGridDensity,
@@ -457,8 +457,11 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                 Box(if (viewer == null) Modifier else Modifier.clearAndSetSemantics { hideFromAccessibility() }) {
                     // Keep GalleryShell composed underneath AlbumScreen so returning from any album is instant.
                     val galleryCovered = destination.inAlbum
+                    val galleryCoveredState = rememberUpdatedState(galleryCovered)
+                    val galleryNoticeVisibleState = rememberUpdatedState(viewer == null && !galleryCovered)
+                    val showGalleryNotice = remember { { galleryNoticeVisibleState.value } }
                     Box(Modifier.fillMaxSize()
-                        .drawWithContent { if (!galleryCovered) drawContent() }
+                        .drawWithContent { if (!galleryCoveredState.value) drawContent() }
                         .then(if (galleryCovered) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier)) {
                         screens.SaveableStateProvider("gallery") {
                             var displayPicker by rememberSaveable { mutableStateOf(false) }
@@ -526,12 +529,13 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                                     navigation.clearStatsTimeline()
                                     viewModel.setSort(sort)
                                 },
-                                selectionActions = selectionActions, notice = notice.takeIf { viewer == null && !galleryCovered },
+                                selectionActions = selectionActions, notice = notice,
                                 onAlbumsDisplay = if (state.saving) null else ({ displayPicker = true }),
                                 onStats = if (hasStats) ({ navigation.open(GalleryScreen.STATS) }) else null,
                                 onCleaner = if (hasCleaner) ({ navigation.open(GalleryScreen.CLEANER) }) else null,
                                 ciemnia = ciemniaState.indicator,
-                                keepPagesWarm = lazyDeps == null || settled)
+                                keepPagesWarm = lazyDeps == null || settled,
+                                showNotice = showGalleryNotice)
                         }
                     }
                     if (destination.inAlbum) key(destination.albumId, destination.collection) {
