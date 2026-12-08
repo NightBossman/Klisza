@@ -145,4 +145,23 @@ class ThumbnailLoaderTest {
             }
         }
     }
+
+    @Test fun peekBestReusesOtherInRamDensitiesForSameVersionAndTrimMemoryKeepsMildCache() = runBlocking {
+        val loader = ThumbnailLoader(context, memoryBytes = 4 * 1024 * 1024, disk = disk(),
+            fetch = { r, _ -> image(r.edgePx) })
+        val c4 = request.copy(density = GridDensity.COLS_4)
+        val c8 = request.copy(density = GridDensity.COLS_8)
+        val c12 = request.copy(density = GridDensity.COLS_12)
+        val b4 = requireNotNull(loader.load(c4))
+        assertSame(b4, loader.peekBest(c8))
+        assertSame(b4, loader.peekBest(c12))
+        assertNull(loader.peekBest(c12.copy(generation = 2)))
+        val b8 = requireNotNull(loader.load(c8))
+        assertSame(b8, loader.peekBest(c12))
+        loader.trimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE)
+        assertSame(b4, loader.peek(c4))
+        loader.trimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
+        assertNull(loader.peek(c4))
+        assertNull(loader.peekBest(c12))
+    }
 }

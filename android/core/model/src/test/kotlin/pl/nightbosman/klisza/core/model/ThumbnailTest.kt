@@ -29,5 +29,17 @@ class ThumbnailTest {
         assertEquals(16 * 1024 * 1024, ThumbnailMemory.budgetBytes(256, true))
         assertEquals(8 * 1024 * 1024, ThumbnailMemory.budgetBytes(16, true))
         assertEquals(96 * 1024 * 1024, ThumbnailMemory.budgetBytes(2048, false))
+        assertEquals(96 * 1024 * 1024, ThumbnailMemory.hardwareBudgetBytes(256, 512, false))
+        assertEquals(16 * 1024 * 1024, ThumbnailMemory.hardwareBudgetBytes(64, 64, false))
+        assertEquals(16 * 1024 * 1024, ThumbnailMemory.hardwareBudgetBytes(256, 512, true))
+    }
+
+    @Test fun matchesVersionIgnoresDensityButRejectsFileChanges() {
+        assertTrue(request.matchesVersion(request.copy(density = GridDensity.COLS_12)))
+        assertTrue(request.matchesVersion(request.copy(coverEdgePx = 360)))
+        assertFalse(request.matchesVersion(request.copy(generation = 2)))
+        assertFalse(request.matchesVersion(request.copy(modifiedAtMs = 99)))
+        assertFalse(request.matchesVersion(request.copy(sizeBytes = 99)))
+        assertFalse(request.matchesVersion(request.copy(mediaType = MediaType.VIDEO)))
     }
 }

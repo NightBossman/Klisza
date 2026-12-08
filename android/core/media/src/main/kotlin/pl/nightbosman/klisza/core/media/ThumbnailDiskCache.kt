@@ -22,7 +22,8 @@ class ThumbnailDiskCache(private val directory: File, private val maxBytes: Long
         return try {
             val data = file.readBytes()
             if (data.size.toLong() != length) return null
-            file.setLastModified(System.currentTimeMillis())
+            val now = System.currentTimeMillis()
+            if (now - file.lastModified() >= MTIME_TOUCH_INTERVAL_MS) file.setLastModified(now)
             synchronized(lock) { if (initialized) entries[key] }
             data
         } catch (_: IOException) {
@@ -91,5 +92,8 @@ class ThumbnailDiskCache(private val directory: File, private val maxBytes: Long
         return true
     }
 
-    companion object { private const val MAX_ENTRY_BYTES = 4_000_000L }
+    companion object {
+        private const val MAX_ENTRY_BYTES = 4_000_000L
+        private const val MTIME_TOUCH_INTERVAL_MS = 60_000L
+    }
 }

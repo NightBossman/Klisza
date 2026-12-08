@@ -51,4 +51,11 @@ class GridScrollTest {
         assertTrue(gridPrefetch(emptyList(), 100, 4, 1).isEmpty())
         assertTrue(gridPrefetch(listOf(2), 100, 4, 0).isEmpty())
     }
+
+    @Test fun denserGridsAllowMoreRowsPerSecondBeforePausingColdLoads() {
+        val c4 = GridScroll.pauseRowsPerSecond(GridDensity.COLS_4)
+        val c8 = GridScroll.pauseRowsPerSecond(GridDensity.COLS_8)
+        val c12 = GridScroll.pauseRowsPerSecond(GridDensity.COLS_12)
+        assertTrue(c4 < c8 && c8 < c12)
+    }
 }

@@ -87,7 +87,7 @@ class KliszaApplication : Application(), Configuration.Provider {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (thumbnailLoader.isInitialized()) thumbnails.clearMemory()
+        if (thumbnailLoader.isInitialized()) thumbnails.trimMemory(level)
         if (filmstripLoader.isInitialized()) filmstrips.clearMemory()
     }
 }

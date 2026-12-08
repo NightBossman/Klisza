@@ -1,14 +1,15 @@
 package pl.nightbosman.klisza.core.media
 
 import android.app.ActivityManager
+import android.content.ComponentCallbacks2
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.ImageDecoder
 import android.graphics.Paint
 import android.graphics.Rect
-import android.net.Uri
 import android.media.ThumbnailUtils
+import android.net.Uri
 import android.os.CancellationSignal
 import android.os.OperationCanceledException
 import android.util.LruCache
@@ -20,35 +21,89 @@ import java.nio.ByteBuffer
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import pl.nightbosman.klisza.core.model.MediaType
 import pl.nightbosman.klisza.core.model.ThumbnailMemory
 import pl.nightbosman.klisza.core.model.ThumbnailRequest
-import pl.nightbosman.klisza.core.model.MediaType
+
+private data class MemoryKey(val uri: String, val mediaId: String, val generation: Long,
+    val modifiedAtMs: Long, val sizeBytes: Long, val edgePx: Int, val mediaType: MediaType)
+
+private fun ThumbnailRequest.memoryKey() =
+    MemoryKey(uri, mediaId, generation, modifiedAtMs, sizeBytes, edgePx, mediaType)
+
+private fun MemoryKey.matchesVersion(request: ThumbnailRequest) = uri == request.uri && mediaId == request.mediaId &&
+    generation == request.generation && modifiedAtMs == request.modifiedAtMs &&
+    sizeBytes == request.sizeBytes && mediaType == request.mediaType
 
 class ThumbnailLoader(context: Context, memoryBytes: Int = defaultMemoryBytes(context),
     private val disk: ThumbnailDiskCache? = ThumbnailDiskCache(File(context.cacheDir, "thumbnails-v1")),
     private val fetch: (ThumbnailRequest, CancellationSignal) -> Bitmap = { request, cancellation ->
         fetchThumbnail(context.applicationContext, request, cancellation)
     }) {
-    private val permits = Semaphore(4)
-    private val memory = object : LruCache<String, Bitmap>(memoryBytes) {
-        override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
+    private val fetchPermits = Semaphore(4)
+    private val diskPermits = Semaphore(8)
+    private val indexLock = Any()
+    private val byMedia = HashMap<String, MutableList<MemoryKey>>()
+    private val memory = object : LruCache<MemoryKey, Bitmap>(memoryBytes) {
+        override fun sizeOf(key: MemoryKey, value: Bitmap) = value.allocationByteCount
+        override fun entryRemoved(evicted: Boolean, key: MemoryKey, oldValue: Bitmap, newValue: Bitmap?) {
+            if (newValue != null) return
+            synchronized(indexLock) {
+                val list = byMedia[key.mediaId] ?: return
+                list.remove(key)
+                if (list.isEmpty()) byMedia.remove(key.mediaId)
+            }
+        }
     }
 
-    fun peek(request: ThumbnailRequest): Bitmap? = memory.get(request.cacheKey)
+    fun peek(request: ThumbnailRequest): Bitmap? = memory.get(request.memoryKey())
+
+    // Returns exact size first, then another in-RAM resolution of the same file version to prevent blur flashes.
+    fun peekBest(request: ThumbnailRequest): Bitmap? {
+        val exact = memory.get(request.memoryKey())
+        if (exact != null) return exact
+        val fallbackKey = synchronized(indexLock) {
+            val entries = byMedia[request.mediaId] ?: return null
+            var bestHigher: MemoryKey? = null
+            var bestLower: MemoryKey? = null
+            for (key in entries) {
+                if (!key.matchesVersion(request)) continue
+                if (key.edgePx >= request.edgePx) {
+                    if (bestHigher == null || key.edgePx < bestHigher.edgePx) bestHigher = key
+                } else {
+                    if (bestLower == null || key.edgePx > bestLower.edgePx) bestLower = key
+                }
+            }
+            bestHigher ?: bestLower
+        } ?: return null
+        return memory.get(fallbackKey)
+    }
+
     fun clearMemory() = memory.evictAll()
+
+    // Keep recent thumbnails warm across mild trims and brief app switches; evict fully only under pressure.
+    fun trimMemory(level: Int) {
+        when {
+            level >= ComponentCallbacks2.TRIM_MEMORY_COMPLETE ||
+                level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL -> memory.evictAll()
+            level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN ||
+                level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> memory.trimToSize(memory.maxSize() / 2)
+        }
+    }
 
     // Startup pre-warm only decodes already cached disk thumbnails so it never blocks on MediaStore.
     suspend fun preloadCached(requests: List<ThumbnailRequest>) = coroutineScope {
         val cache = disk ?: return@coroutineScope
         requests.forEach { request ->
-            val key = request.cacheKey
-            if (memory.get(key) == null) launch(Dispatchers.IO) {
-                permits.withPermit {
+            val memKey = request.memoryKey()
+            if (memory.get(memKey) == null) launch(Dispatchers.IO) {
+                diskPermits.withPermit {
                     currentCoroutineContext().ensureActive()
-                    if (memory.get(key) != null) return@withPermit
-                    val cached = try { cache.read(key) } catch (_: IOException) { null } ?: return@withPermit
-                    try { publish(key, decode(cached, request.edgePx)) }
-                    catch (_: IOException) { cache.remove(key) }
+                    if (memory.get(memKey) != null) return@withPermit
+                    val diskKey = request.cacheKey
+                    val cached = try { cache.read(diskKey) } catch (_: IOException) { null } ?: return@withPermit
+                    try { publish(memKey, decode(cached, request.edgePx)) }
+                    catch (_: IOException) { cache.remove(diskKey) }
                     catch (_: IllegalArgumentException) { }
                 }
             }
@@ -56,37 +111,52 @@ class ThumbnailLoader(context: Context, memoryBytes: Int = defaultMemoryBytes(co
     }
 
     suspend fun load(request: ThumbnailRequest): Bitmap? {
-        val key = request.cacheKey
-        memory.get(key)?.let { return it }
+        val memKey = request.memoryKey()
+        memory.get(memKey)?.let { return it }
         return withContext(Dispatchers.IO) {
-            permits.withPermit {
-                currentCoroutineContext().ensureActive()
-                memory.get(key)?.let { return@withPermit it }
-                try {
-                    if (disk == null) return@withPermit publish(key, fetchCancellable(request))
-                    val cached = try { disk.read(key) } catch (_: IOException) { null }
-                    if (cached != null) {
-                        try { return@withPermit publish(key, decode(cached, request.edgePx)) }
-                        catch (_: IOException) { disk.remove(key) }
-                    }
-                    val source = fetchCancellable(request)
-                    val encoded = try {
+            try {
+                if (disk != null) {
+                    val diskHit = diskPermits.withPermit {
                         currentCoroutineContext().ensureActive()
-                        ByteArrayOutputStream().use { output ->
-                            check(source.compress(Bitmap.CompressFormat.WEBP_LOSSLESS, 100, output))
+                        memory.get(memKey)?.let { return@withPermit it }
+                        val diskKey = request.cacheKey
+                        val cached = try { disk.read(diskKey) } catch (_: IOException) { null }
+                        if (cached != null) {
+                            try { publish(memKey, decode(cached, request.edgePx)) }
+                            catch (_: IOException) { disk.remove(diskKey); null }
+                        } else null
+                    }
+                    if (diskHit != null) return@withContext diskHit
+                }
+                fetchPermits.withPermit {
+                    currentCoroutineContext().ensureActive()
+                    memory.get(memKey)?.let { return@withPermit it }
+                    val source = fetchCancellable(request)
+                    if (disk == null) {
+                        val hardware = toHardware(source)
+                        return@withPermit publish(memKey, hardware)
+                    }
+                    val diskKey = request.cacheKey
+                    val result: Bitmap
+                    val encoded: ByteArray
+                    try {
+                        currentCoroutineContext().ensureActive()
+                        encoded = ByteArrayOutputStream().use { output ->
+                            check(source.compress(Bitmap.CompressFormat.WEBP_LOSSY, webpQuality(request.edgePx), output))
                             output.toByteArray()
                         }
+                        currentCoroutineContext().ensureActive()
+                        result = source.copy(Bitmap.Config.HARDWARE, false) ?: decode(encoded, request.edgePx)
                     } finally { source.recycle() }
-                    val result = decode(encoded, request.edgePx)
                     currentCoroutineContext().ensureActive()
-                    try { disk.write(key, encoded) } catch (_: IOException) { }
-                    publish(key, result)
-                } catch (cancelled: CancellationException) { throw cancelled }
-                    catch (_: OperationCanceledException) { currentCoroutineContext().ensureActive(); null }
-                    catch (_: IOException) { null }
-                    catch (_: SecurityException) { null }
-                    catch (_: IllegalArgumentException) { null }
-            }
+                    try { disk.write(diskKey, encoded) } catch (_: IOException) { }
+                    publish(memKey, result)
+                }
+            } catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: OperationCanceledException) { currentCoroutineContext().ensureActive(); null }
+                catch (_: IOException) { null }
+                catch (_: SecurityException) { null }
+                catch (_: IllegalArgumentException) { null }
         }
     }
 
@@ -99,10 +169,19 @@ class ThumbnailLoader(context: Context, memoryBytes: Int = defaultMemoryBytes(co
         } catch (error: Exception) { continuation.resumeWith(Result.failure(error)) }
     }
 
-    private suspend fun publish(key: String, bitmap: Bitmap): Bitmap {
+    private suspend fun publish(key: MemoryKey, bitmap: Bitmap): Bitmap {
         currentCoroutineContext().ensureActive()
+        synchronized(indexLock) {
+            val list = byMedia.getOrPut(key.mediaId) { ArrayList(3) }
+            if (key !in list) list.add(key)
+        }
         memory.put(key, bitmap)
         return bitmap
+    }
+
+    private fun toHardware(source: Bitmap): Bitmap {
+        if (source.config == Bitmap.Config.HARDWARE && !source.isMutable) return source
+        return try { source.copy(Bitmap.Config.HARDWARE, false) ?: source } finally { source.recycle() }
     }
 
     private fun decode(data: ByteArray, edge: Int): Bitmap =
@@ -112,6 +191,12 @@ class ThumbnailLoader(context: Context, memoryBytes: Int = defaultMemoryBytes(co
         }
 
     companion object {
+        private fun webpQuality(edgePx: Int): Int = when {
+            edgePx >= 270 -> 85
+            edgePx >= 120 -> 80
+            else -> 75
+        }
+
         private fun decodeCovering(source: ImageDecoder.Source, edge: Int): Bitmap =
             ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
@@ -124,7 +209,7 @@ class ThumbnailLoader(context: Context, memoryBytes: Int = defaultMemoryBytes(co
 
         fun defaultMemoryBytes(context: Context): Int {
             val manager = context.getSystemService(ActivityManager::class.java)
-            return ThumbnailMemory.budgetBytes(manager.memoryClass, manager.isLowRamDevice)
+            return ThumbnailMemory.hardwareBudgetBytes(manager.memoryClass, manager.largeMemoryClass, manager.isLowRamDevice)
         }
 
         private fun fetchThumbnail(context: Context, request: ThumbnailRequest, cancellation: CancellationSignal): Bitmap {

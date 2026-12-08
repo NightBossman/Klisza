@@ -7,9 +7,11 @@ data class GridMotion(val direction: Int = 0, val paused: Boolean = false)
 
 class GridScroll(private val pauseRowsPerSecond: Double) {
     companion object {
+        // Scale row thresholds with density so shorter 8/12-column rows do not pause normal drags.
         fun pauseRowsPerSecond(density: GridDensity): Double = when (density) {
-            GridDensity.COLS_4, GridDensity.COLS_8 -> 6.0
-            GridDensity.COLS_12 -> 4.0
+            GridDensity.COLS_4 -> 10.0
+            GridDensity.COLS_8 -> 16.0
+            GridDensity.COLS_12 -> 20.0
         }
     }
 
