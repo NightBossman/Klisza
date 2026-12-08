@@ -4,6 +4,17 @@ Zmiany w Kliszy i Ciemni widoczne dla użytkownika. Format według [Keep a Chang
 
 ## [Nieopublikowane]
 
+## [1.0.9] - 2026-12-08
+
+### Zmieniono
+- Przyspieszono przełączanie między Zdjęciami i Albumami, wchodzenie do albumów i kolekcji, powrót z nich, otwieranie Przeglądarki oraz zaznaczanie: druga zakładka czeka gotowa, a powrót z albumu nie wczytuje galerii od nowa.
+- Wygładzono przewijanie siatki przy 8 i 12 kolumnach i zmniejszono zużycie pamięci przy 12 kolumnach.
+- Klisza trzyma w pamięci więcej miniatur, więc po powrocie w przewinięte miejsce i po zmianie liczby kolumn zdjęcia od razu są ostre.
+
+### Poprawiono
+- Wczytane miniatury nie rozmywają się już przy szybkim przewijaniu w górę i w dół, także przy 12 kolumnach.
+- Okładki albumów nie znikają na chwilę przy zmianie układu Albumów.
+
 ## [1.0.8] - 2026-12-07
 
 ### Dodano
