@@ -44,9 +44,10 @@ internal fun AlbumCoverPicker(grid: PhotosState, settings: AppSettings,
             Text(stringResource(R.string.album_set_cover),
                 Modifier.padding(horizontal = KliszaSpacing.screen).semantics { heading() },
                 style = MaterialTheme.typography.titleLarge)
+            val peek = LocalThumbnailPeek.current
             PhotosTab(grid, loadThumbnail = loadThumbnail, density = settings.gridDensity, densityEnabled = false,
                 sparseBadges = settings.sparseBadges, emptyMessage = R.string.album_empty,
-                onOpen = { item, _ -> onPick(item.mediaId) })
+                onOpen = { item, _ -> onPick(item.mediaId) }, peekThumbnail = peek, peekBestThumbnail = peek)
         }
     }
 }

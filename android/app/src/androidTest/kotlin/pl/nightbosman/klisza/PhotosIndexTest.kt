@@ -165,9 +165,13 @@ class PhotosIndexTest {
         val expected = items.sortedWith(compareByDescending<MediaItemEntity> { it.takenAt }.thenBy { it.mediaId })
             .map { it.mediaId }
         assertEquals(expected, dao.observePhotos().first().map { it.mediaId })
+        assertEquals(expected.take(120), dao.albumInitialPage("big", false, 120).map { it.mediaId })
         assertEquals(expected, dao.observeAlbumGrid("big").first().map { it.mediaId })
         val videos = items.filter { it.mediaType == MediaType.VIDEO }.map { it.mediaId }.toSet()
-        assertEquals(expected.filter { it in videos }, dao.observeCollectionGrid(
+        val expectedVideos = expected.filter { it in videos }
+        assertEquals(expectedVideos.take(120), dao.collectionInitialPage(
+            pl.nightbosman.klisza.core.model.Collection.VIDEOS, null, false, 120).map { it.mediaId })
+        assertEquals(expectedVideos, dao.observeCollectionGrid(
             pl.nightbosman.klisza.core.model.Collection.VIDEOS, null, false).first().map { it.mediaId })
     }
 

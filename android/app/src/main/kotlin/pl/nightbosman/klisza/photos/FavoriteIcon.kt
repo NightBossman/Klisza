@@ -15,12 +15,13 @@ import pl.nightbosman.klisza.core.designsystem.icons.KliszaIcons
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun FavoriteIcon(favorite: Boolean, description: String?, modifier: Modifier, tint: Color) {
+internal fun FavoriteIcon(favorite: Boolean, description: String?, modifier: Modifier, tint: Color,
+    resetKey: Any? = Unit) {
     val animations = LocalKliszaAnimationsEnabled.current
     val motion = MaterialTheme.motionScheme
-    val scale = remember { Animatable(1f) }
-    var wasFavorite by remember { mutableStateOf(favorite) }
-    LaunchedEffect(favorite, animations) {
+    val scale = remember(resetKey) { Animatable(1f) }
+    var wasFavorite by remember(resetKey) { mutableStateOf(favorite) }
+    LaunchedEffect(resetKey, favorite, animations) {
         val pulse = favorite && !wasFavorite && animations
         wasFavorite = favorite
         scale.snapTo(1f)

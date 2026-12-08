@@ -290,25 +290,37 @@ private fun ArchiveProgress(card: AlbumCard) {
     }
 }
 
+internal val LocalThumbnailPeek = compositionLocalOf<(ThumbnailRequest) -> Bitmap?> { { null } }
+
 @Composable
 internal fun CoverImage(cover: GridMediaItem?, modifier: Modifier, shape: Shape, fallback: ImageVector,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, uri: android.net.Uri? = null,
     overlay: @Composable BoxScope.() -> Unit = {}) {
     val context = LocalContext.current
+    val peek = LocalThumbnailPeek.current
     var sizePx by remember { mutableIntStateOf(0) }
     val request = remember(context, cover, uri, sizePx) {
         cover?.takeIf { sizePx > 0 }?.request(context, GridDensity.COLS_4, uri, coverEdgePx(sizePx))
     }
+    val initialPeek = remember(context, cover, uri, request, peek) {
+        (request ?: cover?.request(context, GridDensity.COLS_4, uri))?.let(peek)
+    }
     val hash = cover?.thumbHash
     var preview by remember(hash) { mutableStateOf(hash?.let(ThumbHashPreview::cached)) }
-    var image by remember(request) { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(hash, image == null) {
-        if (image == null && preview == null && hash != null) preview = ThumbHashPreview.load(hash)
+    // Key on media version rather than sizePx so column/layout switches never flash blank while resizing.
+    var image by remember(cover?.mediaId, cover?.generationModified, cover?.modifiedAtMs, cover?.sizeBytes, uri) {
+        mutableStateOf(initialPeek)
     }
-    LaunchedEffect(request) { image = request?.let { loadThumbnail(it) } }
+    val shownImage = image ?: initialPeek
+    LaunchedEffect(hash, shownImage == null) {
+        if (shownImage == null && preview == null && hash != null) preview = ThumbHashPreview.load(hash)
+    }
+    LaunchedEffect(request) {
+        if (request != null) loadThumbnail(request)?.let { image = it }
+    }
     Box(modifier.onSizeChanged { sizePx = maxOf(it.width, it.height) }.clip(shape)
         .background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
-        val bitmap = image ?: preview
+        val bitmap = shownImage ?: preview
         if (bitmap == null) Icon(fallback, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         else Image(bitmap.asImageBitmap(), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
         overlay()

@@ -347,6 +347,11 @@ abstract class MediaDao(private val db: RoomDatabase) {
         ORDER BY q.position LIMIT :limit
     """)
     internal abstract fun observeHubEntries(batchId: String, limit: Int, errorCode: String?): Flow<List<HubTransferEntry>>
+    suspend fun albumInitialPage(albumId: String, showHidden: Boolean = false, limit: Int = 120): List<GridMediaItem> =
+        traceGridRead("AlbumInitial") {
+            val dated = albumDatedPage(albumId, showHidden, Long.MAX_VALUE, "", limit)
+            if (dated.size >= limit) dated else dated + albumUndatedPage(albumId, showHidden, "", limit - dated.size)
+        }
     fun observeAlbumGrid(albumId: String, showHidden: Boolean = false): Flow<List<GridMediaItem>> = observeGridPages("Album") {
         readGridPages({ time, id, limit -> albumDatedPage(albumId, showHidden, time, id, limit) },
             { id, limit -> albumUndatedPage(albumId, showHidden, id, limit) })
@@ -366,6 +371,12 @@ abstract class MediaDao(private val db: RoomDatabase) {
         "(:expectedAlbumId IS NULL OR albumId = :expectedAlbumId) AND albumId = " +
         "(SELECT m.albumId FROM media_items m WHERE m.mediaId = :mediaId AND " + GRID_VISIBILITY + ")")
     abstract suspend fun setAlbumCover(mediaId: String, expectedAlbumId: String? = null): Int
+    suspend fun collectionInitialPage(collection: Collection, sourceApp: String?, filterSource: Boolean,
+        limit: Int = 120): List<GridMediaItem> = traceGridRead("CollectionInitial") {
+        val dated = collectionDatedPage(collection, sourceApp, filterSource, Long.MAX_VALUE, "", limit)
+        if (dated.size >= limit) dated
+        else dated + collectionUndatedPage(collection, sourceApp, filterSource, "", limit - dated.size)
+    }
     fun observeCollectionGrid(collection: Collection, sourceApp: String?, filterSource: Boolean): Flow<List<GridMediaItem>> =
         observeGridPages("Collection") {
             readGridPages({ time, id, limit -> collectionDatedPage(collection, sourceApp, filterSource, time, id, limit) },

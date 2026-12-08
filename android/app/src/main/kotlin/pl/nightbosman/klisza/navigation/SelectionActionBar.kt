@@ -34,7 +34,7 @@ import pl.nightbosman.klisza.photos.FavoriteIcon
 @Composable
 internal fun SelectionActionBar(selection: SelectionSummary, onToggle: () -> Unit,
     onAddToAlbum: (() -> Unit)? = null, fromPrivate: Boolean = false, onWatermark: (() -> Unit)?,
-    onTrash: (() -> Unit)? = null, onSend: (() -> Unit)? = null) {
+    onTrash: (() -> Unit)? = null, onSend: (() -> Unit)? = null, selectionKey: Any? = Unit) {
     val state = when (selection.favoriteCount) {
         0 -> ToggleableState.Off
         selection.count -> ToggleableState.On
@@ -60,7 +60,7 @@ internal fun SelectionActionBar(selection: SelectionSummary, onToggle: () -> Uni
                     .sizeIn(minWidth = KliszaSpacing.touchTarget, minHeight = KliszaSpacing.touchTarget)
                     .padding(horizontal = KliszaSpacing.screen, vertical = spacing),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing)) {
-                    FavoriteIcon(state == ToggleableState.On, null, Modifier.size(KliszaIconSizes.action), LocalContentColor.current)
+                    FavoriteIcon(state == ToggleableState.On, null, Modifier.size(KliszaIconSizes.action), LocalContentColor.current, selectionKey)
                     Text(stringResource(R.string.favorites), style = MaterialTheme.typography.labelMedium)
                 }
                 if (onWatermark != null) SelectionAction(R.string.watermark, KliszaIcons.Stamp, "selection_watermark", onWatermark)

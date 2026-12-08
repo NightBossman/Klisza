@@ -143,9 +143,11 @@ internal fun CleanerCategoryContent(result: CleanerCategoryResult, selected: Set
             } else Box(Modifier.weight(1f).testTag("cleaner_results")) {
                 val groups = remember(result) { result.groups.associateBy { it.items.single().mediaId } }
                 val items = remember(result) { result.groups.map { it.items.single() } }
+                val peek = pl.nightbosman.klisza.albums.LocalThumbnailPeek.current
                 MediaGrid(items, active, loadThumbnail, {}, density = settings.gridDensity, onDensityChange = onDensity,
                     sparseBadges = settings.sparseBadges, selected = selected, onSelection = select,
-                    onOpen = { item, _ -> open(item, groups.getValue(item.mediaId)) })
+                    onOpen = { item, _ -> open(item, groups.getValue(item.mediaId)) },
+                    peekThumbnail = peek, peekBestThumbnail = peek)
             }
             HorizontalDivider()
             FlowRow(Modifier.fillMaxWidth().padding(horizontal = KliszaSpacing.screen),

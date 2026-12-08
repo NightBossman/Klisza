@@ -2,12 +2,14 @@ package pl.nightbosman.klisza.navigation
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -19,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.*
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -51,7 +54,7 @@ internal fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettin
     onClearSelection: () -> Unit = {}, sort: MediaSort = MediaSort(), onSort: ((MediaSort) -> Unit)? = null,
     selectionActions: @Composable () -> Unit = {}, notice: SnackbarHostState? = null,
     onAlbumsDisplay: (() -> Unit)? = null, onStats: (() -> Unit)? = null, onCleaner: (() -> Unit)? = null,
-    ciemnia: CiemniaIndicator = CiemniaIndicator()) {
+    ciemnia: CiemniaIndicator = CiemniaIndicator(), keepPagesWarm: Boolean = false) {
     val selecting = selection != null
     val currentSelecting by rememberUpdatedState(selecting)
     BackHandler(enabled = selecting, onBack = onClearSelection)
@@ -100,8 +103,11 @@ internal fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettin
                 LocalGalleryRevealTopBar provides revealTopBar,
             ) {
                 HorizontalPager(pager, Modifier.fillMaxSize().testTag("gallery_pages").nestedScroll(scroll),
+                    beyondViewportPageCount = if (keepPagesWarm) 1 else 0,
                     userScrollEnabled = !selecting, key = { GalleryTab.entries[it].name }) { page ->
-                    if (page == GalleryTab.PHOTOS.ordinal) photos() else albums()
+                    PagerPage(pager, page) {
+                        if (page == GalleryTab.PHOTOS.ordinal) photos() else albums()
+                    }
                 }
             }
             Column(Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
@@ -120,6 +126,16 @@ internal fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettin
             if (notice != null) AlbumSnackbarHost(notice, Modifier.align(Alignment.BottomCenter))
         }
         if (selecting) selectionActions()
+    }
+}
+
+@Composable
+private fun PagerPage(pager: PagerState, page: Int, content: @Composable () -> Unit) {
+    val visible by remember(pager, page) {
+        derivedStateOf { pager.currentPage == page || pager.targetPage == page || pager.isScrollInProgress }
+    }
+    Box(if (visible) Modifier.fillMaxSize() else Modifier.fillMaxSize().clearAndSetSemantics { hideFromAccessibility() }) {
+        content()
     }
 }
 
@@ -175,11 +191,12 @@ private fun GalleryTabs(tab: GalleryTab, onTab: (GalleryTab) -> Unit, modifier: 
         if (animations) motion.fastSpatialSpec() else snap(), label = "tabShape")
     BoxWithConstraints(modifier.height(segmentHeight + 8.dp).selectableGroup()) {
         val width = maxWidth / 2
-        val offset by animateDpAsState(if (tab == GalleryTab.PHOTOS) 0.dp else width,
+        val tabProgress = animateFloatAsState(if (tab == GalleryTab.PHOTOS) 0f else 1f,
             if (animations) motion.defaultSpatialSpec() else snap(), label = "tabPosition")
         Box(Modifier.fillMaxWidth().height(segmentHeight).align(Alignment.Center)
             .background(MaterialTheme.colorScheme.surfaceContainer, KliszaShapes.button))
-        Box(Modifier.offset(x = offset).width(width).height(segmentHeight).align(Alignment.CenterStart)
+        Box(Modifier.width(width).height(segmentHeight).align(Alignment.CenterStart)
+            .graphicsLayer { translationX = tabProgress.value * size.width }
             .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(corner)))
         Row(Modifier.fillMaxSize()) {
             GalleryTab.entries.forEach { entry ->

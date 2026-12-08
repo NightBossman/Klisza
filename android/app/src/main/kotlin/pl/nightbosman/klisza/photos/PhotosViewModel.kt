@@ -98,7 +98,7 @@ class PhotosViewModel(private val dao: MediaDao, settings: Flow<AppSettings> = f
         }
             .catch { emit(PhotosState(loading = false, failed = true)) }
             .flowOn(Dispatchers.Default)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preloaded?.current?.state ?: PhotosState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(30_000), preloaded?.current?.state ?: PhotosState())
     fun retry() { reload.value++ }
     fun viewerMetadata(mediaId: String) = dao.observeViewerMetadata(mediaId)
     fun viewerDetails(mediaId: String) = dao.observeViewerDetails(mediaId).catch { error ->
