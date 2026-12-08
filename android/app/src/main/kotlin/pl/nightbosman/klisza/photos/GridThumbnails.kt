@@ -41,7 +41,7 @@ internal class GridThumbnails(private val scope: CoroutineScope,
                 if (byMedia[request.mediaId]?.first == request) byMedia.remove(request.mediaId)
             }
         }
-        val pending = ArrayList<ThumbnailRequest>(visible.size)
+        val foreground = ArrayList<Job>()
         for (i in visible.indices) {
             val request = visible[i]
             if (!bitmaps.containsKey(request)) {
@@ -49,34 +49,11 @@ internal class GridThumbnails(private val scope: CoroutineScope,
                 if (cached != null) {
                     store(request, cached)
                     onLoaded(request, cached)
-                } else pending += request
+                } else start(request)?.let(foreground::add)
             }
         }
-        val activeJobs = ArrayList<Job>()
-        val unstarted = ArrayList<ThumbnailRequest>()
-        for (i in pending.indices) {
-            val request = pending[i]
-            val existing = jobs[request]
-            if (existing != null && existing.isActive) activeJobs += existing else unstarted += request
-        }
-        // Cap concurrent foreground coroutines to match IO/fetch permits and avoid 300+ main-thread jobs at 12 cols.
-        val directCount = minOf(8, unstarted.size)
-        for (i in 0 until directCount) start(unstarted[i])?.let(activeJobs::add)
         prefetch = scope.launch {
-            if (unstarted.size > directCount) {
-                var cursor = directCount
-                val workers = List(minOf(8, unstarted.size - directCount)) {
-                    launch {
-                        while (cursor < unstarted.size) {
-                            val next = unstarted[cursor++]
-                            ensureActive()
-                            start(next)?.join()
-                        }
-                    }
-                }
-                workers.joinAll()
-            }
-            activeJobs.joinAll()
+            foreground.joinAll()
             ahead.forEach { request -> ensureActive(); start(request)?.join() }
         }
     }
