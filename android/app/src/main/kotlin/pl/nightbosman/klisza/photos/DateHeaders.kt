@@ -56,15 +56,17 @@ internal fun DateHeaderText(group: PhotosTimelineGroup, header: DateHeader, toda
     onSelect: (() -> Unit)? = null,
     onHeight: (Long, Int) -> Unit = { _, _ -> }) {
     val date = group.date
+    val pattern = if (date == null || (header == DateHeader.DAY && (date == today || date == today.minusDays(1)))) null
+        else stringResource(when {
+            header == DateHeader.MONTH -> R.string.date_header_month_pattern
+            date.year == today.year -> R.string.date_header_day_pattern
+            else -> R.string.date_header_day_year_pattern
+        })
     val label = when {
         date == null -> stringResource(R.string.date_header_undated)
         header == DateHeader.DAY && date == today -> stringResource(R.string.date_header_today)
         header == DateHeader.DAY && date == today.minusDays(1) -> stringResource(R.string.date_header_yesterday)
-        else -> PolishFormats.dateTitle(stringResource(when {
-            header == DateHeader.MONTH -> R.string.date_header_month_pattern
-            date.year == today.year -> R.string.date_header_day_pattern
-            else -> R.string.date_header_day_year_pattern
-        }), date)
+        else -> remember(pattern, date) { PolishFormats.dateTitle(requireNotNull(pattern), date) }
     }
     Text(label, Modifier.fillMaxWidth().onSizeChanged { onHeight(group.key, it.height) }
         .testTag("date_header_${group.key}").semantics { heading() }

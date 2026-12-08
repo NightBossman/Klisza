@@ -178,6 +178,41 @@ class MediaGridTest {
         assertEquals(1, observed.last().direction)
     }
 
+    @Test fun loadedThumbnailsStaySharpDuringFastScrollUpAndDown() {
+        val hash = ThumbHashCodec.encode(1, 1, byteArrayOf(30, 60, 90, -1))
+        val hashed = rows.map { it.copy(thumbHash = hash) }
+        val cache = ConcurrentHashMap<String, android.graphics.Bitmap>()
+        val bitmap = android.graphics.Bitmap.createBitmap(4, 4, android.graphics.Bitmap.Config.ARGB_8888)
+        var scroll: ((Float, Int) -> Unit)? = null
+        val observed = java.util.concurrent.CopyOnWriteArrayList<GridMotion>()
+        var sawBlurWhilePaused = false
+        compose.runOnUiThread { compose.activity.setContent { KliszaTheme { Surface {
+            val grid = rememberLazyGridState()
+            val scope = rememberCoroutineScope()
+            val motion = rememberGridMotion(grid, GridDensity.COLS_4, true)
+            SideEffect {
+                observed += motion
+                scroll = { px, ms -> scope.launch { grid.animateScrollBy(px, tween(ms)) }; Unit }
+            }
+            MediaGrid(hashed, true, { req -> cache.computeIfAbsent(req.mediaId) { bitmap } }, {},
+                grid = grid, peekThumbnail = { req -> cache[req.mediaId] })
+        } } } }
+        compose.waitUntil(5000) { compose.onAllNodes(tileImage("thumbnail", "demo-1")).fetchSemanticsNodes().isNotEmpty() }
+        compose.runOnIdle { requireNotNull(scroll).invoke(3500f, 350) }
+        compose.waitUntil(5000) {
+            if (observed.any { it.paused } && compose.onAllNodes(tileImage("thumbhash", "demo-1")).fetchSemanticsNodes().isNotEmpty()) {
+                sawBlurWhilePaused = true
+            }
+            observed.any { it.paused }
+        }
+        compose.waitForIdle()
+        compose.runOnIdle { requireNotNull(scroll).invoke(-3500f, 350) }
+        compose.waitForIdle()
+        assertFalse("Already loaded tile must never revert to ThumbHash on scroll", sawBlurWhilePaused)
+        compose.onAllNodes(tileImage("thumbnail", "demo-1")).assertCountEquals(1)
+        compose.onAllNodes(tileImage("thumbhash", "demo-1")).assertCountEquals(0)
+    }
+
     @Test fun bothThemesAndDoubleTextRenderRealSyntheticThumbnails() {
         val source = kotlinx.coroutines.runBlocking { SyntheticMediaSource.create(compose.activity) }
         val loader = ThumbnailLoader(compose.activity)

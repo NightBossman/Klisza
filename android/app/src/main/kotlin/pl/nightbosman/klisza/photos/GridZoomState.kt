@@ -15,6 +15,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalDensity
@@ -22,9 +23,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.ZoneId
 import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.model.*
@@ -35,10 +38,20 @@ internal class GridZoomState(initial: GridDensity, slots: Int = 0) {
     var pinching by mutableStateOf(false)
     var pending by mutableStateOf<GridZoomChange?>(null)
     var transition by mutableStateOf<GridZoomChange?>(null)
+    private var cachedTimeline: Triple<List<GridMediaItem>, Pair<GridDensity, ZoneId>, PhotosTimeline>? = null
     val spatial = Animatable(1f)
     val effects = Animatable(1f)
     var request: (Float, Offset) -> Boolean = { _, _ -> false }
     var setPinching: (Boolean) -> Unit = {}
+
+    fun cacheTimeline(items: List<GridMediaItem>, density: GridDensity, zone: ZoneId, timeline: PhotosTimeline) {
+        cachedTimeline = Triple(items, density to zone, timeline)
+    }
+
+    fun timelineFor(items: List<GridMediaItem>, density: GridDensity, zone: ZoneId): PhotosTimeline? {
+        val entry = cachedTimeline ?: return null
+        return if (entry.first === items && entry.second.first == density && entry.second.second == zone) entry.third else null
+    }
 
     companion object {
         val Saver = listSaver<GridZoomState, Any>(save = { listOf(it.density.name, it.leadingSlots) },
@@ -48,12 +61,13 @@ internal class GridZoomState(initial: GridDensity, slots: Int = 0) {
 
 internal data class GridZoomChange(val target: GridDensity, val anchor: String, val point: Offset,
     val fractionY: Float, val oldEdge: Int, val tiles: List<GridZoomTile>, val newEdge: Int = oldEdge)
-internal data class GridZoomTile(val offset: IntOffset, val size: IntSize, val bitmap: Bitmap?)
+internal data class GridZoomTile(val offset: IntOffset, val size: IntSize, val image: ImageBitmap?)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun rememberGridZoom(grid: LazyGridState, items: List<GridMediaItem>, density: GridDensity,
-    running: Boolean, enabled: Boolean, dateHeaders: Boolean, zone: ZoneId, thumbnail: (String) -> Bitmap?,
+internal fun rememberGridZoom(grid: LazyGridState, items: List<GridMediaItem>, positions: Map<String, Int>,
+    density: GridDensity, running: Boolean, enabled: Boolean, dateHeaders: Boolean, zone: ZoneId,
+    thumbnail: (String) -> Bitmap?, precomputedLayout: GridLayoutCache? = null,
     onDensityChange: (GridDensity) -> Unit): GridZoomState {
     val zoom = rememberSaveable(saver = GridZoomState.Saver) { GridZoomState(density) }
     val scope = rememberCoroutineScope()
@@ -78,7 +92,7 @@ internal fun rememberGridZoom(grid: LazyGridState, items: List<GridMediaItem>, d
             } ?: return@request false
             zoom.pending = GridZoomChange(target, anchor.key as String, point,
                 ((point.y - (anchor.offset.y + topPad)) / anchor.size.height).coerceIn(0f, 1f), anchor.size.width,
-                tiles.map { GridZoomTile(IntOffset(it.offset.x, it.offset.y + topPad), it.size, thumbnail(it.key as String)) })
+                tiles.map { GridZoomTile(IntOffset(it.offset.x, it.offset.y + topPad), it.size, thumbnail(it.key as String)?.asImageBitmap()) })
             onDensityChange(target)
             true
         }
@@ -91,11 +105,15 @@ internal fun rememberGridZoom(grid: LazyGridState, items: List<GridMediaItem>, d
         val change = gesture ?: tiles.firstOrNull()?.let { anchor ->
             GridZoomChange(density, anchor.key as String, Offset(anchor.offset.x.toFloat(), (anchor.offset.y + topPad).toFloat()),
                 0f, anchor.size.width,
-                tiles.map { GridZoomTile(IntOffset(it.offset.x, it.offset.y + topPad), it.size, thumbnail(it.key as String)) })
+                tiles.map { GridZoomTile(IntOffset(it.offset.x, it.offset.y + topPad), it.size, thumbnail(it.key as String)?.asImageBitmap()) })
         }
-        val index = change?.let { value -> items.indexOfFirst { it.mediaId == value.anchor } } ?: -1
+        val index = change?.let { value -> positions[value.anchor] } ?: -1
         if (change != null && index >= 0 && grid.layoutInfo.viewportSize.width > gap * (density.columns - 1)) {
-            val timeline = if (dateHeaders) PhotosTimeline.create(items, density, zone) else null
+            val timeline = if (!dateHeaders) null
+                else precomputedLayout?.takeIf { it.density == density && it.zone == zone }?.timeline
+                    ?: zoom.timelineFor(items, density, zone)
+                    ?: (if (items.size > 500) withContext(Dispatchers.Default) { PhotosTimeline.create(items, density, zone) }
+                        else PhotosTimeline.create(items, density, zone)).also { zoom.cacheTimeline(items, density, zone, it) }
             val layout = GridZoom.reflow(index - (timeline?.groupStart(index) ?: 0), density.columns,
                 grid.layoutInfo.viewportSize.width, gap, change.point.x, change.point.y - topPad, change.fractionY,
                 alignColumn = timeline == null)
@@ -139,7 +157,7 @@ internal fun GridZoomOverlay(zoom: GridZoomState) {
             change.tiles.forEach { tile ->
                 val offset = Offset(tile.offset.x.toFloat(), tile.offset.y.toFloat())
                 drawRect(background, offset, Size(tile.size.width.toFloat(), tile.size.height.toFloat()), alpha)
-                tile.bitmap?.let { drawImage(it.asImageBitmap(), dstOffset = tile.offset, dstSize = tile.size, alpha = alpha) }
+                tile.image?.let { drawImage(it, dstOffset = tile.offset, dstSize = tile.size, alpha = alpha) }
             }
         }
     }

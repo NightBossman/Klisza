@@ -21,10 +21,11 @@ internal class GridSelection(private val grid: LazyGridState, private val haptic
     private var range: SelectionMode? = null
     private var target: String? = null
     var items: List<GridMediaItem> = emptyList()
+    var positions: Map<String, Int> = emptyMap()
     var selected: Set<String> = emptySet()
     var onSelection: ((Set<String>) -> Unit)? = null
 
-    private fun hit(point: Offset, nearest: Boolean): String? {
+    fun hit(point: Offset, nearest: Boolean): String? {
         val layout = grid.layoutInfo
         val topPad = layout.beforeContentPadding
         val visible = layout.visibleItemsInfo.filter { it.key is String }
@@ -41,7 +42,8 @@ internal class GridSelection(private val grid: LazyGridState, private val haptic
     fun start(point: Offset) {
         if (onSelection == null) return
         val id = hit(point, false) ?: return
-        range = SelectionMode(items.map { it.mediaId }, selected, id)
+        if (id !in positions) return
+        range = SelectionMode.indexed(items, positions, selected, id)
         this.point = point; target = id; dragging = true
         haptics.play(KliszaHaptic.SELECTION_START)
         onSelection?.invoke(requireNotNull(range).rangeTo(id))
@@ -52,8 +54,7 @@ internal class GridSelection(private val grid: LazyGridState, private val haptic
         if (id == target || !dragging) return
         target = id
         val next = range?.rangeTo(id) ?: return
-        val valid = items.mapTo(HashSet()) { it.mediaId }
-        onSelection?.invoke(next.intersect(valid))
+        onSelection?.invoke(next.filterTo(HashSet(next.size * 2)) { it in positions })
         haptics.play(KliszaHaptic.SELECTION_TICK)
     }
     fun speed(band: Float, maximum: Float): Float {
@@ -78,14 +79,18 @@ internal class GridSelection(private val grid: LazyGridState, private val haptic
 }
 
 @Composable
-internal fun rememberGridSelection(grid: LazyGridState, items: List<GridMediaItem>, selected: Set<String>,
-    onSelection: ((Set<String>) -> Unit)?, running: Boolean): GridSelection {
+internal fun rememberGridSelection(grid: LazyGridState, items: List<GridMediaItem>, positions: Map<String, Int>,
+    selected: Set<String>, onSelection: ((Set<String>) -> Unit)?, running: Boolean): GridSelection {
     val haptics = rememberKliszaHaptics()
     val selection = remember(grid, haptics) { GridSelection(grid, haptics) }
-    SideEffect { selection.items = items; selection.selected = selected; selection.onSelection = onSelection }
-    val ids = remember(items) { items.mapTo(HashSet()) { it.mediaId } }
-    LaunchedEffect(ids, selected) {
-        if (!ids.containsAll(selected)) onSelection?.invoke(selected.intersect(ids))
+    SideEffect {
+        selection.items = items; selection.positions = positions
+        selection.selected = selected; selection.onSelection = onSelection
+    }
+    LaunchedEffect(positions, selected) {
+        if (selected.isNotEmpty() && selected.any { it !in positions }) {
+            onSelection?.invoke(selected.filterTo(HashSet(selected.size * 2)) { it in positions })
+        }
     }
     val pixels = LocalDensity.current
     val band = with(pixels) { 48.dp.toPx() }

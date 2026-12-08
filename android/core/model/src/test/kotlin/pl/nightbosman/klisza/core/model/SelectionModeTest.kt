@@ -27,6 +27,10 @@ class SelectionModeTest {
         val items = listOf(item, item.copy(mediaId = "b", isOnPc = true, isFavorite = true),
             item.copy(mediaId = "other", isFavorite = true))
         assertEquals(SelectionSummary(2, 200, 1, 1), SelectionSummary.from(items, setOf("a", "b", "gone")))
+        val positions = items.mapIndexed { i, it -> it.mediaId to i }.toMap()
+        assertEquals(SelectionSummary(1, 100, 0, 0), SelectionSummary.from(items, setOf("a"), positions))
+        val indexed = SelectionMode.indexed(items, positions, setOf("other"), "a")
+        assertEquals(setOf("a", "b", "other"), indexed.rangeTo("b"))
         assertEquals(Long.MAX_VALUE, SelectionSummary.from(listOf(item.copy(sizeBytes = Long.MAX_VALUE),
             item.copy(mediaId = "b")), setOf("a", "b")).sizeBytes)
     }

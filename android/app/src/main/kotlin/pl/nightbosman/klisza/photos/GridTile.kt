@@ -2,27 +2,13 @@ package pl.nightbosman.klisza.photos
 
 import android.content.res.Resources
 import android.graphics.Bitmap
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.semantics.onLongClick
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.selected
-import pl.nightbosman.klisza.core.designsystem.LocalKliszaAnimationsEnabled
-import java.time.Instant
-import java.time.ZoneId
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -34,6 +20,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.SemanticsModifierNode
@@ -42,13 +29,21 @@ import androidx.compose.ui.node.invalidateSemantics
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import pl.nightbosman.klisza.R
+import pl.nightbosman.klisza.core.designsystem.LocalKliszaAnimationsEnabled
 import pl.nightbosman.klisza.core.media.ThumbHashPreview
 import pl.nightbosman.klisza.core.model.*
 import kotlin.math.max
@@ -60,6 +55,7 @@ internal val TileBadgeDescription = SemanticsPropertyKey<String>("TileBadges")
 private var SemanticsPropertyReceiver.tileBadges by TileBadgeDescription
 
 // Each tile observes only its own slot, so one finished image does not recompose the whole viewport.
+@Stable
 internal class TileImages(private val scope: CoroutineScope) {
     private val slots = HashMap<String, TileSlot>()
     private var wanted: List<GridMediaItem> = emptyList()
@@ -68,6 +64,12 @@ internal class TileImages(private val scope: CoroutineScope) {
     var peek: ((GridMediaItem) -> Bitmap?)? = null
 
     fun thumbnail(mediaId: String): Bitmap? = slots[mediaId]?.thumbnail?.asAndroidBitmap()
+
+    fun openingPreview(item: GridMediaItem): Bitmap? {
+        val slot = slots[item.mediaId]
+        val loaded = slot?.thumbnail ?: slot?.preview(item.thumbHash)
+        return loaded?.asAndroidBitmap() ?: peek?.invoke(item) ?: ThumbHashPreview.cached(item.thumbHash)
+    }
 
     fun publish(request: ThumbnailRequest, bitmap: Bitmap?) {
         val slot = slots[request.mediaId] ?: return
@@ -122,7 +124,8 @@ internal class TileSlot(private val images: TileImages, val item: GridMediaItem)
     override fun onAbandoned() = Unit
 }
 
-// Compose reads tile semantics when a node attaches, so the description avoids String.format.
+// Compose reads tile semantics when a node attaches, so the description avoids String.format and caches days.
+@Stable
 internal class TileLabels(resources: Resources) {
     private val image = resources.getString(R.string.media_type_image)
     private val video = resources.getString(R.string.media_type_video)
@@ -135,24 +138,45 @@ internal class TileLabels(resources: Resources) {
         TileBadge.MOTION_PHOTO to resources.getString(R.string.tile_motion_photo),
         TileBadge.HDR to resources.getString(R.string.badge_hdr), TileBadge.RAW to resources.getString(R.string.badge_raw))
     val select = resources.getString(R.string.tile_select)
+    private var cachedZone: ZoneId? = null
+    private var dayStartMs = 0L
+    private var dayEndMs = 0L
+    private var cachedDayLabel = ""
 
-    fun describe(item: GridMediaItem): String = listOfNotNull(
-        template.replace("%1\$s", if (item.mediaType == MediaType.VIDEO) video else image).replace("%2\$s", item.displayName),
-        item.durationMs?.takeIf { item.mediaType == MediaType.VIDEO }?.let(::mediaDuration),
-        item.takenAt?.let { date.format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())) } ?: undated,
-        special[item.typeBadge()], favorite.takeIf { item.isFavorite }, pc.takeIf { item.isOnPc }
-    ).joinToString(", ")
+    private fun formatDay(takenAt: Long): String {
+        val zone = ZoneId.systemDefault()
+        if (zone == cachedZone && takenAt >= dayStartMs && takenAt < dayEndMs) return cachedDayLabel
+        val zoned = Instant.ofEpochMilli(takenAt).atZone(zone)
+        val localDay = zoned.toLocalDate()
+        cachedZone = zone
+        dayStartMs = localDay.atStartOfDay(zone).toInstant().toEpochMilli()
+        dayEndMs = localDay.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        return date.format(zoned).also { cachedDayLabel = it }
+    }
+
+    fun describe(item: GridMediaItem): String {
+        val sb = StringBuilder(64)
+        sb.append(template.replace("%1\$s", if (item.mediaType == MediaType.VIDEO) video else image)
+            .replace("%2\$s", item.displayName))
+        if (item.mediaType == MediaType.VIDEO) item.durationMs?.let { sb.append(", ").append(mediaDuration(it)) }
+        sb.append(", ").append(item.takenAt?.let(::formatDay) ?: undated)
+        special[item.typeBadge()]?.let { sb.append(", ").append(it) }
+        if (item.isFavorite) sb.append(", ").append(favorite)
+        if (item.isOnPc) sb.append(", ").append(pc)
+        return sb.toString()
+    }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun GridTile(item: GridMediaItem, images: TileImages, paused: Boolean, background: Color, labels: TileLabels,
+internal fun GridTile(item: GridMediaItem, images: TileImages, background: Color, labels: TileLabels,
     badges: TileBadges, sparse: Boolean = false, selectionMode: Boolean = false, selected: Boolean = false,
     onSelect: ((String) -> Unit)? = null, onOpen: ((GridMediaItem, Bitmap?) -> Unit)? = null,
     highlighted: Boolean = false) {
     val slot = remember(item.mediaId, item.volumeName, item.mediaStoreId, item.path, item.generationModified,
         item.modifiedAtMs, item.sizeBytes, item.mediaType) { TileSlot(images, item) }
-    val thumbnail = if (paused) null else slot.thumbnail
+    // Never replace an already-loaded sharp thumbnail with ThumbHash while scrolling.
+    val thumbnail = slot.thumbnail
     val image = thumbnail ?: slot.preview(item.thumbHash)
     val kind = when { image == null -> null; image === thumbnail -> "thumbnail"; else -> "thumbhash" }
     val animations = LocalKliszaAnimationsEnabled.current
@@ -196,18 +220,6 @@ internal fun GridTile(item: GridMediaItem, images: TileImages, paused: Boolean, 
             currentOpen?.invoke(slot.item, preview?.asAndroidBitmap())
         }
     }
-    val interaction = when {
-        selectionMode && onSelect != null -> Modifier.clickable { onSelect(item.mediaId) }
-        open != null -> Modifier.pointerInput(open) {
-            // The grid owns the long press and the drag that may follow it.
-            awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false)
-                val up = waitForUpOrCancellation()
-                if (up != null && up.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis) open()
-            }
-        }
-        else -> Modifier
-    }
     val highlight = if (highlighted) Modifier.drawWithContent {
         drawContent()
         val inset = 2.dp.toPx()
@@ -215,7 +227,7 @@ internal fun GridTile(item: GridMediaItem, images: TileImages, paused: Boolean, 
         drawRect(Color.White, Offset(inset, inset), Size(size.width - 2 * inset, size.height - 2 * inset),
             style = Stroke(2.dp.toPx()))
     } else Modifier
-    Spacer(Modifier.fillMaxWidth().aspectRatio(1f).then(selectionLayer).then(interaction).then(highlight)
+    Spacer(Modifier.fillMaxWidth().aspectRatio(1f).then(selectionLayer).then(highlight)
         .then(TileElement(item, image, kind, background, labels, appearance, onSelect, open)))
 }
 
@@ -248,8 +260,12 @@ private class TileNode(var value: TileElement) : Modifier.Node(), DrawModifierNo
         value.kind?.let { tileImage = it }
         tileBadges = listOfNotNull(item.typeBadge(value.appearance.sparse)?.name,
             "FAVORITE".takeIf { item.isFavorite }, "ON_PC".takeIf { item.isOnPc }).joinToString(",")
-        if (value.appearance.selectionMode) selected = value.appearance.selected
-        value.onOpen?.let { open -> onClick { open(); true } }
+        if (value.appearance.selectionMode) {
+            selected = value.appearance.selected
+            value.onSelect?.let { toggle -> onClick { toggle(item.mediaId); true } }
+        } else {
+            value.onOpen?.let { open -> onClick { open(); true } }
+        }
         if (value.onSelect != null) onLongClick(value.labels.select) { value.onSelect?.invoke(item.mediaId); true }
     }
     override fun ContentDrawScope.draw() {

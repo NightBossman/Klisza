@@ -2,6 +2,7 @@ package pl.nightbosman.klisza.photos
 
 import android.graphics.BlurMaskFilter
 import android.graphics.Paint
+import android.util.LruCache
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.geometry.Offset
@@ -40,7 +41,7 @@ internal fun rememberTileBadges(density: GridDensity): TileBadges {
     val onPrimary = MaterialTheme.colorScheme.onPrimary
     return remember(density, measurer, style, labels, scale, primary, onPrimary) {
         TileBadges(density, listOf(image, video, motion, heart, pc, check, circle),
-            measurer, style, labels, primary, onPrimary, halo)
+            measurer, style, labels, primary, onPrimary, halo, scale)
     }
 }
 
@@ -51,10 +52,25 @@ private fun badgeHalo(density: GridDensity) = when (density) {
     GridDensity.COLS_12 -> 1.5.dp
 }
 
+private data class SpriteKey(val index: Int, val length: Int, val haloBits: Int, val tintArgb: Int)
+private data class BadgeSprite(val bitmap: ImageBitmap, val pad: Float)
+
+// Shared across tabs, albums, and selection transitions so BlurMaskFilter runs only once per glyph size.
+private val SharedBadgeSprites = LruCache<SpriteKey, BadgeSprite>(64)
+
+@Stable
 internal class TileBadges(val density: GridDensity, private val icons: List<Painter>,
     private val measurer: TextMeasurer, private val style: TextStyle, private val labels: List<String>,
-    private val primary: Color, private val onPrimary: Color, private val halo: Float) {
-    private val halos = HashMap<Long, Pair<ImageBitmap, Float>>()
+    private val primary: Color, private val onPrimary: Color, private val halo: Float, scale: Density) {
+    private val edgePx = with(scale) {
+        when (this@TileBadges.density) { GridDensity.COLS_4 -> 16.dp; GridDensity.COLS_8 -> 12.dp; GridDensity.COLS_12 -> 8.dp }.toPx()
+    }
+    private val insetPx = with(scale) {
+        when (this@TileBadges.density) { GridDensity.COLS_4 -> 6.dp; GridDensity.COLS_8 -> 4.dp; GridDensity.COLS_12 -> 3.dp }.toPx()
+    }
+    private val gapPx = with(scale) { 3.dp.toPx() }
+    private val selectionLengthPx = with(scale) { 22.dp.toPx() }
+    private val haloBits = halo.toRawBits()
 
     fun text(item: GridMediaItem): TextLayoutResult? {
         val badge = item.typeBadge()
@@ -73,47 +89,42 @@ internal class TileBadges(val density: GridDensity, private val icons: List<Pain
 
     fun draw(scope: DrawScope, item: GridMediaItem, sparse: Boolean, text: TextLayoutResult?,
         selectionMode: Boolean, selected: Float, favoriteScale: Float) = with(scope) {
-        val edge = when (this@TileBadges.density) { GridDensity.COLS_4 -> 16.dp; GridDensity.COLS_8 -> 12.dp; GridDensity.COLS_12 -> 8.dp }.toPx()
-        val inset = when (this@TileBadges.density) { GridDensity.COLS_4 -> 6.dp; GridDensity.COLS_8 -> 4.dp; GridDensity.COLS_12 -> 3.dp }.toPx()
+        val edge = edgePx
+        val inset = insetPx
         fun icon(index: Int, x: Float, y: Float, length: Float = edge, tint: Color = KliszaSpecialColors.badgeContent) {
             val left = x.roundToInt().toFloat()
             val top = y.roundToInt().toFloat()
-            val (shadow, pad) = halo(index, length.roundToInt())
-            drawImage(shadow, Offset(left - pad, top - pad))
-            translate(left, top) { with(icons[index]) { draw(Size(length, length), colorFilter = ColorFilter.tint(tint)) } }
+            val sprite = iconSprite(index, length.roundToInt(), tint)
+            drawImage(sprite.bitmap, Offset(left - sprite.pad, top - sprite.pad))
         }
         val badge = item.typeBadge(sparse)
         if (badge != null) {
-            val specialText = badge in listOf(TileBadge.ANIMATION, TileBadge.HDR, TileBadge.RAW)
+            val specialText = badge == TileBadge.ANIMATION || badge == TileBadge.HDR || badge == TileBadge.RAW
             val hasIcon = !specialText
-            val gap = 3.dp.toPx()
-            val available = (size.width - inset * 2 - if (hasIcon && text != null) edge + gap else 0f).coerceAtLeast(1f)
+            val available = (size.width - inset * 2 - if (hasIcon && text != null) edge + gapPx else 0f).coerceAtLeast(1f)
             val factor = if (text == null) 1f else minOf(1f, available / text.size.width.coerceAtLeast(1))
             if (hasIcon) {
                 val y = size.height - inset - edge
                 if (this@TileBadges.density == GridDensity.COLS_12 && badge == TileBadge.IMAGE) {
-                    val center = Offset(inset + edge / 2, y + edge / 2)
-                    drawCircle(Brush.radialGradient(listOf(KliszaSpecialColors.badgeHalo, Color.Transparent), center,
-                        edge / 2 + halo), edge / 2 + halo, center)
-                    drawCircle(KliszaSpecialColors.badgeContent, edge / 2, center)
-                }
-                else icon(when (badge) { TileBadge.VIDEO -> 1; TileBadge.MOTION_PHOTO -> 2; else -> 0 }, inset, y)
+                    val dot = dotSprite(edge.roundToInt())
+                    drawImage(dot.bitmap, Offset(inset.roundToInt() - dot.pad, y.roundToInt() - dot.pad))
+                } else icon(when (badge) { TileBadge.VIDEO -> 1; TileBadge.MOTION_PHOTO -> 2; else -> 0 }, inset, y)
             }
             if (text != null) {
-                val x = inset + if (hasIcon) edge + gap else 0f
+                val x = inset + if (hasIcon) edge + gapPx else 0f
                 val y = size.height - inset - (if (hasIcon) (edge + text.size.height * factor) / 2 else text.size.height * factor)
                 translate(x.roundToInt().toFloat(), y.roundToInt().toFloat()) { scale(factor, pivot = Offset.Zero) { drawText(text) } }
             }
         }
         if (item.isFavorite) {
             val x = size.width - inset - edge
-            scale(favoriteScale, pivot = Offset(x + edge / 2, size.height - inset - edge / 2)) {
-                icon(3, x, size.height - inset - edge)
-            }
+            val y = size.height - inset - edge
+            if (favoriteScale == 1f) icon(3, x, y)
+            else scale(favoriteScale, pivot = Offset(x + edge / 2, y + edge / 2)) { icon(3, x, y) }
         }
         if (item.isOnPc) icon(4, inset, inset)
         if (selectionMode) {
-            val length = 22.dp.toPx()
+            val length = selectionLengthPx
             val x = size.width - inset - length
             if (selected > 0f) {
                 scale(selected, pivot = Offset(x + length / 2, inset + length / 2)) {
@@ -124,8 +135,10 @@ internal class TileBadges(val density: GridDensity, private val icons: List<Pain
         }
     }
 
-    /** The glyph's own alpha, blurred once per icon and size, so the halo hugs the outline instead of a corner. */
-    private fun DrawScope.halo(index: Int, length: Int): Pair<ImageBitmap, Float> = halos.getOrPut(index.toLong() shl 32 or length.toLong()) {
+    // Composites blurred outline halo and tinted vector once so every tile draws a single texture quad.
+    private fun DrawScope.iconSprite(index: Int, length: Int, tint: Color): BadgeSprite {
+        val key = SpriteKey(index, length, haloBits, tint.toArgb())
+        SharedBadgeSprites.get(key)?.let { return it }
         val pad = ceil(halo * 2).toInt()
         val side = length + pad * 2
         val glyph = ImageBitmap(side, side)
@@ -133,12 +146,35 @@ internal class TileBadges(val density: GridDensity, private val icons: List<Pain
             translate(pad.toFloat(), pad.toFloat()) { with(icons[index]) { draw(Size(length.toFloat(), length.toFloat())) } }
         }
         val mask = glyph.asAndroidBitmap().extractAlpha()
-        val shadow = android.graphics.Bitmap.createBitmap(side, side, android.graphics.Bitmap.Config.ARGB_8888)
-        android.graphics.Canvas(shadow).drawBitmap(mask, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val combined = android.graphics.Bitmap.createBitmap(side, side, android.graphics.Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(combined).drawBitmap(mask, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = KliszaSpecialColors.badgeHalo.toArgb()
             maskFilter = BlurMaskFilter(halo, BlurMaskFilter.Blur.NORMAL)
         })
         mask.recycle()
-        shadow.asImageBitmap() to pad.toFloat()
+        val combinedImage = combined.asImageBitmap()
+        CanvasDrawScope().draw(this, layoutDirection, Canvas(combinedImage), Size(side.toFloat(), side.toFloat())) {
+            translate(pad.toFloat(), pad.toFloat()) {
+                with(icons[index]) { draw(Size(length.toFloat(), length.toFloat()), colorFilter = ColorFilter.tint(tint)) }
+            }
+        }
+        return BadgeSprite(combinedImage, pad.toFloat()).also { SharedBadgeSprites.put(key, it) }
+    }
+
+    // Pre-renders the 12-column dot and radial halo to eliminate 300 RadialGradient shader switches per frame.
+    private fun DrawScope.dotSprite(length: Int): BadgeSprite {
+        val key = SpriteKey(-1, length, haloBits, KliszaSpecialColors.badgeContent.toArgb())
+        SharedBadgeSprites.get(key)?.let { return it }
+        val pad = ceil(halo + 1f).toInt()
+        val side = length + pad * 2
+        val bitmap = ImageBitmap(side, side)
+        val center = Offset(side / 2f, side / 2f)
+        val radius = length / 2f
+        CanvasDrawScope().draw(this, layoutDirection, Canvas(bitmap), Size(side.toFloat(), side.toFloat())) {
+            drawCircle(Brush.radialGradient(listOf(KliszaSpecialColors.badgeHalo, Color.Transparent),
+                center, radius + halo), radius + halo, center)
+            drawCircle(KliszaSpecialColors.badgeContent, radius, center)
+        }
+        return BadgeSprite(bitmap, pad.toFloat()).also { SharedBadgeSprites.put(key, it) }
     }
 }
