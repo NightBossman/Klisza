@@ -15,7 +15,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import pl.nightbosman.klisza.R
+import pl.nightbosman.klisza.core.designsystem.KliszaAlertDialog
+import pl.nightbosman.klisza.core.designsystem.KliszaBottomSheet
 import pl.nightbosman.klisza.core.designsystem.KliszaButton
+import pl.nightbosman.klisza.core.designsystem.KliszaModalSlot
 import pl.nightbosman.klisza.core.designsystem.KliszaShapes
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
 import pl.nightbosman.klisza.core.designsystem.KliszaTextButton
@@ -25,21 +28,21 @@ import pl.nightbosman.klisza.core.model.PolishFormats
 import pl.nightbosman.klisza.core.model.Watermark
 import pl.nightbosman.klisza.core.model.WatermarkPreset
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun WatermarkEditor(
     draft: Watermark, onEdit: (Watermark) -> Unit, preview: Preview, presets: List<WatermarkPreset>,
     presetsBusy: Boolean, presetsFailed: Boolean, skippedVideos: Int, photoCount: Int, progress: Int?,
     stopping: Boolean, onDismiss: () -> Unit, onSaveCopies: () -> Unit, onStop: () -> Unit,
     onSavePreset: (String) -> Unit, onSelectPreset: (WatermarkPreset) -> Unit,
+    visible: Boolean = true, onExited: () -> Unit = {},
 ) {
     val focus = LocalFocusManager.current
     var namingPreset by remember { mutableStateOf(false) }
-    ModalBottomSheet(
+    KliszaBottomSheet(
+        visible = visible,
         onDismissRequest = if (progress == null) onDismiss else onStop,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         sheetGesturesEnabled = progress == null,
-        shape = KliszaShapes.sheet,
+        onExited = onExited,
     ) {
         if (progress != null) {
             WatermarkProgress(progress, photoCount, stopping, onStop)
@@ -73,9 +76,11 @@ internal fun WatermarkEditor(
             }
         }
     }
-    if (namingPreset) PresetDialog(presets, { namingPreset = false }) { name ->
-        namingPreset = false
-        onSavePreset(name)
+    KliszaModalSlot(namingPreset) { dialogVisible, dialogExited ->
+        PresetDialog(presets, { namingPreset = false }, dialogVisible, dialogExited) { name ->
+            namingPreset = false
+            onSavePreset(name)
+        }
     }
 }
 
@@ -109,11 +114,12 @@ private fun PresetRow(presets: List<WatermarkPreset>, draft: Watermark, busy: Bo
 }
 
 @Composable
-private fun PresetDialog(presets: List<WatermarkPreset>, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+private fun PresetDialog(presets: List<WatermarkPreset>, onDismiss: () -> Unit,
+    visible: Boolean = true, onExited: () -> Unit = {}, onSave: (String) -> Unit) {
     var name by remember { mutableStateOf("") }
     val trimmed = name.trim()
     val replace = presets.any { it.name == trimmed }
-    AlertDialog(onDismissRequest = onDismiss, shape = KliszaShapes.dialog,
+    KliszaAlertDialog(visible = visible, onDismissRequest = onDismiss, shape = KliszaShapes.dialog, onExited = onExited,
         title = { Text(stringResource(R.string.watermark_save_preset)) },
         text = {
             OutlinedTextField(name, { name = it.take(WatermarkPreset.MAX_NAME_LENGTH) },

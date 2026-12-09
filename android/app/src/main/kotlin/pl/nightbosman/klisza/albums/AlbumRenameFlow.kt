@@ -47,8 +47,8 @@ internal fun rememberAlbumRename(names: AlbumNames?, notice: SnackbarHostState,
         }
     }
 
-    subject?.let { target ->
-        RenameDialog(names, target, { subject = null }) { newName ->
+    KliszaDialogPresence(subject) { target, visible, onExited ->
+        RenameDialog(names, target, { subject = null }, visible = visible, onExited = onExited) { newName ->
             subject = null
             haptics.play(KliszaHaptic.CONFIRM)
             if (target is RenameSubject.Folder && target.archiveToCiemnia) {
@@ -57,8 +57,9 @@ internal fun rememberAlbumRename(names: AlbumNames?, notice: SnackbarHostState,
             scope.launch { notice.showSnackbar(renamed) }
         }
     }
-    pcRename?.let { (receiver, albumId, name) ->
-        AlertDialog(onDismissRequest = { pcRename = null }, shape = KliszaShapes.dialog,
+    KliszaDialogPresence(pcRename) { (receiver, albumId, name), visible, onExited ->
+        KliszaAlertDialog(visible = visible, onDismissRequest = { pcRename = null }, shape = KliszaShapes.dialog,
+            onExited = onExited,
             title = { Text(stringResource(R.string.rename_pc_question)) },
             confirmButton = {
                 KliszaButton({
@@ -82,7 +83,8 @@ internal fun rememberAlbumRename(names: AlbumNames?, notice: SnackbarHostState,
 }
 
 @Composable
-private fun RenameDialog(names: AlbumNames, subject: RenameSubject, onDismiss: () -> Unit, onRenamed: (String) -> Unit) {
+private fun RenameDialog(names: AlbumNames, subject: RenameSubject, onDismiss: () -> Unit,
+    visible: Boolean = true, onExited: () -> Unit = {}, onRenamed: (String) -> Unit) {
     val parts = (subject as? RenameSubject.File)?.let { FileNameParts.from(it.name) }
     var input by rememberSaveable { mutableStateOf(parts?.base ?: subject.name) }
     var validatedInput by remember { mutableStateOf<String?>(null) }
@@ -131,7 +133,8 @@ private fun RenameDialog(names: AlbumNames, subject: RenameSubject, onDismiss: (
             failure = R.string.rename_write_denied
         }
     }
-    AlertDialog(cancel, shape = KliszaShapes.dialog, modifier = Modifier.testTag("rename_dialog"),
+    KliszaAlertDialog(visible = visible, onDismissRequest = cancel, shape = KliszaShapes.dialog,
+        modifier = Modifier.testTag("rename_dialog"), onExited = onExited,
         title = { Text(stringResource(if (parts == null) R.string.rename_album_title else R.string.rename_file_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior()),

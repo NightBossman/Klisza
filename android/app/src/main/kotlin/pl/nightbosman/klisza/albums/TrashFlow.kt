@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import kotlinx.coroutines.launch
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.trashDayMs
+import pl.nightbosman.klisza.core.designsystem.KliszaDialogPresence
 import pl.nightbosman.klisza.core.designsystem.KliszaHaptic
 import pl.nightbosman.klisza.core.designsystem.rememberKliszaHaptics
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
@@ -63,9 +64,9 @@ internal fun rememberMoveToTrash(coordinator: DeleteCoordinator?, notice: Snackb
                 }
             }
         }
-        pending?.let { (request, review) ->
+        KliszaDialogPresence(pending) { (request, review), visible, onExited ->
             DeleteTransferSheet(review, request.ids.size, loadThumbnail,
-                onDismiss = { pending = null }) { choice ->
+                onDismiss = { pending = null }, visible = visible, onExited = onExited) { choice ->
                 pending = null
                 scope.launch { doMove(request, choice, review.received) }
             }

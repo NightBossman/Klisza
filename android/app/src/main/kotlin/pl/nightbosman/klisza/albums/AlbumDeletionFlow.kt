@@ -89,8 +89,9 @@ internal fun rememberDeleteAlbum(coordinator: DeleteCoordinator?, albumId: Strin
             }
         }
     }
-    preview?.let { plan ->
-        ConfirmAlbumDeletion(plan, retentionDays, { preview = null }, onHide = { preview = null; onHide() }) {
+    KliszaDialogPresence(preview) { plan, visible, onExited ->
+        ConfirmAlbumDeletion(plan, retentionDays, { preview = null }, onHide = { preview = null; onHide() },
+            visible = visible, onExited = onExited) {
             preview = null
             preparing = true
             scope.launch {
@@ -103,15 +104,16 @@ internal fun rememberDeleteAlbum(coordinator: DeleteCoordinator?, albumId: Strin
             }
         }
     }
-    review?.let { (plan, transfers) ->
-        DeleteTransferSheet(transfers, plan.count, loadThumbnail, onDismiss = { review = null }) { choice ->
+    KliszaDialogPresence(review) { (plan, transfers), visible, onExited ->
+        DeleteTransferSheet(transfers, plan.count, loadThumbnail, onDismiss = { review = null },
+            visible = visible, onExited = onExited) { choice ->
             review = null
             execute(plan, choice, transfers.received)
         }
     }
-    total?.let { count ->
+    KliszaDialogPresence(total) { count, visible, onExited ->
         val current by progress.collectAsState()
-        AlbumDeletionProgress(current, count, stopping) {
+        AlbumDeletionProgress(current, count, stopping, visible = visible, onExited = onExited) {
             stop.set(true)
             stopping = true
         }
@@ -136,14 +138,15 @@ internal fun rememberDeleteAlbum(coordinator: DeleteCoordinator?, albumId: Strin
 
 @Composable
 private fun ConfirmAlbumDeletion(plan: AlbumDeletionPreview, retentionDays: Int?, onDismiss: () -> Unit,
-    onHide: () -> Unit, onConfirm: () -> Unit) {
+    onHide: () -> Unit, visible: Boolean = true, onExited: () -> Unit = {}, onConfirm: () -> Unit) {
     val number = PolishFormats.number()
     val retention = when (retentionDays) {
         null -> stringResource(R.string.album_delete_retention_never)
         1 -> stringResource(R.string.album_delete_retention_one)
         else -> stringResource(R.string.album_delete_retention_days, number.format(retentionDays))
     }
-    AlertDialog(onDismiss, shape = KliszaShapes.dialog, modifier = Modifier.testTag("album_delete_dialog"),
+    KliszaAlertDialog(visible = visible, onDismissRequest = onDismiss, shape = KliszaShapes.dialog,
+        modifier = Modifier.testTag("album_delete_dialog"), onExited = onExited,
         title = { Text(stringResource(R.string.album_delete_title, albumTitle(plan.album))) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior()),
@@ -177,9 +180,10 @@ private fun ConfirmAlbumDeletion(plan: AlbumDeletionPreview, retentionDays: Int?
 }
 
 @Composable
-private fun AlbumDeletionProgress(current: Int, total: Int, stopping: Boolean, onStop: () -> Unit) {
+private fun AlbumDeletionProgress(current: Int, total: Int, stopping: Boolean,
+    visible: Boolean = true, onExited: () -> Unit = {}, onStop: () -> Unit) {
     val number = PolishFormats.number()
-    AlertDialog(onDismissRequest = {}, shape = KliszaShapes.dialog,
+    KliszaAlertDialog(visible = visible, onDismissRequest = {}, shape = KliszaShapes.dialog, onExited = onExited,
         title = { Text(stringResource(R.string.album_delete_progress)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -136,8 +136,11 @@ private fun AlbumMenu(album: AlbumEntity, name: String, sort: MediaSort, onSort:
             KliszaSortedMenuItems(entries, { expanded = false }, delete)
         }
     }
-    if (sorting) MediaSortDialog(sort, { sorting = false }) { sorting = false; onSort(it) }
-    if (confirming) AlertDialog({ confirming = false }, title = { Text(stringResource(R.string.claim_folder_action)) },
+    KliszaModalSlot(sorting) { visible, onExited ->
+        MediaSortDialog(sort, { sorting = false }, { sorting = false; onSort(it) }, visible, onExited)
+    }
+    KliszaAlertDialog(visible = confirming, onDismissRequest = { confirming = false },
+        title = { Text(stringResource(R.string.claim_folder_action)) },
         text = { Text(stringResource(R.string.claim_folders_warning)) },
         shape = KliszaShapes.dialog, confirmButton = {
             KliszaButton({ confirming = false; onClaim(true) }) { Text(stringResource(R.string.claim_folders_confirm)) }
@@ -161,7 +164,9 @@ private fun SortMenu(name: String, sort: MediaSort, onSort: (MediaSort) -> Unit)
             }), { expanded = false })
         }
     }
-    if (sorting) MediaSortDialog(sort, { sorting = false }) { sorting = false; onSort(it) }
+    KliszaModalSlot(sorting) { visible, onExited ->
+        MediaSortDialog(sort, { sorting = false }, { sorting = false; onSort(it) }, visible, onExited)
+    }
 }
 
 @Composable

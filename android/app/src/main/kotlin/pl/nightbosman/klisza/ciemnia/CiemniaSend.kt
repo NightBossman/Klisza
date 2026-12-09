@@ -96,12 +96,13 @@ internal fun rememberCiemniaSend(model: CiemniaViewModel?, notice: SnackbarHostS
         }
     }
 
-    review?.let { request ->
+    KliszaDialogPresence(review) { request, visible, onExited ->
         val canConfirm = unlocked()
         PrivateSendDialog(request.privateIds.size,
             request.items.filter { canConfirm && it.mediaId in request.privateIds },
             loadThumbnail, onDismiss = { review = null }, onOmit = { enqueue(request.items, omit = true) },
-            onConfirm = if (canConfirm) ({ enqueue(request.items, request.privateIds) }) else null)
+            onConfirm = if (canConfirm) ({ enqueue(request.items, request.privateIds) }) else null,
+            visible = visible, onExited = onExited)
     }
     return { enqueue(it) }
 }
@@ -109,10 +110,10 @@ internal fun rememberCiemniaSend(model: CiemniaViewModel?, notice: SnackbarHostS
 @Composable
 private fun PrivateSendDialog(count: Int, previews: List<GridMediaItem>,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onDismiss: () -> Unit, onOmit: () -> Unit,
-    onConfirm: (() -> Unit)?) {
+    onConfirm: (() -> Unit)?, visible: Boolean = true, onExited: () -> Unit = {}) {
     val number = PolishFormats.number().format(count)
     val message = PolishFormats.text(androidx.compose.ui.res.pluralStringResource(R.plurals.ciemnia_private_count, count, number))
-    AlertDialog(onDismissRequest = onDismiss, shape = KliszaShapes.dialog,
+    KliszaAlertDialog(visible = visible, onDismissRequest = onDismiss, shape = KliszaShapes.dialog, onExited = onExited,
         title = { Text(stringResource(R.string.ciemnia_send_to)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit * 2)) {

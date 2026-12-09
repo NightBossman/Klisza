@@ -168,14 +168,15 @@ internal fun CleanerCategoryContent(result: CleanerCategoryResult, selected: Set
             }
         }
     }
-    if (confirming && summary.count > 0 && move != null) AlertDialog({ confirming = false },
+    KliszaAlertDialog(visible = confirming && summary.count > 0 && move != null,
+        onDismissRequest = { confirming = false },
         shape = KliszaShapes.dialog, title = { Text(stringResource(R.string.cleaner_move_title)) },
         text = { Text(stringResource(R.string.cleaner_move_message, PolishFormats.number().format(summary.count),
             PolishFormats.bytes(summary.sizeBytes))) },
         confirmButton = {
             KliszaButton({
                 confirming = false
-                move(chosen.mapTo(linkedSetOf()) { it.mediaId })
+                move?.invoke(chosen.mapTo(linkedSetOf()) { it.mediaId })
             }, Modifier.testTag("cleaner_confirm_move")) { Text(stringResource(R.string.trash_action)) }
         },
         dismissButton = { KliszaTextButton({ confirming = false }) { Text(stringResource(R.string.claim_folders_cancel)) } })

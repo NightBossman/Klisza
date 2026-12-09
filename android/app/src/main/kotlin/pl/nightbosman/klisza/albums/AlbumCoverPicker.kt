@@ -34,12 +34,11 @@ internal fun rememberSetAlbumCover(albums: AlbumsViewModel?, notice: SnackbarHos
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AlbumCoverPicker(grid: PhotosState, settings: AppSettings,
-    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onDismiss: () -> Unit, onPick: (String) -> Unit) {
-    ModalBottomSheet(onDismiss, shape = KliszaShapes.sheet,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onDismiss: () -> Unit,
+    visible: Boolean = true, onExited: () -> Unit = {}, onPick: (String) -> Unit) {
+    KliszaBottomSheet(visible = visible, onDismissRequest = onDismiss, onExited = onExited) {
         Column(Modifier.fillMaxHeight(.9f).testTag("album_cover_picker")) {
             Text(stringResource(R.string.album_set_cover),
                 Modifier.padding(horizontal = KliszaSpacing.screen).semantics { heading() },

@@ -25,14 +25,13 @@ import pl.nightbosman.klisza.core.model.PolishFormats
 import pl.nightbosman.klisza.core.model.ThumbnailRequest
 import pl.nightbosman.klisza.core.model.TransferState
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DeleteTransferSheet(review: DeleteTransferReview, total: Int,
-    load: suspend (ThumbnailRequest) -> Bitmap?, onDismiss: () -> Unit, onChoose: (DeleteTransferChoice) -> Unit) {
+    load: suspend (ThumbnailRequest) -> Bitmap?, onDismiss: () -> Unit,
+    visible: Boolean = true, onExited: () -> Unit = {}, onChoose: (DeleteTransferChoice) -> Unit) {
     val format = PolishFormats.number()
     val warnings = review.warnings
-    ModalBottomSheet(onDismissRequest = onDismiss, shape = KliszaShapes.sheet,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    KliszaBottomSheet(visible = visible, onDismissRequest = onDismiss, onExited = onExited) {
         val fling = rememberKliszaFlingBehavior()
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState(), flingBehavior = fling).padding(KliszaSpacing.screen)
             .testTag("delete_transfer_review"), verticalArrangement = Arrangement.spacedBy(12.dp)) {

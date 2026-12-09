@@ -36,12 +36,12 @@ import pl.nightbosman.klisza.core.model.GridMediaItem
 import pl.nightbosman.klisza.core.model.PolishFormats
 import pl.nightbosman.klisza.core.model.ThumbnailRequest
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AddToAlbumSheet(request: AddToAlbumRequest, targets: AddToAlbumTargets,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onDismiss: () -> Unit, onRetry: () -> Unit,
     onFolder: ((AlbumTargetCard, String) -> Unit)?, onNewAlbum: (() -> Unit)? = null,
-    onPrivate: (() -> Unit)? = null, fromPrivate: Boolean = false, onFavorites: () -> Unit) {
+    onPrivate: (() -> Unit)? = null, fromPrivate: Boolean = false,
+    visible: Boolean = true, onExited: () -> Unit = {}, onFavorites: () -> Unit) {
     var showApps by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     val favorites = stringResource(R.string.favorites)
@@ -56,8 +56,7 @@ internal fun AddToAlbumSheet(request: AddToAlbumRequest, targets: AddToAlbumTarg
     val showFavorites = !fromPrivate && favorites.contains(filter, ignoreCase = true)
     val showPrivate = !fromPrivate && privateAlbum.contains(filter, ignoreCase = true)
     val columns = GridCells.Adaptive(if (LocalDensity.current.fontScale >= 1.5f) 136.dp else 96.dp)
-    ModalBottomSheet(onDismissRequest = onDismiss, shape = KliszaShapes.sheet,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    KliszaBottomSheet(visible = visible, onDismissRequest = onDismiss, onExited = onExited) {
         val fling = rememberKliszaFlingBehavior()
         val grid = rememberLazyGridState()
         Box(Modifier.fillMaxWidth()) {

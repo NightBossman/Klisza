@@ -32,16 +32,15 @@ import pl.nightbosman.klisza.core.model.ThumbnailRequest
 internal data class HiddenFoldersState(val folders: List<AlbumCard> = emptyList(),
     val owners: List<HiddenOwnerCard> = emptyList(), val loading: Boolean = true, val failed: Boolean = false)
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun HideAlbumSheet(albumId: String, model: AlbumsViewModel, onDismiss: () -> Unit, onResult: (Boolean) -> Unit) {
+internal fun HideAlbumSheet(albumId: String, model: AlbumsViewModel, onDismiss: () -> Unit,
+    visible: Boolean = true, onExited: () -> Unit = {}, onResult: (Boolean) -> Unit) {
     var owner by remember(albumId) { mutableStateOf<SourceAppEntity?>(null) }
     var systemAvailable by remember(albumId) { mutableStateOf<Boolean?>(null) }
     var saving by remember { mutableStateOf(false) }
     LaunchedEffect(albumId, model) { owner = model.hideOptionOwner(albumId) }
     LaunchedEffect(albumId, model) { systemAvailable = model.canHideInSystem(albumId) }
-    ModalBottomSheet({ if (!saving) onDismiss() }, shape = KliszaShapes.sheet,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    KliszaBottomSheet(visible = visible, onDismissRequest = { if (!saving) onDismiss() }, onExited = onExited) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior())
             .padding(KliszaSpacing.screen),
             verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {

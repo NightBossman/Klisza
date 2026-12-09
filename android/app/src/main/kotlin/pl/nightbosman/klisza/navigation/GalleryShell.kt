@@ -239,7 +239,9 @@ private fun GalleryActions(onSettings: () -> Unit, onCiemnia: () -> Unit, sort: 
     onAlbumsDisplay: (() -> Unit)?, onStats: (() -> Unit)?, onCleaner: (() -> Unit)?, ciemnia: CiemniaIndicator) {
     var menu by rememberSaveable { mutableStateOf(false) }
     var sortPicker by rememberSaveable { mutableStateOf(false) }
-    if (sortPicker && onSort != null) MediaSortDialog(sort, { sortPicker = false }, { onSort(it); sortPicker = false })
+    KliszaModalSlot(sortPicker && onSort != null) { visible, onExited ->
+        if (onSort != null) MediaSortDialog(sort, { sortPicker = false }, { onSort(it); sortPicker = false }, visible, onExited)
+    }
     BackHandler(enabled = menu) { menu = false }
     CiemniaStatusIcon(ciemnia, onCiemnia)
     val entries = buildList {

@@ -117,14 +117,15 @@ internal fun CiemniaRoute(model: CiemniaViewModel?, onBack: () -> Unit,
         }
     }
     val target = state.step as? PairingStep.Confirm
-    if (target != null) {
+    KliszaDialogPresence(target) { confirmTarget, visible, onExited ->
         val canConfirm = !networkPermissionPending && !state.loading
-        AlertDialog(onDismissRequest = { model?.dismissPairing() }, shape = KliszaShapes.dialog,
+        KliszaAlertDialog(visible = visible, onDismissRequest = { model?.dismissPairing() }, shape = KliszaShapes.dialog,
+            onExited = onExited,
             title = { Text(stringResource(R.string.ciemnia_pair)) },
             text = {
                 val device = state.device
-                Text(if (device == null) stringResource(R.string.ciemnia_pair_confirm, target.name)
-                    else stringResource(R.string.ciemnia_replace_confirm, device.name, target.name))
+                Text(if (device == null) stringResource(R.string.ciemnia_pair_confirm, confirmTarget.name)
+                    else stringResource(R.string.ciemnia_replace_confirm, device.name, confirmTarget.name))
             },
             confirmButton = { KliszaTextButton({
                 if (Build.VERSION.SDK_INT >= 37 && !context.hasPermission(Manifest.permission.ACCESS_LOCAL_NETWORK)) {
@@ -170,8 +171,9 @@ private fun CiemniaHub(state: CiemniaState, model: CiemniaViewModel?, cameraProb
         }
         KliszaVerticalScrollbar(list)
     }
-    cancelBatch?.let { batchId ->
-        AlertDialog(onDismissRequest = { cancelBatch = null }, shape = KliszaShapes.dialog,
+    KliszaDialogPresence(cancelBatch) { batchId, visible, onExited ->
+        KliszaAlertDialog(visible = visible, onDismissRequest = { cancelBatch = null }, shape = KliszaShapes.dialog,
+            onExited = onExited,
             title = { Text(stringResource(R.string.ciemnia_hub_cancel_batch)) },
             text = { Text(stringResource(R.string.ciemnia_hub_cancel_detail)) },
             confirmButton = { KliszaTextButton({
@@ -180,16 +182,15 @@ private fun CiemniaHub(state: CiemniaState, model: CiemniaViewModel?, cameraProb
             }) { Text(stringResource(R.string.ciemnia_hub_cancel_batch)) } },
             dismissButton = { KliszaTextButton({ cancelBatch = null }) { Text(stringResource(R.string.ciemnia_hub_keep_batch)) } })
     }
-    if (disconnecting && state.device != null) {
-        AlertDialog(onDismissRequest = { disconnecting = false }, shape = KliszaShapes.dialog,
-            title = { Text(stringResource(R.string.ciemnia_disconnect)) },
-            text = { Text(stringResource(R.string.ciemnia_disconnect_confirm)) },
-            confirmButton = { KliszaTextButton({
-                disconnecting = false
-                model?.forget()
-            }, Modifier.testTag("ciemnia_disconnect_confirm")) { Text(stringResource(R.string.ciemnia_disconnect)) } },
-            dismissButton = { KliszaTextButton({ disconnecting = false }) { Text(stringResource(R.string.add_album_cancel)) } })
-    }
+    KliszaAlertDialog(visible = disconnecting && state.device != null, onDismissRequest = { disconnecting = false },
+        shape = KliszaShapes.dialog,
+        title = { Text(stringResource(R.string.ciemnia_disconnect)) },
+        text = { Text(stringResource(R.string.ciemnia_disconnect_confirm)) },
+        confirmButton = { KliszaTextButton({
+            disconnecting = false
+            model?.forget()
+        }, Modifier.testTag("ciemnia_disconnect_confirm")) { Text(stringResource(R.string.ciemnia_disconnect)) } },
+        dismissButton = { KliszaTextButton({ disconnecting = false }) { Text(stringResource(R.string.add_album_cancel)) } })
 }
 
 @Composable

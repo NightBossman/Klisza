@@ -454,9 +454,11 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                             LaunchedEffect(displayWriteFailed) {
                                 if (displayWriteFailed) notice.showSnackbar(settingsFailed)
                             }
-                            if (displayPicker && !galleryCovered) AlbumsDisplayDialog(settings, { displayPicker = false }) { columns, list, sort ->
-                                displayPicker = false
-                                viewModel.setAlbumsDisplay(columns, list, sort)
+                            KliszaModalSlot(displayPicker && !galleryCovered) { visible, onExited ->
+                                AlbumsDisplayDialog(settings, { displayPicker = false }, visible, onExited) { columns, list, sort ->
+                                    displayPicker = false
+                                    viewModel.setAlbumsDisplay(columns, list, sort)
+                                }
                             }
                             GalleryShell(destination.tab, navigation::selectTab,
                                 { navigation.open(GalleryScreen.SETTINGS) }, openCiemnia,
@@ -490,8 +492,8 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                                                     }
                                                 })
                                         }) else null, onNewAlbum = addToAlbum?.newAlbum)
-                                    if (reviewCache && !galleryCovered && destination.tab == GalleryTab.ALBUMS && suggestedCards.isNotEmpty()) {
-                                        CacheSuggestionReview(suggestedCards, loadThumbnail, { reviewCache = false }) {
+                                    KliszaModalSlot(reviewCache && !galleryCovered && destination.tab == GalleryTab.ALBUMS && suggestedCards.isNotEmpty()) { visible, onExited ->
+                                        CacheSuggestionReview(suggestedCards, loadThumbnail, { reviewCache = false }, visible, onExited) {
                                             reviewCache = false
                                             navigation.openAlbum(it)
                                         }
@@ -628,23 +630,31 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                                     onHide = { hiding = true }, onCompleted = {
                                         if (navigation.state.value.albumId == albumId) navigation.back()
                                     })
-                                if (hiding && albumId != null && shownContent.album != null && resolvedAlbums != null) {
-                                    HideAlbumSheet(albumId, resolvedAlbums, { hiding = false }) { success ->
-                                        hiding = false
-                                        if (success) {
-                                            haptics.play(KliszaHaptic.CONFIRM)
-                                            if (navigation.state.value.albumId == albumId) navigation.back()
-                                        } else scope.launch { notice.showSnackbar(hideFailed) }
+                                KliszaModalSlot(hiding && albumId != null && shownContent.album != null && resolvedAlbums != null) { visible, onExited ->
+                                    if (albumId != null && resolvedAlbums != null) {
+                                        HideAlbumSheet(albumId, resolvedAlbums, { hiding = false }, visible, onExited) { success ->
+                                            hiding = false
+                                            if (success) {
+                                                haptics.play(KliszaHaptic.CONFIRM)
+                                                if (navigation.state.value.albumId == albumId) navigation.back()
+                                            } else scope.launch { notice.showSnackbar(hideFailed) }
+                                        }
                                     }
                                 }
-                                if (pickingCover && shownContent.album != null && setCover != null) {
-                                    AlbumCoverPicker(shownGrid, settings, loadThumbnail, { pickingCover = false }) {
-                                        pickingCover = false
-                                        setCover(it, albumId)
+                                KliszaModalSlot(pickingCover && shownContent.album != null && setCover != null) { visible, onExited ->
+                                    if (setCover != null) {
+                                        AlbumCoverPicker(shownGrid, settings, loadThumbnail, { pickingCover = false }, visible, onExited) {
+                                            pickingCover = false
+                                            setCover(it, albumId)
+                                        }
                                     }
                                 }
-                                if (archiveSettings && shownContent.album != null && resolvedAlbums != null) {
-                                    ArchiveSettingsSheet(shownContent.album, resolvedAlbums) { archiveSettings = false }
+                                KliszaModalSlot(archiveSettings && shownContent.album != null && resolvedAlbums != null) { visible, onExited ->
+                                    shownContent.album?.let { alb ->
+                                        if (resolvedAlbums != null) {
+                                            ArchiveSettingsSheet(alb, resolvedAlbums, visible, onExited) { archiveSettings = false }
+                                        }
+                                    }
                                 }
                                 AlbumScreen(shownContent.album, collection, selectionSummary.takeIf { isLiveAlbum },
                                     { navigation.back() }, { navigation.select(emptySet()) },

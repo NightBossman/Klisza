@@ -57,12 +57,10 @@ internal fun CacheSuggestionCard(folders: List<AlbumCard>, loadThumbnail: suspen
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CacheSuggestionReview(folders: List<AlbumCard>, loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?,
-    onDismiss: () -> Unit, onOpen: (String) -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, shape = KliszaShapes.sheet,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    onDismiss: () -> Unit, visible: Boolean = true, onExited: () -> Unit = {}, onOpen: (String) -> Unit) {
+    KliszaBottomSheet(visible = visible, onDismissRequest = onDismiss, onExited = onExited) {
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(KliszaSpacing.screen),
             flingBehavior = rememberKliszaFlingBehavior(),
             verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {

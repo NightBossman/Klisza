@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import pl.nightbosman.klisza.KliszaApplication
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.data.WatermarkPresets
+import pl.nightbosman.klisza.core.designsystem.KliszaDialogPresence
 import pl.nightbosman.klisza.core.designsystem.KliszaHaptic
 import pl.nightbosman.klisza.core.designsystem.rememberKliszaHaptics
 import pl.nightbosman.klisza.core.designsystem.polishStringResource
@@ -32,8 +33,8 @@ internal fun rememberWatermarkFlow(notice: SnackbarHostState): (WatermarkRequest
     val noPhotos = polishStringResource(R.string.watermark_no_photos)
     val haptics = rememberKliszaHaptics()
     var request by remember { mutableStateOf<WatermarkRequest?>(null) }
-    request?.let { current ->
-        WatermarkFlow(current, { request = null }) { result ->
+    KliszaDialogPresence(request) { current, visible, onExited ->
+        WatermarkFlow(current, { request = null }, visible = visible, onExited = onExited) { result ->
             request = null
             if (result.saved > 0) haptics.play(KliszaHaptic.CONFIRM)
             else if (result.hasFailures) haptics.play(KliszaHaptic.REJECT)
@@ -48,7 +49,8 @@ internal fun rememberWatermarkFlow(notice: SnackbarHostState): (WatermarkRequest
 }
 
 @Composable
-private fun WatermarkFlow(request: WatermarkRequest, onDismiss: () -> Unit, onFinished: (BatchResult) -> Unit) {
+private fun WatermarkFlow(request: WatermarkRequest, onDismiss: () -> Unit,
+    visible: Boolean = true, onExited: () -> Unit = {}, onFinished: (BatchResult) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val presetsStore = remember { WatermarkPresets((context.applicationContext as KliszaApplication).mediaIndex.metadata()) }
@@ -112,6 +114,7 @@ private fun WatermarkFlow(request: WatermarkRequest, onDismiss: () -> Unit, onFi
         onStop = { stop.set(true); stopping = true },
         onSavePreset = { name -> val value = draft; updatePresets { presetsStore.save(name, value) } },
         onSelectPreset = { preset -> draft = preset.watermark; updatePresets { presetsStore.use(preset) } },
+        visible = visible, onExited = onExited,
     )
 }
 

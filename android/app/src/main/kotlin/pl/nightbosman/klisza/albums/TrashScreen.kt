@@ -166,8 +166,9 @@ private fun TrashScreen(entries: List<TrashTile>?, showPrivate: Boolean, onBack:
         }
     }
     BackHandler(enabled = LocalOverlayActive.current, onBack = back)
-    confirmation?.let { targets ->
-        ConfirmTrashDeletion(targets, privateCount > 0, onDismiss = { confirmation = null }) {
+    KliszaDialogPresence(confirmation) { targets, visible, onExited ->
+        ConfirmTrashDeletion(targets, privateCount > 0, onDismiss = { confirmation = null },
+            visible = visible, onExited = onExited) {
             confirmation = null
             writing = true
             scope.launch {
@@ -240,10 +241,11 @@ private fun TrashScreen(entries: List<TrashTile>?, showPrivate: Boolean, onBack:
 
 @Composable
 private fun ConfirmTrashDeletion(targets: List<TrashTile>, privateRemain: Boolean, onDismiss: () -> Unit,
-    onConfirm: () -> Unit) {
+    visible: Boolean = true, onExited: () -> Unit = {}, onConfirm: () -> Unit) {
     val unreceived = targets.count { it.transferState != TransferState.RECEIVED }
     val directed = targets.count { it.needsTransferWarning }
-    AlertDialog(onDismiss, shape = KliszaShapes.dialog, modifier = Modifier.testTag("trash_delete_dialog"),
+    KliszaAlertDialog(visible = visible, onDismissRequest = onDismiss, shape = KliszaShapes.dialog,
+        modifier = Modifier.testTag("trash_delete_dialog"), onExited = onExited,
         title = { Text(stringResource(R.string.trash_delete)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior()),

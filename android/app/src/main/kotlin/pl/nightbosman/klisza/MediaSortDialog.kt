@@ -18,10 +18,11 @@ import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringRes
 import pl.nightbosman.klisza.core.model.*
 
 @Composable
-internal fun MediaSortDialog(sort: MediaSort, onDismiss: () -> Unit, onApply: (MediaSort) -> Unit) {
+internal fun MediaSortDialog(sort: MediaSort, onDismiss: () -> Unit, onApply: (MediaSort) -> Unit,
+    visible: Boolean = true, onExited: () -> Unit = {}) {
     var field by rememberSaveable { mutableStateOf(sort.field) }
     var direction by rememberSaveable { mutableStateOf(sort.direction) }
-    AlertDialog(onDismissRequest = onDismiss, shape = KliszaShapes.dialog,
+    KliszaAlertDialog(visible = visible, onDismissRequest = onDismiss, shape = KliszaShapes.dialog, onExited = onExited,
         title = { Text(stringResource(R.string.sort_title)) }, text = {
             Column(Modifier.verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior()).testTag("sort_choices")) {
                 Column(Modifier.selectableGroup()) {

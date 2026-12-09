@@ -264,3 +264,17 @@ fun <T> KliszaDialogPresence(
     val current = target ?: retained ?: return
     content(current, target != null) { if (target == null) retained = null }
 }
+
+/** Keeps a boolean-gated dialog or sheet mounted until its exit animation finishes, then disposes state. */
+@Composable
+fun KliszaModalSlot(
+    visible: Boolean,
+    content: @Composable (visible: Boolean, onExited: () -> Unit) -> Unit,
+) {
+    var mounted by remember { mutableStateOf(visible) }
+    val animations = LocalKliszaAnimationsEnabled.current
+    if (visible) mounted = true
+    else if (!animations) mounted = false
+    if (!mounted) return
+    content(visible) { if (!visible) mounted = false }
+}

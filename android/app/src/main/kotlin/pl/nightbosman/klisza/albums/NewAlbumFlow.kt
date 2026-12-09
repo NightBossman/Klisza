@@ -27,14 +27,15 @@ internal fun rememberNewAlbum(transfers: AlbumTransfers, photos: PhotosViewModel
     (Set<String>) -> Unit {
     var sourceIds by remember { mutableStateOf<Set<String>?>(null) }
     var pickFor by remember { mutableStateOf<AlbumEntity?>(null) }
-    sourceIds?.let { ids ->
-        NewAlbumDialog(transfers, onDismiss = { sourceIds = null }) { album ->
+    KliszaDialogPresence(sourceIds) { ids, visible, onExited ->
+        NewAlbumDialog(transfers, onDismiss = { sourceIds = null }, visible = visible, onExited = onExited) { album ->
             sourceIds = null
             if (ids.isEmpty()) pickFor = album else onAdd(ids, album.albumId, album.name)
         }
     }
-    pickFor?.let { album ->
-        NewAlbumMediaPicker(album, photos, settings, loadThumbnail, onDismiss = { pickFor = null }) { ids ->
+    KliszaDialogPresence(pickFor) { album, visible, onExited ->
+        NewAlbumMediaPicker(album, photos, settings, loadThumbnail, onDismiss = { pickFor = null },
+            visible = visible, onExited = onExited) { ids ->
             pickFor = null
             onAdd(ids, album.albumId, album.name)
         }
@@ -43,7 +44,8 @@ internal fun rememberNewAlbum(transfers: AlbumTransfers, photos: PhotosViewModel
 }
 
 @Composable
-private fun NewAlbumDialog(transfers: AlbumTransfers, onDismiss: () -> Unit, onCreated: (AlbumEntity) -> Unit) {
+private fun NewAlbumDialog(transfers: AlbumTransfers, onDismiss: () -> Unit,
+    visible: Boolean = true, onExited: () -> Unit = {}, onCreated: (AlbumEntity) -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     var attempted by rememberSaveable { mutableStateOf(false) }
     var failure by remember { mutableStateOf<Int?>(null) }
@@ -53,7 +55,8 @@ private fun NewAlbumDialog(transfers: AlbumTransfers, onDismiss: () -> Unit, onC
     val invalid = folderNameError(folderName)
     val error = failure ?: invalid?.label()?.takeIf { attempted || name.isNotEmpty() }
     val cancel = { if (!saving) onDismiss() }
-    AlertDialog(cancel, shape = KliszaShapes.dialog, modifier = Modifier.testTag("new_album_dialog"),
+    KliszaAlertDialog(visible = visible, onDismissRequest = cancel, shape = KliszaShapes.dialog,
+        modifier = Modifier.testTag("new_album_dialog"), onExited = onExited,
         title = { Text(stringResource(R.string.new_album), style = MaterialTheme.typography.titleLarge) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior()),
@@ -85,16 +88,16 @@ private fun NewAlbumDialog(transfers: AlbumTransfers, onDismiss: () -> Unit, onC
         })
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NewAlbumMediaPicker(album: AlbumEntity, photos: PhotosViewModel, settings: AppSettings,
-    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onDismiss: () -> Unit, onAdd: (Set<String>) -> Unit) {
+    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onDismiss: () -> Unit,
+    visible: Boolean = true, onExited: () -> Unit = {}, onAdd: (Set<String>) -> Unit) {
     val grid by photos.state.collectAsStateWithLifecycle()
     var selected by remember { mutableStateOf(emptySet<String>()) }
     val available = remember(grid.items, selected) {
         grid.items.filter { it.mediaId in selected }.mapTo(linkedSetOf()) { it.mediaId }
     }
-    ModalBottomSheet(onDismiss, shape = KliszaShapes.sheet, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    KliszaBottomSheet(visible = visible, onDismissRequest = onDismiss, onExited = onExited) {
         Column(Modifier.fillMaxHeight(.9f).testTag("new_album_media_picker")) {
             Text(stringResource(R.string.new_album_pick, album.name), Modifier.padding(horizontal = KliszaSpacing.screen),
                 style = MaterialTheme.typography.titleLarge)

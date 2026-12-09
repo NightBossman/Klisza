@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -20,6 +19,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDirection
 import pl.nightbosman.klisza.R
+import pl.nightbosman.klisza.core.designsystem.KliszaAlertDialog
+import pl.nightbosman.klisza.core.designsystem.KliszaModalSlot
 import pl.nightbosman.klisza.core.designsystem.KliszaShapes
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
 import pl.nightbosman.klisza.core.designsystem.KliszaTextButton
@@ -43,9 +44,11 @@ internal fun CiemniaSettings(state: CiemniaState, model: CiemniaViewModel) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        if (editingQueue) QueueModeDialog(state.queueMode, onDismiss = { editingQueue = false }) {
-            editingQueue = false
-            model.setQueueMode(it)
+        KliszaModalSlot(editingQueue) { visible, onExited ->
+            QueueModeDialog(state.queueMode, onDismiss = { editingQueue = false }, visible = visible, onExited = onExited) {
+                editingQueue = false
+                model.setQueueMode(it)
+            }
         }
         if (state.queueSettingsFailed) PairingMessage(R.string.ciemnia_queue_settings_failed)
     }
@@ -58,9 +61,11 @@ internal fun CiemniaSettings(state: CiemniaState, model: CiemniaViewModel) {
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        if (editingAddress) AddressDialog(address, { editingAddress = false }) {
-            editingAddress = false
-            model.setManualAddress(it)
+        KliszaModalSlot(editingAddress) { visible, onExited ->
+            AddressDialog(address, { editingAddress = false }, visible = visible, onExited = onExited) {
+                editingAddress = false
+                model.setManualAddress(it)
+            }
         }
     }
     if (device != null || state.storageFailed) {
@@ -68,21 +73,20 @@ internal fun CiemniaSettings(state: CiemniaState, model: CiemniaViewModel) {
             Text(stringResource(R.string.ciemnia_forget))
         }
     }
-    if (confirming) {
-        AlertDialog(onDismissRequest = { confirming = false }, shape = KliszaShapes.dialog,
-            title = { Text(stringResource(R.string.ciemnia_forget)) },
-            text = { Text(stringResource(R.string.ciemnia_forget_confirm)) },
-            confirmButton = { KliszaTextButton({ confirming = false; model.forget() }) {
-                Text(stringResource(R.string.ciemnia_forget))
-            } },
-            dismissButton = { KliszaTextButton({ confirming = false }) { Text(stringResource(R.string.add_album_cancel)) } })
-    }
+    KliszaAlertDialog(visible = confirming, onDismissRequest = { confirming = false }, shape = KliszaShapes.dialog,
+        title = { Text(stringResource(R.string.ciemnia_forget)) },
+        text = { Text(stringResource(R.string.ciemnia_forget_confirm)) },
+        confirmButton = { KliszaTextButton({ confirming = false; model.forget() }) {
+            Text(stringResource(R.string.ciemnia_forget))
+        } },
+        dismissButton = { KliszaTextButton({ confirming = false }) { Text(stringResource(R.string.add_album_cancel)) } })
     if (state.storageFailed) PairingMessage(R.string.ciemnia_storage_failed)
 }
 
 @Composable
-private fun QueueModeDialog(selected: QueueMode, onDismiss: () -> Unit, onSelect: (QueueMode) -> Unit) {
-    AlertDialog(onDismissRequest = onDismiss, shape = KliszaShapes.dialog,
+private fun QueueModeDialog(selected: QueueMode, onDismiss: () -> Unit,
+    visible: Boolean = true, onExited: () -> Unit = {}, onSelect: (QueueMode) -> Unit) {
+    KliszaAlertDialog(visible = visible, onDismissRequest = onDismiss, shape = KliszaShapes.dialog, onExited = onExited,
         title = { Text(stringResource(R.string.ciemnia_queue_mode)) },
         text = { QueueModeChoices(selected, onSelect) },
         confirmButton = { KliszaTextButton(onDismiss) { Text(stringResource(R.string.add_album_cancel)) } })
@@ -109,11 +113,12 @@ private fun QueueMode.label() = when (this) {
 }
 
 @Composable
-private fun AddressDialog(current: CiemniaAddress?, onDismiss: () -> Unit, onSave: (CiemniaAddress?) -> Unit) {
+private fun AddressDialog(current: CiemniaAddress?, onDismiss: () -> Unit,
+    visible: Boolean = true, onExited: () -> Unit = {}, onSave: (CiemniaAddress?) -> Unit) {
     var input by rememberSaveable { mutableStateOf(current?.let { "${it.ipv4.hostAddress}:${it.port}" }.orEmpty()) }
     val address = CiemniaAddress.parse(input)
     val invalid = input.isNotBlank() && address == null
-    AlertDialog(onDismissRequest = onDismiss, shape = KliszaShapes.dialog,
+    KliszaAlertDialog(visible = visible, onDismissRequest = onDismiss, shape = KliszaShapes.dialog, onExited = onExited,
         title = { Text(stringResource(R.string.ciemnia_manual_address)) },
         text = {
             OutlinedTextField(input, { if (it.length <= 40) input = it }, label = {

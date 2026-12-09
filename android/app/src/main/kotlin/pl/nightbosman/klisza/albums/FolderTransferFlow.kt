@@ -126,14 +126,16 @@ internal fun rememberFolderTransfer(transfers: AlbumTransfers?, albums: AlbumsVi
         permission?.let { launcher.launch(IntentSenderRequest.Builder(it.requests[it.index]).build()) }
     }
 
-    selection?.let { folder -> key(folder) {
-        FolderTransferDialog(folder, transfers, onDismiss = { selection = null }, onTransfer = { preview, move ->
-            selection = null
-            transfer(folder, preview, move)
-        })
+    KliszaDialogPresence(selection) { folder, visible, onExited -> key(folder) {
+        FolderTransferDialog(folder, transfers, onDismiss = { selection = null }, visible = visible, onExited = onExited,
+            onTransfer = { preview, move ->
+                selection = null
+                transfer(folder, preview, move)
+            })
     } }
-    running?.takeIf { permission == null }?.let { title ->
-        AlertDialog(onDismissRequest = {}, shape = KliszaShapes.dialog, confirmButton = {},
+    KliszaDialogPresence(running?.takeIf { permission == null }) { title, visible, onExited ->
+        KliszaAlertDialog(visible = visible, onDismissRequest = {}, shape = KliszaShapes.dialog, confirmButton = {},
+            onExited = onExited,
             title = { Text(stringResource(title), style = MaterialTheme.typography.titleLarge) },
             text = { KliszaLoadingIndicator(Modifier.fillMaxWidth().height(KliszaSpacing.touchTarget)) })
     }
@@ -158,6 +160,7 @@ internal fun rememberFolderTransfer(transfers: AlbumTransfers?, albums: AlbumsVi
 
 @Composable
 private fun FolderTransferDialog(folder: FolderTransfer, transfers: AlbumTransfers, onDismiss: () -> Unit,
+    visible: Boolean = true, onExited: () -> Unit = {},
     onTransfer: (AlbumTransferPreview, Boolean) -> Unit) {
     var loading by remember { mutableStateOf(true) }
     val preview by produceState<AlbumTransferPreview?>(null, folder) {
@@ -167,8 +170,8 @@ private fun FolderTransferDialog(folder: FolderTransfer, transfers: AlbumTransfe
     val prepared = preview
     val count = PolishFormats.number().format(folder.ids.size)
     val title = PolishFormats.text(pluralStringResource(R.plurals.add_album_confirm, folder.ids.size, count, folder.name))
-    AlertDialog(onDismissRequest = onDismiss, shape = KliszaShapes.dialog,
-        modifier = Modifier.testTag("add_album_confirm"),
+    KliszaAlertDialog(visible = visible, onDismissRequest = onDismiss, shape = KliszaShapes.dialog,
+        modifier = Modifier.testTag("add_album_confirm"), onExited = onExited,
         title = { Text(title, style = MaterialTheme.typography.titleLarge) },
         text = {
             when {

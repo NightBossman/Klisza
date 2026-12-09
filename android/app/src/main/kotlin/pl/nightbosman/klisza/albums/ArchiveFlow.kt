@@ -135,7 +135,8 @@ internal fun ArchiveFlow(albumId: String, album: AlbumEntity?, gridLoading: Bool
         AlbumSnackbarHost(notice, Modifier.align(Alignment.BottomCenter))
     }
 
-    if (confirmFreeSpace) AlertDialog(
+    KliszaAlertDialog(
+        visible = confirmFreeSpace,
         onDismissRequest = { confirmFreeSpace = false },
         shape = KliszaShapes.dialog,
         title = { Text(stringResource(R.string.album_archive_send_and_free)) },

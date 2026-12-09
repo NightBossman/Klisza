@@ -20,15 +20,14 @@ import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.model.NewItemsPolicy
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ArchiveSettingsSheet(album: AlbumEntity, model: AlbumsViewModel, onDismiss: () -> Unit) {
+internal fun ArchiveSettingsSheet(album: AlbumEntity, model: AlbumsViewModel,
+    visible: Boolean = true, onExited: () -> Unit = {}, onDismiss: () -> Unit) {
     var enabled by rememberSaveable { mutableStateOf(true) }
     var policy by rememberSaveable { mutableStateOf(album.newItemsPolicy) }
     var saving by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    ModalBottomSheet({ if (!saving) onDismiss() }, shape = KliszaShapes.sheet,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    KliszaBottomSheet(visible = visible, onDismissRequest = { if (!saving) onDismiss() }, onExited = onExited) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior())
             .padding(KliszaSpacing.screen),
             verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {

@@ -10,6 +10,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.data.AlbumTargetCard
+import pl.nightbosman.klisza.core.designsystem.KliszaDialogPresence
 import pl.nightbosman.klisza.core.designsystem.KliszaHaptic
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.designsystem.rememberKliszaHaptics
@@ -98,7 +99,7 @@ internal fun rememberAddToAlbum(photos: PhotosViewModel?, albums: AlbumsViewMode
     } else ordinaryTransfer
     val newAlbum = if (transfers != null && startFolderTransfer != null)
         rememberNewAlbum(transfers, photos, settings, loadThumbnail, startFolderTransfer) else null
-    request?.let { current ->
+    KliszaDialogPresence(request) { current, visible, onExited ->
         val targets by albums.addTargets.collectAsStateWithLifecycle()
         AddToAlbumSheet(current, targets, loadThumbnail, onDismiss = { request = null }, onRetry = albums::retry,
             onFolder = startFolderTransfer?.let { start -> { folder, name ->
@@ -108,7 +109,7 @@ internal fun rememberAddToAlbum(photos: PhotosViewModel?, albums: AlbumsViewMode
             onPrivate = if (transfers != null && !fromPrivate) ({
                 request = null
                 movePrivate(current.mediaIds, null)
-            }) else null, fromPrivate = fromPrivate) {
+            }) else null, fromPrivate = fromPrivate, visible = visible, onExited = onExited) {
             request = null
             scope.launch {
                 val addedAt = System.currentTimeMillis()

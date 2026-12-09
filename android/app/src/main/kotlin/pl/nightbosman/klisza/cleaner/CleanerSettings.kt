@@ -4,7 +4,6 @@ import android.database.sqlite.SQLiteException
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -18,7 +17,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import kotlinx.coroutines.launch
 import pl.nightbosman.klisza.R
+import pl.nightbosman.klisza.core.designsystem.KliszaAlertDialog
 import pl.nightbosman.klisza.core.designsystem.KliszaButton
+import pl.nightbosman.klisza.core.designsystem.KliszaDialogPresence
 import pl.nightbosman.klisza.core.designsystem.KliszaShapes
 import pl.nightbosman.klisza.core.designsystem.KliszaTextButton
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
@@ -71,13 +72,15 @@ internal fun CleanerSettings(settings: AppSettings, saving: Boolean, onThreshold
         Text(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.bodyMedium)
     }
-    edited?.let { threshold ->
-        CleanerThresholdDialog(threshold, threshold.current(settings), saving, { edited = null }) { value ->
+    KliszaDialogPresence(edited) { threshold, visible, onExited ->
+        CleanerThresholdDialog(threshold, threshold.current(settings), saving, { edited = null },
+            visible = visible, onExited = onExited) { value ->
             edited = null
             onThreshold(threshold, value)
         }
     }
-    if (confirming && onClear != null) AlertDialog({ confirming = false }, shape = KliszaShapes.dialog,
+    KliszaAlertDialog(visible = confirming && onClear != null, onDismissRequest = { confirming = false },
+        shape = KliszaShapes.dialog,
         title = { Text(stringResource(R.string.cleaner_clear_ignored)) },
         text = { Text(stringResource(R.string.cleaner_clear_explanation)) },
         confirmButton = {
@@ -86,7 +89,7 @@ internal fun CleanerSettings(settings: AppSettings, saving: Boolean, onThreshold
                 clearing = true
                 scope.launch {
                     try {
-                        onClear()
+                        onClear?.invoke()
                         clearMessage = R.string.cleaner_cleared
                     } catch (_: SQLiteException) {
                         clearMessage = R.string.cleaner_action_failed
@@ -101,10 +104,11 @@ internal fun CleanerSettings(settings: AppSettings, saving: Boolean, onThreshold
 
 @Composable
 private fun CleanerThresholdDialog(threshold: CleanerThreshold, current: Int, saving: Boolean,
-    dismiss: () -> Unit, save: (Int) -> Unit) {
+    dismiss: () -> Unit, visible: Boolean = true, onExited: () -> Unit = {}, save: (Int) -> Unit) {
     var input by rememberSaveable(threshold) { mutableStateOf(current.toString()) }
     val value = input.toIntOrNull()?.takeIf { it > 0 }
-    AlertDialog(dismiss, shape = KliszaShapes.dialog, title = { Text(stringResource(threshold.label)) },
+    KliszaAlertDialog(visible = visible, onDismissRequest = dismiss, shape = KliszaShapes.dialog,
+        onExited = onExited, title = { Text(stringResource(threshold.label)) },
         text = {
             OutlinedTextField(input, { input = it }, Modifier.fillMaxWidth().testTag("cleaner_threshold_input"), singleLine = true,
                 label = { Text(stringResource(threshold.label)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),

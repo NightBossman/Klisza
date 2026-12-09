@@ -148,28 +148,39 @@ internal fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed:
         }
         KliszaVerticalScrollbar(scroll)
     }
-    if (sortPicker) MediaSortDialog(MediaSort(settings.sortField, settings.sortDirection),
-        { sortPicker = false }, { onSort(it); sortPicker = false })
-    if (deleteWarningPicker) SettingChoiceDialog(R.string.settings_delete_warning, DeleteWarningLevel.entries,
-        settings.deleteWarningLevel, saving, ::deleteWarningLabel, { deleteWarningPicker = false },
-        detail = R.string.settings_delete_warning_detail) {
-        onDeleteWarningLevel(it)
-        deleteWarningPicker = false
+    KliszaModalSlot(sortPicker) { visible, onExited ->
+        MediaSortDialog(MediaSort(settings.sortField, settings.sortDirection),
+            { sortPicker = false }, { onSort(it); sortPicker = false }, visible, onExited)
     }
-    if (smallImagePicker) SmallImageThresholdDialog(settings.smallImageThresholdPx, saving, { smallImagePicker = false }) {
-        smallImagePicker = false
-        onSmallImageThreshold(it)
+    KliszaModalSlot(deleteWarningPicker) { visible, onExited ->
+        SettingChoiceDialog(R.string.settings_delete_warning, DeleteWarningLevel.entries,
+            settings.deleteWarningLevel, saving, ::deleteWarningLabel, { deleteWarningPicker = false },
+            detail = R.string.settings_delete_warning_detail, visible = visible, onExited = onExited) {
+            onDeleteWarningLevel(it)
+            deleteWarningPicker = false
+        }
     }
-    if (albumsPicker) AlbumsDisplayDialog(settings, { albumsPicker = false }) { columns, list, sort ->
-        albumsPicker = false
-        onAlbumsDisplay(columns, list, sort)
+    KliszaModalSlot(smallImagePicker) { visible, onExited ->
+        SmallImageThresholdDialog(settings.smallImageThresholdPx, saving, { smallImagePicker = false }, visible, onExited) {
+            smallImagePicker = false
+            onSmallImageThreshold(it)
+        }
     }
-    if (addToAlbumPicker) SettingChoiceDialog(R.string.settings_add_album_action, AddToAlbumAction.entries,
-        settings.addToAlbumAction, saving, ::addToAlbumActionLabel, { addToAlbumPicker = false }) {
-        onAddToAlbumAction(it)
-        addToAlbumPicker = false
+    KliszaModalSlot(albumsPicker) { visible, onExited ->
+        AlbumsDisplayDialog(settings, { albumsPicker = false }, visible, onExited) { columns, list, sort ->
+            albumsPicker = false
+            onAlbumsDisplay(columns, list, sort)
+        }
     }
-    if (viewerPicker) AlertDialog(onDismissRequest = { viewerPicker = false }, shape = KliszaShapes.dialog,
+    KliszaModalSlot(addToAlbumPicker) { visible, onExited ->
+        SettingChoiceDialog(R.string.settings_add_album_action, AddToAlbumAction.entries,
+            settings.addToAlbumAction, saving, ::addToAlbumActionLabel, { addToAlbumPicker = false },
+            visible = visible, onExited = onExited) {
+            onAddToAlbumAction(it)
+            addToAlbumPicker = false
+        }
+    }
+    KliszaAlertDialog(visible = viewerPicker, onDismissRequest = { viewerPicker = false }, shape = KliszaShapes.dialog,
         title = { Text(stringResource(R.string.settings_viewer_chrome)) }, text = {
             Column(Modifier.selectableGroup().verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior())) {
                 ViewerChrome.entries.forEach { chrome ->
@@ -187,7 +198,7 @@ internal fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed:
         }, confirmButton = {
             KliszaTextButton({ viewerPicker = false }) { Text(stringResource(R.string.claim_folders_cancel)) }
         })
-    if (themePicker) AlertDialog(onDismissRequest = { themePicker = false }, shape = KliszaShapes.dialog,
+    KliszaAlertDialog(visible = themePicker, onDismissRequest = { themePicker = false }, shape = KliszaShapes.dialog,
         title = { Text(stringResource(R.string.settings_theme)) }, text = {
             Column(Modifier.selectableGroup().verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior())) {
                 ThemeMode.entries.forEach { mode ->
@@ -204,7 +215,7 @@ internal fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed:
         }, confirmButton = {
             KliszaTextButton({ themePicker = false }) { Text(stringResource(R.string.claim_folders_cancel)) }
         })
-    if (densityPicker) AlertDialog(onDismissRequest = { densityPicker = false }, shape = KliszaShapes.dialog,
+    KliszaAlertDialog(visible = densityPicker, onDismissRequest = { densityPicker = false }, shape = KliszaShapes.dialog,
         title = { Text(stringResource(R.string.settings_grid_density)) }, text = {
             Column(Modifier.selectableGroup().verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior())) {
                 GridDensity.entries.forEach { density ->
@@ -235,10 +246,11 @@ internal fun VisibilitySwitch(checked: Boolean, saving: Boolean, label: Int, onC
 }
 
 @Composable
-private fun SmallImageThresholdDialog(current: Int, saving: Boolean, onDismiss: () -> Unit, onSave: (Int) -> Unit) {
+private fun SmallImageThresholdDialog(current: Int, saving: Boolean, onDismiss: () -> Unit,
+    visible: Boolean = true, onExited: () -> Unit = {}, onSave: (Int) -> Unit) {
     var input by rememberSaveable { mutableStateOf(current.toString()) }
     val pixels = input.toIntOrNull()?.takeIf { it > 0 }
-    AlertDialog(onDismiss, shape = KliszaShapes.dialog,
+    KliszaAlertDialog(visible = visible, onDismissRequest = onDismiss, shape = KliszaShapes.dialog, onExited = onExited,
         title = { Text(stringResource(R.string.settings_small_image_filter)) },
         text = {
             OutlinedTextField(input, { input = it }, modifier = Modifier.fillMaxWidth(), singleLine = true,
@@ -256,8 +268,9 @@ private fun SmallImageThresholdDialog(current: Int, saving: Boolean, onDismiss: 
 
 @Composable
 private fun <T> SettingChoiceDialog(title: Int, options: List<T>, current: T, saving: Boolean, label: (T) -> Int,
-    onDismiss: () -> Unit, detail: Int? = null, onAction: (T) -> Unit) {
-    AlertDialog(onDismissRequest = onDismiss, shape = KliszaShapes.dialog,
+    onDismiss: () -> Unit, detail: Int? = null, visible: Boolean = true, onExited: () -> Unit = {},
+    onAction: (T) -> Unit) {
+    KliszaAlertDialog(visible = visible, onDismissRequest = onDismiss, shape = KliszaShapes.dialog, onExited = onExited,
         title = { Text(stringResource(title), style = MaterialTheme.typography.titleLarge) },
         text = {
             Column(Modifier.selectableGroup().verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior())) {

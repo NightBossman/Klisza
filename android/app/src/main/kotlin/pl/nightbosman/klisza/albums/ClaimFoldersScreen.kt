@@ -104,7 +104,7 @@ fun ClaimFoldersScreen(state: ClaimFoldersState, index: InitialIndexState, onTog
         }
         Spacer(Modifier.height(16.dp))
     }
-    if (confirming) AlertDialog(onDismissRequest = { if (!state.saving) confirming = false },
+    KliszaAlertDialog(visible = confirming, onDismissRequest = { if (!state.saving) confirming = false },
         title = { Text(stringResource(R.string.claim_folder_action)) },
         text = { Text(stringResource(R.string.claim_folders_warning)) },
         confirmButton = {

@@ -20,11 +20,12 @@ import pl.nightbosman.klisza.core.model.AppSettings
 
 @Composable
 internal fun AlbumsDisplayDialog(settings: AppSettings, onDismiss: () -> Unit,
+    visible: Boolean = true, onExited: () -> Unit = {},
     onApply: (Int, Boolean, AlbumSort) -> Unit) {
     var columns by rememberSaveable { mutableIntStateOf(settings.albumColumns) }
     var list by rememberSaveable { mutableStateOf(settings.albumList) }
     var sort by rememberSaveable { mutableStateOf(settings.albumSort) }
-    AlertDialog(onDismissRequest = onDismiss, shape = KliszaShapes.dialog,
+    KliszaAlertDialog(visible = visible, onDismissRequest = onDismiss, shape = KliszaShapes.dialog, onExited = onExited,
         title = { Text(stringResource(R.string.albums_display)) }, text = {
             Column(Modifier.verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior())) {
                 Column(Modifier.selectableGroup()) {
