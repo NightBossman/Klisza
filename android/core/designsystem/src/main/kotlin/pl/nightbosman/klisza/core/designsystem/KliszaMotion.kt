@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
@@ -34,6 +35,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 val LocalKliszaAnimationsEnabled = staticCompositionLocalOf { true }
+val LocalOverlayActive = compositionLocalOf { true }
 
 /** Snappier expressive springs tuned to eliminate sluggish overshoot tails while staying fluid. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -124,8 +126,11 @@ fun <T> KliszaSectionTransition(
         label = "sectionTransition",
     ) { state ->
         val exiting = transition.targetState == EnterExitState.PostExit
-        Box(if (exiting) Modifier.blockExitingLayer() else Modifier) {
-            content(state)
+        val active = LocalOverlayActive.current && !exiting
+        CompositionLocalProvider(LocalOverlayActive provides active) {
+            Box(if (exiting) Modifier.blockExitingLayer() else Modifier) {
+                content(state)
+            }
         }
     }
 }
@@ -176,17 +181,19 @@ fun <T> KliszaScreenOverlay(
     target: T?,
     routeKey: (T) -> Any?,
     modifier: Modifier = Modifier,
-    instantExit: (T) -> Boolean = { false },
+    privateShield: (T) -> Boolean = { false },
     onCoverProgress: ((() -> Float) -> Unit)? = null,
+    onExited: () -> Unit = {},
     content: @Composable (T) -> Unit,
 ) {
     val animations = LocalKliszaAnimationsEnabled.current
+    val currentExited by rememberUpdatedState(onExited)
     var retained by remember { mutableStateOf(target) }
     val spatial = remember { Animatable(if (target != null) 1f else 0f) }
     val effects = remember { Animatable(if (target != null) 1f else 0f) }
     if (target != null) {
         retained = target
-    } else if (retained != null && (!animations || instantExit(retained!!))) {
+    } else if (retained != null && !animations) {
         retained = null
     }
     val readCover = remember(effects) { { effects.value.coerceIn(0f, 1f) } }
@@ -213,24 +220,31 @@ fun <T> KliszaScreenOverlay(
                 }
             }
             retained = null
+            currentExited()
         }
     }
     val shown = target ?: retained ?: return
     val slidePx = with(LocalDensity.current) { 18.dp.toPx() }
     val exiting = target == null
-    Box(modifier.fillMaxSize()
-        .graphicsLayer {
-            val s = spatial.value.coerceIn(0f, 1f)
-            val e = effects.value.coerceIn(0f, 1f)
-            alpha = e
-            val scale = 0.965f + 0.035f * s
-            scaleX = scale
-            scaleY = scale
-            translationY = (1f - s) * slidePx
-        }
-        .then(if (exiting) Modifier.blockExitingLayer() else Modifier)) {
-        KliszaSectionTransition(shown, Modifier.fillMaxSize(), contentKey = routeKey) { route ->
-            content(route)
+    CompositionLocalProvider(LocalOverlayActive provides !exiting) {
+        Surface(modifier.fillMaxSize()
+            .graphicsLayer {
+                val s = spatial.value.coerceIn(0f, 1f)
+                val e = effects.value.coerceIn(0f, 1f)
+                alpha = e
+                val scale = 0.965f + 0.035f * s
+                scaleX = scale
+                scaleY = scale
+                translationY = (1f - s) * slidePx
+            }
+            .then(if (exiting) Modifier.blockExitingLayer() else Modifier)) {
+            if (exiting && privateShield(shown)) {
+                Box(Modifier.fillMaxSize())
+            } else {
+                KliszaSectionTransition(shown, Modifier.fillMaxSize(), contentKey = routeKey) { route ->
+                    content(route)
+                }
+            }
         }
     }
 }

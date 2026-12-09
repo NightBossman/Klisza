@@ -58,7 +58,7 @@ internal fun StatsRoute(repository: StatsRepository, settings: AppSettings, allF
     }
     val read = if (!canReadMedia) StatsRead.NoAccess else key(readFlow) { readFlow.collectAsStateWithLifecycle(initialValue = StatsRead.Loading).value }
     val onBack: () -> Unit = { navigation.back() }
-    androidx.activity.compose.BackHandler(onBack = onBack)
+    androidx.activity.compose.BackHandler(enabled = LocalOverlayActive.current, onBack = onBack)
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets.systemBarsIgnoringVisibility))
             .then(if (viewer == null) Modifier else Modifier.clearAndSetSemantics { hideFromAccessibility() }).testTag("stats_screen")) {
@@ -69,54 +69,56 @@ internal fun StatsRoute(repository: StatsRepository, settings: AppSettings, allF
                     style = MaterialTheme.typography.headlineSmall)
             }
             val scroll = androidx.compose.foundation.lazy.rememberLazyListState()
-            when (read) {
-                StatsRead.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    KliszaLoadingIndicator(Modifier.size(48.dp))
-                }
-                StatsRead.NoAccess -> PhotosEmptyState(KliszaIcons.Lock, stringResource(R.string.onboarding_media_description),
-                    stringResource(R.string.onboarding_grant), onAction = onGrantMedia)
-                StatsRead.Failed -> PhotosEmptyState(KliszaIcons.TriangleAlert, stringResource(R.string.stats_read_failed),
-                    stringResource(R.string.onboarding_retry), onAction = { attempt++ }, error = true)
-                is StatsRead.Ready -> Box(Modifier.fillMaxSize()) {
-                    LazyColumn(state = scroll, modifier = Modifier.fillMaxSize().testTag("stats_scroll"),
-                        flingBehavior = rememberKliszaFlingBehavior(),
-                        contentPadding = PaddingValues(KliszaSpacing.screen),
-                        verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
-                    item {
-                        VisibilitySwitch(settings.includeHiddenInStats, saving, R.string.stats_include_hidden, setIncludeHidden)
-                        if (writeFailed) Text(stringResource(R.string.onboarding_write_failed), color = MaterialTheme.colorScheme.error)
-                        if (settings.includeHiddenInStats && !allFiles) Text(stringResource(R.string.stats_system_hidden_access),
-                            style = MaterialTheme.typography.bodySmall)
+            KliszaSectionTransition(read, Modifier.weight(1f).fillMaxWidth(), contentKey = { it::class }) { currentRead ->
+                when (currentRead) {
+                    StatsRead.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        KliszaLoadingIndicator(Modifier.size(48.dp))
                     }
-                    val snapshot = read.snapshot
-                    val gallery = snapshot.gallery
-                    item { StatsSummary(gallery) }
-                    item {
-                        StatsRecordSection(R.string.stats_photo_records, gallery.photoRecords, snapshot, loadThumbnail,
-                            onOpen = { navigation.openViewer(it.item.mediaId, settings.viewerChrome) },
-                            onGrid = { navigation.revealInGrid(it.item.mediaId, it.albumId, it.hidden) })
-                    }
-                    item {
-                        StatsRecordSection(R.string.stats_video_records, gallery.videoRecords, snapshot, loadThumbnail,
-                            onOpen = { navigation.openViewer(it.item.mediaId, settings.viewerChrome) },
-                            onGrid = { navigation.revealInGrid(it.item.mediaId, it.albumId, it.hidden) },
-                            totalDuration = gallery.videoDurationMs)
-                    }
-                    val breakdowns = snapshot.breakdowns
-                    item { StatsFormatsSection(breakdowns) }
-                    item { StatsCamerasSection(breakdowns) }
-                    item { StatsTimeSection(breakdowns.time, navigation::openStatsMonth) }
-                    item { StatsFoldersSection(breakdowns) }
-                    item { StatsScreenshotsSection(breakdowns.screenshotSources) }
-                    item { StatsBackupSection(snapshot.backup) }
-                    item { StatsTrashSection(snapshot.trash) }
-                    item {
-                        StatsSection(R.string.stats_data_quality) {
-                            StatsValue(R.string.stats_suspicious_dates, PolishFormats.number().format(gallery.suspiciousDates))
+                    StatsRead.NoAccess -> PhotosEmptyState(KliszaIcons.Lock, stringResource(R.string.onboarding_media_description),
+                        stringResource(R.string.onboarding_grant), onAction = onGrantMedia)
+                    StatsRead.Failed -> PhotosEmptyState(KliszaIcons.TriangleAlert, stringResource(R.string.stats_read_failed),
+                        stringResource(R.string.onboarding_retry), onAction = { attempt++ }, error = true)
+                    is StatsRead.Ready -> Box(Modifier.fillMaxSize()) {
+                        LazyColumn(state = scroll, modifier = Modifier.fillMaxSize().testTag("stats_scroll"),
+                            flingBehavior = rememberKliszaFlingBehavior(),
+                            contentPadding = PaddingValues(KliszaSpacing.screen),
+                            verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
+                        item {
+                            VisibilitySwitch(settings.includeHiddenInStats, saving, R.string.stats_include_hidden, setIncludeHidden)
+                            if (writeFailed) Text(stringResource(R.string.onboarding_write_failed), color = MaterialTheme.colorScheme.error)
+                            if (settings.includeHiddenInStats && !allFiles) Text(stringResource(R.string.stats_system_hidden_access),
+                                style = MaterialTheme.typography.bodySmall)
                         }
+                        val snapshot = currentRead.snapshot
+                        val gallery = snapshot.gallery
+                        item { StatsSummary(gallery) }
+                        item {
+                            StatsRecordSection(R.string.stats_photo_records, gallery.photoRecords, snapshot, loadThumbnail,
+                                onOpen = { navigation.openViewer(it.item.mediaId, settings.viewerChrome) },
+                                onGrid = { navigation.revealInGrid(it.item.mediaId, it.albumId, it.hidden) })
+                        }
+                        item {
+                            StatsRecordSection(R.string.stats_video_records, gallery.videoRecords, snapshot, loadThumbnail,
+                                onOpen = { navigation.openViewer(it.item.mediaId, settings.viewerChrome) },
+                                onGrid = { navigation.revealInGrid(it.item.mediaId, it.albumId, it.hidden) },
+                                totalDuration = gallery.videoDurationMs)
+                        }
+                        val breakdowns = snapshot.breakdowns
+                        item { StatsFormatsSection(breakdowns) }
+                        item { StatsCamerasSection(breakdowns) }
+                        item { StatsTimeSection(breakdowns.time, navigation::openStatsMonth) }
+                        item { StatsFoldersSection(breakdowns) }
+                        item { StatsScreenshotsSection(breakdowns.screenshotSources) }
+                        item { StatsBackupSection(snapshot.backup) }
+                        item { StatsTrashSection(snapshot.trash) }
+                        item {
+                            StatsSection(R.string.stats_data_quality) {
+                                StatsValue(R.string.stats_suspicious_dates, PolishFormats.number().format(gallery.suspiciousDates))
+                            }
+                        }
+                        }
+                        KliszaVerticalScrollbar(scroll)
                     }
-                    }
-                    KliszaVerticalScrollbar(scroll)
                 }
             }
         }

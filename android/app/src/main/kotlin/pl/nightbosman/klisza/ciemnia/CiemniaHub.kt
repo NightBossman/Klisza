@@ -74,38 +74,47 @@ internal fun CiemniaRoute(model: CiemniaViewModel?, onBack: () -> Unit,
         onDispose { model?.closeHub() }
     }
     LaunchedEffect(state.step) { if (state.step is PairingStep.Confirm) scanning = false }
-    BackHandler(onBack = ::close)
-    if (scanning) {
-        PairingPage(R.string.ciemnia_scan, ::close) {
-            Text(stringResource(R.string.ciemnia_scan_hint))
-            PairingCamera(Modifier.fillMaxWidth().height(300.dp).clip(KliszaShapes.card)
-                .background(Color.Black).semantics { hideFromAccessibility() }, onCode = {
-                    scanning = false
-                    model?.offerPairing(it)
-                }, onUnavailable = {
-                    scanning = false
-                    cameraProblem = R.string.ciemnia_camera_unavailable
-                })
+    BackHandler(enabled = LocalOverlayActive.current, onBack = ::close)
+    val subPage = when {
+        scanning -> 1
+        showingDiagnostics && model != null -> 2
+        showingLog && model != null -> 3
+        else -> 0
+    }
+    KliszaSectionTransition(subPage, Modifier.fillMaxSize()) { page ->
+        when (page) {
+            1 -> PairingPage(R.string.ciemnia_scan, ::close) {
+                Text(stringResource(R.string.ciemnia_scan_hint))
+                PairingCamera(Modifier.fillMaxWidth().height(300.dp).clip(KliszaShapes.card)
+                    .background(Color.Black).semantics { hideFromAccessibility() }, onCode = {
+                        scanning = false
+                        model?.offerPairing(it)
+                    }, onUnavailable = {
+                        scanning = false
+                        cameraProblem = R.string.ciemnia_camera_unavailable
+                    })
+            }
+            2 -> if (model != null) {
+                val diagnostics by model.diagnostics.collectAsStateWithLifecycle()
+                LaunchedEffect(model, state.device?.deviceId) {
+                    if (!diagnostics.running && diagnostics.checks.isEmpty()) model.runDiagnostics()
+                }
+                PairingPage(R.string.ciemnia_diagnostics_title, ::close) {
+                    CiemniaDiagnostics(diagnostics, model::runDiagnostics, model::measureThroughput)
+                }
+            }
+            3 -> if (model != null) {
+                val entries by model.eventLog.collectAsStateWithLifecycle(emptyList())
+                CiemniaEventLog(entries, state.eventLogFailed, ::close)
+            }
+            else -> CiemniaHub(state, model, cameraProblem, ::close, onScan = {
+                cameraProblem = null
+                if (context.hasPermission(Manifest.permission.CAMERA)) scanning = true
+                else cameraPermission.launch(Manifest.permission.CAMERA)
+            }.takeIf { model != null }, onPermissions = { context.openAppSettings() },
+                loadThumbnail = loadThumbnail, onReveal = onReveal, onDiagnose = { showingDiagnostics = true },
+                onShowLog = { showingLog = true })
         }
-    } else if (showingDiagnostics && model != null) {
-        val diagnostics by model.diagnostics.collectAsStateWithLifecycle()
-        LaunchedEffect(model, state.device?.deviceId) {
-            if (!diagnostics.running && diagnostics.checks.isEmpty()) model.runDiagnostics()
-        }
-        PairingPage(R.string.ciemnia_diagnostics_title, ::close) {
-            CiemniaDiagnostics(diagnostics, model::runDiagnostics, model::measureThroughput)
-        }
-    } else if (showingLog && model != null) {
-        val entries by model.eventLog.collectAsStateWithLifecycle(emptyList())
-        CiemniaEventLog(entries, state.eventLogFailed, ::close)
-    } else {
-        CiemniaHub(state, model, cameraProblem, ::close, onScan = {
-            cameraProblem = null
-            if (context.hasPermission(Manifest.permission.CAMERA)) scanning = true
-            else cameraPermission.launch(Manifest.permission.CAMERA)
-        }.takeIf { model != null }, onPermissions = { context.openAppSettings() },
-            loadThumbnail = loadThumbnail, onReveal = onReveal, onDiagnose = { showingDiagnostics = true },
-            onShowLog = { showingLog = true })
     }
     val target = state.step as? PairingStep.Confirm
     if (target != null) {

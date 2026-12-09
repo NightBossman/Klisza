@@ -165,7 +165,7 @@ private fun TrashScreen(entries: List<TrashTile>?, showPrivate: Boolean, onBack:
             } else selection = emptySet()
         }
     }
-    BackHandler(onBack = back)
+    BackHandler(enabled = LocalOverlayActive.current, onBack = back)
     confirmation?.let { targets ->
         ConfirmTrashDeletion(targets, privateCount > 0, onDismiss = { confirmation = null }) {
             confirmation = null

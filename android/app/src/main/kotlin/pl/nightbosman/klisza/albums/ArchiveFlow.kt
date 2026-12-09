@@ -46,7 +46,7 @@ internal fun ArchiveFlow(albumId: String, album: AlbumEntity?, gridLoading: Bool
     }
     val step by stepFlow.collectAsStateWithLifecycle(null)
     val goBack = { if (!saving) onBack() }
-    BackHandler(onBack = goBack)
+    BackHandler(enabled = LocalOverlayActive.current, onBack = goBack)
 
     fun advance(target: ArchiveStep, action: () -> Unit = {}) {
         if (saving) return
@@ -90,40 +90,44 @@ internal fun ArchiveFlow(albumId: String, album: AlbumEntity?, gridLoading: Bool
                 readFailed -> Text(stringResource(R.string.album_archive_read_failed), color = MaterialTheme.colorScheme.error)
                 gridLoading || step == null -> CircularProgressIndicator()
                 album?.archiveToCiemnia != true -> Text(stringResource(R.string.album_unavailable))
-                else -> when (step) {
-                    ArchiveStep.CLEAN -> {
-                        Text(stringResource(R.string.album_archive_clean), style = MaterialTheme.typography.titleLarge)
-                        Text(stringResource(R.string.album_archive_clean_help))
-                        if (onCleaner != null) KliszaButton({ advance(ArchiveStep.SEND, onCleaner) },
-                            Modifier.fillMaxWidth(), enabled = !saving) { Text(stringResource(R.string.cleaner_album_action)) }
-                        ArchiveSkip(saving) { advance(ArchiveStep.SEND) }
-                    }
-                    ArchiveStep.SEND -> {
-                        val missingFlow = remember(model, albumId) {
-                            model.missingArchive(albumId).catch {
-                                if (it !is SQLiteException) throw it
-                                readFailed = true
+                else -> KliszaSectionTransition(step, Modifier.fillMaxWidth()) { activeStep ->
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit * 2)) {
+                        when (activeStep) {
+                            ArchiveStep.CLEAN -> {
+                                Text(stringResource(R.string.album_archive_clean), style = MaterialTheme.typography.titleLarge)
+                                Text(stringResource(R.string.album_archive_clean_help))
+                                if (onCleaner != null) KliszaButton({ advance(ArchiveStep.SEND, onCleaner) },
+                                    Modifier.fillMaxWidth(), enabled = !saving) { Text(stringResource(R.string.cleaner_album_action)) }
+                                ArchiveSkip(saving) { advance(ArchiveStep.SEND) }
                             }
+                            ArchiveStep.SEND -> {
+                                val missingFlow = remember(model, albumId) {
+                                    model.missingArchive(albumId).catch {
+                                        if (it !is SQLiteException) throw it
+                                        readFailed = true
+                                    }
+                                }
+                                val missing by missingFlow.collectAsStateWithLifecycle(null)
+                                Text(stringResource(R.string.album_archive_send_missing), style = MaterialTheme.typography.titleLarge)
+                                missing?.let { ArchiveSendSummary(it, ciemnia.lastMeasuredThroughput()) }
+                                KliszaButton(::send, Modifier.fillMaxWidth(), enabled = !saving && (missing?.count ?: 0) > 0) {
+                                    Text(stringResource(R.string.album_archive_send_missing))
+                                }
+                                ArchiveSkip(saving) { advance(ArchiveStep.FREE_SPACE) }
+                            }
+                            ArchiveStep.FREE_SPACE -> {
+                                Text(stringResource(R.string.album_archive_free_space), style = MaterialTheme.typography.titleLarge)
+                                Text(stringResource(R.string.album_archive_free_space_help))
+                                KliszaButton({ confirmFreeSpace = true }, Modifier.fillMaxWidth(), enabled = !saving && canFreeSpace) {
+                                    Text(stringResource(R.string.album_archive_send_and_free))
+                                }
+                                KliszaTextButton({ advance(ArchiveStep.CLEAN, onBack) }, Modifier.fillMaxWidth(), enabled = !saving) {
+                                    Text(stringResource(if (canFreeSpace) R.string.album_archive_skip else R.string.album_archive_done))
+                                }
+                            }
+                            null -> Unit
                         }
-                        val missing by missingFlow.collectAsStateWithLifecycle(null)
-                        Text(stringResource(R.string.album_archive_send_missing), style = MaterialTheme.typography.titleLarge)
-                        missing?.let { ArchiveSendSummary(it, ciemnia.lastMeasuredThroughput()) }
-                        KliszaButton(::send, Modifier.fillMaxWidth(), enabled = !saving && (missing?.count ?: 0) > 0) {
-                            Text(stringResource(R.string.album_archive_send_missing))
-                        }
-                        ArchiveSkip(saving) { advance(ArchiveStep.FREE_SPACE) }
                     }
-                    ArchiveStep.FREE_SPACE -> {
-                        Text(stringResource(R.string.album_archive_free_space), style = MaterialTheme.typography.titleLarge)
-                        Text(stringResource(R.string.album_archive_free_space_help))
-                        KliszaButton({ confirmFreeSpace = true }, Modifier.fillMaxWidth(), enabled = !saving && canFreeSpace) {
-                            Text(stringResource(R.string.album_archive_send_and_free))
-                        }
-                        KliszaTextButton({ advance(ArchiveStep.CLEAN, onBack) }, Modifier.fillMaxWidth(), enabled = !saving) {
-                            Text(stringResource(if (canFreeSpace) R.string.album_archive_skip else R.string.album_archive_done))
-                        }
-                    }
-                    null -> Unit
                 }
             }
             if (writeFailed) Text(stringResource(R.string.album_archive_write_failed), color = MaterialTheme.colorScheme.error)

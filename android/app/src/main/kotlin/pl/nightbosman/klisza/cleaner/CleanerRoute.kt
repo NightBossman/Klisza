@@ -101,7 +101,7 @@ internal fun CleanerRoute(cleaner: Cleaner, settings: AppSettings, albumName: St
             else notice.showSnackbar(actionFailed)
         }
     }
-    BackHandler { navigation.back() }
+    BackHandler(enabled = LocalOverlayActive.current) { navigation.back() }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets.systemBarsIgnoringVisibility))
             .then(if (viewer == null) Modifier else Modifier.clearAndSetSemantics { hideFromAccessibility() })
@@ -116,22 +116,35 @@ internal fun CleanerRoute(cleaner: Cleaner, settings: AppSettings, albumName: St
                 }
             }
             Box(Modifier.weight(1f)) {
-                when (read) {
-                    null -> PhotosEmptyState(KliszaIcons.Lock, stringResource(R.string.onboarding_media_description),
-                        stringResource(R.string.onboarding_grant), onGrantMedia)
-                    CleanerRead.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        KliszaLoadingIndicator(Modifier.size(48.dp))
-                    }
-                    CleanerRead.Failed -> PhotosEmptyState(KliszaIcons.TriangleAlert, stringResource(R.string.cleaner_read_failed),
-                        stringResource(R.string.onboarding_retry), { attempt++ })
-                    is CleanerRead.Ready -> {
-                        if (result == null) CleanerOverview(read.snapshot, scroll, loadThumbnail, navigation::openCleanerCategory)
-                        else CleanerCategoryContent(result, selected, loadThumbnail, navigation::select,
-                            open = { item, group ->
-                                navigation.openCleanerViewer(item.mediaId, group.keeper?.mediaId, settings.viewerChrome)
-                            }, ignore = ignore, reveal = reveal, move = moveToTrash,
-                            allFiles = allFiles, onGrantFiles = onGrantFiles, settings = settings,
-                            onDensity = onDensity, active = viewer == null)
+                val contentKey = when (read) {
+                    null -> "no_access"
+                    CleanerRead.Loading -> "loading"
+                    CleanerRead.Failed -> "failed"
+                    is CleanerRead.Ready -> result?.category?.name ?: "overview"
+                }
+                KliszaSectionTransition(contentKey, Modifier.fillMaxSize()) { key ->
+                    when {
+                        key == "no_access" -> PhotosEmptyState(KliszaIcons.Lock, stringResource(R.string.onboarding_media_description),
+                            stringResource(R.string.onboarding_grant), onGrantMedia)
+                        key == "loading" -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            KliszaLoadingIndicator(Modifier.size(48.dp))
+                        }
+                        key == "failed" -> PhotosEmptyState(KliszaIcons.TriangleAlert, stringResource(R.string.cleaner_read_failed),
+                            stringResource(R.string.onboarding_retry), { attempt++ })
+                        else -> {
+                            val ready = read as? CleanerRead.Ready
+                            val cat = ready?.snapshot?.categories?.firstOrNull { it.category.name == key }
+                            if (cat == null && ready != null) {
+                                CleanerOverview(ready.snapshot, scroll, loadThumbnail, navigation::openCleanerCategory)
+                            } else if (cat != null) {
+                                CleanerCategoryContent(cat, selected, loadThumbnail, navigation::select,
+                                    open = { item, group ->
+                                        navigation.openCleanerViewer(item.mediaId, group.keeper?.mediaId, settings.viewerChrome)
+                                    }, ignore = ignore, reveal = reveal, move = moveToTrash,
+                                    allFiles = allFiles, onGrantFiles = onGrantFiles, settings = settings,
+                                    onDensity = onDensity, active = viewer == null)
+                            }
+                        }
                     }
                 }
                 if (viewer == null) AlbumSnackbarHost(notice, Modifier.align(Alignment.BottomCenter))
