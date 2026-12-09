@@ -23,6 +23,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import pl.nightbosman.klisza.BenchmarkMediaSetup
+import pl.nightbosman.klisza.core.designsystem.KliszaMotion
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -73,8 +74,14 @@ internal class ViewerMotion(val opening: ViewerOpening?, animations: Boolean) {
         val closing = exit != null
         val target = if (closing) 0f else 1f
         if (animations) coroutineScope {
-            launch { spatial.animateTo(target, scheme.defaultSpatialSpec()) }
-            launch { effects.animateTo(target, scheme.fastEffectsSpec()) }
+            if (closing && exit?.tile == null) {
+                spatial.snapTo(0f)
+                effects.animateTo(0f, KliszaMotion.viewerEffects())
+            } else {
+                val spatialSpec = if (closing) KliszaMotion.viewerCloseSpatial() else KliszaMotion.viewerOpenSpatial()
+                launch { spatial.animateTo(target, spatialSpec) }
+                launch { effects.animateTo(target, KliszaMotion.viewerEffects()) }
+            }
         } else {
             spatial.snapTo(target)
             effects.snapTo(target)

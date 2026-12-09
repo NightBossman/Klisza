@@ -389,9 +389,12 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                     val selected = navigation.state.value.selected
                     if (selected.any { it in ids }) navigation.select(selected - ids)
                 }
+                var lastSelectionSummary by remember { mutableStateOf(selectionSummary) }
+                if (selectionSummary != null) lastSelectionSummary = selectionSummary
                 val selectionActions: @Composable () -> Unit = {
-                    if (selectionSummary != null && toggleFavorites != null && state.access.canReadMedia) {
-                        SelectionActionBar(selectionSummary, { toggleFavorites(navigation.state.value.selected) },
+                    val activeSummary = selectionSummary ?: lastSelectionSummary
+                    if (activeSummary != null && toggleFavorites != null && state.access.canReadMedia) {
+                        SelectionActionBar(activeSummary, { toggleFavorites(navigation.state.value.selected) },
                             openAddToAlbum?.let { open ->
                                 {
                                     val chosen = navigation.state.value.selected

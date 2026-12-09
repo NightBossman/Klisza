@@ -32,7 +32,7 @@ internal class ViewerCopyEffect {
     suspend fun pressIn() = press.animateTo(1f,
         tween((VIEWER_COPY_HOLD_MS - PRESS_DELAY_MS).toInt(), easing = LinearOutSlowInEasing))
 
-    suspend fun release() = press.animateTo(0f, spring(dampingRatio = .55f, stiffness = Spring.StiffnessMediumLow))
+    suspend fun release() = press.animateTo(0f, spring(dampingRatio = .72f, stiffness = Spring.StiffnessMedium))
 
     suspend fun flash() {
         flash.animateTo(1f, tween(90, easing = LinearOutSlowInEasing))
@@ -61,7 +61,7 @@ internal fun Modifier.holdToCopy(effect: ViewerCopyEffect, animations: Boolean, 
         } == true
         pressing.cancel()
         if (cancelled) {
-            if (animations) scope.launch { effect.release() }
+            if (animations && effect.press.value > 0f) scope.launch { effect.release() }
             return@awaitEachGesture
         }
         onCopy()

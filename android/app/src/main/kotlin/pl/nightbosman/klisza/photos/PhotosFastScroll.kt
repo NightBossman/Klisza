@@ -366,4 +366,4 @@ private val YearChipShape = RoundedCornerShape(10.dp)
 private val BubbleShape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 6.dp, bottomEnd = 20.dp)
 private const val SCROLL_IDLE_HIDE_MS = 900L
 private const val SEEK_IDLE_HIDE_MS = 1500L
-private const val DRAG_BUBBLE_DISMISS_MS = 220L
+private const val DRAG_BUBBLE_DISMISS_MS = 150L

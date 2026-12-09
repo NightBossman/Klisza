@@ -32,7 +32,7 @@ import pl.nightbosman.klisza.core.model.MediaDimensions
 import pl.nightbosman.klisza.core.model.PolishFormats
 
 @Composable
-internal fun DetailsPanel(item: GridMediaItem, uri: Uri, indexed: IndexedViewerDetails?, onDismiss: () -> Unit) {
+internal fun DetailsPanelContent(item: GridMediaItem, uri: Uri, indexed: IndexedViewerDetails?) {
     val context = LocalContext.current
     val zone = ZoneId.systemDefault()
     val content by produceState<MediaDetails?>(null, context, uri, zone) {
@@ -55,7 +55,7 @@ internal fun DetailsPanel(item: GridMediaItem, uri: Uri, indexed: IndexedViewerD
     )
     val hdr = content?.hdr == true || record?.isHdr == true || item.isHdr
     val number = remember { PolishFormats.number() }
-    ViewerSheet(R.string.viewer_details, onDismiss) {
+    ViewerSheetBody(R.string.viewer_details) {
         Column(Modifier.fillMaxWidth().padding(horizontal = KliszaSpacing.screen),
             verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
             DetailsSection(R.string.details_file) {

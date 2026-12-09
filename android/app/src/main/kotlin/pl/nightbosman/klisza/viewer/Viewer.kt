@@ -8,6 +8,7 @@ import android.view.View
 import android.widget.ImageView
 import android.util.Size
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -63,6 +64,9 @@ import pl.nightbosman.klisza.albums.galleryUri
 import pl.nightbosman.klisza.albums.inPrivateAlbum
 import pl.nightbosman.klisza.core.data.IndexedViewerDetails
 import pl.nightbosman.klisza.core.data.ViewerMetadata
+import pl.nightbosman.klisza.core.designsystem.KliszaBottomSheetPresence
+import pl.nightbosman.klisza.core.designsystem.KliszaMotionScheme
+import pl.nightbosman.klisza.core.designsystem.KliszaSectionTransition
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
 import pl.nightbosman.klisza.core.designsystem.KliszaHaptic
 import pl.nightbosman.klisza.core.designsystem.KliszaSpecialColors
@@ -239,25 +243,36 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
             LaunchedEffect(sheetItem?.mediaId) {
                 if (sheetItem == null) sheetFor = null
             }
-            if (sheetItem != null && showDetails) {
-                key(sheetItem.mediaId, sheetItem.generationModified, sheetItem.modifiedAtMs, sheetItem.sizeBytes, sheetItem.path) {
-                    val indexed by remember(observeDetails) { observeDetails?.invoke(sheetItem.mediaId) ?: flowOf(null) }
-                        .collectAsStateWithLifecycle(initialValue = null)
-                    DetailsPanel(sheetItem, uriFor(sheetItem), indexed, onDismiss = { sheetFor = null })
-                }
-            } else if (sheetItem != null) {
-                val failures = ViewerAction.entries.associateWith { stringResource(it.failure) }
-                ViewerOptionsSheet(sheetItem.mediaType, onDismiss = { sheetFor = null }, onDetails = { showDetails = true },
-                    fromPrivate = privateAlbum, systemActions = sheetItem.mediaId !in localUris,
-                    onAddToAlbum = onAddToAlbum?.let { open -> { sheetFor = null; open(sheetItem) } },
-                    onSetCover = onSetCover?.takeIf { sheetItem.mediaStoreId != null }
-                        ?.let { save -> { sheetFor = null; save(sheetItem.mediaId) } },
-                    onRename = onRename?.takeIf { sheetItem.mediaStoreId != null }
-                        ?.let { rename -> { sheetFor = null; rename(sheetItem.mediaId) } },
-                    onWatermark = onWatermark?.let { open -> { sheetFor = null; open(sheetItem, uriFor(sheetItem)) } }) { action ->
-                    sheetFor = null
-                    if (!launchViewerAction(context, sheetItem, uriFor(sheetItem), action)) {
-                        scope.launch { notice.showSnackbar(failures.getValue(action)) }
+            val failures = ViewerAction.entries.associateWith { stringResource(it.failure) }
+            // Single sheet host lets Options morph directly into Details without recreating a second Dialog window.
+            KliszaBottomSheetPresence(sheetItem, onDismissRequest = { sheetFor = null }) { currentItem ->
+                val sizeModifier = if (animations) Modifier.animateContentSize(KliszaMotionScheme.defaultSpatialSpec())
+                    else Modifier
+                Box(Modifier.fillMaxWidth().then(sizeModifier)) {
+                    KliszaSectionTransition(showDetails, Modifier.fillMaxWidth()) { showingDetails ->
+                        if (showingDetails) {
+                            key(currentItem.mediaId, currentItem.generationModified, currentItem.modifiedAtMs,
+                                currentItem.sizeBytes, currentItem.path) {
+                                val indexed by remember(observeDetails) {
+                                    observeDetails?.invoke(currentItem.mediaId) ?: flowOf(null)
+                                }.collectAsStateWithLifecycle(initialValue = null)
+                                DetailsPanelContent(currentItem, uriFor(currentItem), indexed)
+                            }
+                        } else {
+                            ViewerOptionsContent(currentItem.mediaType, onDetails = { showDetails = true },
+                                fromPrivate = privateAlbum, systemActions = currentItem.mediaId !in localUris,
+                                onAddToAlbum = onAddToAlbum?.let { open -> { sheetFor = null; open(currentItem) } },
+                                onSetCover = onSetCover?.takeIf { currentItem.mediaStoreId != null }
+                                    ?.let { save -> { sheetFor = null; save(currentItem.mediaId) } },
+                                onRename = onRename?.takeIf { currentItem.mediaStoreId != null }
+                                    ?.let { rename -> { sheetFor = null; rename(currentItem.mediaId) } },
+                                onWatermark = onWatermark?.let { open -> { sheetFor = null; open(currentItem, uriFor(currentItem)) } }) { action ->
+                                sheetFor = null
+                                if (!launchViewerAction(context, currentItem, uriFor(currentItem), action)) {
+                                    scope.launch { notice.showSnackbar(failures.getValue(action)) }
+                                }
+                            }
+                        }
                     }
                 }
             }

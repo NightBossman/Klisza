@@ -31,7 +31,7 @@ import pl.nightbosman.klisza.core.model.GridMediaItem
 import pl.nightbosman.klisza.photos.FavoriteIcon
 
 /** System bars usually start moving within a frame; if they never reach the target, Klisza animates on its own. */
-private const val SYSTEM_BARS_TIMEOUT_MS = 1_000L
+private const val SYSTEM_BARS_TIMEOUT_MS = 450L
 
 /** 1 when the controls are fully shown. When Klisza drives the system bars, this follows the status bar's own
  *  animation, so the controls and the bars move as one; otherwise it animates by itself. */
@@ -48,7 +48,7 @@ internal fun viewerChromeProgress(visible: Boolean, followSystemBars: Boolean): 
     val barsFraction = remember(bars, full, density) {
         { full.getTop(density).takeIf { it > 0 }?.let { (bars.getTop(density).toFloat() / it).coerceIn(0f, 1f) } }
     }
-    val spec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val spec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     LaunchedEffect(target, followSystemBars, animations) {
         if (followSystemBars && animations && barsFraction() != null) {
             followBars = true

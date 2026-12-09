@@ -25,7 +25,6 @@ import pl.nightbosman.klisza.MainActivity
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.albums.privateShareUri
 import pl.nightbosman.klisza.core.designsystem.KliszaIconSizes
-import pl.nightbosman.klisza.core.designsystem.KliszaShapes
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
 import pl.nightbosman.klisza.core.designsystem.rememberKliszaFlingBehavior
 import pl.nightbosman.klisza.core.designsystem.icons.Copy
@@ -51,11 +50,11 @@ internal enum class ViewerAction(val label: Int, val failure: Int) {
 }
 
 @Composable
-internal fun ViewerOptionsSheet(type: MediaType, onDismiss: () -> Unit, onDetails: () -> Unit,
+internal fun ViewerOptionsContent(type: MediaType, onDetails: () -> Unit,
     onWatermark: (() -> Unit)?, onAddToAlbum: (() -> Unit)? = null, onSetCover: (() -> Unit)? = null,
     onRename: (() -> Unit)? = null, fromPrivate: Boolean = false, systemActions: Boolean = true,
     onAction: (ViewerAction) -> Unit) {
-    ViewerSheet(R.string.viewer_options, onDismiss) {
+    ViewerSheetBody(R.string.viewer_options) {
         if (onAddToAlbum != null) ViewerOption(if (fromPrivate) R.string.private_take_out else R.string.add_to_album,
             if (fromPrivate) KliszaIcons.FolderInput else KliszaIcons.FolderPlus, onAddToAlbum)
         if (onSetCover != null) ViewerOption(R.string.viewer_set_album_cover, KliszaIcons.Image, onSetCover)
@@ -76,17 +75,13 @@ internal fun ViewerOptionsSheet(type: MediaType, onDismiss: () -> Unit, onDetail
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ViewerSheet(title: Int, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), shape = KliszaShapes.sheet) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior())
-            .padding(bottom = KliszaSpacing.screen)) {
-            Text(stringResource(title), Modifier.padding(horizontal = KliszaSpacing.screen)
-                .padding(bottom = KliszaSpacing.unit).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-            content()
-        }
+internal fun ViewerSheetBody(title: Int, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior())
+        .padding(bottom = KliszaSpacing.screen)) {
+        Text(stringResource(title), Modifier.padding(horizontal = KliszaSpacing.screen)
+            .padding(bottom = KliszaSpacing.unit).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+        content()
     }
 }
 

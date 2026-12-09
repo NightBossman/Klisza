@@ -83,7 +83,8 @@ internal fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettin
     LaunchedEffect(tab, selecting) {
         barOffset = 0f
         if (pager.currentPage != tab.ordinal) {
-            if (animations) pager.animateScrollToPage(tab.ordinal) else pager.scrollToPage(tab.ordinal)
+            if (animations) pager.animateScrollToPage(tab.ordinal, animationSpec = KliszaMotion.pagerSpec())
+            else pager.scrollToPage(tab.ordinal)
         }
     }
     LaunchedEffect(pager) {
@@ -123,16 +124,22 @@ internal fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettin
                         val offset = barOffset.coerceIn(-placeable.height.toFloat(), 0f).roundToInt()
                         layout(placeable.width, placeable.height + offset) { placeable.placeRelative(0, offset) }
                     }
-                if (selection == null) GalleryTopBar(tab, onTab, onSettings, onCiemnia, barModifier, sort,
-                    onSort.takeIf { tab == GalleryTab.PHOTOS }, onAlbumsDisplay.takeIf { tab == GalleryTab.ALBUMS }, onStats, onCleaner, ciemnia)
-                else SelectionTopBar(selection, onClearSelection, barModifier)
+                Box(barModifier.fillMaxWidth()) {
+                    GalleryTopBar(tab, onTab, onSettings, onCiemnia,
+                        if (selecting) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier,
+                        sort, onSort.takeIf { tab == GalleryTab.PHOTOS },
+                        onAlbumsDisplay.takeIf { tab == GalleryTab.ALBUMS }, onStats, onCleaner, ciemnia)
+                    KliszaOverlayBarTransition(selection, Modifier.matchParentSize(),
+                        slideDirection = -0.35f, slideDistance = 10.dp) { summary ->
+                        SelectionTopBar(summary, onClearSelection, Modifier.fillMaxSize())
+                    }
+                }
                 Box(Modifier.fillMaxWidth().onSizeChanged { progressHeight = it.height }) { indexProgress() }
             }
             GallerySnackbar(notice, showNotice, bottomPadding, Modifier.align(Alignment.BottomCenter))
-            if (selecting) {
-                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { selectionBarHeight = it.height }) {
-                    selectionActions()
-                }
+            KliszaOverlayBarTransition(selection, Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .onSizeChanged { selectionBarHeight = it.height }, slideDirection = 1f, slideDistance = 28.dp) {
+                selectionActions()
             }
         }
     }
@@ -206,7 +213,7 @@ private fun GalleryTabs(tab: GalleryTab, onTab: (GalleryTab) -> Unit, modifier: 
     BoxWithConstraints(modifier.height(segmentHeight + 8.dp).selectableGroup()) {
         val width = maxWidth / 2
         val tabProgress = animateFloatAsState(if (tab == GalleryTab.PHOTOS) 0f else 1f,
-            if (animations) motion.defaultSpatialSpec() else snap(), label = "tabPosition")
+            if (animations) KliszaMotion.tabIndicatorSpec() else snap(), label = "tabPosition")
         Box(Modifier.fillMaxWidth().height(segmentHeight).align(Alignment.Center)
             .background(MaterialTheme.colorScheme.surfaceContainer, KliszaShapes.button))
         Box(Modifier.width(width).height(segmentHeight).align(Alignment.CenterStart)

@@ -24,7 +24,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -181,16 +183,25 @@ private fun TrashScreen(entries: List<TrashTile>?, showPrivate: Boolean, onBack:
             }
         }
     }
+    val trashSelection = remember(chosen) {
+        if (chosen.isEmpty()) null else SelectionSummary(chosen.size, chosen.fold(0L) { bytes, item ->
+            bytes + item.sizeBytes.coerceIn(0, Long.MAX_VALUE - bytes)
+        }, chosen.count { it.transferState == TransferState.RECEIVED })
+    }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).testTag("trash_screen")) {
-        if (chosen.isEmpty()) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 4.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 4.dp, end = 8.dp)
+                .then(if (trashSelection != null) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier),
+                verticalAlignment = Alignment.CenterVertically) {
                 BackButton(back, enabled = !writing)
                 Text(stringResource(if (showPrivate) R.string.albums_private else R.string.albums_trash),
                     Modifier.padding(start = 4.dp, end = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             }
-        } else SelectionTopBar(SelectionSummary(chosen.size, chosen.fold(0L) { bytes, item ->
-            bytes + item.sizeBytes.coerceIn(0, Long.MAX_VALUE - bytes)
-        }, chosen.count { it.transferState == TransferState.RECEIVED }), back)
+            KliszaOverlayBarTransition(trashSelection, Modifier.matchParentSize(),
+                slideDirection = -0.35f, slideDistance = 10.dp) { summary ->
+                SelectionTopBar(summary, back, Modifier.fillMaxSize())
+            }
+        }
         Box(Modifier.weight(1f)) {
             when {
                 entries == null -> unavailable()
@@ -204,22 +215,24 @@ private fun TrashScreen(entries: List<TrashTile>?, showPrivate: Boolean, onBack:
             }
             AlbumSnackbarHost(notice, Modifier.align(Alignment.BottomCenter))
         }
-        if (chosen.isNotEmpty()) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = KliszaSpacing.screen)) {
-                KliszaButton(onClick = {
-                    val ids = chosen.mapTo(linkedSetOf()) { it.mediaId }
-                    writing = true
-                    scope.launch { restoreItems(ids) }
-                }, modifier = Modifier.fillMaxWidth().testTag("trash_restore"), enabled = !writing) {
-                    Text(stringResource(R.string.trash_restore))
+        KliszaSectionTransition(chosen.isNotEmpty() to visible.isNotEmpty(), Modifier.fillMaxWidth()) { (hasChosen, hasVisible) ->
+            if (hasChosen) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = KliszaSpacing.screen)) {
+                    KliszaButton(onClick = {
+                        val ids = chosen.mapTo(linkedSetOf()) { it.mediaId }
+                        writing = true
+                        scope.launch { restoreItems(ids) }
+                    }, modifier = Modifier.fillMaxWidth().testTag("trash_restore"), enabled = !writing) {
+                        Text(stringResource(R.string.trash_restore))
+                    }
+                    KliszaTextButton({ confirmation = chosen }, Modifier.fillMaxWidth().testTag("trash_delete"), enabled = !writing) {
+                        Text(stringResource(R.string.trash_delete), color = MaterialTheme.colorScheme.error)
+                    }
                 }
-                KliszaTextButton({ confirmation = chosen }, Modifier.fillMaxWidth().testTag("trash_delete"), enabled = !writing) {
-                    Text(stringResource(R.string.trash_delete), color = MaterialTheme.colorScheme.error)
+            } else if (hasVisible) {
+                KliszaTextButton({ confirmation = visible }, Modifier.fillMaxWidth().testTag("trash_empty_action"), enabled = !writing) {
+                    Text(stringResource(R.string.trash_empty_action), color = MaterialTheme.colorScheme.error)
                 }
-            }
-        } else if (visible.isNotEmpty()) {
-            KliszaTextButton({ confirmation = visible }, Modifier.fillMaxWidth().testTag("trash_empty_action"), enabled = !writing) {
-                Text(stringResource(R.string.trash_empty_action), color = MaterialTheme.colorScheme.error)
             }
         }
     }

@@ -11,8 +11,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -26,6 +30,7 @@ import pl.nightbosman.klisza.core.designsystem.icons.*
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.model.*
 import pl.nightbosman.klisza.core.model.Collection
+import pl.nightbosman.klisza.navigation.LocalGalleryBottomPadding
 import pl.nightbosman.klisza.navigation.SelectionTopBar
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -44,28 +49,42 @@ internal fun AlbumScreen(album: AlbumEntity?, collection: Collection?, selection
         album != null -> albumTitle(album)
         else -> stringResource(R.string.albums_title)
     }
+    val selecting = selection != null
+    val density = LocalDensity.current
+    var selectionBarHeight by remember { mutableIntStateOf(0) }
+    val bottomPadding = with(density) { if (selecting) selectionBarHeight.toDp() else 0.dp }
     val insets = WindowInsets.safeDrawing.union(WindowInsets.systemBarsIgnoringVisibility)
     Column(Modifier.fillMaxSize().windowInsetsPadding(insets).testTag("album_detail")) {
-        if (selection == null) {
-            Row(Modifier.fillMaxWidth().heightIn(min = AlbumTopBarHeight).padding(start = 4.dp, end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                BackButton(onBack)
-                Text(title, Modifier.weight(1f).padding(start = 4.dp, end = 8.dp).semantics { heading() },
-                    maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-                ciemniaAction?.invoke()
-                if (album != null && showAlbumMenu)
-                    AlbumMenu(album, title, sort, onSort, onClaim, onPickCover, onRename, onHide, onDeleteAlbum,
-                        onCleaner, onArchiveSettings, onSendMissing, onArchive)
-                else SortMenu(title, sort, onSort)
+        Box(Modifier.fillMaxWidth()) {
+            Column(if (selecting) Modifier.fillMaxWidth().clearAndSetSemantics { hideFromAccessibility() } else Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth().heightIn(min = AlbumTopBarHeight).padding(start = 4.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    BackButton(onBack)
+                    Text(title, Modifier.weight(1f).padding(start = 4.dp, end = 8.dp).semantics { heading() },
+                        maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                    ciemniaAction?.invoke()
+                    if (album != null && showAlbumMenu)
+                        AlbumMenu(album, title, sort, onSort, onClaim, onPickCover, onRename, onHide, onDeleteAlbum,
+                            onCleaner, onArchiveSettings, onSendMissing, onArchive)
+                    else SortMenu(title, sort, onSort)
+                }
+                if (collection == Collection.SCREENSHOTS && (sources.isNotEmpty() || source != null))
+                    SourceFilters(sources, source, onSource)
             }
-            if (collection == Collection.SCREENSHOTS && (sources.isNotEmpty() || source != null))
-                SourceFilters(sources, source, onSource)
-        } else SelectionTopBar(selection, onClearSelection, minHeight = AlbumTopBarHeight)
-        Box(Modifier.weight(1f)) {
-            grid()
-            if (notice != null) AlbumSnackbarHost(notice, Modifier.align(Alignment.BottomCenter))
+            KliszaOverlayBarTransition(selection, Modifier.matchParentSize(),
+                slideDirection = -0.35f, slideDistance = 10.dp) { summary ->
+                SelectionTopBar(summary, onClearSelection, Modifier.fillMaxSize(), minHeight = AlbumTopBarHeight)
+            }
         }
-        if (selection != null) selectionActions()
+        // Overlay selection actions over the grid so entering/exiting selection mode never triggers a full grid resize.
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            CompositionLocalProvider(LocalGalleryBottomPadding provides bottomPadding) { grid() }
+            if (notice != null) AlbumSnackbarHost(notice, Modifier.align(Alignment.BottomCenter).padding(bottom = bottomPadding))
+            KliszaOverlayBarTransition(selection, Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .onSizeChanged { selectionBarHeight = it.height }, slideDirection = 1f, slideDistance = 28.dp) {
+                selectionActions()
+            }
+        }
     }
 }
 
