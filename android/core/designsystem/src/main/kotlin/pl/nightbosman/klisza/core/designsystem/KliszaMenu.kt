@@ -54,7 +54,7 @@ fun MenuScrimHost(content: @Composable () -> Unit) {
     val dim = remember(context) {
         context.obtainStyledAttributes(intArrayOf(android.R.attr.backgroundDimAmount)).use { it.getFloat(0, .6f) }
     }
-    val spec = if (LocalKliszaAnimationsEnabled.current) MaterialTheme.motionScheme.defaultEffectsSpec<Float>() else snap()
+    val spec = if (LocalKliszaAnimationsEnabled.current) MaterialTheme.motionScheme.fastEffectsSpec<Float>() else snap()
     val alpha = animateFloatAsState(if (state.visible) dim else 0f, spec, label = "menuScrim")
     CompositionLocalProvider(LocalMenuScrim provides state) {
         Box {

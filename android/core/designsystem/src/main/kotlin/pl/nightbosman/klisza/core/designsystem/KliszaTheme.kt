@@ -4,7 +4,6 @@ import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
-import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
@@ -32,7 +31,7 @@ fun KliszaTheme(themeMode: ThemeMode = ThemeMode.LIGHT, dynamicColors: Boolean =
     val animationsEnabled = systemAnimationsEnabled()
     CompositionLocalProvider(LocalKliszaAnimationsEnabled provides animationsEnabled) {
         MaterialExpressiveTheme(
-            colorScheme = kliszaColorScheme(darkTheme, wallpaper), motionScheme = MotionScheme.expressive(),
+            colorScheme = kliszaColorScheme(darkTheme, wallpaper), motionScheme = KliszaMotionScheme,
             shapes = KliszaShapes.material, typography = KliszaTypography, content = { MenuScrimHost(content) },
         )
     }
