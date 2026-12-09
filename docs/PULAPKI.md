@@ -78,6 +78,8 @@ Po błędzie kompilacji `powershell -File tools/run-local.ps1 gradle -Pkotlin.in
 
 Przy wydaniu 1.0.4 pierwsza lokalna seria `cargo test --workspace` zakończyła się na `-p ciemnia --lib` kodem `STATUS_STACK_BUFFER_OVERRUN`. Przerwanie nastąpiło w trakcie `actual_executable_installs_relaunches_and_updates_with_scoped_autostart`, po świeżym buildzie z nową wersją. Ten test osobno z `--nocapture` i powtórzona cała biblioteka (98 zaliczonych, 1 pominięty, jak w CI) przeszły, a procesów testowych Ciemni nie zostało. Przed powtórką sprawdź procesy z `ciemnia` w nazwie. Pamiętaj, że Cargo po awarii nie uruchamia testów kolejnych pakietów, więc powtórz całe polecenie.
 
+Przy wydaniu 1.0.10 ten sam test padł w CI na main (`rust-windows-test`, przebieg 48246528019), ale nie na samej próbie. Przy sprzątaniu `Fixture::drop` `remove_dir_all` dostał kod 32, bo plik był zajęty przez inny proces. Kod Ciemni był taki sam jak w 1.0.9, a ten sam job w workflow Release na tym samym commicie przeszedł. Nie uruchamiaj ponownie CI bez polecenia właściciela, tylko zgłoś błąd.
+
 ## Android
 
 ### Odczyt w transakcji Room czeka na jedno główne połączenie SQLite
