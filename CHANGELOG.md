@@ -4,6 +4,17 @@ Zmiany w Kliszy i Ciemni widoczne dla użytkownika. Format według [Keep a Chang
 
 ## [Nieopublikowane]
 
+## [1.0.10] - 2026-12-09
+
+### Zmieniono
+- Przyspieszono otwieranie i zamykanie Przeglądarki, przełączanie Zdjęć i Albumów oraz menu.
+- Arkusze dolne otwierają się wyraźnie szybciej, a Opcje zdjęcia przechodzą w Szczegóły w tym samym oknie.
+- Okna dialogowe, ekrany (Ustawienia, Kosz, Statystyki, Centrum Ciemni, Sprzątacz, album), ich podstrony i paski zaznaczania pojawiają się i znikają płynnie, z przenikaniem.
+- Galeria zostaje gotowa pod każdym otwartym ekranem, więc powrót do niej nie zacina się.
+
+### Poprawiono
+- Okna, arkusze i paski zaznaczania nie ucinają się już nagle przy zamykaniu, także po wybraniu akcji.
+
 ## [1.0.9] - 2026-12-08
 
 ### Zmieniono

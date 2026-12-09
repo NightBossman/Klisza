@@ -194,7 +194,7 @@ Wartości referencyjne. Agent może je wygenerować w Material Theme Builder z z
 
 ## 8. Ruch
 
-- **DS-RUCH-1** Specyfikacje ruchu pochodzą z `MotionScheme.expressive()` Material 3: animacje przestrzenne (pozycja, rozmiar) korzystają ze sprężyn przestrzennych, a efekty (krycie, kolor) ze sprężyn efektów. Jeśli przypięta wersja biblioteki nie ma tego API, agent definiuje sprężyny o tym samym charakterze i zapisuje wartości w dzienniku.
+- **DS-RUCH-1** Specyfikacje ruchu pochodzą z `KliszaMotionScheme` (D-404), zwartszej odmiany `MotionScheme.expressive()` Material 3: animacje przestrzenne (pozycja, rozmiar) korzystają ze sprężyn przestrzennych, a efekty (krycie, kolor) ze sprężyn efektów. Przejścia ekranów, okien, pasków i Przeglądarki biorą sprężyny z `KliszaMotion` z jawnym progiem widoczności, bez niewidocznych ogonów animacji. Zmiany wartości agent zapisuje w dzienniku.
 - **DS-RUCH-2** Kluczowe animacje:
   - **otwarcie elementu:** przejście współdzielonego elementu z kafelka do przeglądarki. To jedyny „wielki moment” ruchu w aplikacji;
   - **zamknięcie przeciągnięciem:** zdjęcie zmniejsza się i blednie proporcjonalnie do przeciągnięcia, a po puszczeniu leci sprężyną na swój kafelek;
