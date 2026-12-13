@@ -2432,3 +2432,37 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
 - **Decyzja:** Zmiany D-406 trafiają do wydania 1.0.11 z `versionCode` 10011, sekcjami „Zmieniono” i „Poprawiono” w CHANGELOG oraz tagiem `v1.0.11` jako wydaniem stabilnym. Właściciel zlecił wydanie po sprawdzeniu pracy Gemini z osobnego worktree (gałąź `performance_bottlenecks_audit` scalona do main bez konfliktów, fast-forward). Indeks przechodzi migrację 16→17 (schemat 17, tylko indeksy, bez zmian danych), protokół się nie zmienia. D-372 dostaje dopisek o odczytach bez transakcji. Ciemnia 1.0.11 różni się od 1.0.10 tylko numerem wersji.
 - **Dlaczego:** Tak jak przy D-396, D-400, D-403 i D-405 poprawki zlecane przez właściciela wychodzą jako kolejne patche. Przegląd diffu nie znalazł błędów blokujących. Uwagi bez wpływu na wydanie: zadania WorkManager `ciemnia-transfer-retry` i `trash-deadline` mają stałe nazwy z `REPLACE`, więc uruchomione z tej nazwy anulują same siebie przy planowaniu kolejnego terminu (po zakończonej pracy). Zbiorcze przenoszenie do Kosza zapisuje `trash-manifest.json` raz na końcu zamiast przed każdym plikiem, a brakujące wpisy po przerwaniu procesu odtwarza `recoverManifests` z indeksu przy kolejnym starcie. `PRAGMA temp_store` i `cache_size` działają tylko na połączeniu otwartym w `onOpen`, nie na wszystkich połączeniach pomocniczych Room.
+
+## Dziennik decyzji pętli 2
+
+### D-408 · Pętla 2 przyrostowa i kategoria O · Otwarcie (planowanie pętli 2)
+- **Decyzja:** Właściciel otwiera pętlę 2 bez pełnego planu. Kategorie i etapy dopisuje przyrostowo w `docs/plans/LOOP-2.md`.
+  - Pierwsza kategoria to O · Otwarcie, zamykana wydaniem 1.1.0:
+    - O1 · Przegląd przed upublicznieniem;
+    - O2 · Upublicznienie i ustawienia repozytorium;
+    - O3 · Ikona Kliszy z głębią, w dwóch częściach;
+    - O4 · Ikona Ciemni według tego samego wzoru;
+    - O5 · README i grafiki;
+    - O6 · Strona na GitHub Pages.
+  - Litera O, bo P zajmuje Protokół z pętli 1.
+  - Dziennik pętli 2 jest osobną sekcją z numeracją od D-408.
+  - Gdy kategorie w tabeli się skończą, agent zatrzymuje się i pisze to właścicielowi, zamiast zamykać pętlę.
+- **Dlaczego:** Planowanie całej pętli naraz zajęłoby właścicielowi zbyt dużo czasu. Upublicznienie idzie przed ikonami, bo publiczne repozytorium ma minuty Actions bez limitu na standardowych runnerach. README i strona idą po ikonach, bo je pokazują.
+
+### D-409 · Publiczne repozytorium, licencja GPL-3.0 i zgłoszenia (planowanie pętli 2)
+- **Decyzja:**
+  - Repozytorium staje się publiczne w O2. To decyzja właściciela, która kończy stan „prywatne” z O-1 i D-103. Reguły prywatności z D-103 i reguły 10 AGENTS.md obowiązują dalej.
+  - Licencja GPL-3.0-or-later zastępuje „Wszelkie prawa zastrzeżone”, jeśli licencje zależności na to pozwalają. Sprawdzenie odbywa się w O1.
+  - Issues są włączone, z polskimi formularzami „Błąd” i „Propozycja”. PR-y z zewnątrz nie są przyjmowane. Luki zgłasza się tylko prywatnie, według `SECURITY.md`.
+  - Historii Gita się nie przepisuje. Nazwa albumu, liczby z galerii i model telefonu w dokumentach zostają.
+  - Strona projektu jest tylko po polsku, jak aplikacja.
+- **Dlaczego:** Licencja copyleft pozwala na publikację w IzzyOnDroid i F-Droid, a nikt nie zrobi z kodu zamkniętej kopii. Przepisanie historii zmieniłoby skróty commitów, a z nimi tagi i wydania, a znalezione dane nie są sekretami. Projekt prowadzi jedna osoba, więc przegląd obcego kodu byłby dla niej zbyt kosztowny.
+
+### D-410 · Ikony Kliszy i Ciemni z głębią (planowanie pętli 2)
+- **Decyzja:**
+  - Obie ikony zachowują kształt, układ i kolory bazowe, a zyskują głębię: gradienty, odblaski, półprzezroczyste kształty i dodatki.
+  - Ikona Androida zostaje grafiką wektorową.
+  - Płaskie zostają: warstwa monochromatyczna, ikona powiadomień, znak Ciemni w interfejsie Kliszy i ikony zasobnika. Małe klatki ICO (16–24 px) mają uproszczone źródło.
+  - Właściciel wybiera wariant z arkusza w O3 · części 1/2. Wybór zastąpi zatwierdzenie z O-3.
+  - Pliki ikon Androida w `res/` dostają kontrolę zgodności z `assets/icons/klisza/android/`.
+- **Dlaczego:** System sam przebarwia ikony monochromatyczne, powiadomień i zasobnika, więc gradienty by się w nich zgubiły albo zabrudziły kształt. VectorDrawable skaluje się bez strat, ale nie obsługuje rozmyć, więc głębię buduje się gradientami. Kopie w `res/` są dziś przenoszone ręcznie i nic nie pilnuje ich zgodności.

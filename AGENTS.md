@@ -13,7 +13,7 @@ Budujesz **Kliszę** (galerię na Androida, Kotlin + Compose) i **Ciemnię** (je
 4. Czytaj **wybiórczo**, nie całe dokumenty:
    - `docs/SLOWNIK.md` w całości;
    - wymagania wskazane w opisie etapu: wyszukaj ich identyfikatory w specyfikacjach i przeczytaj te punkty wraz z nagłówkiem ich sekcji;
-   - decyzje wskazane numerem oraz cały „Dziennik decyzji” na końcu `docs/DECISIONS.md` (tam są twoje wcześniejsze decyzje);
+   - decyzje wskazane numerem oraz cały dziennik decyzji aktywnej pętli na końcu `docs/DECISIONS.md` (tam są twoje wcześniejsze decyzje). Dzienniki wcześniejszych pętli czytasz tylko według wskazanych numerów;
    - `git log -15 --oneline`.
 
    Po resztę dokumentów sięgasz tylko wtedy, gdy etap tego wymaga.
@@ -51,7 +51,7 @@ Limit użycia jest najczęstszą przyczyną przerwania pracy. Największym zjada
 | Plik | Zawartość |
 |---|---|
 | `docs/SLOWNIK.md` | Pojęcia: nazwy w UI (PL) i w kodzie (EN). Czytany w całości w każdej sesji. |
-| `docs/DECISIONS.md` | Decyzje D-001 do D-110 (właściciela) i dziennik twoich decyzji. Czytasz wskazane numery i cały dziennik. |
+| `docs/DECISIONS.md` | Decyzje D-001 do D-110 (właściciela) i dzienniki twoich decyzji z każdej pętli. Czytasz wskazane numery i cały dziennik aktywnej pętli. |
 | `docs/PULAPKI.md` | Powtarzalne problemy z narzędziami i kodem oraz sprawdzone sposoby postępowania. |
 | `docs/PROTOCOL.md` | Kontrakt Klisza ↔ Ciemnia, katalog błędów. |
 | `docs/SPEC-KLISZA.md` | Specyfikacja aplikacji Android (`KL-…`). |
@@ -71,6 +71,7 @@ Gdzie szukać, gdy etap wymaga szerszego kontekstu:
 | B, C, D, E, F, G, H | SPEC-KLISZA, DESIGN |
 | T | PROTOCOL, SPEC-KLISZA, DESIGN |
 | W | wszystkie |
+| O | struktura, DESIGN sekcje 12–14, README, `.github/` |
 
 ## Twarde reguły
 
@@ -171,7 +172,7 @@ Jeśli jesteś Gemini i pracujesz w worktree (D-397):
 
 ## Dziennik decyzji
 
-Twoje decyzje dopisujesz na końcu `docs/DECISIONS.md`, w sekcji „Dziennik decyzji pętli 1”:
+Twoje decyzje dopisujesz na końcu `docs/DECISIONS.md`, w sekcji dziennika aktywnej pętli („Dziennik decyzji pętli 2”):
 
 ```
 ### D-111 · Tytuł (etap C3)
@@ -183,7 +184,8 @@ Zapisuj wybory, które ktoś mógłby podjąć inaczej, np. bibliotekę, próg, 
 
 ## Pętle
 
-- Gdy właściciel doda `docs/plans/LOOP-2.md`, a `STATUS.md` wskaże pętlę 2 jako aktywną, realizujesz nowy plan.
+- Gdy właściciel doda plan kolejnej pętli (`docs/plans/LOOP-N.md`), a `STATUS.md` wskaże ją jako aktywną, realizujesz nowy plan. Aktywna jest pętla 2.
+- Plan pętli może powstawać przyrostowo. Gdy skończą się kategorie z tabeli, zatrzymujesz się i piszesz to właścicielowi, zamiast wymyślać dalszą pracę albo zamykać pętlę (D-408).
 - Gdy nowszy plan stoi w sprzeczności ze starszym, wygrywa nowszy. Zapisujesz to w dzienniku z odwołaniem do obu (D-007).
 - Pętla może rozszerzać istniejące kategorie, kontynuując numerację etapów, albo dodawać nowe litery.
 - Zamknięcie pętli to raport zgodności (`docs/plans/LOOP-N-RAPORT.md`), wpis w changelogu i podniesienie wersji.
