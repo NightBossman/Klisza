@@ -48,7 +48,7 @@ pairing-debug.txt
 /local/
 
 # === Lokalny dziennik prac agenta (poza repozytorium) ===
-/CLAUDE.md
+/DZIENNIK-CLAUDE.md
 
 # === Folder Gemini: narzedzia, notatki i dziennik GEMINI.md (tylko lokalnie) ===
 /gemini/
