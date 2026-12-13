@@ -49,6 +49,7 @@ internal val CleanerCategory.cleanerLabel: Int get() = when (this) {
 @Composable
 internal fun CleanerOverview(snapshot: CleanerSnapshot, scroll: LazyListState,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, open: (CleanerCategory) -> Unit) {
+    val orderedCategories = remember(snapshot) { snapshot.categories.sortedBy { it.count == 0 } }
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize().testTag("cleaner_overview"), state = scroll,
             flingBehavior = rememberKliszaFlingBehavior(),
@@ -65,7 +66,7 @@ internal fun CleanerOverview(snapshot: CleanerSnapshot, scroll: LazyListState,
                 }
             }
         }
-        items(snapshot.categories.sortedBy { it.count == 0 }, key = { it.category.name }) { result ->
+        items(orderedCategories, key = { it.category.name }) { result ->
             val tag = Modifier.fillMaxWidth().testTag("cleaner_category_" + result.category.name)
             if (result.count > 0) Surface({ open(result.category) }, tag,
                 shape = MaterialTheme.shapes.large, color = CleanerCardColor) {
@@ -119,11 +120,19 @@ internal fun CleanerCategoryContent(result: CleanerCategoryResult, selected: Set
     settings: AppSettings, onDensity: (GridDensity) -> Unit, active: Boolean) {
     val category = result.category
     var confirming by rememberSaveable(category) { mutableStateOf(false) }
-    val chosen = remember(result, selected) {
-        result.groups.flatMap { group -> group.items.filter { it.mediaId in selected } }
+    val itemsById = remember(result) {
+        HashMap<String, GridMediaItem>().apply {
+            for (group in result.groups) for (item in group.items) put(item.mediaId, item)
+        }
+    }
+    val chosen = remember(itemsById, selected) {
+        if (selected.isEmpty()) emptyList() else selected.mapNotNull(itemsById::get)
     }
     val summary = remember(chosen) { SelectionSummary.from(chosen, selected) }
-    val grouped = category in setOf(CleanerCategory.EXACT_DUPLICATES, CleanerCategory.SIMILAR, CleanerCategory.OLD_SCREENSHOTS)
+    val grouped = category == CleanerCategory.EXACT_DUPLICATES || category == CleanerCategory.SIMILAR ||
+        category == CleanerCategory.OLD_SCREENSHOTS
+    val selectionState = remember { CleanerSelectionState(selected) }
+    SideEffect { selectionState.selected = selected }
     Column(Modifier.fillMaxSize()) {
         if (result.count == 0) {
             Box(Modifier.weight(1f).fillMaxWidth().padding(KliszaSpacing.screen), contentAlignment = Alignment.Center) {
@@ -136,7 +145,7 @@ internal fun CleanerCategoryContent(result: CleanerCategoryResult, selected: Set
                     flingBehavior = rememberKliszaFlingBehavior(),
                     contentPadding = PaddingValues(KliszaSpacing.screen), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(result.groups, key = { it.items.first().mediaId }) { group ->
-                        CleanerGroupCard(group, category, selected, loadThumbnail, select, open, ignore, reveal)
+                        CleanerGroupCard(group, category, selectionState, loadThumbnail, select, open, ignore, reveal)
                     }
                 }
                 KliszaVerticalScrollbar(resultsScroll)
@@ -183,8 +192,13 @@ internal fun CleanerCategoryContent(result: CleanerCategoryResult, selected: Set
     LaunchedEffect(summary.count) { if (summary.count == 0) confirming = false }
 }
 
+@Stable
+private class CleanerSelectionState(selected: Set<String>) {
+    var selected by mutableStateOf(selected)
+}
+
 @Composable
-private fun CleanerGroupCard(group: CleanerGroup, category: CleanerCategory, selected: Set<String>,
+private fun CleanerGroupCard(group: CleanerGroup, category: CleanerCategory, selectionState: CleanerSelectionState,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, select: (Set<String>) -> Unit,
     open: (GridMediaItem, CleanerGroup) -> Unit, ignore: (Set<String>) -> Unit, reveal: (String) -> Unit) {
     Surface(shape = MaterialTheme.shapes.large, color = CleanerCardColor) {
@@ -196,7 +210,7 @@ private fun CleanerGroupCard(group: CleanerGroup, category: CleanerCategory, sel
             LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
                 flingBehavior = rememberKliszaFlingBehavior()) {
                 items(group.items, key = { it.mediaId }) { item ->
-                    CleanerTile(item, group, selected, loadThumbnail, select, open, ignore, reveal, Modifier.width(144.dp))
+                    CleanerTile(item, group, selectionState, loadThumbnail, select, open, ignore, reveal, Modifier.width(144.dp))
                 }
             }
             KliszaTextButton({ ignore(group.items.mapTo(linkedSetOf()) { it.mediaId }) },
@@ -208,18 +222,19 @@ private fun CleanerGroupCard(group: CleanerGroup, category: CleanerCategory, sel
 }
 
 @Composable
-private fun CleanerTile(item: GridMediaItem, group: CleanerGroup, selected: Set<String>,
+private fun CleanerTile(item: GridMediaItem, group: CleanerGroup, selectionState: CleanerSelectionState,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, select: (Set<String>) -> Unit,
     open: (GridMediaItem, CleanerGroup) -> Unit, ignore: (Set<String>) -> Unit, reveal: (String) -> Unit,
     modifier: Modifier = Modifier) {
     val id = item.mediaId
-    val checked = id in selected
+    val checked by remember(selectionState, id) { derivedStateOf { id in selectionState.selected } }
     val photoLabel = stringResource(R.string.cleaner_open_item, item.displayName)
     val selectLabel = stringResource(R.string.cleaner_select_item, item.displayName)
     val haptics = rememberKliszaHaptics()
     val toggle = {
-        select(if (checked) selected - id else selected + id)
-        haptics.play(if (selected.isEmpty()) KliszaHaptic.SELECTION_START else KliszaHaptic.SELECTION_TICK)
+        val current = selectionState.selected
+        select(if (id in current) current - id else current + id)
+        haptics.play(if (current.isEmpty()) KliszaHaptic.SELECTION_START else KliszaHaptic.SELECTION_TICK)
     }
     var menu by remember { mutableStateOf(false) }
     Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {

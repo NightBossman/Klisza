@@ -39,61 +39,156 @@ internal data class StatsBreakdowns(
 )
 
 internal fun statsBreakdowns(rows: List<StatsGalleryMedia>, zone: ZoneId): StatsBreakdowns {
-    val (photos, videos) = rows.partition { it.record.item.mediaType == MediaType.IMAGE }
-    val folders = rows.filter { it.record.albumId != null }.groupBy { it.record.albumId }.values.map { members ->
-        val first = members.first()
-        StatsFolder(first.folderName.orEmpty(), first.folderPath.orEmpty(), members.size, members.sumNonNegative { it.record.item.sizeBytes })
+    val formats = HashMap<String?, IntCounter>()
+    val videoResolutions = HashMap<StatsResolution?, IntCounter>()
+    val frameRates = HashMap<Int?, IntCounter>()
+    val cameras = HashMap<String?, IntCounter>()
+    val screenshotSources = HashMap<StatsSource?, IntCounter>()
+    val folders = HashMap<String, FolderAccumulator>()
+    val time = StatsTimeAccumulator(zone)
+    var photoAnalyzable = 0
+    var photoPending = 0
+    var videoAnalyzable = 0
+    var videoPending = 0
+    for (row in rows) {
+        val item = row.record.item
+        formats.increment(item.detectedFormat)
+        val canAnalyze = item.mediaStoreId != null && !row.isMissing
+        val pending = canAnalyze && row.enrichmentVersion < MediaEnrichmentStore.STATS_VERSION
+        if (item.mediaType == MediaType.IMAGE) {
+            if (canAnalyze) photoAnalyzable++
+            if (pending) photoPending++ else cameras.increment(row.cameraModel)
+        } else {
+            if (canAnalyze) videoAnalyzable++
+            if (pending) videoPending++ else frameRates.increment(row.videoFrameRate)
+            videoResolutions.increment(orientedResolution(item.width, item.height, row.record.rotationDegrees % 180 != 0))
+        }
+        val albumId = row.record.albumId
+        if (albumId != null) {
+            val acc = folders.getOrPut(albumId) { FolderAccumulator(row.folderName.orEmpty(), row.folderPath.orEmpty()) }
+            acc.count++
+            acc.sizeBytes = addNonNegative(acc.sizeBytes, item.sizeBytes)
+        }
+        if (row.screenshot) screenshotSources.increment(row.sourceApp?.let { StatsSource(it, row.sourceLabel) })
+        if (!row.record.isSuspiciousDate) {
+            item.takenAt?.let { time.record(it, row.takenAtHasTime, item.mediaType == MediaType.IMAGE) }
+        }
     }
+    return buildStatsBreakdowns(formats, videoResolutions, frameRates,
+        StatsAnalysis(videoAnalyzable - videoPending, videoAnalyzable), cameras,
+        StatsAnalysis(photoAnalyzable - photoPending, photoAnalyzable), time.build(), folders.values, screenshotSources)
+}
+
+internal class IntCounter(var value: Int = 0)
+
+internal class FolderAccumulator(val name: String, val path: String, var count: Int = 0, var sizeBytes: Long = 0L)
+
+internal fun <T> HashMap<T, IntCounter>.increment(key: T) {
+    val existing = this[key]
+    if (existing != null) existing.value++ else put(key, IntCounter(1))
+}
+
+internal fun orientedResolution(width: Int, height: Int, swapped: Boolean): StatsResolution? {
+    val w = if (swapped) height else width
+    val h = if (swapped) width else height
+    return if (w > 0 && h > 0) StatsResolution(w, h) else null
+}
+
+internal fun buildStatsBreakdowns(
+    formats: Map<String?, IntCounter>,
+    videoResolutions: Map<StatsResolution?, IntCounter>,
+    frameRates: Map<Int?, IntCounter>,
+    frameRateAnalysis: StatsAnalysis,
+    cameras: Map<String?, IntCounter>,
+    cameraAnalysis: StatsAnalysis,
+    time: StatsTime,
+    folderAccumulators: Collection<FolderAccumulator>,
+    screenshotSources: Map<StatsSource?, IntCounter>,
+): StatsBreakdowns {
+    val folders = folderAccumulators.map { StatsFolder(it.name, it.path, it.count, it.sizeBytes) }
     val folderOrder = compareBy<StatsFolder> { it.name }.thenBy { it.path }
     return StatsBreakdowns(
-        formats = rows.counts { it.record.item.detectedFormat },
-        videoResolutions = videos.counts { it.videoResolution() },
-        frameRates = videos.filterNot { it.analysisPending() }.counts { it.videoFrameRate },
-        frameRateAnalysis = videos.analysis(),
-        cameras = photos.filterNot { it.analysisPending() }.counts { it.cameraModel },
-        cameraAnalysis = photos.analysis(),
-        time = statsTime(rows, zone),
+        formats = formats.toStatsCounts(),
+        videoResolutions = videoResolutions.toStatsCounts(),
+        frameRates = frameRates.toStatsCounts(),
+        frameRateAnalysis = frameRateAnalysis,
+        cameras = cameras.toStatsCounts(),
+        cameraAnalysis = cameraAnalysis,
+        time = time,
         foldersByCount = folders.sortedWith(compareByDescending<StatsFolder> { it.count }.then(folderOrder)).take(5),
         foldersBySize = folders.sortedWith(compareByDescending<StatsFolder> { it.sizeBytes }.then(folderOrder)).take(5),
-        screenshotSources = rows.filter { it.screenshot }.counts { row -> row.sourceApp?.let { StatsSource(it, row.sourceLabel) } },
+        screenshotSources = screenshotSources.toStatsCounts(),
     )
 }
 
-private fun StatsGalleryMedia.videoResolution(): StatsResolution? {
-    val (width, height) = if (record.rotationDegrees % 180 == 0) record.item.width to record.item.height
-        else record.item.height to record.item.width
-    return StatsResolution(width, height).takeIf { width > 0 && height > 0 }
-}
-
-private fun StatsGalleryMedia.canAnalyze() = record.item.mediaStoreId != null && !isMissing
-private fun StatsGalleryMedia.analysisPending() = canAnalyze() && enrichmentVersion < MediaEnrichmentStore.STATS_VERSION
-
-private fun List<StatsGalleryMedia>.analysis(): StatsAnalysis {
-    val total = count { it.canAnalyze() }
-    return StatsAnalysis(total - count { it.analysisPending() }, total)
-}
-
-private fun <T> List<StatsGalleryMedia>.counts(key: (StatsGalleryMedia) -> T): List<StatsCount<T>> =
-    groupingBy(key).eachCount().map { StatsCount(it.key, it.value) }
+private fun <T> Map<T, IntCounter>.toStatsCounts(): List<StatsCount<T>> =
+    entries.map { StatsCount(it.key, it.value.value) }
         .sortedWith(compareByDescending<StatsCount<T>> { it.count }.thenBy { it.key == null }.thenBy { it.key.toString() })
 
-private fun statsTime(rows: List<StatsGalleryMedia>, zone: ZoneId): StatsTime {
-    val years = mutableMapOf<Int, Int>()
-    val months = mutableMapOf<YearMonth, Int>()
-    val photoDays = mutableMapOf<LocalDate, Int>()
-    val weekdays = IntArray(7)
-    val hours = IntArray(24)
-    for (row in rows) {
-        val takenAt = row.record.item.takenAt ?: continue
-        if (row.record.isSuspiciousDate) continue
+/** Caches the current local-day bounds to avoid repeated Instant.atZone conversions across clustered timestamps. */
+internal class StatsTimeAccumulator(private val zone: ZoneId) {
+    private val years = HashMap<Int, IntCounter>()
+    private val months = HashMap<YearMonth, IntCounter>()
+    private val photoDays = HashMap<LocalDate, IntCounter>()
+    private val weekdays = IntArray(7)
+    private val hours = IntArray(24)
+    private var dayStartMs = Long.MIN_VALUE
+    private var dayEndMs = Long.MIN_VALUE
+    private var dayIs24h = false
+    private var dayYear = 0
+    private var dayMonth: YearMonth? = null
+    private var dayDate: LocalDate? = null
+    private var dayOfWeekOrdinal = 0
+
+    fun record(takenAt: Long, hasTime: Boolean, isPhoto: Boolean) {
+        if (takenAt >= dayStartMs && takenAt < dayEndMs) {
+            years.increment(dayYear)
+            months.increment(dayMonth!!)
+            weekdays[dayOfWeekOrdinal]++
+            if (hasTime) {
+                val hour = if (dayIs24h) ((takenAt - dayStartMs) / 3_600_000L).toInt()
+                else Instant.ofEpochMilli(takenAt).atZone(zone).hour
+                hours[hour]++
+            }
+            if (isPhoto) photoDays.increment(dayDate!!)
+            return
+        }
         val local = Instant.ofEpochMilli(takenAt).atZone(zone)
-        years.merge(local.year, 1, Int::plus)
-        months.merge(YearMonth.from(local), 1, Int::plus)
-        weekdays[local.dayOfWeek.ordinal]++
-        if (row.takenAtHasTime) hours[local.hour]++
-        if (row.record.item.mediaType == MediaType.IMAGE) photoDays.merge(local.toLocalDate(), 1, Int::plus)
+        val date = local.toLocalDate()
+        val year = local.year
+        val month = YearMonth.of(year, local.monthValue)
+        val weekday = local.dayOfWeek.ordinal
+        val start = date.atStartOfDay(zone).toInstant().toEpochMilli()
+        val end = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        dayStartMs = start
+        dayEndMs = end
+        dayIs24h = end - start == 86_400_000L
+        dayYear = year
+        dayMonth = month
+        dayDate = date
+        dayOfWeekOrdinal = weekday
+        years.increment(year)
+        months.increment(month)
+        weekdays[weekday]++
+        if (hasTime) hours[local.hour]++
+        if (isPhoto) photoDays.increment(date)
     }
-    val busiest = photoDays.entries.maxWithOrNull(compareBy<Map.Entry<LocalDate, Int>> { it.value }.thenBy { it.key })
-    return StatsTime(years, months, DayOfWeek.entries.map { StatsCount(it, weekdays[it.ordinal]) },
-        hours.mapIndexed { hour, count -> StatsCount(hour, count) }, busiest?.let { StatsCount(it.key, it.value) })
+
+    fun build(): StatsTime {
+        var busiestDate: LocalDate? = null
+        var busiestCount = 0
+        for ((date, counter) in photoDays) {
+            val c = counter.value
+            if (busiestDate == null || c > busiestCount || (c == busiestCount && date > busiestDate)) {
+                busiestDate = date; busiestCount = c
+            }
+        }
+        return StatsTime(
+            years.mapValues { it.value.value },
+            months.mapValues { it.value.value },
+            DayOfWeek.entries.map { StatsCount(it, weekdays[it.ordinal]) },
+            hours.mapIndexed { hour, count -> StatsCount(hour, count) },
+            busiestDate?.let { StatsCount(it, busiestCount) },
+        )
+    }
 }

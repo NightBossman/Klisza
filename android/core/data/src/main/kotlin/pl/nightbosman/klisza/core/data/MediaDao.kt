@@ -85,6 +85,41 @@ private const val FAVORITES_GRID = "SELECT " + GRID_MEDIA_COLUMNS + ", 1 AS isFa
 private const val VIDEOS_GRID = GRID_ITEMS + " AND m.mediaType = 'VIDEO'" + SOURCE_FILTER
 private const val SCREENSHOTS_GRID = GRID_ITEMS + " AND " + SCREENSHOTS + SOURCE_FILTER
 private val GRID_TABLES = arrayOf("favorites", "receipts", "media_items", "trash", "hide_rules", "albums")
+private val STATS_TABLES = arrayOf("media_items", "albums", "source_apps", "receipts", "trash", "hide_rules")
+private val CLEANER_BASE_TABLES = arrayOf("media_items", "albums", "favorites", "receipts", "trash", "hide_rules", "cleaner_ignores")
+private val CLEANER_TIMED_TABLES = arrayOf("media_items", "albums", "favorites", "receipts", "trash", "hide_rules", "cleaner_ignores", "media_opens", "source_apps")
+private const val STATS_PAGE_SIZE = 4000
+private const val SCREENSHOT_PATH_LIST = "('DCIM/Screenshots/', 'DCIM/ScreenRecorder/', 'Pictures/Screenshots/')"
+private const val STATS_COMPACT_BASE = "m.rowid AS rowId, m.mediaId, m.sizeBytes, m.takenAt, m.durationMs, m.width, m.height, " +
+    "m.detectedFormat, m.cameraModel, m.videoFrameRate, m.albumId, " +
+    "CASE WHEN album.path IN " + SCREENSHOT_PATH_LIST + " THEN m.sourceApp END AS sourceApp, " +
+    "CASE WHEN album.archiveToCiemnia THEN (SELECT MAX(NULLIF(r.receivedAtMs, 0)) FROM receipts r WHERE r.mediaId = m.mediaId) END AS lastArchiveAt"
+private const val STATS_COMPACT_FLAGS =
+    "(CASE WHEN m.mediaType = 'VIDEO' THEN 1 ELSE 0 END) " +
+    "| (CASE WHEN m.isSuspiciousDate THEN 2 ELSE 0 END) " +
+    "| (CASE WHEN m.takenAtHasTime THEN 4 ELSE 0 END) " +
+    "| (CASE WHEN m.mediaStoreId IS NOT NULL AND m.isMissing = 0 THEN 8 ELSE 0 END) " +
+    "| (CASE WHEN m.mediaStoreId IS NOT NULL AND m.isMissing = 0 AND m.enrichmentVersion < :statsVersion THEN 16 ELSE 0 END) " +
+    "| (CASE WHEN album.path IN " + SCREENSHOT_PATH_LIST + " THEN 32 ELSE 0 END) " +
+    "| (CASE WHEN album.archiveToCiemnia THEN 64 ELSE 0 END) " +
+    "| (CASE WHEN album.archiveToCiemnia AND " + IS_ON_PC + " THEN 128 ELSE 0 END) " +
+    "| (CASE WHEN (m.rotationDegrees % 180) != 0 THEN 512 ELSE 0 END)"
+private const val EXACT_DUPLICATES_SQL = """
+        WITH scoped AS (
+            SELECT m.mediaId, m.contentHash, m.sizeBytes FROM media_items m
+            WHERE m.contentHash IS NOT NULL AND
+    """ + DUPLICATE_SCOPE + """
+        ), exact_groups AS (
+            SELECT contentHash, sizeBytes FROM scoped GROUP BY contentHash, sizeBytes HAVING COUNT(*) > 1
+        )
+        SELECT
+    """ + GRID_COLUMNS + """, m.contentHash
+        FROM scoped s JOIN exact_groups g ON g.contentHash = s.contentHash AND g.sizeBytes = s.sizeBytes
+        JOIN media_items m ON m.mediaId = s.mediaId
+        ORDER BY m.sizeBytes DESC, m.contentHash,
+            (m.path LIKE 'DCIM/Camera/%') DESC,
+            (m.addedAtMs IS NULL), m.addedAtMs, m.mediaId
+    """
 
 @Dao
 abstract class MediaDao(private val db: RoomDatabase) {
@@ -236,23 +271,11 @@ abstract class MediaDao(private val db: RoomDatabase) {
         "AND m.contentHash IS NULL AND " + AVAILABLE_MEDIA)
     abstract suspend fun contentHashCandidate(mediaId: String, sizeBytes: Long): MediaItemEntity?
 
-    @Query("""
-        WITH scoped AS (
-            SELECT m.mediaId, m.contentHash, m.sizeBytes FROM media_items m
-            WHERE m.contentHash IS NOT NULL AND
-    """ + DUPLICATE_SCOPE + """
-        ), exact_groups AS (
-            SELECT contentHash, sizeBytes FROM scoped GROUP BY contentHash, sizeBytes HAVING COUNT(*) > 1
-        )
-        SELECT
-    """ + GRID_COLUMNS + """, m.contentHash
-        FROM scoped s JOIN exact_groups g ON g.contentHash = s.contentHash AND g.sizeBytes = s.sizeBytes
-        JOIN media_items m ON m.mediaId = s.mediaId
-        ORDER BY m.sizeBytes DESC, m.contentHash,
-            (m.path LIKE 'DCIM/Camera/%') DESC,
-            (m.addedAtMs IS NULL), m.addedAtMs, m.mediaId
-    """)
+    @Query(EXACT_DUPLICATES_SQL)
     abstract fun observeExactDuplicates(albumId: String? = null): Flow<List<ExactDuplicate>>
+
+    @Query(EXACT_DUPLICATES_SQL)
+    abstract suspend fun exactDuplicates(albumId: String? = null): List<ExactDuplicate>
 
     @Query("SELECT " + GRID_COLUMNS + """, m.perceptualHash
         FROM media_items m WHERE m.mediaType = 'IMAGE' AND m.perceptualHash IS NOT NULL AND
@@ -262,6 +285,110 @@ abstract class MediaDao(private val db: RoomDatabase) {
             COALESCE(m.takenAt, m.addedAtMs, m.modifiedAtMs), m.mediaId
     """)
     abstract fun observeSimilarCandidates(albumId: String? = null): Flow<List<SimilarCandidate>>
+
+    @Query("""
+        SELECT m.mediaId, m.perceptualHash
+        FROM media_items m WHERE m.mediaType = 'IMAGE' AND m.perceptualHash IS NOT NULL AND
+    """ + CLEANER_SCOPE + """
+        AND NOT EXISTS (SELECT 1 FROM cleaner_ignores i WHERE i.mediaId = m.mediaId AND i.category = 'SIMILAR')
+        ORDER BY m.width * m.height DESC, m.hasExif DESC, (m.path LIKE 'DCIM/Camera/%') DESC,
+            COALESCE(m.takenAt, m.addedAtMs, m.modifiedAtMs), m.mediaId
+    """)
+    abstract suspend fun similarHashCandidates(albumId: String? = null): List<SimilarHashCandidate>
+
+    @Query("SELECT " + GRID_COLUMNS + " FROM media_items m WHERE m.mediaId IN (:ids)")
+    internal abstract suspend fun gridItemsByIds(ids: List<String>): List<GridMediaItem>
+
+    suspend fun loadGridItemsByIds(ids: kotlin.collections.Collection<String>): Map<String, GridMediaItem> {
+        if (ids.isEmpty()) return emptyMap()
+        val items = HashMap<String, GridMediaItem>(ids.size * 2)
+        for (chunk in ids.chunked(500)) {
+            for (item in gridItemsByIds(chunk)) items[item.mediaId] = item
+        }
+        return items
+    }
+
+    @Query("""
+        SELECT m.mediaId,
+            ((CASE WHEN m.meanBrightness < :darkThreshold
+                AND NOT EXISTS (SELECT 1 FROM cleaner_ignores i WHERE i.mediaId = m.mediaId AND i.category = 'DARK')
+                THEN 1 ELSE 0 END)
+            | (CASE WHEN m.laplacianVariance < :blurryThreshold
+                AND NOT EXISTS (SELECT 1 FROM cleaner_ignores i WHERE i.mediaId = m.mediaId AND i.category = 'BLURRY')
+                THEN 2 ELSE 0 END)
+            | (CASE WHEN m.width > 0 AND m.height > 0 AND MAX(m.width, m.height) < :tinyPx
+                AND NOT EXISTS (SELECT 1 FROM cleaner_ignores i WHERE i.mediaId = m.mediaId AND i.category = 'TINY')
+                THEN 4 ELSE 0 END)) AS mask
+        FROM media_items m WHERE m.mediaType = 'IMAGE' AND
+    """ + CLEANER_SCOPE + """
+        AND (m.meanBrightness < :darkThreshold
+            OR m.laplacianVariance < :blurryThreshold
+            OR (m.width > 0 AND m.height > 0 AND MAX(m.width, m.height) < :tinyPx))
+        ORDER BY m.sizeBytes DESC, m.mediaId
+    """)
+    abstract suspend fun cleanerImageQualityMatches(darkThreshold: Double, blurryThreshold: Double,
+        tinyPx: Int, albumId: String?): List<QualityMatch>
+
+    @Query("""
+        SELECT m.mediaId FROM media_items m WHERE m.mediaType = 'IMAGE' AND m.meanBrightness < :threshold AND
+    """ + CLEANER_SCOPE + """
+        AND NOT EXISTS (SELECT 1 FROM cleaner_ignores i WHERE i.mediaId = m.mediaId AND i.category = 'DARK')
+        ORDER BY m.sizeBytes DESC, m.mediaId
+    """)
+    abstract suspend fun darkCandidateIds(threshold: Double, albumId: String?): List<String>
+
+    @Query("""
+        SELECT m.mediaId FROM media_items m WHERE m.mediaType = 'IMAGE' AND m.laplacianVariance < :threshold AND
+    """ + CLEANER_SCOPE + """
+        AND NOT EXISTS (SELECT 1 FROM cleaner_ignores i WHERE i.mediaId = m.mediaId AND i.category = 'BLURRY')
+        ORDER BY m.sizeBytes DESC, m.mediaId
+    """)
+    abstract suspend fun blurryCandidateIds(threshold: Double, albumId: String?): List<String>
+
+    @Query("""
+        SELECT m.mediaId FROM media_items m WHERE m.mediaType = 'IMAGE'
+        AND m.width > 0 AND m.height > 0 AND MAX(m.width, m.height) < :tinyPx AND
+    """ + CLEANER_SCOPE + """
+        AND NOT EXISTS (SELECT 1 FROM cleaner_ignores i WHERE i.mediaId = m.mediaId AND i.category = 'TINY')
+        ORDER BY m.sizeBytes DESC, m.mediaId
+    """)
+    abstract suspend fun tinyCandidateIds(tinyPx: Int, albumId: String?): List<String>
+
+    @Query("SELECT " + GRID_COLUMNS + """
+        FROM media_items m WHERE m.mediaType = 'VIDEO' AND m.sizeBytes > 0 AND
+    """ + CLEANER_SCOPE + """
+        AND NOT EXISTS (SELECT 1 FROM cleaner_ignores i WHERE i.mediaId = m.mediaId AND i.category = 'LARGE_VIDEOS')
+        ORDER BY m.sizeBytes DESC, m.mediaId LIMIT :limit
+    """)
+    abstract suspend fun largeVideoCandidates(albumId: String?, limit: Int): List<GridMediaItem>
+
+    @Query("""
+        SELECT m.mediaId
+        FROM media_items m LEFT JOIN media_opens o ON o.mediaId = m.mediaId
+        WHERE m.sizeBytes > :largeBytes AND
+    """ + CLEANER_SCOPE + """
+        AND (o.lastOpenedAtMs IS NULL OR o.lastOpenedAtMs <= :cutoffMs)
+        AND NOT EXISTS (SELECT 1 FROM cleaner_ignores i WHERE i.mediaId = m.mediaId AND i.category = 'UNOPENED_LARGE')
+        ORDER BY m.sizeBytes DESC, m.mediaId
+    """)
+    abstract suspend fun unopenedLargeIds(albumId: String?, cutoffMs: Long, largeBytes: Long): List<String>
+
+    @Query("""
+        SELECT m.mediaId, m.sourceApp
+        FROM media_items m WHERE
+    """ + SCREENSHOTS + " AND " + CLEANER_SCOPE + """
+        AND COALESCE(CASE WHEN NOT m.isSuspiciousDate THEN m.takenAt END,
+            m.addedAtMs, NULLIF(m.modifiedAtMs, 0)) < :cutoffMs
+        AND NOT EXISTS (SELECT 1 FROM cleaner_ignores i WHERE i.mediaId = m.mediaId AND i.category = 'OLD_SCREENSHOTS')
+        ORDER BY m.sizeBytes DESC, m.mediaId
+    """)
+    abstract suspend fun oldScreenshotCandidates(albumId: String?, cutoffMs: Long): List<OldScreenshotCandidate>
+
+    fun observeCleanerBaseInvalidations(): Flow<Unit> =
+        db.invalidationTracker.createFlow(*CLEANER_BASE_TABLES).conflate().map { }
+
+    fun observeCleanerTimedInvalidations(): Flow<Unit> =
+        db.invalidationTracker.createFlow(*CLEANER_TIMED_TABLES).conflate().map { }
 
     @Query("SELECT " + GRID_COLUMNS + """
         FROM media_items m WHERE m.mediaType = 'IMAGE' AND
@@ -343,6 +470,55 @@ abstract class MediaDao(private val db: RoomDatabase) {
     @Query("SELECT " + STATS_COLUMNS + STATS_BREAKDOWN_COLUMNS + " FROM media_items m " +
         "LEFT JOIN albums album ON album.albumId = m.albumId LEFT JOIN source_apps s ON s.sourceApp = m.sourceApp WHERE " + STATS_VISIBILITY)
     abstract fun observeStatsMedia(includeHidden: Boolean): Flow<List<StatsGalleryMedia>>
+
+    fun observeStatsInvalidations(): Flow<Unit> =
+        db.invalidationTracker.createFlow(*STATS_TABLES).conflate().map { }
+
+    @Query("SELECT albumId, name, path FROM albums")
+    abstract suspend fun statsFolderMeta(): List<StatsFolderMeta>
+
+    @Query("SELECT sourceApp, label FROM source_apps")
+    abstract suspend fun statsSourceLabels(): List<StatsSourceMeta>
+
+    @Query("SELECT " + STATS_COMPACT_BASE + ", (" + STATS_COMPACT_FLAGS + ") AS flags, " +
+        "NULL AS systemVolume, NULL AS systemPath FROM media_items m LEFT JOIN albums album ON album.albumId = m.albumId " +
+        "WHERE m.rowid > :afterRowId AND " + GRID_VISIBILITY + " ORDER BY m.rowid LIMIT :limit")
+    internal abstract suspend fun statsVisiblePage(statsVersion: Int, afterRowId: Long, limit: Int): List<StatsCompactRow>
+
+    @Query("SELECT " + STATS_COMPACT_BASE + ", (" + STATS_COMPACT_FLAGS + ") AS flags, " +
+        "NULL AS systemVolume, NULL AS systemPath FROM media_items m LEFT JOIN albums album ON album.albumId = m.albumId " +
+        "WHERE m.rowid > :afterRowId AND " + AVAILABLE_MEDIA + " AND NOT " + SYSTEM_HIDDEN +
+        " ORDER BY m.rowid LIMIT :limit")
+    internal abstract suspend fun statsIncludingHiddenPage(statsVersion: Int, afterRowId: Long, limit: Int): List<StatsCompactRow>
+
+    @Query("SELECT " + STATS_COMPACT_BASE + ", (" + STATS_COMPACT_FLAGS +
+        " | (CASE WHEN " + SYSTEM_HIDDEN + " THEN 256 ELSE 0 END)) AS flags, " +
+        "CASE WHEN " + SYSTEM_HIDDEN + " THEN m.volumeName END AS systemVolume, " +
+        "CASE WHEN " + SYSTEM_HIDDEN + " THEN m.path END AS systemPath " +
+        "FROM media_items m LEFT JOIN albums album ON album.albumId = m.albumId " +
+        "WHERE m.rowid > :afterRowId AND m.isPrivate = 0 AND m.mediaId NOT IN (SELECT mediaId FROM trash) " +
+        "AND ((m.isMissing = 0 AND m.mediaStoreId IS NOT NULL) OR " + SYSTEM_HIDDEN + ") " +
+        "ORDER BY m.rowid LIMIT :limit")
+    internal abstract suspend fun statsIncludingSystemHiddenPage(statsVersion: Int, afterRowId: Long, limit: Int): List<StatsCompactRow>
+
+    suspend fun forEachStatsCompactPage(includeHidden: Boolean, allFiles: Boolean, statsVersion: Int,
+        consume: (List<StatsCompactRow>) -> Unit) {
+        var afterRowId = Long.MIN_VALUE
+        while (true) {
+            val page = when {
+                !includeHidden -> statsVisiblePage(statsVersion, afterRowId, STATS_PAGE_SIZE)
+                !allFiles -> statsIncludingHiddenPage(statsVersion, afterRowId, STATS_PAGE_SIZE)
+                else -> statsIncludingSystemHiddenPage(statsVersion, afterRowId, STATS_PAGE_SIZE)
+            }
+            if (page.isEmpty()) break
+            consume(page)
+            if (page.size < STATS_PAGE_SIZE) break
+            afterRowId = page.last().rowId
+        }
+    }
+
+    @Query("SELECT " + STATS_COLUMNS + " FROM media_items m WHERE m.mediaId IN (:ids) AND " + STATS_VISIBILITY)
+    abstract suspend fun statsMediaByIds(ids: List<String>, includeHidden: Boolean): List<StatsMedia>
 
     @Query("SELECT " + STATS_COLUMNS + " FROM media_items m WHERE m.albumId = :albumId AND " + STATS_VISIBILITY)
     abstract fun observeStatsAlbum(albumId: String, includeHidden: Boolean = true): Flow<List<StatsMedia>>
@@ -611,7 +787,41 @@ data class ContentHashCandidate(val mediaId: String, val sizeBytes: Long)
 
 data class ExactDuplicate(@Embedded val item: GridMediaItem, val contentHash: String)
 data class SimilarCandidate(@Embedded val item: GridMediaItem, val perceptualHash: Long)
+data class SimilarHashCandidate(val mediaId: String, val perceptualHash: Long)
+data class QualityMatch(val mediaId: String, val mask: Int)
+data class OldScreenshotCandidate(val mediaId: String, val sourceApp: String?)
 data class CleanerCandidate(@Embedded val item: GridMediaItem, val sourceApp: String?, val sourceLabel: String?)
+data class StatsFolderMeta(val albumId: String, val name: String, val path: String)
+data class StatsSourceMeta(val sourceApp: String, val label: String?)
+data class StatsCompactRow(
+    val rowId: Long,
+    val mediaId: String,
+    val flags: Int,
+    val sizeBytes: Long,
+    val takenAt: Long?,
+    val durationMs: Long?,
+    val width: Int,
+    val height: Int,
+    val detectedFormat: String?,
+    val cameraModel: String?,
+    val videoFrameRate: Int?,
+    val albumId: String?,
+    val sourceApp: String?,
+    val lastArchiveAt: Long?,
+    val systemVolume: String?,
+    val systemPath: String?,
+) {
+    val isVideo get() = (flags and 1) != 0
+    val isSuspiciousDate get() = (flags and 2) != 0
+    val takenAtHasTime get() = (flags and 4) != 0
+    val canAnalyze get() = (flags and 8) != 0
+    val analysisPending get() = (flags and 16) != 0
+    val screenshot get() = (flags and 32) != 0
+    val archived get() = (flags and 64) != 0
+    val archivedOnPc get() = (flags and 128) != 0
+    val systemHidden get() = (flags and 256) != 0
+    val rotationSwapped get() = (flags and 512) != 0
+}
 
 data class AlbumSummary(val albumId: String, val itemCount: Int, val coverMediaId: String?)
 

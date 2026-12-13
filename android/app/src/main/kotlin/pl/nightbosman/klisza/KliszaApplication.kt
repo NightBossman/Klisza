@@ -2,6 +2,9 @@ package pl.nightbosman.klisza
 
 import android.app.Application
 import androidx.work.Configuration
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
@@ -27,6 +30,7 @@ import pl.nightbosman.klisza.ciemnia.CiemniaTransferWork
 import pl.nightbosman.klisza.ciemnia.TransferNotifications
 
 class KliszaApplication : Application(), Configuration.Provider {
+    internal val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     internal val startupPreload by lazy { StartupPreload(this) }
     private val thumbnailLoader = lazy { pl.nightbosman.klisza.core.media.ThumbnailLoader(this) }
     val thumbnails by thumbnailLoader
@@ -55,7 +59,7 @@ class KliszaApplication : Application(), Configuration.Provider {
         DuplicateAnalysis(mediaIndex, reader::read, ::requireMediaAccess)
     }
     internal val cleaner by lazy {
-        Cleaner(mediaIndex, duplicateAnalysis, packageManager.getPackageInfo(packageName, 0).firstInstallTime)
+        Cleaner(mediaIndex, duplicateAnalysis, packageManager.getPackageInfo(packageName, 0).firstInstallTime, appScope)
     }
     val enrichmentQueue by lazy {
         MediaEnrichmentQueue(mediaIndex, { item ->

@@ -1,38 +1,163 @@
 package pl.nightbosman.klisza.stats
 
+import android.database.sqlite.SQLiteException
 import android.net.Uri
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import pl.nightbosman.klisza.INDEX_UPDATE_PERIOD_MS
+import pl.nightbosman.klisza.core.data.MediaEnrichmentStore
 import pl.nightbosman.klisza.core.data.MediaIndex
-import pl.nightbosman.klisza.core.data.StatsMedia
 import pl.nightbosman.klisza.core.data.StatsGalleryMedia
+import pl.nightbosman.klisza.core.data.StatsMedia
 import pl.nightbosman.klisza.core.files.SystemFolderHiding
 import pl.nightbosman.klisza.throttleLatest
 import java.time.ZoneId
 
-internal class StatsRepository(private val index: MediaIndex, private val systemHiding: SystemFolderHiding? = null) {
-    fun observe(includeHidden: Boolean, allFiles: Boolean, retentionDays: Int?, zone: ZoneId) =
-        combine(index.media().observeStatsMedia(includeHidden).throttleLatest(INDEX_UPDATE_PERIOD_MS).map { rows ->
-            val localUris = mutableMapOf<String, Uri>()
-            val available = rows.filter { row ->
-                val resolved = row.record.resolveStatsMedia(systemHiding.takeIf { allFiles }) ?: return@filter false
-                resolved.localUri?.let { localUris[row.record.item.mediaId] = it }
-                true
-            }
-            val counts = stats(available.map { it.record })
-            val recordIds = (counts.photoRecords + counts.videoRecords).mapTo(HashSet()) { it.media.item.mediaId }
-            StatsGallery(counts, statsBreakdowns(available, zone), statsBackup(available), localUris.filterKeys { it in recordIds })
-        }, index.metadata().observeStatsTrash().map { statsTrash(it, retentionDays) }) { gallery, trash ->
+internal class StatsRepository(
+    private val index: MediaIndex,
+    private val systemHiding: SystemFolderHiding? = null,
+    private val cacheScope: CoroutineScope? = null,
+) {
+    private data class CacheKey(val includeHidden: Boolean, val allFiles: Boolean, val retentionDays: Int?, val zone: ZoneId)
+    private data class CachedStats(val key: CacheKey, val attempt: Int, val flow: SharedFlow<Result<StatsSnapshot>>)
+
+    private val cacheLock = Any()
+    private var cached: CachedStats? = null
+
+    fun observe(includeHidden: Boolean, allFiles: Boolean, retentionDays: Int?, zone: ZoneId): Flow<StatsSnapshot> =
+        combine(
+            index.media().observeStatsInvalidations().throttleLatest(INDEX_UPDATE_PERIOD_MS)
+                .map { readGallery(includeHidden, allFiles, zone) },
+            index.metadata().observeStatsTrash().throttleLatest(INDEX_UPDATE_PERIOD_MS)
+                .map { statsTrash(it, retentionDays) },
+        ) { gallery, trash ->
             StatsSnapshot(gallery.counts, gallery.breakdowns, gallery.backup, trash, gallery.localUris)
         }.distinctUntilChanged().flowOn(Dispatchers.IO)
+
+    fun observeResult(includeHidden: Boolean, allFiles: Boolean, retentionDays: Int?, zone: ZoneId,
+        attempt: Int): Flow<Result<StatsSnapshot>> {
+        val raw = observe(includeHidden, allFiles, retentionDays, zone)
+            .map { Result.success(it) }
+            .catch { if (it !is SQLiteException) throw it else emit(Result.failure(it)) }
+        val scope = cacheScope ?: return raw
+        val key = CacheKey(includeHidden, allFiles, retentionDays, zone)
+        return synchronized(cacheLock) {
+            val existing = cached
+            if (existing != null && existing.key == key && existing.attempt == attempt) existing.flow
+            else raw.shareIn(scope, SharingStarted.WhileSubscribed(CACHE_TTL_MS, CACHE_TTL_MS), replay = 1)
+                .also { cached = CachedStats(key, attempt, it) }
+        }
+    }
 
     fun observeItem(mediaId: String, includeHidden: Boolean, allFiles: Boolean) =
         index.media().observeStatsItem(mediaId, includeHidden)
             .map { it?.resolveStatsMedia(systemHiding.takeIf { allFiles }) }.distinctUntilChanged().flowOn(Dispatchers.IO)
+
+    private suspend fun readGallery(includeHidden: Boolean, allFiles: Boolean, zone: ZoneId): StatsGallery {
+        val dao = index.media()
+        val folderMeta = dao.statsFolderMeta().associateBy { it.albumId }
+        val sourceLabels = dao.statsSourceLabels().associate { it.sourceApp to it.label }
+        val uriLookup = if (includeHidden && allFiles) systemHiding?.indexedUriLookup() else null
+        val localUris = HashMap<String, Uri>()
+        val photoTracker = StatsRecordTracker(includeDuration = false)
+        val videoTracker = StatsRecordTracker(includeDuration = true)
+        val formats = HashMap<String?, IntCounter>()
+        val videoResolutions = HashMap<StatsResolution?, IntCounter>()
+        val frameRates = HashMap<Int?, IntCounter>()
+        val cameras = HashMap<String?, IntCounter>()
+        val screenshotSources = HashMap<StatsSource?, IntCounter>()
+        val folders = HashMap<String, FolderAccumulator>()
+        val archivedAlbums = HashSet<String>()
+        val time = StatsTimeAccumulator(zone)
+        var photos = 0
+        var videos = 0
+        var totalSize = 0L
+        var videoDuration = 0L
+        var suspiciousDates = 0
+        var photoAnalyzable = 0
+        var photoPending = 0
+        var videoAnalyzable = 0
+        var videoPending = 0
+        var archivedCount = 0
+        var archivedWaiting = 0
+        var lastArchiveAt: Long? = null
+        dao.forEachStatsCompactPage(includeHidden, allFiles, MediaEnrichmentStore.STATS_VERSION) { page ->
+            for (row in page) {
+                if (row.systemHidden) {
+                    val volume = row.systemVolume ?: continue
+                    val path = row.systemPath ?: continue
+                    val resolvedUri = uriLookup?.invoke(volume, path, row.sizeBytes) ?: continue
+                    localUris[row.mediaId] = resolvedUri
+                }
+                totalSize = addNonNegative(totalSize, row.sizeBytes)
+                if (row.isSuspiciousDate) suspiciousDates++
+                val validDate = row.takenAt.takeUnless { row.isSuspiciousDate }
+                formats.increment(row.detectedFormat)
+                if (!row.isVideo) {
+                    photos++
+                    photoTracker.record(row.mediaId, validDate, row.sizeBytes, row.width, row.height, null)
+                    if (row.canAnalyze) photoAnalyzable++
+                    if (row.analysisPending) photoPending++ else cameras.increment(row.cameraModel)
+                } else {
+                    videos++
+                    videoDuration = addNonNegative(videoDuration, row.durationMs ?: 0L)
+                    videoTracker.record(row.mediaId, validDate, row.sizeBytes, row.width, row.height, row.durationMs)
+                    if (row.canAnalyze) videoAnalyzable++
+                    if (row.analysisPending) videoPending++ else frameRates.increment(row.videoFrameRate)
+                    videoResolutions.increment(orientedResolution(row.width, row.height, row.rotationSwapped))
+                }
+                val albumId = row.albumId
+                if (albumId != null) {
+                    val acc = folders.getOrPut(albumId) {
+                        val meta = folderMeta[albumId]
+                        FolderAccumulator(meta?.name.orEmpty(), meta?.path.orEmpty())
+                    }
+                    acc.count++
+                    acc.sizeBytes = addNonNegative(acc.sizeBytes, row.sizeBytes)
+                }
+                if (row.screenshot) {
+                    screenshotSources.increment(row.sourceApp?.let { StatsSource(it, sourceLabels[it]) })
+                }
+                if (validDate != null) time.record(validDate, row.takenAtHasTime, !row.isVideo)
+                if (row.archived) {
+                    if (albumId != null) archivedAlbums.add(albumId)
+                    archivedCount++
+                    if (!row.archivedOnPc) archivedWaiting++
+                    val archiveAt = row.lastArchiveAt
+                    if (archiveAt != null && (lastArchiveAt == null || archiveAt > lastArchiveAt!!)) {
+                        lastArchiveAt = archiveAt
+                    }
+                }
+            }
+        }
+        val winnerIds = HashSet<String>(16)
+        photoTracker.collectWinnerIds(winnerIds)
+        videoTracker.collectWinnerIds(winnerIds)
+        val winners = if (winnerIds.isEmpty()) emptyMap()
+        else dao.statsMediaByIds(winnerIds.toList(), includeHidden).associateBy { it.item.mediaId }
+        val total = photos + videos
+        val counts = Stats(photos, videos, totalSize, if (total == 0) 0L else totalSize / total,
+            photoTracker.buildRecords(winners::get), videoTracker.buildRecords(winners::get), videoDuration, suspiciousDates)
+        val breakdowns = buildStatsBreakdowns(formats, videoResolutions, frameRates,
+            StatsAnalysis(videoAnalyzable - videoPending, videoAnalyzable), cameras,
+            StatsAnalysis(photoAnalyzable - photoPending, photoAnalyzable), time.build(), folders.values, screenshotSources)
+        val backup = StatsBackup(archivedAlbums.size, archivedCount, archivedWaiting, lastArchiveAt)
+        val recordUris = if (localUris.isEmpty()) emptyMap() else localUris.filterKeys { it in winnerIds }
+        return StatsGallery(counts, breakdowns, backup, recordUris)
+    }
+
+    private companion object {
+        const val CACHE_TTL_MS = 30_000L
+    }
 }
 
 private data class StatsGallery(val counts: Stats, val breakdowns: StatsBreakdowns, val backup: StatsBackup,

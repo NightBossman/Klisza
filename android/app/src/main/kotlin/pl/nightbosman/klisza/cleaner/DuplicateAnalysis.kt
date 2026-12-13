@@ -16,11 +16,14 @@ internal class DuplicateAnalysis(database: MediaIndex, private val readHash: sus
     private val dao = database.media()
     private val store = MediaEnrichmentStore(database)
 
-    fun observeGroups(albumId: String? = null) = dao.observeExactDuplicates(albumId).map { rows ->
+    fun observeGroups(albumId: String? = null) = dao.observeExactDuplicates(albumId).map(::toExactGroups)
+
+    suspend fun groups(albumId: String? = null): List<ExactDuplicateGroup> = toExactGroups(dao.exactDuplicates(albumId))
+
+    private fun toExactGroups(rows: List<pl.nightbosman.klisza.core.data.ExactDuplicate>) =
         rows.groupBy({ it.item.sizeBytes to it.contentHash }, { it.item }).values.map { items ->
             ExactDuplicateGroup(items.first(), items.drop(1))
         }
-    }
 
     suspend fun drain(): Boolean {
         var complete = true

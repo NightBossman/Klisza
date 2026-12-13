@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import pl.nightbosman.klisza.BackButton
@@ -51,12 +52,18 @@ internal fun StatsRoute(repository: StatsRepository, settings: AppSettings, allF
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, setVideoMuted: ((Boolean) -> Unit)?) {
     var attempt by rememberSaveable { mutableIntStateOf(0) }
     val (_, zone) = rememberPhotosCalendar(active = true)
-    val readFlow = remember(repository, settings.includeHiddenInStats, allFiles, settings.trashRetention, zone, attempt) {
-        repository.observe(settings.includeHiddenInStats, allFiles, settings.trashRetention, zone)
-            .map<StatsSnapshot, StatsRead> { StatsRead.Ready(it) }
-            .catch { if (it !is android.database.sqlite.SQLiteException) throw it else emit(StatsRead.Failed) }
+    val resultFlow = remember(repository, settings.includeHiddenInStats, allFiles, settings.trashRetention, zone, attempt) {
+        repository.observeResult(settings.includeHiddenInStats, allFiles, settings.trashRetention, zone, attempt)
     }
-    val read = if (!canReadMedia) StatsRead.NoAccess else key(readFlow) { readFlow.collectAsStateWithLifecycle(initialValue = StatsRead.Loading).value }
+    val read = if (!canReadMedia) StatsRead.NoAccess else key(resultFlow) {
+        val initial = (resultFlow as? SharedFlow<Result<StatsSnapshot>>)?.replayCache?.lastOrNull()
+        val latest = resultFlow.collectAsStateWithLifecycle(initialValue = initial).value
+        when {
+            latest == null -> StatsRead.Loading
+            latest.isSuccess -> StatsRead.Ready(latest.getOrThrow())
+            else -> StatsRead.Failed
+        }
+    }
     val onBack: () -> Unit = { navigation.back() }
     androidx.activity.compose.BackHandler(enabled = LocalOverlayActive.current, onBack = onBack)
     Box(Modifier.fillMaxSize()) {

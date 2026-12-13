@@ -119,7 +119,9 @@ class MainActivity : ComponentActivity() {
             }
         })[PhotosViewModel::class.java]
     }
-    private val statsDelegate = lazy { StatsRepository(dependencies.mediaIndex, dependencies.albumTransfers.hiding) }
+    private val statsDelegate = lazy {
+        StatsRepository(dependencies.mediaIndex, dependencies.albumTransfers.hiding, dependencies.appScope)
+    }
     private val albumsDelegate = lazy {
         ViewModelProvider(this, object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {

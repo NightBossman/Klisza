@@ -37,6 +37,21 @@ class SystemFolderHiding internal constructor(private val context: Context, priv
         Uri.fromFile(file.toFile())
     }
 
+    /** Reuses the storage-access check and canonical volume roots across a batch of system-hidden files. */
+    fun indexedUriLookup(): (String, String, Long) -> Uri? {
+        if (storageResult { Environment.isExternalStorageManager() } != true) return { _, _, _ -> null }
+        val roots = HashMap<String, Path>()
+        return { volume, path, sizeBytes ->
+            storageResult {
+                val root = roots.getOrPut(volume) { store.volumeDirectory(volume).canonicalFile.toPath() }
+                val resolved = path.split('/').fold(root) { parent, name -> parent.resolve(storageSegment(name)) }
+                if (resolved.toFile().canonicalFile.toPath() != resolved) return@storageResult null
+                if (!Files.isRegularFile(resolved, NOFOLLOW_LINKS) || Files.size(resolved) != sizeBytes) return@storageResult null
+                Uri.fromFile(resolved.toFile())
+            }
+        }
+    }
+
     suspend fun hide(albumId: String): Boolean = change {
         val album = dao.album(albumId) ?: return@change false
         val directory = candidate(album) ?: return@change false

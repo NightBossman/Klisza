@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -53,20 +54,31 @@ internal fun CleanerRoute(cleaner: Cleaner, settings: AppSettings, albumName: St
     var attempt by remember { mutableIntStateOf(0) }
     val flow = remember(cleaner, settings.cleanerLargeBytes, settings.cleanerUnopenedDays, settings.cleanerScreenshotDays,
         settings.cleanerTinyPx, albumId, attempt) {
-        cleaner.observe(settings, albumId)
-            .map<CleanerSnapshot, CleanerRead> { CleanerRead.Ready(it) }
-            .catch { if (it !is SQLiteException) throw it else emit(CleanerRead.Failed) }
+        cleaner.observeResult(settings, albumId, attempt)
     }
     val read = if (canReadMedia) key(flow) {
-        flow.collectAsStateWithLifecycle(initialValue = CleanerRead.Loading).value
+        val initial = (flow as? SharedFlow<Result<CleanerSnapshot>>)?.replayCache?.lastOrNull()
+        val latest = flow.collectAsStateWithLifecycle(initialValue = initial).value
+        when {
+            latest == null -> CleanerRead.Loading
+            latest.isSuccess -> CleanerRead.Ready(latest.getOrThrow())
+            else -> CleanerRead.Failed
+        }
     } else null
     val snapshot = (read as? CleanerRead.Ready)?.snapshot
     val category = destination.cleanerCategory
     val result = snapshot?.categories?.firstOrNull { it.category == category }
-    val selected = remember(result, destination.selected) {
+    val itemsById = remember(result) {
+        if (result == null) emptyMap()
+        else {
+            val map = HashMap<String, GridMediaItem>()
+            for (group in result.groups) for (item in group.items) map[item.mediaId] = item
+            map
+        }
+    }
+    val selected = remember(result, itemsById, destination.selected) {
         if (result == null || destination.selected.isEmpty()) destination.selected
-        else result.groups.asSequence().flatMap { it.items.asSequence() }.map { it.mediaId }
-            .filter { it in destination.selected }.toSet()
+        else destination.selected.filterTo(HashSet(destination.selected.size * 2)) { it in itemsById }
     }
     LaunchedEffect(selected, destination.selected) {
         if (selected != destination.selected) navigation.select(selected)
@@ -77,8 +89,7 @@ internal fun CleanerRoute(cleaner: Cleaner, settings: AppSettings, albumName: St
     val actionFailed = stringResource(R.string.cleaner_action_failed)
     val moveToTrash = rememberMoveToTrash(coordinator, notice, settings.trashRetention, settings.deleteWarningLevel, allFiles,
         privateUnlocked = { false }, loadThumbnail = loadThumbnail, expectedItems = { ids ->
-            result?.groups.orEmpty().asSequence().flatMap { it.items.asSequence() }.filter { it.mediaId in ids }
-                .associateBy { it.mediaId }
+            buildMap(ids.size) { for (id in ids) itemsById[id]?.let { put(id, it) } }
         }, onTransferQueued = onTransferQueued, onMoved = { ids ->
             if (navigation.state.value.cleanerCategory == category)
                 navigation.select(navigation.state.value.selected - ids)
