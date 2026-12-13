@@ -24,20 +24,25 @@ class IndexSyncStore(private val database: MediaIndex, private val now: () -> Lo
         dao.detachVolume(volume)
     }
 
-    suspend fun apply(volume: String, records: List<MediaStoreRecord>, trackArrivals: Boolean = true) = database.withTransaction {
+    suspend fun apply(volume: String, records: List<MediaStoreRecord>, trackArrivals: Boolean = true,
+        reconcile: Boolean = true) = database.withTransaction {
         val policy = datePolicy()
         val syncedAt = now()
-        val arrivals = mutableListOf<String>()
-        val items = records.mapNotNull { record ->
+        val arrivals = ArrayList<String>()
+        val folders = HashMap<String, AlbumEntity>()
+        val toInsert = ArrayList<MediaItemEntity>()
+        val toUpdate = ArrayList<MediaItemEntity>()
+        for (record in records) {
             if (record.path.startsWith(PRIVATE_ALBUM_PATH, ignoreCase = true) ||
-                isTrashPath(record.path)) return@mapNotNull null
+                isTrashPath(record.path)) continue
             val old = dao.storeItem(volume, record.id)
-            if (old?.isPrivate == true || old?.let { database.metadata().trash(it.mediaId) } != null) {
-                return@mapNotNull old
-            }
+            if (old?.isPrivate == true || old?.let { database.metadata().trash(it.mediaId) } != null) continue
             val path = record.path.substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }
-            val album = dao.folder(volume, path)?.let { albums.restore(it) } ?: AlbumEntity(UUID.randomUUID().toString(), volume,
-                path, path.trimEnd('/').substringAfterLast('/'), FolderPolicy.classify(path)).also { dao.putAlbum(it) }
+            val folderKey = path.lowercase()
+            val album = folders.getOrPut(folderKey) {
+                dao.folder(volume, path)?.let { albums.restore(it) } ?: AlbumEntity(UUID.randomUUID().toString(), volume,
+                    path, path.trimEnd('/').substringAfterLast('/'), FolderPolicy.classify(path)).also { dao.putAlbum(it) }
+            }
             val base = old ?: MediaItemEntity(UUID.randomUUID().toString(), volume, record.id,
                 record.path, record.displayName, record.mediaType, record.mimeType, album.albumId,
                 record.sizeBytes, modifiedAtMs = record.modifiedAtMs)
@@ -54,7 +59,7 @@ class IndexSyncStore(private val database: MediaIndex, private val now: () -> Lo
             val name = FileNameParser.parse(record.displayName)
             val exif = if (changed) null else base.exifTakenAtMs
             val date = policy.resolve(exif, record.takenAtMs, name, record.modifiedAtMs)
-            base.copy(path = record.path, displayName = record.displayName, mediaType = record.mediaType,
+            val updated = base.copy(path = record.path, displayName = record.displayName, mediaType = record.mediaType,
                 mimeType = record.mimeType, albumId = album.albumId, sizeBytes = record.sizeBytes,
                 width = if (enriched) base.width else record.width,
                 height = if (enriched) base.height else record.height,
@@ -82,21 +87,24 @@ class IndexSyncStore(private val database: MediaIndex, private val now: () -> Lo
                 enrichmentVersion = if (changed) 0 else base.enrichmentVersion,
                 ownerPackageName = record.ownerPackageName,
                 albumAddedAtMs = if (movedIn) syncedAt else base.albumAddedAtMs)
+            if (old == null) toInsert.add(updated) else if (updated != old) toUpdate.add(updated)
         }
-        dao.putItems(items)
-        albums.reconcile(volume, FolderPresence { _, _ -> null })
+        if (toInsert.isNotEmpty()) dao.insertItems(toInsert)
+        if (toUpdate.isNotEmpty()) dao.updateItems(toUpdate)
+        if (reconcile) albums.reconcile(volume, FolderPresence { _, _ -> null })
         arrivals.forEach { dao.markArchiveArrival(it) }
     }
 
     // Unchanged syncs stay read-only so they neither acquire the write connection nor invalidate grids.
-    suspend fun complete(sync: IndexSyncEntity, present: Set<Long>) {
+    suspend fun complete(sync: IndexSyncEntity, present: Set<Long>): Boolean {
         val toRestore = dao.missingStoreIds(sync.volumeName).filter { it in present }
         val toMarkMissing = dao.presentStoreIds(sync.volumeName).filter { it !in present }
-        if (toRestore.isEmpty() && toMarkMissing.isEmpty() && dao.sync(sync.volumeName) == sync) return
+        if (toRestore.isEmpty() && toMarkMissing.isEmpty() && dao.sync(sync.volumeName) == sync) return false
         database.withTransaction {
             toRestore.chunked(256).forEach { dao.markPresent(sync.volumeName, it) }
             toMarkMissing.chunked(256).forEach { dao.markMissing(sync.volumeName, it) }
             dao.putSync(sync)
         }
+        return true
     }
 }

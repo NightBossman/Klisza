@@ -27,24 +27,45 @@ internal class DuplicateAnalysis(database: MediaIndex, private val readHash: sus
 
     suspend fun drain(): Boolean {
         var complete = true
-        for (candidate in dao.pendingContentHashes()) {
-            currentCoroutineContext().ensureActive()
-            requireAccess()
-            val item = dao.contentHashCandidate(candidate.mediaId, candidate.sizeBytes) ?: continue
-            val hash = try {
-                readHash(item)
-            } catch (_: IOException) {
-                complete = false
-                continue
-            } catch (_: SecurityException) {
+        val pending = ArrayList<Pair<MediaItemEntity, String>>(HASH_BATCH_SIZE)
+        suspend fun flush() {
+            if (pending.isEmpty()) return
+            if (!store.applyContentHashes(pending)) complete = false
+            pending.clear()
+        }
+        try {
+            for (candidate in dao.pendingContentHashes()) {
+                currentCoroutineContext().ensureActive()
                 requireAccess()
-                continue
-            } catch (_: UnsupportedOperationException) {
-                continue
+                val item = dao.contentHashCandidate(candidate.mediaId, candidate.sizeBytes) ?: continue
+                val hash = try {
+                    readHash(item)
+                } catch (_: IOException) {
+                    complete = false
+                    continue
+                } catch (_: SecurityException) {
+                    requireAccess()
+                    continue
+                } catch (_: UnsupportedOperationException) {
+                    continue
+                }
+                requireAccess()
+                pending.add(item to hash)
+                if (pending.size >= HASH_BATCH_SIZE) flush()
             }
-            requireAccess()
-            if (!store.applyContentHash(item, hash)) complete = false
+            flush()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            if (pending.isNotEmpty()) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                    try { store.applyContentHashes(pending) } catch (_: Exception) { }
+                }
+            }
+            throw cancelled
         }
         return complete
+    }
+
+    private companion object {
+        const val HASH_BATCH_SIZE = 16
     }
 }

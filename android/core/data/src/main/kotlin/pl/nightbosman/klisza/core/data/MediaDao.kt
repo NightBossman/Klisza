@@ -259,6 +259,19 @@ abstract class MediaDao(private val db: RoomDatabase) {
     abstract suspend fun pendingEnrichmentCount(version: Int): Int
 
     @Query("""
+        SELECT EXISTS(
+            SELECT 1 FROM media_items m WHERE m.sizeBytes > 0 AND m.contentHash IS NULL AND
+    """ + AVAILABLE_MEDIA + """
+            AND EXISTS (
+                SELECT 1 FROM media_items other WHERE other.sizeBytes = m.sizeBytes AND other.mediaId != m.mediaId
+                AND other.isMissing = 0 AND other.isPrivate = 0 AND other.mediaStoreId IS NOT NULL
+                AND other.mediaId NOT IN (SELECT mediaId FROM trash)
+            )
+        )
+    """)
+    abstract suspend fun hasPendingContentHashes(): Boolean
+
+    @Query("""
         WITH repeated_sizes AS (
             SELECT m.sizeBytes FROM media_items m WHERE m.sizeBytes > 0 AND
     """ + AVAILABLE_MEDIA + """ GROUP BY m.sizeBytes HAVING COUNT(*) > 1)

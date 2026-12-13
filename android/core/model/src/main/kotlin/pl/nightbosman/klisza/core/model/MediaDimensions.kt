@@ -1,7 +1,10 @@
 package pl.nightbosman.klisza.core.model
 
 data class MediaDimensions(val width: Int, val height: Int, val rotationDegrees: Int = 0) {
-    init { require(width >= 0 && height >= 0); require(rotationDegrees in listOf(0, 90, 180, 270)) }
+    init {
+        require(width >= 0 && height >= 0)
+        require(rotationDegrees == 0 || rotationDegrees == 90 || rotationDegrees == 180 || rotationDegrees == 270)
+    }
     val pixelArea: Long get() = width.toLong() * height
     val displayWidth: Int get() = if (rotationDegrees % 180 == 0) width else height
     val displayHeight: Int get() = if (rotationDegrees % 180 == 0) height else width
@@ -12,9 +15,11 @@ object SourceAppPolicy {
     private val packageName = Regex("[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z][A-Za-z0-9_]*)+")
     fun isPackageName(value: String) = packageName.matches(value)
     fun sourceApp(displayName: String, ownerPackageName: String?): String? {
-        val parsed = FileNameParser.parse(displayName)
-        return if (parsed.kind == FileNameKind.SCREENSHOT) parsed.sourceApp
-        else ownerPackageName?.takeIf { packageName.matches(it) }
+        if (displayName.startsWith("Screenshot_")) {
+            val parsed = FileNameParser.parse(displayName)
+            if (parsed.kind == FileNameKind.SCREENSHOT) return parsed.sourceApp
+        }
+        return ownerPackageName?.takeIf { packageName.matches(it) }
     }
 }
 

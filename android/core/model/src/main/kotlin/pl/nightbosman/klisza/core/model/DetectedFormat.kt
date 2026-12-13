@@ -11,15 +11,15 @@ object FormatDetector {
     fun detect(input: InputStream): DetectedFormat? = try {
         val prefix = input.readUpTo(12)
         when {
-            prefix.starts(0xff, 0xd8, 0xff) -> DetectedFormat.JPEG
-            prefix.starts(0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10) -> DetectedFormat.PNG
-            prefix.text(0, 6) in listOf("GIF87a", "GIF89a") -> DetectedFormat.GIF
-            prefix.text(0, 4) == "RIFF" && prefix.text(8, 4) == "WEBP" -> DetectedFormat.WEBP
-            prefix.text(0, 2) == "BM" -> DetectedFormat.BMP
-            prefix.starts(0x49, 0x49, 42, 0) || prefix.starts(0x4d, 0x4d, 0, 42) -> DetectedFormat.TIFF
-            prefix.starts(0xff, 10) || prefix.starts(0, 0, 0, 12, 0x4a, 0x58, 0x4c, 0x20) -> DetectedFormat.JXL
-            prefix.text(4, 4) == "ftyp" && prefix.size == 12 -> ftyp(prefix, input)
-            prefix.starts(0x1a, 0x45, 0xdf, 0xa3) -> ebml((prefix.inputStream() + input).also { it.skipExactly(4) })
+            prefix.matches3(0xff, 0xd8, 0xff) -> DetectedFormat.JPEG
+            prefix.matches8(0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10) -> DetectedFormat.PNG
+            prefix.matchesAscii(0, "GIF87a") || prefix.matchesAscii(0, "GIF89a") -> DetectedFormat.GIF
+            prefix.matchesAscii(0, "RIFF") && prefix.matchesAscii(8, "WEBP") -> DetectedFormat.WEBP
+            prefix.matches2(0x42, 0x4d) -> DetectedFormat.BMP
+            prefix.matches4(0x49, 0x49, 42, 0) || prefix.matches4(0x4d, 0x4d, 0, 42) -> DetectedFormat.TIFF
+            prefix.matches2(0xff, 10) || prefix.matches8(0, 0, 0, 12, 0x4a, 0x58, 0x4c, 0x20) -> DetectedFormat.JXL
+            prefix.size == 12 && prefix.matchesAscii(4, "ftyp") -> ftyp(prefix, input)
+            prefix.matches4(0x1a, 0x45, 0xdf, 0xa3) -> ebml((prefix.inputStream() + input).also { it.skipExactly(4) })
             else -> null
         }
     } catch (_: EOFException) { null }
@@ -113,9 +113,27 @@ object FormatDetector {
         return if (!keepMarker && unknown) null else count to value
     }
 
-    private fun ByteArray.starts(vararg bytes: Int) = size >= bytes.size && bytes.indices.all { (this[it].toInt() and 255) == bytes[it] }
+    private fun ByteArray.matches2(a: Int, b: Int) =
+        size >= 2 && (this[0].toInt() and 255) == a && (this[1].toInt() and 255) == b
+    private fun ByteArray.matches3(a: Int, b: Int, c: Int) =
+        size >= 3 && (this[0].toInt() and 255) == a && (this[1].toInt() and 255) == b && (this[2].toInt() and 255) == c
+    private fun ByteArray.matches4(a: Int, b: Int, c: Int, d: Int) =
+        size >= 4 && (this[0].toInt() and 255) == a && (this[1].toInt() and 255) == b &&
+            (this[2].toInt() and 255) == c && (this[3].toInt() and 255) == d
+    private fun ByteArray.matches8(a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int) =
+        size >= 8 && (this[0].toInt() and 255) == a && (this[1].toInt() and 255) == b &&
+            (this[2].toInt() and 255) == c && (this[3].toInt() and 255) == d &&
+            (this[4].toInt() and 255) == e && (this[5].toInt() and 255) == f &&
+            (this[6].toInt() and 255) == g && (this[7].toInt() and 255) == h
+    private fun ByteArray.matchesAscii(start: Int, value: String): Boolean {
+        if (size < start + value.length) return false
+        for (i in value.indices) if ((this[start + i].toInt() and 255) != value[i].code) return false
+        return true
+    }
     private fun ByteArray.text(start: Int, count: Int) = if (size < start + count) "" else String(this, start, count, Charsets.US_ASCII)
-    private fun ByteArray.uint32(start: Int) = (start until start + 4).fold(0L) { value, i -> (value shl 8) or (this[i].toLong() and 255) }
+    private fun ByteArray.uint32(start: Int): Long =
+        ((this[start].toLong() and 255) shl 24) or ((this[start + 1].toLong() and 255) shl 16) or
+            ((this[start + 2].toLong() and 255) shl 8) or (this[start + 3].toLong() and 255)
     private operator fun InputStream.plus(other: InputStream) = java.io.SequenceInputStream(this, other)
     private fun InputStream.readUpTo(count: Int): ByteArray {
         val bytes = ByteArray(count)
@@ -126,7 +144,7 @@ object FormatDetector {
             if (read == 0) { val one = read(); if (one < 0) break; bytes[offset++] = one.toByte() }
             else offset += read
         }
-        return bytes.copyOf(offset)
+        return if (offset == count) bytes else bytes.copyOf(offset)
     }
     private fun InputStream.readExactly(count: Int) = readUpTo(count).also { if (it.size != count) throw EOFException() }
     private fun InputStream.skipExactly(count: Long) {

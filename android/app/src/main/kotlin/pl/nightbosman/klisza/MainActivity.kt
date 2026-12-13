@@ -203,14 +203,18 @@ class MainActivity : ComponentActivity() {
                         if (allowed) {
                             // Let the first gallery frame and thumbnails paint before starting background sync and WorkManager.
                             if (onboarded && !BenchmarkMediaSetup.isolated) startupSettled.await()
-                            EnrichmentWork.schedule(this@MainActivity)
+                            EnrichmentWork.scheduleIfPending(this@MainActivity, dependencies.mediaIndex)
                             try {
                                 coroutineScope {
                                     launch { dependencies.enrichmentQueue.observe(dependencies.indexState) }
                                     if (BenchmarkMediaSetup.isolated) dependencies.indexSync.synchronize()
                                     else dependencies.indexSync.observe(mediaStoreChanges(contentResolver))
                                 }
-                            } finally { EnrichmentWork.schedule(this@MainActivity, append = true) }
+                            } finally {
+                                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                                    EnrichmentWork.scheduleIfPending(this@MainActivity, dependencies.mediaIndex, append = true)
+                                }
+                            }
                         }
                     }
             }

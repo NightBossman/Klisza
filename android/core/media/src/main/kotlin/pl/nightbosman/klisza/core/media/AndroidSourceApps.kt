@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import java.io.ByteArrayOutputStream
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import pl.nightbosman.klisza.core.model.SourceAppInfo
@@ -12,12 +13,15 @@ import pl.nightbosman.klisza.core.model.SourceAppPolicy
 
 class AndroidSourceApps(context: Context) {
     private val context = context.applicationContext
+    private val gameCache = ConcurrentHashMap<String, Boolean>()
 
-    fun isGame(ownerPackage: String): Boolean = try {
-        context.packageManager.getApplicationInfo(ownerPackage, PackageManager.ApplicationInfoFlags.of(0))
-            .category == android.content.pm.ApplicationInfo.CATEGORY_GAME
-    } catch (_: PackageManager.NameNotFoundException) {
-        false
+    fun isGame(ownerPackage: String): Boolean = gameCache.getOrPut(ownerPackage) {
+        try {
+            context.packageManager.getApplicationInfo(ownerPackage, PackageManager.ApplicationInfoFlags.of(0))
+                .category == android.content.pm.ApplicationInfo.CATEGORY_GAME
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        }
     }
 
     suspend fun lookup(sourceApp: String): SourceAppInfo? = withContext(Dispatchers.IO) {

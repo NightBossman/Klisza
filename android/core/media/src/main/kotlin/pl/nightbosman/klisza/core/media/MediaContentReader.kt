@@ -1,17 +1,25 @@
 package pl.nightbosman.klisza.core.media
 
 import android.content.ContentResolver
+import android.content.res.AssetFileDescriptor
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Matrix
-import android.graphics.ImageDecoder
 import android.graphics.ColorSpace
+import android.graphics.ImageDecoder
+import android.graphics.Matrix
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
 import androidx.exifinterface.media.ExifInterface
+import java.io.BufferedInputStream
+import java.io.FileDescriptor
+import java.io.FileInputStream
 import java.io.IOException
+import java.io.InputStream
 import java.time.ZoneId
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineDispatcher
@@ -46,8 +54,7 @@ class MediaContentReader(private val resolver: ContentResolver,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val zone: () -> ZoneId = { ZoneId.systemDefault() }) {
     suspend fun read(uri: Uri, mediaType: MediaType): MediaContentMetadata = withContext(dispatcher) {
-        val format = open(uri).use { FormatDetector.detect(it) }
-        currentCoroutineContext().ensureActive()
+        var format: DetectedFormat? = null
         var exifTakenAtMs: Long? = null
         var motion = false
         var hdr = false
@@ -56,22 +63,35 @@ class MediaContentReader(private val resolver: ContentResolver,
         var hasExif = false
         var perceptualHash: Long? = null
         var quality: ImageQuality? = null
-        if (mediaType == MediaType.IMAGE) {
-            val traits = imageTraits(uri)
-            animated = traits.first; hdr = traits.second
-        }
-        val (dimensions, preview) = if (mediaType == MediaType.VIDEO) readVideo(uri) { video ->
-            val transfer = video.extractMetadata(MediaMetadataRetriever.METADATA_KEY_COLOR_TRANSFER)?.toIntOrNull()
-            hdr = transfer == MediaFormat.COLOR_TRANSFER_ST2084 || transfer == MediaFormat.COLOR_TRANSFER_HLG
-            stats = MediaStatsMetadata(videoFrameRate = video.averageFrameRate())
-        } else readImage(uri) { exif ->
-            hasExif = exif.hasEmbeddedExif()
-            stats = MediaStatsMetadata(cameraModel = exif.cameraModel())
-            exifTakenAtMs = ExifDateParser.parse(exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL),
-                exif.getAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL),
-                exif.getAttribute(ExifInterface.TAG_SUBSEC_TIME_ORIGINAL), zone())
-            val traits = XmpTraits.read(exif.getAttribute(ExifInterface.TAG_XMP))
-            motion = traits.motion; hdr = hdr || traits.hdr
+        val dimensions: MediaDimensions?
+        val preview: Bitmap?
+        if (mediaType == MediaType.VIDEO) {
+            val videoResult = readVideoWithFormat(uri) { video ->
+                val transfer = video.extractMetadata(MediaMetadataRetriever.METADATA_KEY_COLOR_TRANSFER)?.toIntOrNull()
+                hdr = transfer == MediaFormat.COLOR_TRANSFER_ST2084 || transfer == MediaFormat.COLOR_TRANSFER_HLG
+                stats = MediaStatsMetadata(videoFrameRate = video.averageFrameRate())
+            }
+            format = videoResult.first
+            dimensions = videoResult.second
+            preview = videoResult.third
+        } else {
+            val (detected, exif) = readFormatAndExif(uri)
+            format = detected
+            currentCoroutineContext().ensureActive()
+            exif?.let {
+                hasExif = it.hasEmbeddedExif()
+                stats = MediaStatsMetadata(cameraModel = it.cameraModel())
+                exifTakenAtMs = ExifDateParser.parse(it.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL),
+                    it.getAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL),
+                    it.getAttribute(ExifInterface.TAG_SUBSEC_TIME_ORIGINAL), zone())
+                val traits = XmpTraits.read(it.getAttribute(ExifInterface.TAG_XMP))
+                motion = traits.motion; hdr = traits.hdr
+            }
+            val decoded = decodeImageAndTraits(uri, exif)
+            animated = decoded.animated
+            hdr = hdr || decoded.hdr
+            dimensions = decoded.dimensions
+            preview = decoded.preview
         }
         val hash = preview?.let { bitmap ->
             try {
@@ -92,9 +112,9 @@ class MediaContentReader(private val resolver: ContentResolver,
     }
 
     suspend fun readCleanerImage(uri: Uri, includeSimilarity: Boolean): CleanerImageMetadata = withContext(dispatcher) {
-        var exif: ExifInterface? = null
+        val exif = readExif(uri)
         var hash: Long? = null
-        val (_, preview) = readImage(uri) { exif = it }
+        val preview = decodeImageAndTraits(uri, exif).preview
         val quality = preview?.let { bitmap ->
             try {
                 currentCoroutineContext().ensureActive()
@@ -113,25 +133,83 @@ class MediaContentReader(private val resolver: ContentResolver,
         }
     }
 
-    private fun readExif(uri: Uri): ExifInterface? =
-        open(uri).use { try { ExifInterface(it) } catch (_: IOException) { null } }
+    private fun readExif(uri: Uri): ExifInterface? {
+        val asset = try { resolver.openAssetFileDescriptor(uri, "r") } catch (_: IOException) { null }
+        if (asset != null) {
+            asset.use {
+                if (it.startOffset == 0L && trySeek(it.fileDescriptor, 0L)) {
+                    return try { ExifInterface(it.fileDescriptor) } catch (_: IOException) { null }
+                }
+            }
+        }
+        return open(uri).use { try { ExifInterface(it) } catch (_: IOException) { null } }
+    }
 
-    private fun readImage(uri: Uri, readExif: (ExifInterface) -> Unit): Pair<MediaDimensions?, Bitmap?> {
+    private fun readFormatAndExif(uri: Uri): Pair<DetectedFormat?, ExifInterface?> {
+        val asset = try { resolver.openAssetFileDescriptor(uri, "r") } catch (_: IOException) { null }
+        if (asset != null) {
+            asset.use {
+                val fd = it.fileDescriptor
+                if (it.startOffset == 0L && trySeek(fd, 0L)) {
+                    val format = FormatDetector.detect(BufferedInputStream(NonClosingFdStream(fd), 256))
+                    if (trySeek(fd, 0L)) {
+                        val exif = try { ExifInterface(fd) } catch (_: IOException) { null }
+                        return format to exif
+                    }
+                    return format to readExif(uri)
+                }
+            }
+        }
+        val format = open(uri).use { FormatDetector.detect(it) }
+        return format to readExif(uri)
+    }
+
+    private class DecodedImage(val dimensions: MediaDimensions?, val preview: Bitmap?, val animated: Boolean, val hdr: Boolean)
+
+    private fun decodeImageAndTraits(uri: Uri, exif: ExifInterface?): DecodedImage {
+        val rotation = exif?.rotationDegrees ?: 0
+        var animated = false
+        var hdr = false
+        var displayWidth = 0
+        var displayHeight = 0
+        try {
+            val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
+                animated = info.isAnimated
+                hdr = Build.VERSION.SDK_INT >= 34 &&
+                    (info.colorSpace == ColorSpace.get(ColorSpace.Named.BT2020_HLG) ||
+                        info.colorSpace == ColorSpace.get(ColorSpace.Named.BT2020_PQ))
+                displayWidth = info.size.width
+                displayHeight = info.size.height
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
+                val maxSide = maxOf(displayWidth, displayHeight)
+                if (maxSide > 100) {
+                    val scale = 100.0 / maxSide
+                    decoder.setTargetSize(maxOf(1, (displayWidth * scale).toInt()), maxOf(1, (displayHeight * scale).toInt()))
+                }
+            }
+            val rawWidth = if (rotation % 180 == 0) displayWidth else displayHeight
+            val rawHeight = if (rotation % 180 == 0) displayHeight else displayWidth
+            val dimensions = if (rawWidth > 0 && rawHeight > 0) MediaDimensions(rawWidth, rawHeight, rotation) else null
+            return DecodedImage(dimensions, bitmap, animated, hdr)
+        } catch (_: ImageDecoder.DecodeException) {
+            return decodeImageFallback(uri, exif, animated, hdr)
+        }
+    }
+
+    private fun decodeImageFallback(uri: Uri, exif: ExifInterface?, animated: Boolean, hdr: Boolean): DecodedImage {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         open(uri).use { BitmapFactory.decodeStream(it, null, bounds) }
-        val exif = readExif(uri)
-        exif?.let(readExif)
         val rotation = exif?.rotationDegrees ?: 0
         val dimensions = if (bounds.outWidth > 0 && bounds.outHeight > 0) {
             MediaDimensions(bounds.outWidth, bounds.outHeight, rotation)
-        } else null
-        if (dimensions == null) return null to null
+        } else return DecodedImage(null, null, animated, hdr)
         val options = BitmapFactory.Options().apply {
             inSampleSize = sampleSize(dimensions.width, dimensions.height)
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
         val bitmap = open(uri).use { BitmapFactory.decodeStream(it, null, options) }
-            ?: return dimensions to null
+            ?: return DecodedImage(dimensions, null, animated, hdr)
         val transform = Matrix().apply {
             if (exif?.isFlipped == true) postScale(-1f, 1f)
             postRotate(rotation.toFloat())
@@ -139,33 +217,67 @@ class MediaContentReader(private val resolver: ContentResolver,
         val oriented = try { Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, transform, true) }
             catch (error: Throwable) { bitmap.recycle(); throw error }
         if (oriented !== bitmap) bitmap.recycle()
-        return dimensions to fitPreview(oriented)
+        return DecodedImage(dimensions, fitPreview(oriented), animated, hdr)
     }
 
-    private fun readVideo(uri: Uri, readMetadata: (MediaMetadataRetriever) -> Unit): Pair<MediaDimensions?, Bitmap?> =
-        withVideo(uri) { retriever ->
-            readMetadata(retriever)
-            val width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
-            val height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
-            val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
-            val dimensions = if (width > 0 && height > 0 && rotation in listOf(0, 90, 180, 270)) MediaDimensions(width, height, rotation) else null
-            // The platform returns a frame with the video's rotation already applied.
-            val frame = try { retriever.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 100, 100) }
-                catch (_: IllegalStateException) { null }
-                catch (_: IllegalArgumentException) { null }
-            dimensions to frame?.let(::fitPreview)
-        } ?: (null to null)
+    private fun readVideoWithFormat(uri: Uri, readMetadata: (MediaMetadataRetriever) -> Unit):
+        Triple<DetectedFormat?, MediaDimensions?, Bitmap?> {
+        val descriptor = resolver.openAssetFileDescriptor(uri, "r") ?: throw IOException("Media provider unavailable")
+        descriptor.use { asset ->
+            val format = if (trySeek(asset.fileDescriptor, asset.startOffset)) {
+                val detected = FormatDetector.detect(BufferedInputStream(NonClosingFdStream(asset.fileDescriptor), 256))
+                trySeek(asset.fileDescriptor, asset.startOffset)
+                detected
+            } else open(uri).use { FormatDetector.detect(it) }
+            val result = try {
+                MediaMetadataRetriever().use { retriever ->
+                    setVideoSource(retriever, asset)
+                    readMetadata(retriever)
+                    val width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+                    val height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+                    val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+                    val validRotation = rotation == 0 || rotation == 90 || rotation == 180 || rotation == 270
+                    val dimensions = if (width > 0 && height > 0 && validRotation) MediaDimensions(width, height, rotation) else null
+                    // The platform returns a frame with the video's rotation already applied.
+                    val frame = try { retriever.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 100, 100) }
+                        catch (_: IllegalStateException) { null }
+                        catch (_: IllegalArgumentException) { null }
+                    dimensions to frame?.let(::fitPreview)
+                }
+            } catch (_: IllegalArgumentException) { null to null }
+            return Triple(format, result.first, result.second)
+        }
+    }
 
     private fun <T> withVideo(uri: Uri, read: (MediaMetadataRetriever) -> T): T? = try {
         MediaMetadataRetriever().use { retriever ->
             val descriptor = resolver.openAssetFileDescriptor(uri, "r") ?: throw IOException("Media provider unavailable")
             descriptor.use {
-                if (it.declaredLength >= 0) retriever.setDataSource(it.fileDescriptor, it.startOffset, it.declaredLength)
-                else retriever.setDataSource(it.fileDescriptor)
+                setVideoSource(retriever, it)
                 read(retriever)
             }
         }
     } catch (_: IllegalArgumentException) { null }
+
+    private fun setVideoSource(retriever: MediaMetadataRetriever, descriptor: AssetFileDescriptor) {
+        if (descriptor.declaredLength >= 0) retriever.setDataSource(descriptor.fileDescriptor, descriptor.startOffset, descriptor.declaredLength)
+        else retriever.setDataSource(descriptor.fileDescriptor)
+    }
+
+    private fun trySeek(fd: FileDescriptor, offset: Long): Boolean = try {
+        Os.lseek(fd, offset, OsConstants.SEEK_SET)
+        true
+    } catch (_: ErrnoException) {
+        false
+    }
+
+    private class NonClosingFdStream(fd: FileDescriptor) : InputStream() {
+        private val delegate = FileInputStream(fd)
+        override fun read(): Int = delegate.read()
+        override fun read(b: ByteArray, off: Int, len: Int): Int = delegate.read(b, off, len)
+        override fun skip(n: Long): Long = delegate.skip(n)
+        override fun close() = Unit
+    }
 
     private fun ExifInterface.cameraModel() = getAttribute(ExifInterface.TAG_MODEL)?.trim()?.takeIf(String::isNotEmpty)
 
@@ -182,23 +294,6 @@ class MediaContentReader(private val resolver: ContentResolver,
     }
 
     private fun open(uri: Uri) = resolver.openInputStream(uri) ?: throw IOException("Media provider unavailable")
-
-    // Stopping after the header avoids allocating a second image or retaining an animated drawable.
-    private fun imageTraits(uri: Uri): Pair<Boolean, Boolean> {
-        var traits = false to false
-        try {
-            ImageDecoder.decodeDrawable(ImageDecoder.createSource(resolver, uri)) { _, info, _ ->
-                traits = info.isAnimated to (Build.VERSION.SDK_INT >= 34 &&
-                    (info.colorSpace == ColorSpace.get(ColorSpace.Named.BT2020_HLG) ||
-                    info.colorSpace == ColorSpace.get(ColorSpace.Named.BT2020_PQ)))
-                throw HeaderRead()
-            }
-        } catch (_: HeaderRead) { }
-        catch (_: ImageDecoder.DecodeException) { }
-        return traits
-    }
-
-    private class HeaderRead : RuntimeException(null, null, false, false)
 
     private fun sampleSize(width: Int, height: Int): Int {
         var sample = 1
@@ -219,11 +314,14 @@ class MediaContentReader(private val resolver: ContentResolver,
 
     private fun encode(width: Int, height: Int, pixels: IntArray): ByteArray {
         val rgba = ByteArray(pixels.size * 4)
-        pixels.forEachIndexed { index, argb ->
-            rgba[index * 4] = (argb ushr 16).toByte()
-            rgba[index * 4 + 1] = (argb ushr 8).toByte()
-            rgba[index * 4 + 2] = argb.toByte()
-            rgba[index * 4 + 3] = (argb ushr 24).toByte()
+        var offset = 0
+        for (i in pixels.indices) {
+            val argb = pixels[i]
+            rgba[offset] = (argb ushr 16).toByte()
+            rgba[offset + 1] = (argb ushr 8).toByte()
+            rgba[offset + 2] = argb.toByte()
+            rgba[offset + 3] = (argb ushr 24).toByte()
+            offset += 4
         }
         return ThumbHashCodec.encode(width, height, rgba)
     }

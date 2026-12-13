@@ -64,12 +64,32 @@ class MediaEnrichmentStore(private val database: MediaIndex,
     suspend fun applyContentHash(snapshot: MediaItemEntity, contentHash: String): Boolean =
         update(snapshot) { it.copy(contentHash = contentHash) }
 
+    suspend fun applyContentHashes(updates: List<Pair<MediaItemEntity, String>>): Boolean {
+        if (updates.isEmpty()) return true
+        return database.withTransaction {
+            var allApplied = true
+            val batch = ArrayList<MediaItemEntity>(updates.size)
+            for ((snapshot, contentHash) in updates) {
+                currentCoroutineContext().ensureActive()
+                val current = database.media().item(snapshot.mediaId)
+                if (current == null || !sameFile(current, snapshot) || current.isMissing || current.isPrivate ||
+                    database.metadata().trash(current.mediaId) != null) {
+                    allApplied = false
+                    continue
+                }
+                batch.add(current.copy(contentHash = contentHash))
+            }
+            if (batch.isNotEmpty()) database.media().updateItems(batch)
+            allApplied
+        }
+    }
+
     private suspend fun update(snapshot: MediaItemEntity, change: (MediaItemEntity) -> MediaItemEntity): Boolean = database.withTransaction {
         currentCoroutineContext().ensureActive()
         val current = database.media().item(snapshot.mediaId) ?: return@withTransaction false
         if (!sameFile(current, snapshot) || current.isMissing || current.isPrivate ||
             database.metadata().trash(current.mediaId) != null) return@withTransaction false
-        database.media().putItems(listOf(change(current)))
+        database.media().updateItems(listOf(change(current)))
         true
     }
 

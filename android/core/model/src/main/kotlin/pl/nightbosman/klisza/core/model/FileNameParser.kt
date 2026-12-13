@@ -26,26 +26,39 @@ object FileNameParser {
     private val day = formatter("uuuuMMdd")
 
     fun parse(displayName: String): FileNameMetadata {
-        if (displayName.any { it == '/' || it == '\\' || it.isISOControl() }) return FileNameMetadata()
-        screenshot.matchEntire(displayName)?.let { match ->
-            val time = parseTime(match.groupValues[1], miuiTime)
-            return FileNameMetadata(FileNameKind.SCREENSHOT, time, time != null,
-                match.groupValues[2].takeIf { time != null && packageName.matches(it) })
+        for (i in displayName.indices) {
+            val c = displayName[i]
+            if (c == '/' || c == '\\' || c.isISOControl()) return FileNameMetadata()
         }
-        recording.matchEntire(displayName)?.let {
-            val time = parseTime(it.groupValues[1], miuiTime)
-            return FileNameMetadata(FileNameKind.SCREEN_RECORDING, time, time != null)
+        if (displayName.startsWith("Screenshot_")) {
+            screenshot.matchEntire(displayName)?.let { match ->
+                val time = parseTime(match.groupValues[1], miuiTime)
+                return FileNameMetadata(FileNameKind.SCREENSHOT, time, time != null,
+                    match.groupValues[2].takeIf { time != null && packageName.matches(it) })
+            }
+            return FileNameMetadata(FileNameKind.SCREENSHOT)
         }
-        camera.matchEntire(displayName)?.let {
-            val time = parseTime(it.groupValues[1], cameraTime)
-            return FileNameMetadata(FileNameKind.CAMERA, time, time != null)
+        if (displayName.startsWith("Screenrecorder-")) {
+            recording.matchEntire(displayName)?.let {
+                val time = parseTime(it.groupValues[1], miuiTime)
+                return FileNameMetadata(FileNameKind.SCREEN_RECORDING, time, time != null)
+            }
+            return FileNameMetadata()
         }
-        whatsapp.matchEntire(displayName)?.let {
-            val time = try { LocalDate.parse(it.groupValues[1], day).atTime(12, 0) }
-                catch (_: DateTimeParseException) { null }
-            return FileNameMetadata(FileNameKind.WHATSAPP, time)
+        if (displayName.length >= 4 && (displayName.startsWith("IMG") || displayName.startsWith("VID"))) {
+            when (displayName[3]) {
+                '_' -> camera.matchEntire(displayName)?.let {
+                    val time = parseTime(it.groupValues[1], cameraTime)
+                    return FileNameMetadata(FileNameKind.CAMERA, time, time != null)
+                }
+                '-' -> whatsapp.matchEntire(displayName)?.let {
+                    val time = try { LocalDate.parse(it.groupValues[1], day).atTime(12, 0) }
+                        catch (_: DateTimeParseException) { null }
+                    return FileNameMetadata(FileNameKind.WHATSAPP, time)
+                }
+            }
         }
-        return FileNameMetadata(if (displayName.startsWith("Screenshot_")) FileNameKind.SCREENSHOT else FileNameKind.OTHER)
+        return FileNameMetadata()
     }
 
     private fun formatter(pattern: String) = DateTimeFormatter.ofPattern(pattern, java.util.Locale.ROOT)

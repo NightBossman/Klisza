@@ -20,24 +20,48 @@ internal object PerceptualHash {
         val pixels = IntArray(SAMPLE * SAMPLE)
         try { sample.getPixels(pixels, 0, SAMPLE, 0, 0, SAMPLE, SAMPLE) }
         finally { if (sample !== bitmap) sample.recycle() }
-        val luminance = DoubleArray(pixels.size) { previewLuma(pixels[it]) }
-        val mean = luminance.average()
-        if (luminance.sumOf { (it - mean) * (it - mean) } / luminance.size < MIN_VARIANCE) return null
+        val size = pixels.size
+        val luminance = DoubleArray(size)
+        var sum = 0.0
+        for (i in 0 until size) {
+            val luma = previewLuma(pixels[i])
+            luminance[i] = luma
+            sum += luma
+        }
+        val mean = sum / size
+        var varianceSum = 0.0
+        for (i in 0 until size) {
+            val diff = luminance[i] - mean
+            luminance[i] = diff
+            varianceSum += diff * diff
+        }
+        if (varianceSum / size < MIN_VARIANCE) return null
 
-        val rows = Array(SAMPLE) { y ->
-            DoubleArray(FREQUENCIES) { u ->
-                basis[u].indices.sumOf { x -> (luminance[y * SAMPLE + x] - mean) * basis[u][x] }
+        val rows = DoubleArray(SAMPLE * FREQUENCIES)
+        for (y in 0 until SAMPLE) {
+            val rowOffset = y * SAMPLE
+            val outOffset = y * FREQUENCIES
+            for (u in 0 until FREQUENCIES) {
+                val bu = basis[u]
+                var acc = 0.0
+                for (x in 0 until SAMPLE) acc += luminance[rowOffset + x] * bu[x]
+                rows[outOffset + u] = acc
             }
         }
-        val coefficients = DoubleArray(FREQUENCIES * FREQUENCIES - 1) { index ->
+        val coeffCount = FREQUENCIES * FREQUENCIES - 1
+        val coefficients = DoubleArray(coeffCount)
+        for (index in 0 until coeffCount) {
             val u = (index + 1) % FREQUENCIES
             val v = (index + 1) / FREQUENCIES
-            rows.indices.sumOf { y -> rows[y][u] * basis[v][y] }
+            val bv = basis[v]
+            var acc = 0.0
+            for (y in 0 until SAMPLE) acc += rows[y * FREQUENCIES + u] * bv[y]
+            coefficients[index] = acc
         }
-        val median = coefficients.sortedArray()[coefficients.size / 2]
+        val median = coefficients.sortedArray()[coeffCount / 2]
         var hash = 0L
-        coefficients.forEachIndexed { index, coefficient ->
-            if (coefficient > median + 1e-6) hash = hash or (1L shl index)
+        for (index in 0 until coeffCount) {
+            if (coefficients[index] > median + 1e-6) hash = hash or (1L shl index)
         }
         return hash
     }

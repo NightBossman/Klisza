@@ -5,8 +5,9 @@ import java.io.IOException
 
 class ThumbnailDiskCache(private val directory: File, private val maxBytes: Long = 512_000_000) {
     private val lock = Any()
+    private val initLock = Any()
     private val entries = LinkedHashMap<String, Long>(16, 0.75f, true)
-    private var initialized = false
+    @Volatile private var initialized = false
     private var bytes = 0L
     init { require(maxBytes > 0) }
 
@@ -24,11 +25,12 @@ class ThumbnailDiskCache(private val directory: File, private val maxBytes: Long
             if (data.size.toLong() != length) return null
             val now = System.currentTimeMillis()
             if (now - file.lastModified() >= MTIME_TOUCH_INTERVAL_MS) file.setLastModified(now)
-            synchronized(lock) { if (initialized) entries[key] }
+            if (initialized) synchronized(lock) { entries[key] }
             data
         } catch (_: IOException) {
-            if (!file.exists()) synchronized(lock) { if (initialized) bytes -= entries.remove(key) ?: 0 }
-            else remove(key)
+            if (!file.exists()) {
+                if (initialized) synchronized(lock) { bytes -= entries.remove(key) ?: 0 }
+            } else remove(key)
             null
         }
     }
@@ -36,16 +38,16 @@ class ThumbnailDiskCache(private val directory: File, private val maxBytes: Long
     fun write(key: String, data: ByteArray) {
         val target = entry(key)
         if (data.size > minOf(maxBytes, MAX_ENTRY_BYTES)) return
+        ensureInitialized()
+        val temporary = File(directory, "$key.${System.nanoTime()}.tmp")
+        try {
+            temporary.outputStream().use { it.write(data) }
+            if (!temporary.renameTo(target)) throw IOException("Thumbnail publication failed")
+        } finally { temporary.delete() }
         synchronized(lock) {
-            initialize()
-            val temporary = File(directory, "$key.tmp")
-            try {
-                temporary.outputStream().use { it.write(data) }
-                if (!temporary.renameTo(target)) throw IOException("Thumbnail publication failed")
-                bytes -= entries.put(key, data.size.toLong()) ?: 0
-                bytes += data.size
-                trim()
-            } finally { temporary.delete() }
+            bytes -= entries.put(key, data.size.toLong()) ?: 0
+            bytes += data.size
+            trim()
         }
     }
 
@@ -55,19 +57,29 @@ class ThumbnailDiskCache(private val directory: File, private val maxBytes: Long
         }
     }
 
-    private fun initialize() {
+    private fun ensureInitialized() {
         if (initialized) return
-        if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Thumbnail cache unavailable")
-        directory.listFiles()?.sortedBy { it.lastModified() }?.forEach { file ->
-            val name = file.name
-            val length = file.length()
-            if (name.endsWith(".webp") && isHexKey(name, name.length - 5) && length <= MAX_ENTRY_BYTES) {
-                entries[name.substring(0, 64)] = length
-                bytes += length
-            } else file.delete()
+        synchronized(initLock) {
+            if (initialized) return
+            if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Thumbnail cache unavailable")
+            val scanned = ArrayList<ScannedEntry>()
+            directory.listFiles()?.forEach { file ->
+                val name = file.name
+                val length = file.length()
+                if (name.endsWith(".webp") && isHexKey(name, name.length - 5) && length in 1..MAX_ENTRY_BYTES) {
+                    scanned.add(ScannedEntry(name.substring(0, 64), length, file.lastModified()))
+                } else file.delete()
+            }
+            scanned.sortBy { it.lastModified }
+            synchronized(lock) {
+                for (item in scanned) {
+                    entries[item.key] = item.length
+                    bytes += item.length
+                }
+                initialized = true
+                trim()
+            }
         }
-        initialized = true
-        trim()
     }
 
     private fun trim() {
@@ -91,6 +103,8 @@ class ThumbnailDiskCache(private val directory: File, private val maxBytes: Long
         }
         return true
     }
+
+    private class ScannedEntry(val key: String, val length: Long, val lastModified: Long)
 
     companion object {
         private const val MAX_ENTRY_BYTES = 4_000_000L

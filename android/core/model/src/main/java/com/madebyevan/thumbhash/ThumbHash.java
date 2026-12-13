@@ -104,33 +104,43 @@ public final class ThumbHash {
         byte[] rgba = new byte[w * h * 4];
         int cx_stop = Math.max(lx, hasAlpha ? 5 : 3);
         int cy_stop = Math.max(ly, hasAlpha ? 5 : 3);
-        float[] fx = new float[cx_stop];
-        float[] fy = new float[cy_stop];
+        float[] fx = new float[w * cx_stop];
+        float[] fy = new float[h * cy_stop];
+        for (int x = 0; x < w; x++) {
+            double base = Math.PI / w * (x + 0.5f);
+            int rowOffset = x * cx_stop;
+            for (int cx = 0; cx < cx_stop; cx++)
+                fx[rowOffset + cx] = (float) Math.cos(base * cx);
+        }
+        for (int y = 0; y < h; y++) {
+            double base = Math.PI / h * (y + 0.5f);
+            int rowOffset = y * cy_stop;
+            for (int cy = 0; cy < cy_stop; cy++)
+                fy[rowOffset + cy] = (float) Math.cos(base * cy);
+        }
         for (int y = 0, i = 0; y < h; y++) {
+            int yOffset = y * cy_stop;
             for (int x = 0; x < w; x++, i += 4) {
+                int xOffset = x * cx_stop;
                 float l = l_dc, p = p_dc, q = q_dc, a = a_dc;
-                for (int cx = 0; cx < cx_stop; cx++)
-                    fx[cx] = (float) Math.cos(Math.PI / w * (x + 0.5f) * cx);
-                for (int cy = 0; cy < cy_stop; cy++)
-                    fy[cy] = (float) Math.cos(Math.PI / h * (y + 0.5f) * cy);
                 for (int cy = 0, j = 0; cy < ly; cy++) {
-                    float fy2 = fy[cy] * 2.0f;
+                    float fy2 = fy[yOffset + cy] * 2.0f;
                     for (int cx = cy > 0 ? 0 : 1; cx * ly < lx * (ly - cy); cx++, j++)
-                        l += l_ac[j] * fx[cx] * fy2;
+                        l += l_ac[j] * fx[xOffset + cx] * fy2;
                 }
                 for (int cy = 0, j = 0; cy < 3; cy++) {
-                    float fy2 = fy[cy] * 2.0f;
+                    float fy2 = fy[yOffset + cy] * 2.0f;
                     for (int cx = cy > 0 ? 0 : 1; cx < 3 - cy; cx++, j++) {
-                        float f = fx[cx] * fy2;
+                        float f = fx[xOffset + cx] * fy2;
                         p += p_ac[j] * f;
                         q += q_ac[j] * f;
                     }
                 }
                 if (hasAlpha)
                     for (int cy = 0, j = 0; cy < 5; cy++) {
-                        float fy2 = fy[cy] * 2.0f;
+                        float fy2 = fy[yOffset + cy] * 2.0f;
                         for (int cx = cy > 0 ? 0 : 1; cx < 5 - cy; cx++, j++)
-                            a += a_ac[j] * fx[cx] * fy2;
+                            a += a_ac[j] * fx[xOffset + cx] * fy2;
                     }
                 float b = l - 2.0f / 3.0f * p;
                 float r = (3.0f * l - b + q) / 2.0f;
@@ -206,16 +216,28 @@ public final class ThumbHash {
         }
         Channel encode(int w, int h, float[] channel) {
             int n = 0;
-            float[] fx = new float[w];
+            float[][] cosX = new float[nx][w];
+            for (int cx = 0; cx < nx; cx++) {
+                double base = Math.PI / w * cx;
+                for (int x = 0; x < w; x++)
+                    cosX[cx][x] = (float) Math.cos(base * (x + 0.5f));
+            }
+            float[][] cosY = new float[ny][h];
             for (int cy = 0; cy < ny; cy++) {
+                double base = Math.PI / h * cy;
+                for (int y = 0; y < h; y++)
+                    cosY[cy][y] = (float) Math.cos(base * (y + 0.5f));
+            }
+            for (int cy = 0; cy < ny; cy++) {
+                float[] fyRow = cosY[cy];
                 for (int cx = 0; cx * ny < nx * (ny - cy); cx++) {
+                    float[] fx = cosX[cx];
                     float f = 0;
-                    for (int x = 0; x < w; x++)
-                        fx[x] = (float) Math.cos(Math.PI / w * cx * (x + 0.5f));
                     for (int y = 0; y < h; y++) {
-                        float fy = (float) Math.cos(Math.PI / h * cy * (y + 0.5f));
+                        float fy = fyRow[y];
+                        int rowOffset = y * w;
                         for (int x = 0; x < w; x++)
-                            f += channel[x + y * w] * fx[x] * fy;
+                            f += channel[rowOffset + x] * fx[x] * fy;
                     }
                     f /= w * h;
                     if (cx > 0 || cy > 0) {

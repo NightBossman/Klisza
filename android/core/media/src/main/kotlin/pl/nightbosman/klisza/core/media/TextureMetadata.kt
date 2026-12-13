@@ -1,5 +1,6 @@
 package pl.nightbosman.klisza.core.media
 
+import java.io.BufferedInputStream
 import java.io.DataInputStream
 import java.io.IOException
 import java.io.InputStream
@@ -19,7 +20,8 @@ object TextureMetadata {
     private const val WEBP_ANIMATION_FRAME = 0x414e4d46
 
     fun isPngOrWebpWithoutExif(stream: InputStream): Boolean {
-        val input = DataInputStream(stream)
+        val buffered = if (stream is BufferedInputStream) stream else BufferedInputStream(stream, 4096)
+        val input = DataInputStream(buffered)
         return try {
             when (input.readInt()) {
                 PNG_HEADER -> input.readInt() == PNG_HEADER_END && input.pngWithoutExif()

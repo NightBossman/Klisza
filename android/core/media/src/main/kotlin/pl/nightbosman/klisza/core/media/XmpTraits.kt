@@ -15,6 +15,7 @@ internal data class XmpTraits(val motion: Boolean = false, val hdr: Boolean = fa
 
         fun read(xmp: String?): XmpTraits {
             if (xmp == null || xmp.length > 1_048_576) return XmpTraits()
+            if (!xmp.contains("ns.google.com/photos/1.0/") && !xmp.contains("hdr-gain-map")) return XmpTraits()
             return try {
                 parse(Xml.newPullParser().apply {
                     setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)

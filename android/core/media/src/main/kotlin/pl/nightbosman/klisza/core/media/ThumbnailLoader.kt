@@ -42,7 +42,12 @@ class ThumbnailLoader(context: Context, memoryBytes: Int = defaultMemoryBytes(co
     }) {
     private val fetchPermits = Semaphore(4)
     private val diskPermits = Semaphore(4)
+    private val inFlightScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val inFlightLock = Any()
+    private val inFlight = HashMap<MemoryKey, InFlightLoad>()
     private val entryOverheadBytes = if (memoryBytes >= 8 * 1024 * 1024) 32 * 1024 else 0
+
+    private class InFlightLoad(val deferred: Deferred<Bitmap?>, var waiters: Int = 1)
     private val indexLock = Any()
     private val byMedia = HashMap<String, MutableList<MemoryKey>>()
     private val memory = object : LruCache<MemoryKey, Bitmap>(memoryBytes) {
@@ -114,51 +119,86 @@ class ThumbnailLoader(context: Context, memoryBytes: Int = defaultMemoryBytes(co
     suspend fun load(request: ThumbnailRequest): Bitmap? {
         val memKey = request.memoryKey()
         memory.get(memKey)?.let { return it }
-        return withContext(Dispatchers.IO) {
-            try {
-                if (disk != null) {
-                    val diskHit = diskPermits.withPermit {
-                        currentCoroutineContext().ensureActive()
-                        memory.get(memKey)?.let { return@withPermit it }
-                        val diskKey = request.cacheKey
-                        val cached = try { disk.read(diskKey) } catch (_: IOException) { null }
-                        if (cached != null) {
-                            try { publish(memKey, decode(cached, request.edgePx)) }
-                            catch (_: IOException) { disk.remove(diskKey); null }
-                        } else null
-                    }
-                    if (diskHit != null) return@withContext diskHit
+        val entry = synchronized(inFlightLock) {
+            val existing = inFlight[memKey]
+            if (existing != null && existing.deferred.isActive) {
+                existing.waiters++
+                existing
+            } else {
+                val created = InFlightLoad(inFlightScope.async { loadUncached(request, memKey) })
+                inFlight[memKey] = created
+                created.deferred.invokeOnCompletion {
+                    synchronized(inFlightLock) { if (inFlight[memKey] === created) inFlight.remove(memKey) }
                 }
-                fetchPermits.withPermit {
+                created
+            }
+        }
+        return try {
+            entry.deferred.await()
+        } catch (cancelled: CancellationException) {
+            val shouldCancel = synchronized(inFlightLock) {
+                entry.waiters--
+                if (entry.waiters <= 0) {
+                    if (inFlight[memKey] === entry) inFlight.remove(memKey)
+                    true
+                } else false
+            }
+            if (shouldCancel) {
+                entry.deferred.cancel()
+                withContext(NonCancellable) { entry.deferred.join() }
+            }
+            throw cancelled
+        } finally {
+            synchronized(inFlightLock) {
+                if (entry.deferred.isCompleted && inFlight[memKey] === entry) inFlight.remove(memKey)
+            }
+        }
+    }
+
+    private suspend fun loadUncached(request: ThumbnailRequest, memKey: MemoryKey): Bitmap? {
+        return try {
+            if (disk != null) {
+                val diskHit = diskPermits.withPermit {
                     currentCoroutineContext().ensureActive()
                     memory.get(memKey)?.let { return@withPermit it }
-                    val source = fetchCancellable(request)
-                    if (disk == null) {
-                        val hardware = toHardware(source)
-                        return@withPermit publish(memKey, hardware)
-                    }
                     val diskKey = request.cacheKey
-                    val result: Bitmap
-                    val encoded: ByteArray
-                    try {
-                        currentCoroutineContext().ensureActive()
-                        encoded = ByteArrayOutputStream().use { output ->
-                            check(source.compress(Bitmap.CompressFormat.WEBP_LOSSY, webpQuality(request.edgePx), output))
-                            output.toByteArray()
-                        }
-                        currentCoroutineContext().ensureActive()
-                        result = source.copy(Bitmap.Config.HARDWARE, false) ?: decode(encoded, request.edgePx)
-                    } finally { source.recycle() }
-                    currentCoroutineContext().ensureActive()
-                    try { disk.write(diskKey, encoded) } catch (_: IOException) { }
-                    publish(memKey, result)
+                    val cached = try { disk.read(diskKey) } catch (_: IOException) { null }
+                    if (cached != null) {
+                        try { publish(memKey, decode(cached, request.edgePx)) }
+                        catch (_: IOException) { disk.remove(diskKey); null }
+                    } else null
                 }
-            } catch (cancelled: CancellationException) { throw cancelled }
-                catch (_: OperationCanceledException) { currentCoroutineContext().ensureActive(); null }
-                catch (_: IOException) { null }
-                catch (_: SecurityException) { null }
-                catch (_: IllegalArgumentException) { null }
-        }
+                if (diskHit != null) return diskHit
+            }
+            fetchPermits.withPermit {
+                currentCoroutineContext().ensureActive()
+                memory.get(memKey)?.let { return@withPermit it }
+                val source = fetchCancellable(request)
+                if (disk == null) {
+                    val hardware = toHardware(source)
+                    return@withPermit publish(memKey, hardware)
+                }
+                val diskKey = request.cacheKey
+                val result: Bitmap
+                val encoded: ByteArray
+                try {
+                    currentCoroutineContext().ensureActive()
+                    encoded = ByteArrayOutputStream(16_384).use { output ->
+                        check(source.compress(Bitmap.CompressFormat.WEBP_LOSSY, webpQuality(request.edgePx), output))
+                        output.toByteArray()
+                    }
+                    currentCoroutineContext().ensureActive()
+                    result = source.copy(Bitmap.Config.HARDWARE, false) ?: decode(encoded, request.edgePx)
+                } finally { source.recycle() }
+                currentCoroutineContext().ensureActive()
+                try { disk.write(diskKey, encoded) } catch (_: IOException) { }
+                publish(memKey, result)
+            }
+        } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: OperationCanceledException) { currentCoroutineContext().ensureActive(); null }
+            catch (_: IOException) { null }
+            catch (_: SecurityException) { null }
+            catch (_: IllegalArgumentException) { null }
     }
 
     private suspend fun fetchCancellable(request: ThumbnailRequest): Bitmap = suspendCancellableCoroutine { continuation ->
@@ -182,7 +222,12 @@ class ThumbnailLoader(context: Context, memoryBytes: Int = defaultMemoryBytes(co
 
     private fun toHardware(source: Bitmap): Bitmap {
         if (source.config == Bitmap.Config.HARDWARE && !source.isMutable) return source
-        return try { source.copy(Bitmap.Config.HARDWARE, false) ?: source } finally { source.recycle() }
+        val hardware = source.copy(Bitmap.Config.HARDWARE, false)
+        if (hardware != null) {
+            source.recycle()
+            return hardware
+        }
+        return source
     }
 
     private fun decode(data: ByteArray, edge: Int): Bitmap =
@@ -232,6 +277,9 @@ class ThumbnailLoader(context: Context, memoryBytes: Int = defaultMemoryBytes(co
             val drawable = if (source.config == Bitmap.Config.HARDWARE) {
                 try { source.copy(Bitmap.Config.ARGB_8888, false) } finally { source.recycle() }
             } else source
+            if (drawable.width == edge && drawable.height == edge && drawable.config == Bitmap.Config.ARGB_8888) {
+                return drawable
+            }
             try {
                 cancellation.throwIfCanceled()
                 val side = minOf(drawable.width, drawable.height)

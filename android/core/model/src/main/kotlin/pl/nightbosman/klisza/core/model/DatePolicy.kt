@@ -13,27 +13,32 @@ data class ResolvedDate(val takenAt: Long?, val source: DateSource?, val hasTime
 }
 
 class DatePolicy(private val now: Instant, private val zone: ZoneId) {
-    private val earliest = LocalDate.of(1990, 1, 2).atStartOfDay(zone).toInstant()
-    private val latest = now.plus(Duration.ofDays(1))
+    private val earliestMs = LocalDate.of(1990, 1, 2).atStartOfDay(zone).toInstant().toEpochMilli()
+    private val latestMs = now.plus(Duration.ofDays(1)).toEpochMilli()
 
-    fun isSuspiciousDate(value: Long): Boolean = Instant.ofEpochMilli(value).let { it < earliest || it > latest }
+    fun isSuspiciousDate(value: Long): Boolean = value < earliestMs || value > latestMs
 
     fun resolve(exifTakenAtMs: Long? = null, mediaStoreTakenAtMs: Long? = null,
         fileName: FileNameMetadata = FileNameMetadata(), modifiedAtMs: Long? = null): ResolvedDate {
-        val storeTime = mediaStoreTakenAtMs?.let { value ->
-            // A whole-second UTC value keeps its DST occurrence; only missing precision comes from the name.
-            if (!isSuspiciousDate(value) && fileName.kind == FileNameKind.SCREENSHOT && value % 1000L == 0L)
-                value + (fileName.localDateTime?.nano ?: 0) / 1_000_000 else value
+        if (exifTakenAtMs != null && !isSuspiciousDate(exifTakenAtMs)) {
+            return ResolvedDate(exifTakenAtMs, DateSource.EXIF, true)
         }
-        val candidates = listOf(
-            Triple(exifTakenAtMs, DateSource.EXIF, true),
-            Triple(storeTime, DateSource.MEDIA_STORE, true),
-            Triple(fileNameTakenAtMs(fileName), DateSource.FILE_NAME, fileName.hasTime),
-            Triple(modifiedAtMs, DateSource.MODIFIED, true),
-        )
-        val chosen = candidates.firstOrNull { it.first?.let { value -> !isSuspiciousDate(value) } == true }
-        return if (chosen == null) ResolvedDate(null, null, false)
-            else ResolvedDate(chosen.first, chosen.second, chosen.third)
+        if (mediaStoreTakenAtMs != null) {
+            // A whole-second UTC value keeps its DST occurrence; only missing precision comes from the name.
+            val storeTime = if (!isSuspiciousDate(mediaStoreTakenAtMs) && fileName.kind == FileNameKind.SCREENSHOT &&
+                mediaStoreTakenAtMs % 1000L == 0L) {
+                mediaStoreTakenAtMs + (fileName.localDateTime?.nano ?: 0) / 1_000_000
+            } else mediaStoreTakenAtMs
+            if (!isSuspiciousDate(storeTime)) return ResolvedDate(storeTime, DateSource.MEDIA_STORE, true)
+        }
+        val nameTime = fileNameTakenAtMs(fileName)
+        if (nameTime != null && !isSuspiciousDate(nameTime)) {
+            return ResolvedDate(nameTime, DateSource.FILE_NAME, fileName.hasTime)
+        }
+        if (modifiedAtMs != null && !isSuspiciousDate(modifiedAtMs)) {
+            return ResolvedDate(modifiedAtMs, DateSource.MODIFIED, true)
+        }
+        return ResolvedDate(null, null, false)
     }
 
     fun fileNameTakenAtMs(fileName: FileNameMetadata): Long? {

@@ -6,12 +6,25 @@ import android.content.pm.PackageManager
 import androidx.work.*
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import pl.nightbosman.klisza.core.data.MediaEnrichmentStore
+import pl.nightbosman.klisza.core.data.MediaIndex
 import pl.nightbosman.klisza.core.model.InitialIndexState
 
 object EnrichmentWork {
     fun canRead(context: Context) = listOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
         .all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+
+    suspend fun scheduleIfPending(context: Context, index: MediaIndex, append: Boolean = false) {
+        if (BenchmarkMediaSetup.isolated) return
+        val pending = withContext(Dispatchers.IO) {
+            val dao = index.media()
+            dao.pendingEnrichmentCount(MediaEnrichmentStore.VERSION) > 0 || dao.hasPendingContentHashes()
+        }
+        if (pending) withContext(Dispatchers.IO) { schedule(context, append) }
+    }
 
     fun schedule(context: Context, append: Boolean = false) {
         if (BenchmarkMediaSetup.isolated) return

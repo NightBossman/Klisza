@@ -36,10 +36,11 @@ class AndroidMediaStoreSource(context: Context) : MediaStoreSource {
         val cursor = resolver.query(MediaStore.Files.getContentUri(volume), projection,
             "$VISIBLE AND $range", args, "_id ASC") ?: throw IOException("MediaStore unavailable")
         cursor.use {
+            val cols = RecordColumns(it)
             var page = ArrayList<MediaStoreRecord>(256)
             while (it.moveToNext()) {
                 currentCoroutineContext().ensureActive()
-                page.add(it.record())
+                page.add(cols.read(it))
                 if (page.size == 256) {
                     requireAccess()
                     consume(withOwners(volume, page))
@@ -55,22 +56,22 @@ class AndroidMediaStoreSource(context: Context) : MediaStoreSource {
         requireAccess()
         val cursor = resolver.query(MediaStore.Files.getContentUri(volume), arrayOf("_id"),
             VISIBLE, null, null) ?: throw IOException("MediaStore unavailable")
-        val ids = HashSet<Long>()
-        cursor.use {
+        val ids = cursor.use {
+            val set = HashSet<Long>((it.count * 4 / 3 + 16).coerceAtLeast(16))
             while (it.moveToNext()) {
                 currentCoroutineContext().ensureActive()
-                ids.add(it.getLong(0))
+                set.add(it.getLong(0))
             }
+            set
         }
         requireAccess()
         ids
     }
 
     private fun requireAccess() {
-        for (permission in listOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)) {
-            if (context.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
-                throw SecurityException("Full media access required")
-            }
+        if (context.checkSelfPermission(Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED ||
+            context.checkSelfPermission(Manifest.permission.READ_MEDIA_VIDEO) != PackageManager.PERMISSION_GRANTED) {
+            throw SecurityException("Full media access required")
         }
     }
 
@@ -78,7 +79,7 @@ class AndroidMediaStoreSource(context: Context) : MediaStoreSource {
         if (Build.VERSION.SDK_INT < 34) return page
         // Package visibility must never filter the main media query on Android 14+.
         val placeholders = page.joinToString(",") { "?" }
-        val owners = HashMap<Long, String?>()
+        val owners = HashMap<Long, String?>(page.size * 2)
         resolver.query(MediaStore.Files.getContentUri(volume), arrayOf("_id", "owner_package_name"),
             "_id IN ($placeholders)", page.map { it.id.toString() }.toTypedArray(), null)?.use {
             while (it.moveToNext()) owners[it.getLong(0)] = it.getString(1)
@@ -86,17 +87,44 @@ class AndroidMediaStoreSource(context: Context) : MediaStoreSource {
         return page.map { it.copy(ownerPackageName = owners[it.id]) }
     }
 
-    private fun Cursor.record(): MediaStoreRecord {
-        fun number(name: String) = getLong(getColumnIndexOrThrow(name))
-        fun optional(name: String): Long? = getColumnIndexOrThrow(name).let { if (isNull(it)) null else getLong(it) }
-        fun value(name: String) = getString(getColumnIndexOrThrow(name)).orEmpty()
-        val video = number("media_type") == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO.toLong()
-        return MediaStoreRecord(number("_id"), value("relative_path") + value("_display_name"),
-            value("_display_name"), if (video) MediaType.VIDEO else MediaType.IMAGE, value("mime_type"),
-            number("_size"), number("width").toInt(), number("height").toInt(), number("orientation").toInt(),
-            if (video) optional("duration") else null, optional("datetaken"), number("date_modified") * 1000,
-            optional("date_added")?.times(1000), number("generation_modified"),
-            getColumnIndex("owner_package_name").takeIf { it >= 0 }?.let { getString(it) }?.takeIf { it.isNotBlank() })
+    private class RecordColumns(cursor: Cursor) {
+        private val id = cursor.getColumnIndexOrThrow("_id")
+        private val relativePath = cursor.getColumnIndexOrThrow("relative_path")
+        private val displayName = cursor.getColumnIndexOrThrow("_display_name")
+        private val mediaType = cursor.getColumnIndexOrThrow("media_type")
+        private val mimeType = cursor.getColumnIndexOrThrow("mime_type")
+        private val size = cursor.getColumnIndexOrThrow("_size")
+        private val width = cursor.getColumnIndexOrThrow("width")
+        private val height = cursor.getColumnIndexOrThrow("height")
+        private val orientation = cursor.getColumnIndexOrThrow("orientation")
+        private val duration = cursor.getColumnIndexOrThrow("duration")
+        private val dateTaken = cursor.getColumnIndexOrThrow("datetaken")
+        private val dateModified = cursor.getColumnIndexOrThrow("date_modified")
+        private val dateAdded = cursor.getColumnIndexOrThrow("date_added")
+        private val generationModified = cursor.getColumnIndexOrThrow("generation_modified")
+        private val ownerPackageName = cursor.getColumnIndex("owner_package_name")
+
+        fun read(cursor: Cursor): MediaStoreRecord {
+            val video = cursor.getLong(mediaType) == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO.toLong()
+            val name = cursor.getString(displayName).orEmpty()
+            return MediaStoreRecord(
+                cursor.getLong(id),
+                cursor.getString(relativePath).orEmpty() + name,
+                name,
+                if (video) MediaType.VIDEO else MediaType.IMAGE,
+                cursor.getString(mimeType).orEmpty(),
+                cursor.getLong(size),
+                cursor.getInt(width),
+                cursor.getInt(height),
+                cursor.getInt(orientation),
+                if (video && !cursor.isNull(duration)) cursor.getLong(duration) else null,
+                if (cursor.isNull(dateTaken)) null else cursor.getLong(dateTaken),
+                cursor.getLong(dateModified) * 1000,
+                if (cursor.isNull(dateAdded)) null else cursor.getLong(dateAdded) * 1000,
+                cursor.getLong(generationModified),
+                if (ownerPackageName >= 0) cursor.getString(ownerPackageName)?.takeIf { it.isNotBlank() } else null,
+            )
+        }
     }
 
     companion object {

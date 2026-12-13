@@ -202,13 +202,19 @@ private object Keys {
 private fun collectionSortField(collection: Collection) = stringPreferencesKey("collection_sort_field_${collection.name}")
 private fun collectionSortDirection(collection: Collection) = stringPreferencesKey("collection_sort_direction_${collection.name}")
 
+private inline fun <reified T> Map<Preferences.Key<*>, Any>.read(key: Preferences.Key<T>): T? =
+    this[key] as? T
+
+private inline fun <reified T : Enum<T>> Map<Preferences.Key<*>, Any>.enum(key: Preferences.Key<String>, default: T): T =
+    enumValues<T>().firstOrNull { it.name == read(key) } ?: default
+
 private inline fun <reified T> Preferences.read(key: Preferences.Key<T>): T? =
     asMap()[key] as? T
 
 private inline fun <reified T : Enum<T>> Preferences.enum(key: Preferences.Key<String>, default: T): T =
     enumValues<T>().firstOrNull { it.name == read(key) } ?: default
 
-private fun decode(preferences: Preferences): AppSettings = with(preferences) {
+private fun decode(preferences: Preferences): AppSettings = with(preferences.asMap()) {
     val default = AppSettings()
     val retention = read(Keys.trashRetention)
     AppSettings(
