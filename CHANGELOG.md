@@ -4,6 +4,18 @@ Zmiany w Kliszy i Ciemni widoczne dla użytkownika. Format według [Keep a Chang
 
 ## [Nieopublikowane]
 
+## [1.0.11] - 2026-12-13
+
+### Zmieniono
+- Statystyki i Sprzątacz otwierają się kilka razy szybciej i zajmują mniej pamięci przy dużej galerii.
+- Okładki Ulubionych, Filmów i Zrzutów ekranu oraz karty albumów pojawiają się szybciej po starcie.
+- Szczegóły zdjęcia, pasek klatek filmu i zdjęcia ruchome w Przeglądarce reagują szybciej.
+- Wysyłka do Ciemni nie wstrzymuje małych zdjęć za dużym filmem.
+- Indeks galerii dostaje nowe indeksy. Pierwsze uruchomienie po aktualizacji jednorazowo je tworzy.
+
+### Poprawiono
+- Klisza mogła się zamknąć przy wyświetlaniu miniatury w Prywatnych lub Koszu, gdy system nie przeniósł obrazu do pamięci grafiki.
+
 ## [1.0.10] - 2026-12-09
 
 ### Zmieniono
