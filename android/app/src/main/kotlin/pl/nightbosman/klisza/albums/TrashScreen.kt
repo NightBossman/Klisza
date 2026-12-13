@@ -34,9 +34,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import pl.nightbosman.klisza.BackButton
+import pl.nightbosman.klisza.INDEX_UPDATE_PERIOD_MS
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.TrashExpiryWindow
 import pl.nightbosman.klisza.TrashRetention
+import pl.nightbosman.klisza.throttleLatest
 import pl.nightbosman.klisza.trashDayMs
 import pl.nightbosman.klisza.core.data.TrashExpiryItem
 import pl.nightbosman.klisza.core.data.TrashTile
@@ -70,7 +72,7 @@ internal fun TrashRoute(coordinator: DeleteCoordinator?, privateAccess: PrivateA
         }
     }
     LaunchedEffect(allFiles) { if (!allFiles && showPrivate) privateAccess?.lock() }
-    val flow = remember(coordinator) { coordinator?.observeTrash() }
+    val flow = remember(coordinator) { coordinator?.observeTrash()?.throttleLatest(INDEX_UPDATE_PERIOD_MS) }
     val entries = if (allFiles && (!showPrivate || session != null))
         flow?.collectAsStateWithLifecycle(initialValue = null)?.value else null
     val unlockError = if (showPrivate) privateAccess?.error?.collectAsState()?.value else null
@@ -122,7 +124,12 @@ private fun TrashScreen(entries: List<TrashTile>?, showPrivate: Boolean, onBack:
     val window = remember(candidates, retentionDays, now) { retention.window(candidates, retentionDays, now) }
     val privateCount = if (showPrivate) 0 else remember(entries) { entries.orEmpty().count { it.isPrivate } }
     var selection by remember { mutableStateOf(emptySet<String>()) }
-    val chosen = remember(selection, visible) { visible.filter { it.mediaId in selection } }
+    val visibleById = remember(visible) { visible.associateBy { it.mediaId } }
+    val chosen = remember(selection, visible, visibleById) {
+        if (selection.isEmpty()) emptyList()
+        else if (selection.size * 4 < visible.size) selection.mapNotNull(visibleById::get)
+        else visible.filter { it.mediaId in selection }
+    }
     var writing by remember { mutableStateOf(false) }
     var confirmation by remember { mutableStateOf<List<TrashTile>?>(null) }
     val notice = remember { SnackbarHostState() }

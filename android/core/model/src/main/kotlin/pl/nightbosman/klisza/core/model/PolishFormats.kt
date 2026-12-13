@@ -1,10 +1,11 @@
 package pl.nightbosman.klisza.core.model
 
-import java.text.NumberFormat
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
+import java.text.NumberFormat
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 object PolishFormats {
     val locale: Locale = Locale.forLanguageTag("pl-PL")
@@ -12,14 +13,20 @@ object PolishFormats {
     private val singleLetterWord = Regex("(?<![\\p{L}\\p{N}_])([aAiIoOuUwWzZ]) +(?=\\S)")
     private val thousands = Regex("(?<=\\d)[ \\u202f](?=\\d{3}(?:\\D|$))")
     private val units = Regex("(?<=\\d) +(?=(?:B|kB|KB|MB|GB|TB|px|dp|sp|ms|s|min|h|Hz|%)(?:/s)?(?![\\p{L}\\p{N}_]))")
+    private val dateCache = ConcurrentHashMap<String, DateTimeFormatter>()
+    private val decimalFormat = ThreadLocal.withInitial { createNumberFormat() }
 
-    fun number(): NumberFormat = (NumberFormat.getNumberInstance(locale) as DecimalFormat).apply {
+    private fun createNumberFormat(): DecimalFormat = (NumberFormat.getNumberInstance(locale) as DecimalFormat).apply {
         decimalFormatSymbols = DecimalFormatSymbols(locale).apply { groupingSeparator = '\u00a0' }
     }
 
+    fun number(): NumberFormat = createNumberFormat()
+
     fun quantity(value: Number, unit: String, fractionDigits: Int = 1): String {
         require(fractionDigits in 0..3)
-        return number().apply { maximumFractionDigits = fractionDigits }.format(value) + "\u00a0" + unit
+        val format = decimalFormat.get()!!
+        format.maximumFractionDigits = fractionDigits
+        return format.format(value) + "\u00a0" + unit
     }
 
     fun bytes(value: Long): String = when {
@@ -29,13 +36,19 @@ object PolishFormats {
         else -> quantity(value, "B", 0)
     }
 
-    fun text(value: String): String = value.replace("...", "…")
-        .replace(quotes, "„$1”")
-        .replace(singleLetterWord, "$1\u00a0")
-        .replace(thousands, "\u00a0")
-        .replace(units, "\u00a0")
+    fun text(value: String): String {
+        var result = if ("..." in value) value.replace("...", "…") else value
+        if ('"' in result) result = result.replace(quotes, "„$1”")
+        if (' ' in result || '\u202f' in result) {
+            result = result.replace(singleLetterWord, "$1\u00a0")
+                .replace(thousands, "\u00a0")
+                .replace(units, "\u00a0")
+        }
+        return result
+    }
 
-    fun date(pattern: String): DateTimeFormatter = DateTimeFormatter.ofPattern(pattern, locale)
+    fun date(pattern: String): DateTimeFormatter =
+        dateCache.computeIfAbsent(pattern) { DateTimeFormatter.ofPattern(it, locale) }
 
     fun dateTitle(pattern: String, value: java.time.LocalDate): String =
         date(pattern).format(value).replaceFirstChar { it.titlecase(locale) }

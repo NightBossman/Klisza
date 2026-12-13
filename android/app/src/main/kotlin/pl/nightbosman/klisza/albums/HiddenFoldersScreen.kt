@@ -1,7 +1,6 @@
 package pl.nightbosman.klisza.albums
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
@@ -11,7 +10,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -19,6 +17,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import pl.nightbosman.klisza.BackTitle
 import pl.nightbosman.klisza.R
+import pl.nightbosman.klisza.rememberDecodedIcon
 import pl.nightbosman.klisza.core.data.AlbumCard
 import pl.nightbosman.klisza.core.data.HiddenOwnerCard
 import pl.nightbosman.klisza.core.data.SourceAppEntity
@@ -64,7 +63,7 @@ internal fun HideAlbumSheet(albumId: String, model: AlbumsViewModel, onDismiss: 
                 }, Modifier.fillMaxWidth(), enabled = !saving) {
                     Row(verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
-                        OwnerIcon(app.icon)
+                        OwnerIcon(app.sourceApp, app.icon)
                         Column {
                             Text(stringResource(R.string.album_hide_owner))
                             Text(app.label, style = MaterialTheme.typography.bodyMedium)
@@ -111,12 +110,12 @@ internal fun HiddenFoldersScreen(model: AlbumsViewModel, onBack: () -> Unit,
                 items(state.folders, key = { "folder:" + it.albumId }) { card ->
                     HiddenCard(if (card.isCamera()) stringResource(R.string.albums_camera) else card.albumName,
                         if (card.restorableScope == HideScope.SYSTEM) R.string.hidden_scope_system else R.string.hidden_scope_app,
-                        card.cover, null, R.string.hidden_show_folder, loadThumbnail) {
+                        card.cover, null, null, R.string.hidden_show_folder, loadThumbnail) {
                         model.showFolder(card.albumId, onResult)
                     }
                 }
                 items(state.owners, key = { "owner:" + it.ruleId }) { card ->
-                    HiddenCard(card.ownerLabel, R.string.hidden_scope_owner, card.cover, card.ownerIcon,
+                    HiddenCard(card.ownerLabel, R.string.hidden_scope_owner, card.cover, card.ruleId, card.ownerIcon,
                         R.string.hidden_remove_rule, loadThumbnail) { model.removeOwnerRule(card.ruleId, onResult) }
                 }
                 }
@@ -128,12 +127,12 @@ internal fun HiddenFoldersScreen(model: AlbumsViewModel, onBack: () -> Unit,
 }
 
 @Composable
-private fun HiddenCard(name: String, mode: Int, cover: GridMediaItem?, ownerIcon: ByteArray?, action: Int,
-    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onAction: () -> Unit) {
+private fun HiddenCard(name: String, mode: Int, cover: GridMediaItem?, ownerKey: String?, ownerIcon: ByteArray?,
+    action: Int, loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onAction: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         CoverImage(cover, Modifier.fillMaxWidth().aspectRatio(1f), KliszaShapes.albumCover, KliszaIcons.EyeOff, loadThumbnail)
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (ownerIcon != null) OwnerIcon(ownerIcon)
+            if (ownerIcon != null && ownerKey != null) OwnerIcon(ownerKey, ownerIcon)
             Text(name, style = MaterialTheme.typography.bodyMedium)
         }
         Text(stringResource(mode), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
@@ -142,7 +141,7 @@ private fun HiddenCard(name: String, mode: Int, cover: GridMediaItem?, ownerIcon
 }
 
 @Composable
-private fun OwnerIcon(bytes: ByteArray?) {
-    val icon = remember(bytes) { bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) } }
-    if (icon != null) Image(icon.asImageBitmap(), null, Modifier.size(KliszaIconSizes.chip))
+private fun OwnerIcon(key: String, bytes: ByteArray?) {
+    val icon = rememberDecodedIcon(key, bytes)
+    if (icon != null) Image(icon, null, Modifier.size(KliszaIconSizes.chip))
 }

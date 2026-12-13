@@ -41,6 +41,9 @@ import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.designsystem.LocalKliszaAnimationsEnabled
@@ -76,17 +79,39 @@ internal class TileImages(private val scope: CoroutineScope) {
         if (bitmap != null && request.matches(slot.item)) slot.thumbnail = bitmap.asImageBitmap()
     }
 
+    private var wantedVersion = 0L
+
     fun requestPreviews(items: List<GridMediaItem>) {
         wanted = items
+        wantedVersion++
         if (previews?.isActive == true) return
         previews = scope.launch {
             while (true) {
-                val (slot, hash) = wanted.firstNotNullOfOrNull { item ->
-                    val hash = item.thumbHash
-                    slots[item.mediaId]?.takeIf { it.thumbnail == null && hash != null && it.needs(hash) }
-                        ?.let { it to requireNotNull(hash) }
-                } ?: break
-                slot.offerPreview(hash, ThumbHashPreview.load(hash))
+                val version = wantedVersion
+                val list = wanted
+                val batch = ArrayList<Pair<TileSlot, ByteArray>>(3)
+                for (i in list.indices) {
+                    val item = list[i]
+                    val hash = item.thumbHash ?: continue
+                    val slot = slots[item.mediaId] ?: continue
+                    if (slot.thumbnail == null && slot.needs(hash)) {
+                        batch.add(slot to hash)
+                        if (batch.size == 3) break
+                    }
+                }
+                if (batch.isEmpty()) {
+                    if (wantedVersion == version) break else continue
+                }
+                if (batch.size == 1) {
+                    val (slot, hash) = batch[0]
+                    slot.offerPreview(hash, ThumbHashPreview.load(hash))
+                } else {
+                    coroutineScope {
+                        batch.map { (slot, hash) ->
+                            async { slot to (hash to ThumbHashPreview.load(hash)) }
+                        }.awaitAll().forEach { (slot, decoded) -> slot.offerPreview(decoded.first, decoded.second) }
+                    }
+                }
             }
         }
     }
@@ -202,9 +227,9 @@ internal fun GridTile(item: GridMediaItem, images: TileImages, background: Color
         selection.value.coerceIn(0f, 1f)
     } else if (selected) 1f else 0f
     var wasFavorite by remember(item.mediaId) { mutableStateOf(item.isFavorite) }
-    val heartScale = if (item.isFavorite) {
+    val heartScale = if (item.isFavorite && !wasFavorite) {
         val heart = remember(item.mediaId) { Animatable(1f) }
-        if (!wasFavorite) LaunchedEffect(animations) {
+        LaunchedEffect(animations) {
             if (animations) {
                 heart.animateTo(1.2f, motion.fastSpatialSpec())
                 heart.animateTo(1f, motion.fastSpatialSpec())
@@ -213,7 +238,7 @@ internal fun GridTile(item: GridMediaItem, images: TileImages, background: Color
         }
         heart.value
     } else {
-        if (wasFavorite) SideEffect { wasFavorite = false }
+        if (!item.isFavorite && wasFavorite) SideEffect { wasFavorite = false }
         1f
     }
     val text = remember(badges, item.typeBadge(), item.durationMs, item.mediaType) { badges.text(item) }
@@ -258,9 +283,11 @@ private class TileNode(var value: TileElement) : Modifier.Node(), DrawModifierNo
         val semantic = described || value.kind != next.kind || value.appearance.sparse != next.appearance.sparse ||
             value.appearance.selectionMode != next.appearance.selectionMode || value.appearance.selected != next.appearance.selected ||
             value.onSelect !== next.onSelect || value.onOpen !== next.onOpen
+        val redraw = value.item != next.item || value.image !== next.image || value.background != next.background ||
+            value.appearance != next.appearance
         value = next
         if (semantic) invalidateSemantics()
-        invalidateDraw()
+        if (redraw) invalidateDraw()
     }
     override fun SemanticsPropertyReceiver.applySemantics() {
         val item = value.item

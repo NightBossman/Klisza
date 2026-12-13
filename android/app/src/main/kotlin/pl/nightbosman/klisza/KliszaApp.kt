@@ -22,9 +22,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel as composeViewModel
+import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import pl.nightbosman.klisza.core.model.GridDensity
 import pl.nightbosman.klisza.core.model.GridMediaItem
 import pl.nightbosman.klisza.core.model.OnboardingStep
 import pl.nightbosman.klisza.core.model.SelectionSummary
@@ -176,10 +178,13 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
     }
     val photosGrid = if (destination.statsTimeline && photosState.sort.field != SortField.DATE &&
         !photosState.loading && !photosState.failed) {
-        val chronological by produceState(PhotosState(), photosState) {
+        val density = state.settings?.gridDensity ?: GridDensity.COLS_4
+        val chronological by produceState(PhotosState(), photosState, density) {
             value = withContext(Dispatchers.Default) {
                 val sort = MediaSort()
-                PhotosState(sort.sorted(photosState.items), loading = false, sort = sort)
+                val ordered = sort.sorted(photosState.items)
+                PhotosState(ordered, loading = false, sort = sort,
+                    layout = buildGridLayout(ordered, sort, density, ZoneId.systemDefault()))
             }
         }
         chronological
@@ -219,8 +224,11 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
     }
     LaunchedEffect(destination.viewer != null) { if (destination.viewer == null) viewerOpening = null }
     LaunchedEffect(viewer?.mediaId, currentGrid, destination.screen) {
-        if (viewer != null && destination.screen == GalleryScreen.GALLERY && !currentGrid.loading &&
-            currentGrid.items.none { it.mediaId == viewer.mediaId }) navigation.back()
+        if (viewer != null && destination.screen == GalleryScreen.GALLERY && !currentGrid.loading) {
+            val missing = currentGrid.layout?.positions?.let { viewer.mediaId !in it }
+                ?: currentGrid.items.none { it.mediaId == viewer.mediaId }
+            if (missing) navigation.back()
+        }
     }
     LaunchedEffect(destination.inAlbum, currentGrid, selectionSummary == null) {
         if (destination.screen == GalleryScreen.GALLERY && destination.inAlbum && !privateLocked &&
@@ -347,19 +355,16 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                         SelectionActionBar(activeSummary, { toggleFavorites(navigation.state.value.selected) },
                             openAddToAlbum?.let { open ->
                                 {
-                                    val chosen = navigation.state.value.selected
-                                    open(currentGrid.items.filter { it.mediaId in chosen }, navigation.state.value.albumId)
+                                    open(selectedGridItems(currentGrid, navigation.state.value.selected), navigation.state.value.albumId)
                                 }
                             }, fromPrivate = inPrivate, onTrash = moveToTrash?.let { move -> { move(navigation.state.value.selected) } },
                             onSend = send?.let { add ->
                                 {
-                                    val chosen = navigation.state.value.selected
-                                    add(currentGrid.items.filter { it.mediaId in chosen })
+                                    add(selectedGridItems(currentGrid, navigation.state.value.selected))
                                 }
                             },
                             onWatermark = if (inPrivate) null else ({
-                                val chosen = navigation.state.value.selected
-                                val selected = currentGrid.items.filter { it.mediaId in chosen }
+                                val selected = selectedGridItems(currentGrid, navigation.state.value.selected)
                                 val images = selected.filter { it.mediaType == MediaType.IMAGE && it.mediaStoreId != null }
                                 openWatermark(WatermarkRequest(
                                     images.map { WatermarkSource(BenchmarkMediaSetup.thumbnailUri(context, it), it.takenAt) },
@@ -462,7 +467,7 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                             }
                             GalleryShell(destination.tab, navigation::selectTab,
                                 { navigation.open(GalleryScreen.SETTINGS) }, openCiemnia,
-                                photos = { showGrid(photosGrid, !galleryCovered && destination.tab == GalleryTab.PHOTOS, false) },
+                                photos = { showGrid(photosGrid, !galleryCovered && galleryViewer == null && destination.tab == GalleryTab.PHOTOS, false) },
                                 albums = {
                                     val tabAlbums = resolvedAlbums ?: lazyDeps?.albums?.value
                                     val catalog = tabAlbums?.state?.collectAsStateWithLifecycle()?.value ?: AlbumsState(loading = false)
@@ -690,7 +695,7 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                                             stringResource(R.string.private_unlock).takeIf { privateAccess != null },
                                             onAction = { privateAccess?.unlock() })
                                     } else if (unavailable) PhotosEmptyState(KliszaIcons.Image, stringResource(R.string.album_unavailable))
-                                    else key(destination.screenshotSource, privateThumbnails) { showGrid(shownGrid, isLiveAlbum, true) }
+                                    else key(destination.screenshotSource, privateThumbnails) { showGrid(shownGrid, isLiveAlbum && galleryViewer == null, true) }
                                 }
                             }
                         }
@@ -718,6 +723,23 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
             }
         }
     }
+}
+
+private fun selectedGridItems(grid: PhotosState, chosen: Set<String>): List<GridMediaItem> {
+    if (chosen.isEmpty()) return emptyList()
+    val positions = grid.layout?.positions
+    if (positions != null && chosen.size * 4 < grid.items.size) {
+        val indices = IntArray(chosen.size)
+        var count = 0
+        for (id in chosen) {
+            val index = positions[id] ?: continue
+            if (index in grid.items.indices) indices[count++] = index
+        }
+        if (count == 0) return emptyList()
+        java.util.Arrays.sort(indices, 0, count)
+        return List(count) { grid.items[indices[it]] }
+    }
+    return grid.items.filter { it.mediaId in chosen }
 }
 
 @Composable

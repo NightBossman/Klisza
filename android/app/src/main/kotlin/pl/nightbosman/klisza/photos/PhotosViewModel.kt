@@ -30,10 +30,14 @@ internal fun initialPhotosLimit(density: GridDensity): Int = when (density) {
     GridDensity.COLS_12 -> 300
 }
 
-internal fun buildGridLayout(items: List<GridMediaItem>, sort: MediaSort, density: GridDensity,
-    zone: ZoneId): GridLayoutCache {
+internal fun buildPositions(items: List<GridMediaItem>): Map<String, Int> {
     val positions = HashMap<String, Int>(items.size * 2)
     for (index in items.indices) positions[items[index].mediaId] = index
+    return positions
+}
+
+internal fun buildGridLayout(items: List<GridMediaItem>, sort: MediaSort, density: GridDensity,
+    zone: ZoneId, positions: Map<String, Int> = buildPositions(items)): GridLayoutCache {
     val timeline = if (sort.field == SortField.DATE) PhotosTimeline.create(items, density, zone) else null
     return GridLayoutCache(positions, timeline, density, zone)
 }
@@ -82,18 +86,25 @@ class PhotosViewModel(private val dao: MediaDao, settings: Flow<AppSettings> = f
                     emitAll(dao.observePhotos(minPx).throttleLatest(INDEX_UPDATE_PERIOD_MS))
                 }.distinctUntilChanged()
             }
-        combine(items,
-            settings.map { MediaSort(it.sortField, it.sortDirection) }.distinctUntilChanged(),
-            settings.map { it.gridDensity }.distinctUntilChanged()) { rows, sort, density ->
+        val sortedItems = combine(items,
+            settings.map { MediaSort(it.sortField, it.sortDirection) }.distinctUntilChanged()) { rows, sort ->
+            val seed = reused ?: preloaded?.current?.state
+            if (seed != null && rows === seed.items && sort == seed.sort && seed.layout != null) {
+                Triple(seed.items, seed.sort, seed.layout.positions)
+            } else {
+                val ordered = sort.sorted(rows)
+                Triple(ordered, sort, buildPositions(ordered))
+            }
+        }
+        combine(sortedItems, settings.map { it.gridDensity }.distinctUntilChanged()) { (ordered, sort, positions), density ->
             val currentZone = zone()
             val seed = reused ?: preloaded?.current?.state
-            if (seed != null && rows === seed.items && sort == seed.sort &&
+            if (seed != null && ordered === seed.items && sort == seed.sort &&
                 seed.layout?.density == density && seed.layout.zone == currentZone) {
                 seed
             } else {
-                val ordered = sort.sorted(rows)
                 PhotosState(ordered, loading = false, sort = sort,
-                    layout = buildGridLayout(ordered, sort, density, currentZone))
+                    layout = buildGridLayout(ordered, sort, density, currentZone, positions))
             }
         }
             .catch { emit(PhotosState(loading = false, failed = true)) }

@@ -94,8 +94,13 @@ private fun NewAlbumMediaPicker(album: AlbumEntity, photos: PhotosViewModel, set
     visible: Boolean = true, onExited: () -> Unit = {}, onAdd: (Set<String>) -> Unit) {
     val grid by photos.state.collectAsStateWithLifecycle()
     var selected by remember { mutableStateOf(emptySet<String>()) }
-    val available = remember(grid.items, selected) {
-        grid.items.filter { it.mediaId in selected }.mapTo(linkedSetOf()) { it.mediaId }
+    val available = remember(grid.items, grid.layout, selected) {
+        if (selected.isEmpty()) emptySet()
+        else {
+            val positions = grid.layout?.positions
+            if (positions != null) selected.filterTo(linkedSetOf()) { it in positions }
+            else grid.items.filter { it.mediaId in selected }.mapTo(linkedSetOf()) { it.mediaId }
+        }
     }
     KliszaBottomSheet(visible = visible, onDismissRequest = onDismiss, onExited = onExited) {
         Column(Modifier.fillMaxHeight(.9f).testTag("new_album_media_picker")) {

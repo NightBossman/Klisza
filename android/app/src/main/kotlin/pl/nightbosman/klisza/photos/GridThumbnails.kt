@@ -54,7 +54,16 @@ internal class GridThumbnails(private val scope: CoroutineScope,
         }
         prefetch = scope.launch {
             foreground.joinAll()
-            ahead.forEach { request -> ensureActive(); start(request)?.join() }
+            val window = ArrayList<Job>(3)
+            for (i in ahead.indices) {
+                ensureActive()
+                start(ahead[i])?.let(window::add)
+                if (window.size == 3) {
+                    window.joinAll()
+                    window.clear()
+                }
+            }
+            if (window.isNotEmpty()) window.joinAll()
         }
     }
 

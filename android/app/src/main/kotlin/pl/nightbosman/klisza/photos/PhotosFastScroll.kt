@@ -78,13 +78,18 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline?, de
     val tile = ((width - spacing * (density.columns - 1)) / density.columns).coerceAtLeast(1)
     val style = if (timeline?.header == DateHeader.DAY) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium
     val header = with(units) { (style.lineHeight.toDp() + 24.dp).roundToPx() }
-    val metrics = remember(timeline, tile, header, spacing, headerHeights, items.size, density, leadingSlots) {
-        PhotosScroll(timeline, tile, header, spacing, headerHeights, items.size, density.columns, leadingSlots)
+    val metrics = remember(running, timeline, tile, header, spacing, headerHeights, items.size, density, leadingSlots) {
+        if (!running) null
+        else PhotosScroll(timeline, tile, header, spacing, headerHeights, items.size, density.columns, leadingSlots)
     }
     val viewport = (viewportMetrics.second - viewportMetrics.third).coerceAtLeast(1)
-    val years = remember(metrics, viewport) { metrics.years(viewport) }
+    val years = remember(metrics, viewport, density) {
+        if (density == GridDensity.COLS_12 && metrics != null) metrics.years(viewport) else emptyList()
+    }
     val fraction = remember(grid, metrics, viewport) {
-        derivedStateOf { metrics.fraction(grid.firstVisibleItemIndex, grid.firstVisibleItemScrollOffset, viewport) }
+        derivedStateOf {
+            metrics?.fraction(grid.firstVisibleItemIndex, grid.firstVisibleItemScrollOffset, viewport) ?: 0f
+        }
     }
     val requests = remember(grid) { Channel<Float>(Channel.CONFLATED) }
     val currentMetrics by rememberUpdatedState(metrics)
@@ -95,7 +100,7 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline?, de
     var bubbleFromSeek by remember { mutableStateOf(false) }
     var seek by remember { mutableIntStateOf(0) }
     val scrollable by remember(grid, metrics, viewport) {
-        derivedStateOf { metrics.extent(viewport) > 0 && (grid.canScrollBackward || grid.canScrollForward) }
+        derivedStateOf { metrics != null && metrics.extent(viewport) > 0 && (grid.canScrollBackward || grid.canScrollForward) }
     }
     val currentDragging by rememberUpdatedState(dragging)
     val currentBubbleFromSeek by rememberUpdatedState(bubbleFromSeek)
@@ -103,11 +108,12 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline?, de
     LaunchedEffect(grid, running) {
         if (!running) { shown = false; bubbleShown = false; bubbleFromSeek = false; onDragging(false) }
         else snapshotFlow {
-            Triple(grid.firstVisibleItemIndex to grid.firstVisibleItemScrollOffset,
-                grid.isScrollInProgress || currentDragging || focused, seek)
-        }.drop(1).collectLatest { event ->
+            val active = grid.isScrollInProgress || currentDragging || focused
+            val pos = (grid.firstVisibleItemIndex.toLong() shl 32) or (grid.firstVisibleItemScrollOffset.toLong() and 0xffffffffL)
+            (pos xor (seek.toLong() shl 48)) to active
+        }.drop(1).collectLatest { (_, active) ->
             shown = true
-            if (!event.second) {
+            if (!active) {
                 delay(if (currentBubbleFromSeek) seekHideDelay else scrollHideDelay)
                 shown = false
                 bubbleShown = false
@@ -128,29 +134,11 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline?, de
             withFrameNanos { }
             val latest = requests.tryReceive().getOrNull() ?: request
             val target = if (latest >= 1f) PhotosScrollTarget(grid.layoutInfo.totalItemsCount - 1, 0)
-                else currentMetrics.target(latest, currentViewport)
+                else currentMetrics?.target(latest, currentViewport) ?: PhotosScrollTarget(-1, 0)
             if (target.index >= 0) grid.requestScrollToItem(target.index, target.offset)
         } else requests.tryReceive()
     }
     DisposableEffect(requests) { onDispose { requests.close(); onDragging(false) } }
-    val date by remember(grid, timeline) {
-        derivedStateOf {
-            timeline?.entries?.getOrNull(grid.firstVisibleItemIndex)?.let { timeline.groups[it.groupIndex].date?.withDayOfMonth(1) }
-        }
-    }
-    val currentItems by rememberUpdatedState(items)
-    val first by remember(grid, timeline, leadingSlots) {
-        derivedStateOf {
-            val index = timeline?.entries?.getOrNull(grid.firstVisibleItemIndex)?.let { entry ->
-                entry.mediaIndex ?: timeline.groups[entry.groupIndex].start
-            } ?: (grid.firstVisibleItemIndex - leadingSlots).coerceAtLeast(0)
-            currentItems.getOrNull(index)
-        }
-    }
-    val pattern = stringResource(R.string.date_header_month_pattern)
-    val label = if (sortField != SortField.DATE) sortBubbleLabel(first, sortField)
-        else if (date == null) stringResource(R.string.date_header_undated)
-        else remember(pattern, date) { PolishFormats.dateTitle(pattern, requireNotNull(date)) }
     val description = stringResource(R.string.photos_fast_scroll)
     val animations = LocalKliszaAnimationsEnabled.current
     val motion = MaterialTheme.motionScheme
@@ -189,6 +177,24 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline?, de
             Size(railWidth, railHeight), CornerRadius(railWidth / 2f, railWidth / 2f))
     }) {
         if (!handleMounted || trackSize.height <= 0) return@Box
+        val date by remember(grid, timeline) {
+            derivedStateOf {
+                timeline?.entries?.getOrNull(grid.firstVisibleItemIndex)?.let { timeline.groups[it.groupIndex].date?.withDayOfMonth(1) }
+            }
+        }
+        val currentItems by rememberUpdatedState(items)
+        val first by remember(grid, timeline, leadingSlots) {
+            derivedStateOf {
+                val index = timeline?.entries?.getOrNull(grid.firstVisibleItemIndex)?.let { entry ->
+                    entry.mediaIndex ?: timeline.groups[entry.groupIndex].start
+                } ?: (grid.firstVisibleItemIndex - leadingSlots).coerceAtLeast(0)
+                currentItems.getOrNull(index)
+            }
+        }
+        val pattern = stringResource(R.string.date_header_month_pattern)
+        val label = if (sortField != SortField.DATE) sortBubbleLabel(first, sortField)
+            else if (date == null) stringResource(R.string.date_header_undated)
+            else remember(pattern, date) { PolishFormats.dateTitle(pattern, requireNotNull(date)) }
         val markerHeight = with(units) { (MaterialTheme.typography.labelSmall.lineHeight.toDp() + 8.dp).toPx() }
         val markerGap = with(units) { 4.dp.toPx() }
         val markerSlide = with(units) { 12.dp.toPx() }
@@ -300,6 +306,11 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline?, de
         }, contentAlignment = Alignment.CenterEnd) {
             val filamentColor = colors.primary
             val chevronColor = colors.onPrimary
+            val upPath = remember { Path() }
+            val downPath = remember { Path() }
+            val chevronStroke = remember(units) {
+                Stroke(width = with(units) { 1.75.dp.toPx() }, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            }
             Surface(Modifier.padding(end = 4.dp).size(thumbWidth, thumbHeight).testTag("photos_fast_scroll_thumb"),
                 shape = thumbShape, color = thumbColor,
                 border = if (borderAlpha > 0.02f) BorderStroke(0.75.dp, colors.outlineVariant.copy(alpha = borderAlpha)) else null,
@@ -319,19 +330,16 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline?, de
                         val half = 3.2.dp.toPx()
                         val tip = 2.6.dp.toPx()
                         val spread = 4.2.dp.toPx()
-                        val stroke = Stroke(width = 1.75.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-                        val up = Path().apply {
-                            moveTo(cx - half, cy - spread + tip)
-                            lineTo(cx, cy - spread)
-                            lineTo(cx + half, cy - spread + tip)
-                        }
-                        val down = Path().apply {
-                            moveTo(cx - half, cy + spread - tip)
-                            lineTo(cx, cy + spread)
-                            lineTo(cx + half, cy + spread - tip)
-                        }
-                        drawPath(up, chevronColor.copy(alpha = pressProgress), style = stroke)
-                        drawPath(down, chevronColor.copy(alpha = pressProgress), style = stroke)
+                        upPath.reset()
+                        upPath.moveTo(cx - half, cy - spread + tip)
+                        upPath.lineTo(cx, cy - spread)
+                        upPath.lineTo(cx + half, cy - spread + tip)
+                        downPath.reset()
+                        downPath.moveTo(cx - half, cy + spread - tip)
+                        downPath.lineTo(cx, cy + spread)
+                        downPath.lineTo(cx + half, cy + spread - tip)
+                        drawPath(upPath, chevronColor.copy(alpha = pressProgress), style = chevronStroke)
+                        drawPath(downPath, chevronColor.copy(alpha = pressProgress), style = chevronStroke)
                     }
                 }
             }

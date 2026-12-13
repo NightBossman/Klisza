@@ -49,10 +49,21 @@ internal fun AddToAlbumSheet(request: AddToAlbumRequest, targets: AddToAlbumTarg
     val privateAlbum = stringResource(R.string.albums_private)
     val searchable = targets.folders.size > 20
     val filter = query.trim().takeIf { searchable }.orEmpty()
-    val folders = targets.folders.filter { showApps || FolderPolicy.operations(it.folderClass).defaultTarget }
-    val matching = folders.filter { (if (it.isCamera()) camera else it.albumName).contains(filter, ignoreCase = true) }
-    val foldersById = folders.associateBy { it.albumId }
-    val recent = targets.recent.filter { (!fromPrivate && it == FAVORITES_TARGET_ID) || it in foldersById }
+    val folders = remember(targets.folders, showApps) {
+        targets.folders.filter { showApps || FolderPolicy.operations(it.folderClass).defaultTarget }
+    }
+    val matching = remember(folders, filter, camera) {
+        if (filter.isEmpty()) folders
+        else folders.filter { (if (it.isCamera()) camera else it.albumName).contains(filter, ignoreCase = true) }
+    }
+    val foldersById = remember(folders) { folders.associateBy { it.albumId } }
+    val recent = remember(targets.recent, fromPrivate, foldersById) {
+        targets.recent.filter { (!fromPrivate && it == FAVORITES_TARGET_ID) || it in foldersById }
+    }
+    val cameras = remember(matching) { matching.filter { it.isCamera() } }
+    val ownFolders = remember(matching) { matching.filter { it.folderClass == FolderClass.OWN && !it.isCamera() } }
+    val otherFolders = remember(matching) { matching.filter { it.folderClass != FolderClass.OWN && !it.isCamera() } }
+    val hasAppFolders = remember(targets.folders) { targets.folders.any { it.folderClass == FolderClass.APP } }
     val showFavorites = !fromPrivate && favorites.contains(filter, ignoreCase = true)
     val showPrivate = !fromPrivate && privateAlbum.contains(filter, ignoreCase = true)
     val columns = GridCells.Adaptive(if (LocalDensity.current.fontScale >= 1.5f) 136.dp else 96.dp)
@@ -93,7 +104,6 @@ internal fun AddToAlbumSheet(request: AddToAlbumRequest, targets: AddToAlbumTarg
                 OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().testTag("add_album_search"),
                     label = { Text(stringResource(R.string.add_album_search)) }, singleLine = true)
             }
-            val cameras = matching.filter { it.isCamera() }
             if (showFavorites || showPrivate || cameras.isNotEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) { TargetHeading(stringResource(R.string.add_album_collections)) }
                 if (showFavorites) item(key = FAVORITES_TARGET_ID) {
@@ -106,10 +116,8 @@ internal fun AddToAlbumSheet(request: AddToAlbumRequest, targets: AddToAlbumTarg
                         Modifier.fillMaxWidth().testTag("add_album_private"), onClick = onPrivate)
                 }
             }
-            folderTargets(matching.filter { it.folderClass == FolderClass.OWN && !it.isCamera() },
-                R.string.albums_own, request, loadThumbnail, onFolder)
-            folderTargets(matching.filter { it.folderClass != FolderClass.OWN && !it.isCamera() },
-                R.string.add_album_other, request, loadThumbnail, onFolder)
+            folderTargets(ownFolders, R.string.albums_own, request, loadThumbnail, onFolder)
+            folderTargets(otherFolders, R.string.add_album_other, request, loadThumbnail, onFolder)
             if (targets.loading) item(span = { GridItemSpan(maxLineSpan) }) {
                 KliszaLoadingIndicator(Modifier.fillMaxWidth().height(KliszaSpacing.touchTarget))
             }
@@ -119,7 +127,7 @@ internal fun AddToAlbumSheet(request: AddToAlbumRequest, targets: AddToAlbumTarg
                     KliszaTextButton(onRetry) { Text(stringResource(R.string.onboarding_retry)) }
                 }
             }
-            if (!showApps && targets.folders.any { it.folderClass == FolderClass.APP }) {
+            if (!showApps && hasAppFolders) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     KliszaTextButton({ showApps = true }) { Text(stringResource(R.string.add_album_show_folders)) }
                 }

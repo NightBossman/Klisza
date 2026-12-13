@@ -20,8 +20,9 @@ import pl.nightbosman.klisza.core.model.*
 import pl.nightbosman.klisza.core.model.Collection
 import pl.nightbosman.klisza.photos.PhotosState
 import pl.nightbosman.klisza.photos.buildGridLayout
+import pl.nightbosman.klisza.photos.buildPositions
 import pl.nightbosman.klisza.photos.initialPhotosLimit
-import pl.nightbosman.klisza.stats.resolveStatsMedia
+import pl.nightbosman.klisza.stats.ResolvedStatsMedia
 import pl.nightbosman.klisza.throttleLatest
 
 data class AlbumsState(
@@ -58,7 +59,10 @@ class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRe
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(30_000), AlbumsState())
 
     internal val hiddenFolders = reload.flatMapLatest {
-        combine(dao.observeAlbumCards(true), dao.observeHiddenOwners()) { cards, owners ->
+        combine(
+            dao.observeAlbumCards(true).throttleLatest(INDEX_UPDATE_PERIOD_MS),
+            dao.observeHiddenOwners().throttleLatest(INDEX_UPDATE_PERIOD_MS),
+        ) { cards, owners ->
             HiddenFoldersState(sortAlbums(cards.filter { it.restorableScope != null }, AlbumSort.NAME), owners, loading = false)
         }.catch { error ->
             if (error !is SQLiteException) throw error
@@ -88,8 +92,8 @@ class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRe
 
     internal val addTargets = reload.flatMapLatest {
         showHidden.flatMapLatest { showHidden ->
-            combine(dao.observeAlbumTargets(showHidden).distinctUntilChanged(),
-                dao.observeCollectionCover(Collection.FAVORITES).distinctUntilChanged(),
+            combine(dao.observeAlbumTargets(showHidden).throttleLatest(INDEX_UPDATE_PERIOD_MS).distinctUntilChanged(),
+                dao.observeCollectionCover(Collection.FAVORITES).throttleLatest(INDEX_UPDATE_PERIOD_MS).distinctUntilChanged(),
                 preferences.recentAlbumTargets) { folders, favorites, recent ->
                 val collator = Collator.getInstance(PolishFormats.locale)
                 val order = compareBy<AlbumTargetCard, String>(collator, { it.albumName }).thenBy { it.albumId }
@@ -99,7 +103,7 @@ class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRe
             if (error !is SQLiteException && error !is IOException) throw error
             emit(AddToAlbumTargets(loading = false, failed = true))
         }
-    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0),
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(30_000),
         AddToAlbumTargets())
 
     internal suspend fun rememberAlbumTarget(albumId: String) {
@@ -122,27 +126,41 @@ class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRe
                 }
                 emitAll(dao.observeAlbumGrid(albumId, include).gridUpdates())
             }.distinctUntilChanged()
-            combine(dao.observeAlbum(albumId, include).distinctUntilChanged(), itemsFlow, defaultSort,
-                gridDensity) { album, items, fallback, density ->
+            val sorted = combine(dao.observeAlbum(albumId, include).distinctUntilChanged(), itemsFlow,
+                defaultSort) { album, items, fallback ->
                 val sort = MediaSort(album?.sortField ?: fallback.field, album?.sortDirection ?: fallback.direction)
                 val ordered = sort.sorted(items.takeIf { album != null }.orEmpty())
-                AlbumContent(PhotosState(ordered, loading = false, sort = sort,
-                    layout = buildGridLayout(ordered, sort, density, zone())), album)
+                SortedAlbumItems(album, sort, ordered, buildPositions(ordered))
+            }
+            combine(sorted, gridDensity) { prepared, density ->
+                AlbumContent(PhotosState(prepared.items, loading = false, sort = prepared.sort,
+                    layout = buildGridLayout(prepared.items, prepared.sort, density, zone(), prepared.positions)),
+                    prepared.album)
             }
         }
     }
 
     internal fun albumIncludingHidden(albumId: String, allFiles: Boolean): Flow<AlbumContent> = readContent {
-        val media = dao.observeStatsAlbum(albumId).map { rows ->
-            rows.mapNotNull { it.resolveStatsMedia(systemHiding.takeIf { allFiles }) }
+        val media = dao.observeStatsAlbum(albumId).throttleLatest(INDEX_UPDATE_PERIOD_MS).map { rows ->
+            val lookup = if (allFiles) systemHiding?.indexedUriLookup() else null
+            rows.mapNotNull { row ->
+                if (!row.systemHidden) ResolvedStatsMedia(row)
+                else lookup?.invoke(row.item.volumeName, row.item.path, row.item.sizeBytes)
+                    ?.let { ResolvedStatsMedia(row, it) }
+            }
         }.flowOn(Dispatchers.IO)
-        combine(dao.observeAlbum(albumId, true, includeMissing = true).distinctUntilChanged(), media, defaultSort,
-            gridDensity) { album, items, fallback, density ->
+        val sorted = combine(dao.observeAlbum(albumId, true, includeMissing = true).distinctUntilChanged(), media,
+            defaultSort) { album, items, fallback ->
             val sort = MediaSort(album?.sortField ?: fallback.field, album?.sortDirection ?: fallback.direction)
             val ordered = sort.sorted(items.map { it.media.item })
-            AlbumContent(PhotosState(ordered, loading = false, sort = sort,
-                layout = buildGridLayout(ordered, sort, density, zone())), album,
-                items.mapNotNull { row -> row.localUri?.let { row.media.item.mediaId to it } }.toMap())
+            val uris = HashMap<String, Uri>()
+            for (row in items) row.localUri?.let { uris[row.media.item.mediaId] = it }
+            SortedAlbumItems(album, sort, ordered, buildPositions(ordered), uris)
+        }
+        combine(sorted, gridDensity) { prepared, density ->
+            AlbumContent(PhotosState(prepared.items, loading = false, sort = prepared.sort,
+                layout = buildGridLayout(prepared.items, prepared.sort, density, zone(), prepared.positions)),
+                prepared.album, prepared.localUris)
         }
     }
 
@@ -155,19 +173,24 @@ class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRe
             }
             emitAll(dao.observeCollectionGrid(collection, source, source != null).gridUpdates())
         }.distinctUntilChanged()
-        combine(itemsFlow, collectionSort(collection), gridDensity) { items, sort, density ->
+        val sorted = combine(itemsFlow, collectionSort(collection)) { items, sort ->
             val ordered = sort.sorted(items)
-            AlbumContent(PhotosState(ordered, loading = false, sort = sort,
-                layout = buildGridLayout(ordered, sort, density, zone())))
+            SortedAlbumItems(null, sort, ordered, buildPositions(ordered))
+        }
+        combine(sorted, gridDensity) { prepared, density ->
+            AlbumContent(PhotosState(prepared.items, loading = false, sort = prepared.sort,
+                layout = buildGridLayout(prepared.items, prepared.sort, density, zone(), prepared.positions)))
         }
     }
 
     internal fun privateAlbum(): Flow<AlbumContent> = readContent {
-        combine(dao.observePrivateGrid().distinctUntilChanged(), collectionSort(Collection.PRIVATE),
-            gridDensity) { items, sort, density ->
+        val sorted = combine(dao.observePrivateGrid().gridUpdates(), collectionSort(Collection.PRIVATE)) { items, sort ->
             val ordered = sort.sorted(items)
-            AlbumContent(PhotosState(ordered, loading = false, sort = sort,
-                layout = buildGridLayout(ordered, sort, density, zone())))
+            SortedAlbumItems(null, sort, ordered, buildPositions(ordered))
+        }
+        combine(sorted, gridDensity) { prepared, density ->
+            AlbumContent(PhotosState(prepared.items, loading = false, sort = prepared.sort,
+                layout = buildGridLayout(prepared.items, prepared.sort, density, zone(), prepared.positions)))
         }
     }
 
@@ -196,7 +219,8 @@ class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRe
     fun setArchive(albumId: String, enabled: Boolean, policy: NewItemsPolicy, result: (Boolean) -> Unit) =
         write(result) { dao.setAlbumArchive(albumId, enabled, policy) == 1 }
 
-    internal fun missingArchive(albumId: String) = dao.observeMissingArchive(albumId).distinctUntilChanged()
+    internal fun missingArchive(albumId: String) =
+        dao.observeMissingArchive(albumId).throttleLatest(INDEX_UPDATE_PERIOD_MS).distinctUntilChanged()
     internal fun archiveStep(albumId: String) = preferences.archiveStep(albumId)
     internal suspend fun saveArchiveStep(albumId: String, step: ArchiveStep) = preferences.setArchiveStep(albumId, step)
 
@@ -223,6 +247,14 @@ class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRe
         load().catch { emit(AlbumContent(PhotosState(loading = false, failed = true))) }
     }.flowOn(Dispatchers.Default)
 }
+
+private class SortedAlbumItems(
+    val album: AlbumEntity?,
+    val sort: MediaSort,
+    val items: List<GridMediaItem>,
+    val positions: Map<String, Int>,
+    val localUris: Map<String, Uri> = emptyMap(),
+)
 
 private fun Flow<List<GridMediaItem>>.gridUpdates() =
     throttleLatest(INDEX_UPDATE_PERIOD_MS).distinctUntilChanged()

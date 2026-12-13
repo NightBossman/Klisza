@@ -181,7 +181,9 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
         }
     }
     var headerHeights by remember(timeline, androidx.compose.ui.platform.LocalDensity.current) { mutableStateOf(emptyMap<Long, Int>()) }
-    val headerStyle = if (zoom.density == GridDensity.COLS_4) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium
+    val headerStyle = if (zoom.density == GridDensity.COLS_4) {
+        MaterialTheme.typography.labelLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+    } else MaterialTheme.typography.titleMedium
     val defaultHeaderHeight = with(androidx.compose.ui.platform.LocalDensity.current) { (headerStyle.lineHeight.toDp() + 24.dp).roundToPx() }
     val densityDescription = stringResource(when (zoom.density) {
         GridDensity.COLS_4 -> R.string.grid_density_4
@@ -262,10 +264,10 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
                 .distinctUntilChanged { a, b ->
                     a.second === b.second && a.third == b.third && a.first == b.first
                 }.collectLatest { (indices, snapshot, scrolling) ->
-                    val exposed = indices.map { snapshot[it] }
-                    images.requestPreviews(exposed)
-                    // Defer enrichment visibility updates while flinging to avoid 60 fps main-thread churn at 12 cols.
                     if (!fastScrolling) {
+                        val exposed = indices.map { snapshot[it] }
+                        images.requestPreviews(exposed)
+                        // Defer enrichment visibility updates while flinging to avoid 60 fps main-thread churn at 12 cols.
                         if (scrolling) kotlinx.coroutines.delay(120)
                         reportVisible(exposed.map { it.mediaId })
                     }

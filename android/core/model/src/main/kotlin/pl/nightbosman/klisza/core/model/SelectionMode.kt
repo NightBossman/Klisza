@@ -8,8 +8,16 @@ class SelectionMode(private val order: List<String>, private val initial: Set<St
     fun rangeTo(mediaId: String): Set<String> {
         val end = positions?.get(mediaId) ?: order.indexOf(mediaId)
         if (end < 0) return initial
-        val range = order.subList(minOf(anchor, end), maxOf(anchor, end) + 1).toSet()
-        return if (adding) initial + range else initial - range
+        val low = minOf(anchor, end)
+        val high = maxOf(anchor, end)
+        val result = HashSet<String>((initial.size + if (adding) high - low + 1 else 0) * 2 + 1)
+        result.addAll(initial)
+        if (adding) {
+            for (i in low..high) result.add(order[i])
+        } else {
+            for (i in low..high) result.remove(order[i])
+        }
+        return result
     }
 
     companion object {

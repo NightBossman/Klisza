@@ -1,6 +1,5 @@
 package pl.nightbosman.klisza.albums
 
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -10,7 +9,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -23,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import pl.nightbosman.klisza.MediaSortDialog
 import pl.nightbosman.klisza.BackButton
 import pl.nightbosman.klisza.R
+import pl.nightbosman.klisza.rememberDecodedIcon
 import pl.nightbosman.klisza.core.data.AlbumEntity
 import pl.nightbosman.klisza.core.data.ScreenshotSource
 import pl.nightbosman.klisza.core.designsystem.*
@@ -182,8 +181,8 @@ private fun SourceFilters(sources: List<ScreenshotSource>, source: String?, onSo
             FilterChip(source == app.packageName, { onSource(if (source == app.packageName) null else app.packageName) },
                 { Text(app.label) }, Modifier.widthIn(max = 220.dp).heightIn(min = KliszaSpacing.touchTarget),
                 leadingIcon = {
-                    val icon = remember(app.icon) { app.icon?.let { BitmapFactory.decodeByteArray(it, 0, it.size) } }
-                    if (icon != null) Image(icon.asImageBitmap(), null, Modifier.size(KliszaIconSizes.chip))
+                    val icon = rememberDecodedIcon(app.packageName, app.icon)
+                    if (icon != null) Image(icon, null, Modifier.size(KliszaIconSizes.chip))
                     else Icon(KliszaIcons.Smartphone, null, Modifier.size(KliszaIconSizes.chip))
                 })
         }
