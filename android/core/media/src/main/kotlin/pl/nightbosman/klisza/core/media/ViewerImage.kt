@@ -6,11 +6,17 @@ import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
 import android.media.ThumbnailUtils
 import android.net.Uri
+import android.os.CancellationSignal
+import android.os.OperationCanceledException
 import android.util.Size
 import java.io.File
 import java.io.IOException
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import pl.nightbosman.klisza.core.model.MediaType
 
@@ -22,8 +28,16 @@ suspend fun loadViewerImage(resolver: ContentResolver, uri: Uri, type: MediaType
     decodeViewerMedia {
         val file = viewerFile(uri)
         if (type == MediaType.VIDEO) {
-            val thumbnail = if (file == null) resolver.loadThumbnail(uri, size, null)
-                else ThumbnailUtils.createVideoThumbnail(file, size, null)
+            val signal = CancellationSignal()
+            val handle = currentCoroutineContext()[Job]?.invokeOnCompletion { cause ->
+                if (cause is CancellationException) signal.cancel()
+            }
+            val thumbnail = try {
+                if (file == null) resolver.loadThumbnail(uri, size, signal)
+                else ThumbnailUtils.createVideoThumbnail(file, size, signal)
+            } finally {
+                handle?.dispose()
+            }
             ViewerImage(thumbnail)
         } else {
             var animated = false
@@ -56,10 +70,13 @@ internal fun ImageDecoder.fit(info: ImageDecoder.ImageInfo, size: Size) {
     setTargetSize((width * scale).roundToInt().coerceAtLeast(1), (height * scale).roundToInt().coerceAtLeast(1))
 }
 
-internal suspend fun <T> decodeViewerMedia(decode: () -> T?): T? =
+internal suspend fun <T> decodeViewerMedia(decode: suspend () -> T?): T? =
     withContext(viewerDecoders) {
         try {
             decode()
+        } catch (_: OperationCanceledException) {
+            currentCoroutineContext().ensureActive()
+            null
         } catch (_: IOException) {
             null
         } catch (_: SecurityException) {

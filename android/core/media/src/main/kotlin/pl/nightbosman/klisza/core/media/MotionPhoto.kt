@@ -10,7 +10,11 @@ suspend fun loadMotionPhoto(resolver: ContentResolver, uri: Uri): MotionPhoto? =
     resolver.openAssetFileDescriptor(uri, "r")?.use { asset ->
         val size = asset.length
         if (size < 13) return@use null
-        val exif = asset.createInputStream().use { ExifInterface(it) }
+        val exif = if (asset.startOffset == 0L && trySeek(asset.fileDescriptor, 0L)) {
+            ExifInterface(asset.fileDescriptor)
+        } else {
+            asset.createInputStream().use { ExifInterface(it) }
+        }
         val length = XmpTraits.read(exif.getAttribute(ExifInterface.TAG_XMP)).videoLength ?: return@use null
         if (length !in 12 until size) return@use null
         MotionPhoto(size - length, length)

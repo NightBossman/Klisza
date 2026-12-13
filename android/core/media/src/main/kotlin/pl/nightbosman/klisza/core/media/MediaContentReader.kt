@@ -264,21 +264,6 @@ class MediaContentReader(private val resolver: ContentResolver,
         else retriever.setDataSource(descriptor.fileDescriptor)
     }
 
-    private fun trySeek(fd: FileDescriptor, offset: Long): Boolean = try {
-        Os.lseek(fd, offset, OsConstants.SEEK_SET)
-        true
-    } catch (_: ErrnoException) {
-        false
-    }
-
-    private class NonClosingFdStream(fd: FileDescriptor) : InputStream() {
-        private val delegate = FileInputStream(fd)
-        override fun read(): Int = delegate.read()
-        override fun read(b: ByteArray, off: Int, len: Int): Int = delegate.read(b, off, len)
-        override fun skip(n: Long): Long = delegate.skip(n)
-        override fun close() = Unit
-    }
-
     private fun ExifInterface.cameraModel() = getAttribute(ExifInterface.TAG_MODEL)?.trim()?.takeIf(String::isNotEmpty)
 
     // ExifInterface can synthesize values without having read an embedded tag.
@@ -333,4 +318,19 @@ class MediaContentReader(private val resolver: ContentResolver,
             ExifInterface.TAG_F_NUMBER, ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY, ExifInterface.TAG_GPS_VERSION_ID,
             ExifInterface.TAG_USER_COMMENT, ExifInterface.TAG_SOFTWARE)
     }
+}
+
+internal fun trySeek(fd: FileDescriptor, offset: Long): Boolean = try {
+    Os.lseek(fd, offset, OsConstants.SEEK_SET)
+    true
+} catch (_: ErrnoException) {
+    false
+}
+
+internal class NonClosingFdStream(fd: FileDescriptor) : InputStream() {
+    private val delegate = FileInputStream(fd)
+    override fun read(): Int = delegate.read()
+    override fun read(b: ByteArray, off: Int, len: Int): Int = delegate.read(b, off, len)
+    override fun skip(n: Long): Long = delegate.skip(n)
+    override fun close() = Unit
 }

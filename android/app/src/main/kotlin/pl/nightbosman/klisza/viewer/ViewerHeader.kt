@@ -1,6 +1,5 @@
 package pl.nightbosman.klisza.viewer
 
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -16,7 +15,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
@@ -25,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import java.time.Instant
 import java.time.ZoneId
 import pl.nightbosman.klisza.R
+import pl.nightbosman.klisza.rememberDecodedIcon
 import pl.nightbosman.klisza.core.data.ViewerMetadata
 import pl.nightbosman.klisza.core.designsystem.KliszaIconSizes
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
@@ -75,7 +74,8 @@ internal fun ViewerHeader(item: GridMediaItem, metadata: ViewerMetadata?, modifi
                     Row(horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.unit),
                         verticalAlignment = Alignment.CenterVertically) {
                         if (icon != null) {
-                            val bitmap = remember(icon) { BitmapFactory.decodeByteArray(icon, 0, icon.size)?.asImageBitmap() }
+                            val iconKey = metadata?.sourceApp ?: source.appLabel ?: "camera"
+                            val bitmap = rememberDecodedIcon(iconKey, icon)
                             if (bitmap != null) Image(bitmap, null, Modifier.size(16.dp).clip(RoundedCornerShape(4.dp)))
                         }
                         Text(label, color = KliszaSpecialColors.viewerSecondary, style = MaterialTheme.typography.bodySmall)
@@ -109,10 +109,12 @@ internal fun viewerSource(path: String, name: String, sourceApp: String?, source
             if (label == null || parsed.sourceApp == null || parsed.sourceApp != sourceApp) ViewerSource(R.string.viewer_source_screenshot)
             else ViewerSource(R.string.viewer_source_screenshot_app, label)
         }
-        sourceApp in setOf("com.android.camera", "com.google.android.GoogleCamera") ||
+        sourceApp in CAMERA_APPS ||
             (label == null && folder.equals("DCIM/Camera", ignoreCase = true)) -> ViewerSource(R.string.viewer_source_camera)
         label == null -> null
         path.startsWith("Download/", ignoreCase = true) -> ViewerSource(R.string.viewer_source_download, label)
         else -> ViewerSource(R.string.viewer_source_app, label)
     }
 }
+
+private val CAMERA_APPS = setOf("com.android.camera", "com.google.android.GoogleCamera")

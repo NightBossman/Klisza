@@ -16,7 +16,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.withContext
 import pl.nightbosman.klisza.BackButton
 import pl.nightbosman.klisza.BackButtonInset
 import pl.nightbosman.klisza.R
@@ -45,7 +50,7 @@ import pl.nightbosman.klisza.rememberToggleFavorites
 import pl.nightbosman.klisza.watermark.WatermarkRequest
 import pl.nightbosman.klisza.watermark.rememberWatermarkFlow
 
-private data class ExternalViewerContent(val media: ExternalMedia?, val album: List<GridMediaItem> = emptyList())
+private data class ExternalViewerLoaded(val media: ExternalMedia?, val pages: ExternalViewerPages? = null)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -56,22 +61,32 @@ internal fun ExternalViewer(uri: Uri?, mime: String?, state: OnboardingUiState, 
     systemBars: @Composable (ViewerChrome?) -> Unit) {
     val context = LocalContext.current
     val unnamed = stringResource(R.string.viewer_external_element)
-    val content by produceState<ExternalViewerContent?>(null, uri, mime) {
-        val media = readExternalMedia(context, uri, mime, unnamed)
-        val index = media?.indexKey
-        if (index == null) value = ExternalViewerContent(media)
-        else dao.observeExternalAlbum(index.volume, index.id).catch { error ->
-            if (error !is SQLiteException) throw error
-            emit(emptyList())
-        }.collect { value = ExternalViewerContent(media, it) }
-    }
     val settings = state.settings ?: AppSettings()
     val sort = MediaSort(settings.sortField, settings.sortDirection)
-    val pages = remember(content, state.access, sort) {
-        content?.let { loaded ->
-            loaded.media?.let { externalViewerPages(it.indexKey, it.fallback, loaded.album, state.access, sort) }
+    val accessAndSort by rememberUpdatedState(state.access to sort)
+    val content by produceState<ExternalViewerLoaded?>(null, uri, mime) {
+        val media = readExternalMedia(context, uri, mime, unnamed)
+        val index = media?.indexKey
+        if (media == null) {
+            value = ExternalViewerLoaded(null, null)
+        } else if (index == null) {
+            val (access, currentSort) = accessAndSort
+            val pages = withContext(Dispatchers.Default) {
+                externalViewerPages(null, media.fallback, emptyList(), access, currentSort)
+            }
+            value = ExternalViewerLoaded(media, pages)
+        } else {
+            val albumFlow = dao.observeExternalAlbum(index.volume, index.id).catch { error ->
+                if (error !is SQLiteException) throw error
+                emit(emptyList())
+            }
+            val optionsFlow = snapshotFlow { accessAndSort }.distinctUntilChanged()
+            combine(albumFlow, optionsFlow) { album, (access, currentSort) ->
+                ExternalViewerLoaded(media, externalViewerPages(index, media.fallback, album, access, currentSort))
+            }.flowOn(Dispatchers.Default).collect { value = it }
         }
     }
+    val pages = content?.pages
     var requestedChrome by rememberSaveable { mutableStateOf<ViewerChrome?>(null) }
     var currentPage by rememberSaveable { mutableStateOf<String?>(null) }
     val chrome = requestedChrome ?: settings.viewerChrome

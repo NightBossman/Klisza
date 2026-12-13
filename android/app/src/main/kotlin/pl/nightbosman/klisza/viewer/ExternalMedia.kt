@@ -51,19 +51,6 @@ internal suspend fun readExternalMedia(context: Context, uri: Uri?, requestedMim
             mime?.startsWith("video/") == true -> MediaType.VIDEO
             else -> return@withContext null
         }
-        val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
-        val metadata = providerValue {
-            resolver.query(uri, columns, null, null, null)?.use { row ->
-                if (!row.moveToFirst()) return@use null
-                val name = row.getColumnIndex(OpenableColumns.DISPLAY_NAME).takeIf { it >= 0 }?.let(row::getString)
-                val bytes = row.getColumnIndex(OpenableColumns.SIZE).takeIf { it >= 0 && !row.isNull(it) }?.let(row::getLong)
-                name to bytes
-            }
-        }
-        val item = GridMediaItem(mediaId = "external", volumeName = "", mediaStoreId = null, path = "",
-            displayName = metadata?.first?.takeIf { it.isNotBlank() } ?: unnamed,
-            mediaType = type, sizeBytes = metadata?.second?.takeIf { it >= 0 } ?: -1,
-            generationModified = 0, modifiedAtMs = 0, takenAt = null, durationMs = null, mimeType = mime.orEmpty())
         val mediaUri = providerValue {
             when {
                 uri.authority == MediaStore.AUTHORITY -> uri
@@ -71,27 +58,59 @@ internal suspend fun readExternalMedia(context: Context, uri: Uri?, requestedMim
                 else -> null
             }
         }
-        if (mediaUri != null && providerValue {
-                resolver.query(mediaUri, arrayOf(MediaStore.MediaColumns.RELATIVE_PATH), null, null, null)?.use { row ->
-                    row.moveToFirst() && isHiddenStoragePath(row.getString(0).orEmpty())
+        var displayName: String? = null
+        var sizeBytes: Long? = null
+        var relativePath: String? = null
+        var volumeName: String? = null
+        if (mediaUri != null && mediaUri == uri) {
+            val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE,
+                MediaStore.MediaColumns.RELATIVE_PATH, MediaStore.MediaColumns.VOLUME_NAME)
+            providerValue {
+                resolver.query(uri, columns, null, null, null)?.use { row ->
+                    if (!row.moveToFirst()) return@use
+                    displayName = row.getColumnIndex(OpenableColumns.DISPLAY_NAME).takeIf { it >= 0 }?.let(row::getString)
+                    sizeBytes = row.getColumnIndex(OpenableColumns.SIZE).takeIf { it >= 0 && !row.isNull(it) }?.let(row::getLong)
+                    relativePath = row.getColumnIndex(MediaStore.MediaColumns.RELATIVE_PATH).takeIf { it >= 0 }?.let(row::getString)
+                    volumeName = row.getColumnIndex(MediaStore.MediaColumns.VOLUME_NAME).takeIf { it >= 0 }?.let(row::getString)
                 }
-            } == true) return@withContext null
-        ExternalMedia(uri, item, mediaUri?.let { resolver.indexKey(it) })
+            }
+        } else {
+            val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
+            providerValue {
+                resolver.query(uri, columns, null, null, null)?.use { row ->
+                    if (!row.moveToFirst()) return@use
+                    displayName = row.getColumnIndex(OpenableColumns.DISPLAY_NAME).takeIf { it >= 0 }?.let(row::getString)
+                    sizeBytes = row.getColumnIndex(OpenableColumns.SIZE).takeIf { it >= 0 && !row.isNull(it) }?.let(row::getLong)
+                }
+            }
+            if (mediaUri != null) {
+                providerValue {
+                    resolver.query(mediaUri, arrayOf(MediaStore.MediaColumns.RELATIVE_PATH, MediaStore.MediaColumns.VOLUME_NAME),
+                        null, null, null)?.use { row ->
+                        if (!row.moveToFirst()) return@use
+                        relativePath = row.getString(0)
+                        volumeName = row.getString(1)
+                    }
+                }
+            }
+        }
+        if (relativePath != null && isHiddenStoragePath(relativePath.orEmpty())) return@withContext null
+        val item = GridMediaItem(mediaId = "external", volumeName = "", mediaStoreId = null, path = "",
+            displayName = displayName?.takeIf { it.isNotBlank() } ?: unnamed,
+            mediaType = type, sizeBytes = sizeBytes?.takeIf { it >= 0 } ?: -1,
+            generationModified = 0, modifiedAtMs = 0, takenAt = null, durationMs = null, mimeType = mime.orEmpty())
+        ExternalMedia(uri, item, mediaUri?.let { indexKeyFromVolume(it, volumeName) })
     }
 
 private fun isHiddenStoragePath(path: String) =
     path.startsWith(PRIVATE_ALBUM_PATH, ignoreCase = true) || isTrashPath(path)
 
-private fun ContentResolver.indexKey(uri: Uri): ExternalMediaKey? {
-    if (uri.authority != MediaStore.AUTHORITY) return null
+private fun indexKeyFromVolume(uri: Uri, volume: String?): ExternalMediaKey? {
+    if (uri.authority != MediaStore.AUTHORITY || volume == null) return null
     val segments = uri.pathSegments
     val collection = segments.drop(1).dropLast(1)
     if (collection !in listOf(listOf("images", "media"), listOf("video", "media"), listOf("file"), listOf("downloads"))) return null
     val id = segments.last().toLongOrNull()?.takeIf { it > 0 } ?: return null
-    val column = MediaStore.MediaColumns.VOLUME_NAME
-    val volume = providerValue {
-        query(uri, arrayOf(column), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
-    } ?: return null
     return ExternalMediaKey(volume, id)
 }
 

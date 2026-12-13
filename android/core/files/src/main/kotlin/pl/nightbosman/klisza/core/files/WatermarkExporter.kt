@@ -113,7 +113,7 @@ class WatermarkExporter(context: Context) {
             try {
                 file.inputStream().use { input ->
                     resolver.openOutputStream(pending, "w")?.use { output ->
-                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        val buffer = ByteArray(131_072)
                         while (true) {
                             checkCancelled()
                             val count = input.read(buffer)
@@ -169,7 +169,7 @@ private fun copyName(original: String, format: WatermarkOutput, suffix: Int): St
 
 internal fun InputStream.sha256(checkCancelled: () -> Unit, expectedSize: Long? = null): ByteArray {
     val digest = MessageDigest.getInstance("SHA-256")
-    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+    val buffer = ByteArray(131_072)
     var readBytes = 0L
     while (true) {
         checkCancelled()

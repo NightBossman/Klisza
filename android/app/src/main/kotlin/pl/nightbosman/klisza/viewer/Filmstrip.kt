@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
@@ -28,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -55,6 +57,7 @@ import pl.nightbosman.klisza.core.designsystem.rememberKliszaHaptics
 import pl.nightbosman.klisza.core.media.FILMSTRIP_FRAME_COUNT
 import pl.nightbosman.klisza.core.media.FILMSTRIP_FRAME_EDGE
 import pl.nightbosman.klisza.core.model.GridMediaItem
+import pl.nightbosman.klisza.core.model.PolishFormats
 import pl.nightbosman.klisza.core.model.ThumbnailRequest
 import pl.nightbosman.klisza.core.model.mediaDuration
 
@@ -74,11 +77,9 @@ internal fun Filmstrip(playback: ViewerVideoPlayback, uri: Uri, item: GridMediaI
         bitmap
     }
     val duration = playback.durationMs.takeIf { it > 0 } ?: item.durationMs?.coerceAtLeast(0L) ?: 0L
-    val position = playback.playheadMs.coerceIn(0L, duration)
-    val elapsed = mediaDuration(position)
-    val total = mediaDuration(duration)
+    val total = remember(duration) { mediaDuration(duration) }
     val label = stringResource(R.string.viewer_filmstrip)
-    val positionLabel = stringResource(R.string.viewer_filmstrip_position, elapsed, total)
+    val resources = LocalResources.current
     val haptics = rememberKliszaHaptics()
     LaunchedEffect(playback, playback.playing) {
         while (playback.playing) {
@@ -91,8 +92,10 @@ internal fun Filmstrip(playback: ViewerVideoPlayback, uri: Uri, item: GridMediaI
         Box(Modifier.fillMaxWidth().height(KliszaSpacing.touchTarget)
             .testTag("viewer_filmstrip")
             .semantics {
+                val position = playback.playheadMs.coerceIn(0L, duration)
                 contentDescription = label
-                stateDescription = positionLabel
+                stateDescription = PolishFormats.text(
+                    resources.getString(R.string.viewer_filmstrip_position, mediaDuration(position), total))
                 if (playback.canSeek) {
                     progressBarRangeInfo = ProgressBarRangeInfo(position.toFloat(), 0f..duration.toFloat())
                     setProgress { value -> value.isFinite() && playback.seekPaused(value.roundToLong()) }
@@ -100,6 +103,7 @@ internal fun Filmstrip(playback: ViewerVideoPlayback, uri: Uri, item: GridMediaI
             }.filmstripGestures(playback, haptics)) {
             FilmstripFrames(frames, Modifier.matchParentSize())
             Canvas(Modifier.matchParentSize()) {
+                val position = playback.playheadMs.coerceIn(0L, duration)
                 val radius = playheadRadius.toPx().coerceAtMost(size.width / 2)
                 val fraction = if (duration > 0) (position.toDouble() / duration).toFloat() else 0f
                 val x = radius + (size.width - 2 * radius) * fraction
@@ -115,10 +119,18 @@ internal fun Filmstrip(playback: ViewerVideoPlayback, uri: Uri, item: GridMediaI
         Row(Modifier.fillMaxWidth().background(KliszaSpecialColors.viewerScrimBottom, KliszaShapes.chip)
             .clearAndSetSemantics { }.padding(horizontal = KliszaSpacing.unit),
             horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(elapsed, color = KliszaSpecialColors.viewerContent, style = MaterialTheme.typography.labelSmall)
+            FilmstripElapsed(playback, duration)
             Text(total, color = KliszaSpecialColors.viewerContent, style = MaterialTheme.typography.labelSmall)
         }
     }
+}
+
+@Composable
+private fun FilmstripElapsed(playback: ViewerVideoPlayback, duration: Long) {
+    val elapsed by remember(playback, duration) {
+        derivedStateOf { mediaDuration(playback.playheadMs.coerceIn(0L, duration)) }
+    }
+    Text(elapsed, color = KliszaSpecialColors.viewerContent, style = MaterialTheme.typography.labelSmall)
 }
 
 @Composable

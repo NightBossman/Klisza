@@ -1,8 +1,10 @@
 package pl.nightbosman.klisza.viewer
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.util.LruCache
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
@@ -31,13 +33,44 @@ import pl.nightbosman.klisza.core.model.GridMediaItem
 import pl.nightbosman.klisza.core.model.MediaDimensions
 import pl.nightbosman.klisza.core.model.PolishFormats
 
+private data class DetailsCacheKey(
+    val uri: Uri,
+    val generation: Long,
+    val modifiedAtMs: Long,
+    val sizeBytes: Long,
+    val locationAllowed: Boolean,
+    val zone: ZoneId,
+)
+
+private val detailsCache = LruCache<DetailsCacheKey, MediaDetails>(16)
+
+private fun detailsCacheKey(context: Context, item: GridMediaItem, uri: Uri, zone: ZoneId): DetailsCacheKey {
+    val locationAllowed = context.checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) == PackageManager.PERMISSION_GRANTED
+    return DetailsCacheKey(uri, item.generationModified, item.modifiedAtMs, item.sizeBytes, locationAllowed, zone)
+}
+
+internal fun peekMediaDetails(context: Context, item: GridMediaItem, uri: Uri, zone: ZoneId): MediaDetails? {
+    val key = detailsCacheKey(context, item, uri, zone)
+    return synchronized(detailsCache) { detailsCache.get(key) }
+}
+
+internal suspend fun prefetchMediaDetails(context: Context, item: GridMediaItem, uri: Uri, zone: ZoneId): MediaDetails {
+    val key = detailsCacheKey(context, item, uri, zone)
+    synchronized(detailsCache) { detailsCache.get(key) }?.let { return it }
+    val loaded = readMediaDetails(context, uri, item.mediaType, key.locationAllowed, zone)
+    synchronized(detailsCache) { detailsCache.put(key, loaded) }
+    return loaded
+}
+
 @Composable
 internal fun DetailsPanelContent(item: GridMediaItem, uri: Uri, indexed: IndexedViewerDetails?) {
     val context = LocalContext.current
     val zone = ZoneId.systemDefault()
-    val content by produceState<MediaDetails?>(null, context, uri, zone) {
-        val locationAllowed = context.checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) == PackageManager.PERMISSION_GRANTED
-        value = readMediaDetails(context, uri, item.mediaType, locationAllowed, zone)
+    val cached = remember(context, uri, item.generationModified, item.modifiedAtMs, item.sizeBytes, zone) {
+        peekMediaDetails(context, item, uri, zone)
+    }
+    val content by produceState(cached, context, uri, item.generationModified, item.modifiedAtMs, item.sizeBytes, zone) {
+        value = prefetchMediaDetails(context, item, uri, zone)
     }
     val record = indexed?.item?.takeIf {
         it.generationModified == item.generationModified && it.modifiedAtMs == item.modifiedAtMs &&
@@ -47,12 +80,15 @@ internal fun DetailsPanelContent(item: GridMediaItem, uri: Uri, indexed: Indexed
     val dimensions = content?.dimensions ?: record?.let { MediaDimensions(it.width, it.height, it.rotationDegrees) }
         ?: MediaDimensions(item.width, item.height)
     val name = remember(item.displayName) { FileNameParser.parse(item.displayName) }
-    val dates = listOf(
-        DetailsDate(DateSource.EXIF, content?.exifTakenAtMs ?: record?.exifTakenAtMs),
-        DetailsDate(DateSource.MEDIA_STORE, record?.mediaStoreTakenAtMs),
-        DetailsDate(DateSource.FILE_NAME, record?.fileNameTakenAtMs ?: DatePolicy(Instant.now(), zone).fileNameTakenAtMs(name), name.hasTime),
-        DetailsDate(DateSource.MODIFIED, item.modifiedAtMs.takeIf { it > 0 }),
-    )
+    val dates = remember(content?.exifTakenAtMs, record?.exifTakenAtMs, record?.mediaStoreTakenAtMs,
+        record?.fileNameTakenAtMs, item.modifiedAtMs, name, zone) {
+        listOf(
+            DetailsDate(DateSource.EXIF, content?.exifTakenAtMs ?: record?.exifTakenAtMs),
+            DetailsDate(DateSource.MEDIA_STORE, record?.mediaStoreTakenAtMs),
+            DetailsDate(DateSource.FILE_NAME, record?.fileNameTakenAtMs ?: DatePolicy(Instant.now(), zone).fileNameTakenAtMs(name), name.hasTime),
+            DetailsDate(DateSource.MODIFIED, item.modifiedAtMs.takeIf { it > 0 }),
+        )
+    }
     val hdr = content?.hdr == true || record?.isHdr == true || item.isHdr
     val number = remember { PolishFormats.number() }
     ViewerSheetBody(R.string.viewer_details) {

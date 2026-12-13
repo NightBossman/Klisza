@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import androidx.exifinterface.media.ExifInterface
+import java.io.BufferedInputStream
 import java.io.IOException
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
@@ -40,9 +41,28 @@ suspend fun readMediaDetails(context: Context, uri: Uri, type: MediaType, includ
         }
         else -> null
     }
-    val format = readMetadata { resolver.openInputStream(uri)?.use(FormatDetector::detect)?.name }
+    val preferredUri = if (type == MediaType.IMAGE && includePhotoLocation && uri.authority == MediaStore.AUTHORITY) {
+        readMetadata { MediaStore.setRequireOriginal(uri) }
+    } else null
+    val asset = preferredUri?.let { readMetadata { resolver.openAssetFileDescriptor(it, "r") } }
+        ?: readMetadata { resolver.openAssetFileDescriptor(uri, "r") }
+    var format: String? = null
     val details = if (type == MediaType.VIDEO) {
-        readMetadata {
+        asset?.use { descriptor ->
+            val fd = descriptor.fileDescriptor
+            if (trySeek(fd, descriptor.startOffset)) {
+                format = readMetadata { FormatDetector.detect(BufferedInputStream(NonClosingFdStream(fd), 256))?.name }
+                trySeek(fd, descriptor.startOffset)
+            }
+            readMetadata {
+                MediaMetadataRetriever().use { source ->
+                    if (descriptor.declaredLength >= 0) {
+                        source.setDataSource(fd, descriptor.startOffset, descriptor.declaredLength)
+                    } else source.setDataSource(fd)
+                    source.details()
+                }
+            }
+        } ?: readMetadata {
             MediaMetadataRetriever().use { source ->
                 source.setDataSource(context, uri)
                 source.details()
@@ -50,12 +70,23 @@ suspend fun readMediaDetails(context: Context, uri: Uri, type: MediaType, includ
         } ?: MediaDetails()
     } else {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        readMetadata { resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } }
-        fun exifAt(source: Uri) = readMetadata { resolver.openInputStream(source)?.use(::ExifInterface) }
-        val original = if (includePhotoLocation && uri.authority == MediaStore.AUTHORITY) {
-            readMetadata { MediaStore.setRequireOriginal(uri) }?.let(::exifAt)
-        } else null
-        val exif = original ?: exifAt(uri)
+        var exif: ExifInterface? = null
+        var usedSingleFd = false
+        asset?.use { descriptor ->
+            val fd = descriptor.fileDescriptor
+            if (descriptor.startOffset == 0L && trySeek(fd, 0L)) {
+                usedSingleFd = true
+                format = readMetadata { FormatDetector.detect(BufferedInputStream(NonClosingFdStream(fd), 256))?.name }
+                if (trySeek(fd, 0L)) readMetadata { BitmapFactory.decodeFileDescriptor(fd, null, bounds) }
+                if (trySeek(fd, 0L)) exif = readMetadata { ExifInterface(fd) }
+            }
+        }
+        if (!usedSingleFd) {
+            format = readMetadata { resolver.openInputStream(uri)?.use(FormatDetector::detect)?.name }
+            readMetadata { resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } }
+            fun exifAt(source: Uri) = readMetadata { resolver.openInputStream(source)?.use(::ExifInterface) }
+            exif = preferredUri?.let(::exifAt) ?: exifAt(uri)
+        }
         val color = bounds.outColorSpace
         val hdrColor = Build.VERSION.SDK_INT >= 34 && color != null &&
             (color == ColorSpace.get(ColorSpace.Named.BT2020_HLG) || color == ColorSpace.get(ColorSpace.Named.BT2020_PQ))
@@ -71,19 +102,23 @@ suspend fun readMediaDetails(context: Context, uri: Uri, type: MediaType, includ
             colorSpace = color?.name,
             hdr = if (hdrColor || hdrXmp) true else false.takeIf { bounds.outWidth > 0 })
     }
+    if (format == null) format = readMetadata { resolver.openInputStream(uri)?.use(FormatDetector::detect)?.name }
     details.copy(format = format, fullPath = path?.takeIf { it.startsWith('/') })
 }
 
 private fun ExifInterface.camera(): CameraMetadata? {
     fun text(tag: String) = getAttribute(tag)?.trim()?.takeIf(String::isNotEmpty)
     fun number(tag: String) = getAttributeDouble(tag, 0.0).takeIf { it.isFinite() && it > 0 }
-    val camera = CameraMetadata(text(ExifInterface.TAG_MAKE), text(ExifInterface.TAG_MODEL),
-        text(ExifInterface.TAG_LENS_MODEL) ?: text(ExifInterface.TAG_LENS_MAKE),
-        getAttributeInt(ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY, 0).takeIf { it > 0 },
-        number(ExifInterface.TAG_F_NUMBER), number(ExifInterface.TAG_EXPOSURE_TIME), number(ExifInterface.TAG_FOCAL_LENGTH))
-    return camera.takeUnless {
-        listOf(it.make, it.model, it.lens, it.iso, it.aperture, it.exposureSeconds, it.focalLengthMm).all { value -> value == null }
-    }
+    val make = text(ExifInterface.TAG_MAKE)
+    val model = text(ExifInterface.TAG_MODEL)
+    val lens = text(ExifInterface.TAG_LENS_MODEL) ?: text(ExifInterface.TAG_LENS_MAKE)
+    val iso = getAttributeInt(ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY, 0).takeIf { it > 0 }
+    val aperture = number(ExifInterface.TAG_F_NUMBER)
+    val exposure = number(ExifInterface.TAG_EXPOSURE_TIME)
+    val focal = number(ExifInterface.TAG_FOCAL_LENGTH)
+    if (make == null && model == null && lens == null && iso == null &&
+        aperture == null && exposure == null && focal == null) return null
+    return CameraMetadata(make, model, lens, iso, aperture, exposure, focal)
 }
 
 private fun MediaMetadataRetriever.details(): MediaDetails {

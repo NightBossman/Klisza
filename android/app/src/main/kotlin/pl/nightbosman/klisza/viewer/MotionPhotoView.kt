@@ -8,10 +8,17 @@ import android.net.Uri
 import android.view.Surface
 import android.view.TextureView
 import java.io.IOException
+import java.util.concurrent.Executors
 import pl.nightbosman.klisza.core.media.MotionPhoto
+
+private val motionPhotoExecutor = Executors.newSingleThreadExecutor { runnable ->
+    Thread(runnable, "klisza-motion-photo").apply { isDaemon = true }
+}
 
 internal class MotionPhotoView(context: Context, private val uri: Uri, private val photo: MotionPhoto,
     private val onFrame: () -> Unit, private val onEnd: () -> Unit) : TextureView(context), TextureView.SurfaceTextureListener {
+    private val lock = Any()
+    private var released = false
     private var player: MediaPlayer? = null
     private var videoSurface: Surface? = null
     private var videoWidth = 0
@@ -24,37 +31,65 @@ internal class MotionPhotoView(context: Context, private val uri: Uri, private v
     }
 
     override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
-        val surface = Surface(texture).also { videoSurface = it }
-        val playback = MediaPlayer().also { player = it }
-        try {
-            val asset = context.contentResolver.openAssetFileDescriptor(uri, "r") ?: throw IOException("Media unavailable")
-            asset.use {
-                if (it.length < photo.offset + photo.length) throw IOException("Motion photo changed")
-                playback.setDataSource(it.fileDescriptor, it.startOffset + photo.offset, photo.length)
+        val surface = Surface(texture)
+        synchronized(lock) {
+            if (released) {
+                surface.release()
+                return
             }
-            playback.setSurface(surface)
-            playback.setVolume(0f, 0f)
-            playback.setOnVideoSizeChangedListener { _, w, h ->
-                videoWidth = w
-                videoHeight = h
-                fitVideo(this.width, this.height)
+            videoSurface = surface
+        }
+        val resolver = context.applicationContext.contentResolver
+        motionPhotoExecutor.execute {
+            val playback = MediaPlayer()
+            val attached = synchronized(lock) {
+                if (released) false else {
+                    player = playback
+                    true
+                }
             }
-            playback.setOnInfoListener { _, what, _ ->
-                if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) onFrame()
-                false
+            if (!attached) {
+                playback.release()
+                return@execute
             }
-            playback.setOnPreparedListener { it.start() }
-            playback.setOnCompletionListener { onEnd() }
-            playback.setOnErrorListener { _, _, _ -> onEnd(); true }
-            playback.prepareAsync()
-        } catch (_: IOException) {
-            fail()
-        } catch (_: IllegalArgumentException) {
-            fail()
-        } catch (_: IllegalStateException) {
-            fail()
-        } catch (_: SecurityException) {
-            fail()
+            try {
+                val asset = resolver.openAssetFileDescriptor(uri, "r") ?: throw IOException("Media unavailable")
+                asset.use {
+                    if (it.length < photo.offset + photo.length) throw IOException("Motion photo changed")
+                    playback.setDataSource(it.fileDescriptor, it.startOffset + photo.offset, photo.length)
+                }
+                if (synchronized(lock) { released }) {
+                    playback.release()
+                    return@execute
+                }
+                playback.setSurface(surface)
+                playback.setVolume(0f, 0f)
+                playback.setOnVideoSizeChangedListener { _, w, h ->
+                    post {
+                        videoWidth = w
+                        videoHeight = h
+                        fitVideo(this.width, this.height)
+                    }
+                }
+                playback.setOnInfoListener { _, what, _ ->
+                    if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) post { onFrame() }
+                    false
+                }
+                playback.setOnPreparedListener { prepared ->
+                    if (!synchronized(lock) { released }) prepared.start()
+                }
+                playback.setOnCompletionListener { post { onEnd() } }
+                playback.setOnErrorListener { _, _, _ -> post { onEnd() }; true }
+                playback.prepareAsync()
+            } catch (_: IOException) {
+                fail()
+            } catch (_: IllegalArgumentException) {
+                fail()
+            } catch (_: IllegalStateException) {
+                fail()
+            } catch (_: SecurityException) {
+                fail()
+            }
         }
     }
 
@@ -75,13 +110,23 @@ internal class MotionPhotoView(context: Context, private val uri: Uri, private v
 
     private fun fail() {
         release()
-        onEnd()
+        post { onEnd() }
     }
 
     fun release() {
-        player?.release()
-        player = null
-        videoSurface?.release()
-        videoSurface = null
+        val (oldPlayer, oldSurface) = synchronized(lock) {
+            released = true
+            val p = player
+            val s = videoSurface
+            player = null
+            videoSurface = null
+            p to s
+        }
+        if (oldPlayer != null || oldSurface != null) {
+            motionPhotoExecutor.execute {
+                oldPlayer?.release()
+                oldSurface?.release()
+            }
+        }
     }
 }

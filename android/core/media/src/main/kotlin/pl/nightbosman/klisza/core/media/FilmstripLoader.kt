@@ -40,6 +40,11 @@ class FilmstripLoader(context: Context,
     suspend fun load(uri: Uri, key: String?): Bitmap? = withContext(Dispatchers.IO) {
         if (key == null) return@withContext decoder.withLock { generate(uri, null) }
         peek(key)?.let { return@withContext it }
+        read(key)?.let { cached ->
+            currentCoroutineContext().ensureActive()
+            memory.put(key, cached)
+            return@withContext cached
+        }
         decoder.withLock {
             peek(key)?.let { return@withLock it }
             val image = read(key) ?: generate(uri, key) ?: return@withLock null
@@ -67,19 +72,23 @@ class FilmstripLoader(context: Context,
 
     private suspend fun generate(uri: Uri, key: String?): Bitmap? {
         val filmstrip = Bitmap.createBitmap(FILMSTRIP_WIDTH, FILMSTRIP_FRAME_EDGE, Bitmap.Config.ARGB_8888)
+        var recycleSource = true
         try {
             if (!drawFrames(uri, Canvas(filmstrip))) return null
             currentCoroutineContext().ensureActive()
             if (key != null) try {
-                val output = ByteArrayOutputStream()
+                val output = ByteArrayOutputStream(32_768)
                 if (filmstrip.compress(Bitmap.CompressFormat.WEBP_LOSSY, 82, output)) {
                     currentCoroutineContext().ensureActive()
                     disk.write(key, output.toByteArray())
                 }
             } catch (_: IOException) { }
-            return filmstrip.copy(Bitmap.Config.HARDWARE, false)
+            val hardware = filmstrip.copy(Bitmap.Config.HARDWARE, false)
+            if (hardware != null) return hardware
+            recycleSource = false
+            return filmstrip
         } finally {
-            filmstrip.recycle()
+            if (recycleSource) filmstrip.recycle()
         }
     }
 
@@ -91,23 +100,35 @@ class FilmstripLoader(context: Context,
             if (durationMs !in 1..Long.MAX_VALUE / 1_000) return@use false
             val lastUs = durationMs * 1_000 - 1
             val paint = Paint(Paint.FILTER_BITMAP_FLAG)
-            for (index in 0 until FILMSTRIP_FRAME_COUNT) {
-                currentCoroutineContext().ensureActive()
-                val timestampUs = (lastUs.toDouble() * index / (FILMSTRIP_FRAME_COUNT - 1)).toLong()
-                val frame = source.getScaledFrameAtTime(timestampUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-                    FILMSTRIP_FRAME_EDGE * 2, FILMSTRIP_FRAME_EDGE * 2) ?: return@use false
-                try {
+            val srcRect = Rect()
+            val dstRect = Rect()
+            var lastTimestampUs = -1L
+            var cachedFrame: Bitmap? = null
+            try {
+                for (index in 0 until FILMSTRIP_FRAME_COUNT) {
+                    currentCoroutineContext().ensureActive()
+                    val timestampUs = (lastUs.toDouble() * index / (FILMSTRIP_FRAME_COUNT - 1)).toLong()
+                    val frame = if (timestampUs == lastTimestampUs && cachedFrame != null) cachedFrame else {
+                        cachedFrame?.recycle()
+                        cachedFrame = null
+                        val decoded = source.getScaledFrameAtTime(timestampUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                            FILMSTRIP_FRAME_EDGE * 2, FILMSTRIP_FRAME_EDGE * 2) ?: return@use false
+                        lastTimestampUs = timestampUs
+                        cachedFrame = decoded
+                        decoded
+                    }
                     val side = minOf(frame.width, frame.height)
                     val left = (frame.width - side) / 2
                     val top = (frame.height - side) / 2
                     val destination = index * FILMSTRIP_FRAME_EDGE
-                    canvas.drawBitmap(frame, Rect(left, top, left + side, top + side),
-                        Rect(destination, 0, destination + FILMSTRIP_FRAME_EDGE, FILMSTRIP_FRAME_EDGE), paint)
-                } finally {
-                    frame.recycle()
+                    srcRect.set(left, top, left + side, top + side)
+                    dstRect.set(destination, 0, destination + FILMSTRIP_FRAME_EDGE, FILMSTRIP_FRAME_EDGE)
+                    canvas.drawBitmap(frame, srcRect, dstRect, paint)
                 }
+                true
+            } finally {
+                cachedFrame?.recycle()
             }
-            true
         }
     } catch (_: IOException) { false }
         catch (_: SecurityException) { false }

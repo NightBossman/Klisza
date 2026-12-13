@@ -43,8 +43,11 @@ class ViewerRegions private constructor(private val decoder: BitmapRegionDecoder
             safeSample *= 2
         }
         val decoded = decoder.decodeRegion(raw, BitmapFactory.Options().apply { inSampleSize = safeSample }) ?: return null
-        val bitmap = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, orientation, false)
-        if (bitmap !== decoded) decoded.recycle()
+        val bitmap = if (orientation.isIdentity) decoded else {
+            Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, orientation, false).also {
+                if (it !== decoded) decoded.recycle()
+            }
+        }
         bounds.set(raw)
         orientation.mapRect(bounds)
         bounds.set(bounds.left / oriented.width(), bounds.top / oriented.height(),
@@ -56,11 +59,23 @@ class ViewerRegions private constructor(private val decoder: BitmapRegionDecoder
 
     companion object {
         fun open(resolver: ContentResolver, uri: Uri): ViewerRegions? {
-            val exif = try { resolver.openInputStream(uri)?.use { ExifInterface(it) } }
-            catch (_: IOException) { null }
-            val decoder = resolver.openFileDescriptor(uri, "r")?.use { BitmapRegionDecoder.newInstance(it) }
-                ?: return null
-            return ViewerRegions(decoder, exif)
+            val pfd = resolver.openFileDescriptor(uri, "r") ?: return null
+            pfd.use { descriptor ->
+                val fd = descriptor.fileDescriptor
+                val exif = if (trySeek(fd, 0L)) {
+                    val parsed = try { ExifInterface(fd) } catch (_: IOException) { null }
+                    if (trySeek(fd, 0L)) {
+                        val decoder = BitmapRegionDecoder.newInstance(descriptor) ?: return null
+                        return ViewerRegions(decoder, parsed)
+                    }
+                    parsed
+                } else {
+                    try { resolver.openInputStream(uri)?.use { ExifInterface(it) } } catch (_: IOException) { null }
+                }
+                val decoder = resolver.openFileDescriptor(uri, "r")?.use { BitmapRegionDecoder.newInstance(it) }
+                    ?: return null
+                return ViewerRegions(decoder, exif)
+            }
         }
     }
 }

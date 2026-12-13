@@ -8,13 +8,15 @@ import androidx.compose.animation.core.animate
 import androidx.compose.runtime.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import pl.nightbosman.klisza.core.media.ViewerRegion
@@ -80,25 +82,34 @@ internal class ViewerZoom(private val viewport: Rect) {
 
 private val regionDecoders = Dispatchers.IO.limitedParallelism(1)
 
+internal class CachedViewerRegion(val region: ViewerRegion, val image: ImageBitmap)
+
 @Composable
-internal fun viewerRegion(resolver: ContentResolver, uri: Uri, zoom: ViewerZoom): ViewerRegion? {
-    val region by produceState<ViewerRegion?>(null, uri, zoom) {
-        var previous: ViewerRegion? = null
+internal fun viewerRegion(resolver: ContentResolver, uri: Uri, zoom: ViewerZoom): CachedViewerRegion? {
+    val region by produceState<CachedViewerRegion?>(null, uri, zoom) {
+        var previous: CachedViewerRegion? = null
         try {
             withContext(regionDecoders) {
                 var decoder: ViewerRegions? = null
                 try {
-                    snapshotFlow { zoom.frame }.conflate().collect { frame ->
-                        val result = frame?.let {
-                            val regions = decoder ?: ViewerRegions.open(resolver, uri)?.also { decoder = it }
-                            regions?.decode(zoom.visibleRegion(it), it.width, previous)
-                        }
-                        previous = result
-                        withContext(Dispatchers.Main.immediate) { value = result }
+                    snapshotFlow { zoom.frame }.collectLatest { frame ->
                         if (frame == null) {
+                            previous = null
+                            withContext(Dispatchers.Main.immediate) { value = null }
                             decoder?.close()
                             decoder = null
+                            return@collectLatest
                         }
+                        if (previous != null) delay(50)
+                        val regions = decoder ?: ViewerRegions.open(resolver, uri)?.also { decoder = it }
+                        val decoded = regions?.decode(zoom.visibleRegion(frame), frame.width, previous?.region)
+                        val next = when {
+                            decoded == null -> null
+                            decoded === previous?.region -> previous
+                            else -> CachedViewerRegion(decoded, decoded.bitmap.asImageBitmap())
+                        }
+                        previous = next
+                        withContext(Dispatchers.Main.immediate) { value = next }
                     }
                 } finally {
                     decoder?.close()
@@ -111,9 +122,9 @@ internal fun viewerRegion(resolver: ContentResolver, uri: Uri, zoom: ViewerZoom)
     return region
 }
 
-internal fun DrawScope.drawViewerRegion(region: ViewerRegion, frame: Rect) {
-    val bounds = region.bounds
-    drawCropped(region.bitmap.asImageBitmap(), Rect(
+internal fun DrawScope.drawViewerRegion(cached: CachedViewerRegion, frame: Rect) {
+    val bounds = cached.region.bounds
+    drawCropped(cached.image, Rect(
         frame.left + bounds.left * frame.width, frame.top + bounds.top * frame.height,
         frame.left + bounds.right * frame.width, frame.top + bounds.bottom * frame.height))
 }
