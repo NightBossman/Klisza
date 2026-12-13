@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.ext.SdkExtensions
 import androidx.annotation.RequiresApi
 import java.net.InetAddress
+import java.util.concurrent.Executors
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.awaitClose
@@ -23,9 +24,13 @@ import kotlin.coroutines.resume
 
 private const val CIEMNIA_SERVICE_TYPE = "_ciemnia._tcp"
 
+private val discoveryExecutor = Executors.newSingleThreadExecutor { runnable ->
+    Thread(runnable, "ciemnia-nsd").apply { isDaemon = true }
+}
+
 internal class AndroidCiemniaDiscovery(private val context: Context) {
     private val manager = requireNotNull(context.getSystemService(NsdManager::class.java))
-    private val executor = context.mainExecutor
+    private val executor = discoveryExecutor
     private val legacyResolver = Mutex()
 
     private class Sighting {

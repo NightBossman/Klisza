@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.os.StatFs
+import android.os.SystemClock
 import android.os.storage.StorageManager
 import android.provider.MediaStore
 import android.provider.MediaStore.Files.FileColumns.MEDIA_TYPE
@@ -36,6 +37,10 @@ import pl.nightbosman.klisza.core.model.MediaType
 internal class AlbumMediaStore(private val context: Context) {
     private val resolver = context.contentResolver
     private val storage = context.getSystemService(StorageManager::class.java)
+    private val volumeLock = Any()
+    private var cachedVolumesAt = 0L
+    private var cachedVolumeDirs: Map<String, File> = emptyMap()
+    private var cachedCanonicalRoots: Map<String, Path> = emptyMap()
     val deletes = DeleteCoordinator.Storage(resolver)
 
     fun volumes(): Set<String> = MediaStore.getExternalVolumeNames(context)
@@ -49,12 +54,42 @@ internal class AlbumMediaStore(private val context: Context) {
         return File(parent, name).exists() || parent.list().orEmpty().any { it.equals(name, ignoreCase = true) }
     }
 
-    fun volumeDirectory(volume: String) =
-        storage.storageVolumes.firstOrNull { it.mediaStoreVolumeName == volume }?.directory
-            ?: throw IOException("Storage volume unavailable")
+    fun volumeDirectory(volume: String): File {
+        val now = SystemClock.elapsedRealtime()
+        synchronized(volumeLock) {
+            if (now - cachedVolumesAt < VOLUME_CACHE_TTL_MS) {
+                cachedVolumeDirs[volume]?.let { return it }
+            }
+        }
+        val fresh = buildMap {
+            for (entry in storage.storageVolumes) {
+                val name = entry.mediaStoreVolumeName ?: continue
+                val dir = entry.directory ?: continue
+                put(name, dir)
+            }
+        }
+        synchronized(volumeLock) {
+            cachedVolumeDirs = fresh
+            cachedCanonicalRoots = emptyMap()
+            cachedVolumesAt = now
+        }
+        return fresh[volume] ?: throw IOException("Storage volume unavailable")
+    }
+
+    fun canonicalRoot(volume: String): Path {
+        val dir = volumeDirectory(volume)
+        synchronized(volumeLock) {
+            cachedCanonicalRoots[volume]?.let { return it }
+        }
+        val canonical = dir.canonicalFile.toPath()
+        synchronized(volumeLock) {
+            if (cachedVolumeDirs[volume] == dir) cachedCanonicalRoots = cachedCanonicalRoots + (volume to canonical)
+        }
+        return canonical
+    }
 
     fun resolvePath(volume: String, path: String): Path {
-        val root = volumeDirectory(volume).canonicalFile.toPath()
+        val root = canonicalRoot(volume)
         val resolved = path.split('/').fold(root) { parent, name -> parent.resolve(storageSegment(name)) }
         if (resolved.toFile().canonicalFile.toPath() != resolved) throw IOException("Unexpected storage path")
         return resolved
@@ -94,21 +129,25 @@ internal class AlbumMediaStore(private val context: Context) {
             rows.getString(6), rows.getInt(7) == 1)
     }
 
-    fun targetFiles(album: AlbumEntity): List<AlbumTransferFile<Uri>> {
+    fun targetFiles(album: AlbumEntity): List<AlbumTransferFile<Uri>> = targetFilesWithVersions(album).first
+
+    fun targetFilesWithVersions(album: AlbumEntity): Pair<List<AlbumTransferFile<Uri>>, Map<Uri, Long>> {
         val files = MediaStore.Files.getContentUri(album.volumeName)
-        return resolver.query(files, arrayOf(_ID, DISPLAY_NAME, SIZE, MEDIA_TYPE), "$RELATIVE_PATH = ? COLLATE NOCASE",
-            arrayOf(album.path), null)?.use { rows ->
-            buildList {
-                while (rows.moveToNext()) {
-                    val collection = when (rows.getInt(3)) {
-                        MEDIA_TYPE_IMAGE -> collection(album.volumeName, MediaType.IMAGE)
-                        MEDIA_TYPE_VIDEO -> collection(album.volumeName, MediaType.VIDEO)
-                        else -> files
-                    }
-                    add(AlbumTransferFile(ContentUris.withAppendedId(collection, rows.getLong(0)), rows.getString(1),
-                        rows.getLong(2)))
+        return resolver.query(files, arrayOf(_ID, DISPLAY_NAME, SIZE, MEDIA_TYPE, GENERATION_MODIFIED),
+            "$RELATIVE_PATH = ? COLLATE NOCASE", arrayOf(album.path), null)?.use { rows ->
+            val items = ArrayList<AlbumTransferFile<Uri>>(rows.count.coerceAtLeast(0))
+            val generations = HashMap<Uri, Long>(rows.count.coerceAtLeast(0) * 2)
+            while (rows.moveToNext()) {
+                val collection = when (rows.getInt(3)) {
+                    MEDIA_TYPE_IMAGE -> collection(album.volumeName, MediaType.IMAGE)
+                    MEDIA_TYPE_VIDEO -> collection(album.volumeName, MediaType.VIDEO)
+                    else -> files
                 }
+                val uri = ContentUris.withAppendedId(collection, rows.getLong(0))
+                items.add(AlbumTransferFile(uri, rows.getString(1), rows.getLong(2)))
+                generations[uri] = rows.getLong(4)
             }
+            items to generations
         } ?: throw IOException("Album unavailable")
     }
 
@@ -228,6 +267,10 @@ internal class AlbumMediaStore(private val context: Context) {
     private fun collection(volume: String, mediaType: MediaType) = when (mediaType) {
         MediaType.IMAGE -> MediaStore.Images.Media.getContentUri(volume)
         MediaType.VIDEO -> MediaStore.Video.Media.getContentUri(volume)
+    }
+
+    private companion object {
+        const val VOLUME_CACHE_TTL_MS = 5_000L
     }
 }
 

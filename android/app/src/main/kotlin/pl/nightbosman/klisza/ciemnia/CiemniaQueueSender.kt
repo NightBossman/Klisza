@@ -1,5 +1,7 @@
 package pl.nightbosman.klisza.ciemnia
 
+import android.database.sqlite.SQLiteException
+import android.os.SystemClock
 import java.io.EOFException
 import java.io.IOException
 import java.nio.ByteBuffer
@@ -9,15 +11,16 @@ import java.security.MessageDigest
 import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import pl.nightbosman.klisza.core.data.MediaItemEntity
 import pl.nightbosman.klisza.core.data.TransferQueue
 import pl.nightbosman.klisza.core.data.BatchEntity
 import pl.nightbosman.klisza.core.data.ReceiptEntity
@@ -25,7 +28,6 @@ import pl.nightbosman.klisza.core.data.TransferQueueEntity
 import pl.nightbosman.klisza.core.data.TransferSource
 import pl.nightbosman.klisza.core.files.TransferMediaReader
 import pl.nightbosman.klisza.core.files.DeleteCoordinator
-import pl.nightbosman.klisza.core.model.MediaType
 import pl.nightbosman.klisza.core.model.TransferState
 import pl.nightbosman.klisza.core.transfer.CiemniaAddress
 import pl.nightbosman.klisza.core.transfer.CiemniaClient
@@ -47,6 +49,7 @@ internal class CiemniaQueueSender(
     private val rootAlbumName: String,
     private val onTrashReleased: () -> Unit = {},
     private val deviceName: () -> String? = { null },
+    private val onContentHash: (suspend (MediaItemEntity, String) -> Unit)? = null,
 ) {
     suspend fun nextBatch(immediate: Boolean) = deleteCoordinator.nextTransferBatch(immediate)
 
@@ -72,12 +75,13 @@ internal class CiemniaQueueSender(
             val entries = queue.transfers(batch.batchId)
             val items = entries.filterNot { it.removedFromQueue }
             onBatch(batch.batchId, items.size, batch.sendRequested || immediate)
-            val totalBytes = batch.totalBytes ?: items.sumOf { queue.source(it.mediaId)?.item?.sizeBytes?.coerceAtLeast(0) ?: 0 }
+            val summary = queue.batchSummary(batch.batchId)
+            val totalBytes = batch.totalBytes ?: summary.totalBytes
             batch = batch.copy(totalBytes = totalBytes, sendRequested = batch.sendRequested || immediate)
             queue.putRunningBatch(batch)
             var session: CiemniaUploadSession? = null
             val failure = try {
-                val videos = entries.count { queue.source(it.mediaId)?.item?.mediaType == MediaType.VIDEO }
+                val videos = summary.videoCount
                 val opened = client.openBatch(device, addresses(), batch.batchId, entries.size, totalBytes, videos, deviceName())
                 session = opened
                 batch = batch.copy(state = TransferState.SENDING, ciemniaId = device.ciemniaId)
@@ -163,22 +167,35 @@ internal class CiemniaQueueSender(
         val pending = items.filterNot { it.state in terminalStates }
         val selected = pending.filter { entireBatch || it.sendNow }.sortedByDescending { it.sendNow }
         val total = items.size.coerceAtLeast(1)
-        var completed = items.size - pending.size
+        val completed = items.size - pending.size
         onProgress(completed, completed.toFloat() / total, 0)
-        for (window in selected.chunked(session.status.maxParallelUploads.coerceAtMost(4))) {
-            val fractions = IntArray(window.size)
+        val workers = minOf(session.status.maxParallelUploads.coerceIn(1, 4), selected.size)
+        if (workers > 0) {
+            val nextIndex = AtomicInteger(0)
+            val filePercents = IntArray(selected.size)
+            val progressLock = Any()
+            var runningSum = 0
+            var doneInRun = 0
             coroutineScope {
-                window.mapIndexed { index, item -> async {
-                    fun report(percent: Int, bytes: Long) = synchronized(fractions) {
-                        fractions[index] = percent
-                        val current = fractions.sum() / 100f
-                        onProgress(completed + fractions.count { it == 100 }, (completed + current) / total, bytes)
+                repeat(workers) {
+                    launch {
+                        while (true) {
+                            val index = nextIndex.getAndIncrement()
+                            if (index >= selected.size) break
+                            val item = selected[index]
+                            fun report(percent: Int, bytes: Long) = synchronized(progressLock) {
+                                val previous = filePercents[index]
+                                filePercents[index] = percent
+                                runningSum += percent - previous
+                                if (previous < 100 && percent == 100) doneInRun++
+                                onProgress(completed + doneInRun, (completed + runningSum / 100f) / total, bytes)
+                            }
+                            sendItem(session, device, item, automaticArchive, ::report)
+                            report(100, 0)
+                        }
                     }
-                    sendItem(session, device, item, automaticArchive, ::report)
-                    report(100, 0)
-                } }.awaitAll()
+                }
             }
-            completed += window.size
         }
         return selected.size == pending.size
     }
@@ -199,6 +216,9 @@ internal class CiemniaQueueSender(
             input.use { stream ->
                 val channel = stream.channel
                 val hash = readLocal { channel.sha256(stamp.size, coroutine::ensureActive) }
+                if (onContentHash != null && source.item.contentHash == null && !source.item.isPrivate && source.trash == null) {
+                    try { onContentHash.invoke(source.item, hash) } catch (_: SQLiteException) { }
+                }
                 val file = entry.declaration?.let(FileDeclaration::decode) ?: declaration(device, entry, source,
                     stamp.size, stamp.modifiedAtMs, hash)
                 if (file.sha256 != hash || file.size != stamp.size || file.mtimeMs / 1000 != stamp.modifiedAtMs / 1000) {
@@ -218,6 +238,8 @@ internal class CiemniaQueueSender(
                 entry = entry.copy(declaration = file.encode())
                 queue.putTransfer(entry)
                 var previousOffset: Long? = null
+                var persistedOffset = entry.offsetBytes
+                var persistedAt = SystemClock.elapsedRealtime()
                 session.upload(file,
                     read = { offset, bytes, count -> readLocal { channel.readFully(offset, ByteBuffer.wrap(bytes, 0, count)) } },
                     beforeDeclare = { verifySource() },
@@ -228,7 +250,12 @@ internal class CiemniaQueueSender(
                     },
                     onOffset = { offset ->
                         entry = entry.copy(offsetBytes = offset)
-                        queue.putTransfer(entry)
+                        val now = SystemClock.elapsedRealtime()
+                        if (offset - persistedOffset >= OFFSET_PERSIST_BYTES || now - persistedAt >= OFFSET_PERSIST_MS) {
+                            queue.updateTransferOffset(entry.fileId, offset)
+                            persistedOffset = offset
+                            persistedAt = now
+                        }
                         val bytes = previousOffset?.let { (offset - it).coerceAtLeast(0) } ?: 0
                         previousOffset = offset
                         onProgress((offset.toDouble() / file.size.coerceAtLeast(1) * 100).toInt().coerceAtMost(99), bytes)
@@ -285,6 +312,8 @@ internal class CiemniaQueueSender(
     }
 
     private companion object {
+        const val OFFSET_PERSIST_BYTES = 8L * 1024 * 1024
+        const val OFFSET_PERSIST_MS = 3_000L
         val terminalStates = setOf(TransferState.RECEIVED, TransferState.FAILED, TransferState.CANCELLED)
         val fileErrors = setOf(ErrorCode.F1, ErrorCode.F2, ErrorCode.F3, ErrorCode.F4, ErrorCode.A2)
     }
@@ -306,7 +335,7 @@ private inline fun <T> readLocal(block: () -> T): T = try {
 
 private fun FileChannel.sha256(size: Long, checkActive: () -> Unit): String {
     val digest = MessageDigest.getInstance("SHA-256")
-    val buffer = ByteBuffer.allocate(64 * 1024)
+    val buffer = ByteBuffer.allocate(128 * 1024)
     var offset = 0L
     while (offset < size) {
         checkActive()

@@ -22,7 +22,7 @@ internal class TrashMaintenance(private val context: Context, private val settin
     private val mutex = Mutex()
     private val retention = TrashRetention()
     private val notifications = TrashNotifications(context)
-    private val entries = coordinator.observeExpiry().distinctUntilChanged()
+    private val entries = coordinator.observeExpiry().throttleLatest(INDEX_UPDATE_PERIOD_MS).distinctUntilChanged()
 
     suspend fun changeRetention(days: Int?, acceptedCount: Int): Int = mutex.withLock {
         val current = settings.settings.first().trashRetention
@@ -54,8 +54,14 @@ internal class TrashMaintenance(private val context: Context, private val settin
         TrashExpiryWork.scheduleDaily(context)
         val now = System.currentTimeMillis()
         val days = current.trashRetention
-        val complete = days == null || coordinator.expire(now - days * retention.dayMs, now)
-        val window = retention.window(entries.first(), days, now)
+        val initialEntries = entries.first()
+        val cutoff = days?.let { now - it * retention.dayMs }
+        val hasDue = cutoff != null && initialEntries.any {
+            !it.isExpiryHeld && (it.retentionStartedAtMs ?: it.trashedAtMs) <= cutoff
+        }
+        val complete = !hasDue || coordinator.expire(requireNotNull(cutoff), now)
+        val currentEntries = if (hasDue) entries.first() else initialEntries
+        val window = retention.window(currentEntries, days, now)
         notifications.update(window)
         window.nextAt?.let { TrashExpiryWork.scheduleBoundary(context, it, now) }
         TrashMaintenancePass(complete, window.nextAt)
@@ -78,7 +84,7 @@ internal object TrashExpiryWork {
     fun scheduleBoundary(context: Context, at: Long, now: Long) {
         val request = OneTimeWorkRequestBuilder<TrashExpiryWorker>()
             .setInitialDelay((at - now).coerceAtLeast(0), TimeUnit.MILLISECONDS).build()
-        WorkManager.getInstance(context).enqueueUniqueWork("trash-deadline-$at", ExistingWorkPolicy.KEEP, request)
+        WorkManager.getInstance(context).enqueueUniqueWork("trash-deadline", ExistingWorkPolicy.REPLACE, request)
     }
 }
 

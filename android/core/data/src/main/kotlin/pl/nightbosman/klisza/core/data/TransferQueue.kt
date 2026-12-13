@@ -16,6 +16,7 @@ sealed interface EnqueueResult {
 }
 
 data class TransferSource(val item: MediaItemEntity, val trash: TrashEntity?, val album: AlbumEntity?)
+data class TransferBatchSummary(val totalBytes: Long, val videoCount: Int)
 data class QueueProgress(val total: Long, val completed: Long)
 data class DiscardedTransfers(val ciemniaId: String?, val files: List<UUID>, val closed: Boolean)
 data class MissingTransferCandidate(val mediaId: String, val volumeName: String, val path: String)
@@ -149,6 +150,9 @@ class TransferQueue(private val database: MediaIndex) {
         if (recordFailure) appendEvent(TransferEvent.TRANSFER_FAILURE, batch.errorCode)
     }
     suspend fun putTransfer(item: TransferQueueEntity) = metadata.putTransfer(item)
+    suspend fun updateTransferOffset(fileId: String, offsetBytes: Long) = metadata.updateTransferOffset(fileId, offsetBytes)
+    suspend fun batchSummary(batchId: String): TransferBatchSummary =
+        metadata.batchStats(batchId).let { TransferBatchSummary(it.totalBytes, it.videoCount) }
     suspend fun putFailedTransfer(item: TransferQueueEntity) = database.withTransaction {
         metadata.putTransfer(item)
         appendEvent(TransferEvent.TRANSFER_FAILURE, item.errorCode)

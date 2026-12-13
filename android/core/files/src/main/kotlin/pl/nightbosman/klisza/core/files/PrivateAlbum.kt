@@ -64,6 +64,7 @@ class PrivateAlbum internal constructor(private val context: Context, database: 
                     it.missingSinceMs == null && it.volumeName in store.volumes() &&
                         !it.path.startsWith(PRIVATE_ALBUM_PATH, ignoreCase = true)
                 } ?: return@withContext failed
+                val targetContext = storageResult { prepareExportTarget(target) } ?: return@withContext failed
                 var completed = 0
                 for (id in ids) {
                     currentCoroutineContext().ensureActive()
@@ -71,35 +72,40 @@ class PrivateAlbum internal constructor(private val context: Context, database: 
                     val item = dao.item(id)?.takeIf { it.isPrivate && !it.isMissing && it.path.startsWith(PRIVATE_ALBUM_PATH) }
                         ?: continue
                     if (metadata.trash(id) != null) continue
-                    if (storageResult { exportItem(item, target, unlocked) } == true) completed++
+                    if (storageResult { exportItem(item, target, targetContext, unlocked) } == true) completed++
                     if (exports.readRecord() != null) break
                 }
                 AlbumTransferResult(completed, 0, ids.size - completed)
             }
         }
 
-    private suspend fun exportItem(item: MediaItemEntity, target: AlbumEntity, unlocked: () -> Boolean): Boolean {
+    private class ExportTarget(val folder: Path, val takenNames: MutableSet<String>, val moveOnVolume: Boolean)
+
+    private fun prepareExportTarget(target: AlbumEntity): ExportTarget {
+        val root = store.canonicalRoot(target.volumeName)
+        val folder = if (target.path.isEmpty()) root else store.resolvePath(target.volumeName, target.path.trimEnd('/'))
+        Files.createDirectories(folder)
+        val takenNames = store.targetFiles(target).mapTo(HashSet()) { it.name.lowercase() }
+        Files.newDirectoryStream(folder).use { entries -> entries.forEach { takenNames += it.fileName.toString().lowercase() } }
+        val indexedFolder = generateSequence(folder) { it.parent }.takeWhile { it != root }
+            .none { Files.exists(it.resolve(".nomedia"), NOFOLLOW_LINKS) }
+        return ExportTarget(folder, takenNames, target.volumeName == PRIMARY && indexedFolder)
+    }
+
+    private suspend fun exportItem(item: MediaItemEntity, target: AlbumEntity, targetContext: ExportTarget,
+        unlocked: () -> Boolean): Boolean {
         val origin = store.resolvePath(PRIMARY, item.path)
         if (!Files.isRegularFile(origin, NOFOLLOW_LINKS)) return false
-        val folder = if (target.path.isEmpty()) store.volumeDirectory(target.volumeName).canonicalFile.toPath()
-            else store.resolvePath(target.volumeName, target.path.trimEnd('/'))
-        Files.createDirectories(folder)
-        val takenNames = store.targetFiles(target).mapTo(mutableSetOf()) { it.name.lowercase() }
-        Files.newDirectoryStream(folder).use { entries -> entries.forEach { takenNames += it.fileName.toString().lowercase() } }
         var name = storageSegment(item.displayName)
         var suffix = 2
-        while (name.lowercase() in takenNames) name = numberedFileName(item.displayName, suffix++)
-        val destination = folder.resolve(name)
+        while (name.lowercase() in targetContext.takenNames) name = numberedFileName(item.displayName, suffix++)
+        val destination = targetContext.folder.resolve(name)
         val size = Files.size(origin)
         val modified = Files.getLastModifiedTime(origin, NOFOLLOW_LINKS).toMillis()
         val row = MediaRow(item.path.substringBeforeLast('/') + '/', item.displayName, size, 0, modified,
             item.mediaStoreTakenAtMs ?: item.takenAt, origin.toString(), false)
-        val root = store.volumeDirectory(target.volumeName).canonicalFile.toPath()
-        val indexedFolder = generateSequence(folder) { it.parent }.takeWhile { it != root }
-            .none { Files.exists(it.resolve(".nomedia"), NOFOLLOW_LINKS) }
-        val moveOnVolume = target.volumeName == PRIMARY && indexedFolder
         val coroutine = currentCoroutineContext()
-        val pending = if (moveOnVolume) null else {
+        val pending = if (targetContext.moveOnVolume) null else {
             if (size > store.availableBytes(target.volumeName) || !unlocked()) return false
             store.stageCopy(item, Uri.fromFile(origin.toFile()), row, target, name, null, coroutine::ensureActive)
         }
@@ -121,7 +127,9 @@ class PrivateAlbum internal constructor(private val context: Context, database: 
                     MediaScannerConnection.scanFile(context, arrayOf(destination.toString()), null, null)
                     exports.delete()
                 }
-                dao.item(item.mediaId)?.isPrivate == false
+                val exported = dao.item(item.mediaId)?.isPrivate == false
+                if (exported) targetContext.takenNames += name.lowercase()
+                exported
             } finally {
                 if (!recorded && pending != null) store.deletes.discardPendingCopy(pending)
             }

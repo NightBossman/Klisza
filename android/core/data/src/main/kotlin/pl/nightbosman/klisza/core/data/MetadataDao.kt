@@ -13,6 +13,7 @@ private const val PRIORITY_TRANSFER = "EXISTS (SELECT 1 FROM transfer_queue q WH
     " AND q.sendNow = 1 AND q.state IN ('QUEUED', 'SENDING', 'VERIFYING'))"
 
 internal data class FavoriteState(val mediaId: String, val isFavorite: Boolean)
+internal data class BatchStats(val totalBytes: Long, val videoCount: Int)
 
 @Dao
 abstract class MetadataDao {
@@ -71,6 +72,17 @@ abstract class MetadataDao {
     @Transaction open suspend fun putTransfer(transfer: TransferQueueEntity) {
         if (updateTransfer(transfer) == 0) insertTransfer(transfer)
     }
+    @Query("UPDATE transfer_queue SET offsetBytes = :offsetBytes WHERE fileId = :fileId")
+    internal abstract suspend fun updateTransferOffset(fileId: String, offsetBytes: Long)
+    @Query("""
+        SELECT COALESCE(SUM(CASE WHEN q.removedFromQueue = 0 THEN MAX(0, m.sizeBytes) ELSE 0 END), 0) AS totalBytes,
+            COUNT(CASE WHEN m.mediaType = 'VIDEO' THEN 1 END) AS videoCount
+        FROM transfer_queue q
+        JOIN media_items m ON m.mediaId = q.mediaId
+        WHERE q.batchId = :batchId
+          AND (m.isMissing = 0 OR EXISTS (SELECT 1 FROM trash t WHERE t.mediaId = m.mediaId))
+    """)
+    internal abstract suspend fun batchStats(batchId: String): BatchStats
     @Insert protected abstract suspend fun insertReceipt(receipt: ReceiptEntity)
     @Update protected abstract suspend fun updateReceipt(receipt: ReceiptEntity): Int
     @Transaction open suspend fun putReceipt(receipt: ReceiptEntity) {

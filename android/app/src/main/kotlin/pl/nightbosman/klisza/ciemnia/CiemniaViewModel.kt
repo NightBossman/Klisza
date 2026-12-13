@@ -96,6 +96,9 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
     private val preferences = context.getSharedPreferences("ciemnia-ui", Context.MODE_PRIVATE)
     private val mutableState = MutableStateFlow(CiemniaState(loading = true, opened = preferences.getBoolean("opened", false)))
     val state = mutableState.asStateFlow()
+    // Expose only the compact indicator so gallery chrome does not recompose on transfer speed or polling ticks.
+    val indicator: StateFlow<CiemniaIndicator> = state.map { it.indicator }.distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, mutableState.value.indicator)
     private val foreground = MutableStateFlow(false)
     private val hubVisible = MutableStateFlow(false)
     private val refresh = MutableStateFlow(0L)

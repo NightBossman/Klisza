@@ -2,6 +2,7 @@ package pl.nightbosman.klisza.core.transfer
 
 import android.content.Context
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -11,6 +12,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.withContext
 
 data class CiemniaAddresses(
     val discovered: List<CiemniaAddress> = emptyList(),
@@ -26,6 +28,13 @@ class CiemniaClient(context: Context) {
     private val appContext = context.applicationContext
     private val network = CiemniaNetwork(appContext)
     private val discovery = AndroidCiemniaDiscovery(appContext)
+    @Volatile
+    private var cachedTransport: Pair<CertificateFingerprint, PinnedCiemniaTransport>? = null
+
+    private fun transport(fingerprint: CertificateFingerprint): PinnedCiemniaTransport {
+        cachedTransport?.takeIf { it.first == fingerprint }?.let { return it.second }
+        return PinnedCiemniaTransport(fingerprint).also { cachedTransport = fingerprint to it }
+    }
 
     fun networkState(): CiemniaNetworkState = network.route().state
     fun watchWifiAvailability(): Flow<Boolean> = network.watchWifi()
@@ -52,10 +61,10 @@ class CiemniaClient(context: Context) {
         addresses: CiemniaAddresses,
         credentials: DeviceCredentials? = null,
         measurePing: Boolean = false,
-    ): CiemniaConnection {
+    ): CiemniaConnection = withContext(Dispatchers.IO) {
         val route = network.route()
-        val transport = PinnedCiemniaTransport(fingerprint)
-        return connectInDiscoveryOrder(route.state, addresses) { address ->
+        val transport = transport(fingerprint)
+        connectInDiscoveryOrder(route.state, addresses) { address ->
             transport.check(address, credentials, route::newSocket, measurePing)
         }
     }
@@ -64,34 +73,37 @@ class CiemniaClient(context: Context) {
         connect(device.fingerprint, device.addresses.copy(discovered = discovered), device.credentials, measurePing)
 
     suspend fun diagnose(device: PairedDevice, discover: suspend () -> List<CiemniaAddress>,
-        report: (DiagnosticCheck) -> Unit): CiemniaAddress? = diagnoseCiemnia(network.route(), device, discover, report)
+        report: (DiagnosticCheck) -> Unit): CiemniaAddress? = withContext(Dispatchers.IO) {
+        diagnoseCiemnia(network.route(), device, discover, report)
+    }
 
-    suspend fun measureThroughput(device: PairedDevice, address: CiemniaAddress): Long {
+    suspend fun measureThroughput(device: PairedDevice, address: CiemniaAddress): Long = withContext(Dispatchers.IO) {
         val route = network.route()
-        return tryCiemniaAddresses(route.state, CiemniaAddresses(lastSuccessful = address)) {
-            PinnedCiemniaTransport(device.fingerprint).exchange(it, route::newSocket) { http, _ ->
+        tryCiemniaAddresses(route.state, CiemniaAddresses(lastSuccessful = address)) {
+            transport(device.fingerprint).exchange(it, route::newSocket) { http, _ ->
                 http.measureThroughput(device.credentials)
             }
         }
     }
 
-    suspend fun checkPresence(device: PairedDevice, discovered: List<CiemniaAddress>, sha256: String): Boolean {
-        val route = network.route()
-        val transport = PinnedCiemniaTransport(device.fingerprint)
-        return tryCiemniaAddresses(route.state, device.addresses.copy(discovered = discovered)) { address ->
-            transport.exchange(address, route::newSocket) { http, _ ->
-                val response = http.send(CiemniaRequest.RECEIPTS, device.credentials, presenceRequest(sha256))
-                readPresence(response, sha256)
+    suspend fun checkPresence(device: PairedDevice, discovered: List<CiemniaAddress>, sha256: String): Boolean =
+        withContext(Dispatchers.IO) {
+            val route = network.route()
+            val transport = transport(device.fingerprint)
+            tryCiemniaAddresses(route.state, device.addresses.copy(discovered = discovered)) { address ->
+                transport.exchange(address, route::newSocket) { http, _ ->
+                    val response = http.send(CiemniaRequest.RECEIPTS, device.credentials, presenceRequest(sha256))
+                    readPresence(response, sha256)
+                }
             }
         }
-    }
 
     suspend fun queryPresentReceipts(device: PairedDevice, discovered: List<CiemniaAddress>,
-        hashes: Set<String>): Map<String, String> {
+        hashes: Set<String>): Map<String, String> = withContext(Dispatchers.IO) {
         require(hashes.size in 1..500)
         val route = network.route()
-        val transport = PinnedCiemniaTransport(device.fingerprint)
-        return tryCiemniaAddresses(route.state, device.addresses.copy(discovered = discovered)) { address ->
+        val transport = transport(device.fingerprint)
+        tryCiemniaAddresses(route.state, device.addresses.copy(discovered = discovered)) { address ->
             transport.exchange(address, route::newSocket) { http, _ ->
                 val response = http.send(CiemniaRequest.RECEIPTS, device.credentials, presenceRequest(hashes.toList()))
                 readPresentReceiptPaths(response, hashes)
@@ -100,10 +112,10 @@ class CiemniaClient(context: Context) {
     }
 
     suspend fun renameAlbum(device: PairedDevice, discovered: List<CiemniaAddress>, albumId: UUID,
-        newName: String): Boolean {
+        newName: String): Boolean = withContext(Dispatchers.IO) {
         val route = network.route()
-        val transport = PinnedCiemniaTransport(device.fingerprint)
-        return tryCiemniaAddresses(route.state, device.addresses.copy(discovered = discovered)) { address ->
+        val transport = transport(device.fingerprint)
+        tryCiemniaAddresses(route.state, device.addresses.copy(discovered = discovered)) { address ->
             transport.exchange(address, route::newSocket) { http, _ ->
                 val response = http.send(CiemniaRequest.RENAME_ALBUM, device.credentials, renameAlbumRequest(newName),
                     "/v1/albums/$albumId/rename")
@@ -112,45 +124,47 @@ class CiemniaClient(context: Context) {
         }
     }
 
-    suspend fun cancelFiles(device: PairedDevice, discovered: List<CiemniaAddress>, fileIds: List<UUID>, batchToFinish: UUID?) {
-        val route = network.route()
-        val transport = PinnedCiemniaTransport(device.fingerprint)
-        tryCiemniaAddresses(route.state, device.addresses.copy(discovered = discovered)) { address ->
-            transport.exchange(address, route::newSocket) { http, _ ->
-                for (id in fileIds) http.send(CiemniaRequest.CANCEL_FILE, device.credentials, path = "/v1/files/$id")
-                if (batchToFinish != null) {
-                    http.send(CiemniaRequest.FINISH, device.credentials, path = "/v1/batches/$batchToFinish/finish")
+    suspend fun cancelFiles(device: PairedDevice, discovered: List<CiemniaAddress>, fileIds: List<UUID>, batchToFinish: UUID?) =
+        withContext(Dispatchers.IO) {
+            val route = network.route()
+            val transport = transport(device.fingerprint)
+            tryCiemniaAddresses(route.state, device.addresses.copy(discovered = discovered)) { address ->
+                transport.exchange(address, route::newSocket) { http, _ ->
+                    for (id in fileIds) http.send(CiemniaRequest.CANCEL_FILE, device.credentials, path = "/v1/files/$id")
+                    if (batchToFinish != null) {
+                        http.send(CiemniaRequest.FINISH, device.credentials, path = "/v1/batches/$batchToFinish/finish")
+                    }
                 }
             }
         }
-    }
 
     suspend fun openBatch(device: PairedDevice, discovered: List<CiemniaAddress>, batchId: String,
-        itemCount: Int, totalBytes: Long, videoCount: Int? = null, deviceName: String? = null): CiemniaUploadSession {
-        val route = network.route()
-        if (!route.unmeteredWifi) throw ProtocolFailure(ErrorCode.N1)
-        val transport = PinnedCiemniaTransport(device.fingerprint)
-        return tryCiemniaAddresses(route.state, device.addresses.copy(discovered = discovered)) { address ->
-            val status = transport.exchange(address, route::newSocket) { http, _ ->
-                val status = readStatus(http.send(CiemniaRequest.STATUS, device.credentials))
-                if (!status.receiving) throw ProtocolFailure(ErrorCode.C1)
-                http.send(CiemniaRequest.OPEN_BATCH, device.credentials, batchRequest(batchId, itemCount, totalBytes, videoCount, deviceName))
-                status
+        itemCount: Int, totalBytes: Long, videoCount: Int? = null, deviceName: String? = null): CiemniaUploadSession =
+        withContext(Dispatchers.IO) {
+            val route = network.route()
+            if (!route.unmeteredWifi) throw ProtocolFailure(ErrorCode.N1)
+            val transport = transport(device.fingerprint)
+            tryCiemniaAddresses(route.state, device.addresses.copy(discovered = discovered)) { address ->
+                val status = transport.exchange(address, route::newSocket) { http, _ ->
+                    val status = readStatus(http.send(CiemniaRequest.STATUS, device.credentials))
+                    if (!status.receiving) throw ProtocolFailure(ErrorCode.C1)
+                    http.send(CiemniaRequest.OPEN_BATCH, device.credentials, batchRequest(batchId, itemCount, totalBytes, videoCount, deviceName))
+                    status
+                }
+                CiemniaUploadSession(transport, address, route::newSocket, device.credentials, status)
             }
-            CiemniaUploadSession(transport, address, route::newSocket, device.credentials, status)
         }
-    }
 
     suspend fun pair(
         code: PairingCode, deviceName: String, appVersion: String,
         onConnect: () -> Unit = {}, onVerify: () -> Unit = {},
-    ): PairingResult {
-        if (code.protocolVersion != PROTOCOL_VERSION) return PairingResult.Failed(ErrorCode.S3)
+    ): PairingResult = withContext(Dispatchers.IO) {
+        if (code.protocolVersion != PROTOCOL_VERSION) return@withContext PairingResult.Failed(ErrorCode.S3)
         val route = network.route()
-        val transport = PinnedCiemniaTransport(code.fingerprint)
+        val transport = transport(code.fingerprint)
         val id = UUID.randomUUID()
         val request = pairingRequest(code.pairingToken, id, deviceName, appVersion)
-        return try {
+        try {
             val device = tryCiemniaAddresses(route.state, CiemniaAddresses(fromPairing = code.addresses)) {
                 onConnect()
                 transport.pair(it, code, id, request, route::newSocket, onVerify)
@@ -161,9 +175,9 @@ class CiemniaClient(context: Context) {
         }
     }
 
-    suspend fun forget(device: PairedDevice, discovered: List<CiemniaAddress>) {
+    suspend fun forget(device: PairedDevice, discovered: List<CiemniaAddress>) = withContext(Dispatchers.IO) {
         val route = network.route()
-        val transport = PinnedCiemniaTransport(device.fingerprint)
+        val transport = transport(device.fingerprint)
         try {
             tryCiemniaAddresses(route.state, device.addresses.copy(discovered = discovered)) {
                 transport.forget(it, device.credentials, route::newSocket)

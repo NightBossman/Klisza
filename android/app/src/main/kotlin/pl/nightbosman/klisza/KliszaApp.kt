@@ -130,8 +130,8 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
     val resolvedCiemnia = ciemnia ?: lazyDeps?.ciemnia?.resolveWhen(settled ||
         destination.screen == GalleryScreen.CIEMNIA || destination.screen == GalleryScreen.SETTINGS ||
         destination.screen == GalleryScreen.ARCHIVE || viewer != null || destination.selected.isNotEmpty())
-    val ciemniaState = resolvedCiemnia?.state?.collectAsStateWithLifecycle()?.value
-        ?: if (lazyDeps?.ciemnia != null) CiemniaState(opened = true) else CiemniaState()
+    val ciemniaIndicator = resolvedCiemnia?.indicator?.collectAsStateWithLifecycle()?.value
+        ?: CiemniaIndicator(showNew = lazyDeps?.ciemnia == null)
     val requestTransferNotifications = if (resolvedCiemnia?.canSendInBackground == true) rememberTransferNotificationPermission() else null
     val resolvedAlbums = albumsViewModel ?: lazyDeps?.albums?.resolveWhen(settled ||
         destination.tab == GalleryTab.ALBUMS || destination.inAlbum ||
@@ -519,7 +519,7 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                                 onAlbumsDisplay = if (state.saving) null else ({ displayPicker = true }),
                                 onStats = if (hasStats) ({ navigation.open(GalleryScreen.STATS) }) else null,
                                 onCleaner = if (hasCleaner) ({ navigation.open(GalleryScreen.CLEANER) }) else null,
-                                ciemnia = ciemniaState.indicator,
+                                ciemnia = ciemniaIndicator,
                                 keepPagesWarm = lazyDeps == null || settled,
                                 showNotice = showGalleryNotice)
                         }
@@ -565,7 +565,10 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                                     onCleanerThreshold = if (hasCleaner) viewModel::setCleanerThreshold else null,
                                     onClearCleanerIgnores = cleaner?.let { it::clearIgnores }
                                         ?: lazyDeps?.let { deps -> { deps.cleaner.value.clearIgnores() } }, ciemniaSettings = {
-                                        if (resolvedCiemnia != null) CiemniaSettings(ciemniaState, resolvedCiemnia)
+                                        if (resolvedCiemnia != null) {
+                                            val settingsCiemnia by resolvedCiemnia.state.collectAsStateWithLifecycle()
+                                            CiemniaSettings(settingsCiemnia, resolvedCiemnia)
+                                        }
                                     })
                             }
                             AppOverlay.HiddenFolders -> if (resolvedAlbums != null) {
@@ -687,7 +690,7 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                                         navigation.open(GalleryScreen.ARCHIVE)
                                     }) else null,
                                     ciemniaAction = if (resolvedCiemnia != null || lazyDeps?.ciemnia != null) {
-                                        { CiemniaStatusIcon(ciemniaState.indicator, openCiemnia) }
+                                        { CiemniaStatusIcon(ciemniaIndicator, openCiemnia) }
                                     } else null) {
                                     if (privateLocked && isLiveAlbum) {
                                         val error = privateAccess?.error?.collectAsState()?.value

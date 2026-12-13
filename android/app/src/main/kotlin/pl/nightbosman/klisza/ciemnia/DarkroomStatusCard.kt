@@ -15,7 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
@@ -38,9 +38,10 @@ internal fun DarkroomStatusCard(name: String, connection: CiemniaConnection.Conn
     } else target
     Surface(shape = KliszaShapes.darkroom, color = KliszaBrand.darkroom,
         contentColor = KliszaSpecialColors.darkroomContent, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.drawBehind {
-            drawRect(Brush.radialGradient(listOf(glow, glow.copy(alpha = 0f)),
-                center = Offset(size.width, 0f), radius = size.width))
+        Column(Modifier.drawWithCache {
+            val brush = Brush.radialGradient(listOf(glow, glow.copy(alpha = 0f)),
+                center = Offset(size.width, 0f), radius = size.width)
+            onDrawBehind { drawRect(brush) }
         }.padding(KliszaSpacing.screen), verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
             Icon(KliszaIcons.Ciemnia, null, Modifier.size(32.dp), tint = KliszaBrand.lamp)
             Text(connection?.hello?.name ?: name, style = MaterialTheme.typography.titleLarge)

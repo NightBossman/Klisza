@@ -24,6 +24,11 @@ internal class TrashManifest(private val store: AlbumMediaStore, private val vol
     private val path = store.resolvePath(volume, "${trashPath}trash-manifest.json")
     private val file = AtomicFile(path.toFile())
 
+    fun stamp(): Pair<Long, Long>? {
+        val base = file.baseFile
+        return if (base.isFile) base.lastModified() to base.length() else null
+    }
+
     fun read(): JSONObject = try {
         val document = file.readRecord()
         if (document == null) JSONObject() else {

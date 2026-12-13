@@ -9,11 +9,13 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Build
 import java.net.Socket
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
 data class CiemniaNetworkState(
@@ -70,7 +72,7 @@ internal class CiemniaNetwork(private val context: Context) {
         } finally {
             connectivity.unregisterNetworkCallback(wifi)
         }
-    }.conflate().map { route() }.distinctUntilChanged()
+    }.conflate().map { route() }.distinctUntilChanged().flowOn(Dispatchers.IO)
 
     private fun isWifi(network: Network): Boolean {
         val capabilities = connectivity.getNetworkCapabilities(network) ?: return false

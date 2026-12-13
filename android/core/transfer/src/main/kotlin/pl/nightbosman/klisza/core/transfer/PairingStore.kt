@@ -28,18 +28,24 @@ class PairingStore(context: Context) {
     private val file = AtomicFile(File(context.noBackupFilesDir, "ciemnia-pairing"))
     private val lock = Mutex()
     private val revision = MutableStateFlow(0L)
+    private var loaded = false
+    private var cached: PairedDevice? = null
     val pairingChanges = revision.asStateFlow()
 
-    suspend fun read(): PairedDevice? = access { readDevice() }
+    suspend fun read(): PairedDevice? = access { cachedDevice() }
 
     suspend fun save(device: PairedDevice) = access {
         write(encode(device))
+        cached = device
+        loaded = true
         revision.update { it + 1 }
     }
 
     suspend fun forget(expected: UUID?) = access {
-        if (expected == null || readDevice()?.deviceId == expected) {
+        if (expected == null || cachedDevice()?.deviceId == expected) {
             write(byteArrayOf())
+            cached = null
+            loaded = true
             revision.update { it + 1 }
         }
     }
@@ -51,10 +57,22 @@ class PairingStore(context: Context) {
         changeAddresses(deviceId) { it.copy(manual = address) }
 
     private suspend fun changeAddresses(deviceId: UUID, change: (CiemniaAddresses) -> CiemniaAddresses): PairedDevice? = access {
-        val device = readDevice()?.takeIf { it.deviceId == deviceId } ?: return@access null
+        val device = cachedDevice()?.takeIf { it.deviceId == deviceId } ?: return@access null
         val addresses = change(device.addresses)
         if (addresses == device.addresses) return@access device
-        device.withAddresses(addresses).also { write(encode(it)) }
+        device.withAddresses(addresses).also {
+            write(encode(it))
+            cached = it
+            loaded = true
+        }
+    }
+
+    private fun cachedDevice(): PairedDevice? {
+        if (loaded) return cached
+        return readDevice().also {
+            cached = it
+            loaded = true
+        }
     }
 
     private suspend fun <T> access(operation: () -> T): T = withContext(Dispatchers.IO) {

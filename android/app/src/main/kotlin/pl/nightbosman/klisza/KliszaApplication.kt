@@ -8,6 +8,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
+import pl.nightbosman.klisza.core.data.MediaEnrichmentStore
 import pl.nightbosman.klisza.core.data.MediaIndex
 import pl.nightbosman.klisza.core.data.SettingsRepository
 import pl.nightbosman.klisza.core.data.TransferQueue
@@ -42,9 +43,11 @@ class KliszaApplication : Application(), Configuration.Provider {
     internal val transferQueue by lazy { TransferQueue(mediaIndex) }
     internal val transferNotifications by lazy { TransferNotifications(this) }
     internal val transferWork by lazy {
+        val enrichmentStore = MediaEnrichmentStore(mediaIndex)
         val sender = CiemniaQueueSender(transferQueue, TransferMediaReader(this), albumTransfers.deleteCoordinator,
             transferNotifications, getString(R.string.albums_private), getString(R.string.ciemnia_root_album),
-            { TrashExpiryWork.scheduleAfterReceipt(this) }, { deviceDisplayName(this) })
+            { TrashExpiryWork.scheduleAfterReceipt(this) }, { deviceDisplayName(this) },
+            onContentHash = { item, hash -> enrichmentStore.applyContentHash(item, hash) })
         CiemniaTransferWork(this, transferQueue, settings, pairingStore, sender, transferNotifications)
     }
     val albums: AlbumRepository by lazy { AlbumRepository(mediaIndex) }

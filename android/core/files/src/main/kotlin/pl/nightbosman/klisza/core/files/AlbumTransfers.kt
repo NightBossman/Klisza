@@ -57,6 +57,7 @@ class AlbumTransfers(context: Context, private val database: MediaIndex, private
     private val journal = AlbumMoveJournal(context.applicationContext)
     private val dao = database.media()
     private val albums = AlbumRepository(database)
+    private val hashCache = LinkedHashMap<HashCacheKey, String>(128, 0.75f, true)
     val names = AlbumNames(context.applicationContext, store, database, storageMutex)
     val hiding = SystemFolderHiding(context.applicationContext, store, database, storageMutex)
     val privateAlbum = PrivateAlbum(context.applicationContext, database, storageMutex, store)
@@ -129,6 +130,7 @@ class AlbumTransfers(context: Context, private val database: MediaIndex, private
         withContext(Dispatchers.IO) {
             val blocked = storageResult { listOfNotNull(names.recoverInterruptedRename()) }
                 ?: return@withContext AlbumUndoResult(0, undo.entries.size)
+            val folderCache = HashMap<String, MutableList<AlbumTransferFile<Uri>>>()
             val completed = undo.entries.count { entry ->
                 currentCoroutineContext().ensureActive()
                 if (MediaStore.getVolumeName(entry.uri) in blocked || entry.origin?.album?.volumeName in blocked) return@count false
@@ -136,7 +138,7 @@ class AlbumTransfers(context: Context, private val database: MediaIndex, private
                     val current = store.row(entry.uri)?.takeIf { !it.pending && it.path == entry.row.path &&
                         it.generation == entry.row.generation } ?: return@storageResult false
                     val origin = entry.origin
-                    if (origin != null) restoreMove(entry.uri, current, origin)
+                    if (origin != null) restoreMove(entry.uri, current, origin, folderCache)
                     else withContext(NonCancellable) {
                         val removed = store.deletes.removeUnchangedMedia(entry.uri, current.generation)
                         if (removed) removeEmptyFolder(MediaStore.getVolumeName(entry.uri), current.folder)
@@ -148,7 +150,8 @@ class AlbumTransfers(context: Context, private val database: MediaIndex, private
         }
     }
 
-    private suspend fun restoreMove(uri: Uri, current: MediaRow, origin: AlbumMoveOrigin): Boolean {
+    private suspend fun restoreMove(uri: Uri, current: MediaRow, origin: AlbumMoveOrigin,
+        folderCache: MutableMap<String, MutableList<AlbumTransferFile<Uri>>>): Boolean {
         recoverInterruptedMove()
         if (journal.read() != null || origin.album.volumeName !in store.volumes()) return false
         val item = dao.item(origin.mediaId)?.takeIf { isAvailable(it) && store.sourceUri(it) == uri &&
@@ -156,14 +159,15 @@ class AlbumTransfers(context: Context, private val database: MediaIndex, private
         if (database.metadata().trash(item.mediaId) != null) return false
         val album = dao.folder(origin.album.volumeName, origin.album.path)
             ?.takeIf { it.albumId == origin.album.albumId } ?: return false
-        val files = store.targetFiles(album)
+        val files = folderCache.getOrPut(album.albumId) { store.targetFiles(album).toMutableList() }
         val sameVolume = item.volumeName == album.volumeName
         val original = AlbumTransferFile(uri, origin.name, current.size, sameVolume)
         // Restoring an original must preserve its identity even if a same-content file arrived meanwhile.
         val plan = planAlbumTransfer(listOf(original), files) { null }
         val destination = plan.entries.singleOrNull() ?: return false
         if (!sameVolume && plan.moveBytes > store.availableBytes(album.volumeName)) return false
-        transfer(item, uri, current, album, files, destination.name, origin)
+        val moved = transfer(item, uri, current, album, files, destination.name, origin)
+        files.add(AlbumTransferFile(moved.uri, moved.row.name, moved.row.size))
         albums.restoreAfterWrite(album.albumId)
         return true
     }
@@ -217,10 +221,22 @@ class AlbumTransfers(context: Context, private val database: MediaIndex, private
                 put(uri, TransferSource(item, row))
             }
         }
-        val folders = store.targetFiles(target)
+        val (folders, targetGenerations) = store.targetFilesWithVersions(target)
+        val generations = HashMap<Uri, Long>(sources.size + targetGenerations.size).apply {
+            putAll(targetGenerations)
+            for ((uri, source) in sources) put(uri, source.row.generation)
+        }
         val plan = planAlbumTransfer(sources.map { (uri, source) ->
             AlbumTransferFile(uri, source.row.name, source.row.size, source.item.volumeName == target.volumeName)
-        }, folders) { store.hash(it.key, coroutine::ensureActive) }
+        }, folders) { file ->
+            val key = generations[file.key]?.let { HashCacheKey(file.key, file.size, it) }
+            key?.let(hashCache::get) ?: store.hash(file.key, coroutine::ensureActive)?.also { digest ->
+                if (key != null) {
+                    hashCache[key] = digest
+                    if (hashCache.size > 512) hashCache.remove(hashCache.keys.first())
+                }
+            }
+        }
         return TransferWork(target, sources, plan, folders, store.availableBytes(target.volumeName))
     }
 
@@ -290,6 +306,7 @@ class AlbumTransfers(context: Context, private val database: MediaIndex, private
     private fun isAvailable(item: MediaItemEntity) = !item.isMissing && !item.isPrivate && item.mediaStoreId != null
 }
 
+private data class HashCacheKey(val uri: Uri, val sizeBytes: Long, val generation: Long)
 private data class TransferSource(val item: MediaItemEntity, val row: MediaRow)
 
 private data class TransferWork(val target: AlbumEntity, val sources: Map<Uri, TransferSource>,

@@ -27,6 +27,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -243,7 +244,7 @@ internal class CiemniaTransferWork(private val context: Context, private val que
         val request = OneTimeWorkRequestBuilder<CiemniaTransferWorker>()
             .setInitialDelay((at - System.currentTimeMillis()).coerceAtLeast(0), TimeUnit.MILLISECONDS)
             .setConstraints(transferConstraints).addTag(TRANSFER_WORK).build()
-        manager.enqueueUniqueWork("$TRANSFER_WORK-retry-$at", ExistingWorkPolicy.KEEP, request).await()
+        manager.enqueueUniqueWork("$TRANSFER_WORK-retry", ExistingWorkPolicy.REPLACE, request).await()
     }
 
     private suspend fun immediate() = settings.settings.first().queueMode == QueueMode.IMMEDIATE
@@ -287,13 +288,19 @@ internal class CiemniaTransferWork(private val context: Context, private val que
                 val attempt = requireNotNull(currentCoroutineContext()[Job])
                 val updates = MutableStateFlow<BatchProgress?>(null)
                 val observer = launch {
-                    updates.filterNotNull().collect { foreground(it) }
+                    updates.filterNotNull().collect {
+                        foreground(it)
+                        delay(500)
+                    }
                 }
                 try {
                     var current = BatchProgress(batch.batchId, 0, 0, 0)
                     var inForeground = false
                     var started = 0L
                     var transferred = 0L
+                    var lastUiAt = 0L
+                    var lastUiCompleted = -1
+                    var lastUiPercent = -1
                     withTimeoutOrNull(1_500) { addresses(device).first { it.isNotEmpty() } }
                     val retryAt = sender.drain(client, device, {
                         val cached = discoveries.value
@@ -309,6 +316,9 @@ internal class CiemniaTransferWork(private val context: Context, private val que
                         current = BatchProgress(batchId, 0, total, 0, entireBatch = entireBatch)
                         started = SystemClock.elapsedRealtime()
                         transferred = 0L
+                        lastUiAt = started
+                        lastUiCompleted = 0
+                        lastUiPercent = 0
                         if (inForeground) updates.value = current else {
                             foreground(current)
                             inForeground = true
@@ -316,11 +326,18 @@ internal class CiemniaTransferWork(private val context: Context, private val que
                         mutableProgress.value = current
                     }) { completed, fraction, bytes ->
                         transferred += bytes
-                        val elapsed = (SystemClock.elapsedRealtime() - started).coerceAtLeast(1)
-                        val progress = current.copy(completed = completed, percent = (fraction * 100).toInt(),
+                        val now = SystemClock.elapsedRealtime()
+                        val elapsed = (now - started).coerceAtLeast(1)
+                        val percent = (fraction * 100).toInt()
+                        val progress = current.copy(completed = completed, percent = percent,
                             bytesPerSecond = (transferred * 1000.0 / elapsed).toLong())
                         updates.value = progress
-                        mutableProgress.value = progress
+                        if (now - lastUiAt >= 250L || completed != lastUiCompleted || percent != lastUiPercent) {
+                            lastUiAt = now
+                            lastUiCompleted = completed
+                            lastUiPercent = percent
+                            mutableProgress.value = progress
+                        }
                     }
                     retryAt?.let { scheduleRetry(it) }
                 } finally {

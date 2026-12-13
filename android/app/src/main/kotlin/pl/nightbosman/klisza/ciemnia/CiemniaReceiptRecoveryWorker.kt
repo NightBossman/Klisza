@@ -17,6 +17,8 @@ import kotlinx.coroutines.withContext
 import pl.nightbosman.klisza.EnrichmentWork
 import pl.nightbosman.klisza.EnrichmentDispatcher
 import pl.nightbosman.klisza.KliszaApplication
+import pl.nightbosman.klisza.core.data.MediaEnrichmentStore
+import pl.nightbosman.klisza.core.data.MediaItemEntity
 import pl.nightbosman.klisza.core.data.RecoveredReceipt
 import pl.nightbosman.klisza.core.files.MediaContentHashReader
 import pl.nightbosman.klisza.core.transfer.CiemniaClient
@@ -72,9 +74,11 @@ class CiemniaReceiptRecoveryWorker(context: Context, parameters: WorkerParameter
         }
         if (page.isNotEmpty()) {
             val reader = MediaContentHashReader(context, EnrichmentDispatcher.io)
+            val computed = mutableListOf<Pair<MediaItemEntity, String>>()
             val hashes = page.mapNotNull { item ->
-                val hash = item.contentHash?.takeIf(hexHash::matches) ?: try {
-                    reader.read(item)
+                val existing = item.contentHash?.takeIf(hexHash::matches)
+                val hash = existing ?: try {
+                    reader.read(item)?.also { computed.add(item to it) }
                 } catch (_: IOException) {
                     null
                 } catch (_: SecurityException) {
@@ -83,6 +87,9 @@ class CiemniaReceiptRecoveryWorker(context: Context, parameters: WorkerParameter
                     null
                 }
                 hash?.let { item to it }
+            }
+            if (computed.isNotEmpty()) {
+                try { MediaEnrichmentStore(app.mediaIndex).applyContentHashes(computed) } catch (_: SQLiteException) { }
             }
             if (hashes.isNotEmpty()) {
                 if (app.pairingStore.read()?.deviceId != device.deviceId) return Result.success()
