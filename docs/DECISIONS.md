@@ -2447,6 +2447,7 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
   - Litera O, bo P zajmuje Protokół z pętli 1.
   - Dziennik pętli 2 jest osobną sekcją z numeracją od D-408.
   - Gdy kategorie w tabeli się skończą, agent zatrzymuje się i pisze to właścicielowi, zamiast zamykać pętlę.
+  - Poprawki zlecone poza etapami należą do pętli 2 jako stała kategoria U · Uwagi: zakres commitów `U`, decyzje z dopiskiem „(poprawka U)”, wydania jako kolejne patche. W pętli 1 takie poprawki były przypisywane do W3.
 - **Dlaczego:** Planowanie całej pętli naraz zajęłoby właścicielowi zbyt dużo czasu. Upublicznienie idzie przed ikonami, bo publiczne repozytorium ma minuty Actions bez limitu na standardowych runnerach. README i strona idą po ikonach, bo je pokazują.
 
 ### D-409 · Publiczne repozytorium, licencja GPL-3.0 i zgłoszenia (planowanie pętli 2)

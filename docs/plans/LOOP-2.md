@@ -27,7 +27,11 @@ Pojęcia według `docs/SLOWNIK.md`, decyzje według `docs/DECISIONS.md`, wymagan
   3. tag `vX.Y.Z`, który przez `release.yml` tworzy stabilne wydanie;
   4. pobranie opublikowanego `klisza.apk`, sprawdzenie sumy SHA-256, certyfikatu podpisu i `versionCode` oraz instalacja dokładnie tego pliku na POCO, jak przy wydaniach 1.0.x;
   5. lista kontrolna właściciela przepisana do sekcji „Zadania właściciela” w `STATUS.md`.
-- **Poprawki poza planem**, zlecone przez właściciela między etapami, wychodzą jako kolejne wydania patch bieżącej wersji (jak 1.0.1–1.0.11) i nie zmieniają numerów z tabeli.
+- **Poprawki poza planem (U · Uwagi).** Poprawki zlecone przez właściciela poza etapami należą do pętli 2, a nie do W3, jak było przy 1.0.1–1.0.11 (D-408).
+  - Commity mają zakres `U`, np. `fix(U): keep album order after rename`. Decyzje trafiają do dziennika pętli 2 z dopiskiem „(poprawka U)”.
+  - U to stała kategoria bez etapów i bez własnej wersji. Nie stoi w tabeli i nigdy się nie kończy.
+  - Wydania poprawek to kolejne patche bieżącej wersji: 1.0.12, 1.0.13 i dalej, a po kategorii O 1.1.1 i dalej. Nie zmieniają numerów z tabeli.
+  - Poprawka zrobiona między częściami etapu nie zmienia „Bieżącego etapu” w `STATUS.md`. Trafia do „Ostatnich etapów”.
 - **Lista kontrolna właściciela** to ręczny odbiór na telefonie lub komputerze. Agent nie czeka na jej wykonanie, tylko idzie dalej.
 - **Punkty zatrzymania.** Wyjątkowo, wbrew D-006, agent czeka na właściciela w dwóch miejscach tej kategorii:
   - zmiana widoczności repozytorium w O2 tylko po wyraźnym „tak” właściciela w rozmowie albo wykonana przez niego samego;
@@ -43,7 +47,7 @@ Pojęcia według `docs/SLOWNIK.md`, decyzje według `docs/DECISIONS.md`, wymagan
 |---|---|---|---|
 | 1 | O · Otwarcie | 1.1.0 | pętla 1 |
 
-Kolejne kategorie dopisuje właściciel. Litery z pętli 1 (A, P, R, B, C, D, E, F, G, H, T, W) są zajęte, a „O-1” do „O-4” w sekcji 14 `docs/DECISIONS.md` to dawne kwestie otwarte, nie etapy tej pętli.
+Kolejne kategorie dopisuje właściciel. Litery z pętli 1 (A, P, R, B, C, D, E, F, G, H, T, W) są zajęte, U oznacza poprawki poza planem, a „O-1” do „O-4” w sekcji 14 `docs/DECISIONS.md` to dawne kwestie otwarte, nie etapy tej pętli.
 
 ## Wymagania przekrojowe
 

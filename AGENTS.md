@@ -88,7 +88,7 @@ Gdzie szukać, gdy etap wymaga szerszego kontekstu:
    - `git push` po zaliczeniu lokalnych kontroli z tego punktu, jeśli zdalne repo jest dostępne.
 
    Brak dostępu do zdalnego repo nie blokuje pracy, tylko trafia do „Zadań właściciela”.
-4. **Commity** w konwencji Conventional Commits, po angielsku, z etapem w zakresie: `feat(C3): pinch zoom 4/8/12 columns`, `fix(T3): resume upload after E-N5`, `docs(B5): record folder class heuristic`.
+4. **Commity** w konwencji Conventional Commits, po angielsku, z etapem w zakresie: `feat(C3): pinch zoom 4/8/12 columns`, `fix(T3): resume upload after E-N5`, `docs(B5): record folder class heuristic`. Poprawki zlecone poza etapami mają zakres `U`, np. `fix(U): keep album order after rename` (D-408).
 5. **Komentarze w kodzie** (D-011):
    - najwyżej 3 linie na blok, łącznie z KDoc i rustdoc;
    - komentarz wyjaśnia „dlaczego”, nie „co”;
