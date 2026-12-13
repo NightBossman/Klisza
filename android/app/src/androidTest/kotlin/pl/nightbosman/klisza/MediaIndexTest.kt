@@ -440,6 +440,26 @@ class MediaIndexTest {
         assertEquals(5000L, item.addedAtMs)
     }
 
+    @Test fun migrationSixteenToSeventeenAddsIndexesAndPreservesData() = runBlocking {
+        migrations.createDatabase(databaseName, 16).apply {
+            execSQL("INSERT INTO albums (albumId, volumeName, path, name, folderClass, coverMediaId, sortField, " +
+                "sortDirection, archiveToCiemnia, newItemsPolicy, missingSinceMs) VALUES " +
+                "('demo', 'external_primary', 'Pictures/Demo/', 'Demo', 'OWN', NULL, NULL, NULL, 0, 'REMIND', NULL)")
+            execSQL("INSERT INTO media_items (mediaId, volumeName, mediaStoreId, path, displayName, mediaType, mimeType, " +
+                "albumId, sizeBytes, width, height, rotationDegrees, modifiedAtMs, addedAtMs, takenAt, isSuspiciousDate, " +
+                "generationModified, isPrivate, isMissing, enrichmentVersion, albumAddedAtMs) VALUES ('m1', 'external_primary', 1, " +
+                "'Pictures/Demo/m1.jpg', 'm1.jpg', 'IMAGE', 'image/jpeg', 'demo', 4096, 100, 100, 0, 1, 5000, 6000, 0, 1, 0, 0, 5, 5500)")
+            close()
+        }
+        migrations.runMigrationsAndValidate(databaseName, 17, true, MediaIndex.MIGRATION_16_17).close()
+        val db = open()
+        val item = db.media().item("m1")!!
+        assertEquals(4096L, item.sizeBytes)
+        assertEquals(5500L, item.albumAddedAtMs)
+        assertEquals(listOf("m1"), db.media().observeAlbumGrid("demo").first().map { it.mediaId })
+        assertEquals(1, db.media().observeAlbumCards().first().single().itemCount)
+    }
+
     @Test fun migrationFromOnePreservesSettingsAndRequestsOwnerBackfill() = runBlocking {
         migrations.createDatabase(databaseName, 1).apply {
             execSQL("INSERT INTO albums (albumId, volumeName, path, name, folderClass, archiveToCiemnia, newItemsPolicy) VALUES ('old', 'demo', 'Pictures/Demo/', 'Demo', 'OWN', 1, 'AUTO')")

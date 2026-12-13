@@ -17,9 +17,9 @@ class TrashRepository(private val database: MediaIndex) {
     fun observe() = metadata.observeTrash()
     fun observeExpiry() = metadata.observeTrashExpiry()
 
-    suspend fun snapshot(entry: TrashEntity): TrashSnapshot? = database.withTransaction {
-        val item = dao.item(entry.mediaId) ?: return@withTransaction null
-        TrashSnapshot(entry, item, entry.originalAlbumId?.let { dao.album(it) }, metadata.favorite(entry.mediaId))
+    suspend fun snapshot(entry: TrashEntity): TrashSnapshot? {
+        val item = dao.item(entry.mediaId) ?: return null
+        return TrashSnapshot(entry, item, entry.originalAlbumId?.let { dao.album(it) }, metadata.favorite(entry.mediaId))
     }
 
     suspend fun entries(volume: String) = metadata.trashOnVolume(volume)
@@ -87,6 +87,33 @@ data class TrashTile(val mediaId: String, val volumeName: String, val originalDi
     val thumbHash: ByteArray?, val transferState: TransferState?, val retentionStartedAtMs: Long? = null,
     val wasDirectedToCiemnia: Boolean = false) {
     val needsTransferWarning get() = transferState != TransferState.RECEIVED && (isExpiryHeld || wasDirectedToCiemnia)
+
+    override fun equals(other: Any?): Boolean = other is TrashTile && mediaId == other.mediaId &&
+        volumeName == other.volumeName && originalDisplayName == other.originalDisplayName &&
+        trashedPath == other.trashedPath && trashedAtMs == other.trashedAtMs && expiresAtMs == other.expiresAtMs &&
+        isExpiryHeld == other.isExpiryHeld && isPrivate == other.isPrivate && mediaType == other.mediaType &&
+        sizeBytes == other.sizeBytes && modifiedAtMs == other.modifiedAtMs &&
+        thumbHash.contentEquals(other.thumbHash) && transferState == other.transferState &&
+        retentionStartedAtMs == other.retentionStartedAtMs && wasDirectedToCiemnia == other.wasDirectedToCiemnia
+
+    override fun hashCode(): Int {
+        var hash = mediaId.hashCode()
+        hash = 31 * hash + volumeName.hashCode()
+        hash = 31 * hash + originalDisplayName.hashCode()
+        hash = 31 * hash + trashedPath.hashCode()
+        hash = 31 * hash + trashedAtMs.hashCode()
+        hash = 31 * hash + (expiresAtMs?.hashCode() ?: 0)
+        hash = 31 * hash + isExpiryHeld.hashCode()
+        hash = 31 * hash + isPrivate.hashCode()
+        hash = 31 * hash + mediaType.hashCode()
+        hash = 31 * hash + sizeBytes.hashCode()
+        hash = 31 * hash + modifiedAtMs.hashCode()
+        hash = 31 * hash + thumbHash.contentHashCode()
+        hash = 31 * hash + (transferState?.hashCode() ?: 0)
+        hash = 31 * hash + (retentionStartedAtMs?.hashCode() ?: 0)
+        hash = 31 * hash + wasDirectedToCiemnia.hashCode()
+        return hash
+    }
 }
 
 data class DeletionItem(@Embedded val item: GridMediaItem, val isPrivate: Boolean, val archived: Boolean,

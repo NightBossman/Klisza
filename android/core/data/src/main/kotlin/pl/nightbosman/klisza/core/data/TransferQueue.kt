@@ -232,23 +232,27 @@ class TransferQueue(private val database: MediaIndex) {
     }
 
     suspend fun recordReceipt(item: TransferQueueEntity, receipt: ReceiptEntity,
-        updateTrashManifest: suspend (TrashEntity) -> Unit) = database.withTransaction {
+        updateTrashManifest: suspend (TrashEntity) -> Unit): Boolean {
         require(receipt.fileId == item.fileId && receipt.mediaId == item.mediaId)
-        if (metadata.receipt(receipt.ciemniaId, receipt.fileId) == null) {
-            metadata.putReceipt(receipt)
-            appendEvent(TransferEvent.FILE_RECEIVED)
-        }
-        media.clearArchiveArrival(item.mediaId)
         val held = metadata.trash(item.mediaId)?.takeIf { it.isExpiryHeld }
-        held?.let {
+        // Persist manifest updates off the SQLite write lock while still aborting before any DB write on I/O error.
+        val released = held?.let {
             val releasedAt = System.currentTimeMillis().coerceAtLeast(it.trashedAtMs)
-            val released = it.copy(isExpiryHeld = false, retentionStartedAtMs = releasedAt,
+            it.copy(isExpiryHeld = false, retentionStartedAtMs = releasedAt,
                 expiresAtMs = it.expiresAtMs?.let { deadline -> releasedAt + (deadline - it.trashedAtMs) })
-            updateTrashManifest(released)
-            metadata.putTrash(released)
+                .also { updated -> updateTrashManifest(updated) }
         }
-        metadata.putTransfer(item.copy(state = TransferState.RECEIVED, errorCode = null, retryAtMs = null, sendNow = false))
-        held != null
+        return database.withTransaction {
+            if (metadata.receipt(receipt.ciemniaId, receipt.fileId) == null) {
+                metadata.putReceipt(receipt)
+                appendEvent(TransferEvent.FILE_RECEIVED)
+            }
+            media.clearArchiveArrival(item.mediaId)
+            val currentHeld = metadata.trash(item.mediaId)?.takeIf { it.isExpiryHeld }
+            if (currentHeld != null && released != null) metadata.putTrash(released)
+            metadata.putTransfer(item.copy(state = TransferState.RECEIVED, errorCode = null, retryAtMs = null, sendNow = false))
+            currentHeld != null && released != null
+        }
     }
 
     suspend fun failBatch(batch: BatchEntity, code: String, onlyPriority: Boolean = false): Boolean = database.withTransaction {
@@ -270,10 +274,10 @@ class TransferQueue(private val database: MediaIndex) {
         metadata.trimTransferEvents()
     }
 
-    suspend fun source(mediaId: String): TransferSource? = database.withTransaction {
+    suspend fun source(mediaId: String): TransferSource? {
         val trash = metadata.trash(mediaId)
-        val item = media.item(mediaId)?.takeUnless { it.isMissing && trash == null } ?: return@withTransaction null
+        val item = media.item(mediaId)?.takeUnless { it.isMissing && trash == null } ?: return null
         val albumId = if (trash != null) trash.originalAlbumId else item.albumId
-        TransferSource(item, trash, albumId?.let { media.album(it) })
+        return TransferSource(item, trash, albumId?.let { media.album(it) })
     }
 }

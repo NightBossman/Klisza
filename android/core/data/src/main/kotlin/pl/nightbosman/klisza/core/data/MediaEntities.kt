@@ -8,7 +8,8 @@ import androidx.room.Ignore
 import androidx.room.PrimaryKey
 import pl.nightbosman.klisza.core.model.*
 
-@Entity(tableName = "albums", indices = [Index(value = ["volumeName", "path"], unique = true)])
+@Entity(tableName = "albums", indices = [Index(value = ["volumeName", "path"], unique = true),
+    Index(value = ["volumeName", "hideScope"]), Index("path")])
 data class AlbumEntity(
     @PrimaryKey val albumId: String,
     val volumeName: String,
@@ -27,8 +28,12 @@ data class AlbumEntity(
 
 @Entity(
     tableName = "media_items",
-    indices = [Index(value = ["volumeName", "mediaStoreId"], unique = true), Index("albumId"),
-        Index("takenAt"), Index("contentHash"), Index("sourceApp")],
+    indices = [Index(value = ["volumeName", "mediaStoreId"], unique = true),
+        Index(value = ["albumId", "takenAt", "mediaId"], orders = [Index.Order.ASC, Index.Order.DESC, Index.Order.ASC]),
+        Index(value = ["takenAt", "mediaId"], orders = [Index.Order.DESC, Index.Order.ASC]),
+        Index("contentHash"), Index("sourceApp"), Index("enrichmentVersion"), Index("sizeBytes"),
+        Index(value = ["mediaType", "takenAt", "mediaId"], orders = [Index.Order.ASC, Index.Order.DESC, Index.Order.ASC]),
+        Index("isPrivate"), Index("ownerPackageName")],
     foreignKeys = [ForeignKey(entity = AlbumEntity::class, parentColumns = ["albumId"],
         childColumns = ["albumId"], onDelete = ForeignKey.RESTRICT)],
 )
@@ -77,6 +82,69 @@ data class MediaItemEntity(
 ) {
     @get:Ignore val pixelArea: Long get() = width.toLong() * height
     @get:Ignore val undated: Boolean get() = takenAt == null
+
+    override fun equals(other: Any?): Boolean = other is MediaItemEntity &&
+        mediaId == other.mediaId && volumeName == other.volumeName && mediaStoreId == other.mediaStoreId &&
+        path == other.path && displayName == other.displayName && mediaType == other.mediaType &&
+        mimeType == other.mimeType && albumId == other.albumId && sizeBytes == other.sizeBytes &&
+        width == other.width && height == other.height && rotationDegrees == other.rotationDegrees &&
+        durationMs == other.durationMs && exifTakenAtMs == other.exifTakenAtMs &&
+        mediaStoreTakenAtMs == other.mediaStoreTakenAtMs && fileNameTakenAtMs == other.fileNameTakenAtMs &&
+        modifiedAtMs == other.modifiedAtMs && addedAtMs == other.addedAtMs && takenAt == other.takenAt &&
+        isSuspiciousDate == other.isSuspiciousDate && detectedFormat == other.detectedFormat &&
+        sourceApp == other.sourceApp && thumbHash.contentEquals(other.thumbHash) &&
+        contentHash == other.contentHash && perceptualHash == other.perceptualHash &&
+        generationModified == other.generationModified && isPrivate == other.isPrivate &&
+        isMissing == other.isMissing && enrichmentVersion == other.enrichmentVersion &&
+        ownerPackageName == other.ownerPackageName && takenAtHasTime == other.takenAtHasTime &&
+        isAnimated == other.isAnimated && isMotionPhoto == other.isMotionPhoto && isHdr == other.isHdr &&
+        cameraModel == other.cameraModel && videoFrameRate == other.videoFrameRate && hasExif == other.hasExif &&
+        meanBrightness == other.meanBrightness && laplacianVariance == other.laplacianVariance &&
+        albumAddedAtMs == other.albumAddedAtMs
+
+    override fun hashCode(): Int {
+        var hash = mediaId.hashCode()
+        hash = 31 * hash + volumeName.hashCode()
+        hash = 31 * hash + (mediaStoreId?.hashCode() ?: 0)
+        hash = 31 * hash + path.hashCode()
+        hash = 31 * hash + displayName.hashCode()
+        hash = 31 * hash + mediaType.hashCode()
+        hash = 31 * hash + mimeType.hashCode()
+        hash = 31 * hash + (albumId?.hashCode() ?: 0)
+        hash = 31 * hash + sizeBytes.hashCode()
+        hash = 31 * hash + width
+        hash = 31 * hash + height
+        hash = 31 * hash + rotationDegrees
+        hash = 31 * hash + (durationMs?.hashCode() ?: 0)
+        hash = 31 * hash + (exifTakenAtMs?.hashCode() ?: 0)
+        hash = 31 * hash + (mediaStoreTakenAtMs?.hashCode() ?: 0)
+        hash = 31 * hash + (fileNameTakenAtMs?.hashCode() ?: 0)
+        hash = 31 * hash + modifiedAtMs.hashCode()
+        hash = 31 * hash + (addedAtMs?.hashCode() ?: 0)
+        hash = 31 * hash + (takenAt?.hashCode() ?: 0)
+        hash = 31 * hash + isSuspiciousDate.hashCode()
+        hash = 31 * hash + (detectedFormat?.hashCode() ?: 0)
+        hash = 31 * hash + (sourceApp?.hashCode() ?: 0)
+        hash = 31 * hash + thumbHash.contentHashCode()
+        hash = 31 * hash + (contentHash?.hashCode() ?: 0)
+        hash = 31 * hash + (perceptualHash?.hashCode() ?: 0)
+        hash = 31 * hash + generationModified.hashCode()
+        hash = 31 * hash + isPrivate.hashCode()
+        hash = 31 * hash + isMissing.hashCode()
+        hash = 31 * hash + enrichmentVersion
+        hash = 31 * hash + (ownerPackageName?.hashCode() ?: 0)
+        hash = 31 * hash + takenAtHasTime.hashCode()
+        hash = 31 * hash + isAnimated.hashCode()
+        hash = 31 * hash + isMotionPhoto.hashCode()
+        hash = 31 * hash + isHdr.hashCode()
+        hash = 31 * hash + (cameraModel?.hashCode() ?: 0)
+        hash = 31 * hash + (videoFrameRate ?: 0)
+        hash = 31 * hash + hasExif.hashCode()
+        hash = 31 * hash + (meanBrightness?.hashCode() ?: 0)
+        hash = 31 * hash + (laplacianVariance?.hashCode() ?: 0)
+        hash = 31 * hash + (albumAddedAtMs?.hashCode() ?: 0)
+        return hash
+    }
 }
 
 @Entity(tableName = "index_sync")

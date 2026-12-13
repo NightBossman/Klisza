@@ -54,7 +54,7 @@ class AlbumRepository(private val database: MediaIndex, private val now: () -> L
         check(album.path.isNotEmpty() && path.isNotEmpty() && FolderPolicy.classify(path) == FolderClass.UNKNOWN)
         if (path == album.path) return@withTransaction
         val folders = dao.albumsOnVolume(album.volumeName).filter { it.path.startsWith(album.path, ignoreCase = true) }
-        dao.relocateFolderItems(album.volumeName, album.path, path)
+        folders.map { it.albumId }.chunked(900).forEach { dao.relocateAlbumItems(it, album.path, path) }
         for (folder in folders) {
             val updatedPath = path + folder.path.substring(album.path.length)
             val updated = folder.copy(path = updatedPath)
@@ -64,15 +64,17 @@ class AlbumRepository(private val database: MediaIndex, private val now: () -> L
     }
 
     suspend fun removeEmptyFolder(volume: String, path: String, explicit: Boolean = false,
-        remove: () -> Boolean): Boolean = database.withTransaction {
-        val album = dao.folder(volume, path) ?: return@withTransaction false
+        remove: () -> Boolean): Boolean {
+        val album = dao.folder(volume, path) ?: return false
         val policy = FolderPolicy.operations(album.folderClass)
-        if (path.isEmpty() || !(if (explicit) !policy.contentsOnly else policy.removeWhenEmpty) || !remove())
-            return@withTransaction false
-        val removedAt = now()
-        dao.putAlbum(album.copy(missingSinceMs = removedAt, isDraft = false))
-        database.metadata().putEvent(EventLogEntity(occurredAtMs = removedAt, type = "EMPTY_FOLDER_REMOVED"))
-        true
+        if (path.isEmpty() || !(if (explicit) !policy.contentsOnly else policy.removeWhenEmpty) || !remove()) return false
+        return database.withTransaction {
+            val current = dao.album(album.albumId) ?: return@withTransaction false
+            val removedAt = now()
+            dao.putAlbum(current.copy(missingSinceMs = removedAt, isDraft = false))
+            database.metadata().putEvent(EventLogEntity(occurredAtMs = removedAt, type = "EMPTY_FOLDER_REMOVED"))
+            true
+        }
     }
 
     suspend fun restoreAfterWrite(albumId: String) = database.withTransaction {
@@ -93,13 +95,25 @@ class AlbumRepository(private val database: MediaIndex, private val now: () -> L
         return AlbumEntity(album.albumId, album.volumeName, album.path, album.name, missingSinceMs = missing)
     }
 
-    suspend fun reconcile(volume: String, presence: FolderPresence) = database.withTransaction {
-        for (album in dao.albumsOnVolume(volume)) {
-            val owners = owners(album.albumId)
+    suspend fun reconcile(volume: String, presence: FolderPresence) {
+        val albums = dao.albumsOnVolume(volume)
+        if (albums.isEmpty()) return
+        val ownersByAlbum = HashMap<String, MutableMap<String?, Int>>(albums.size * 2)
+        for (row in dao.volumeFolderOwners(volume)) {
+            ownersByAlbum.getOrPut(row.albumId) { HashMap() }[row.ownerPackageName] = row.itemCount
+        }
+        val hideRuleAlbumIds = dao.folderHideRuleAlbumIds().toHashSet()
+        val updates = ArrayList<Pair<AlbumEntity, Boolean>>()
+        val clearRules = ArrayList<String>()
+        for (album in albums) {
+            val owners = ownersByAlbum[album.albumId].orEmpty()
             val hasItems = owners.isNotEmpty()
             if (album.isDraft && !hasItems) continue
             val exists = if (hasItems) true else presence.exists(volume, album.path)
-            val current = if (exists == true) restore(album) else expire(album)
+            val expired = album.missingSinceMs != null && now() - album.missingSinceMs >= FolderPolicy.RETENTION_MS
+            val base = if (expired) AlbumEntity(album.albumId, album.volumeName, album.path, album.name,
+                missingSinceMs = album.missingSinceMs) else album
+            val current = if (exists == true && base.missingSinceMs != null) base.copy(missingSinceMs = null) else base
             val folderClass = FolderPolicy.classify(current.path, current.folderClass, owners)
             val missing = when (exists) {
                 true -> null
@@ -107,7 +121,13 @@ class AlbumRepository(private val database: MediaIndex, private val now: () -> L
                 null -> current.missingSinceMs
             }
             val changed = current.copy(folderClass = folderClass, missingSinceMs = missing, isDraft = false)
-            if (changed != album) dao.putAlbum(changed)
+            if (expired && album.albumId in hideRuleAlbumIds) clearRules += album.albumId
+            if (changed != album) updates += changed to (expired && album.albumId in hideRuleAlbumIds)
+        }
+        if (updates.isEmpty() && clearRules.isEmpty()) return
+        database.withTransaction {
+            for (id in clearRules) dao.clearFolderHideRules(id)
+            for ((changed, _) in updates) dao.putAlbum(changed)
         }
     }
 

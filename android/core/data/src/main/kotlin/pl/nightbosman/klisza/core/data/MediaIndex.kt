@@ -18,7 +18,7 @@ import pl.nightbosman.klisza.core.model.FolderPolicy
         HideRuleEntity::class, TrashEntity::class, BatchEntity::class, TransferQueueEntity::class,
         ReceiptEntity::class, MediaOpenEntity::class, CleanerIgnoreEntity::class, WatermarkPresetEntity::class,
         SourceAppEntity::class, EventLogEntity::class, VideoPositionEntity::class, ArchiveArrival::class],
-    version = 16,
+    version = 17,
     exportSchema = true,
 )
 abstract class MediaIndex : RoomDatabase() {
@@ -185,10 +185,37 @@ abstract class MediaIndex : RoomDatabase() {
                 db.execSQL("ALTER TABLE media_items ADD COLUMN albumAddedAtMs INTEGER")
             }
         }
+        val MIGRATION_16_17 = object : Migration(16, 17) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_albums_volumeName_hideScope` ON `albums` (`volumeName`, `hideScope`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_albums_path` ON `albums` (`path`)")
+                db.execSQL("DROP INDEX IF EXISTS `index_media_items_albumId`")
+                db.execSQL("DROP INDEX IF EXISTS `index_media_items_takenAt`")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_media_items_albumId_takenAt_mediaId` ON `media_items` (`albumId` ASC, `takenAt` DESC, `mediaId` ASC)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_media_items_takenAt_mediaId` ON `media_items` (`takenAt` DESC, `mediaId` ASC)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_media_items_enrichmentVersion` ON `media_items` (`enrichmentVersion`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_media_items_sizeBytes` ON `media_items` (`sizeBytes`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_media_items_mediaType_takenAt_mediaId` ON `media_items` (`mediaType` ASC, `takenAt` DESC, `mediaId` ASC)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_media_items_isPrivate` ON `media_items` (`isPrivate`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_media_items_ownerPackageName` ON `media_items` (`ownerPackageName`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_batches_finishedAtMs_state` ON `batches` (`finishedAtMs`, `state`)")
+                db.execSQL("DROP INDEX IF EXISTS `index_transfer_queue_batchId`")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transfer_queue_state` ON `transfer_queue` (`state`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_event_log_type_occurredAtMs` ON `event_log` (`type`, `occurredAtMs`)")
+            }
+        }
         fun open(context: Context, name: String = "media-index.db"): MediaIndex =
             Room.databaseBuilder(context.applicationContext, MediaIndex::class.java, name)
+                .addCallback(object : Callback() {
+                    override fun onOpen(db: SupportSQLiteDatabase) {
+                        // Keep temporary sort B-trees off flash and hold hot index pages in memory.
+                        db.query("PRAGMA temp_store = MEMORY").use { it.moveToFirst() }
+                        db.query("PRAGMA cache_size = -8000").use { it.moveToFirst() }
+                    }
+                })
                 .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
                     MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11,
-                    MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16).build()
+                    MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16,
+                    MIGRATION_16_17).build()
     }
 }

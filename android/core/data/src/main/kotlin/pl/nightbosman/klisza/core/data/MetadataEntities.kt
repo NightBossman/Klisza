@@ -7,7 +7,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import pl.nightbosman.klisza.core.model.*
 
-@Entity(tableName = "batches", indices = [Index("createdAtMs")])
+@Entity(tableName = "batches", indices = [Index("createdAtMs"), Index(value = ["finishedAtMs", "state"])])
 data class BatchEntity(
     @PrimaryKey val batchId: String,
     val createdAtMs: Long,
@@ -22,7 +22,7 @@ data class BatchEntity(
     @ColumnInfo(defaultValue = "0") val automaticArchive: Boolean = false,
 )
 
-@Entity(tableName = "transfer_queue", indices = [Index("batchId"), Index("mediaId"),
+@Entity(tableName = "transfer_queue", indices = [Index("mediaId"), Index("state"),
     Index(value = ["batchId", "mediaId"], unique = true), Index(value = ["batchId", "position"], unique = true)],
     foreignKeys = [ForeignKey(entity = BatchEntity::class, parentColumns = ["batchId"],
         childColumns = ["batchId"], onDelete = ForeignKey.RESTRICT),
@@ -94,9 +94,21 @@ data class SourceAppEntity(
     val label: String,
     val icon: ByteArray?,
     val updatedAtMs: Long,
-)
+) {
+    override fun equals(other: Any?): Boolean = other is SourceAppEntity &&
+        sourceApp == other.sourceApp && label == other.label &&
+        icon.contentEquals(other.icon) && updatedAtMs == other.updatedAtMs
 
-@Entity(tableName = "event_log", indices = [Index("occurredAtMs")])
+    override fun hashCode(): Int {
+        var hash = sourceApp.hashCode()
+        hash = 31 * hash + label.hashCode()
+        hash = 31 * hash + icon.contentHashCode()
+        hash = 31 * hash + updatedAtMs.hashCode()
+        return hash
+    }
+}
+
+@Entity(tableName = "event_log", indices = [Index("occurredAtMs"), Index(value = ["type", "occurredAtMs"])])
 data class EventLogEntity(
     @PrimaryKey(autoGenerate = true) val eventId: Long = 0,
     val occurredAtMs: Long,
