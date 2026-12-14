@@ -57,6 +57,8 @@ Dla emulatora Androida:
 cargo run -q --locked -p mock-ciemnia -- --bind 0.0.0.0 --advertise 10.0.2.2
 ```
 
+--name ustawia nazwę komputera w kodzie parowania i w odpowiedzi na parowanie, którą Klisza pokazuje w Centrum Ciemni (domyślnie Mock Ciemnia). Przyjmuje do 64 widocznych znaków bez znaków sterujących, np. --name "Pracownia Łódź" do zrzutów ekranu z emulatora.
+
 Dla urządzenia w tej samej sieci podaj w --advertise prywatny adres komputera i pozostaw --bind 0.0.0.0, albo użyj tego samego prywatnego adresu w obu opcjach. Dane z pairing.json można przekazać testowemu klientowi jako URI parowania. Nie ma nieszyfrowanego HTTP. Obowiązuje filtr prywatnych adresów IPv4 z rdzenia; narzędzie nie ogłasza mDNS, które należy do R. Zmiana portu przy restarcie wymaga jawnego --address i tego samego --fingerprint w mock-phone, jak opisano w jego README.
 
 ## Stan i granice symulacji

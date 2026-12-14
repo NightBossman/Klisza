@@ -43,7 +43,7 @@ impl MockServer {
         std::fs::create_dir_all(&options.directory)?;
         let server = ServerHandle::spawn(
             ServerConfig {
-                name: "Mock Ciemnia".into(),
+                name: options.name.clone(),
                 bind_address: options.bind,
                 preferred_port: options.port,
                 max_file_bytes: MEMORY_LIMIT,
@@ -67,7 +67,7 @@ impl MockServer {
             .map_err(|code| io::Error::other(code.to_string()))?;
         let pin = URL_SAFE_NO_PAD.encode(self.server.fingerprint);
         let mut uri = pairing_uri(
-            "Mock Ciemnia",
+            &self.options.name,
             &[self.options.advertise],
             session.address.port(),
             &session.code.token,

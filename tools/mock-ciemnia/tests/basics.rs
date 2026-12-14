@@ -27,6 +27,8 @@ fn parses_all_fault_switches_and_network_options() {
         "0",
         "--state-dir",
         "local/test",
+        "--name",
+        "Pracownia Łódź",
     ]);
     assert_eq!(value.faults.fail, Some(ErrorCode::C6));
     assert_eq!(value.faults.drop_after, Some(0));
@@ -35,6 +37,8 @@ fn parses_all_fault_switches_and_network_options() {
     assert_eq!(value.faults.slow.as_millis(), 23);
     assert!(value.bind.is_unspecified());
     assert_eq!(value.port, 0);
+    assert_eq!(value.name, "Pracownia Łódź");
+    assert_eq!(options(&[]).name, "Mock Ciemnia");
 }
 
 #[test]
@@ -52,6 +56,8 @@ fn rejects_ambiguous_unsafe_and_overflowing_options() {
         vec!["--bind", "8.8.8.8"],
         vec!["--advertise", "10.0.2.2"],
         vec!["--state-dir", ""],
+        vec!["--name", " "],
+        vec!["--name", "Pracownia\n"],
         vec!["--unknown", "1"],
     ] {
         assert!(cli::parse(args.into_iter().map(str::to_string)).is_err());
