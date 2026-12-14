@@ -161,7 +161,7 @@ Kolejność: O1 i O2 idą przed ikonami, bo publiczne repozytorium ma minuty Git
     - kontrola zgodności `res/` z `assets/` przechodzi w CI i łapie ręczną zmianę;
     - build, testy (w tym `PlatformSmokeTest`) i `icon-gen --check` przechodzą.
 
-  Wynik (2026-12-14): Część 1/2 ukończona: trzy warianty obu ikon, A · Odblask, B · Perforacja i C · Okno, zachowują kształt, układ i kolory bazowe, a głębię budują wyłącznie środkami VectorDrawable (D-420). Arkusze podglądu w `local/o3/` pokazują Kliszę w rozmiarach 48–192 px w trzech maskach na jasnej i ciemnej tapecie, warstwy adaptacyjne z paralaksą, porównanie z obecną ikoną oraz Ciemnię w rozmiarach 16–256 px na obu paskach zadań. Część 2/2 czeka na wybór wariantu przez właściciela.
+  Wynik (2026-12-14): Część 1/2 ukończona: trzy warianty obu ikon, A · Odblask, B · Perforacja i C · Okno, zachowują kształt, układ i kolory bazowe, a głębię budują wyłącznie środkami VectorDrawable (D-420). Arkusze podglądu w `local/o3/` pokazują Kliszę w rozmiarach 48–192 px w trzech maskach na jasnej i ciemnej tapecie, warstwy adaptacyjne z paralaksą, porównanie z obecną ikoną oraz Ciemnię w rozmiarach 16–256 px na obu paskach zadań. Właściciel wybrał wariant C · Okno, który wdraża część 2/2 (D-421).
 
 - **O4 · Ikona Ciemni według tego samego wzoru.**
   - Zawartość:

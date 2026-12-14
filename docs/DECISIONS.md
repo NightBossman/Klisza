@@ -2553,3 +2553,7 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 
   Arkusze PNG renderuje Edge bez okna (Skia, jak Android) z SVG i stron HTML. Generator `local/o3/build.py` i skrypt `render.ps1` zostają poza repozytorium na potrzeby części 2/2. Maski launchera to koło, squircle z AOSP i zaokrąglony kwadrat o promieniu 23%, zbliżony do MIUI.
 - **Dlaczego:** VectorDrawable nie ma rozmyć ani filtrów (D-410), więc głębia musi wynikać z gradientów i półprzezroczystych kształtów, które dadzą się przenieść do XML bez zmiany wyglądu. Trzy poziomy głębi dają właścicielowi realny wybór bez zmiany kształtu z O-3.
+
+### D-421 · Wariant C · Okno dla ikon Kliszy i Ciemni (etap O3)
+- **Decyzja:** Właściciel wybrał w rozmowie wariant C · Okno z arkusza O3 (D-420). Wybór zastępuje zatwierdzenie ikon z O-3, zgodnie z D-007 i planem pętli 2. Część 2/2 wdraża w Kliszy wariant C bez zmian, także z jaśniejszym niebem w kadrze przy słońcu, a O4 przenosi na Ciemnię jego odpowiednik. Klatki 16–24 px Ciemni dostają uproszczone źródło z płaską Lampą.
+- **Dlaczego:** Punkt zatrzymania z planu O3 oddaje wybór wariantu właścicielowi. Arkusz pokazywał wszystkie rozmiary i maski, więc wybór obejmuje też wygląd wariantu C w małych rozmiarach.
