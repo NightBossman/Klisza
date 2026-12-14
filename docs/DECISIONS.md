@@ -2523,4 +2523,11 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 - **Decyzja:**
   - Reguła 10 AGENTS.md zakazuje wyzwalaczy, które dają kodowi z forka dostęp do sekretów albo tokenu z zapisem, w tym `pull_request_target` i `workflow_run` po przebiegu z forka. Workflow mają dziś tylko `push`, `workflow_dispatch` i `workflow_call`, a `release.yml` reaguje wyłącznie na tagi `v*`.
   - Tagi `v*` chroni reguła repozytorium przed usunięciem i przeniesieniem. Nieudane wydanie naprawia się kolejnym numerem patch (PULAPKI).
-- **Dlaczego:** Po upublicznieniu każdy może zrobić fork i otworzyć PR. Kod z forka uruchomiony z sekretami podpisu mógłby je wykraść, a przeniesiony tag podmieniłby pliki, które Obtainium i użytkownicy już sprawdzili.
+  - Widoczność zmieniono na publiczną po wyraźnej zgodzie właściciela w rozmowie (2026-12-14). Ustawienia potwierdzone przez `gh api`:
+    - opis po polsku, 10 tematów z planu, Issues włączone, Projects, Wiki i Discussions wyłączone;
+    - prywatne zgłaszanie luk oraz skanowanie sekretów z blokadą wypychania; wzorce ogólne i sprawdzanie ważności zostają domyślnie wyłączone;
+    - alerty Dependabota bez aktualizacji bezpieczeństwa i bez `dependabot.yml`, więc Dependabot nie otwiera PR-ów;
+    - token Actions tylko do odczytu, bez zatwierdzania PR-ów, zatwierdzanie przebiegów z forków dla wszystkich zewnętrznych współtwórców i wymóg przypinania akcji do pełnego SHA;
+    - reguły `main` (usuwanie i wymuszone wypychanie) oraz `release-tags` dla `refs/tags/v*` (usuwanie, zmiana i wymuszone wypychanie), obie bez wyjątków, także dla właściciela.
+  - Wykres zależności widzi `Cargo.lock` z manifestami Cargo (158 pakietów) i 7 akcji z workflow. Gradle nie jest widoczny bez akcji przesyłania zależności, której plan nie dodaje, więc alerty nie obejmują zależności Kliszy.
+- **Dlaczego:** Po upublicznieniu każdy może zrobić fork i otworzyć PR. Kod z forka uruchomiony z sekretami podpisu mógłby je wykraść, a przeniesiony tag podmieniłby pliki, które Obtainium i użytkownicy już sprawdzili. Reguły bez wyjątków chronią też przed pomyłką agenta działającego z tokenem właściciela. Reguła wymaga wyłączenia w ustawieniach, więc obejście zawsze jest świadomą decyzją właściciela.

@@ -127,6 +127,8 @@ Kolejność: O1 i O2 idą przed ikonami, bo publiczne repozytorium ma minuty Git
     - `releases/latest/download/klisza.apk` i `ciemnia.exe` odpowiadają bez uwierzytelnienia (tylko nagłówki, bez pobierania pliku);
     - instrukcja Obtainium w README działa bez tokenu.
 
+  Wynik (2026-12-14): Po zgodzie właściciela repozytorium jest publiczne, a `gh api` potwierdza opis, tematy, prywatne zgłaszanie luk, skanowanie sekretów z blokadą wypychania, alerty Dependabota bez PR-ów, reguły dla `main` i tagów `v*`, token tylko do odczytu, zatwierdzanie przebiegów z forków i wymóg przypinania akcji do SHA (D-417). `klisza.apk` i `ciemnia.exe` z `releases/latest` odpowiadają bez logowania, a anonimowe API wydań, z którego korzysta Obtainium, pokazuje 1.0.12 jako stabilne. `release.yml` tworzy atestacje pochodzenia przez `actions/attest`, sprawdzane przy 1.1.0 (D-416). Dopisek z planu do reguły 20 (ponowne uruchomienie zadania CI) nie wszedł do AGENTS.md, więc reguła 20 i D-330 są bez zmian.
+
 - **O3 · Ikona Kliszy z głębią.**
   - **Część 1/2 · Warianty obu ikon.**
     - 2–3 warianty Kliszy i odpowiadające im warianty Ciemni, pokazane razem, bo spójność obu ikon jest celem.
