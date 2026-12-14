@@ -7,7 +7,7 @@ class DeviceNameTest {
     @Test
     fun retailNameWinsOverModelCodeAndUserNameOnlyWhenItIsNotTheCode() {
         assertEquals("POCO X3 Pro", chooseDeviceName(" POCO X3 Pro ", "M2102J20SG", "Xiaomi", "M2102J20SG"))
-        assertEquals("Telefon Łukasza", chooseDeviceName(null, "Telefon Łukasza", "Xiaomi", "M2102J20SG"))
+        assertEquals("Telefon Łucji", chooseDeviceName(null, "Telefon Łucji", "Xiaomi", "M2102J20SG"))
         assertEquals("Xiaomi M2102J20SG", chooseDeviceName(null, "M2102J20SG", "Xiaomi", "M2102J20SG"))
         assertEquals("Xiaomi M2102J20SG", chooseDeviceName("", "xiaomi m2102j20sg", "Xiaomi", "M2102J20SG"))
         assertEquals("Google Pixel 8", chooseDeviceName(null, null, "Google", "Pixel 8"))
