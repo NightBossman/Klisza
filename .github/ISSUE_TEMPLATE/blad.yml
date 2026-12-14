@@ -1,0 +1,60 @@
+name: Błąd
+description: Klisza albo Ciemnia działa inaczej, niż powinna.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Nie wklejaj prywatnych danych: nazw plików i albumów, adresów IP, nazw sieci ani zdjęć. Usuń je także z dziennika i zrzutów ekranu.
+        Luki w zabezpieczeniach zgłaszaj prywatnie według [SECURITY.md](https://github.com/NightBossman/Klisza/blob/main/SECURITY.md).
+  - type: input
+    id: klisza
+    attributes:
+      label: Wersja Kliszy
+      description: Widać ją na górze Dziennika zdarzeń w Centrum Ciemni albo w ustawieniach Androida w informacjach o aplikacji.
+      placeholder: np. 1.0.12
+    validations:
+      required: true
+  - type: input
+    id: ciemnia
+    attributes:
+      label: Wersja Ciemni
+      description: Widać ją w oknie „O programie Ciemnia” w menu zasobnika. Wpisz „nie dotyczy”, jeśli błąd nie dotyczy Ciemni.
+      placeholder: np. 1.0.12
+    validations:
+      required: true
+  - type: input
+    id: telefon
+    attributes:
+      label: Telefon i Android
+      placeholder: np. POCO X3 Pro, Android 13, MIUI 14
+    validations:
+      required: true
+  - type: textarea
+    id: kroki
+    attributes:
+      label: Kroki
+      description: Co trzeba zrobić, żeby błąd się pojawił?
+      placeholder: |
+        1. Otwórz …
+        2. Wybierz …
+    validations:
+      required: true
+  - type: textarea
+    id: oczekiwany
+    attributes:
+      label: Wynik oczekiwany
+    validations:
+      required: true
+  - type: textarea
+    id: faktyczny
+    attributes:
+      label: Wynik faktyczny
+    validations:
+      required: true
+  - type: textarea
+    id: dziennik
+    attributes:
+      label: Dziennik zdarzeń
+      description: Jeśli błąd dotyczy przesyłania, otwórz Dziennik zdarzeń w Centrum Ciemni, wybierz „Kopiuj dziennik” i wklej potrzebny fragment.
+      render: text

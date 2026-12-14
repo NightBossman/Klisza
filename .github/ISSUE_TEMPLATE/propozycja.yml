@@ -1,0 +1,32 @@
+name: Propozycja
+description: Pomysł na nową funkcję albo zmianę w Kliszy lub Ciemni.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Projekt prowadzi jedna osoba, więc nie każda propozycja trafi do planu. Nie wklejaj prywatnych danych: nazw plików i albumów, adresów IP, nazw sieci ani zdjęć.
+  - type: dropdown
+    id: aplikacja
+    attributes:
+      label: Czego dotyczy propozycja?
+      options:
+        - Klisza
+        - Ciemnia
+        - Klisza i Ciemnia
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: Co chcesz zrobić i co dziś w tym przeszkadza?
+    validations:
+      required: true
+  - type: textarea
+    id: propozycja
+    attributes:
+      label: Propozycja
+      description: Jak według ciebie powinno to działać?
+    validations:
+      required: true

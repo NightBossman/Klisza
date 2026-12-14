@@ -2506,3 +2506,11 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
   - CRT MSVC linkowany statycznie, Rich Edit i API Androida to biblioteki systemowe w rozumieniu GPL.
   - Teksty aplikacji nie mówią o zastrzeżonych prawach. Klisza nie ma ekranu licencji, a okno „O programie Ciemnia” pokazuje `THIRD_PARTY_NOTICES.md`, którego wstęp odsyłał do zastrzeżenia praw. Teraz podaje GPL-3.0-or-later z odnośnikiem do tekstu licencji.
 - **Dlaczego:** Plan O1 wymaga sprawdzenia zależności przed zmianą licencji (D-409). GitHub rozpoznaje licencję po samym tekście, więc dopisek o późniejszych wersjach w `LICENSE` mógłby zepsuć to rozpoznanie.
+
+### D-415 · SECURITY.md, formularze zgłoszeń i filtr CI (etap O1)
+- **Decyzja:**
+  - `SECURITY.md` podaje pełny odcisk SHA-256 certyfikatu podpisu APK w postaci, którą wypisuje `apksigner verify --print-certs`. Odcisk odczytano z APK 1.0.12 zainstalowanego na POCO, którego suma zgadza się z wydaniem. Prywatne zgłaszanie luk włącza dopiero O2, więc do tego czasu odnośnik do formularza luki nie działa.
+  - Formularze „Błąd” i „Propozycja” używają domyślnych etykiet GitHuba `bug` i `enhancement`, bo formularz nie tworzy brakujących etykiet. Wersję Kliszy podaje nagłówek Dziennika zdarzeń, a wersję Ciemni okno „O programie Ciemnia”.
+  - Z README zniknęła sekcja ustawień GitHuba dla właściciela. Opis i tematy ustawia O2, a wgranie obrazu podglądu zostaje zadaniem właściciela w O5.
+  - Filtr `paths` w `ci.yml` pomija `LICENSE` i `.github/ISSUE_TEMPLATE/**`. `SECURITY.md` pomijał już wzorzec `**/*.md`. Żaden krok buildu, testów ani generatorów tych plików nie czyta, a ich nazwy sprawdza też hook repo-guard przy commicie. `.gitignore` zostaje w CI, bo od niego zależy lista nieśledzonych plików w repo-guard.
+- **Dlaczego:** Repozytorium ma być publiczne w O2, więc pliki dla odwiedzających muszą być gotowe wcześniej. Push samych formularzy albo licencji nie powinien zużywać minut CI (reguła 21).
