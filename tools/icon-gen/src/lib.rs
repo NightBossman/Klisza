@@ -6,6 +6,9 @@ pub use vector::vector_drawable;
 
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 pub const APP_SIZES: &[u32] = &[16, 20, 24, 32, 48, 64, 256];
+/// Gradients and soft rings turn into noise at these sizes, so Ciemnia takes
+/// them from the flat `ciemnia-icon-small.svg` (DS-GRAFIKA-1).
+pub const SMALL_APP_SIZES: &[u32] = &[16, 20, 24];
 pub const TRAY_SIZES: &[u32] = &[16, 20, 24, 32, 40, 48];
 const KLISZA_ICONS: &str = "assets/icons/klisza";
 const ANDROID_RES: &str = "android/app/src/main/res";
@@ -43,15 +46,20 @@ pub fn render(svg: &str, size: u32) -> Result<Vec<u8>> {
 }
 
 pub fn ico(svg: &str, sizes: &[u32]) -> Result<Vec<u8>> {
+    ico_frames(&sizes.iter().map(|size| (svg, *size)).collect::<Vec<_>>())
+}
+
+pub fn ico_frames(frames: &[(&str, u32)]) -> Result<Vec<u8>> {
+    let sizes: Vec<_> = frames.iter().map(|(_, size)| *size).collect();
     if sizes.is_empty()
         || sizes.iter().any(|size| *size == 0 || *size > 256)
         || sizes.windows(2).any(|pair| pair[0] >= pair[1])
     {
         return Err("ICO sizes must be increasing, unique and between 1 and 256".into());
     }
-    let images = sizes
+    let images = frames
         .iter()
-        .map(|size| render(svg, *size))
+        .map(|(svg, size)| render(svg, *size))
         .collect::<Result<Vec<_>>>()?;
     let mut result = vec![0, 0, 1, 0];
     result.extend_from_slice(&(sizes.len() as u16).to_le_bytes());
@@ -76,9 +84,18 @@ pub fn generate(root: &Path) -> Result<Vec<(String, Vec<u8>)>> {
         let svg = fs::read_to_string(root.join(format!("assets/icons/{app}/{app}-icon.svg")))?;
         outputs.push((format!("docs/img/{app}-icon.png"), render(&svg, 512)?));
         if app == "ciemnia" {
+            let small =
+                fs::read_to_string(root.join("assets/icons/ciemnia/ciemnia-icon-small.svg"))?;
+            let frames: Vec<_> = APP_SIZES
+                .iter()
+                .map(|size| match SMALL_APP_SIZES.contains(size) {
+                    true => (small.as_str(), *size),
+                    false => (svg.as_str(), *size),
+                })
+                .collect();
             outputs.push((
                 "desktop/ciemnia/resources/ciemnia.ico".into(),
-                ico(&svg, APP_SIZES)?,
+                ico_frames(&frames)?,
             ));
         }
     }

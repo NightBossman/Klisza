@@ -1,4 +1,6 @@
-use icon_gen::{APP_SIZES, TRAY_SIZES, generate, ico, render, vector_drawable, write_or_check};
+use icon_gen::{
+    APP_SIZES, SMALL_APP_SIZES, TRAY_SIZES, generate, ico, render, vector_drawable, write_or_check,
+};
 use resvg::tiny_skia::{Pixmap, PixmapPaint, Transform};
 use std::{collections::BTreeSet, fs, path::Path};
 
@@ -88,6 +90,66 @@ fn launcher_layers_have_depth_and_system_tinted_icons_stay_flat() {
             .filter(|color| *color != "00000000")
             .collect();
         assert_eq!(colors.len(), 1, "{name}");
+    }
+}
+
+fn ciemnia_source(name: &str) -> String {
+    fs::read_to_string(root().join(format!("assets/icons/ciemnia/{name}.svg"))).unwrap()
+}
+
+#[test]
+fn ciemnia_icon_has_depth_and_its_small_frame_source_stays_flat() {
+    let full = ciemnia_source("ciemnia-icon");
+    let small = ciemnia_source("ciemnia-icon-small");
+    for text in [&full, &small] {
+        assert!(!text.contains("c2pa") && !text.contains("<metadata"));
+    }
+    assert!(full.contains("<linearGradient") && full.contains("<radialGradient"));
+    assert!(full.contains("fill-opacity=\"0.0"));
+    assert!(!small.contains("<linearGradient"));
+    assert_eq!(small.matches("<radialGradient").count(), 1);
+    assert!(
+        small
+            .match_indices("-opacity=\"")
+            .all(|(index, _)| small[index..].starts_with("-opacity=\"1\""))
+    );
+    let mark: BTreeSet<_> = ["fill=\"#", "stroke=\"#"]
+        .iter()
+        .flat_map(|key| {
+            small
+                .match_indices(key)
+                .map(|(index, key)| &small[index + key.len() - 1..index + key.len() + 6])
+        })
+        .collect();
+    assert_eq!(mark, BTreeSet::from(["#F2542D"]));
+}
+
+#[test]
+fn ciemnia_ico_frames_match_their_sources() {
+    let ico = fs::read(root().join("desktop/ciemnia/resources/ciemnia.ico")).unwrap();
+    let (full, small) = (
+        ciemnia_source("ciemnia-icon"),
+        ciemnia_source("ciemnia-icon-small"),
+    );
+    assert_eq!(
+        u16::from_le_bytes([ico[4], ico[5]]) as usize,
+        APP_SIZES.len()
+    );
+    for (index, size) in APP_SIZES.iter().enumerate() {
+        let entry = &ico[6 + index * 16..6 + index * 16 + 16];
+        let length = u32::from_le_bytes(entry[8..12].try_into().unwrap()) as usize;
+        let offset = u32::from_le_bytes(entry[12..16].try_into().unwrap()) as usize;
+        let source = if SMALL_APP_SIZES.contains(size) {
+            &small
+        } else {
+            &full
+        };
+        let frame = &ico[offset..offset + length];
+        assert_eq!(frame, render(source, *size).unwrap(), "{size} px");
+        let image = Pixmap::decode_png(frame).unwrap();
+        for corner in [0, *size - 1] {
+            assert_eq!(image.pixel(corner, corner).unwrap().alpha(), 0, "{size} px");
+        }
     }
 }
 

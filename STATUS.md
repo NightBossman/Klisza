@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 1.0.12 · Aktywna pętla: 2 (docs/plans/LOOP-2.md) · Pętla 1 zamknięta (docs/plans/LOOP-1.md)
-Bieżący etap: O4 · Ikona Ciemni według tego samego wzoru (nierozpoczęty)
+Bieżący etap: O4 · Ikona Ciemni według tego samego wzoru (w toku)
 
 ## Kategorie
 Pętla 2: O ⏳ (O1–O3 ✅) · Pętla 1: A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ · H ✅ · T ✅ · W ✅
@@ -21,7 +21,9 @@ Pętla 2: O ⏳ (O1–O3 ✅) · Pętla 1: A ✅ · P ✅ · R ✅ · B ✅ · C
 - Dalej O5, O6 i wydanie 1.1.0 z pierwszym sprawdzeniem `gh attestation verify`. Kolejne kategorie pętli 2 dopisuje właściciel.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- Zrobione: `ciemnia-icon.svg` (wariant C, przycięty do kafla) i `ciemnia-icon-small.svg` (płaska Lampa) z `local/o3/build.py export-ciemnia`; `icon-gen` bierze klatki 16–24 z małego źródła; `ciemnia.ico` i `docs/img/ciemnia-icon.png` wygenerowane; testy `icon-gen` 10/10.
+- Zostało: arkusz `podglad-ikon.png` (`local/o3/podglad.py`), DESIGN 13 (13.1–13.4), D-423, build release Ciemni z `verify-icons.ps1` i limitem rozmiaru, testy Ciemni, zamknięcie etapu.
+- Lokalnie nie ma `pwsh`: skrypty uruchamiaj przez `powershell -NoProfile -ExecutionPolicy Bypass -File`.
 
 ## Zadania właściciela (najwyżej 5)
 - Po wydaniu 1.1.0 obejrzyj na POCO nową ikonę Kliszy (wariant C, D-421): ekran główny, ekran startowy przy uruchomieniu z ikony i ikonę w kolorach motywu, jeśli MIUI ją pokazuje. Ekran powitania sprawdziłem na wersji debug.
