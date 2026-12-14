@@ -29,6 +29,8 @@ fn parses_all_fault_switches_and_network_options() {
         "local/test",
         "--name",
         "Pracownia Łódź",
+        "--save-root",
+        "D:\\Zdjęcia\\Ciemnia",
     ]);
     assert_eq!(value.faults.fail, Some(ErrorCode::C6));
     assert_eq!(value.faults.drop_after, Some(0));
@@ -38,6 +40,7 @@ fn parses_all_fault_switches_and_network_options() {
     assert!(value.bind.is_unspecified());
     assert_eq!(value.port, 0);
     assert_eq!(value.name, "Pracownia Łódź");
+    assert_eq!(value.save_root, "D:\\Zdjęcia\\Ciemnia");
     assert_eq!(options(&[]).name, "Mock Ciemnia");
 }
 
@@ -58,6 +61,7 @@ fn rejects_ambiguous_unsafe_and_overflowing_options() {
         vec!["--state-dir", ""],
         vec!["--name", " "],
         vec!["--name", "Pracownia\n"],
+        vec!["--save-root", ""],
         vec!["--unknown", "1"],
     ] {
         assert!(cli::parse(args.into_iter().map(str::to_string)).is_err());
@@ -109,4 +113,19 @@ fn test_identity_survives_restart_and_corruption_never_regenerates() {
     std::fs::write(&path, vec![b' '; 1024 * 1024 + 1]).unwrap();
     assert!(LocalSecrets::open(path).is_err());
     std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn status_reports_the_chosen_save_root_text() {
+    use mock_ciemnia::storage::MemoryStorage;
+    let storage = MemoryStorage::new(1, false);
+    assert_eq!(
+        storage.status().unwrap().save_root_display,
+        "Simulated memory storage"
+    );
+    let storage = storage.with_save_root("D:\\Zdjęcia\\Ciemnia");
+    assert_eq!(
+        storage.status().unwrap().save_root_display,
+        "D:\\Zdjęcia\\Ciemnia"
+    );
 }

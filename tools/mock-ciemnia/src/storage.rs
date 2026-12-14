@@ -25,6 +25,7 @@ pub struct MemoryStorage {
     albums: HashMap<String, String>,
     free_bytes: u64,
     wrong_hash: bool,
+    save_root: String,
 }
 
 impl MemoryStorage {
@@ -35,7 +36,13 @@ impl MemoryStorage {
             albums: HashMap::new(),
             free_bytes,
             wrong_hash,
+            save_root: "Simulated memory storage".into(),
         }
+    }
+    /// Only the text Klisza shows as the save folder changes; bytes stay in memory.
+    pub fn with_save_root(mut self, save_root: &str) -> Self {
+        save_root.clone_into(&mut self.save_root);
+        self
     }
     fn reserved(&self) -> u64 {
         self.files
@@ -100,7 +107,7 @@ impl MemoryStorage {
 impl Storage for MemoryStorage {
     fn status(&self) -> StorageResult<StorageStatus> {
         Ok(StorageStatus {
-            save_root_display: "Simulated memory storage".into(),
+            save_root_display: self.save_root.clone(),
             free_bytes: self.free_bytes.saturating_sub(self.used()),
             subfolder_layout: SubfolderLayout::ByAlbum,
         })

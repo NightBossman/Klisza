@@ -1,7 +1,7 @@
 use ciemnia_core::{protocol::ERROR_CATALOG, server::TestFaults};
 use std::{net::Ipv4Addr, path::PathBuf, time::Duration};
 
-pub const HELP: &str = "mock-ciemnia [--state-dir <path>] [--bind <IPv4>] [--advertise <IPv4>] [--port <n>]\n  [--name <text>] [--fail <E-code>] [--drop-after <bytes>] [--wrong-hash] [--free-bytes <n>] [--slow <ms>]\nCommands on stdin: pair, on, off, forget, status, quit. Pairing URI is saved locally.";
+pub const HELP: &str = "mock-ciemnia [--state-dir <path>] [--bind <IPv4>] [--advertise <IPv4>] [--port <n>]\n  [--name <text>] [--save-root <text>] [--fail <E-code>] [--drop-after <bytes>] [--wrong-hash] [--free-bytes <n>] [--slow <ms>]\nCommands on stdin: pair, on, off, forget, status, quit. Pairing URI is saved locally.";
 
 pub struct Options {
     pub directory: PathBuf,
@@ -9,6 +9,7 @@ pub struct Options {
     pub advertise: Ipv4Addr,
     pub port: u16,
     pub name: String,
+    pub save_root: String,
     pub faults: TestFaults,
     pub wrong_hash: bool,
     pub free_bytes: u64,
@@ -22,6 +23,7 @@ impl Default for Options {
             advertise: Ipv4Addr::LOCALHOST,
             port: 50850,
             name: "Mock Ciemnia".into(),
+            save_root: "Simulated memory storage".into(),
             faults: TestFaults::default(),
             wrong_hash: false,
             free_bytes: 100_000_000_000,
@@ -52,8 +54,10 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Option<Options>, 
                 options.advertise = value.parse().map_err(|_| "invalid advertised address")?
             }
             "--port" => options.port = value.parse().map_err(|_| "invalid port")?,
-            "--name" if valid_name(&value) => options.name = value,
+            "--name" if valid_text(&value, 64) => options.name = value,
             "--name" => return Err("name must be visible text up to 64 characters"),
+            "--save-root" if valid_text(&value, 260) => options.save_root = value,
+            "--save-root" => return Err("save root must be visible text up to 260 characters"),
             "--drop-after" => options.faults.drop_after = Some(number(&value)?),
             "--free-bytes" => options.free_bytes = number(&value)?,
             "--slow" => {
@@ -86,8 +90,10 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Option<Options>, 
 }
 
 /// Klisza rejects blank names and control characters in the pairing reply.
-fn valid_name(value: &str) -> bool {
-    !value.trim().is_empty() && value.chars().count() <= 64 && !value.chars().any(char::is_control)
+fn valid_text(value: &str, limit: usize) -> bool {
+    !value.trim().is_empty()
+        && value.chars().count() <= limit
+        && !value.chars().any(char::is_control)
 }
 
 fn number(value: &str) -> Result<u64, &'static str> {

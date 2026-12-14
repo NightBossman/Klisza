@@ -30,10 +30,10 @@ pub struct MockServer {
 
 impl MockServer {
     pub fn start(options: cli::Options) -> io::Result<Self> {
-        let storage = Box::new(storage::MemoryStorage::new(
-            options.free_bytes,
-            options.wrong_hash,
-        ));
+        let storage = Box::new(
+            storage::MemoryStorage::new(options.free_bytes, options.wrong_hash)
+                .with_save_root(&options.save_root),
+        );
         Self::start_with_storage(options, storage)
     }
     pub fn start_with_storage(
