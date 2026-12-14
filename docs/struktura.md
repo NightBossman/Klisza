@@ -49,6 +49,7 @@ Monorepo (D-003). Ten plik opisuje, gdzie co leży i jakie zależności są dozw
 ├── assets/                      wzorce graficzne (paczka 4), tylko do odczytu poza generatorami
 │   ├── icons/                   ikony Kliszy, Ciemni, zasobnika, znak UI, podgląd
 │   ├── lucide/                  przypięta wersja SVG Lucide i jej LICENSE (tworzy A6)
+│   ├── readme/                  źródła banera README (jasny i ciemny)
 │   ├── social/                  obraz podglądu repozytorium
 │   └── design-makieta.png
 └── docs/
@@ -56,7 +57,7 @@ Monorepo (D-003). Ten plik opisuje, gdzie co leży i jakie zależności są dozw
     ├── plans/LOOP-1.md          plan pętli 1; kolejne pętle: LOOP-2.md itd.
     ├── plans/LOOP-1-RAPORT.md   raport zgodności na koniec pętli (W4)
     ├── backlog/                 notatki właściciela, nigdy do realizacji (D-015)
-    └── img/                     zrzuty ekranu do README (z emulatora, D-104)
+    └── img/                     banery, ikony i zrzuty ekranu do README (D-104, D-424–426)
 ```
 
 ## Android: moduły i zależności
@@ -128,7 +129,9 @@ Generowane pliki trafiają do repo, a CI sprawdza, że ponowne wygenerowanie nie
 - `desktop/ciemnia/resources/*.ico` z `icon-gen`;
 - warstwy launchera w `assets/icons/klisza/android/` i kopie ikon Kliszy w `android/app/src/main/res/` z `icon-gen`;
 - ikony Lucide w Kotlinie z `lucide-gen`;
-- zrzuty w `docs/img/` z emulatora.
+- banery README w `docs/img/` i `assets/social/social-preview.png` z `icon-gen`.
+
+Zrzuty ekranu w `docs/img/` nie są generowane w CI. Zrzuty Kliszy pochodzą z emulatora z danymi demonstracyjnymi (D-425), a okno parowania i menu Ciemni z testów renderowania z danymi demonstracyjnymi (D-426).
 
 Pliki generowane mają w pierwszej linii komentarz „wygenerowane przez …, nie edytować”, który mieści się w limicie 3 linii (D-011).
 

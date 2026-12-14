@@ -1,30 +1,27 @@
-# Klisza i Ciemnia
-
-<table>
-  <tr>
-    <td><img src="docs/img/klisza-icon.png" width="56" alt=""></td>
-    <td><strong>Klisza</strong> to galeria zdjęć i filmów na Androida.</td>
-    <td><img src="docs/img/ciemnia-icon.png" width="56" alt=""></td>
-    <td><strong>Ciemnia</strong> odbiera pliki z Kliszy na komputerze z Windowsem.</td>
-  </tr>
-</table>
+<h1>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/banner-dark.png">
+  <img src="docs/img/banner-light.png" width="100%" alt="Klisza i Ciemnia. Galeria zdjęć i filmów na Androida i jej domowy odbiornik na Windows">
+</picture>
+</h1>
 
 [![Stan buildu CI](https://github.com/NightBossman/Klisza/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/NightBossman/Klisza/actions/workflows/ci.yml)
 [![Wersja 1.0.12](https://img.shields.io/badge/wersja-1.0.12-b56a26)](https://github.com/NightBossman/Klisza/releases/tag/v1.0.12)
 ![Android 13+](https://img.shields.io/badge/Android-13%2B-3d7450)
 ![Windows 10 i 11](https://img.shields.io/badge/Windows-10%20%2F%2011-3368a1)
+[![Licencja GPL-3.0-or-later](https://img.shields.io/badge/licencja-GPL--3.0--or--later-6b5e52)](LICENSE)
 
-Klisza porządkuje zdjęcia i filmy zapisane na telefonie. Gdy chcesz zachować kopię, wysyła wybrane elementy lub nowe pliki z albumów archiwizowanych do Ciemni w sieci lokalnej. Kopie trafiają do wybranego folderu na PC i są dostępne w Eksploratorze plików. Galeria działa samodzielnie, a połączenie z Ciemnią jest potrzebne do wysyłki i sprawdzania kopii.
+**Klisza** to galeria zdjęć i filmów na Androida, a **Ciemnia** odbiera z niej pliki na komputerze z Windowsem. Klisza porządkuje zdjęcia i filmy zapisane na telefonie. Gdy chcesz zachować kopię, wysyła wybrane elementy lub nowe pliki z albumów archiwizowanych do Ciemni w sieci lokalnej. Kopie trafiają do wybranego folderu na PC i są dostępne w Eksploratorze plików. Galeria działa samodzielnie, a połączenie z Ciemnią jest potrzebne do wysyłki i sprawdzania kopii.
 
 ## Funkcje
 
 ### Klisza na Androida
 
-- **Zdjęcia i Przeglądarka.** Wstęga z nagłówkami dat, szybkie przewijanie, siatka 4/8/12 kolumn i zaznaczanie przeciąganiem. Przeglądarka obsługuje zdjęcia ruchome, animowane GIF i WebP oraz filmy z Paskiem klatek i regulacją prędkości. Zdjęcie można skopiować do schowka, także przytrzymując je przez 1,5 s, i wkleić w innej aplikacji.
-- **Albumy.** Własne foldery i okładki, liczba elementów dodanych od północy, Ulubione, Zrzuty ekranu, przenoszenie i kopiowanie z opcją „Cofnij”, ukrywanie folderów oraz Znak wodny zapisywany na kopii zdjęcia.
+- **Zdjęcia i Przeglądarka.** Wstęga z nagłówkami dat, uchwyt szybkiego przewijania z dymkiem daty, siatka 4/8/12 kolumn zmieniana szczypaniem i zaznaczanie przeciąganiem. Przeglądarka obsługuje zdjęcia ruchome, animowane GIF i WebP oraz filmy z Paskiem klatek i regulacją prędkości. Zdjęcie można skopiować do schowka opcją „Kopiuj” albo przytrzymując je przez 1,5 s.
+- **Albumy.** Sekcja „Aparat, filmy i zrzuty”, własne foldery i okładki, liczba elementów dodanych od północy, Ulubione, sortowanie w kolekcjach, „Dodaj album”, przenoszenie i kopiowanie z opcją „Cofnij”, ukrywanie folderów (także podpowiedź ukrycia pamięci podręcznej aplikacji) oraz Znak wodny zapisywany na kopii zdjęcia.
 - **Prywatne i Kosz.** Dostęp do Prywatnych przez odcisk palca lub blokadę ekranu telefonu. Pliki w Prywatnych są przechowywane bez szyfrowania. Kosz przywraca element w oryginalnym folderze i ma konfigurowalną retencję.
-- **Statystyki i Sprzątacz.** Rekordy galerii, podziały według źródeł i formatów oraz wykresy. Sprzątacz wyszukuje m.in. Duplikaty, Podobne i stare zrzuty ekranu, z podglądem przed przeniesieniem do Kosza.
-- **Centrum Ciemni.** Parowanie kodem QR, trwała Kolejka Paczek, Historia, powiadomienia i diagnostyka. Znacznik „Na PC” pojawia się po potwierdzonym odbiorze. Albumy archiwizowane mogą automatycznie wysyłać nowe pliki, a „Usuń po potwierdzeniu odbioru” wstrzymuje retencję w Koszu do czasu odebrania pliku.
+- **Statystyki i Sprzątacz.** Rekordy galerii, podziały według źródeł i formatów oraz wykresy. Sprzątacz wyszukuje Duplikaty, Podobne, Duże i nieotwierane, Stare zrzuty ekranu, Bardzo ciemne, Rozmazane, Malutkie obrazki i Największe filmy, z podglądem przed przeniesieniem do Kosza.
+- **Centrum Ciemni.** Parowanie kodem QR, także zeskanowanym aparatem systemowym, trwała Kolejka Paczek, Historia, powiadomienia, „Testuj połączenie” i Dziennik zdarzeń. Znacznik „Na PC” pojawia się po potwierdzonym odbiorze. Albumy archiwizowane mogą automatycznie wysyłać nowe pliki, a „Usuń po potwierdzeniu odbioru” wstrzymuje retencję w Koszu do czasu odebrania pliku. „Rozłącz Kliszę” usuwa sparowanie.
 
 ### Ciemnia na Windows
 
@@ -34,20 +31,31 @@ Klisza porządkuje zdjęcia i filmy zapisane na telefonie. Gdy chcesz zachować 
 
 ## Zrzuty ekranu
 
+### Klisza
+
 <table>
   <tr>
-    <td><img src="docs/img/klisza-zdjecia.png" width="240" alt="Wstęga ze zdjęciami i filmami w siatce czterech kolumn"></td>
-    <td><img src="docs/img/klisza-przegladarka.png" width="240" alt="Pełnoekranowa Przeglądarka ze zdjęciem i paskiem akcji"></td>
-    <td><img src="docs/img/klisza-albumy.png" width="240" alt="Zakładka Albumy z kolekcjami i okładkami folderów"></td>
+    <td align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/klisza-zdjecia-dark.png"><img src="docs/img/klisza-zdjecia-light.png" width="230" alt="Zakładka Zdjęcia: wstęga z nagłówkami dni, siatka czterech kolumn i znaczniki Na PC"></picture><br>Zdjęcia</td>
+    <td align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/klisza-albumy-dark.png"><img src="docs/img/klisza-albumy-light.png" width="230" alt="Zakładka Albumy: skróty Ulubione, Prywatne, Dodaj album i Kosz oraz okładki albumów"></picture><br>Albumy</td>
+    <td align="center"><img src="docs/img/klisza-przegladarka.png" width="230" alt="Przeglądarka: zdjęcie na całym ekranie z datą, źródłem i dolnym paskiem akcji"><br>Przeglądarka</td>
   </tr>
   <tr>
-    <td>Zdjęcia</td>
-    <td>Przeglądarka</td>
-    <td>Albumy</td>
+    <td align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/klisza-sprzatacz-dark.png"><img src="docs/img/klisza-sprzatacz-light.png" width="230" alt="Sprzątacz: miejsce do odzyskania i kategorie Duplikaty, Podobne, Bardzo ciemne, Rozmazane i Malutkie obrazki"></picture><br>Sprzątacz</td>
+    <td align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/klisza-statystyki-dark.png"><img src="docs/img/klisza-statystyki-light.png" width="230" alt="Statystyki: liczby, rekordy i podziały galerii"></picture><br>Statystyki</td>
+    <td align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/klisza-centrum-dark.png"><img src="docs/img/klisza-centrum-light.png" width="230" alt="Centrum Ciemni: okno ciemni z połączonym komputerem, Kolejka i Historia z odebraną Paczką"></picture><br>Centrum Ciemni</td>
   </tr>
 </table>
 
-Zrzuty pochodzą z emulatora Androida 13 z Kliszą z wydania 0.11.0 i danymi z [generatora demonstracyjnego](tools/demo-media/README.md).
+### Ciemnia
+
+<table>
+  <tr>
+    <td align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/ciemnia-parowanie-dark.png"><img src="docs/img/ciemnia-parowanie-light.png" width="300" alt="Okno Sparuj Kliszę z kodem QR, nazwą komputera, adresami, portem i odliczaniem"></picture><br>Okno parowania</td>
+    <td align="center"><img src="docs/img/ciemnia-menu.png" width="277" alt="Menu zasobnika Ciemni z odbieraniem, folderem zapisu, ustawieniami i parowaniem"><br>Menu zasobnika</td>
+  </tr>
+</table>
+
+Zrzuty pokazują jasny albo ciemny motyw, zależnie od motywu GitHuba. Klisza pochodzi z wydania 1.0.12 na emulatorze Androida 13 z danymi z [generatora demonstracyjnego](tools/demo-media/README.md), a Przeglądarka jest zawsze ciemna. Okno parowania i menu Ciemni rysują testy z przykładową nazwą komputera, adresami, folderem i telefonem.
 
 ## Architektura
 
@@ -95,7 +103,7 @@ gh attestation verify ciemnia.exe --repo NightBossman/Klisza
 ### Klisza przez Obtainium
 
 1. Zainstaluj [Obtainium z oficjalnego wydania](https://github.com/ImranR98/Obtainium/releases).
-2. W Obtainium dodaj aplikację z adresem `https://github.com/NightBossman/Klisza`. Wydanie 1.0.12 jest dostępne w domyślnym trybie wydań stabilnych.
+2. W Obtainium dodaj aplikację z adresem `https://github.com/NightBossman/Klisza`. Obtainium pobiera najnowsze wydanie stabilne bez tokenu GitHuba.
 3. Wybierz **Instaluj** lub **Aktualizuj**. Przy pierwszej instalacji Android może poprosić o zgodę na instalowanie APK przez Obtainium.
 
 ### Klisza przez ADB
@@ -173,12 +181,12 @@ Debug APK powstaje w `android/app/build/outputs/apk/debug/`, a Ciemnia w `target
 | [`android/`](android/) | Klisza, moduły Kotlin i Compose, testy oraz Baseline Profile. |
 | [`desktop/`](desktop/) | Ciemnia, przenośny rdzeń odbiornika i integracja z Windowsem. |
 | [`tools/`](tools/) | Generatory, strażnik repozytorium i narzędzia do prób protokołu. |
-| [`assets/`](assets/) | Źródła ikon i obrazu podglądu repozytorium. |
+| [`assets/`](assets/) | Źródła ikon, banerów README i obrazu podglądu repozytorium. |
 | [`docs/`](docs/) | Specyfikacje, decyzje, dokumentacja testów i plan prac. |
 
 ## Dokumentacja i pętle
 
-Prace są podzielone na pętle, kategorie oraz etapy z warunkami ukończenia i listami kontrolnymi właściciela. [STATUS.md](STATUS.md) wskazuje bieżący etap, [plan pętli 2](docs/plans/LOOP-2.md) opisuje bieżący zakres, a [plan pętli 1](docs/plans/LOOP-1.md) pierwszą wersję, a [CHANGELOG.md](CHANGELOG.md) zbiera zmiany widoczne w wydaniach.
+Prace są podzielone na pętle, kategorie oraz etapy z warunkami ukończenia i listami kontrolnymi właściciela. [STATUS.md](STATUS.md) wskazuje bieżący etap, a [plan pętli 2](docs/plans/LOOP-2.md) opisuje bieżący zakres. [Plan pętli 1](docs/plans/LOOP-1.md) opisuje pierwszą wersję, a [CHANGELOG.md](CHANGELOG.md) zbiera zmiany widoczne w wydaniach.
 
 [Raport zgodności pętli 1](docs/plans/LOOP-1-RAPORT.md) łączy wymagania z testami, próbami odbioru i wynikami pomiarów.
 
