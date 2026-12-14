@@ -2539,3 +2539,17 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 ### D-419 · rustls 0.23.46 po alertach Dependabota (poprawka U)
 - **Decyzja:** Ciemnia, `ciemnia-core`, `mock-ciemnia` i `mock-phone` przypinają `rustls` 0.23.46 zamiast 0.23.45 (D-122, D-124). W `Cargo.lock` zmienia się tylko ten pakiet, a jego zależności i licencja (Apache-2.0 OR ISC OR MIT) zostają bez zmian. Wykaz licencji podaje nową wersję.
 - **Dlaczego:** Po upublicznieniu Dependabot zgłosił cztery porady dla `rustls` < 0.23.46: średnią GHSA-c8m5-c952-6cm4 (formatowanie debug sesji ujawnia sekrety TLS) i trzy niskie (GHSA-h2v8-394m-p7vv, GHSA-w44r-93j7-qv28, GHSA-vp88-798v-h67f). Żadna porada nie dotyczy wprost serwera Ciemni: nie formatuje on obiektów TLS przez Debug, nie włącza funkcji `brotli`, a poprawki ClientHello i ECH dotyczą klienta, którego używają tylko `mock-phone` i testy. Aktualizacja zamyka alerty, żeby nie zasłaniały przyszłych.
+
+### D-420 · Warianty ikon z głębią i arkusz podglądu (etap O3)
+- **Decyzja:** Arkusz pokazuje trzy warianty, a każdy ma parę Klisza i Ciemnia:
+  - **A · Odblask:** gradienty na znaku, odblask górnej krawędzi kadru, światło u góry tła i miękki cień pod kadrem. Ciemnia ma gradienty Lampy, czerwoną poświatę wokół słońca i przyciemnione brzegi tła.
+  - **B · Perforacja:** znak płaski z odblaskiem, perforacja kliszy nad i pod kadrem, wyraźniejszy cień. Ciemnia ma perforację w kolorze Lampy i poświatę wokół słońca.
+  - **C · Okno:** kadr jak okno z cieniem wewnątrz, poświata słońca, światło na grzbiecie wzgórza, wgłębione odbicie i daleki cień. W Ciemni kadr świeci jak lampa ciemniowa.
+
+  Warianty używają tylko środków VectorDrawable: ścieżek z kryciem, gradientów liniowych i kołowych radialnych oraz przycinania ścieżką.
+  - Miękki cień i poświata to 10–17 nałożonych pierścieni o kryciu 2–4,5%. Przy 4–6 warstwach w zbliżeniu 340 px widać było schodki.
+  - Cień leży w warstwie tła, a znak w warstwie przedniej, więc paralaksa launchera przesuwa znak względem cienia.
+  - Ciemnia w 16 i 24 px jest pokazana z uproszczonego źródła z O4: płaska Lampa na tle z przyciemnionymi brzegami.
+
+  Arkusze PNG renderuje Edge bez okna (Skia, jak Android) z SVG i stron HTML. Generator `local/o3/build.py` i skrypt `render.ps1` zostają poza repozytorium na potrzeby części 2/2. Maski launchera to koło, squircle z AOSP i zaokrąglony kwadrat o promieniu 23%, zbliżony do MIUI.
+- **Dlaczego:** VectorDrawable nie ma rozmyć ani filtrów (D-410), więc głębia musi wynikać z gradientów i półprzezroczystych kształtów, które dadzą się przenieść do XML bez zmiany wyglądu. Trzy poziomy głębi dają właścicielowi realny wybór bez zmiany kształtu z O-3.
