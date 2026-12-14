@@ -2557,3 +2557,11 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 ### D-421 · Wariant C · Okno dla ikon Kliszy i Ciemni (etap O3)
 - **Decyzja:** Właściciel wybrał w rozmowie wariant C · Okno z arkusza O3 (D-420). Wybór zastępuje zatwierdzenie ikon z O-3, zgodnie z D-007 i planem pętli 2. Część 2/2 wdraża w Kliszy wariant C bez zmian, także z jaśniejszym niebem w kadrze przy słońcu, a O4 przenosi na Ciemnię jego odpowiednik. Klatki 16–24 px Ciemni dostają uproszczone źródło z płaską Lampą.
 - **Dlaczego:** Punkt zatrzymania z planu O3 oddaje wybór wariantu właścicielowi. Arkusz pokazywał wszystkie rozmiary i maski, więc wybór obejmuje też wygląd wariantu C w małych rozmiarach.
+
+### D-422 · VectorDrawable launchera generowany z SVG przez icon-gen (etap O3)
+- **Decyzja:** `icon-gen` zamienia `adaptive-background.svg` i `adaptive-foreground.svg` na VectorDrawable w `assets/icons/klisza/android/` przez drzewo `usvg` i kopiuje wszystkie pięć plików ikon Androida do `res/` (`mipmap-anydpi-v26`, `drawable`).
+  - `--check` porównuje XML bez względu na końce linii CRLF. Dotychczasowy krok CI i `tools/test-generators.ps1` (dwa nowe przypadki) łapią więc ręczną zmianę w `res/`.
+  - Konwerter odrzuca to, czego VectorDrawable nie narysuje: krycie grupy, maski, filtry, mieszanie, obrót i pochylenie, przerywane linie, wzorce, przekształcone gradienty i gradienty radialne z ogniskiem. Łuki zamienia na krzywe Béziera trzeciego stopnia.
+  - Warstwa monochromatyczna i ikona powiadomień zostają ręcznie pisanym płaskim XML, który `icon-gen` tylko kopiuje.
+  - Test sprawdza, że `klisza-icon.svg` odpowiada złożeniu warstw adaptacyjnych z dokładnością do 2 na kanał.
+- **Dlaczego:** SVG są jedynym źródłem dla PNG w README, podglądów i Androida, więc XML nie rozjedzie się z kompozytem. `usvg` przychodzi razem z `resvg`, którego `icon-gen` już używa, więc nie ma nowej zależności. Plan dopuszcza kontrolę przez `icon-gen --check` albo test.

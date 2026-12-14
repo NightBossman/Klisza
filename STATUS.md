@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 1.0.12 · Aktywna pętla: 2 (docs/plans/LOOP-2.md) · Pętla 1 zamknięta (docs/plans/LOOP-1.md)
-Bieżący etap: O3 · Ikona Kliszy z głębią · część 2/2 (nierozpoczęta, wybrany wariant C · Okno, D-421)
+Bieżący etap: O3 · Ikona Kliszy z głębią · część 2/2 (w toku, wariant C · Okno, D-421)
 
 ## Kategorie
 Pętla 2: O ⏳ (O1–O2 ✅, O3 1/2 ✅) · Pętla 1: A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ · H ✅ · T ✅ · W ✅
@@ -21,9 +21,9 @@ Pętla 2: O ⏳ (O1–O2 ✅, O3 1/2 ✅) · Pętla 1: A ✅ · P ✅ · R ✅ �
 - Dalej O4, O5, O6 i wydanie 1.1.0 z pierwszym sprawdzeniem `gh attestation verify`. Kolejne kategorie pętli 2 dopisuje właściciel.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- O3 · część 1/2 ukończona (D-420). Właściciel wybrał wariant C · Okno (D-421), więc część 2/2 wdraża go bez zmian.
-- Źródło wariantu C: gałęzie `v == "c"` w `local/o3/build.py` (funkcje `klisza()` i `ciemnia()` zwracają warstwy tła i przodu w płótnie 108) i SVG w `local/o3/svg/`. Arkusze odtwarza `powershell -ExecutionPolicy Bypass -File local/o3/render.ps1`.
-- Przy przenoszeniu do XML: tylko gradienty kołowe, cienie jako pierścienie w warstwie tła, nowe SVG bez metadanych C2PA.
+- O3 · część 2/2 w toku, wariant C · Okno (D-421). Krok 1 gotowy: źródła SVG wariantu C, `icon-gen` generuje VectorDrawable i kopie w `res/` (D-422), testy `icon-gen` 8/8, `:app:processDebugResources` przechodzi.
+- Zostało: nowy `assets/icons/podglad-ikon.png`, DESIGN 13 z DS-GRAFIKA-4, pełny build Androida, `PlatformSmokeTest` na POCO, sprawdzenie launchera i ekranu startowego oraz wynik etapu.
+- Źródło wariantu C: gałęzie `v == "c"` w `local/o3/build.py`, eksport do `assets/` przez `python local/o3/build.py export assets/icons/klisza`. `test-generators.ps1` w PS 5.1 daje fałszywy błąd, CI używa pwsh.
 
 ## Zadania właściciela (najwyżej 5)
 - Repozytorium jest publiczne. Zalogowany obejrzyj `issues/new/choose`: formularze „Błąd” i „Propozycja”, odnośnik „Luka w zabezpieczeniach”, brak pustego zgłoszenia. W zakładce Security sprawdź przycisk „Report a vulnerability”.
