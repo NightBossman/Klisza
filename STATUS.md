@@ -21,8 +21,8 @@ Pętla 2: O ⏳ (O1–O3 ✅) · Pętla 1: A ✅ · P ✅ · R ✅ · B ✅ · C
 - Dalej O5, O6 i wydanie 1.1.0 z pierwszym sprawdzeniem `gh attestation verify`. Kolejne kategorie pętli 2 dopisuje właściciel.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- Zrobione: `ciemnia-icon.svg` (wariant C, przycięty do kafla) i `ciemnia-icon-small.svg` (płaska Lampa) z `local/o3/build.py export-ciemnia`; `icon-gen` bierze klatki 16–24 z małego źródła; `ciemnia.ico` i `docs/img/ciemnia-icon.png` wygenerowane; testy `icon-gen` 10/10.
-- Zostało: arkusz `podglad-ikon.png` (`local/o3/podglad.py`), DESIGN 13 (13.1–13.4), D-423, build release Ciemni z `verify-icons.ps1` i limitem rozmiaru, testy Ciemni, zamknięcie etapu.
+- Zrobione: `ciemnia-icon.svg` (wariant C, przycięty do kafla) i `ciemnia-icon-small.svg` (płaska Lampa); `icon-gen` bierze klatki 16–24 z małego źródła; `ciemnia.ico`, `docs/img/ciemnia-icon.png`, `podglad-ikon.png` (1400×1023, pas klatek ICO), DESIGN 13, `struktura.md` i D-423.
+- Zostało: build release Ciemni, `verify-icons.ps1`, `check-ciemnia-size.ps1`, testy Rust (`icon-gen`, biblioteka Ciemni), repo-guard, README, zamknięcie etapu i push z CI.
 - Lokalnie nie ma `pwsh`: skrypty uruchamiaj przez `powershell -NoProfile -ExecutionPolicy Bypass -File`.
 
 ## Zadania właściciela (najwyżej 5)

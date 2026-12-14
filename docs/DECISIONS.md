@@ -2565,3 +2565,11 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
   - Warstwa monochromatyczna i ikona powiadomień zostają ręcznie pisanym płaskim XML, który `icon-gen` tylko kopiuje.
   - Test sprawdza, że `klisza-icon.svg` odpowiada złożeniu warstw adaptacyjnych z dokładnością do 2 na kanał.
 - **Dlaczego:** SVG są jedynym źródłem dla PNG w README, podglądów i Androida, więc XML nie rozjedzie się z kompozytem. `usvg` przychodzi razem z `resvg`, którego `icon-gen` już używa, więc nie ma nowej zależności. Plan dopuszcza kontrolę przez `icon-gen --check` albo test.
+
+### D-423 · Ikona Ciemni z głębią i płaskie małe klatki ICO (etap O4)
+- **Decyzja:** `ciemnia-icon.svg` to odpowiednik wariantu C z arkusza O3 (D-421) bez zmian kolorów i geometrii, eksportowany tym samym generatorem co Klisza, bez metadanych C2PA.
+  - Kompozyt jest przycięty do kafla jak `klisza-icon.svg`, więc żaden pierścień cienia ani poświaty nie zabarwi przezroczystych narożników klatek ICO, także po zmianie ich zasięgu.
+  - Klatki 16, 20 i 24 px pochodzą z `ciemnia-icon-small.svg`: kafel z winietą wariantu C i płaski znak w kolorze Lampy, jak na arkuszu, który oglądał właściciel. Klatki 32–256 px, w tym 64 px do powiadomień Windows i 32 px do dymka zasobnika, mają pełną głębię.
+  - `icon-gen` składa ICO z par źródło i rozmiar (`ico_frames`), a próg małych klatek to stała `SMALL_APP_SIZES`. Test porównuje każdą klatkę zapisanego `ciemnia.ico` z renderem właściwego źródła.
+  - Arkusz `podglad-ikon.png` dostał pas z prawdziwymi klatkami ICO na ciemnym i jasnym pasku zadań, w 1:1 i w zbliżeniu, zamiast renderu SVG w przeglądarce.
+- **Dlaczego:** Plan wymaga głębi w klatkach 32–256 px i osobnego źródła dla małych klatek. Narożniki ICO muszą zostać przezroczyste, bo na pasku zadań nawet słaby cień byłby widoczny jako ciemna obwódka. Klatki z ICO na arkuszu pokazują to, co naprawdę dostaje Windows.

@@ -428,7 +428,7 @@ Obie ikony mają tę samą geometrię: zaokrąglony kadr, który krzywa S dzieli
 - **Klisza (pozytyw):** jasne tło w gradiencie Maski, znak w kolorze Atramentu, odbicie prześwituje tłem.
 - **Ciemnia (negatyw):** tło Ciemni z poświatą, znak w kolorze Lampy, odbicie prześwituje ciemnością.
 
-Od pętli 2 ikony mają głębię wariantu C · Okno (D-421). Kadr jest oknem z cieniem wewnątrz, przez które widać scenę. Słońce w Kliszy ma ciepłą poświatę, a grzbiet wzgórza jasną krawędź. Odbicie jest wgłębione w ziemi, a kadr rzuca na tło miękki cień. Kształt, układ i kolory bazowe są takie jak wyżej.
+Od pętli 2 ikony mają głębię wariantu C · Okno (D-421). Kadr jest oknem z cieniem wewnątrz, przez które widać scenę. Słońce w Kliszy ma ciepłą poświatę, a grzbiet wzgórza jasną krawędź. Odbicie jest wgłębione w ziemi, a kadr rzuca na tło miękki cień. W Ciemni kadr świeci jak lampa ciemniowa: czerwona poświata otacza kadr i wypełnia niebo wokół słońca, a znak ma gradienty Lampy. Kształt, układ i kolory bazowe są takie jak wyżej.
 
 ### 13.2 Geometria (płótno 108)
 
@@ -440,25 +440,27 @@ Od pętli 2 ikony mają głębię wariantu C · Okno (D-421). Kadr jest oknem z 
 | Odbicie | koło (65, 65), r 6, wycięte z ziemi |
 | Strefa bezpieczna | znak mieści się w okręgu o średnicy 66 wokół środka |
 | Głębia Kliszy | światło tła z (30, 24), r 78; cień kadru przesunięty o (1,6; 3,6), 17 pierścieni co 0,4 w warstwie tła; poświata słońca r 20; cień wewnątrz kadru 32,4–39; obrys kadru w gradiencie po przekątnej |
+| Głębia Ciemni | winieta tła z (54, 46), r 46; poświata Lampy wokół kadru, 14 pierścieni co 0,45; cień kadru przesunięty o (1,6; 3,6), 17 pierścieni co 0,4; poświata nieba r 22; cień wewnątrz kadru 32,4–39; obrys kadru w gradiencie po przekątnej; całość przycięta do kafla |
 
 ### 13.3 Pliki
 
 | Plik | Przeznaczenie |
 |---|---|
 | `assets/icons/klisza/klisza-icon.svg`, `assets/icons/ciemnia/ciemnia-icon.svg` | Kompozyty 1024 px (obszar widoczny 72 z 108): README, podglądy, źródło `.ico` |
+| `assets/icons/ciemnia/ciemnia-icon-small.svg` | Uproszczone źródło klatek ICO 16–24 px: płaska Lampa na tle z winietą |
 | `assets/icons/klisza/adaptive-*.svg` | Źródła warstw adaptacyjnych: tło z cieniem kadru, przód z głębią, płaski monochrom |
 | `assets/icons/klisza/android/*.xml` | VectorDrawable tła i przodu wygenerowane z SVG przez `icon-gen` oraz ręcznie pisane `ic_launcher.xml`, monochrom i ikona powiadomień. `icon-gen` kopiuje wszystkie do `res/` |
 | `assets/icons/klisza/notification-icon.svg`, `android/ic_stat_klisza.xml` | Mała ikona powiadomień |
 | `assets/icons/ciemnia/tray/tray-<stan>-<motyw>.svg` | Ikony zasobnika 16×16: stany `idle`, `receiving`, `paused`, `unpaired`, `error` × motyw paska `light`/`dark` |
 | `assets/icons/ui/ciemnia-glyph.svg` | Znak Ciemni w konwencji Lucide do interfejsu Kliszy |
 | `assets/social/social-preview.svg` i `.png` | Obraz podglądu repozytorium 1280×640 (D-104) |
-| `assets/icons/podglad-ikon.png` | Arkusz podglądowy: rozmiary, maski launchera, monochrom, zasobnik w 16/24/32 px |
+| `assets/icons/podglad-ikon.png` | Arkusz podglądowy: rozmiary, maski launchera, monochrom, klatki ICO Ciemni na obu paskach zadań, zasobnik w 16/24/32 px |
 | `assets/design-makieta.png` | Poglądowa makieta czterech ekranów w palecie z sekcji 3. Wskazuje kierunek, a nie wymiary co do piksela; w razie rozbieżności wiąże tekst tego dokumentu. |
 
 ### 13.4 Generowanie przez agenta
 
 - **DS-GRAFIKA-1** `tools/icon-gen`, narzędzie w Rust na bazie `resvg`, generuje:
-  - `ciemnia.ico` (16, 20, 24, 32, 48, 64, 256) z `ciemnia-icon.svg`;
+  - `ciemnia.ico` (16, 20, 24, 32, 48, 64, 256): klatki 32–256 z `ciemnia-icon.svg`, a 16, 20 i 24 z `ciemnia-icon-small.svg`, bo gradienty i cienie zamieniają się tam w szum. Powiadomienia Windows biorą klatkę 64 px z zasobu EXE;
   - ikony zasobnika `.ico` (16, 20, 24, 32, 40, 48) dla każdego stanu i motywu. Windows bierze rozmiar małej ikony według skalowania ekranu: 16 px przy 100%, 20 przy 125%, 24 przy 150% i 32 przy 200%;
   - pliki PNG do README;
   - VectorDrawable tła i przodu ikony launchera z `adaptive-background.svg` i `adaptive-foreground.svg`. Generator odrzuca funkcje SVG, których VectorDrawable nie rysuje, zamiast je przybliżać;
@@ -474,7 +476,8 @@ Od pętli 2 ikony mają głębię wariantu C · Okno (D-421). Kadr jest oknem z 
 - **DS-GRAFIKA-4** Ikony aplikacji z głębią i płaskie wyjątki (D-410, D-421):
   - Głębię budują wyłącznie środki VectorDrawable: gradienty liniowe i kołowe radialne, półprzezroczyste kształty i przycinanie ścieżką. Miękki cień i poświata to nałożone pierścienie o kryciu kilku procent, bo VectorDrawable nie ma rozmyć.
   - Cień kadru leży w warstwie tła, a znak w warstwie przedniej, więc paralaksa launchera przesuwa znak względem cienia.
-  - Płaskie zostają: warstwa monochromatyczna, ikona powiadomień, znak Ciemni w interfejsie Kliszy i ikony zasobnika, bo system je przebarwia. Klatki ICO 16–24 px mają uproszczone źródło (O4).
+  - Płaskie zostają: warstwa monochromatyczna, ikona powiadomień, znak Ciemni w interfejsie Kliszy i ikony zasobnika, bo system je przebarwia. Klatki ICO Ciemni 16–24 px mają uproszczone źródło z płaską Lampą na tle z winietą.
+  - Kompozyt `ciemnia-icon.svg` jest przycięty do kafla, więc cień i poświata nie zabarwiają przezroczystych narożników klatek ICO.
   - Kompozyt `klisza-icon.svg` odpowiada złożeniu warstw adaptacyjnych.
 
 ## 14. Ciemnia: wygląd w Windows

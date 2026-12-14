@@ -250,8 +250,8 @@ Kotlin udostępnia KliszaIcons (linia 1,75) i KliszaBadgeIcons (2,25), z rozszer
 | Wymaganie | Kontrola A6 |
 |---|---|
 | DS-IKONY-1–3 | 46 ikon z tabeli i znak Ciemni; testy parsera oraz testy JVM rozmiaru, buforowania, obrysów i wypełnień. |
-| DS-GRAFIKA-1 | Odczyt wszystkich klatek ICO i ich rozmiarów/alpha; deterministyczność; --check; siedem negatywnych prób CLI w test-generators.ps1, w tym zmiana i brak pliku ikony w `res/`; test konwersji SVG → VectorDrawable i odrzucania nieobsługiwanych funkcji; verify-icons.ps1 porównuje zasoby PE z ICO. |
-| DS-GRAFIKA-4 | Test `icon-gen`: warstwy launchera mają gradienty liniowe i radialne oraz krycie, monochrom i ikona powiadomień mają jeden kolor bez gradientów, a `klisza-icon.svg` odpowiada złożeniu warstw (O3). |
+| DS-GRAFIKA-1 | Odczyt wszystkich klatek ICO i ich rozmiarów/alpha; klatki `ciemnia.ico` równe renderom źródeł, 16–24 px z uproszczonego, z przezroczystymi narożnikami; deterministyczność; --check; siedem negatywnych prób CLI w test-generators.ps1, w tym zmiana i brak pliku ikony w `res/`; test konwersji SVG → VectorDrawable i odrzucania nieobsługiwanych funkcji; verify-icons.ps1 porównuje zasoby PE z ICO. |
+| DS-GRAFIKA-4 | Test `icon-gen`: warstwy launchera mają gradienty liniowe i radialne oraz krycie, monochrom i ikona powiadomień mają jeden kolor bez gradientów, a `klisza-icon.svg` odpowiada złożeniu warstw (O3). `ciemnia-icon.svg` ma gradienty i krycie, a `ciemnia-icon-small.svg` jedną winietę i znak w samym kolorze Lampy; obie bez metadanych C2PA (O4). |
 | DS-GRAFIKA-2 | Render każdego stanu i motywu; test pikseli Lampy, krycia 45%, pustego słońca i czerwonego błędu. Przełączanie zasobnika w czasie działania należy do R5. |
 
 ## Kontrakt protokołu od P1
