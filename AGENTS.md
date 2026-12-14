@@ -128,7 +128,7 @@ Gdzie szukać, gdy etap wymaga szerszego kontekstu:
     - Nie usuwasz ani nie osłabiasz kontroli (testy, lint, clippy, podpis, repo-guard, generatory), żeby zmieścić się w czasie. Wolno je przenieść do równoległego zadania.
     - Zmianę sprawdzasz na tymczasowej gałęzi `ci/…`, na której workflow uruchamia tylko zmieniane zadania. Potem usuwasz gałąź i jej cache (`gh cache delete`).
     - Commit `ci(<etap>): …`, decyzja w dzienniku, czasy przed i po w raporcie. Jeśli nie zdążysz, wpisujesz problem do „Długu technicznego”.
-21. **CI a dokumentacja.** Push zmieniający tylko dokumentację nie uruchamia CI (filtr `paths` w `.github/workflows/ci.yml`).
+21. **CI a dokumentacja.** Push zmieniający tylko dokumentację, `LICENSE` albo formularze w `.github/ISSUE_TEMPLATE/` nie uruchamia CI (filtr `paths` w `.github/workflows/ci.yml`).
     - Nie wymuszasz wtedy CI: bez `gh workflow run`, `gh run rerun`, pustych commitów i bez czekania na wynik. W raporcie piszesz „CI pominięte: tylko dokumentacja”.
     - Dokumenty czytane przez build lub testy (np. `docs/PROTOCOL.md`, `docs/DESIGN.md`, `THIRD_PARTY_NOTICES.md`) są w filtrze wyjątkami i uruchamiają CI. Nowy taki plik dopisujesz do wyjątków w tym samym commicie.
     - `STATUS.md` i `CHANGELOG.md` są dokumentacją: limit linii `STATUS.md` sprawdza hook repo-guard przy commicie, a `CHANGELOG.md` workflow wydania.

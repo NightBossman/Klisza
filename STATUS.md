@@ -22,7 +22,7 @@ Pętla 2: O ⏳ · Pętla 1: A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ 
 - Dalej O3 (warianty ikon i wybór właściciela), O4, O5, O6 i wydanie 1.1.0. Kolejne kategorie pętli 2 dopisuje właściciel.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- O1: audyt (D-413), `LICENSE` (D-414), `SECURITY.md`, formularze (D-415), README i porządki w STATUS (`docs/plans/LOOP-1-ODBIOR.md`) zrobione. Został filtr `paths` w `ci.yml` (`!LICENSE`, `!.github/ISSUE_TEMPLATE/**`), linia „Wynik” w LOOP-2, push i sprawdzenie formularzy przez GraphQL `issueTemplates`.
+- O1: wszystkie zmiany etapu zrobione, z filtrem `paths` w `ci.yml` i regułą 21 AGENTS. Została linia „Wynik” w LOOP-2, wpis w „Ostatnich etapach”, push (CI ruszy przez `ci.yml` i `Cargo.toml`) i sprawdzenie formularzy przez GraphQL `issueTemplates`.
 
 ## Zadania właściciela (najwyżej 5)
 - POCO ma wydanie 1.0.12: plik identyczny z `klisza.apk` z GitHuba, `versionCode` 10012. Sprawdź (D-411): tapnięcie w galerię zaraz po zamknięciu albumu, Przeglądarki, Ustawień i Prywatnych, tapnięcie kafelka pod koniec wyhamowania, Opcje zaraz po przesunięciu w Przeglądarce, chwycenie uchwytu, zaznaczanie przeciąganiem przy krawędzi, szczypanie 4/8/12, przełączniki Ustawień, Pasek klatek, podgląd Znaku wodnego z kafelkami i przerwanie zapisu kopii. Zamknij arkusze Opcje i Dodaj do albumu gestem w dół: nie powinny wracać. W Dodaj do albumu wpisz kilka liter w wyszukiwarce (klawiatura zostaje) i przytrzymaj kafelek z długą nazwą (pełna nazwa w podpowiedzi). Ciemnia 1.0.12 różni się od 1.0.11 tylko numerem wersji.
