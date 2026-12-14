@@ -21,8 +21,8 @@ Pętla 2: O ⏳ (O1–O4 ✅) · Pętla 1: A ✅ · P ✅ · R ✅ · B ✅ · C
 - Dalej O6 i wydanie 1.1.0 z pierwszym sprawdzeniem `gh attestation verify`. Kolejne kategorie pętli 2 dopisuje właściciel.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- Zrobione: banery i obraz podglądu w `icon-gen` (D-424), `mock-ciemnia --name/--save-root`, zrzuty Kliszy w `docs/img/klisza-*-{light,dark}.png` i `klisza-przegladarka.png` (D-425).
-- Zostało: zrzuty Ciemni (okno parowania z testu z `CIEMNIA_PAIRING_RENDER_DIR`, menu zasobnika), README z `<picture>` i usunięcie starych zrzutów, kontrole, zamknięcie.
+- Zrobione: banery i obraz podglądu w `icon-gen` (D-424), zrzuty Kliszy w `docs/img/klisza-*` (D-425), zrzuty Ciemni `ciemnia-parowanie-{light,dark}.png` i `ciemnia-menu.png` z testów (D-426).
+- Zostało: README z `<picture>`, usunięcie starych `klisza-zdjecia.png` i `klisza-albumy.png`, pełne testy Rust, push, podgląd README na GitHubie w obu motywach, zamknięcie.
 - Emulator i tymczasowe SDK są w `local/o5/` (AVD `o5`, port 5584): usuń je na koniec etapu. Na komputerze nie ma `pwsh`, skrypty uruchamiaj przez `powershell -NoProfile -ExecutionPolicy Bypass -File …`.
 
 ## Zadania właściciela (najwyżej 5)

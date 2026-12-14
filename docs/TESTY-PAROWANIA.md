@@ -22,7 +22,9 @@ Polecenie modułu: `cargo test -q --locked -p ciemnia pairing`. Wykonuje 15 test
 
 ## Podglądy i odbiór właściciela
 
-Opcjonalna zmienna `CIEMNIA_PAIRING_RENDER_DIR` wskazuje ignorowany lokalny folder obrazów testu `native_pixels_decode_to_exact_uri_in_both_themes_at_four_densities`. Obrazy zawierają wyłącznie demonstracyjny kod, nazwę i adresy; nie są fotografiami ani danymi instalacji właściciela. Podglądy PrintWindow pozwalają sprawdzić geometrię oraz jednolite tło zastępcze, lecz nie potwierdzają materiału kompozytora DWM.
+Opcjonalna zmienna `CIEMNIA_PAIRING_RENDER_DIR` wskazuje ignorowany lokalny folder obrazów testu `native_pixels_decode_to_exact_uri_in_both_themes_at_four_densities`. Obrazy zawierają wyłącznie demonstracyjny kod, nazwę i adresy, w tym samym formacie danych komputera co prawdziwe okno (`pairing::details`); nie są fotografiami ani danymi instalacji właściciela. Podglądy PrintWindow obejmują sam obszar klienta, bo ramkę PrintWindow rysuje zastępczo, inaczej niż DWM. Pozwalają sprawdzić geometrię oraz jednolite tło zastępcze, lecz nie potwierdzają materiału kompozytora DWM.
+
+Test `native_menu_with_demo_data_renders_every_top_level_item` jest pomijany w zwykłym przebiegu, bo otwiera prawdziwe menu zasobnika na pulpicie. Uruchomiony z `--ignored` pokazuje menu z danymi demonstracyjnymi (Pixel 7, `D:\Zdjęcia\Ciemnia`), przechwytuje je i zamyka przez `WM_CANCELMODE`. Ze zmienną `CIEMNIA_MENU_RENDER_DIR` zapisuje obraz menu do README (D-426).
 
 - [ ] Otwórz „Sparuj nowe urządzenie…”. Sprawdź wyśrodkowanie, pozostawanie na wierzchu i czytelność QR, instrukcji, danych komputera oraz odliczania.
 - [ ] Przy otwartym oknie zmień motyw aplikacji Windows i skalę DPI albo przenieś okno między monitorami. QR pozostaje czarny na białym; na Windows 11 22H2 lub nowszym sprawdź Mica oraz ciemny pasek tytułu. Na starszym Windows lub przy odmowie DWM tło jest jednolite (D-151).

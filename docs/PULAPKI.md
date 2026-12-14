@@ -88,6 +88,10 @@ Przy wydaniu 1.0.10 ten sam test padł w CI na main (`rust-windows-test`, przebi
 
 W O1 `gh api /licenses/gpl-3.0` w Git Bash skończyło się błędem `invalid API endpoint: "C:/Program Files/Git/licenses/gpl-3.0"`, bo MSYS przepisał argument z wiodącym ukośnikiem. Podawaj punkt końcowy bez wiodącego ukośnika (`gh api licenses/gpl-3.0`, `gh api repos/NightBossman/Klisza/...`) albo uruchom polecenie w PowerShellu. Formularzy zgłoszeń YAML nie zwraca GraphQL `issueTemplates`, więc ich poprawność sprawdza się na stronie `issues/new/choose`.
 
+### PrintWindow rysuje okno testowe z zastępczą ramką
+
+W O5 `PrintWindow` z flagą 0 zapisał okno parowania z ramką w starym stylu Windows, a z `PW_RENDERFULLCONTENT` (2) prawie pusty obraz z samymi kontrolkami. Okno z testu nie jest złożone przez DWM, więc obraz ramki i paska tytułu nie odpowiada temu, co widzi użytkownik. Do zrzutów okien własnych używaj `PW_CLIENTONLY` (1) i rozmiaru z `GetClientRect`, jak `render_capture::Surface::print`. Menu `#32768` można zapisać w całości, bo nie ma paska tytułu.
+
 ## Android
 
 ### Odczyt w transakcji Room czeka na jedno główne połączenie SQLite

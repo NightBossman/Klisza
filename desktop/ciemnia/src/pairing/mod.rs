@@ -1,5 +1,5 @@
 use qrcodegen::{QrCode, QrCodeEcc};
-use std::{io, time::Instant};
+use std::{io, net::Ipv4Addr, time::Instant};
 
 mod native;
 pub use native::PairingWindow;
@@ -25,6 +25,16 @@ impl PairingQr {
     }
 }
 
+/// The window lists the same name, addresses and port as the QR code.
+pub fn details(name: &str, addresses: &[Ipv4Addr], port: u16) -> String {
+    let addresses: Vec<_> = addresses.iter().map(ToString::to_string).collect();
+    crate::strings::PAIR_DETAILS
+        .replace("{name}", name)
+        .replace("{addresses}", &addresses.join(", "))
+        .replace("{port}", &port.to_string())
+        .replace("\\n", "\r\n")
+}
+
 pub fn scale(value: i32, dpi: u32) -> i32 {
     ((i64::from(value) * i64::from(dpi) + 48) / 96) as i32
 }
@@ -40,6 +50,15 @@ pub fn countdown(seconds: u64) -> String {
 mod tests {
     use super::*;
     use std::time::Duration;
+
+    #[test]
+    fn details_list_name_addresses_and_port_on_separate_lines() {
+        let hosts = [Ipv4Addr::new(192, 168, 50, 20), Ipv4Addr::new(10, 5, 4, 3)];
+        assert_eq!(
+            details("Pracownia Łódź", &hosts, 47123),
+            "Pracownia Łódź\r\nAdresy: 192.168.50.20, 10.5.4.3\r\nPort: 47123"
+        );
+    }
 
     #[test]
     fn qr_keeps_four_white_modules_and_integer_pixels_at_every_dpi() {

@@ -10,7 +10,7 @@ use crate::{
     managed_storage::ManagedStorage,
     network_events::NetworkEvents,
     notifications::{CriticalNotifications, Notification, NotificationAction},
-    pairing::PairingWindow,
+    pairing::{self, PairingWindow},
     platform::{self, Apartment, Autostart},
     strings,
     tray::{
@@ -526,18 +526,7 @@ impl Runtime {
             &session.code.token,
             &self.server().qr_fingerprint,
         );
-        let details = strings::PAIR_DETAILS
-            .replace("{name}", &name)
-            .replace(
-                "{addresses}",
-                &addresses
-                    .iter()
-                    .map(ToString::to_string)
-                    .collect::<Vec<_>>()
-                    .join(", "),
-            )
-            .replace("{port}", &session.address.port().to_string())
-            .replace("\\n", "\r\n");
+        let details = pairing::details(&name, &addresses, session.address.port());
         let window =
             PairingWindow::new(self.tray.window(), &uri, &details, session.code.expires_at)?;
         #[cfg(debug_assertions)]

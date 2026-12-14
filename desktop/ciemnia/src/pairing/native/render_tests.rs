@@ -1,110 +1,10 @@
 use super::*;
-use std::{fs, path::PathBuf, time::Duration};
+use crate::render_capture::Surface;
+use std::time::Duration;
 
 #[link(name = "gdi32")]
 unsafe extern "system" {
-    fn CreateCompatibleDC(dc: Handle) -> Handle;
-    fn DeleteDC(dc: Handle) -> i32;
-    fn CreateDIBSection(
-        dc: Handle,
-        info: *const u32,
-        usage: u32,
-        bits: *mut *mut u32,
-        section: Handle,
-        offset: u32,
-    ) -> Handle;
-    fn GdiFlush() -> i32;
     fn SetBkMode(dc: Handle, mode: i32) -> i32;
-}
-#[link(name = "user32")]
-unsafe extern "system" {
-    fn PrintWindow(window: Handle, dc: Handle, flags: u32) -> i32;
-}
-struct Surface {
-    dc: Handle,
-    bitmap: Handle,
-    previous: Handle,
-    bits: *mut u32,
-    width: i32,
-    height: i32,
-}
-impl Surface {
-    fn new(width: i32, height: i32) -> Self {
-        let dc = unsafe { CreateCompatibleDC(ptr::null_mut()) };
-        assert!(!dc.is_null());
-        let header = [
-            40,
-            width as u32,
-            (-height) as u32,
-            1 | (32 << 16),
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-        ];
-        let mut bits = ptr::null_mut();
-        let bitmap =
-            unsafe { CreateDIBSection(dc, header.as_ptr(), 0, &mut bits, ptr::null_mut(), 0) };
-        assert!(!bitmap.is_null());
-        let previous = unsafe { SelectObject(dc, bitmap) };
-        Self {
-            dc,
-            bitmap,
-            previous,
-            bits,
-            width,
-            height,
-        }
-    }
-    fn pixels(&self) -> &[u32] {
-        unsafe {
-            GdiFlush();
-            std::slice::from_raw_parts(self.bits, (self.width * self.height) as usize)
-        }
-    }
-    fn save(&self, name: &str) {
-        let Some(root) = std::env::var_os("CIEMNIA_PAIRING_RENDER_DIR") else {
-            return;
-        };
-        let root = PathBuf::from(root);
-        fs::create_dir_all(&root).unwrap();
-        let pixels: Vec<u8> = self
-            .pixels()
-            .iter()
-            .flat_map(|pixel| (pixel | 0xff000000).to_le_bytes())
-            .collect();
-        let mut file = b"BM".to_vec();
-        file.extend_from_slice(&(54 + pixels.len() as u32).to_le_bytes());
-        file.extend_from_slice(&[0; 4]);
-        file.extend_from_slice(&54u32.to_le_bytes());
-        for value in [
-            40,
-            self.width as u32,
-            (-self.height) as u32,
-            1 | (32 << 16),
-            0,
-            pixels.len() as u32,
-            0,
-            0,
-            0,
-            0,
-        ] {
-            file.extend_from_slice(&value.to_le_bytes());
-        }
-        file.extend_from_slice(&pixels);
-        fs::write(root.join(format!("{name}.bmp")), file).unwrap();
-    }
-}
-impl Drop for Surface {
-    fn drop(&mut self) {
-        unsafe {
-            SelectObject(self.dc, self.previous);
-            DeleteObject(self.bitmap);
-            DeleteDC(self.dc);
-        }
-    }
 }
 
 #[test]
@@ -120,13 +20,9 @@ fn native_pixels_decode_to_exact_uri_in_both_themes_at_four_densities() {
         "synthetic-demo-code",
         "synthetic-demo-fingerprint",
     );
-    let window = PairingWindow::new(
-        0,
-        &uri,
-        "Pracownia Łódź\r\nAdresy demonstracyjne\r\nPort: 47123",
-        Instant::now() + Duration::from_secs(300),
-    )
-    .unwrap();
+    let details = crate::pairing::details("Pracownia Łódź", &hosts, 47123);
+    let window =
+        PairingWindow::new(0, &uri, &details, Instant::now() + Duration::from_secs(300)).unwrap();
     for dark in [false, true] {
         window.context.apply_theme(window.window, dark);
         for dpi in [96, 120, 144, 192] {
@@ -161,15 +57,12 @@ fn native_pixels_decode_to_exact_uri_in_both_themes_at_four_densities() {
             .set(unsafe { GetDpiForWindow(window.window) });
         window.context.layout(window.window).unwrap();
         window.context.mica.set(false);
-        let mut rect = [0; 4];
-        unsafe { GetWindowRect(window.window, &mut rect) };
-        let surface = Surface::new(rect[2] - rect[0], rect[3] - rect[1]);
-        assert_ne!(unsafe { PrintWindow(window.window, surface.dc, 0) }, 0);
-        surface.save(if dark {
+        let name = if dark {
             "pairing-dark"
         } else {
             "pairing-light"
-        });
+        };
+        Surface::print(window.window, true).save("CIEMNIA_PAIRING_RENDER_DIR", name);
     }
 }
 

@@ -819,3 +819,65 @@ fn absent_explorer_keeps_icon_guid_for_the_next_taskbar() {
     );
     assert!(calls[2..].iter().all(|call| call.guid == [7; 16]));
 }
+
+#[link(name = "user32")]
+unsafe extern "system" {
+    fn FindWindowExW(parent: Handle, after: Handle, class: *const u16, title: *const u16)
+    -> Handle;
+    fn GetWindowThreadProcessId(window: Handle, process: *mut u32) -> u32;
+}
+
+fn own_visible_menu() -> Option<usize> {
+    let class = wide("#32768");
+    let mut menu = ptr::null_mut();
+    loop {
+        menu = unsafe { FindWindowExW(ptr::null_mut(), menu, class.as_ptr(), ptr::null()) };
+        if menu.is_null() {
+            return None;
+        }
+        let mut process = 0;
+        unsafe { GetWindowThreadProcessId(menu, &mut process) };
+        if process == std::process::id() && unsafe { IsWindowVisible(menu) } != 0 {
+            return Some(menu as usize);
+        }
+    }
+}
+
+#[test]
+#[ignore = "opens a real popup menu on the desktop; renders the README image"]
+fn native_menu_with_demo_data_renders_every_top_level_item() {
+    let device = "Pixel 7";
+    let status = TrayStatus::Idle {
+        device_name: device.into(),
+    };
+    let config = ciemnia_core::config::Config {
+        save_root: r"D:\Zdjęcia\Ciemnia".into(),
+        ..Default::default()
+    };
+    let items = crate::tray::menu::menu(&config, &status, Some(device), true, false);
+    let tray = TrayIcon::new(status).unwrap();
+    let window = tray.window();
+    let capture = std::thread::spawn(move || {
+        let menu = (0..50).find_map(|_| {
+            std::thread::sleep(Duration::from_millis(100));
+            own_visible_menu()
+        });
+        // The menu fades in, so the capture waits for the animation to end.
+        std::thread::sleep(Duration::from_millis(600));
+        let image = menu.map(|menu| {
+            let surface = crate::render_capture::Surface::print(menu as Handle, false);
+            surface.save("CIEMNIA_MENU_RENDER_DIR", "tray-menu");
+            let dark = surface.pixels().iter().filter(|p| *p & 0xff < 0x60).count();
+            (surface.width, surface.height, dark)
+        });
+        unsafe { SendMessageW(window as Handle, 0x001f, 0, 0) };
+        image
+    });
+    assert_eq!(TrayIcon::show_menu(window, &items).unwrap(), None);
+    let (width, height, dark) = capture.join().unwrap().expect("menu window");
+    assert!(
+        width > 200 && height > 24 * items.len() as i32 / 2,
+        "{width}x{height}"
+    );
+    assert!(dark > 500);
+}
