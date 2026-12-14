@@ -79,7 +79,7 @@ Przy parowaniu Klisza zapamiętuje odcisk certyfikatu Ciemni. Zasady wykrywania,
 
 ## Instalacja i aktualizacja
 
-**Pobierz Kliszę i Ciemnię z tego samego wydania i aktualizuj obie razem.** Pliki `klisza.apk` i `ciemnia.exe` są na stronie [Wydania](https://github.com/NightBossman/Klisza/releases). Do prywatnego repozytorium trzeba zalogować się kontem z dostępem.
+**Pobierz Kliszę i Ciemnię z tego samego wydania i aktualizuj obie razem.** Pliki `klisza.apk` i `ciemnia.exe` są na stronie [Wydania](https://github.com/NightBossman/Klisza/releases). Jak sprawdzić pobrany APK, opisuje [SECURITY.md](SECURITY.md#weryfikacja-pobranych-plików).
 
 ### Klisza z wydania GitHub
 
@@ -91,8 +91,7 @@ Przy parowaniu Klisza zapamiętuje odcisk certyfikatu Ciemni. Zasady wykrywania,
 
 1. Zainstaluj [Obtainium z oficjalnego wydania](https://github.com/ImranR98/Obtainium/releases).
 2. W Obtainium dodaj aplikację z adresem `https://github.com/NightBossman/Klisza`. Wydanie 1.0.12 jest dostępne w domyślnym trybie wydań stabilnych.
-3. Dopóki repozytorium jest prywatne, ustaw w Obtainium token GitHub ograniczony do tego repozytorium, z uprawnieniem **Contents: Read-only**. [Instrukcja Obtainium dla GitHuba](https://wiki.obtainium.imranr.dev/sources/#github)
-4. Wybierz **Instaluj** lub **Aktualizuj**. Przy pierwszej instalacji Android może poprosić o zgodę na instalowanie APK przez Obtainium.
+3. Wybierz **Instaluj** lub **Aktualizuj**. Przy pierwszej instalacji Android może poprosić o zgodę na instalowanie APK przez Obtainium.
 
 ### Klisza przez ADB
 
@@ -174,7 +173,7 @@ Debug APK powstaje w `android/app/build/outputs/apk/debug/`, a Ciemnia w `target
 
 ## Dokumentacja i pętle
 
-Prace są podzielone na pętle, kategorie oraz etapy z warunkami ukończenia i listami kontrolnymi właściciela. [STATUS.md](STATUS.md) wskazuje bieżący etap, [plan pętli 1](docs/plans/LOOP-1.md) opisuje zakres, a [CHANGELOG.md](CHANGELOG.md) zbiera zmiany widoczne w wydaniach.
+Prace są podzielone na pętle, kategorie oraz etapy z warunkami ukończenia i listami kontrolnymi właściciela. [STATUS.md](STATUS.md) wskazuje bieżący etap, [plan pętli 2](docs/plans/LOOP-2.md) opisuje bieżący zakres, a [plan pętli 1](docs/plans/LOOP-1.md) pierwszą wersję, a [CHANGELOG.md](CHANGELOG.md) zbiera zmiany widoczne w wydaniach.
 
 [Raport zgodności pętli 1](docs/plans/LOOP-1-RAPORT.md) łączy wymagania z testami, próbami odbioru i wynikami pomiarów.
 
@@ -182,13 +181,16 @@ Prace są podzielone na pętle, kategorie oraz etapy z warunkami ukończenia i l
 - [Wygląd i język interfejsu](docs/DESIGN.md), [słownik](docs/SLOWNIK.md) i [decyzje](docs/DECISIONS.md)
 - [Instrukcje pracy w repozytorium](AGENTS.md) i [struktura modułów](docs/struktura.md)
 
-### Ustawienia GitHuba dla właściciela
+## Zgłoszenia
 
-1. Na stronie repozytorium wybierz koło zębate obok **About**. Wpisz opis `Klisza — galeria na Androida. Ciemnia — domowy odbiornik zdjęć i filmów na Windows.` i dodaj tematy `android`, `kotlin`, `jetpack-compose`, `photo-gallery`, `windows`, `rust` i `local-network`. [Pomoc GitHuba dotycząca tematów](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/classifying-your-repository-with-topics)
-2. Pobierz [obraz podglądu 1280 × 640](assets/social/social-preview.png). W **Settings → General → Social preview** wybierz **Edit → Upload an image…** i wskaż plik PNG. [Pomoc GitHuba dotycząca obrazu podglądu](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/customizing-your-repositorys-social-media-preview)
+Błąd albo propozycję zgłoś w zakładce [Issues](https://github.com/NightBossman/Klisza/issues/new/choose), wybierając formularz **Błąd** lub **Propozycja**. Nie wklejaj prywatnych danych: nazw plików i albumów, adresów IP, nazw sieci ani zdjęć. Projekt prowadzi jedna osoba, dlatego pull requesty spoza projektu nie są przyjmowane.
+
+## Bezpieczeństwo
+
+Luk w zabezpieczeniach nie zgłaszaj publicznie. Sposób prywatnego zgłoszenia, zakres i odcisk certyfikatu podpisu APK opisuje [SECURITY.md](SECURITY.md).
 
 ## Licencja i podziękowania
 
-Wszelkie prawa do projektu zastrzeżone. [LICENSE](LICENSE)
+Klisza i Ciemnia są wolnym oprogramowaniem na licencji GNU General Public License w wersji 3 lub dowolnej późniejszej (GPL-3.0-or-later). Pełny tekst licencji jest w pliku [LICENSE](LICENSE).
 
 Podziękowania dla autorów Lucide i Feather za ikony, Instrument Sans za krój pisma oraz twórców bibliotek i narzędzi użytych w obu aplikacjach. [Licencje i źródła zależności](THIRD_PARTY_NOTICES.md)
