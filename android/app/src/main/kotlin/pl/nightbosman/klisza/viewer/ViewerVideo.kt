@@ -3,6 +3,7 @@ package pl.nightbosman.klisza.viewer
 import android.content.Context
 import android.media.AudioManager
 import android.net.Uri
+import android.os.SystemClock
 import android.view.TextureView
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
@@ -81,9 +82,15 @@ internal enum class ViewerVideoSpeed(val multiplier: Float, val label: Int) {
 }
 
 @OptIn(UnstableApi::class)
+internal fun createSharedViewerPlayer(context: Context): ExoPlayer =
+    ExoPlayer.Builder(context.applicationContext).setAudioAttributes(AudioAttributes.DEFAULT, true).build()
+
+@OptIn(UnstableApi::class)
 internal class ViewerVideoPlayback(context: Context, uri: Uri, initiallyMuted: Boolean, initialPositionMs: Long = 0,
-    private val savePosition: (Long) -> Unit = {}) : Player.Listener {
-    private val player = ExoPlayer.Builder(context).setAudioAttributes(AudioAttributes.DEFAULT, true).build()
+    private val savePosition: (Long) -> Unit = {}, private val sharedPlayer: ExoPlayer? = null) : Player.Listener {
+    private val player = sharedPlayer ?: createSharedViewerPlayer(context)
+    private var attachedView: TextureView? = null
+    private var lastScrubSeekUptimeMs = 0L
     private var hasAudio by mutableStateOf<Boolean?>(null)
     private var muted by mutableStateOf(initiallyMuted)
     private var positionChanged = false
@@ -116,6 +123,14 @@ internal class ViewerVideoPlayback(context: Context, uri: Uri, initiallyMuted: B
         private set
 
     init {
+        if (sharedPlayer != null) {
+            player.stop()
+            player.clearMediaItems()
+            player.playWhenReady = false
+            player.setPlaybackSpeed(1f)
+            player.setScrubbingModeEnabled(false)
+            player.setSeekParameters(SeekParameters.EXACT)
+        }
         player.addListener(this)
         player.volume = if (initiallyMuted) 0f else 1f
         player.setMediaItem(MediaItem.fromUri(uri), initialPositionMs)
@@ -181,12 +196,17 @@ internal class ViewerVideoPlayback(context: Context, uri: Uri, initiallyMuted: B
     fun previewScrub(position: Long) {
         if (scrubOriginMs == null || position == playheadMs) return
         playheadMs = position
-        player.seekTo(position.coerceIn(0, durationMs - 1))
+        val now = SystemClock.uptimeMillis()
+        if (now - lastScrubSeekUptimeMs >= SCRUB_SEEK_INTERVAL_MS) {
+            lastScrubSeekUptimeMs = now
+            player.seekTo(position.coerceIn(0, durationMs - 1))
+        }
     }
 
     fun finishScrub(position: Long) {
         if (scrubOriginMs == null) return
         scrubOriginMs = null
+        lastScrubSeekUptimeMs = 0L
         player.setScrubbingModeEnabled(false)
         player.setSeekParameters(SeekParameters.EXACT)
         seekPaused(position)
@@ -218,6 +238,7 @@ internal class ViewerVideoPlayback(context: Context, uri: Uri, initiallyMuted: B
     }
 
     fun attach(view: TextureView) {
+        attachedView = view
         player.setVideoTextureView(view)
     }
 
@@ -226,7 +247,14 @@ internal class ViewerVideoPlayback(context: Context, uri: Uri, initiallyMuted: B
         scrubOriginMs = null
         canSeek = false
         player.removeListener(this)
-        player.release()
+        if (sharedPlayer != null) {
+            player.stop()
+            player.clearMediaItems()
+            attachedView?.let(player::clearVideoTextureView)
+            attachedView = null
+        } else {
+            player.release()
+        }
     }
 
     private fun checkpointPosition() {
@@ -242,7 +270,7 @@ internal class ViewerVideoPlayback(context: Context, uri: Uri, initiallyMuted: B
 
 @Composable
 internal fun rememberViewerVideo(uri: Uri, muted: Boolean, loadPosition: suspend () -> Long,
-    savePosition: (Long) -> Unit): ViewerVideoPlayback? {
+    savePosition: (Long) -> Unit, sharedPlayer: ExoPlayer? = null): ViewerVideoPlayback? {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val currentMuted by rememberUpdatedState(muted)
@@ -252,7 +280,7 @@ internal fun rememberViewerVideo(uri: Uri, muted: Boolean, loadPosition: suspend
             val initialPosition = loadPosition()
             // ExoPlayer and lifecycle observers must stay on the main looper after the suspended position read.
             withContext(Dispatchers.Main.immediate) {
-                val player = ViewerVideoPlayback(context, uri, currentMuted, initialPosition) { currentSave(it) }
+                val player = ViewerVideoPlayback(context, uri, currentMuted, initialPosition, { currentSave(it) }, sharedPlayer)
                 val lifecycleObserver = LifecycleEventObserver { _, event ->
                     if (event == Lifecycle.Event.ON_PAUSE) player.pause()
                 }
@@ -279,7 +307,7 @@ internal fun ViewerVideoFrame(playback: ViewerVideoPlayback, modifier: Modifier 
         AndroidView(factory = { context ->
             TextureView(context).apply {
                 importantForAccessibility = TextureView.IMPORTANT_FOR_ACCESSIBILITY_NO
-                isOpaque = false
+                isOpaque = true
                 playback.attach(this)
             }
         }, modifier = Modifier.size(width, width / aspectRatio))
@@ -289,12 +317,14 @@ internal fun ViewerVideoFrame(playback: ViewerVideoPlayback, modifier: Modifier 
 @Composable
 private fun ViewerVideoPlayButton(playback: ViewerVideoPlayback, modifier: Modifier = Modifier) {
     IconButton(playback::togglePlaying, videoControl(modifier).testTag("viewer_video_play"),
-        enabled = playback.audioIndicator != null) {
+        enabled = !playback.failed) {
         Icon(if (playback.playing) KliszaIcons.Pause else KliszaIcons.Play,
             stringResource(if (playback.playing) R.string.viewer_video_pause else R.string.viewer_video_play),
             Modifier.size(KliszaIconSizes.action), tint = KliszaSpecialColors.viewerContent)
     }
 }
+
+private const val SCRUB_SEEK_INTERVAL_MS = 33L
 
 private val VideoSize.aspectRatio: Float
     get() = if (width > 0 && height > 0) width * pixelWidthHeightRatio / height else 1f
@@ -302,7 +332,8 @@ private val VideoSize.aspectRatio: Float
 @Composable
 internal fun ViewerVideoControls(playback: ViewerVideoPlayback, onMuted: ((Boolean) -> Unit)?, bottomBarHeight: Dp,
     modifier: Modifier = Modifier) {
-    val audioManager = LocalContext.current.getSystemService(AudioManager::class.java)
+    val context = LocalContext.current
+    val audioManager = remember(context) { context.getSystemService(AudioManager::class.java) }
     val scope = rememberCoroutineScope()
     val notice = remember { SnackbarHostState() }
     val volumeMessage = stringResource(R.string.viewer_video_system_muted)

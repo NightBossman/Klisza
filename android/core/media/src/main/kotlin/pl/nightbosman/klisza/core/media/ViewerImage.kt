@@ -20,12 +20,14 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import pl.nightbosman.klisza.core.model.MediaType
 
-private val viewerDecoders = Dispatchers.IO.limitedParallelism(2)
+private val priorityDecoders = Dispatchers.IO.limitedParallelism(2)
+private val prefetchDecoders = Dispatchers.IO.limitedParallelism(1)
 
 data class ViewerImage(val bitmap: Bitmap, val animated: Boolean = false)
 
-suspend fun loadViewerImage(resolver: ContentResolver, uri: Uri, type: MediaType, size: Size): ViewerImage? =
-    decodeViewerMedia {
+suspend fun loadViewerImage(resolver: ContentResolver, uri: Uri, type: MediaType, size: Size,
+    priority: Boolean = true): ViewerImage? =
+    decodeViewerMedia(priority) {
         val file = viewerFile(uri)
         if (type == MediaType.VIDEO) {
             val signal = CancellationSignal()
@@ -70,8 +72,8 @@ internal fun ImageDecoder.fit(info: ImageDecoder.ImageInfo, size: Size) {
     setTargetSize((width * scale).roundToInt().coerceAtLeast(1), (height * scale).roundToInt().coerceAtLeast(1))
 }
 
-internal suspend fun <T> decodeViewerMedia(decode: suspend () -> T?): T? =
-    withContext(viewerDecoders) {
+internal suspend fun <T> decodeViewerMedia(priority: Boolean = true, decode: suspend () -> T?): T? =
+    withContext(if (priority) priorityDecoders else prefetchDecoders) {
         try {
             decode()
         } catch (_: OperationCanceledException) {

@@ -5,6 +5,7 @@ import android.graphics.RectF
 import android.net.Uri
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
 import androidx.compose.runtime.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -43,15 +44,19 @@ internal class ViewerZoom(private val viewport: Rect) {
     private var fitted by mutableStateOf<Rect?>(null)
     private var transform by mutableStateOf(ViewerTransform())
     private var animation: Job? = null
-    val ready get() = fitted != null
-    val zoomed get() = transform.scale > 1f
+    // derivedStateOf isolates boolean readers from 120 Hz scale/offset mutations during pinch and pan.
+    private val readyState = derivedStateOf { fitted != null }
+    private val zoomedState = derivedStateOf { transform.scale > 1f }
+    val ready: Boolean get() = readyState.value
+    val zoomed: Boolean get() = zoomedState.value
     val scale get() = transform.scale
     val offset get() = transform.offset
     val center get() = viewport.center
-    val frame get() = fitted?.takeIf { zoomed }?.let(transform::frame)
+    val frame get() = fitted?.takeIf { transform.scale > 1f }?.let(transform::frame)
 
     fun setImageSize(width: Int, height: Int) {
-        fitted = fittedViewerImage(viewport, width, height)
+        val next = fittedViewerImage(viewport, width, height)
+        if (fitted != next) fitted = next
     }
 
     fun move(focus: Offset, factor: Float, pan: Offset) {
@@ -67,9 +72,12 @@ internal class ViewerZoom(private val viewport: Rect) {
         val target = if (zoomed) 1f else 2.5f
         if (spec == null) transform = start.around(image, viewport, focus, target, Offset.Zero)
         else animation = scope.launch {
-            animate(start.scale, target, animationSpec = spec) { scale, _ ->
+            val effective = if (target == 1f) spring(dampingRatio = 1.0f, stiffness = 1450f, visibilityThreshold = 0.002f)
+                else spring(dampingRatio = 0.94f, stiffness = 1350f, visibilityThreshold = 0.002f)
+            animate(start.scale, target, animationSpec = effective) { scale, _ ->
                 transform = start.around(image, viewport, focus, scale.coerceIn(1f, 8f), Offset.Zero)
             }
+            transform = start.around(image, viewport, focus, target, Offset.Zero)
         }
     }
 
@@ -85,8 +93,8 @@ private val regionDecoders = Dispatchers.IO.limitedParallelism(1)
 internal class CachedViewerRegion(val region: ViewerRegion, val image: ImageBitmap)
 
 @Composable
-internal fun viewerRegion(resolver: ContentResolver, uri: Uri, zoom: ViewerZoom): CachedViewerRegion? {
-    val region by produceState<CachedViewerRegion?>(null, uri, zoom) {
+internal fun viewerRegionState(resolver: ContentResolver, uri: Uri, zoom: ViewerZoom): State<CachedViewerRegion?> =
+    produceState<CachedViewerRegion?>(null, uri, zoom) {
         var previous: CachedViewerRegion? = null
         try {
             withContext(regionDecoders) {
@@ -100,7 +108,8 @@ internal fun viewerRegion(resolver: ContentResolver, uri: Uri, zoom: ViewerZoom)
                             decoder = null
                             return@collectLatest
                         }
-                        if (previous != null) delay(50)
+                        // Debounce even the first pinch frame so a 1.03x nudge does not decode a throwaway tile.
+                        delay(50)
                         val regions = decoder ?: ViewerRegions.open(resolver, uri)?.also { decoder = it }
                         val decoded = regions?.decode(zoom.visibleRegion(frame), frame.width, previous?.region)
                         val next = when {
@@ -119,8 +128,6 @@ internal fun viewerRegion(resolver: ContentResolver, uri: Uri, zoom: ViewerZoom)
         catch (_: SecurityException) { }
         catch (_: IllegalArgumentException) { }
     }
-    return region
-}
 
 internal fun DrawScope.drawViewerRegion(cached: CachedViewerRegion, frame: Rect) {
     val bounds = cached.region.bounds

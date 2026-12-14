@@ -724,7 +724,8 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                     localUris = albumContent.localUris,
                     onWatermark = if (inPrivate || readOnlyAlbum) null else { item, uri ->
                         openWatermark(WatermarkRequest(listOf(WatermarkSource(uri, item.takenAt))))
-                    }, followSystemBars = followSystemBars)
+                    }, followSystemBars = followSystemBars,
+                    initialIndex = currentGrid.layout?.positions?.get(galleryViewer.mediaId) ?: -1)
                 }
             }
         }

@@ -30,8 +30,9 @@ import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringRes
 import pl.nightbosman.klisza.core.model.GridMediaItem
 import pl.nightbosman.klisza.photos.FavoriteIcon
 
-/** System bars usually start moving within a frame; if they never reach the target, Klisza animates on its own. */
-private const val SYSTEM_BARS_TIMEOUT_MS = 450L
+/** If system bars do not begin moving shortly after request, Klisza animates controls on its own. */
+private const val SYSTEM_BARS_START_TIMEOUT_MS = 90L
+private const val SYSTEM_BARS_FINISH_TIMEOUT_MS = 380L
 
 /** 1 when the controls are fully shown. When Klisza drives the system bars, this follows the status bar's own
  *  animation, so the controls and the bars move as one; otherwise it animates by itself. */
@@ -44,17 +45,33 @@ internal fun viewerChromeProgress(visible: Boolean, followSystemBars: Boolean): 
     val full = WindowInsets.statusBarsIgnoringVisibility
     val target = if (visible) 1f else 0f
     val own = remember { Animatable(target) }
-    var followBars by remember { mutableStateOf(followSystemBars && animations) }
+    var followBars by remember { mutableStateOf(false) }
+    var everVisible by remember { mutableStateOf(visible) }
+    if (visible) everVisible = true
     val barsFraction = remember(bars, full, density) {
         { full.getTop(density).takeIf { it > 0 }?.let { (bars.getTop(density).toFloat() / it).coerceIn(0f, 1f) } }
     }
     val spec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     LaunchedEffect(target, followSystemBars, animations) {
-        if (followSystemBars && animations && barsFraction() != null) {
+        // Opening Viewer directly in HIDDEN mode must not flash controls while system bars finish hiding.
+        if (!everVisible) {
+            followBars = false
+            own.snapTo(0f)
+            return@LaunchedEffect
+        }
+        val initial = barsFraction()
+        if (followSystemBars && animations && initial != null) {
             followBars = true
-            val reached = withTimeoutOrNull(SYSTEM_BARS_TIMEOUT_MS) {
-                snapshotFlow { barsFraction() }.first { it == null || abs(it - target) < .001f }
+            val started = withTimeoutOrNull(SYSTEM_BARS_START_TIMEOUT_MS) {
+                snapshotFlow { barsFraction() }.first {
+                    it == null || abs(it - target) < .001f || abs(it - initial) > .01f
+                }
             }
+            val reached = if (started != null) {
+                withTimeoutOrNull(SYSTEM_BARS_FINISH_TIMEOUT_MS) {
+                    snapshotFlow { barsFraction() }.first { it == null || abs(it - target) < .001f }
+                }
+            } else null
             if (reached != null) { own.snapTo(target); return@LaunchedEffect }
             own.snapTo(barsFraction() ?: own.value)
         }

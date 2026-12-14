@@ -9,7 +9,9 @@ import android.net.Uri
 import android.provider.MediaStore
 import androidx.exifinterface.media.ExifInterface
 import java.io.File
+import java.io.FilterOutputStream
 import java.io.IOException
+import java.io.OutputStream
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -43,8 +45,8 @@ fun renderWatermarkCopy(resolver: ContentResolver, source: Uri, file: File, wate
             DetectedFormat.PNG, DetectedFormat.GIF, DetectedFormat.BMP, DetectedFormat.TIFF -> WatermarkOutput.PNG
             else -> if (image.hasAlpha()) WatermarkOutput.PNG else WatermarkOutput.JPEG
         }
-        drawWatermark(Canvas(image), image, watermark)
-        file.outputStream().buffered().use {
+        drawWatermark(Canvas(image), image, watermark, checkCancelled)
+        CancellableOutputStream(file.outputStream().buffered(), checkCancelled).use {
             if (!image.compress(output.compression, 95, it)) throw IOException("Photo encoding failed")
         }
         output
@@ -81,6 +83,27 @@ private fun copyWatermarkExif(resolver: ContentResolver, source: Uri, file: File
         }
         resetOrientation()
         saveAttributes()
+    }
+}
+
+private class CancellableOutputStream(out: OutputStream, private val checkCancelled: () -> Unit) : FilterOutputStream(out) {
+    private var writtenSinceCheck = 0
+
+    override fun write(b: Int) {
+        out.write(b)
+        if (++writtenSinceCheck >= 65_536) {
+            writtenSinceCheck = 0
+            checkCancelled()
+        }
+    }
+
+    override fun write(b: ByteArray, off: Int, len: Int) {
+        out.write(b, off, len)
+        writtenSinceCheck += len
+        if (writtenSinceCheck >= 65_536) {
+            writtenSinceCheck = 0
+            checkCancelled()
+        }
     }
 }
 

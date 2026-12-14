@@ -8,9 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,15 +30,17 @@ import pl.nightbosman.klisza.core.designsystem.KliszaLoadingIndicator
 import pl.nightbosman.klisza.core.designsystem.KliszaShapes
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
-import pl.nightbosman.klisza.core.media.drawWatermark
+import pl.nightbosman.klisza.core.media.WatermarkPreviewCache
+import pl.nightbosman.klisza.core.media.drawWatermarkPreview
 import pl.nightbosman.klisza.core.model.Watermark
 import pl.nightbosman.klisza.core.model.WatermarkColor
 import pl.nightbosman.klisza.core.model.WatermarkMode
 
 @Composable
-internal fun WatermarkPreview(preview: Preview, draft: Watermark, height: Dp, enabled: Boolean, onEdit: (Watermark) -> Unit) {
+internal fun WatermarkPreview(preview: Preview, readDraft: () -> Watermark, mode: WatermarkMode,
+    height: Dp, enabled: Boolean, onEdit: (Watermark) -> Unit) {
     val image = preview.bitmap
-    BoxWithConstraints(Modifier.fillMaxWidth().height(height).clip(KliszaShapes.card)
+    Box(Modifier.fillMaxWidth().height(height).clip(KliszaShapes.card)
         .background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
         if (image == null) {
             if (preview.loaded) {
@@ -48,17 +48,18 @@ internal fun WatermarkPreview(preview: Preview, draft: Watermark, height: Dp, en
                     textAlign = TextAlign.Center)
             } else KliszaLoadingIndicator(Modifier.size(48.dp))
         } else {
-            val currentDraft by rememberUpdatedState(draft)
             val edit by rememberUpdatedState(onEdit)
+            val stampCache = remember(image) { WatermarkPreviewCache() }
+            DisposableEffect(stampCache) { onDispose { stampCache.clear() } }
             val ratio = image.width.toFloat() / image.height
-            val width = minOf(maxWidth, maxHeight * ratio)
             val label = stringResource(R.string.watermark_preview)
-            Canvas(Modifier.size(width, width / ratio).clipToBounds().background(Color.White)
+            Canvas(Modifier.fillMaxHeight().aspectRatio(ratio, matchHeightConstraintsFirst = true)
+                .clipToBounds().background(Color.White)
                 .semantics { contentDescription = label }
-                .pointerInput(image, enabled, draft.mode) {
-                    if (enabled && draft.mode == WatermarkMode.SINGLE) {
+                .pointerInput(image, enabled, mode) {
+                    if (enabled && mode == WatermarkMode.SINGLE) {
                         fun move(position: Offset) {
-                            edit(currentDraft.copy(x = (position.x / size.width).coerceIn(0f, 1f),
+                            edit(readDraft().copy(x = (position.x / size.width).coerceIn(0f, 1f),
                                 y = (position.y / size.height).coerceIn(0f, 1f)))
                         }
                         detectDragGestures(onDragStart = ::move) { change, _ ->
@@ -67,12 +68,13 @@ internal fun WatermarkPreview(preview: Preview, draft: Watermark, height: Dp, en
                         }
                     }
                 }) {
+                val activeDraft = readDraft()
                 drawIntoCanvas { canvas ->
                     val native = canvas.nativeCanvas
                     native.save()
                     native.scale(size.width / image.width, size.height / image.height)
                     native.drawBitmap(image, null, RectF(0f, 0f, image.width.toFloat(), image.height.toFloat()), null)
-                    drawWatermark(native, image, draft)
+                    drawWatermarkPreview(native, image, activeDraft, stampCache)
                     native.restore()
                 }
             }
@@ -93,15 +95,12 @@ internal fun WatermarkControls(draft: Watermark, onEdit: (Watermark) -> Unit, en
     WatermarkSlider(R.string.watermark_transparency, draft.transparency, 0..100, enabled) {
         onEdit(draft.copy(transparency = it))
     }
-    WatermarkChoices(R.string.watermark_color, draft.color, enabled, listOf(
-        WatermarkColor.AUTO to R.string.watermark_automatic,
-        WatermarkColor.LIGHT to R.string.settings_theme_light,
-        WatermarkColor.DARK to R.string.settings_theme_dark,
-    )) { onEdit(draft.copy(color = it)) }
-    WatermarkChoices(R.string.watermark_mode, draft.mode, enabled, listOf(
-        WatermarkMode.SINGLE to R.string.watermark_single,
-        WatermarkMode.TILED to R.string.watermark_tiled,
-    )) { onEdit(draft.copy(mode = it)) }
+    WatermarkChoices(R.string.watermark_color, draft.color, enabled, watermarkColorChoices) {
+        onEdit(draft.copy(color = it))
+    }
+    WatermarkChoices(R.string.watermark_mode, draft.mode, enabled, watermarkModeChoices) {
+        onEdit(draft.copy(mode = it))
+    }
     if (draft.mode == WatermarkMode.SINGLE) {
         WatermarkPosition(draft, enabled) { x, y -> onEdit(draft.copy(x = x, y = y)) }
     }
@@ -110,8 +109,21 @@ internal fun WatermarkControls(draft: Watermark, onEdit: (Watermark) -> Unit, en
 @Composable
 private fun WatermarkSlider(id: Int, value: Int, range: IntRange, enabled: Boolean, onChange: (Int) -> Unit) {
     val label = stringResource(id)
+    var raw by remember { mutableFloatStateOf(value.toFloat()) }
+    var lastEmitted by remember { mutableIntStateOf(value) }
+    if (value != lastEmitted) {
+        raw = value.toFloat()
+        lastEmitted = value
+    }
     Text(stringResource(R.string.watermark_percentage, label, value), style = MaterialTheme.typography.labelLarge)
-    Slider(value = value.toFloat(), onValueChange = { onChange(it.roundToInt()) }, enabled = enabled,
+    Slider(value = raw, onValueChange = { next ->
+        raw = next
+        val rounded = next.roundToInt().coerceIn(range)
+        if (rounded != lastEmitted) {
+            lastEmitted = rounded
+            onChange(rounded)
+        }
+    }, onValueChangeFinished = { raw = lastEmitted.toFloat() }, enabled = enabled,
         valueRange = range.first.toFloat()..range.last.toFloat(),
         modifier = Modifier.fillMaxWidth().heightIn(min = KliszaSpacing.touchTarget).semantics { contentDescription = label })
 }
@@ -149,6 +161,17 @@ private fun WatermarkPosition(draft: Watermark, enabled: Boolean, onSelect: (Flo
         }
     }
 }
+
+private val watermarkColorChoices = listOf(
+    WatermarkColor.AUTO to R.string.watermark_automatic,
+    WatermarkColor.LIGHT to R.string.settings_theme_light,
+    WatermarkColor.DARK to R.string.settings_theme_dark,
+)
+
+private val watermarkModeChoices = listOf(
+    WatermarkMode.SINGLE to R.string.watermark_single,
+    WatermarkMode.TILED to R.string.watermark_tiled,
+)
 
 private val positionLabels = listOf(
     listOf(R.string.watermark_top_left, R.string.watermark_top_center, R.string.watermark_top_right),

@@ -53,8 +53,10 @@ internal fun WatermarkEditor(
             Column(Modifier.fillMaxWidth().then(if (compact) scroll else Modifier)
                 .padding(bottom = KliszaSpacing.screen), verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
                 WatermarkTitle()
+                val draftState = rememberUpdatedState(draft)
+                val readDraft = remember { { draftState.value } }
                 PresetRow(presets, draft, presetsBusy, presetsFailed, onSelectPreset) { namingPreset = true }
-                WatermarkPreview(preview, draft, previewHeight, !presetsBusy, onEdit)
+                WatermarkPreview(preview, readDraft, draft.mode, previewHeight, !presetsBusy, onEdit)
                 Column(Modifier.fillMaxWidth().then(if (compact) Modifier else Modifier.weight(1f).then(scroll)),
                     verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
                     if (skippedVideos > 0) {

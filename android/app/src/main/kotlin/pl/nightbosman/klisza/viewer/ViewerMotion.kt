@@ -4,8 +4,10 @@ import android.graphics.Bitmap
 import android.os.Trace
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MotionScheme
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -41,10 +43,13 @@ internal class ViewerMotion(val opening: ViewerOpening?, animations: Boolean) {
     var origin by mutableStateOf(Offset.Zero)
     private var dragFraction by mutableFloatStateOf(0f)
     private var dragReturn: Job? = null
+    private var closeJob: Job? = null
     private var drawnClosing: Boolean? = null
     private var movedClosing: Boolean? = null
 
     val interactive: Boolean get() = !entering && exit == null
+    private val controlsReadyState = derivedStateOf { exit == null && (!entering || spatial.value >= 0.65f) }
+    val controlsReady: Boolean get() = controlsReadyState.value
     private val visibility: Float get() = effects.value.coerceIn(0f, 1f)
     private val dragProgress: Float get() = (dragFraction / .45f).coerceIn(0f, 1f)
     val opacity: Float get() = visibility * (1f - .75f * dragProgress)
@@ -64,13 +69,25 @@ internal class ViewerMotion(val opening: ViewerOpening?, animations: Boolean) {
         if (exit != null) return
         if (!animations) dragTo(0f)
         else dragReturn = scope.launch {
-            animate(dragFraction, 0f, animationSpec = scheme.defaultSpatialSpec()) { value, _ ->
+            animate(dragFraction, 0f, animationSpec = spring(dampingRatio = 0.92f, stiffness = 1100f, visibilityThreshold = 0.0004f)) { value, _ ->
                 dragFraction = value.coerceAtLeast(0f)
             }
+            dragFraction = 0f
         }
     }
 
-    suspend fun animate(animations: Boolean, scheme: MotionScheme) {
+    fun startClose(exitTarget: ViewerExit, scope: CoroutineScope, animations: Boolean, onDone: () -> Unit) {
+        if (exit != null) return
+        dragReturn?.cancel()
+        exit = exitTarget
+        closeJob?.cancel()
+        closeJob = scope.launch {
+            animate(animations, null)
+            onDone()
+        }
+    }
+
+    suspend fun animate(animations: Boolean, scheme: MotionScheme?) {
         val closing = exit != null
         val target = if (closing) 0f else 1f
         if (animations) coroutineScope {

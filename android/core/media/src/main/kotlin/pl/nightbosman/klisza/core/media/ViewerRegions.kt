@@ -43,11 +43,14 @@ class ViewerRegions private constructor(private val decoder: BitmapRegionDecoder
             safeSample *= 2
         }
         val decoded = decoder.decodeRegion(raw, BitmapFactory.Options().apply { inSampleSize = safeSample }) ?: return null
-        val bitmap = if (orientation.isIdentity) decoded else {
+        val orientedBitmap = if (orientation.isIdentity) decoded else {
             Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, orientation, false).also {
                 if (it !== decoded) decoded.recycle()
             }
         }
+        val bitmap = orientedBitmap.copy(Bitmap.Config.HARDWARE, false)?.also {
+            orientedBitmap.recycle()
+        } ?: orientedBitmap
         bounds.set(raw)
         orientation.mapRect(bounds)
         bounds.set(bounds.left / oriented.width(), bounds.top / oriented.height(),

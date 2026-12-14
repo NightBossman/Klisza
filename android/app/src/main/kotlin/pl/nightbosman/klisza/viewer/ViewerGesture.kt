@@ -21,55 +21,62 @@ import kotlin.math.min
 @Composable
 internal fun Modifier.viewerGesture(enabled: Boolean, zoom: ViewerZoom?, onDrag: (Float) -> Unit,
     onRelease: (Boolean) -> Unit): Modifier {
+    val isEnabled by rememberUpdatedState(enabled)
+    val currentZoom by rememberUpdatedState(zoom)
     val drag by rememberUpdatedState(onDrag)
     val release by rememberUpdatedState(onRelease)
-    if (!enabled) return this
-    return pointerInput(zoom) {
+    return pointerInput(Unit) {
         val slop = viewConfiguration.touchSlop
         val maxDistance = 120.dp.toPx()
         awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false)
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            if (!isEnabled) return@awaitEachGesture
             val threshold = min(size.height * .20f, maxDistance)
             var distance = Offset.Zero
             var dragging = false
             var transforming = false
+            var horizontalSwipe = false
             var dismiss = false
             try {
                 while (true) {
                     val event = awaitPointerEvent(PointerEventPass.Initial)
                     val changes = event.changes
-                    if (changes.any { it.isConsumed }) break
+                    if (changes.none { it.pressed }) {
+                        val released = changes.firstOrNull { it.id == down.id }
+                        if (released != null) distance += released.positionChange()
+                        dismiss = dragging && distance.y - slop >= threshold
+                        break
+                    }
+                    if (!isEnabled) break
+                    val activeZoom = currentZoom
                     val multiple = changes.count { it.pressed } > 1
-                    if (multiple && zoom?.ready != true) break
-                    if (zoom != null && (multiple || transforming)) {
+                    if (multiple && activeZoom?.ready != true) break
+                    if (activeZoom != null && (multiple || transforming)) {
                         if (dragging) {
                             drag(0f)
                             dragging = false
                         }
                         transforming = true
                         val centroid = event.calculateCentroid(useCurrent = false)
-                        if (centroid.isSpecified) zoom.move(centroid, event.calculateZoom(), event.calculatePan())
+                        if (centroid.isSpecified) activeZoom.move(centroid, event.calculateZoom(), event.calculatePan())
                         changes.forEach { it.consume() }
-                        if (changes.none { it.pressed }) break
                         continue
                     }
+                    if (changes.any { it.isConsumed }) break
                     val change = changes.firstOrNull { it.id == down.id } ?: break
                     distance += change.positionChange()
                     if (dragging) change.consume()
-                    if (!change.pressed) {
-                        dismiss = dragging && distance.y - slop >= threshold
-                        break
-                    }
                     if (!dragging) {
-                        if (zoom?.zoomed == true) {
-                            if (distance.getDistance() < slop) continue
-                            zoom.move(change.previousPosition, 1f, change.positionChange())
+                        if (activeZoom?.zoomed == true) {
+                            if (distance.getDistance() < slop * 0.5f) continue
+                            activeZoom.move(change.previousPosition, 1f, distance)
                             change.consume()
                             transforming = true
                             continue
                         }
+                        if (horizontalSwipe) continue
                         if (abs(distance.x) >= abs(distance.y)) {
-                            if (abs(distance.x) >= slop) break
+                            if (abs(distance.x) >= slop) horizontalSwipe = true
                             continue
                         }
                         if (distance.y <= -slop) break

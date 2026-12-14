@@ -76,6 +76,8 @@ internal fun ExternalViewer(uri: Uri?, mime: String?, state: OnboardingUiState, 
             }
             value = ExternalViewerLoaded(media, pages)
         } else {
+            // Render the opened URI immediately while the surrounding album loads in the background.
+            value = ExternalViewerLoaded(media, ExternalViewerPages(listOf(media.fallback), media.fallback.mediaId, indexed = false))
             val albumFlow = dao.observeExternalAlbum(index.volume, index.id).catch { error ->
                 if (error !is SQLiteException) throw error
                 emit(emptyList())
@@ -109,20 +111,25 @@ internal fun ExternalViewer(uri: Uri?, mime: String?, state: OnboardingUiState, 
                 if (content != null) BackButton(onClose, Modifier.offset(x = -BackButtonInset),
                     contentColor = KliszaSpecialColors.viewerContent)
             }
-        } else key(pages.startId) {
+        } else key(uri) {
+            val positions = remember(pages.items) {
+                HashMap<String, Int>(pages.items.size * 2).apply {
+                    for (i in pages.items.indices) this[pages.items[i].mediaId] = i
+                }
+            }
             val send = rememberCiemniaSend(ciemnia.takeIf { pages.indexed }, notice, onOpenHub, thumbnails::load)
             val openWatermark = rememberWatermarkFlow(notice)
             val favorite = rememberToggleFavorites(photos.takeIf { pages.indexed }, notice)
             val setCover = rememberSetAlbumCover(albums.takeIf { pages.indexed }, notice)
             val rename = rememberAlbumRename(transfers.names.takeIf { pages.indexed }, notice)
-            val current = currentPage?.takeIf { id -> pages.items.any { it.mediaId == id } } ?: pages.startId
+            val current = currentPage?.takeIf { it in positions } ?: pages.startId
             Viewer(pages.items, ViewerState(current, chrome), opening = null, tile = { null },
                 onClose = onClose, onPage = { currentPage = it },
                 onToggleChrome = { requestedChrome = if (chrome == ViewerChrome.VISIBLE) ViewerChrome.HIDDEN else ViewerChrome.VISIBLE },
                 observeMetadata = photos::viewerMetadata.takeIf { pages.indexed },
                 observeDetails = photos::viewerDetails.takeIf { pages.indexed },
                 onOpen = photos::recordOpen.takeIf { pages.indexed },
-                videoMuted = settings.videoMuted, onVideoMuted = setVideoMuted.takeUnless { state.saving },
+                videoMuted = settings.videoMuted, onVideoMuted = setVideoMuted,
                 loadVideoPosition = photos::videoPosition.takeIf { pages.indexed },
                 saveVideoPosition = photos::saveVideoPosition.takeIf { pages.indexed },
                 onToggleFavorite = favorite?.let { toggle -> { toggle(setOf(it)) } }, notice = notice,
@@ -132,7 +139,9 @@ internal fun ExternalViewer(uri: Uri?, mime: String?, state: OnboardingUiState, 
                 onSend = send?.let { add -> { add(listOf(it)) } },
                 originalUri = pages.startId to requireNotNull(content?.media).uri,
                 onWatermark = { item, uri -> openWatermark(WatermarkRequest(listOf(WatermarkSource(uri, item.takenAt)))) },
-                followSystemBars = followSystemBars)
+                followSystemBars = followSystemBars,
+                initialIndex = positions[current] ?: -1,
+                syncPageKey = pages.startId)
         }
     }
 }

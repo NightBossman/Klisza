@@ -21,6 +21,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import pl.nightbosman.klisza.MainActivity
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.albums.privateShareUri
@@ -108,6 +110,42 @@ internal fun viewerMediaIntent(action: ViewerAction, uri: Uri, mime: String): In
 
 private fun Intent.withMediaReadAccess(uri: Uri): Intent =
     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = ClipData.newRawUri(null, uri) }
+
+internal suspend fun launchViewerActionAsync(context: Context, item: GridMediaItem, sourceUri: Uri, action: ViewerAction): Boolean {
+    return try {
+        val prepared = withContext(Dispatchers.IO) {
+            val uri = item.privateShareUri(context) ?: sourceUri
+            if (uri.scheme != "content") return@withContext null
+            if (action == ViewerAction.COPY) {
+                return@withContext if (copyToClipboard(context, item, uri)) Intent() else null
+            }
+            when (action) {
+                ViewerAction.WALLPAPER -> WallpaperManager.getInstance(context).getCropAndSetWallpaperIntent(uri)
+                    .withMediaReadAccess(uri)
+                ViewerAction.COPY -> null
+                ViewerAction.SHARE, ViewerAction.OPEN_WITH -> {
+                    val mime = item.mimeType.takeUnless { it.isBlank() || it == "application/octet-stream" }
+                        ?: if (item.mediaType == MediaType.IMAGE) "image/*" else "video/*"
+                    val title = if (action == ViewerAction.OPEN_WITH) context.getString(action.label) else null
+                    Intent.createChooser(viewerMediaIntent(action, uri, mime), title).apply {
+                        if (action == ViewerAction.OPEN_WITH) {
+                            putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(context, MainActivity::class.java)))
+                        }
+                    }
+                }
+            }
+        } ?: return false
+        if (action == ViewerAction.COPY) return true
+        withContext(Dispatchers.Main.immediate) { context.startActivity(prepared) }
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
+    } catch (_: SecurityException) {
+        false
+    } catch (_: IllegalArgumentException) {
+        false
+    }
+}
 
 internal fun launchViewerAction(context: Context, item: GridMediaItem, sourceUri: Uri, action: ViewerAction): Boolean {
     return try {

@@ -15,6 +15,10 @@ private val motionPhotoExecutor = Executors.newSingleThreadExecutor { runnable -
     Thread(runnable, "klisza-motion-photo").apply { isDaemon = true }
 }
 
+private val motionPhotoReleaseExecutor = Executors.newSingleThreadExecutor { runnable ->
+    Thread(runnable, "klisza-motion-release").apply { isDaemon = true }
+}
+
 internal class MotionPhotoView(context: Context, private val uri: Uri, private val photo: MotionPhoto,
     private val onFrame: () -> Unit, private val onEnd: () -> Unit) : TextureView(context), TextureView.SurfaceTextureListener {
     private val lock = Any()
@@ -123,7 +127,7 @@ internal class MotionPhotoView(context: Context, private val uri: Uri, private v
             p to s
         }
         if (oldPlayer != null || oldSurface != null) {
-            motionPhotoExecutor.execute {
+            motionPhotoReleaseExecutor.execute {
                 oldPlayer?.release()
                 oldSurface?.release()
             }

@@ -17,8 +17,10 @@ import androidx.compose.ui.semantics.semantics
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlin.math.roundToLong
+import kotlinx.coroutines.CompletableDeferred
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.data.IndexedViewerDetails
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
@@ -43,6 +45,7 @@ private data class DetailsCacheKey(
 )
 
 private val detailsCache = LruCache<DetailsCacheKey, MediaDetails>(16)
+private val detailsInFlight = ConcurrentHashMap<DetailsCacheKey, CompletableDeferred<MediaDetails>>()
 
 private fun detailsCacheKey(context: Context, item: GridMediaItem, uri: Uri, zone: ZoneId): DetailsCacheKey {
     val locationAllowed = context.checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -57,9 +60,20 @@ internal fun peekMediaDetails(context: Context, item: GridMediaItem, uri: Uri, z
 internal suspend fun prefetchMediaDetails(context: Context, item: GridMediaItem, uri: Uri, zone: ZoneId): MediaDetails {
     val key = detailsCacheKey(context, item, uri, zone)
     synchronized(detailsCache) { detailsCache.get(key) }?.let { return it }
-    val loaded = readMediaDetails(context, uri, item.mediaType, key.locationAllowed, zone)
-    synchronized(detailsCache) { detailsCache.put(key, loaded) }
-    return loaded
+    val created = CompletableDeferred<MediaDetails>()
+    val existing = detailsInFlight.putIfAbsent(key, created)
+    if (existing != null) return existing.await()
+    return try {
+        val loaded = readMediaDetails(context, uri, item.mediaType, key.locationAllowed, zone)
+        synchronized(detailsCache) { detailsCache.put(key, loaded) }
+        created.complete(loaded)
+        loaded
+    } catch (error: Throwable) {
+        created.completeExceptionally(error)
+        throw error
+    } finally {
+        detailsInFlight.remove(key, created)
+    }
 }
 
 @Composable

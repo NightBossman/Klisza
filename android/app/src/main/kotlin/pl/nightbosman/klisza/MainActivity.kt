@@ -10,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -270,7 +271,7 @@ class MainActivity : ComponentActivity() {
                             externalView = null
                             navigation.open(GalleryScreen.CIEMNIA)
                         }, followSystemBars = true) { chrome ->
-                        LaunchedEffect(chrome) { applyViewerSystemBars(darkTheme = true, chrome = chrome) }
+                        SideEffect { applyViewerSystemBars(darkTheme = true, chrome = chrome) }
                     }
                 } else screens.SaveableStateProvider("galleryEntry") {
                     KliszaApp(onboarding, ::grantAccess, onVisibleItems = { ids ->
@@ -291,7 +292,7 @@ class MainActivity : ComponentActivity() {
                             settled = settledForUi,
                             onFirstGridPlaced = ::markStartupSettled,
                         )) { chrome ->
-                        LaunchedEffect(darkTheme, chrome) { applyViewerSystemBars(darkTheme, chrome) }
+                        SideEffect { applyViewerSystemBars(darkTheme, chrome) }
                     }
                 }
             }
@@ -360,6 +361,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private var appliedDarkBars: Boolean? = null
+    private var appliedChromeHidden: Boolean? = null
 
     /** Restyling only when the style changes leaves a viewer tap as a single hide or show request to the system. */
     private fun applyViewerSystemBars(darkTheme: Boolean, chrome: ViewerChrome?) {
@@ -368,8 +370,11 @@ class MainActivity : ComponentActivity() {
             applySystemBars(dark)
             appliedDarkBars = dark
         }
+        val hidden = chrome == ViewerChrome.HIDDEN
+        if (appliedChromeHidden == hidden) return
+        appliedChromeHidden = hidden
         val bars = WindowCompat.getInsetsController(window, window.decorView)
-        if (chrome == ViewerChrome.HIDDEN) {
+        if (hidden) {
             bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             bars.hide(WindowInsetsCompat.Type.systemBars())
         } else {

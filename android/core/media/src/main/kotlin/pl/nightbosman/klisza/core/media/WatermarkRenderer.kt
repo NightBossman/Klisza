@@ -22,10 +22,105 @@ suspend fun loadWatermarkPreview(resolver: ContentResolver, uri: Uri): Bitmap? =
         decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
         decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
         decoder.fit(info, Size(1024, 1024))
+    }.also { lumaGridFor(it) }
+}
+
+/** Caches pre-rendered rotated stamp bitmaps for tiled live previews so GPU shadow blur runs once per style. */
+class WatermarkPreviewCache {
+    private data class Key(val text: String, val sizePercent: Int, val transparency: Int, val width: Int, val height: Int)
+    private var key: Key? = null
+    private var lightStamp: Bitmap? = null
+    private var darkStamp: Bitmap? = null
+    private var halfW = 0f
+    private var halfH = 0f
+
+    internal fun stamp(light: Boolean, text: String, sizePercent: Int, transparency: Int,
+        imageWidth: Int, imageHeight: Int, paint: Paint, alpha: Int, halfWidth: Float,
+        halfHeight: Float, baseline: Float): Bitmap {
+        val nextKey = Key(text, sizePercent, transparency, imageWidth, imageHeight)
+        if (key != nextKey) {
+            clear()
+            key = nextKey
+        }
+        val existing = if (light) lightStamp else darkStamp
+        if (existing != null) return existing
+        val pad = ceil(paint.textSize * 0.25f).toInt().coerceAtLeast(4)
+        // Compute tight rotated bounding box for TILE_ANGLE (-30 deg).
+        val cos = 0.8660254f
+        val sin = 0.5f
+        val rotHalfW = ceil(halfWidth * cos + halfHeight * sin).toInt() + pad
+        val rotHalfH = ceil(halfWidth * sin + halfHeight * cos).toInt() + pad
+        val w = (rotHalfW * 2).coerceAtLeast(2)
+        val h = (rotHalfH * 2).coerceAtLeast(2)
+        halfW = rotHalfW.toFloat()
+        halfH = rotHalfH.toFloat()
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        paint.color = if (light) Color.WHITE else Color.BLACK
+        paint.alpha = alpha
+        if (light) paint.setShadowLayer(paint.textSize * .1f, 0f, paint.textSize * .05f, Color.argb(alpha, 0, 0, 0))
+        else paint.clearShadowLayer()
+        c.rotate(TILE_ANGLE, halfW, halfH)
+        c.drawText(text, halfW, halfH + baseline, paint)
+        val finalStamp = bmp.copy(Bitmap.Config.HARDWARE, false)?.also { bmp.recycle() } ?: bmp
+        if (light) lightStamp = finalStamp else darkStamp = finalStamp
+        return finalStamp
+    }
+
+    internal val stampHalfWidth: Float get() = halfW
+    internal val stampHalfHeight: Float get() = halfH
+
+    fun clear() {
+        key = null
+        lightStamp?.recycle(); lightStamp = null
+        darkStamp?.recycle(); darkStamp = null
     }
 }
 
-fun drawWatermark(canvas: Canvas, image: Bitmap, watermark: Watermark) {
+fun drawWatermarkPreview(canvas: Canvas, image: Bitmap, watermark: Watermark, cache: WatermarkPreviewCache) {
+    if (watermark.mode != WatermarkMode.TILED) {
+        drawWatermark(canvas, image, watermark)
+        return
+    }
+    if (watermark.text.isBlank() || watermark.transparency == 100) return
+    val width = image.width.toFloat()
+    val height = image.height.toFloat()
+    val shortSide = minOf(width, height)
+    val margin = shortSide * .04f
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+        typeface = watermarkTypeface
+        textAlign = Paint.Align.CENTER
+        textSize = shortSide * watermark.sizePercent / 100
+    }
+    val maxWidth = shortSide * .65f
+    val textWidth = paint.measureText(watermark.text)
+    if (textWidth > maxWidth) paint.textScaleX = maxWidth / textWidth
+    val halfWidth = minOf(textWidth, maxWidth) / 2
+    val font = paint.fontMetrics
+    val halfHeight = (font.descent - font.ascent) / 2
+    val baseline = -(font.ascent + font.descent) / 2
+    val alpha = ((100 - watermark.transparency) * 255 / 100f).roundToInt()
+    val lumaGrid = if (watermark.color == WatermarkColor.AUTO) lumaGridFor(image) else null
+    val stepX = maxOf(2 * halfWidth + 3 * margin, width / 24)
+    val stepY = maxOf(4 * halfHeight, height / 24)
+    for (row in 0..ceil(height / stepY).toInt()) {
+        val start = if (row % 2 == 0) 0f else stepX / 2
+        for (column in 0..ceil(width / stepX).toInt()) {
+            val x = start + column * stepX
+            val y = row * stepY
+            val light = when (watermark.color) {
+                WatermarkColor.AUTO -> lumaGrid!!.backgroundIsDark(image.width, image.height, x, y, halfWidth, halfHeight, true)
+                WatermarkColor.LIGHT -> true
+                WatermarkColor.DARK -> false
+            }
+            val stamp = cache.stamp(light, watermark.text, watermark.sizePercent, watermark.transparency,
+                image.width, image.height, paint, alpha, halfWidth, halfHeight, baseline)
+            canvas.drawBitmap(stamp, x - cache.stampHalfWidth, y - cache.stampHalfHeight, null)
+        }
+    }
+}
+
+fun drawWatermark(canvas: Canvas, image: Bitmap, watermark: Watermark, checkCancelled: () -> Unit = {}) {
     if (watermark.text.isBlank() || watermark.transparency == 100) return
     val width = image.width.toFloat()
     val height = image.height.toFloat()
@@ -72,6 +167,7 @@ fun drawWatermark(canvas: Canvas, image: Bitmap, watermark: Watermark) {
         val stepX = maxOf(2 * halfWidth + 3 * margin, width / 24)
         val stepY = maxOf(4 * halfHeight, height / 24)
         for (row in 0..ceil(height / stepY).toInt()) {
+            checkCancelled()
             val start = if (row % 2 == 0) 0f else stepX / 2
             for (column in 0..ceil(width / stepX).toInt()) {
                 draw(start + column * stepX, row * stepY, TILE_ANGLE)

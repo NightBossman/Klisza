@@ -91,6 +91,18 @@ private fun WatermarkFlow(request: WatermarkRequest, onDismiss: () -> Unit,
             }
         }
     }
+    fun selectPreset(preset: WatermarkPreset) {
+        draft = preset.watermark
+        presetsFailed = false
+        scope.launch {
+            try {
+                presetsStore.use(preset)
+                presets = presetsStore.load()
+            } catch (_: SQLiteException) {
+                presetsFailed = true
+            }
+        }
+    }
     fun saveCopies() {
         if (progress != null || presetsBusy || draft.text.isBlank()) return
         val watermark = draft
@@ -113,7 +125,7 @@ private fun WatermarkFlow(request: WatermarkRequest, onDismiss: () -> Unit,
         progress = progress, stopping = stopping, onDismiss = onDismiss, onSaveCopies = ::saveCopies,
         onStop = { stop.set(true); stopping = true },
         onSavePreset = { name -> val value = draft; updatePresets { presetsStore.save(name, value) } },
-        onSelectPreset = { preset -> draft = preset.watermark; updatePresets { presetsStore.use(preset) } },
+        onSelectPreset = ::selectPreset,
         visible = visible, onExited = onExited,
     )
 }

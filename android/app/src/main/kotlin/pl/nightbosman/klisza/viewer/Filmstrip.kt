@@ -2,6 +2,7 @@ package pl.nightbosman.klisza.viewer
 
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.SystemClock
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -22,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -44,7 +46,6 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
-import kotlinx.coroutines.delay
 import pl.nightbosman.klisza.KliszaApplication
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.designsystem.KliszaHaptic
@@ -84,7 +85,7 @@ internal fun Filmstrip(playback: ViewerVideoPlayback, uri: Uri, item: GridMediaI
     LaunchedEffect(playback, playback.playing) {
         while (playback.playing) {
             playback.updatePlayhead()
-            delay(100)
+            withFrameNanos { }
         }
     }
 
@@ -166,30 +167,42 @@ private fun Modifier.filmstripGestures(playback: ViewerVideoPlayback, haptics: K
             val inset = playheadRadius.toPx().coerceAtMost(size.width / 2f)
             val span = (size.width - 2 * inset).coerceAtLeast(1f)
             var dragging = false
-            var previousSecond = positionAt(down.position.x, inset, span, playback.durationMs) / 1_000
+            var lastTarget = positionAt(down.position.x, inset, span, playback.durationMs)
+            var previousSecond = lastTarget / 1_000
+            var lastHapticMs = 0L
             try {
                 while (true) {
                     val event = awaitPointerEvent()
-                    val change = event.changes.singleOrNull() ?: break
-                    if (change.id != down.id || change.isConsumed) break
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    if (change.isConsumed) break
                     change.consume()
                     val target = positionAt(change.position.x, inset, span, playback.durationMs)
+                    lastTarget = target
                     if (!change.pressed) {
                         if (dragging) playback.finishScrub(target) else playback.seekPaused(target)
+                        dragging = false
                         break
                     }
                     if (!dragging && abs(change.position.x - down.position.x) >= slop) dragging = playback.beginScrub()
                     if (!dragging) continue
                     playback.previewScrub(target)
                     val second = target / 1_000
-                    if (second != previousSecond) haptics.play(KliszaHaptic.FILMSTRIP_SECOND)
-                    previousSecond = second
+                    if (second != previousSecond) {
+                        val now = SystemClock.uptimeMillis()
+                        if (now - lastHapticMs >= FILMSTRIP_HAPTIC_COOLDOWN_MS) {
+                            lastHapticMs = now
+                            haptics.play(KliszaHaptic.FILMSTRIP_SECOND)
+                        }
+                        previousSecond = second
+                    }
                 }
             } finally {
-                if (dragging) playback.cancelScrub()
+                if (dragging) playback.finishScrub(lastTarget)
             }
         }
     }
+
+private const val FILMSTRIP_HAPTIC_COOLDOWN_MS = 45L
 
 private fun positionAt(x: Float, inset: Float, span: Float, durationMs: Long): Long =
     (((x - inset) / span).coerceIn(0f, 1f).toDouble() * durationMs).roundToLong()
