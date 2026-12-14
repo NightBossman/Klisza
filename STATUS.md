@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 1.0.12 · Aktywna pętla: 2 (docs/plans/LOOP-2.md) · Pętla 1 zamknięta (docs/plans/LOOP-1.md)
-Bieżący etap: O2 · Upublicznienie i ustawienia repozytorium (nierozpoczęty)
+Bieżący etap: O2 · Upublicznienie i ustawienia repozytorium (w toku)
 
 ## Kategorie
 Pętla 2: O ⏳ · Pętla 1: A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ · H ✅ · T ✅ · W ✅
@@ -22,7 +22,9 @@ Pętla 2: O ⏳ · Pętla 1: A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ 
 - Dalej O3 (warianty ikon i wybór właściciela), O4, O5, O6 i wydanie 1.1.0. Kolejne kategorie pętli 2 dopisuje właściciel.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- Zrobione: atestacje w `release.yml` (D-416), reguła 10 i pułapka tagów `v*` (D-417).
+- Zostało: ustawienia GitHuba możliwe w prywatnym repo, zgoda właściciela na upublicznienie, ustawienia publiczne, sprawdzenie przez `gh api` i bez logowania, wynik, push.
+- Reguła 20 (ponowne uruchomienie zadania CI) czeka na zgodę właściciela na edycję AGENTS.md.
 
 ## Zadania właściciela (najwyżej 5)
 - POCO ma wydanie 1.0.12: plik identyczny z `klisza.apk` z GitHuba, `versionCode` 10012. Sprawdź (D-411): tapnięcie w galerię zaraz po zamknięciu albumu, Przeglądarki, Ustawień i Prywatnych, tapnięcie kafelka pod koniec wyhamowania, Opcje zaraz po przesunięciu w Przeglądarce, chwycenie uchwytu, zaznaczanie przeciąganiem przy krawędzi, szczypanie 4/8/12, przełączniki Ustawień, Pasek klatek, podgląd Znaku wodnego z kafelkami i przerwanie zapisu kopii. Zamknij arkusze Opcje i Dodaj do albumu gestem w dół: nie powinny wracać. W Dodaj do albumu wpisz kilka liter w wyszukiwarce (klawiatura zostaje) i przytrzymaj kafelek z długą nazwą (pełna nazwa w podpowiedzi). Ciemnia 1.0.12 różni się od 1.0.11 tylko numerem wersji.

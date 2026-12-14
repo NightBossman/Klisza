@@ -102,10 +102,11 @@ Gdzie szukać, gdy etap wymaga szerszego kontekstu:
    - żadnych problemów, planów ani refaktoryzacji.
 8. **Wersje** (D-008): wspólna wersja Kliszy i Ciemni, kolejne wersje według tabeli w planie pętli, `versionCode = major×10000 + minor×100 + patch`.
 9. **Języki** (D-014): kod, identyfikatory, komentarze i commity po angielsku. Dokumenty i interfejs po polsku. Nazwy pojęć wyłącznie ze słownika, bez synonimów.
-10. **Prywatność repozytorium** (D-103). Nigdy nie commitujesz:
+10. **Prywatność repozytorium** (D-103, D-409). Repozytorium jest publiczne. Nigdy nie commitujesz:
     - keystore'a, haseł ani tokenów;
     - adresów IP, nazw sieci ani ścieżek z dysku właściciela;
-    - zdjęć z telefonu właściciela, także w zrzutach ekranu i wynikach testów.
+    - zdjęć z telefonu właściciela, także w zrzutach ekranu i wynikach testów;
+    - wyzwalacza workflow, który daje kodowi z forka dostęp do sekretów albo tokenu z zapisem: nigdy `pull_request_target` ani `workflow_run` po przebiegu z forka (D-417).
 
     Dane testowe pochodzą z `tools/demo-media`. Jedyny wyjątek to prawdziwe nazwy plików w testach parserów.
 11. **Protokół** zmieniasz tylko razem z `docs/PROTOCOL.md` i kodem obu stron, w jednym commicie, z wpisem w dzienniku (PR-ZMIANY-3).

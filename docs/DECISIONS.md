@@ -2518,3 +2518,9 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 ### D-416 · Atestacje pochodzenia wydań przez `actions/attest` (etap O2)
 - **Decyzja:** Zadanie `publish` w `release.yml` sprawdza obecność plików, tworzy atestację pochodzenia SLSA dla `klisza.apk` i `ciemnia.exe` akcją `actions/attest` 4.2.2 (MIT, przypiętą do SHA w workflow i w `workspace.metadata.ci-actions`), a dopiero potem publikuje wydanie. Zadanie dostaje tylko uprawnienia `id-token: write` i `attestations: write`, bez `artifact-metadata`, bo pliki nie trafiają do rejestru obrazów. README i `SECURITY.md` pokazują `gh attestation verify <plik> --repo NightBossman/Klisza` dla wydań od 1.1.0. Pierwsze sprawdzenie przy wydaniu 1.1.0.
 - **Dlaczego:** Plan wskazuje `actions/attest-build-provenance`, ale od wersji 4 jest ona tylko nakładką na `actions/attest`, a jej autorzy zalecają nowym projektom `actions/attest`. Wynik jest ten sam, a w łańcuchu jest jedna akcja mniej. Atestacja przed publikacją sprawia, że nie powstanie wydanie bez poświadczenia. GitHub tworzy atestacje bez opłat tylko w repozytoriach publicznych, więc wydanie z prywatnego repozytorium padłoby na tym kroku.
+
+### D-417 · Publiczne repozytorium: wyzwalacze workflow i ustawienia GitHuba (etap O2)
+- **Decyzja:**
+  - Reguła 10 AGENTS.md zakazuje wyzwalaczy, które dają kodowi z forka dostęp do sekretów albo tokenu z zapisem, w tym `pull_request_target` i `workflow_run` po przebiegu z forka. Workflow mają dziś tylko `push`, `workflow_dispatch` i `workflow_call`, a `release.yml` reaguje wyłącznie na tagi `v*`.
+  - Tagi `v*` chroni reguła repozytorium przed usunięciem i przeniesieniem. Nieudane wydanie naprawia się kolejnym numerem patch (PULAPKI).
+- **Dlaczego:** Po upublicznieniu każdy może zrobić fork i otworzyć PR. Kod z forka uruchomiony z sekretami podpisu mógłby je wykraść, a przeniesiony tag podmieniłby pliki, które Obtainium i użytkownicy już sprawdzili.

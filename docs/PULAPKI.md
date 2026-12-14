@@ -70,6 +70,10 @@ W W3 `cargo metadata --offline` po zmianie wersji zapisało `Cargo.lock`, po czy
 
 Po dodaniu `arrow-left` (D-375) `lucide-gen --check` przeszedł lokalnie, a CI i workflow wydania 1.0.4 padły na `design_table_and_brand_are_complete`, bo test ma wpisaną liczbę wygenerowanych plików. Wydanie nie powstało, a tag trzeba było przenieść na commit z poprawką. Po każdej zmianie w tabeli DS-IKONY-3 albo w `assets/lucide` uruchom `cargo test -q --locked -p lucide-gen` i popraw liczbę w `tools/lucide-gen/tests/generator.rs`. Przed tagiem wydania uruchom wszystkie polecenia Rust z zadania `rust-windows-test`, nie tylko kontrole EXE.
 
+### Tagu wydania nie da się przenieść ani usunąć
+
+Od O2 reguła repozytorium dla tagów `v*` odrzuca usunięcie tagu i wypchnięcie go na inny commit, a GitHub zgłasza naruszenie reguły. Przeniesienia tagu jak przy 1.0.4 nie da się więc powtórzyć. Gdy workflow wydania padnie, nie usuwaj tagu. Popraw błąd i wydaj kolejny numer patch: podniesienie wersji, wpis w `CHANGELOG.md` i nowy tag. Nieudany tag zostaje bez wydania. Przed tagiem sprawdź, czy `tools/release-metadata.ps1` przechodzi lokalnie dla nowej wersji.
+
 ### Parametr Gradle z kropką rozpada się w PowerShell 5.1
 
 Po błędzie kompilacji `powershell -File tools/run-local.ps1 gradle -Pkotlin.incremental=false …` wpisane bez cudzysłowu skończyło się po 29 s komunikatem `Task '.incremental=false' not found`. PowerShell 5.1 dzieli słowo `-Pkotlin.incremental=false` na `-Pkotlin` i `.incremental=false`. Podawaj takie parametry w apostrofach: `'-Pkotlin.incremental=false'`.
