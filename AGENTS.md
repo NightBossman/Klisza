@@ -123,7 +123,8 @@ Gdzie szukać, gdy etap wymaga szerszego kontekstu:
     - Na koniec każdego etapu albo części sprawdzasz rozmiar `target/`. Powyżej 5 GB uruchamiasz `cargo clean`, ale nie w trakcie pomiaru.
     - Przed krokami z plikami 1 GiB zapisujesz wolne miejsce na dysku, a po sprzątaniu sprawdzasz, że wróciło. Różnicę podajesz w raporcie.
     - Nie zostawiasz danych w profilu konta piaskownicy ani w systemowych katalogach tymczasowych.
-20. **Czas CI tylko na zlecenie.** Nie sprawdzasz czasów CI i nie skracasz CI z własnej inicjatywy, nawet gdy zadanie trwa długo. Robisz to tylko wtedy, gdy właściciel to zleci. Minuty GitHub Actions w prywatnym repozytorium są ograniczone, a próby na gałęziach je zużywają (D-330).
+20. **Czas CI tylko na zlecenie.** Nie sprawdzasz czasów CI i nie skracasz CI z własnej inicjatywy, nawet gdy zadanie trwa długo. Robisz to tylko wtedy, gdy właściciel to zleci. Publiczne repozytorium ma minuty bez limitu, ale skracanie CI wydłuża etap i zostawia gałęzie próbne w publicznym repozytorium (D-330, D-417).
+    - Zadanie, które padło z przyczyny niezwiązanej ze zmianą (np. zajęty plik przy sprzątaniu testu instalacji Ciemni), uruchamiasz ponownie bez pytania: `gh run rerun <id> --failed`. Przyczynę podajesz w raporcie.
     - Gdy właściciel nie poda innego celu, każde zadanie CI ma trwać najwyżej 10 minut.
     - Najpierw diagnoza: czasy kroków (`gh run view <id> --json jobs`), zadań Gradle (`--profile`) lub Cargo (`--timings`). Potem poprawka: podział na równoległe zadania, cache, usunięcie zdublowanej pracy.
     - Nie usuwasz ani nie osłabiasz kontroli (testy, lint, clippy, podpis, repo-guard, generatory), żeby zmieścić się w czasie. Wolno je przenieść do równoległego zadania.
