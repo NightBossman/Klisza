@@ -180,6 +180,8 @@ Kolejność: O1 i O2 idą przed ikonami, bo publiczne repozytorium ma minuty Git
     - `icon-gen --check`, `tools/verify-icons.ps1`, build release `-p ciemnia`, limit rozmiaru i testy przechodzą;
     - klatki ICO odpowiadają źródłom.
 
+  Wynik (2026-12-14): Etap ukończony: `ciemnia-icon.svg` ma głębię wariantu C (D-421), jest przycięty do kafla i nie ma metadanych C2PA, a klatki ICO 16, 20 i 24 px pochodzą z płaskiego `ciemnia-icon-small.svg` (D-423). Nowa ikona jest w `ciemnia.ico` w EXE, w PNG powiadomień z klatki 64 px, w `docs/img/ciemnia-icon.png`, w `assets/icons/podglad-ikon.png` z pasem klatek ICO na obu paskach zadań i w DESIGN 13. Przeszły testy `icon-gen` z porównaniem każdej klatki ICO ze źródłem, `icon-gen --check`, `verify-icons.ps1`, build release Ciemni w limicie rozmiaru, testy Ciemni i CI 7/7 na `2aff466`.
+
 - **O5 · README i grafiki.**
   - Zawartość:
     - Nagłówek README jako baner generowany z SVG przez `icon-gen`, w wersji jasnej i ciemnej (`<picture>` z `prefers-color-scheme`), z obiema ikonami.
