@@ -215,7 +215,7 @@ Wersje bezpośrednie przypięto w Cargo.toml, przechodnie w Cargo.lock (D-122).
 | rcgen | 0.14.10 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/rcgen/0.14.10) |
 | ring | 0.17.14 | Apache-2.0 AND ISC, [źródło](https://crates.io/crates/ring/0.17.14) |
 | rusticata-macros | 4.1.0 | MIT/Apache-2.0, [źródło](https://crates.io/crates/rusticata-macros/4.1.0) |
-| rustls | 0.23.45 | Apache-2.0 OR ISC OR MIT, [źródło](https://crates.io/crates/rustls/0.23.45) |
+| rustls | 0.23.46 | Apache-2.0 OR ISC OR MIT, [źródło](https://crates.io/crates/rustls/0.23.46) |
 | rustls-pki-types | 1.15.1 | MIT OR Apache-2.0, [źródło](https://crates.io/crates/rustls-pki-types/1.15.1) |
 | rustls-webpki | 0.103.15 | ISC, [źródło](https://crates.io/crates/rustls-webpki/0.103.15) |
 | subtle | 2.6.1 | BSD-3-Clause, [źródło](https://crates.io/crates/subtle/2.6.1) |
