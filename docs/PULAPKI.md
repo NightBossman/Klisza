@@ -92,6 +92,10 @@ W O1 `gh api /licenses/gpl-3.0` w Git Bash skończyło się błędem `invalid AP
 
 W O5 `PrintWindow` z flagą 0 zapisał okno parowania z ramką w starym stylu Windows, a z `PW_RENDERFULLCONTENT` (2) prawie pusty obraz z samymi kontrolkami. Okno z testu nie jest złożone przez DWM, więc obraz ramki i paska tytułu nie odpowiada temu, co widzi użytkownik. Do zrzutów okien własnych używaj `PW_CLIENTONLY` (1) i rozmiaru z `GetClientRect`, jak `render_capture::Surface::print`. Menu `#32768` można zapisać w całości, bo nie ma paska tytułu.
 
+### Test zwalniania uchwytów w mock-ciemnia może raz przekroczyć 3 s
+
+W O5 pełne `cargo test --workspace` przez `tools/run-local.ps1` (dwa rdzenie, obniżony priorytet) zatrzymało się na `native_write_sessions_release_handles_after_connection_and_server_teardown` z komunikatem `interrupt: handle or prefix was not released`. Test czeka 3 s, aż magazyn dyskowy zamknie plik `.part` po przerwanym połączeniu. Powtórka `cargo test -p mock-ciemnia` na tym samym kodzie przeszła. Cargo nie uruchamia pakietów po pierwszej awarii, więc po powtórce uruchom też `mock-phone` i `repo-guard`. Jeśli błąd wróci bez obciążenia komputera, sprawdź czas zamknięcia sesji zapisu w `ChunkOutput`.
+
 ## Android
 
 ### Odczyt w transakcji Room czeka na jedno główne połączenie SQLite

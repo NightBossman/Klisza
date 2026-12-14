@@ -198,6 +198,8 @@ Kolejność: O1 i O2 idą przed ikonami, bo publiczne repozytorium ma minuty Git
     - grafiki zawierają wyłącznie dane demonstracyjne;
     - README wygląda poprawnie na GitHubie w obu motywach.
 
+  Wynik (2026-12-14): Etap ukończony: `icon-gen` renderuje jasny i ciemny baner README oraz nowy obraz podglądu z ikonami z głębią i napisami fontem Instrument Sans z repozytorium (D-424). Zrzuty Kliszy (Zdjęcia, Albumy, Przeglądarka, Sprzątacz, Statystyki, Centrum Ciemni) pochodzą z wydania 1.0.12 na emulatorze Androida 13 z danymi demonstracyjnymi, w obu motywach, a okno parowania i menu Ciemni z testów z danymi demonstracyjnymi (D-425, D-426). README ma baner w `<picture>`, odznakę licencji, funkcje do 1.0.12 i instalację bez tokenu, stare zrzuty usunięto, a odnośnik do strony doda O6 (D-427).
+
 - **O6 · Strona na GitHub Pages.**
   - Zawartość:
     - Strona reklamowa po polsku w `site/`, w czystym HTML i CSS, bez frameworka i z JavaScriptem tylko wtedy, gdy jest niezbędny.
