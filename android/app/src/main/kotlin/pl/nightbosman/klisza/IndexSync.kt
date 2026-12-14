@@ -29,7 +29,8 @@ class IndexSync(private val database: MediaIndex, private val source: MediaStore
         var shouldRefreshSuggestions = false
         mutex.withLock {
             withContext(Dispatchers.IO) {
-                mutableState.value = InitialIndexState.Scanning(0)
+                val initialScan = mutableState.value !is InitialIndexState.Ready
+                if (initialScan) mutableState.value = InitialIndexState.Scanning(0)
                 var processed = 0
                 var changed = false
                 try {
@@ -59,7 +60,7 @@ class IndexSync(private val database: MediaIndex, private val source: MediaStore
                                 .distinct().forEach { sourceApps?.resolve(it) }
                             store.apply(volume, records, trackArrivals = after != null, reconcile = false)
                             processed += records.size
-                            mutableState.value = InitialIndexState.Scanning(processed)
+                            if (initialScan || after == null) mutableState.value = InitialIndexState.Scanning(processed)
                         }
                         val present = source.presentIds(volume)
                         check(source.version(volume).version == start.version) { "MediaStore version changed" }

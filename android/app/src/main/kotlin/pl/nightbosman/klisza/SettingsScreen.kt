@@ -180,58 +180,64 @@ internal fun SettingsScreen(settings: AppSettings, saving: Boolean, writeFailed:
             addToAlbumPicker = false
         }
     }
-    KliszaAlertDialog(visible = viewerPicker, onDismissRequest = { viewerPicker = false }, shape = KliszaShapes.dialog,
-        title = { Text(stringResource(R.string.settings_viewer_chrome)) }, text = {
-            Column(Modifier.selectableGroup().verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior())) {
-                ViewerChrome.entries.forEach { chrome ->
-                    val selected = chrome == settings.viewerChrome
-                    Row(Modifier.fillMaxWidth().heightIn(min = KliszaSpacing.touchTarget)
-                        .selectable(selected, enabled = !saving, role = Role.RadioButton,
-                            onClick = { onViewerChrome(chrome); viewerPicker = false }).padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected, onClick = null, enabled = !saving)
-                        Spacer(Modifier.width(16.dp))
-                        Text(stringResource(viewerChromeLabel(chrome)), style = MaterialTheme.typography.bodyLarge)
+    KliszaModalSlot(viewerPicker) { visible, onExited ->
+        KliszaAlertDialog(visible = visible, onDismissRequest = { viewerPicker = false }, shape = KliszaShapes.dialog,
+            onExited = onExited, title = { Text(stringResource(R.string.settings_viewer_chrome)) }, text = {
+                Column(Modifier.selectableGroup().verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior())) {
+                    ViewerChrome.entries.forEach { chrome ->
+                        val selected = chrome == settings.viewerChrome
+                        Row(Modifier.fillMaxWidth().heightIn(min = KliszaSpacing.touchTarget)
+                            .selectable(selected, enabled = !saving, role = Role.RadioButton,
+                                onClick = { onViewerChrome(chrome); viewerPicker = false }).padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected, onClick = null, enabled = !saving)
+                            Spacer(Modifier.width(16.dp))
+                            Text(stringResource(viewerChromeLabel(chrome)), style = MaterialTheme.typography.bodyLarge)
+                        }
                     }
                 }
-            }
-        }, confirmButton = {
-            KliszaTextButton({ viewerPicker = false }) { Text(stringResource(R.string.claim_folders_cancel)) }
-        })
-    KliszaAlertDialog(visible = themePicker, onDismissRequest = { themePicker = false }, shape = KliszaShapes.dialog,
-        title = { Text(stringResource(R.string.settings_theme)) }, text = {
-            Column(Modifier.selectableGroup().verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior())) {
-                ThemeMode.entries.forEach { mode ->
-                    Row(Modifier.fillMaxWidth().heightIn(min = KliszaSpacing.touchTarget)
-                        .selectable(selected = mode == settings.themeMode, enabled = !saving, role = Role.RadioButton,
-                            onClick = { onTheme(mode); themePicker = false }).padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = mode == settings.themeMode, onClick = null, enabled = !saving)
-                        Spacer(Modifier.width(16.dp))
-                        Text(stringResource(themeLabel(mode)), style = MaterialTheme.typography.bodyLarge)
+            }, confirmButton = {
+                KliszaTextButton({ viewerPicker = false }) { Text(stringResource(R.string.claim_folders_cancel)) }
+            })
+    }
+    KliszaModalSlot(themePicker) { visible, onExited ->
+        KliszaAlertDialog(visible = visible, onDismissRequest = { themePicker = false }, shape = KliszaShapes.dialog,
+            onExited = onExited, title = { Text(stringResource(R.string.settings_theme)) }, text = {
+                Column(Modifier.selectableGroup().verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior())) {
+                    ThemeMode.entries.forEach { mode ->
+                        Row(Modifier.fillMaxWidth().heightIn(min = KliszaSpacing.touchTarget)
+                            .selectable(selected = mode == settings.themeMode, enabled = !saving, role = Role.RadioButton,
+                                onClick = { onTheme(mode); themePicker = false }).padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = mode == settings.themeMode, onClick = null, enabled = !saving)
+                            Spacer(Modifier.width(16.dp))
+                            Text(stringResource(themeLabel(mode)), style = MaterialTheme.typography.bodyLarge)
+                        }
                     }
                 }
-            }
-        }, confirmButton = {
-            KliszaTextButton({ themePicker = false }) { Text(stringResource(R.string.claim_folders_cancel)) }
-        })
-    KliszaAlertDialog(visible = densityPicker, onDismissRequest = { densityPicker = false }, shape = KliszaShapes.dialog,
-        title = { Text(stringResource(R.string.settings_grid_density)) }, text = {
-            Column(Modifier.selectableGroup().verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior())) {
-                GridDensity.entries.forEach { density ->
-                    Row(Modifier.fillMaxWidth().heightIn(min = KliszaSpacing.touchTarget)
-                        .selectable(selected = density == settings.gridDensity, enabled = !saving, role = Role.RadioButton,
-                            onClick = { onGridDensity(density); densityPicker = false }).padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = density == settings.gridDensity, onClick = null, enabled = !saving)
-                        Spacer(Modifier.width(16.dp))
-                        Text(stringResource(densityLabel(density)), style = MaterialTheme.typography.bodyLarge)
+            }, confirmButton = {
+                KliszaTextButton({ themePicker = false }) { Text(stringResource(R.string.claim_folders_cancel)) }
+            })
+    }
+    KliszaModalSlot(densityPicker) { visible, onExited ->
+        KliszaAlertDialog(visible = visible, onDismissRequest = { densityPicker = false }, shape = KliszaShapes.dialog,
+            onExited = onExited, title = { Text(stringResource(R.string.settings_grid_density)) }, text = {
+                Column(Modifier.selectableGroup().verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior())) {
+                    GridDensity.entries.forEach { density ->
+                        Row(Modifier.fillMaxWidth().heightIn(min = KliszaSpacing.touchTarget)
+                            .selectable(selected = density == settings.gridDensity, enabled = !saving, role = Role.RadioButton,
+                                onClick = { onGridDensity(density); densityPicker = false }).padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = density == settings.gridDensity, onClick = null, enabled = !saving)
+                            Spacer(Modifier.width(16.dp))
+                            Text(stringResource(densityLabel(density)), style = MaterialTheme.typography.bodyLarge)
+                        }
                     }
                 }
-            }
-        }, confirmButton = {
-            KliszaTextButton({ densityPicker = false }) { Text(stringResource(R.string.claim_folders_cancel)) }
-        })
+            }, confirmButton = {
+                KliszaTextButton({ densityPicker = false }) { Text(stringResource(R.string.claim_folders_cancel)) }
+            })
+    }
 }
 
 @Composable

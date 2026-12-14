@@ -694,7 +694,12 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                                     }) else null,
                                     ciemniaAction = if (resolvedCiemnia != null || lazyDeps?.ciemnia != null) {
                                         { CiemniaStatusIcon(resolvedCiemnia?.indicator, ciemniaFallback, openCiemnia) }
-                                    } else null) {
+                                    } else null,
+                                    fallbackTitle = albumId?.let { id ->
+                                        resolvedAlbums?.peekAlbumCard(id)?.let { card ->
+                                            if (card.isCamera()) stringResource(R.string.albums_camera) else card.albumName
+                                        }
+                                    }) {
                                     if (privateLocked && isLiveAlbum) {
                                         val error = privateAccess?.error?.collectAsState()?.value
                                         PhotosEmptyState(KliszaIcons.Lock, stringResource(error ?: R.string.private_locked),

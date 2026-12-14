@@ -63,23 +63,21 @@ class AlbumNames internal constructor(context: Context, private val store: Album
         }
     }
 
-    suspend fun check(subject: RenameSubject, input: String): RenameResult? = mutex.withLock {
-        withContext(Dispatchers.IO) {
-            val name = validName(subject, input) ?: return@withContext RenameResult.Unavailable
-            try {
-                when (subject) {
-                    is RenameSubject.Folder -> folderProblem(subject.album, name)
-                    is RenameSubject.File -> fileProblem(subject.item, name)
-                }
-            } catch (_: IOException) {
-                RenameResult.Unavailable
-            } catch (_: SecurityException) {
-                RenameResult.Unavailable
-            } catch (_: SQLiteException) {
-                RenameResult.Unavailable
-            } catch (_: IllegalArgumentException) {
-                RenameResult.Unavailable
+    suspend fun check(subject: RenameSubject, input: String): RenameResult? = withContext(Dispatchers.IO) {
+        val name = validName(subject, input) ?: return@withContext RenameResult.Unavailable
+        try {
+            when (subject) {
+                is RenameSubject.Folder -> folderProblem(subject.album, name, fastCheck = true)
+                is RenameSubject.File -> fileProblem(subject.item, name, fastCheck = true)
             }
+        } catch (_: IOException) {
+            RenameResult.Unavailable
+        } catch (_: SecurityException) {
+            RenameResult.Unavailable
+        } catch (_: SQLiteException) {
+            RenameResult.Unavailable
+        } catch (_: IllegalArgumentException) {
+            RenameResult.Unavailable
         }
     }
 
@@ -119,7 +117,7 @@ class AlbumNames internal constructor(context: Context, private val store: Album
         return null
     }
 
-    private suspend fun folderProblem(album: AlbumEntity, name: String): RenameResult? {
+    private suspend fun folderProblem(album: AlbumEntity, name: String, fastCheck: Boolean = false): RenameResult? {
         val current = dao.album(album.albumId)
         if (current == null || !renamableFolder(current) || current.path != album.path) return RenameResult.Unavailable
         if (!Environment.isExternalStorageManager()) return RenameResult.NeedsAllFiles
@@ -129,7 +127,14 @@ class AlbumNames internal constructor(context: Context, private val store: Album
                 !it.path.startsWith(album.path, ignoreCase = true) && it.path.startsWith(targetPath, ignoreCase = true)
             }) return RenameResult.NameTaken
         val source = diskPath(album.volumeName, album.path)
-        if (directoryNames(source.parent).isOccupied(name, source.fileName.toString())) return RenameResult.NameTaken
+        val currentName = source.fileName.toString()
+        if (fastCheck) {
+            if (!name.equals(currentName, ignoreCase = true) && Files.exists(source.resolveSibling(name), NOFOLLOW_LINKS)) {
+                return RenameResult.NameTaken
+            }
+            return null
+        }
+        if (directoryNames(source.parent).isOccupied(name, currentName)) return RenameResult.NameTaken
         return null
     }
 
@@ -158,13 +163,25 @@ class AlbumNames internal constructor(context: Context, private val store: Album
         return RenameResult.Renamed
     }
 
-    private suspend fun fileProblem(item: MediaItemEntity, name: String): RenameResult? {
+    private suspend fun fileProblem(item: MediaItemEntity, name: String, fastCheck: Boolean = false): RenameResult? {
         val current = availableItem(item.mediaId)
         if (current == null || current.path != item.path || current.mediaStoreId != item.mediaStoreId ||
             current.volumeName != item.volumeName) return RenameResult.Unavailable
         val uri = store.sourceUri(current)
         val row = store.row(uri)?.takeIf { it.path == item.path && !it.pending } ?: return RenameResult.Unavailable
         val album = current.albumId?.let { dao.album(it) } ?: return RenameResult.Unavailable
+        if (fastCheck) {
+            if (!name.equals(row.name, ignoreCase = true)) {
+                if (Environment.isExternalStorageManager() &&
+                    Files.exists(diskPath(current.volumeName, row.folder).resolve(name), NOFOLLOW_LINKS)) {
+                    return RenameResult.NameTaken
+                }
+                if (store.targetFiles(album).any { it.key != uri && it.name.equals(name, ignoreCase = true) }) {
+                    return RenameResult.NameTaken
+                }
+            }
+            return null
+        }
         if (store.targetFiles(album).any { it.key != uri && it.name.equals(name, ignoreCase = true) }) {
             return RenameResult.NameTaken
         }

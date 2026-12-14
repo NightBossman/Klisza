@@ -19,7 +19,7 @@ class MediaEnrichmentQueue(private val database: MediaIndex,
     fun setVisible(mediaIds: List<String>) { visible.value = mediaIds.distinct().take(256) }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    suspend fun observe(index: StateFlow<InitialIndexState>) = withContext(Dispatchers.Default) {
+    suspend fun observe(index: StateFlow<InitialIndexState>) = withContext(EnrichmentDispatcher.io) {
         var lastScannedRevision = 0L
         var allEnriched = false
         try {
@@ -37,7 +37,7 @@ class MediaEnrichmentQueue(private val database: MediaIndex,
         } finally { setVisible(emptyList()) }
     }
 
-    suspend fun drain(includeDuplicates: Boolean = true): EnrichmentPass = withContext(Dispatchers.Default) {
+    suspend fun drain(includeDuplicates: Boolean = true): EnrichmentPass = withContext(EnrichmentDispatcher.io) {
         mutex.withLock {
             val dao = database.media()
             val version = MediaEnrichmentStore.VERSION

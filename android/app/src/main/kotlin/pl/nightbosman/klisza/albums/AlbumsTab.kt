@@ -141,9 +141,10 @@ private fun SectionHeading(label: Int) {
 @Composable
 private fun CollectionTile(collection: Collection, cover: CollectionCover?,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, modifier: Modifier, onClick: () -> Unit) {
+    val edgePx = with(androidx.compose.ui.platform.LocalDensity.current) { 72.dp.roundToPx() }
     ShortcutTile(stringResource(collection.label), collection.icon, modifier.testTag("collection_${collection.name}"),
         cover = { shape ->
-            CoverImage(cover?.cover, Modifier.size(72.dp), shape, collection.icon, loadThumbnail) {
+            CoverImage(cover?.cover, Modifier.size(72.dp), shape, collection.icon, loadThumbnail, knownEdgePx = edgePx) {
                 if (cover != null) CollectionBadge(collection, Modifier.align(Alignment.BottomCenter))
             }
         }, onClick = onClick) {
@@ -181,8 +182,9 @@ private fun CollectionBadge(collection: Collection, modifier: Modifier) {
 @Composable
 private fun CollectionAlbumTile(collection: Collection, cover: CollectionCover?, list: Boolean,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onClick: () -> Unit) {
+    val listEdgePx = if (list) with(androidx.compose.ui.platform.LocalDensity.current) { 72.dp.roundToPx() } else 0
     AlbumTileLayout(Modifier.testTag("collection_${collection.name}"), list, onClick, cover = { modifier ->
-        CoverImage(cover?.cover, modifier, KliszaShapes.albumCover, collection.icon, loadThumbnail)
+        CoverImage(cover?.cover, modifier, KliszaShapes.albumCover, collection.icon, loadThumbnail, knownEdgePx = listEdgePx)
     }) {
         AlbumName(stringResource(collection.label))
         if (cover != null) AlbumTileCount(cover.itemCount, cover.addedToday)
@@ -206,8 +208,9 @@ private fun AlbumTileLayout(modifier: Modifier, list: Boolean, onClick: () -> Un
 private fun AlbumTile(card: AlbumCard, list: Boolean, loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onClick: () -> Unit) {
     val name = if (card.isCamera()) stringResource(R.string.albums_camera) else card.albumName
     val archived = card.archiveToCiemnia && card.itemCount > 0
+    val listEdgePx = if (list) with(androidx.compose.ui.platform.LocalDensity.current) { 72.dp.roundToPx() } else 0
     AlbumTileLayout(Modifier.testTag("album_card_${card.albumId}"), list, onClick, cover = { modifier ->
-        CoverImage(card.cover, modifier, KliszaShapes.albumCover, KliszaIcons.Image, loadThumbnail) {
+        CoverImage(card.cover, modifier, KliszaShapes.albumCover, KliszaIcons.Image, loadThumbnail, knownEdgePx = listEdgePx) {
             if (card.hiddenScope != null) HiddenBadge(Modifier.align(Alignment.TopEnd))
             if (archived && !list) Box(Modifier.align(Alignment.BottomStart).padding(4.dp)) { ArchiveProgress(card) }
         }
@@ -294,11 +297,11 @@ internal val LocalThumbnailPeek = compositionLocalOf<(ThumbnailRequest) -> Bitma
 
 @Composable
 internal fun CoverImage(cover: GridMediaItem?, modifier: Modifier, shape: Shape, fallback: ImageVector,
-    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, uri: android.net.Uri? = null,
+    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, uri: android.net.Uri? = null, knownEdgePx: Int = 0,
     overlay: @Composable BoxScope.() -> Unit = {}) {
     val context = LocalContext.current
     val peek = LocalThumbnailPeek.current
-    var sizePx by remember { mutableIntStateOf(0) }
+    var sizePx by remember(knownEdgePx) { mutableIntStateOf(knownEdgePx) }
     val request = remember(context, cover, uri, sizePx) {
         cover?.takeIf { sizePx > 0 }?.request(context, GridDensity.COLS_4, uri, coverEdgePx(sizePx))
     }
@@ -306,23 +309,29 @@ internal fun CoverImage(cover: GridMediaItem?, modifier: Modifier, shape: Shape,
         (request ?: cover?.request(context, GridDensity.COLS_4, uri))?.let(peek)
     }
     val hash = cover?.thumbHash
-    var preview by remember(hash) { mutableStateOf(hash?.let(ThumbHashPreview::cached)) }
+    var preview by remember(cover?.mediaId, cover?.generationModified, cover?.sizeBytes, hash != null) {
+        mutableStateOf(hash?.let(ThumbHashPreview::cached))
+    }
     // Key on media version rather than sizePx so column/layout switches never flash blank while resizing.
     var image by remember(cover?.mediaId, cover?.generationModified, cover?.modifiedAtMs, cover?.sizeBytes, uri) {
         mutableStateOf(initialPeek)
     }
     val shownImage = image ?: initialPeek
-    LaunchedEffect(hash, shownImage == null) {
+    val exactRamHit = request != null && shownImage != null &&
+        shownImage.width == request.edgePx && shownImage.height == request.edgePx
+    LaunchedEffect(cover?.mediaId, cover?.generationModified, hash != null, shownImage == null) {
         if (shownImage == null && preview == null && hash != null) preview = ThumbHashPreview.load(hash)
     }
-    LaunchedEffect(request) {
-        if (request != null) loadThumbnail(request)?.let { image = it }
+    LaunchedEffect(request, exactRamHit) {
+        if (request != null && !exactRamHit) loadThumbnail(request)?.let { image = it }
     }
-    Box(modifier.onSizeChanged { sizePx = maxOf(it.width, it.height) }.clip(shape)
+    val bitmap = shownImage ?: preview
+    val imageBitmap = remember(bitmap) { bitmap?.asImageBitmap() }
+    val sizeModifier = if (knownEdgePx > 0) modifier else modifier.onSizeChanged { sizePx = maxOf(it.width, it.height) }
+    Box(sizeModifier.clip(shape)
         .background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
-        val bitmap = shownImage ?: preview
-        if (bitmap == null) Icon(fallback, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        else Image(bitmap.asImageBitmap(), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+        if (imageBitmap == null) Icon(fallback, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        else Image(imageBitmap, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
         overlay()
     }
 }

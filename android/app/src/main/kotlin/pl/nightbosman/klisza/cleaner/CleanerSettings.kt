@@ -20,6 +20,7 @@ import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.designsystem.KliszaAlertDialog
 import pl.nightbosman.klisza.core.designsystem.KliszaButton
 import pl.nightbosman.klisza.core.designsystem.KliszaDialogPresence
+import pl.nightbosman.klisza.core.designsystem.KliszaModalSlot
 import pl.nightbosman.klisza.core.designsystem.KliszaShapes
 import pl.nightbosman.klisza.core.designsystem.KliszaTextButton
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
@@ -79,27 +80,29 @@ internal fun CleanerSettings(settings: AppSettings, saving: Boolean, onThreshold
             onThreshold(threshold, value)
         }
     }
-    KliszaAlertDialog(visible = confirming && onClear != null, onDismissRequest = { confirming = false },
-        shape = KliszaShapes.dialog,
-        title = { Text(stringResource(R.string.cleaner_clear_ignored)) },
-        text = { Text(stringResource(R.string.cleaner_clear_explanation)) },
-        confirmButton = {
-            KliszaButton({
-                confirming = false
-                clearing = true
-                scope.launch {
-                    try {
-                        onClear?.invoke()
-                        clearMessage = R.string.cleaner_cleared
-                    } catch (_: SQLiteException) {
-                        clearMessage = R.string.cleaner_action_failed
-                    } finally {
-                        clearing = false
+    KliszaModalSlot(confirming && onClear != null) { visible, onExited ->
+        KliszaAlertDialog(visible = visible, onDismissRequest = { confirming = false }, onExited = onExited,
+            shape = KliszaShapes.dialog,
+            title = { Text(stringResource(R.string.cleaner_clear_ignored)) },
+            text = { Text(stringResource(R.string.cleaner_clear_explanation)) },
+            confirmButton = {
+                KliszaButton({
+                    confirming = false
+                    clearing = true
+                    scope.launch {
+                        try {
+                            onClear?.invoke()
+                            clearMessage = R.string.cleaner_cleared
+                        } catch (_: SQLiteException) {
+                            clearMessage = R.string.cleaner_action_failed
+                        } finally {
+                            clearing = false
+                        }
                     }
-                }
-            }, Modifier.testTag("cleaner_confirm_clear")) { Text(stringResource(R.string.cleaner_clear_action)) }
-        },
-        dismissButton = { KliszaTextButton({ confirming = false }) { Text(stringResource(R.string.claim_folders_cancel)) } })
+                }, Modifier.testTag("cleaner_confirm_clear")) { Text(stringResource(R.string.cleaner_clear_action)) }
+            },
+            dismissButton = { KliszaTextButton({ confirming = false }) { Text(stringResource(R.string.claim_folders_cancel)) } })
+    }
 }
 
 @Composable

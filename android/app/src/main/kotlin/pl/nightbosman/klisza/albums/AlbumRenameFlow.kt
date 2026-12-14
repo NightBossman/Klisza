@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.testTag
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import pl.nightbosman.klisza.R
+import pl.nightbosman.klisza.UserMutationBus
 import pl.nightbosman.klisza.ciemnia.CiemniaViewModel
 import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
@@ -101,7 +102,7 @@ private fun RenameDialog(names: AlbumNames, subject: RenameSubject, onDismiss: (
     LaunchedEffect(input) {
         if (invalid == null && candidate != subject.name) {
             val checked = input
-            delay(160)
+            delay(280)
             validation = names.check(subject, checked)
             validatedInput = checked
         }
@@ -112,7 +113,10 @@ private fun RenameDialog(names: AlbumNames, subject: RenameSubject, onDismiss: (
         scope.launch {
             val result = try { names.rename(subject, input) } finally { saving = false }
             when {
-                result == RenameResult.Renamed -> onRenamed(candidate)
+                result == RenameResult.Renamed -> {
+                    UserMutationBus.mark()
+                    onRenamed(candidate)
+                }
                 result is RenameResult.NeedsWriteAccess && launchConsent != null -> {
                     saving = true
                     try {

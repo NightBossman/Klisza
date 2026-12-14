@@ -13,6 +13,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import pl.nightbosman.klisza.INDEX_UPDATE_PERIOD_MS
+import pl.nightbosman.klisza.UserMutationBus
 import pl.nightbosman.klisza.localDayStarts
 import pl.nightbosman.klisza.core.data.*
 import pl.nightbosman.klisza.core.files.SystemFolderHiding
@@ -90,6 +91,8 @@ class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRe
     }
     fun removeOwnerRule(ruleId: String, result: (Boolean) -> Unit) = write(result) { repository.removeOwnerRule(ruleId) }
 
+    internal fun peekAlbumCard(albumId: String): AlbumCard? = state.value.cards.firstOrNull { it.albumId == albumId }
+
     internal val addTargets = reload.flatMapLatest {
         showHidden.flatMapLatest { showHidden ->
             combine(dao.observeAlbumTargets(showHidden).throttleLatest(INDEX_UPDATE_PERIOD_MS).distinctUntilChanged(),
@@ -98,7 +101,7 @@ class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRe
                 val collator = Collator.getInstance(PolishFormats.locale)
                 val order = compareBy<AlbumTargetCard, String>(collator, { it.albumName }).thenBy { it.albumId }
                 AddToAlbumTargets(folders.sortedWith(order), favorites?.cover, recent, loading = false)
-            }.onStart { emit(AddToAlbumTargets()) }
+            }
         }.catch { error ->
             if (error !is SQLiteException && error !is IOException) throw error
             emit(AddToAlbumTargets(loading = false, failed = true))
@@ -116,6 +119,11 @@ class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRe
 
     fun album(albumId: String): Flow<AlbumContent> = readContent {
         showHidden.flatMapLatest { include ->
+            val albumFlow = dao.observeAlbum(albumId, include).distinctUntilChanged()
+            val albumSort = combine(albumFlow.map { (it != null) to (it?.sortField to it?.sortDirection) }.distinctUntilChanged(),
+                defaultSort) { (exists, own), fallback ->
+                exists to MediaSort(own.first ?: fallback.field, own.second ?: fallback.direction)
+            }.distinctUntilChanged()
             val itemsFlow = flow {
                 val snapshot = settings.first()
                 val album = dao.album(albumId)
@@ -126,17 +134,15 @@ class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRe
                 }
                 emitAll(dao.observeAlbumGrid(albumId, include).gridUpdates())
             }.distinctUntilChanged()
-            val sorted = combine(dao.observeAlbum(albumId, include).distinctUntilChanged(), itemsFlow,
-                defaultSort) { album, items, fallback ->
-                val sort = MediaSort(album?.sortField ?: fallback.field, album?.sortDirection ?: fallback.direction)
-                val ordered = sort.sorted(items.takeIf { album != null }.orEmpty())
-                SortedAlbumItems(album, sort, ordered, buildPositions(ordered))
+            val sorted = combine(albumSort, itemsFlow) { (exists, sort), items ->
+                val ordered = sort.sorted(items.takeIf { exists }.orEmpty())
+                SortedAlbumItems(null, sort, ordered, buildPositions(ordered))
             }
-            combine(sorted, gridDensity) { prepared, density ->
-                AlbumContent(PhotosState(prepared.items, loading = false, sort = prepared.sort,
-                    layout = buildGridLayout(prepared.items, prepared.sort, density, zone(), prepared.positions)),
-                    prepared.album)
+            val gridFlow = combine(sorted, gridDensity) { prepared, density ->
+                PhotosState(prepared.items, loading = false, sort = prepared.sort,
+                    layout = buildGridLayout(prepared.items, prepared.sort, density, zone(), prepared.positions))
             }
+            combine(gridFlow, albumFlow) { grid, album -> AlbumContent(grid, album) }
         }
     }
 
@@ -199,7 +205,9 @@ class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRe
 
     fun setCollectionSort(collection: Collection, sort: MediaSort, result: (Boolean) -> Unit) {
         viewModelScope.launch {
-            result(try { preferences.setCollectionSort(collection, sort); true } catch (_: IOException) { false })
+            val ok = try { preferences.setCollectionSort(collection, sort); true } catch (_: IOException) { false }
+            if (ok) UserMutationBus.mark()
+            result(ok)
         }
     }
 
@@ -208,7 +216,7 @@ class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRe
             val collator = Collator.getInstance(PolishFormats.locale)
             sources.sortedWith(compareBy<ScreenshotSource, String>(collator, { it.label }).thenBy { it.packageName })
         }.catch { emit(emptyList()) }
-    }.flowOn(Dispatchers.Default)
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(30_000), emptyList())
 
     fun retry() { reload.value++ }
 
@@ -235,7 +243,9 @@ class AlbumsViewModel(private val dao: MediaDao, private val repository: AlbumRe
 
     private fun write(result: (Boolean) -> Unit, action: suspend () -> Boolean) {
         viewModelScope.launch {
-            result(try { action() } catch (_: SQLiteException) { false } catch (_: IllegalStateException) { false })
+            val ok = try { action() } catch (_: SQLiteException) { false } catch (_: IllegalStateException) { false }
+            if (ok) UserMutationBus.mark()
+            result(ok)
         }
     }
 

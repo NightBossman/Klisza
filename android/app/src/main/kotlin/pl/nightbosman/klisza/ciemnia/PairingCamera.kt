@@ -1,5 +1,6 @@
 package pl.nightbosman.klisza.ciemnia
 
+import android.os.Process
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
@@ -32,11 +33,18 @@ internal fun PairingCamera(modifier: Modifier, onCode: (String) -> Unit, onUnava
     AndroidView(factory = { view }, modifier = modifier)
     DisposableEffect(view, owner) {
         val main = ContextCompat.getMainExecutor(context)
-        val worker = Executors.newSingleThreadExecutor()
+        val worker = Executors.newSingleThreadExecutor { runnable ->
+            Thread({
+                Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+                runnable.run()
+            }, "klisza-qr-scan").apply { isDaemon = true }
+        }
         val preview = Preview.Builder().build()
         val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
         val started = ProcessCameraProvider.getInstance(context)
         val found = AtomicBoolean(false)
+        val reader = QRCodeReader()
+        var buffer = ByteArray(0)
         var provider: ProcessCameraProvider? = null
         var disposed = false
         analysis.setAnalyzer(worker) { image ->
@@ -44,13 +52,18 @@ internal fun PairingCamera(modifier: Modifier, onCode: (String) -> Unit, onUnava
                 if (found.get()) return@setAnalyzer
                 val plane = image.planes.firstOrNull() ?: return@setAnalyzer
                 if (plane.pixelStride != 1) return@setAnalyzer
-                val y = ByteArray(plane.buffer.remaining()).also { plane.buffer.get(it) }
-                val code = decodeQr(y, image.width, image.height, plane.rowStride) ?: return@setAnalyzer
+                val remaining = plane.buffer.remaining()
+                if (buffer.size < remaining) buffer = ByteArray(remaining)
+                plane.buffer.get(buffer, 0, remaining)
+                val code = decodeQr(buffer, image.width, image.height, plane.rowStride, reader) ?: return@setAnalyzer
                 if (found.compareAndSet(false, true)) main.execute { if (!disposed) reportCode(code) }
             }
         }
         started.addListener({
-            if (!disposed) {
+            if (disposed) return@addListener
+            // Defer Camera2 bind across initial transition frames so entering scan does not stall UI.
+            view.postOnAnimation {
+                if (disposed) return@postOnAnimation
                 try {
                     val camera = started.get().also { provider = it }
                     val selector = if (camera.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA))
@@ -65,20 +78,25 @@ internal fun PairingCamera(modifier: Modifier, onCode: (String) -> Unit, onUnava
         onDispose {
             disposed = true
             analysis.clearAnalyzer()
-            provider?.unbind(preview, analysis)
+            val bound = provider
+            provider = null
+            if (bound != null) main.execute { bound.unbind(preview, analysis) }
             worker.shutdown()
         }
     }
 }
 
-internal fun decodeQr(luminance: ByteArray, width: Int, height: Int, rowStride: Int): String? {
+internal fun decodeQr(luminance: ByteArray, width: Int, height: Int, rowStride: Int,
+    reader: QRCodeReader = QRCodeReader()): String? {
     if (width <= 0 || height <= 0 || rowStride < width ||
         luminance.size < (height - 1).toLong() * rowStride + width
     ) return null
     val source = PlanarYUVLuminanceSource(luminance, rowStride, height, 0, 0, width, height, false)
     return try {
-        QRCodeReader().decode(BinaryBitmap(HybridBinarizer(source))).text
+        reader.decode(BinaryBitmap(HybridBinarizer(source))).text
     } catch (_: ReaderException) {
         null
+    } finally {
+        reader.reset()
     }
 }

@@ -77,15 +77,15 @@ internal fun AddToAlbumSheet(request: AddToAlbumRequest, targets: AddToAlbumTarg
                     bottom = KliszaSpacing.section),
                 horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid),
                 verticalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid)) {
-            item(span = { GridItemSpan(maxLineSpan) }) { AddToAlbumHeader(request, loadThumbnail) }
+            item(key = "add_album_header", span = { GridItemSpan(maxLineSpan) }) { AddToAlbumHeader(request, loadThumbnail) }
             if (onNewAlbum != null || (filter.isEmpty() && recent.isNotEmpty())) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
+                item(key = "add_album_recent_section", span = { GridItemSpan(maxLineSpan) }) {
                     Column(verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
                         if (filter.isEmpty() && recent.isNotEmpty()) TargetHeading(stringResource(R.string.add_album_recent))
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid),
                             flingBehavior = fling,
                             modifier = Modifier.testTag("add_album_recent")) {
-                            if (onNewAlbum != null) item {
+                            if (onNewAlbum != null) item(key = "new_album") {
                                 TargetTile(stringResource(R.string.new_album), null, KliszaIcons.FolderPlus, loadThumbnail,
                                     Modifier.width(72.dp).testTag("add_album_new"), onClick = onNewAlbum)
                             }
@@ -100,12 +100,14 @@ internal fun AddToAlbumSheet(request: AddToAlbumRequest, targets: AddToAlbumTarg
                     }
                 }
             }
-            if (searchable) item(span = { GridItemSpan(maxLineSpan) }) {
+            if (searchable) item(key = "add_album_search", span = { GridItemSpan(maxLineSpan) }) {
                 OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().testTag("add_album_search"),
                     label = { Text(stringResource(R.string.add_album_search)) }, singleLine = true)
             }
             if (showFavorites || showPrivate || cameras.isNotEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }) { TargetHeading(stringResource(R.string.add_album_collections)) }
+                item(key = "add_album_collections_heading", span = { GridItemSpan(maxLineSpan) }) {
+                    TargetHeading(stringResource(R.string.add_album_collections))
+                }
                 if (showFavorites) item(key = FAVORITES_TARGET_ID) {
                     TargetTile(favorites, targets.favoritesCover, KliszaIcons.Heart, loadThumbnail,
                         Modifier.fillMaxWidth().testTag("add_album_favorites"), onClick = onFavorites)
@@ -157,13 +159,14 @@ private fun TargetHeading(title: String) {
 private fun AddToAlbumHeader(request: AddToAlbumRequest, loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?) {
     val count = PolishFormats.number().format(request.summary.count)
     val size = PolishFormats.bytes(request.summary.sizeBytes)
+    val previewEdgePx = with(LocalDensity.current) { 48.dp.roundToPx() }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.sizeIn(minWidth = 68.dp, minHeight = 68.dp).testTag("add_album_preview")) {
             request.previews.asReversed().forEachIndexed { index, item ->
                 val shift = (request.previews.lastIndex - index) * 6
                 CoverImage(item, Modifier.offset(shift.dp, shift.dp).size(48.dp), KliszaShapes.chip,
-                    KliszaIcons.Image, loadThumbnail)
+                    KliszaIcons.Image, loadThumbnail, knownEdgePx = previewEdgePx)
             }
             Surface(Modifier.align(Alignment.BottomEnd), KliszaShapes.button, color = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary) {
@@ -193,23 +196,19 @@ private fun FolderTarget(card: AlbumTargetCard, request: AddToAlbumRequest,
         onClick = onFolder?.takeUnless { current }?.let { open -> { open(card, name) } })
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TargetTile(name: String, cover: GridMediaItem?, icon: ImageVector,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, modifier: Modifier, current: Boolean = false,
     onClick: (() -> Unit)? = null) {
-    TooltipBox(positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-        tooltip = { PlainTooltip { Text(name) } }, state = rememberTooltipState()) {
-        val action = if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick)
-            else Modifier.semantics(mergeDescendants = true) { disabled() }
-        Column(modifier.clip(KliszaShapes.albumCover).then(action),
-            verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
-            CoverImage(cover, Modifier.fillMaxWidth().aspectRatio(1f).alpha(if (current) .55f else 1f),
-                KliszaShapes.albumCover, icon, loadThumbnail)
-            Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge,
-                color = if (current) MaterialTheme.colorScheme.onSurfaceVariant else LocalContentColor.current)
-            if (current) Text(stringResource(R.string.add_album_current), style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+    val action = if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick)
+        else Modifier.semantics(mergeDescendants = true) { disabled() }
+    Column(modifier.clip(KliszaShapes.albumCover).then(action),
+        verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
+        CoverImage(cover, Modifier.fillMaxWidth().aspectRatio(1f).alpha(if (current) .55f else 1f),
+            KliszaShapes.albumCover, icon, loadThumbnail)
+        Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge,
+            color = if (current) MaterialTheme.colorScheme.onSurfaceVariant else LocalContentColor.current)
+        if (current) Text(stringResource(R.string.add_album_current), style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

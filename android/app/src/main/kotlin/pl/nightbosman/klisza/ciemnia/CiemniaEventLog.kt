@@ -17,6 +17,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import java.time.Instant
 import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import pl.nightbosman.klisza.BuildConfig
 import pl.nightbosman.klisza.BackTitle
 import pl.nightbosman.klisza.R
@@ -57,6 +60,7 @@ internal fun CiemniaEventLog(entries: List<EventLogEntity>, writeFailed: Boolean
     val device = stringResource(R.string.ciemnia_log_device, Build.MODEL, Build.VERSION.RELEASE)
     val protocol = stringResource(R.string.ciemnia_log_protocol, PROTOCOL_VERSION)
     val clipboard = remember(context) { context.getSystemService(ClipboardManager::class.java) }
+    val scope = rememberCoroutineScope()
 
     val list = rememberLazyListState()
     Box(Modifier.fillMaxSize().systemBarsPadding()) {
@@ -67,8 +71,14 @@ internal fun CiemniaEventLog(entries: List<EventLogEntity>, writeFailed: Boolean
             Column(verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
                 BackTitle(title, onBack)
                 KliszaButton(onClick = {
-                    val text = formatEventLog(listOf(version, device, protocol), events) { resources.getString(it.label()) }
-                    clipboard?.setPrimaryClip(ClipData.newPlainText(title, text))
+                    val header = listOf(version, device, protocol)
+                    val snapshot = events
+                    scope.launch {
+                        val text = withContext(Dispatchers.Default) {
+                            formatEventLog(header, snapshot) { resources.getString(it.label()) }
+                        }
+                        clipboard?.setPrimaryClip(ClipData.newPlainText(title, text))
+                    }
                 }) { Text(stringResource(R.string.ciemnia_copy_log)) }
             }
         }

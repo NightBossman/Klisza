@@ -30,6 +30,7 @@ import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringRes
 import pl.nightbosman.klisza.core.model.*
 import pl.nightbosman.klisza.navigation.NavigationViewModel
 import pl.nightbosman.klisza.navigation.ViewerState
+import pl.nightbosman.klisza.photos.LocalPhotosCalendar
 import pl.nightbosman.klisza.photos.PhotosEmptyState
 import pl.nightbosman.klisza.photos.PhotosViewModel
 import pl.nightbosman.klisza.photos.rememberPhotosCalendar
@@ -51,16 +52,17 @@ internal fun StatsRoute(repository: StatsRepository, settings: AppSettings, allF
     navigation: NavigationViewModel, viewer: ViewerState?, photos: PhotosViewModel?,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, setVideoMuted: ((Boolean) -> Unit)?) {
     var attempt by rememberSaveable { mutableIntStateOf(0) }
-    val (_, zone) = rememberPhotosCalendar(active = true)
+    val (_, zone) = LocalPhotosCalendar.current ?: rememberPhotosCalendar(active = true)
     val resultFlow = remember(repository, settings.includeHiddenInStats, allFiles, settings.trashRetention, zone, attempt) {
         repository.observeResult(settings.includeHiddenInStats, allFiles, settings.trashRetention, zone, attempt)
     }
+    var lastReady by remember { mutableStateOf<StatsSnapshot?>(null) }
     val read = if (!canReadMedia) StatsRead.NoAccess else key(resultFlow) {
         val initial = (resultFlow as? SharedFlow<Result<StatsSnapshot>>)?.replayCache?.lastOrNull()
         val latest = resultFlow.collectAsStateWithLifecycle(initialValue = initial).value
         when {
-            latest == null -> StatsRead.Loading
-            latest.isSuccess -> StatsRead.Ready(latest.getOrThrow())
+            latest == null -> lastReady?.let(StatsRead::Ready) ?: StatsRead.Loading
+            latest.isSuccess -> StatsRead.Ready(latest.getOrThrow().also { lastReady = it })
             else -> StatsRead.Failed
         }
     }
@@ -200,10 +202,11 @@ private fun StatsRecordSection(title: Int, records: List<StatsRecord>, snapshot:
             val item = record.media.item
             val label = stringResource(record.kind.label(item.mediaType))
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
+                val recordEdgePx = with(androidx.compose.ui.platform.LocalDensity.current) { 56.dp.roundToPx() }
                 Row(horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.unit * 1.5f), verticalAlignment = Alignment.CenterVertically) {
                     CoverImage(item, Modifier.size(56.dp), RoundedCornerShape(12.dp),
                         if (item.mediaType == MediaType.IMAGE) KliszaIcons.Image else KliszaIcons.Clapperboard,
-                        loadThumbnail, uri = snapshot.localUris[item.mediaId])
+                        loadThumbnail, uri = snapshot.localUris[item.mediaId], knownEdgePx = recordEdgePx)
                     Column(Modifier.weight(1f)) {
                         Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(record.value(), style = MaterialTheme.typography.titleMedium)

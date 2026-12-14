@@ -27,7 +27,8 @@ internal fun ArchiveSettingsSheet(album: AlbumEntity, model: AlbumsViewModel,
     var policy by rememberSaveable { mutableStateOf(album.newItemsPolicy) }
     var saving by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    KliszaBottomSheet(visible = visible, onDismissRequest = { if (!saving) onDismiss() }, onExited = onExited) {
+    KliszaBottomSheet(visible = visible, onDismissRequest = { if (!saving) onDismiss() },
+        sheetGesturesEnabled = !saving, dismissOnBackPress = !saving, onExited = onExited) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior())
             .padding(KliszaSpacing.screen),
             verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {

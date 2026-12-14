@@ -68,42 +68,44 @@ internal fun TrashRetentionSetting(current: Int?, enabled: Boolean, onChange: su
     if (failed && !picking) Text(stringResource(R.string.trash_retention_failed), color = MaterialTheme.colorScheme.error)
 
     val customDays = input.toIntOrNull()?.takeIf { it > 0 }
-    KliszaAlertDialog(visible = picking, onDismissRequest = ::closePicker, shape = KliszaShapes.dialog,
-        title = { Text(stringResource(R.string.settings_trash_retention)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior()),
-                verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
-                if (failed) Text(stringResource(R.string.trash_retention_failed), color = MaterialTheme.colorScheme.error)
-                when {
-                    toExpire > 0 -> Text(PolishFormats.text(pluralStringResource(R.plurals.trash_retention_warning,
-                        toExpire, PolishFormats.number().format(toExpire))))
-                    custom -> OutlinedTextField(input, { input = it }, Modifier.fillMaxWidth(), singleLine = true,
-                        label = { Text(stringResource(R.string.trash_retention_custom_days)) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        isError = input.isNotEmpty() && customDays == null)
-                    else -> Column(Modifier.selectableGroup()) {
-                        for (days in trashRetentionOptions + listOf(null)) {
-                            RetentionOption(retentionLabel(days), current == days, enabled && !saving) { submit(days) }
-                        }
-                        RetentionOption(stringResource(R.string.trash_retention_custom),
-                            current != null && current !in trashRetentionOptions, enabled && !saving) {
-                            input = current?.toString().orEmpty()
-                            custom = true
+    KliszaModalSlot(picking) { visible, onExited ->
+        KliszaAlertDialog(visible = visible, onDismissRequest = ::closePicker, shape = KliszaShapes.dialog,
+            onExited = onExited, title = { Text(stringResource(R.string.settings_trash_retention)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior()),
+                    verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
+                    if (failed) Text(stringResource(R.string.trash_retention_failed), color = MaterialTheme.colorScheme.error)
+                    when {
+                        toExpire > 0 -> Text(PolishFormats.text(pluralStringResource(R.plurals.trash_retention_warning,
+                            toExpire, PolishFormats.number().format(toExpire))))
+                        custom -> OutlinedTextField(input, { input = it }, Modifier.fillMaxWidth(), singleLine = true,
+                            label = { Text(stringResource(R.string.trash_retention_custom_days)) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            isError = input.isNotEmpty() && customDays == null)
+                        else -> Column(Modifier.selectableGroup()) {
+                            for (days in trashRetentionOptions + listOf(null)) {
+                                RetentionOption(retentionLabel(days), current == days, enabled && !saving) { submit(days) }
+                            }
+                            RetentionOption(stringResource(R.string.trash_retention_custom),
+                                current != null && current !in trashRetentionOptions, enabled && !saving) {
+                                input = current?.toString().orEmpty()
+                                custom = true
+                            }
                         }
                     }
                 }
-            }
-        },
-        confirmButton = {
-            if (toExpire > 0) KliszaButton({ submit(proposed, toExpire) }, enabled = !saving) {
-                Text(stringResource(R.string.trash_retention_confirm))
-            } else if (custom) KliszaButton({ customDays?.let { submit(it) } }, enabled = !saving && customDays != null) {
-                Text(stringResource(R.string.album_hide_save))
-            }
-        },
-        dismissButton = {
-            KliszaTextButton(::closePicker, enabled = !saving) { Text(stringResource(R.string.claim_folders_cancel)) }
-        })
+            },
+            confirmButton = {
+                if (toExpire > 0) KliszaButton({ submit(proposed, toExpire) }, enabled = !saving) {
+                    Text(stringResource(R.string.trash_retention_confirm))
+                } else if (custom) KliszaButton({ customDays?.let { submit(it) } }, enabled = !saving && customDays != null) {
+                    Text(stringResource(R.string.album_hide_save))
+                }
+            },
+            dismissButton = {
+                KliszaTextButton(::closePicker, enabled = !saving) { Text(stringResource(R.string.claim_folders_cancel)) }
+            })
+    }
 }
 
 @Composable

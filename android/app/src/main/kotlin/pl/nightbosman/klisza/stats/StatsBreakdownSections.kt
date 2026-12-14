@@ -87,23 +87,7 @@ internal fun StatsTimeSection(time: StatsTime, openMonth: (YearMonth) -> Unit) =
     if (latestYear == null) {
         StatsEmpty()
     } else {
-        var selectedYear by rememberSaveable { mutableStateOf<Int?>(null) }
-        val year = selectedYear?.takeIf { it in time.years } ?: latestYear
-        val monthFormat = stringResource(R.string.date_header_month_pattern)
-        StatsSubheading(R.string.stats_years)
-        StatsChart(time.years.entries.sortedByDescending { it.key }.map { (value, count) ->
-            StatsBar(value.toString(), value.toString(), count, selected = value == year, onClick = { selectedYear = value })
-        })
-        StatsSubheading(stringResource(R.string.stats_months, year))
-        key(year) {
-            StatsChart((1..12).map { monthNumber ->
-                val month = YearMonth.of(year, monthNumber)
-                val label = month.month.getDisplayName(TextStyle.SHORT_STANDALONE, PolishFormats.locale)
-                val count = time.months[month] ?: 0
-                StatsBar(label, PolishFormats.dateTitle(monthFormat, month.atDay(1)), count, tag = "stats_month_$month",
-                    onClick = if (count > 0) ({ openMonth(month) }) else null)
-            })
-        }
+        StatsYearMonthCharts(time, latestYear, openMonth)
         time.mostActivePhotoDay?.let {
             StatsSubheading(R.string.stats_busiest_photo_day)
             StatsValue(PolishFormats.dateTitle(stringResource(R.string.tile_date_pattern), it.key), number(it.count))
@@ -117,6 +101,27 @@ internal fun StatsTimeSection(time: StatsTime, openMonth: (YearMonth) -> Unit) =
         if (time.hours.none { it.count > 0 }) StatsEmpty() else StatsChart(time.hours.map {
             val hour = it.key.toString().padStart(2, '0')
             StatsBar(hour, stringResource(R.string.stats_hour_accessibility, hour), it.count)
+        })
+    }
+}
+
+@Composable
+private fun StatsYearMonthCharts(time: StatsTime, latestYear: Int, openMonth: (YearMonth) -> Unit) {
+    var selectedYear by rememberSaveable { mutableStateOf<Int?>(null) }
+    val year = selectedYear?.takeIf { it in time.years } ?: latestYear
+    val monthFormat = stringResource(R.string.date_header_month_pattern)
+    StatsSubheading(R.string.stats_years)
+    StatsChart(time.years.entries.sortedByDescending { it.key }.map { (value, count) ->
+        StatsBar(value.toString(), value.toString(), count, selected = value == year, onClick = { selectedYear = value })
+    })
+    StatsSubheading(stringResource(R.string.stats_months, year))
+    key(year) {
+        StatsChart((1..12).map { monthNumber ->
+            val month = YearMonth.of(year, monthNumber)
+            val label = month.month.getDisplayName(TextStyle.SHORT_STANDALONE, PolishFormats.locale)
+            val count = time.months[month] ?: 0
+            StatsBar(label, PolishFormats.dateTitle(monthFormat, month.atDay(1)), count, tag = "stats_month_$month",
+                onClick = if (count > 0) ({ openMonth(month) }) else null)
         })
     }
 }
@@ -136,7 +141,7 @@ private fun StatsChart(bars: List<StatsBar>) {
             val count = format.format(bar.count)
             val description = stringResource(R.string.stats_label_value, bar.description, count)
             val click = bar.onClick
-            val modifier = Modifier.widthIn(min = 48.dp).width(IntrinsicSize.Max)
+            val modifier = Modifier.widthIn(min = 48.dp)
                 .then(if (bar.tag == null) Modifier else Modifier.testTag(bar.tag))
                 .semantics(mergeDescendants = true) {
                     contentDescription = description
@@ -144,10 +149,10 @@ private fun StatsChart(bars: List<StatsBar>) {
                 }
                 .then(if (click == null) Modifier else Modifier.clickable(role = Role.Button, onClick = click))
                 .then(if (bar.selected == true) Modifier.border(1.dp, color, MaterialTheme.shapes.small) else Modifier)
-                .padding(vertical = KliszaSpacing.unit)
+                .padding(horizontal = 4.dp, vertical = KliszaSpacing.unit)
             Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(count, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelSmall)
-                Box(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.BottomCenter) {
+                Box(Modifier.width(28.dp).height(56.dp), contentAlignment = Alignment.BottomCenter) {
                     if (bar.count > 0) Box(Modifier.fillMaxWidth()
                         .height((56.dp * (bar.count.toFloat() / maximum)).coerceAtLeast(1.dp)).background(color, barShape))
                 }

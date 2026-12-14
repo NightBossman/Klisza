@@ -202,9 +202,8 @@ class MainActivity : ComponentActivity() {
                 onboarding.state.map { (it.access.canReadMedia || BenchmarkMediaSetup.isolated) to (it.settings?.onboardingCompleted == true) }
                     .distinctUntilChanged().collectLatest { (allowed, onboarded) ->
                         if (allowed) {
-                            // Let the first gallery frame and thumbnails paint before starting background sync and WorkManager.
+                            // Let the first gallery frame and thumbnails paint before starting background sync.
                             if (onboarded && !BenchmarkMediaSetup.isolated) startupSettled.await()
-                            EnrichmentWork.scheduleIfPending(this@MainActivity, dependencies.mediaIndex)
                             try {
                                 coroutineScope {
                                     launch { dependencies.enrichmentQueue.observe(dependencies.indexState) }

@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import pl.nightbosman.klisza.INDEX_UPDATE_PERIOD_MS
+import pl.nightbosman.klisza.UserMutationBus
 import pl.nightbosman.klisza.core.data.CleanerIgnoreEntity
 import pl.nightbosman.klisza.core.data.MediaIndex
 import pl.nightbosman.klisza.core.model.AppSettings
@@ -83,7 +84,7 @@ internal class Cleaner(
     ) { base, timed ->
         CleanerSnapshot(listOf(base.exact, base.similar, timed.unopened, timed.screenshots,
             base.dark, base.blurry, base.tiny, base.largeVideos))
-    }.distinctUntilChanged().flowOn(Dispatchers.Default)
+    }.distinctUntilChanged().flowOn(Dispatchers.IO)
 
     fun observeResult(settings: AppSettings, albumId: String?, attempt: Int): Flow<Result<CleanerSnapshot>> {
         val raw = observe(settings, albumId)
@@ -95,7 +96,8 @@ internal class Cleaner(
         return synchronized(cacheLock) {
             val existing = cached
             if (existing != null && existing.key == key && existing.attempt == attempt) existing.flow
-            else raw.shareIn(scope, SharingStarted.WhileSubscribed(CACHE_TTL_MS, CACHE_TTL_MS), replay = 1)
+            // Cancel upstream Room scans immediately on exit while keeping replay warm for 30 s.
+            else raw.shareIn(scope, SharingStarted.WhileSubscribed(0L, CACHE_TTL_MS), replay = 1)
                 .also { cached = CachedCleaner(key, attempt, it) }
         }
     }
@@ -175,9 +177,13 @@ internal class Cleaner(
     suspend fun ignore(category: CleanerCategory, ids: Set<String>) {
         val now = clock()
         metadata.putIgnores(ids.map { CleanerIgnoreEntity(it, category, now) })
+        UserMutationBus.mark()
     }
 
-    suspend fun clearIgnores() = metadata.clearCleanerIgnores()
+    suspend fun clearIgnores() {
+        metadata.clearCleanerIgnores()
+        UserMutationBus.mark()
+    }
 
     fun observeVisibleItem(mediaId: String) = media.observeStatsItem(mediaId, includeHidden = false)
 

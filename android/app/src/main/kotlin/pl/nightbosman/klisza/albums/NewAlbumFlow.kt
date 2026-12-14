@@ -107,9 +107,13 @@ private fun NewAlbumMediaPicker(album: AlbumEntity, photos: PhotosViewModel, set
             Text(stringResource(R.string.new_album_pick, album.name), Modifier.padding(horizontal = KliszaSpacing.screen),
                 style = MaterialTheme.typography.titleLarge)
             Box(Modifier.weight(1f).fillMaxWidth()) {
+                val peek = LocalThumbnailPeek.current
+                val pickItem: (pl.nightbosman.klisza.core.model.GridMediaItem, Bitmap?) -> Unit = remember {
+                    { item, _ -> selected = selected + item.mediaId }
+                }
                 PhotosTab(grid, loadThumbnail = loadThumbnail, onRetry = photos::retry, density = settings.gridDensity,
                     sparseBadges = settings.sparseBadges, selected = selected, onSelection = { selected = it },
-                    onOpen = { item, _ -> selected = selected + item.mediaId })
+                    onOpen = pickItem, peekThumbnail = peek, peekBestThumbnail = peek)
             }
             FlowRow(Modifier.fillMaxWidth().padding(KliszaSpacing.screen), horizontalArrangement = Arrangement.End) {
                 KliszaTextButton(onDismiss) { Text(stringResource(R.string.onboarding_skip)) }

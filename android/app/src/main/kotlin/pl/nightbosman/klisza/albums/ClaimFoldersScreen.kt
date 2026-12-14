@@ -21,6 +21,8 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import pl.nightbosman.klisza.BackButton
 import pl.nightbosman.klisza.BackButtonInset
@@ -41,18 +43,29 @@ fun ClaimFoldersScreen(state: ClaimFoldersState, index: InitialIndexState, onTog
     onBack: () -> Unit, onRetry: () -> Unit, onboarding: Boolean = false, steps: Int = 8,
     onVisibleItems: (List<String>) -> Unit = {}) {
     var confirming by rememberSaveable { mutableStateOf(false) }
-    val available = state.folders.filter { it.album.folderClass == FolderClass.UNKNOWN ||
-        (!onboarding && it.album.folderClass == FolderClass.OWN) }
+    val available = remember(state.folders, onboarding) {
+        state.folders.filter { it.album.folderClass == FolderClass.UNKNOWN ||
+            (!onboarding && it.album.folderClass == FolderClass.OWN) }
+    }
+    val coverByAlbumId = remember(available) {
+        HashMap<String, String?>(available.size * 2).apply {
+            for (folder in available) this[folder.album.albumId] = folder.visibleCoverId
+        }
+    }
     val ready = !state.loading && !state.failed && index is InitialIndexState.Ready
     val grid = rememberLazyGridState()
     val visibleCallback by rememberUpdatedState(onVisibleItems)
     DisposableEffect(Unit) { onDispose { visibleCallback(emptyList()) } }
-    LaunchedEffect(grid, available) {
+    LaunchedEffect(grid, coverByAlbumId) {
         snapshotFlow {
-            grid.layoutInfo.visibleItemsInfo.mapNotNull { tile ->
-                available.firstOrNull { it.album.albumId == tile.key }?.visibleCoverId
+            val ids = grid.layoutInfo.visibleItemsInfo.mapNotNull { tile ->
+                coverByAlbumId[tile.key]
             }.distinct()
-        }.distinctUntilChanged().collect { visibleCallback(it) }
+            ids to grid.isScrollInProgress
+        }.distinctUntilChanged().collectLatest { (ids, scrolling) ->
+            if (scrolling) delay(120)
+            visibleCallback(ids)
+        }
     }
     Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 16.dp)) {
         BackButton(onBack, Modifier.offset(x = -BackButtonInset), enabled = !state.saving)
@@ -104,14 +117,17 @@ fun ClaimFoldersScreen(state: ClaimFoldersState, index: InitialIndexState, onTog
         }
         Spacer(Modifier.height(16.dp))
     }
-    KliszaAlertDialog(visible = confirming, onDismissRequest = { if (!state.saving) confirming = false },
-        title = { Text(stringResource(R.string.claim_folder_action)) },
-        text = { Text(stringResource(R.string.claim_folders_warning)) },
-        confirmButton = {
-            Button(onClick = { confirming = false; onClaim() }, enabled = !state.saving) {
-                Text(stringResource(R.string.claim_folders_confirm))
-            }
-        }, dismissButton = { TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.claim_folders_cancel)) } })
+    KliszaModalSlot(confirming) { visible, onExited ->
+        KliszaAlertDialog(visible = visible, onDismissRequest = { if (!state.saving) confirming = false },
+            onExited = onExited,
+            title = { Text(stringResource(R.string.claim_folder_action)) },
+            text = { Text(stringResource(R.string.claim_folders_warning)) },
+            confirmButton = {
+                Button(onClick = { confirming = false; onClaim() }, enabled = !state.saving) {
+                    Text(stringResource(R.string.claim_folders_confirm))
+                }
+            }, dismissButton = { TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.claim_folders_cancel)) } })
+    }
 }
 
 @Composable
@@ -165,6 +181,7 @@ private fun FolderCover(folder: ClaimFolder, modifier: Modifier) {
     val thumbnail by produceState<android.graphics.Bitmap?>(null, media?.mediaId, media?.generationModified) {
         value = media?.let { loadFolderCover(context, it) }
     }
-    if (thumbnail != null) Image(thumbnail!!.asImageBitmap(), null, modifier, contentScale = ContentScale.Crop)
+    val image = remember(thumbnail) { thumbnail?.asImageBitmap() }
+    if (image != null) Image(image, null, modifier, contentScale = ContentScale.Crop)
     else Icon(KliszaIcons.Image, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
 }

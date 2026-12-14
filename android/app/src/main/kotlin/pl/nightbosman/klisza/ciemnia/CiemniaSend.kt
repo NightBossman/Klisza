@@ -35,18 +35,22 @@ internal fun rememberSendMissingArchive(model: CiemniaViewModel?, notice: Snackb
     val hubLabel = stringResource(R.string.ciemnia_open_hub)
     val empty = stringResource(R.string.album_archive_empty)
     val failed = stringResource(R.string.ciemnia_queue_write_failed)
-    return { albumId ->
-        scope.launch {
-            when (val result = try { model.enqueueMissingArchive(albumId) } catch (_: SQLiteException) { null }) {
-                is EnqueueResult.Added -> {
-                    onTransferQueued?.invoke()
-                    val count = PolishFormats.number().format(result.itemCount)
-                    val message = PolishFormats.text(resources.getQuantityString(R.plurals.ciemnia_queue_added, result.itemCount, count))
-                    if (notice.showSnackbar(message, hubLabel, withDismissAction = true,
-                            duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) onOpenHub()
+    val openHub by rememberUpdatedState(onOpenHub)
+    val queuedCallback by rememberUpdatedState(onTransferQueued)
+    return remember(model, notice, scope, resources, hubLabel, empty, failed) {
+        { albumId ->
+            scope.launch {
+                when (val result = try { model.enqueueMissingArchive(albumId) } catch (_: SQLiteException) { null }) {
+                    is EnqueueResult.Added -> {
+                        queuedCallback?.invoke()
+                        val count = PolishFormats.number().format(result.itemCount)
+                        val message = PolishFormats.text(resources.getQuantityString(R.plurals.ciemnia_queue_added, result.itemCount, count))
+                        if (notice.showSnackbar(message, hubLabel, withDismissAction = true,
+                                duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) openHub()
+                    }
+                    EnqueueResult.Empty -> notice.showSnackbar(empty)
+                    else -> notice.showSnackbar(failed)
                 }
-                EnqueueResult.Empty -> notice.showSnackbar(empty)
-                else -> notice.showSnackbar(failed)
             }
         }
     }
@@ -104,7 +108,8 @@ internal fun rememberCiemniaSend(model: CiemniaViewModel?, notice: SnackbarHostS
             onConfirm = if (canConfirm) ({ enqueue(request.items, request.privateIds) }) else null,
             visible = visible, onExited = onExited)
     }
-    return { enqueue(it) }
+    val enqueueRef by rememberUpdatedState<(List<GridMediaItem>) -> Unit> { enqueue(it) }
+    return remember(model, notice) { { enqueueRef(it) } }
 }
 
 @Composable

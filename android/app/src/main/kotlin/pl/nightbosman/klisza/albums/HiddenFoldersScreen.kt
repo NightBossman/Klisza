@@ -39,7 +39,8 @@ internal fun HideAlbumSheet(albumId: String, model: AlbumsViewModel, onDismiss: 
     var saving by remember { mutableStateOf(false) }
     LaunchedEffect(albumId, model) { owner = model.hideOptionOwner(albumId) }
     LaunchedEffect(albumId, model) { systemAvailable = model.canHideInSystem(albumId) }
-    KliszaBottomSheet(visible = visible, onDismissRequest = { if (!saving) onDismiss() }, onExited = onExited) {
+    KliszaBottomSheet(visible = visible, onDismissRequest = { if (!saving) onDismiss() },
+        sheetGesturesEnabled = !saving, dismissOnBackPress = !saving, onExited = onExited) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior())
             .padding(KliszaSpacing.screen),
             verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {

@@ -119,7 +119,10 @@ private fun KliszaScrollbarOverlay(metrics: androidx.compose.runtime.State<Scrol
     var shown by remember { mutableStateOf(false) }
     val scrollingNow = isScrolling()
     LaunchedEffect(metrics) {
-        snapshotFlow { scrollPosition() to isScrolling() }.drop(1).collectLatest { (_, active) ->
+        snapshotFlow {
+            val active = isScrolling()
+            if (active) 0 to true else scrollPosition() to false
+        }.drop(1).collectLatest { (_, active) ->
             shown = true
             if (!active) {
                 delay(HIDE_DELAY_MS)

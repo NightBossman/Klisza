@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import pl.nightbosman.klisza.INDEX_UPDATE_PERIOD_MS
+import pl.nightbosman.klisza.UserMutationBus
 import pl.nightbosman.klisza.core.data.MediaDao
 import pl.nightbosman.klisza.core.data.MetadataDao
 import pl.nightbosman.klisza.throttleLatest
@@ -125,13 +126,14 @@ class PhotosViewModel(private val dao: MediaDao, settings: Flow<AppSettings> = f
                 Log.w("PhotosViewModel", "Could not change favorites")
                 null
             }
+            if (result != null) UserMutationBus.mark()
             onResult(result)
         }
     }
 
     internal suspend fun addFavorites(mediaIds: Set<String>, addedAtMs: Long): List<String>? =
         try {
-            metadata?.addFavorites(mediaIds, addedAtMs)
+            metadata?.addFavorites(mediaIds, addedAtMs)?.also { UserMutationBus.mark() }
         } catch (_: SQLiteException) {
             Log.w("PhotosViewModel", "Could not add favorites")
             null
@@ -139,7 +141,7 @@ class PhotosViewModel(private val dao: MediaDao, settings: Flow<AppSettings> = f
 
     internal suspend fun undoAddedFavorites(mediaIds: List<String>, addedAtMs: Long): Boolean =
         try {
-            metadata?.undoAddedFavorites(mediaIds, addedAtMs) != null
+            (metadata?.undoAddedFavorites(mediaIds, addedAtMs) != null).also { if (it) UserMutationBus.mark() }
         } catch (_: SQLiteException) {
             Log.w("PhotosViewModel", "Could not undo favorite additions")
             false

@@ -1,6 +1,6 @@
 package pl.nightbosman.klisza.ciemnia
 
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.CircleShape
@@ -13,11 +13,14 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import pl.nightbosman.klisza.R
@@ -32,16 +35,20 @@ import pl.nightbosman.klisza.core.transfer.CiemniaConnection
 @Composable
 internal fun DarkroomStatusCard(name: String, connection: CiemniaConnection.Connected?, sending: Boolean, onDiagnose: () -> Unit,
     onDisconnect: (() -> Unit)? = null, disconnectEnabled: Boolean = true) {
-    val target = if (sending) KliszaSpecialColors.darkroomSendingGlow else KliszaSpecialColors.darkroomIdleGlow
-    val glow = if (LocalKliszaAnimationsEnabled.current) {
-        animateColorAsState(target, MaterialTheme.motionScheme.defaultEffectsSpec()).value
-    } else target
+    val animations = LocalKliszaAnimationsEnabled.current
+    val spec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val glowProgress = remember { Animatable(if (sending) 1f else 0f) }
+    LaunchedEffect(sending, animations) {
+        val goal = if (sending) 1f else 0f
+        if (animations) glowProgress.animateTo(goal, spec) else glowProgress.snapTo(goal)
+    }
     Surface(shape = KliszaShapes.darkroom, color = KliszaBrand.darkroom,
         contentColor = KliszaSpecialColors.darkroomContent, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.drawWithCache {
-            val brush = Brush.radialGradient(listOf(glow, glow.copy(alpha = 0f)),
-                center = Offset(size.width, 0f), radius = size.width)
-            onDrawBehind { drawRect(brush) }
+        Column(Modifier.drawBehind {
+            val glow = lerp(KliszaSpecialColors.darkroomIdleGlow, KliszaSpecialColors.darkroomSendingGlow,
+                glowProgress.value.coerceIn(0f, 1f))
+            drawRect(Brush.radialGradient(listOf(glow, glow.copy(alpha = 0f)),
+                center = Offset(size.width, 0f), radius = size.width.coerceAtLeast(1f)))
         }.padding(KliszaSpacing.screen), verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
             Icon(KliszaIcons.Ciemnia, null, Modifier.size(32.dp), tint = KliszaBrand.lamp)
             Text(connection?.hello?.name ?: name, style = MaterialTheme.typography.titleLarge)

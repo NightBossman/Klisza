@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -31,13 +32,18 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import pl.nightbosman.klisza.BackButton
 import pl.nightbosman.klisza.INDEX_UPDATE_PERIOD_MS
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.TrashExpiryWindow
 import pl.nightbosman.klisza.TrashRetention
+import pl.nightbosman.klisza.UserMutationBus
 import pl.nightbosman.klisza.throttleLatest
 import pl.nightbosman.klisza.trashDayMs
 import pl.nightbosman.klisza.core.data.TrashExpiryItem
@@ -57,6 +63,12 @@ import pl.nightbosman.klisza.core.model.TransferState
 import pl.nightbosman.klisza.navigation.SelectionTopBar
 import pl.nightbosman.klisza.photos.PhotosEmptyState
 
+private data class PreparedTrash(
+    val visible: List<TrashTile>,
+    val candidates: List<TrashExpiryItem>,
+    val privateCount: Int,
+)
+
 @Composable
 internal fun TrashRoute(coordinator: DeleteCoordinator?, privateAccess: PrivateAlbumAccess?, showPrivate: Boolean,
     allFiles: Boolean, onBack: () -> Unit, openPrivate: () -> Unit, grantFiles: () -> Unit,
@@ -72,17 +84,30 @@ internal fun TrashRoute(coordinator: DeleteCoordinator?, privateAccess: PrivateA
         }
     }
     LaunchedEffect(allFiles) { if (!allFiles && showPrivate) privateAccess?.lock() }
-    val flow = remember(coordinator) { coordinator?.observeTrash()?.throttleLatest(INDEX_UPDATE_PERIOD_MS) }
-    val entries = if (allFiles && (!showPrivate || session != null))
+    val retention = remember { TrashRetention() }
+    val flow = remember(coordinator, showPrivate, retentionDays) {
+        coordinator?.observeTrash()?.throttleLatest(INDEX_UPDATE_PERIOD_MS)?.map { entries ->
+            val visible = entries.filter { it.isPrivate == showPrivate }.map {
+                it.copy(expiresAtMs = retention.deadline(it.trashedPath, it.retentionStartedAtMs ?: it.trashedAtMs, retentionDays))
+            }.sortedWith(compareBy({ it.isExpiryHeld }, { it.expiresAtMs ?: Long.MAX_VALUE }, { it.trashedAtMs }, { it.mediaId }))
+            val candidates = entries.map {
+                TrashExpiryItem(it.mediaId, it.trashedPath, it.trashedAtMs, it.isExpiryHeld, it.isPrivate, it.sizeBytes,
+                    it.retentionStartedAtMs)
+            }
+            val privateCount = if (showPrivate) 0 else entries.count { it.isPrivate }
+            PreparedTrash(visible, candidates, privateCount)
+        }?.distinctUntilChanged()?.flowOn(Dispatchers.Default)
+    }
+    val prepared = if (allFiles && (!showPrivate || session != null))
         flow?.collectAsStateWithLifecycle(initialValue = null)?.value else null
     val unlockError = if (showPrivate) privateAccess?.error?.collectAsState()?.value else null
     val loader = if (showPrivate) session else publicLoader
     key(session, allFiles) {
-        TrashScreen(entries, showPrivate, onBack, retentionDays, restoreRequested, consumeRestore,
+        TrashScreen(prepared, showPrivate, onBack, retentionDays, restoreRequested, consumeRestore,
             openPrivate = privateAccess?.let { { openPrivate(); it.unlock() } },
             load = { entry -> coordinator?.thumbnail(entry, unlocked)?.let { loader?.load(it) } },
-            restore = { ids -> coordinator?.restore(ids, unlocked) ?: TrashUndoResult(0, ids.size) },
-            deleteConfirmed = { tiles -> coordinator?.deletePermanently(tiles, unlocked) ?: TrashDeleteResult(0, tiles.size) }) {
+            restore = { ids -> (coordinator?.restore(ids, unlocked) ?: TrashUndoResult(0, ids.size)).also { if (it.restored > 0) UserMutationBus.mark() } },
+            deleteConfirmed = { tiles -> (coordinator?.deletePermanently(tiles, unlocked) ?: TrashDeleteResult(0, tiles.size)).also { if (it.deleted > 0) UserMutationBus.mark() } }) {
             when {
                 !allFiles -> PhotosEmptyState(KliszaIcons.Trash2, stringResource(R.string.trash_read_access),
                     stringResource(R.string.onboarding_grant), grantFiles)
@@ -98,22 +123,13 @@ internal fun TrashRoute(coordinator: DeleteCoordinator?, privateAccess: PrivateA
 }
 
 @Composable
-private fun TrashScreen(entries: List<TrashTile>?, showPrivate: Boolean, onBack: () -> Unit,
+private fun TrashScreen(prepared: PreparedTrash?, showPrivate: Boolean, onBack: () -> Unit,
     retentionDays: Int?, restoreRequested: Boolean, consumeRestore: () -> Unit,
     openPrivate: (() -> Unit)?, load: suspend (TrashTile) -> Bitmap?, restore: suspend (Set<String>) -> TrashUndoResult,
     deleteConfirmed: suspend (List<TrashTile>) -> TrashDeleteResult, unavailable: @Composable () -> Unit) {
     val retention = remember { TrashRetention() }
-    val visible = remember(entries, showPrivate, retentionDays) {
-        entries.orEmpty().filter { it.isPrivate == showPrivate }.map {
-            it.copy(expiresAtMs = retention.deadline(it.trashedPath, it.retentionStartedAtMs ?: it.trashedAtMs, retentionDays))
-        }.sortedWith(compareBy({ it.isExpiryHeld }, { it.expiresAtMs ?: Long.MAX_VALUE }, { it.trashedAtMs }, { it.mediaId }))
-    }
-    val candidates = remember(entries) {
-        entries.orEmpty().map {
-            TrashExpiryItem(it.mediaId, it.trashedPath, it.trashedAtMs, it.isExpiryHeld, it.isPrivate, it.sizeBytes,
-                it.retentionStartedAtMs)
-        }
-    }
+    val visible = prepared?.visible.orEmpty()
+    val candidates = prepared?.candidates.orEmpty()
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -122,7 +138,7 @@ private fun TrashScreen(entries: List<TrashTile>?, showPrivate: Boolean, onBack:
         }
     }
     val window = remember(candidates, retentionDays, now) { retention.window(candidates, retentionDays, now) }
-    val privateCount = if (showPrivate) 0 else remember(entries) { entries.orEmpty().count { it.isPrivate } }
+    val privateCount = prepared?.privateCount ?: 0
     var selection by remember { mutableStateOf(emptySet<String>()) }
     val visibleById = remember(visible) { visible.associateBy { it.mediaId } }
     val chosen = remember(selection, visible, visibleById) {
@@ -155,8 +171,8 @@ private fun TrashScreen(entries: List<TrashTile>?, showPrivate: Boolean, onBack:
             })
         }
     }
-    LaunchedEffect(restoreRequested, entries != null) {
-        if (restoreRequested && entries != null) {
+    LaunchedEffect(restoreRequested, prepared != null) {
+        if (restoreRequested && prepared != null) {
             val upcoming = retention.window(candidates, retentionDays, System.currentTimeMillis()).upcoming
             val ids = upcoming.filter { it.isPrivate == showPrivate }.mapTo(linkedSetOf()) { it.mediaId }
             if (ids.isNotEmpty()) restoreItems(ids)
@@ -210,36 +226,48 @@ private fun TrashScreen(entries: List<TrashTile>?, showPrivate: Boolean, onBack:
                 SelectionTopBar(summary, back, Modifier.fillMaxSize())
             }
         }
+        if (writing) LinearProgressIndicator(Modifier.fillMaxWidth())
+        val density = LocalDensity.current
+        var bottomBarHeight by remember { mutableIntStateOf(with(density) { 56.dp.roundToPx() }) }
+        val bottomInset = with(density) { if (chosen.isNotEmpty() || visible.isNotEmpty()) bottomBarHeight.toDp() else 0.dp }
+        val currentSelection by rememberUpdatedState(selection)
+        val onToggleTile: (String) -> Unit = remember(haptics) {
+            { id ->
+                val cur = currentSelection
+                haptics.play(if (cur.isEmpty()) KliszaHaptic.SELECTION_START else KliszaHaptic.SELECTION_TICK)
+                selection = if (id in cur) cur - id else cur + id
+            }
+        }
         Box(Modifier.weight(1f)) {
             when {
-                entries == null -> unavailable()
+                prepared == null -> unavailable()
                 visible.isEmpty() && privateCount == 0 ->
                     PhotosEmptyState(KliszaIcons.Trash2, stringResource(R.string.trash_empty))
                 else -> TrashGrid(visible, privateCount, selection, writing, openPrivate, load, now,
-                    window.takeIf { !showPrivate && chosen.isEmpty() && it.upcoming.isNotEmpty() }) { id ->
-                    haptics.play(if (chosen.isEmpty()) KliszaHaptic.SELECTION_START else KliszaHaptic.SELECTION_TICK)
-                    selection = if (id in selection) selection - id else selection + id
-                }
+                    window.takeIf { !showPrivate && chosen.isEmpty() && it.upcoming.isNotEmpty() }, bottomInset, onToggleTile)
             }
-            AlbumSnackbarHost(notice, Modifier.align(Alignment.BottomCenter))
-        }
-        KliszaSectionTransition(chosen.isNotEmpty() to visible.isNotEmpty(), Modifier.fillMaxWidth()) { (hasChosen, hasVisible) ->
-            if (hasChosen) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = KliszaSpacing.screen)) {
-                    KliszaButton(onClick = {
-                        val ids = chosen.mapTo(linkedSetOf()) { it.mediaId }
-                        writing = true
-                        scope.launch { restoreItems(ids) }
-                    }, modifier = Modifier.fillMaxWidth().testTag("trash_restore"), enabled = !writing) {
-                        Text(stringResource(R.string.trash_restore))
+            AlbumSnackbarHost(notice, Modifier.align(Alignment.BottomCenter).padding(bottom = bottomInset))
+            Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { bottomBarHeight = it.height },
+                color = MaterialTheme.colorScheme.surface) {
+                KliszaSectionTransition(chosen.isNotEmpty() to visible.isNotEmpty(), Modifier.fillMaxWidth()) { (hasChosen, hasVisible) ->
+                    if (hasChosen) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = KliszaSpacing.screen)) {
+                            KliszaButton(onClick = {
+                                val ids = chosen.mapTo(linkedSetOf()) { it.mediaId }
+                                writing = true
+                                scope.launch { restoreItems(ids) }
+                            }, modifier = Modifier.fillMaxWidth().testTag("trash_restore"), enabled = !writing) {
+                                Text(stringResource(R.string.trash_restore))
+                            }
+                            KliszaTextButton({ confirmation = chosen }, Modifier.fillMaxWidth().testTag("trash_delete"), enabled = !writing) {
+                                Text(stringResource(R.string.trash_delete), color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    } else if (hasVisible) {
+                        KliszaTextButton({ confirmation = visible }, Modifier.fillMaxWidth().testTag("trash_empty_action"), enabled = !writing) {
+                            Text(stringResource(R.string.trash_empty_action), color = MaterialTheme.colorScheme.error)
+                        }
                     }
-                    KliszaTextButton({ confirmation = chosen }, Modifier.fillMaxWidth().testTag("trash_delete"), enabled = !writing) {
-                        Text(stringResource(R.string.trash_delete), color = MaterialTheme.colorScheme.error)
-                    }
-                }
-            } else if (hasVisible) {
-                KliszaTextButton({ confirmation = visible }, Modifier.fillMaxWidth().testTag("trash_empty_action"), enabled = !writing) {
-                    Text(stringResource(R.string.trash_empty_action), color = MaterialTheme.colorScheme.error)
                 }
             }
         }
@@ -277,13 +305,15 @@ private fun ConfirmTrashDeletion(targets: List<TrashTile>, privateRemain: Boolea
 @Composable
 private fun TrashGrid(entries: List<TrashTile>, privateCount: Int, selection: Set<String>, writing: Boolean,
     openPrivate: (() -> Unit)?, load: suspend (TrashTile) -> Bitmap?, now: Long,
-    window: TrashExpiryWindow?, onSelect: (String) -> Unit) {
+    window: TrashExpiryWindow?, bottomPadding: androidx.compose.ui.unit.Dp, onSelect: (String) -> Unit) {
     val minimum = if (LocalDensity.current.fontScale > 1.3f) 190.dp else 148.dp
     val grid = rememberLazyGridState()
     Box(Modifier.fillMaxSize()) {
         LazyVerticalGrid(GridCells.Adaptive(minimum), Modifier.fillMaxSize().testTag("trash_grid"),
             state = grid, flingBehavior = rememberKliszaFlingBehavior(),
-            contentPadding = PaddingValues(KliszaSpacing.screen), horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(start = KliszaSpacing.screen, end = KliszaSpacing.screen,
+                top = KliszaSpacing.screen, bottom = KliszaSpacing.screen + bottomPadding),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (privateCount > 0) item(key = "private", span = { GridItemSpan(maxLineSpan) }) {
             Surface(onClick = { openPrivate?.invoke() }, enabled = !writing && selection.isEmpty() && openPrivate != null,
@@ -308,8 +338,8 @@ private fun TrashGrid(entries: List<TrashTile>, privateCount: Int, selection: Se
                 }
             }
         }
-        items(entries, key = { "media_${it.mediaId}" }) { entry ->
-            TrashTileCard(entry, now, entry.mediaId in selection, !writing, load) { onSelect(entry.mediaId) }
+        items(entries, key = { "media_${it.mediaId}" }, contentType = { "trash_tile" }) { entry ->
+            TrashTileCard(entry, now, entry.mediaId in selection, !writing, load, onSelect)
         }
         }
         KliszaVerticalScrollbar(grid)
@@ -318,11 +348,11 @@ private fun TrashGrid(entries: List<TrashTile>, privateCount: Int, selection: Se
 
 @Composable
 private fun TrashTileCard(entry: TrashTile, now: Long, selected: Boolean, enabled: Boolean,
-    load: suspend (TrashTile) -> Bitmap?, onSelect: () -> Unit) {
+    load: suspend (TrashTile) -> Bitmap?, onSelect: (String) -> Unit) {
     val bitmap by produceState<Bitmap?>(null, entry.trashedPath) { value = load(entry) }
     val hash = entry.thumbHash
-    var preview by remember(hash) { mutableStateOf(ThumbHashPreview.cached(hash)) }
-    LaunchedEffect(hash, bitmap == null) {
+    var preview by remember(entry.mediaId, entry.trashedPath, hash != null) { mutableStateOf(ThumbHashPreview.cached(hash)) }
+    LaunchedEffect(entry.mediaId, entry.trashedPath, hash != null, bitmap == null) {
         if (hash != null && bitmap == null && preview == null) preview = ThumbHashPreview.load(hash)
     }
     val remaining = entry.expiresAtMs?.let { if (it <= now) 0 else it - now }
@@ -342,11 +372,12 @@ private fun TrashTileCard(entry: TrashTile, now: Long, selected: Boolean, enable
     Surface(shape = KliszaShapes.albumCover,
         color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.testTag("trash_tile_${entry.mediaId}")
-            .toggleable(selected, enabled = enabled, role = Role.Checkbox, onValueChange = { onSelect() })) {
+            .toggleable(selected, enabled = enabled, role = Role.Checkbox, onValueChange = { onSelect(entry.mediaId) })) {
             Box(Modifier.fillMaxWidth().aspectRatio(1f).background(MaterialTheme.colorScheme.surfaceContainerHigh),
                 contentAlignment = Alignment.Center) {
                 val image = bitmap ?: preview
-                if (image != null) Image(image.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                val imageBitmap = remember(image) { image?.asImageBitmap() }
+                if (imageBitmap != null) Image(imageBitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 else Icon(if (entry.mediaType == MediaType.VIDEO) KliszaIcons.Clapperboard else KliszaIcons.Image, null)
                 if (selected) Surface(Modifier.align(Alignment.TopEnd).padding(8.dp), shape = KliszaShapes.button,
                     color = MaterialTheme.colorScheme.secondaryContainer) {

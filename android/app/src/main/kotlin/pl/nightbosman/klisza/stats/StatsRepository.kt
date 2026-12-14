@@ -28,10 +28,10 @@ internal class StatsRepository(
     private val cacheScope: CoroutineScope? = null,
 ) {
     private data class CacheKey(val includeHidden: Boolean, val allFiles: Boolean, val retentionDays: Int?, val zone: ZoneId)
-    private data class CachedStats(val key: CacheKey, val attempt: Int, val flow: SharedFlow<Result<StatsSnapshot>>)
+    private data class CachedStats(val attempt: Int, val flow: SharedFlow<Result<StatsSnapshot>>)
 
     private val cacheLock = Any()
-    private var cached: CachedStats? = null
+    private val cache = LinkedHashMap<CacheKey, CachedStats>(4, 0.75f, true)
 
     fun observe(includeHidden: Boolean, allFiles: Boolean, retentionDays: Int?, zone: ZoneId): Flow<StatsSnapshot> =
         combine(
@@ -51,10 +51,15 @@ internal class StatsRepository(
         val scope = cacheScope ?: return raw
         val key = CacheKey(includeHidden, allFiles, retentionDays, zone)
         return synchronized(cacheLock) {
-            val existing = cached
-            if (existing != null && existing.key == key && existing.attempt == attempt) existing.flow
-            else raw.shareIn(scope, SharingStarted.WhileSubscribed(CACHE_TTL_MS, CACHE_TTL_MS), replay = 1)
-                .also { cached = CachedStats(key, attempt, it) }
+            val existing = cache[key]
+            if (existing != null && existing.attempt == attempt) existing.flow
+            else {
+                // Stop upstream DB scans immediately on exit while keeping replay warm for 30 s.
+                val shared = raw.shareIn(scope, SharingStarted.WhileSubscribed(0L, CACHE_TTL_MS), replay = 1)
+                cache[key] = CachedStats(attempt, shared)
+                while (cache.size > 2) cache.entries.iterator().let { it.next(); it.remove() }
+                shared
+            }
         }
     }
 

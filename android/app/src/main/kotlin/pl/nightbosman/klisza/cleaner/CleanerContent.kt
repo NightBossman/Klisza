@@ -82,13 +82,14 @@ internal fun CleanerOverview(snapshot: CleanerSnapshot, scroll: LazyListState,
 
 @Composable
 private fun CleanerSummary(result: CleanerCategoryResult, loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?) {
+    val summaryEdgePx = with(androidx.compose.ui.platform.LocalDensity.current) { 64.dp.roundToPx() }
     Row(Modifier.padding(KliszaSpacing.screen).heightIn(min = KliszaSpacing.touchTarget),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (result.previews.isNotEmpty()) Box(Modifier.width(64.dp + 8.dp * (result.previews.size - 1)).height(80.dp)) {
             result.previews.asReversed().forEachIndexed { index, item ->
                 val offset = 8.dp * (result.previews.lastIndex - index)
                 CoverImage(item, Modifier.offset(offset, offset).size(64.dp), MaterialTheme.shapes.medium,
-                    item.cleanerIcon, loadThumbnail)
+                    item.cleanerIcon, loadThumbnail, knownEdgePx = summaryEdgePx)
             }
         }
         Column(Modifier.weight(1f)) {
@@ -177,18 +178,19 @@ internal fun CleanerCategoryContent(result: CleanerCategoryResult, selected: Set
             }
         }
     }
-    KliszaAlertDialog(visible = confirming && summary.count > 0 && move != null,
-        onDismissRequest = { confirming = false },
-        shape = KliszaShapes.dialog, title = { Text(stringResource(R.string.cleaner_move_title)) },
-        text = { Text(stringResource(R.string.cleaner_move_message, PolishFormats.number().format(summary.count),
-            PolishFormats.bytes(summary.sizeBytes))) },
-        confirmButton = {
-            KliszaButton({
-                confirming = false
-                move?.invoke(chosen.mapTo(linkedSetOf()) { it.mediaId })
-            }, Modifier.testTag("cleaner_confirm_move")) { Text(stringResource(R.string.trash_action)) }
-        },
-        dismissButton = { KliszaTextButton({ confirming = false }) { Text(stringResource(R.string.claim_folders_cancel)) } })
+    KliszaModalSlot(confirming && summary.count > 0 && move != null) { visible, onExited ->
+        KliszaAlertDialog(visible = visible, onDismissRequest = { confirming = false }, onExited = onExited,
+            shape = KliszaShapes.dialog, title = { Text(stringResource(R.string.cleaner_move_title)) },
+            text = { Text(stringResource(R.string.cleaner_move_message, PolishFormats.number().format(summary.count),
+                PolishFormats.bytes(summary.sizeBytes))) },
+            confirmButton = {
+                KliszaButton({
+                    confirming = false
+                    move?.invoke(chosen.mapTo(linkedSetOf()) { it.mediaId })
+                }, Modifier.testTag("cleaner_confirm_move")) { Text(stringResource(R.string.trash_action)) }
+            },
+            dismissButton = { KliszaTextButton({ confirming = false }) { Text(stringResource(R.string.claim_folders_cancel)) } })
+    }
     LaunchedEffect(summary.count) { if (summary.count == 0) confirming = false }
 }
 
@@ -237,12 +239,13 @@ private fun CleanerTile(item: GridMediaItem, group: CleanerGroup, selectionState
         haptics.play(if (current.isEmpty()) KliszaHaptic.SELECTION_START else KliszaHaptic.SELECTION_TICK)
     }
     var menu by remember { mutableStateOf(false) }
+    val tileEdgePx = with(androidx.compose.ui.platform.LocalDensity.current) { 144.dp.roundToPx() }
     Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Column(Modifier.padding(KliszaSpacing.unit)) {
             CoverImage(item, Modifier.fillMaxWidth().aspectRatio(1f)
                 .combinedClickable(role = Role.Button, onLongClickLabel = selectLabel, onLongClick = toggle) { open(item, group) }
                 .semantics { contentDescription = photoLabel }.testTag("cleaner_open_" + id),
-                MaterialTheme.shapes.medium, item.cleanerIcon, loadThumbnail) {
+                MaterialTheme.shapes.medium, item.cleanerIcon, loadThumbnail, knownEdgePx = tileEdgePx) {
                 if (id == group.keeper?.mediaId) Surface(Modifier.align(Alignment.TopStart).padding(4.dp),
                     shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.tertiaryContainer,
                     contentColor = MaterialTheme.colorScheme.onTertiaryContainer) {
@@ -263,7 +266,7 @@ private fun CleanerTile(item: GridMediaItem, group: CleanerGroup, selectionState
                     IconButton({ menu = true }, Modifier.size(KliszaSpacing.touchTarget).testTag("cleaner_options_" + id)) {
                         Icon(KliszaIcons.EllipsisVertical, stringResource(R.string.cleaner_item_options, item.displayName))
                     }
-                    KliszaDropdownMenu(menu, { menu = false }) {
+                    if (menu) KliszaDropdownMenu(menu, { menu = false }) {
                         KliszaMenuItem(KliszaMenuEntry(stringResource(R.string.show_in_grid), KliszaIcons.Grid3x3) { reveal(id) },
                             { menu = false })
                         KliszaMenuItem(KliszaMenuEntry(stringResource(R.string.cleaner_ignore), KliszaIcons.Ban) { ignore(setOf(id)) },
