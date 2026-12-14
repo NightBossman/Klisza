@@ -80,6 +80,10 @@ Przy wydaniu 1.0.4 pierwsza lokalna seria `cargo test --workspace` zakończyła 
 
 Przy wydaniu 1.0.10 ten sam test padł w CI na main (`rust-windows-test`, przebieg 48246528019), ale nie na samej próbie. Przy sprzątaniu `Fixture::drop` `remove_dir_all` dostał kod 32, bo plik był zajęty przez inny proces. Kod Ciemni był taki sam jak w 1.0.9, a ten sam job w workflow Release na tym samym commicie przeszedł. Nie uruchamiaj ponownie CI bez polecenia właściciela, tylko zgłoś błąd.
 
+### Git Bash zamienia ścieżkę `gh api` na ścieżkę dysku
+
+W O1 `gh api /licenses/gpl-3.0` w Git Bash skończyło się błędem `invalid API endpoint: "C:/Program Files/Git/licenses/gpl-3.0"`, bo MSYS przepisał argument z wiodącym ukośnikiem. Podawaj punkt końcowy bez wiodącego ukośnika (`gh api licenses/gpl-3.0`, `gh api repos/NightBossman/Klisza/...`) albo uruchom polecenie w PowerShellu. Formularzy zgłoszeń YAML nie zwraca GraphQL `issueTemplates`, więc ich poprawność sprawdza się na stronie `issues/new/choose`.
+
 ## Android
 
 ### Odczyt w transakcji Room czeka na jedno główne połączenie SQLite
