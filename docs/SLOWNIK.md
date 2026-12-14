@@ -25,6 +25,7 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Kod błędu | `ErrorCode` | W dokumentach i kodzie zapisywany jako `E-N4`, w UI jako „N4”. Nie mylić z etapem (`C3`). |
 | Klasa błędu | `ErrorClass` (`TRANSIENT`, `WAIT`, `PERMANENT`) | Przejściowy (ponawiany automatycznie) / Oczekujący (wznawiany, gdy ustąpi warunek) / Trwały (wymaga właściciela). |
 | Identyfikator wymagania | — | `KL-<OBSZAR>-<n>` (Klisza), `CI-<OBSZAR>-<n>` (Ciemnia), `PR-<OBSZAR>-<n>` (protokół). |
+| Atestacja pochodzenia | `actions/attest` w `release.yml` | Podpisane przez GitHub poświadczenie, że `klisza.apk` i `ciemnia.exe` zbudował workflow wydania tego repozytorium; sprawdzane przez `gh attestation verify`. (O2) |
 
 ## Media i indeks
 

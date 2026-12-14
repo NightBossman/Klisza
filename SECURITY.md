@@ -34,3 +34,12 @@ Pobieraj `klisza.apk` i `ciemnia.exe` tylko ze strony [Wydania](https://github.c
 ```
 
 Odcisk pokazuje polecenie `apksigner verify --print-certs klisza.apk` z Android SDK Build Tools.
+
+Od wersji 1.1.0 każde wydanie ma atestację pochodzenia: podpisane przez GitHub poświadczenie, że plik zbudował workflow wydania z tego repozytorium. Sprawdzisz je w [GitHub CLI](https://cli.github.com/) w katalogu z pobranymi plikami:
+
+```
+gh attestation verify klisza.apk --repo NightBossman/Klisza
+gh attestation verify ciemnia.exe --repo NightBossman/Klisza
+```
+
+Polecenie kończy się błędem, gdy plik zmieniono po zbudowaniu albo pochodzi spoza tego repozytorium.

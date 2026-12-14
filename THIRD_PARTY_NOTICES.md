@@ -126,6 +126,7 @@ Rewizje akcji są przypięte w workflow i w workspace.metadata.ci-actions w Carg
 | actions/setup-java | 6.0.1 | MIT, [źródło](https://github.com/actions/setup-java/tree/de7274f081f381c8f8158605e0321c36c376e2e6) |
 | actions/upload-artifact | 7.0.2 | MIT, [źródło](https://github.com/actions/upload-artifact/tree/cf430e030ddbb5b0abf93d22962f4752f3646cd9) |
 | actions/download-artifact | 8.0.2 | MIT, [źródło](https://github.com/actions/download-artifact/tree/9000827ccba6bdab643e8b6fd33ac0654aef8333) |
+| actions/attest | 4.2.2 | MIT, [źródło](https://github.com/actions/attest/tree/1e69f48acb82d1966a394da916b4c1698aa569d6) |
 | Eclipse Temurin JDK | 21 | GPL-2.0 z Classpath Exception, [Adoptium](https://adoptium.net/about/) |
 
 GitHub-hosted runners dostarczają PowerShell, GitHub CLI, Android SDK i narzędzia systemowe. Nie są kopiowane do dystrybucji Kliszy ani Ciemni.

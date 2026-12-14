@@ -79,7 +79,12 @@ Przy parowaniu Klisza zapamiętuje odcisk certyfikatu Ciemni. Zasady wykrywania,
 
 ## Instalacja i aktualizacja
 
-**Pobierz Kliszę i Ciemnię z tego samego wydania i aktualizuj obie razem.** Pliki `klisza.apk` i `ciemnia.exe` są na stronie [Wydania](https://github.com/NightBossman/Klisza/releases). Jak sprawdzić pobrany APK, opisuje [SECURITY.md](SECURITY.md#weryfikacja-pobranych-plików).
+**Pobierz Kliszę i Ciemnię z tego samego wydania i aktualizuj obie razem.** Pliki `klisza.apk` i `ciemnia.exe` są na stronie [Wydania](https://github.com/NightBossman/Klisza/releases). Jak sprawdzić pobrany APK, opisuje [SECURITY.md](SECURITY.md#weryfikacja-pobranych-plików). Od wersji 1.1.0 pochodzenie obu plików potwierdza też [GitHub CLI](https://cli.github.com/):
+
+```powershell
+gh attestation verify klisza.apk --repo NightBossman/Klisza
+gh attestation verify ciemnia.exe --repo NightBossman/Klisza
+```
 
 ### Klisza z wydania GitHub
 
