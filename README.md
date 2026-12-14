@@ -10,7 +10,7 @@
 </table>
 
 [![Stan buildu CI](https://github.com/NightBossman/Klisza/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/NightBossman/Klisza/actions/workflows/ci.yml)
-[![Wersja 1.0.11](https://img.shields.io/badge/wersja-1.0.11-b56a26)](https://github.com/NightBossman/Klisza/releases/tag/v1.0.11)
+[![Wersja 1.0.12](https://img.shields.io/badge/wersja-1.0.12-b56a26)](https://github.com/NightBossman/Klisza/releases/tag/v1.0.12)
 ![Android 13+](https://img.shields.io/badge/Android-13%2B-3d7450)
 ![Windows 10 i 11](https://img.shields.io/badge/Windows-10%20%2F%2011-3368a1)
 
@@ -90,7 +90,7 @@ Przy parowaniu Klisza zapamiętuje odcisk certyfikatu Ciemni. Zasady wykrywania,
 ### Klisza przez Obtainium
 
 1. Zainstaluj [Obtainium z oficjalnego wydania](https://github.com/ImranR98/Obtainium/releases).
-2. W Obtainium dodaj aplikację z adresem `https://github.com/NightBossman/Klisza`. Wydanie 1.0.11 jest dostępne w domyślnym trybie wydań stabilnych.
+2. W Obtainium dodaj aplikację z adresem `https://github.com/NightBossman/Klisza`. Wydanie 1.0.12 jest dostępne w domyślnym trybie wydań stabilnych.
 3. Dopóki repozytorium jest prywatne, ustaw w Obtainium token GitHub ograniczony do tego repozytorium, z uprawnieniem **Contents: Read-only**. [Instrukcja Obtainium dla GitHuba](https://wiki.obtainium.imranr.dev/sources/#github)
 4. Wybierz **Instaluj** lub **Aktualizuj**. Przy pierwszej instalacji Android może poprosić o zgodę na instalowanie APK przez Obtainium.
 

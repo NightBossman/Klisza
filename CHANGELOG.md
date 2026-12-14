@@ -4,6 +4,20 @@ Zmiany w Kliszy i Ciemni widoczne dla użytkownika. Format według [Keep a Chang
 
 ## [Nieopublikowane]
 
+## [1.0.12] - 2026-12-14
+
+### Zmieniono
+- Galeria przyjmuje dotyk od razu po zamknięciu albumu, Przeglądarki i innych ekranów, bez czekania na koniec animacji.
+- Uchwyt szybkiego przewijania reaguje bez opóźnienia, a przewijanie, zaznaczanie, szczypanie i przełączanie Zdjęć i Albumów działają płynniej.
+- Przeglądarka szybciej chowa paski po dotknięciu, płynniej przechodzi między zdjęciami i otwiera Opcje zaraz po przesunięciu.
+- Przełączniki w Ustawieniach zmieniają się od razu, a albumy, Kosz i liczniki szybciej pokazują zmiany po działaniach użytkownika.
+- Pasek klatek filmu i podgląd Znaku wodnego reagują płynniej, a zapis kopii ze Znakiem wodnym przerywa się szybciej.
+
+### Poprawiono
+- Dotknięcie kafelka tuż przed zatrzymaniem przewijania mogło nie otworzyć zdjęcia.
+- Dotknięcie zakładki lub kafelka w trakcie zamykania albumu albo innego ekranu mogło zostać pominięte.
+- W arkuszu Dodaj do albumu klawiatura chowała się po wpisaniu pierwszej litery w wyszukiwarce albumów.
+
 ## [1.0.11] - 2026-12-13
 
 ### Zmieniono
