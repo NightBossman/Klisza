@@ -163,6 +163,8 @@ Kolejność: O1 i O2 idą przed ikonami, bo publiczne repozytorium ma minuty Git
 
   Wynik (2026-12-14): Część 1/2 ukończona: trzy warianty obu ikon, A · Odblask, B · Perforacja i C · Okno, zachowują kształt, układ i kolory bazowe, a głębię budują wyłącznie środkami VectorDrawable (D-420). Arkusze podglądu w `local/o3/` pokazują Kliszę w rozmiarach 48–192 px w trzech maskach na jasnej i ciemnej tapecie, warstwy adaptacyjne z paralaksą, porównanie z obecną ikoną oraz Ciemnię w rozmiarach 16–256 px na obu paskach zadań. Właściciel wybrał wariant C · Okno, który wdraża część 2/2 (D-421).
 
+  Wynik (2026-12-14): Etap ukończony: wariant C · Okno (D-421) jest w źródłach SVG bez metadanych C2PA, w VectorDrawable launchera, na ekranie powitania, w `docs/img/klisza-icon.png`, w `assets/icons/podglad-ikon.png` i w DESIGN 13 z nowym DS-GRAFIKA-4. `icon-gen` generuje warstwy launchera z SVG i kopiuje pięć plików ikon do `res/`, a `--check` w CI łapie ręczną zmianę (D-422). Przeszły testy `icon-gen`, pełny build Androida z lintem, `PlatformSmokeTest` i `OnboardingScreenTest` na POCO (13/13), pełna regresja na POCO (296/296) i CI 7/7 na `e225d79`.
+
 - **O4 · Ikona Ciemni według tego samego wzoru.**
   - Zawartość:
     - `ciemnia-icon.svg` w wariancie wybranym w O3, z głębią w klatkach 32–256 px.
