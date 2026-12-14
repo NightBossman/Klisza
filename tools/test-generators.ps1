@@ -44,6 +44,7 @@ try {
     Test-ChangedFile 'icon-gen' 'desktop/ciemnia/resources/ciemnia.ico' $false
     Test-ChangedFile 'icon-gen' 'desktop/ciemnia/resources/tray-error-dark.ico' $true
     Test-ChangedFile 'icon-gen' 'docs/img/klisza-icon.png' $false
+    Test-ChangedFile 'icon-gen' 'docs/img/banner-dark.png' $true
     Test-ChangedFile 'icon-gen' 'android/app/src/main/res/drawable/ic_launcher_foreground.xml' $false
     Test-ChangedFile 'icon-gen' 'android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml' $true
     Invoke-Generator 'lucide-gen' $true

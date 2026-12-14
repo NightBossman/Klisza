@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 1.0.12 · Aktywna pętla: 2 (docs/plans/LOOP-2.md) · Pętla 1 zamknięta (docs/plans/LOOP-1.md)
-Bieżący etap: O5 · README i grafiki (nierozpoczęty)
+Bieżący etap: O5 · README i grafiki (w toku)
 
 ## Kategorie
 Pętla 2: O ⏳ (O1–O4 ✅) · Pętla 1: A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ · H ✅ · T ✅ · W ✅
@@ -21,7 +21,9 @@ Pętla 2: O ⏳ (O1–O4 ✅) · Pętla 1: A ✅ · P ✅ · R ✅ · B ✅ · C
 - Dalej O6 i wydanie 1.1.0 z pierwszym sprawdzeniem `gh attestation verify`. Kolejne kategorie pętli 2 dopisuje właściciel.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- Zrobione: banery README (jasny i ciemny) i obraz podglądu z nowymi ikonami renderuje `icon-gen` fontem Instrument Sans z Kliszy (D-424).
+- Zostało: zrzuty Kliszy z emulatora Androida 13 w obu motywach (Zdjęcia, Albumy, Przeglądarka, Sprzątacz, Centrum Ciemni z `mock-ciemnia`), zrzuty Ciemni (okno parowania z testu z `CIEMNIA_PAIRING_RENDER_DIR`, menu zasobnika), README, kontrole i zamknięcie.
+- Uwaga: na komputerze nie ma `pwsh`, skrypty uruchamiaj przez `powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-local.ps1 …`.
 
 ## Zadania właściciela (najwyżej 5)
 - Po wydaniu 1.1.0 obejrzyj nowe ikony w wariancie C (D-421, D-423). Klisza na POCO: ekran główny, ekran startowy przy uruchomieniu z ikony i ikona w kolorach motywu, jeśli MIUI ją pokazuje; ekran powitania sprawdziłem na wersji debug. Ciemnia w Windows: pasek zadań przy 100% i 125–150% skalowania (klatki 16–24 px są płaskie), menu Start, Alt+Tab, nagłówek powiadomienia i okno O programie Ciemnia.

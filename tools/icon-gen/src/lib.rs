@@ -1,7 +1,10 @@
 mod vector;
 
-use resvg::{tiny_skia, usvg};
-use std::{fs, path::Path};
+use resvg::{
+    tiny_skia,
+    usvg::{self, fontdb},
+};
+use std::{fs, path::Path, sync::Arc};
 pub use vector::vector_drawable;
 
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -12,6 +15,20 @@ pub const SMALL_APP_SIZES: &[u32] = &[16, 20, 24];
 pub const TRAY_SIZES: &[u32] = &[16, 20, 24, 32, 40, 48];
 const KLISZA_ICONS: &str = "assets/icons/klisza";
 const ANDROID_RES: &str = "android/app/src/main/res";
+pub const FONT: &str = "android/core/designsystem/src/main/res/font/instrument_sans.ttf";
+/// README banners follow GitHub's colour scheme through `<picture>`, so each
+/// theme has its own source; all of them embed the icon composites by path.
+pub const GRAPHICS: &[(&str, &str)] = &[
+    (
+        "assets/readme/banner-light.svg",
+        "docs/img/banner-light.png",
+    ),
+    ("assets/readme/banner-dark.svg", "docs/img/banner-dark.png"),
+    (
+        "assets/social/social-preview.svg",
+        "assets/social/social-preview.png",
+    ),
+];
 /// Launcher layers are converted from the depth SVGs; the flat monochrome and
 /// notification icons stay hand-written. Every file is mirrored into `res/`.
 pub const ANDROID_ICONS: &[(&str, &str, Option<&str>)] = &[
@@ -43,6 +60,42 @@ pub fn render(svg: &str, size: u32) -> Result<Vec<u8>> {
         &mut pixmap.as_mut(),
     );
     Ok(pixmap.encode_png()?)
+}
+
+/// Only the bundled Instrument Sans is loaded, so the PNG never depends on the
+/// fonts of the machine; usvg drops text it cannot shape, which is an error here.
+pub fn render_graphic(root: &Path, source: &str) -> Result<Vec<u8>> {
+    let path = root.join(source);
+    let svg = fs::read_to_string(&path)?;
+    let mut fonts = fontdb::Database::new();
+    fonts.load_font_data(fs::read(root.join(FONT))?);
+    let options = usvg::Options {
+        resources_dir: path.parent().map(Path::to_path_buf),
+        font_family: "Instrument Sans".into(),
+        fontdb: Arc::new(fonts),
+        ..Default::default()
+    };
+    let tree = usvg::Tree::from_str(&svg, &options)?;
+    if text_nodes(tree.root()) != svg.matches("<text").count() {
+        return Err(format!("Text in {source} could not be set in Instrument Sans").into());
+    }
+    let size = tree.size().to_int_size();
+    let mut pixmap =
+        tiny_skia::Pixmap::new(size.width(), size.height()).ok_or("Invalid graphic size")?;
+    resvg::render(&tree, tiny_skia::Transform::default(), &mut pixmap.as_mut());
+    Ok(pixmap.encode_png()?)
+}
+
+fn text_nodes(group: &usvg::Group) -> usize {
+    group
+        .children()
+        .iter()
+        .map(|node| match node {
+            usvg::Node::Group(group) => text_nodes(group),
+            usvg::Node::Text(_) => 1,
+            _ => 0,
+        })
+        .sum()
 }
 
 pub fn ico(svg: &str, sizes: &[u32]) -> Result<Vec<u8>> {
@@ -98,6 +151,9 @@ pub fn generate(root: &Path) -> Result<Vec<(String, Vec<u8>)>> {
                 ico_frames(&frames)?,
             ));
         }
+    }
+    for (source, target) in GRAPHICS {
+        outputs.push(((*target).into(), render_graphic(root, source)?));
     }
     for state in ["idle", "receiving", "paused", "unpaired", "error"] {
         for theme in ["light", "dark"] {

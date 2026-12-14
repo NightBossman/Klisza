@@ -7,7 +7,7 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
-resvg = { version = "=0.48.1", default-features = false }
+resvg = { version = "=0.48.1", default-features = false, features = ["text"] }
 
 [lints]
 workspace = true

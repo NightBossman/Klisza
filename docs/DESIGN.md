@@ -453,7 +453,8 @@ Od pętli 2 ikony mają głębię wariantu C · Okno (D-421). Kadr jest oknem z 
 | `assets/icons/klisza/notification-icon.svg`, `android/ic_stat_klisza.xml` | Mała ikona powiadomień |
 | `assets/icons/ciemnia/tray/tray-<stan>-<motyw>.svg` | Ikony zasobnika 16×16: stany `idle`, `receiving`, `paused`, `unpaired`, `error` × motyw paska `light`/`dark` |
 | `assets/icons/ui/ciemnia-glyph.svg` | Znak Ciemni w konwencji Lucide do interfejsu Kliszy |
-| `assets/social/social-preview.svg` i `.png` | Obraz podglądu repozytorium 1280×640 (D-104) |
+| `assets/readme/banner-light.svg`, `banner-dark.svg` | Baner nagłówka README w wersji jasnej i ciemnej, 1600×440, z obiema ikonami osadzonymi przez `<image>` |
+| `assets/social/social-preview.svg` i `.png` | Obraz podglądu repozytorium 1280×640 (D-104) z ikonami osadzonymi przez `<image>` |
 | `assets/icons/podglad-ikon.png` | Arkusz podglądowy: rozmiary, maski launchera, monochrom, klatki ICO Ciemni na obu paskach zadań, zasobnik w 16/24/32 px |
 | `assets/design-makieta.png` | Poglądowa makieta czterech ekranów w palecie z sekcji 3. Wskazuje kierunek, a nie wymiary co do piksela; w razie rozbieżności wiąże tekst tego dokumentu. |
 
@@ -462,7 +463,8 @@ Od pętli 2 ikony mają głębię wariantu C · Okno (D-421). Kadr jest oknem z 
 - **DS-GRAFIKA-1** `tools/icon-gen`, narzędzie w Rust na bazie `resvg`, generuje:
   - `ciemnia.ico` (16, 20, 24, 32, 48, 64, 256): klatki 32–256 z `ciemnia-icon.svg`, a 16, 20 i 24 z `ciemnia-icon-small.svg`, bo gradienty i cienie zamieniają się tam w szum. Powiadomienia Windows biorą klatkę 64 px z zasobu EXE;
   - ikony zasobnika `.ico` (16, 20, 24, 32, 40, 48) dla każdego stanu i motywu. Windows bierze rozmiar małej ikony według skalowania ekranu: 16 px przy 100%, 20 przy 125%, 24 przy 150% i 32 przy 200%;
-  - pliki PNG do README;
+  - pliki PNG do README: ikony 512 px oraz banery `docs/img/banner-light.png` i `banner-dark.png`;
+  - `assets/social/social-preview.png`. Napisy banerów i obrazu podglądu składa wyłącznie font Instrument Sans z Kliszy, bez fontów systemowych, a tekst, którego nie da się nim złożyć, jest błędem generatora (D-424);
   - VectorDrawable tła i przodu ikony launchera z `adaptive-background.svg` i `adaptive-foreground.svg`. Generator odrzuca funkcje SVG, których VectorDrawable nie rysuje, zamiast je przybliżać;
   - kopie pięciu plików `assets/icons/klisza/android/` w `android/app/src/main/res/`, z nagłówkiem wskazującym źródło. Porównanie XML pomija końce linii CRLF.
 
@@ -472,7 +474,8 @@ Od pętli 2 ikony mają głębię wariantu C · Okno (D-421). Kadr jest oknem z 
   - `paused`: cały znak z kryciem 45%;
   - `unpaired`: pusty kadr z konturem słońca;
   - `error`: czerwona kropka z „!” w prawym dolnym rogu, z obwódką w kolorze paska.
-- **DS-GRAFIKA-3** Obraz podglądu repozytorium: lewa górna część w kolorze Papieru z ikoną i nazwą Kliszy, prawa dolna w kolorze Ciemni z ikoną i nazwą Ciemni, rozdzielone tą samą krzywą S co w ikonach. PNG renderuje się z SVG z fontem Instrument Sans. README opisuje, jak właściciel wgrywa go ręcznie w ustawieniach repozytorium.
+- **DS-GRAFIKA-3** Obraz podglądu repozytorium: lewa górna część w kolorze Papieru z ikoną i nazwą Kliszy, prawa dolna w kolorze Ciemni z ikoną i nazwą Ciemni, rozdzielone tą samą krzywą S co w ikonach. PNG renderuje `icon-gen` z SVG z fontem Instrument Sans. Wgranie obrazu w ustawieniach repozytorium jest zadaniem właściciela na liście kontrolnej, a nie instrukcją w README (D-415, D-424).
+  - Baner README ma wersję jasną (karta w kolorze Papieru z ciepłym światłem) i ciemną (karta w kolorze Ciemni z poświatą). Obie pokazują ikony Kliszy i Ciemni, nazwę „Klisza i Ciemnia”, dwuwierszowy opis i krzywą S w prawym dolnym rogu, a README wybiera wersję przez `<picture>` i `prefers-color-scheme`.
 - **DS-GRAFIKA-4** Ikony aplikacji z głębią i płaskie wyjątki (D-410, D-421):
   - Głębię budują wyłącznie środki VectorDrawable: gradienty liniowe i kołowe radialne, półprzezroczyste kształty i przycinanie ścieżką. Miękki cień i poświata to nałożone pierścienie o kryciu kilku procent, bo VectorDrawable nie ma rozmyć.
   - Cień kadru leży w warstwie tła, a znak w warstwie przedniej, więc paralaksa launchera przesuwa znak względem cienia.

@@ -1,5 +1,6 @@
 use icon_gen::{
-    APP_SIZES, SMALL_APP_SIZES, TRAY_SIZES, generate, ico, render, vector_drawable, write_or_check,
+    APP_SIZES, FONT, GRAPHICS, SMALL_APP_SIZES, TRAY_SIZES, generate, ico, render, render_graphic,
+    vector_drawable, write_or_check,
 };
 use resvg::tiny_skia::{Pixmap, PixmapPaint, Transform};
 use std::{collections::BTreeSet, fs, path::Path};
@@ -45,7 +46,7 @@ fn ico_directory_and_every_png_frame_have_correct_sizes_and_alpha() {
 #[test]
 fn all_states_and_themes_are_generated_deterministically() {
     let outputs = generate(root()).unwrap();
-    assert_eq!(outputs.len(), 20);
+    assert_eq!(outputs.len(), 23);
     assert_eq!(outputs, generate(root()).unwrap());
     let (mirrors, sources): (Vec<_>, Vec<_>) = outputs
         .iter()
@@ -270,6 +271,55 @@ fn tray_state_pixels_match_design() {
 }
 
 #[test]
+fn readme_banners_follow_the_theme_and_show_both_icons_and_text() {
+    let pixmaps: Vec<_> = GRAPHICS
+        .iter()
+        .map(|(source, _)| Pixmap::decode_png(&render_graphic(root(), source).unwrap()).unwrap())
+        .collect();
+    let sizes: Vec<_> = pixmaps.iter().map(|p| (p.width(), p.height())).collect();
+    assert_eq!(sizes, [(1600, 440), (1600, 440), (1280, 640)]);
+    let pixel = |image: &Pixmap, x: u32, y: u32| {
+        let pixel = image.pixel(x, y).unwrap().demultiply();
+        (pixel.red(), pixel.green(), pixel.blue())
+    };
+    let title_pixels = |image: &Pixmap, dark_text: bool| {
+        (600..1300)
+            .flat_map(|x| (135..205).map(move |y| (x, y)))
+            .filter(|(x, y)| {
+                let (red, _, _) = pixel(image, *x, *y);
+                if dark_text { red < 60 } else { red > 220 }
+            })
+            .count()
+    };
+    let (light, dark) = (&pixmaps[0], &pixmaps[1]);
+    assert!(pixel(light, 1500, 60).0 > 230 && pixel(dark, 1500, 60).0 < 60);
+    assert!(title_pixels(light, true) > 3000 && title_pixels(dark, false) > 3000);
+    for banner in [light, dark] {
+        let (red, green, blue) = pixel(banner, 200, 132);
+        assert!(red > 200 && (140..210).contains(&green) && blue < 140);
+        assert!(pixel(banner, 428, 132).0 < 90);
+        assert_eq!(banner.pixel(0, 0).unwrap().alpha(), 0);
+    }
+}
+
+#[test]
+fn text_without_the_bundled_font_is_rejected_instead_of_dropped() {
+    let temp = std::env::temp_dir().join(format!("klisza-graphic-test-{}", std::process::id()));
+    fs::create_dir_all(temp.join(Path::new(FONT).parent().unwrap())).unwrap();
+    fs::copy(root().join(FONT), temp.join(FONT)).unwrap();
+    let text = |family: &str| {
+        format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="40"><text x="4" y="30" font-family="{family}" font-size="24">Zdjęć</text></svg>"#
+        )
+    };
+    fs::write(temp.join("ok.svg"), text("Instrument Sans")).unwrap();
+    fs::write(temp.join("missing.svg"), text("Missing Sans")).unwrap();
+    assert!(render_graphic(&temp, "ok.svg").is_ok());
+    assert!(render_graphic(&temp, "missing.svg").is_err());
+    fs::remove_dir_all(temp).unwrap();
+}
+
+#[test]
 fn invalid_sizes_and_svg_are_rejected() {
     for sizes in [&[][..], &[0][..], &[257][..], &[24, 16][..], &[16, 16][..]] {
         assert!(ico(&svg("idle-light"), sizes).is_err());
@@ -280,17 +330,25 @@ fn invalid_sizes_and_svg_are_rejected() {
 #[test]
 fn check_detects_binary_edits_missing_and_extra_icons_without_repairing() {
     let temp = std::env::temp_dir().join(format!("klisza-icon-test-{}", std::process::id()));
-    for app in ["klisza", "klisza/android", "ciemnia", "ciemnia/tray"] {
-        let dir = format!("assets/icons/{app}");
-        fs::create_dir_all(temp.join(&dir)).unwrap();
-        for entry in fs::read_dir(root().join(&dir)).unwrap() {
+    fs::create_dir_all(temp.join(Path::new(FONT).parent().unwrap())).unwrap();
+    fs::copy(root().join(FONT), temp.join(FONT)).unwrap();
+    for dir in [
+        "assets/icons/klisza",
+        "assets/icons/klisza/android",
+        "assets/icons/ciemnia",
+        "assets/icons/ciemnia/tray",
+        "assets/readme",
+        "assets/social",
+    ] {
+        fs::create_dir_all(temp.join(dir)).unwrap();
+        for entry in fs::read_dir(root().join(dir)).unwrap() {
             let entry = entry.unwrap();
             if entry
                 .path()
                 .extension()
                 .is_some_and(|ext| ext == "svg" || ext == "xml")
             {
-                fs::copy(entry.path(), temp.join(&dir).join(entry.file_name())).unwrap();
+                fs::copy(entry.path(), temp.join(dir).join(entry.file_name())).unwrap();
             }
         }
     }

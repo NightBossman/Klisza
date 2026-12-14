@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 440" width="1600" height="440">
+  <defs>
+    <radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="430" cy="220" r="620">
+      <stop offset="0" stop-color="#4A150C" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#4A150C" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="inside"><rect x="2" y="2" width="1596" height="436" rx="34"/></clipPath>
+  </defs>
+  <rect x="1" y="1" width="1598" height="438" rx="35" fill="#1A1412" stroke="#2E2421" stroke-width="2"/>
+  <g clip-path="url(#inside)">
+    <rect width="1600" height="440" fill="url(#glow)"/>
+    <path d="M1040 470 C1200 470 1210 310 1320 310 C1430 310 1440 150 1600 150 L1600 440 L1040 440 Z" fill="#F2542D" fill-opacity="0.07"/>
+    <path d="M1040 470 C1200 470 1210 310 1320 310 C1430 310 1440 150 1600 150" fill="none" stroke="#F2542D" stroke-opacity="0.38" stroke-width="4"/>
+  </g>
+  <image href="../icons/klisza/klisza-icon.svg" x="100" y="120" width="200" height="200"/>
+  <image href="../icons/ciemnia/ciemnia-icon.svg" x="328" y="120" width="200" height="200"/>
+  <text x="600" y="203" font-family="Instrument Sans" font-weight="600" font-size="96" fill="#F3E9E2">Klisza i Ciemnia</text>
+  <text x="603" y="266" font-family="Instrument Sans" font-weight="400" font-size="36" fill="#C9BDB4">Galeria zdjęć i filmów na Androida</text>
+  <text x="603" y="314" font-family="Instrument Sans" font-weight="400" font-size="36" fill="#C9BDB4">i jej domowy odbiornik na Windows</text>
+</svg>
