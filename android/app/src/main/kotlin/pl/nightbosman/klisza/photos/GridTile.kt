@@ -79,7 +79,7 @@ internal class TileImages(private val scope: CoroutineScope) {
 
     fun publish(request: ThumbnailRequest, bitmap: Bitmap?) {
         val slot = slots[request.mediaId] ?: return
-        if (bitmap != null && request.matches(slot.item)) slot.setThumbnail(bitmap.asImageBitmap())
+        if (bitmap != null && request.matches(slot.item)) slot.offerThumbnail(bitmap.asImageBitmap())
     }
 
     private var wantedVersion = 0L
@@ -133,18 +133,16 @@ internal class TileImages(private val scope: CoroutineScope) {
 }
 
 internal class TileSlot(private val images: TileImages, val item: GridMediaItem) : RememberObserver {
-    var thumbnail: ImageBitmap? = (images.thumbnails?.loaded(item) ?: images.peek?.invoke(item))?.asImageBitmap()
+    var thumbnail by mutableStateOf<ImageBitmap?>(
+        (images.thumbnails?.loaded(item) ?: images.peek?.invoke(item))?.asImageBitmap()
+    )
         private set
-    private var preview: Pair<ByteArray, ImageBitmap?>? = item.thumbHash?.let { hash ->
-        ThumbHashPreview.cached(hash)?.let { hash to it.asImageBitmap() }
-    }
-    var onChanged: (() -> Unit)? = null
+    private var preview by mutableStateOf<Pair<ByteArray, ImageBitmap?>?>(
+        item.thumbHash?.let { hash -> ThumbHashPreview.cached(hash)?.let { hash to it.asImageBitmap() } }
+    )
 
-    fun setThumbnail(bitmap: ImageBitmap?) {
-        if (thumbnail !== bitmap) {
-            thumbnail = bitmap
-            onChanged?.invoke()
-        }
+    fun offerThumbnail(bitmap: ImageBitmap?) {
+        if (thumbnail !== bitmap) thumbnail = bitmap
     }
 
     fun needs(hash: ByteArray) = preview?.first?.contentEquals(hash) != true
@@ -158,13 +156,11 @@ internal class TileSlot(private val images: TileImages, val item: GridMediaItem)
 
     fun offerPreview(hash: ByteArray, bitmap: Bitmap?) {
         preview = hash to bitmap?.asImageBitmap()
-        onChanged?.invoke()
     }
 
     override fun onRemembered() = images.register(this)
     // Deactivated items wait in reuse pools; they must not keep bitmaps alive there.
     override fun onForgotten() {
-        onChanged = null
         images.unregister(this); thumbnail = null; preview = null
     }
     override fun onAbandoned() = Unit
@@ -287,62 +283,57 @@ private class TileNode(var value: TileElement) : Modifier.Node(), DrawModifierNo
     private var selectionMode = false
     private var isSelected = false
     private var isHighlighted = false
-    private val slotListener: () -> Unit = {
-        if (isAttached) {
-            invalidateDraw()
-            invalidateSemantics()
-        }
-    }
+    private var slotThumbnail: ImageBitmap? = null
+    private var slotPreview: ImageBitmap? = null
 
     override fun onAttach() {
-        value.slot.onChanged = slotListener
-        observeSelectionState(notify = false)
-    }
-
-    override fun onDetach() {
-        if (value.slot.onChanged === slotListener) value.slot.onChanged = null
+        observeState(notify = false)
     }
 
     override fun onObservedReadsChanged() {
-        observeSelectionState(notify = true)
+        observeState(notify = true)
     }
 
-    private fun observeSelectionState(notify: Boolean) {
+    private fun observeState(notify: Boolean) {
         var nextMode = false
         var nextSelected = false
         var nextHighlighted = false
+        var nextThumb: ImageBitmap? = null
+        var nextPreview: ImageBitmap? = null
         observeReads {
             val chosen = value.selection.selected
             nextMode = chosen.isNotEmpty()
             nextSelected = value.item.mediaId in chosen
             nextHighlighted = value.selection.highlighted == value.item.mediaId
+            nextThumb = value.slot.thumbnail
+            nextPreview = if (nextThumb == null) value.slot.preview(value.item.thumbHash) else null
         }
         val changedSelection = selectionMode != nextMode || isSelected != nextSelected
         val changedHighlight = isHighlighted != nextHighlighted
+        val changedImage = slotThumbnail !== nextThumb || slotPreview !== nextPreview
         selectionMode = nextMode
         isSelected = nextSelected
         isHighlighted = nextHighlighted
+        slotThumbnail = nextThumb
+        slotPreview = nextPreview
         if (notify) {
-            if (changedSelection || changedHighlight) invalidateDraw()
-            if (changedSelection) invalidateSemantics()
+            if (changedSelection || changedHighlight || changedImage) invalidateDraw()
+            if (changedSelection || changedImage) invalidateSemantics()
         }
     }
 
     fun update(next: TileElement) {
-        if (value.slot !== next.slot) {
-            if (value.slot.onChanged === slotListener) value.slot.onChanged = null
-            if (isAttached) next.slot.onChanged = slotListener
-        }
         val described = value.item != next.item || value.labels !== next.labels
         if (described) description = null
-        val reobserve = value.selection !== next.selection || value.item.mediaId != next.item.mediaId
+        val reobserve = value.selection !== next.selection || value.slot !== next.slot ||
+            value.item.mediaId != next.item.mediaId || value.item.thumbHash !== next.item.thumbHash
         val semantic = described || value.slot !== next.slot || value.sparse != next.sparse ||
             value.onSelect !== next.onSelect || value.onOpen !== next.onOpen
         val redraw = value.item != next.item || value.slot !== next.slot || value.background != next.background ||
             value.badges !== next.badges || value.text != next.text || value.sparse != next.sparse ||
             value.readProgress !== next.readProgress || value.readHeartScale !== next.readHeartScale
         value = next
-        if (reobserve && isAttached) observeSelectionState(notify = true)
+        if (reobserve && isAttached) observeState(notify = true)
         if (semantic) invalidateSemantics()
         if (redraw) invalidateDraw()
     }
@@ -351,8 +342,8 @@ private class TileNode(var value: TileElement) : Modifier.Node(), DrawModifierNo
         val item = value.item
         testTag = "tile_${item.mediaId}"
         contentDescription = description ?: value.labels.describe(item).also { description = it }
-        val thumb = value.slot.thumbnail
-        val image = thumb ?: value.slot.preview(item.thumbHash)
+        val thumb = slotThumbnail
+        val image = thumb ?: slotPreview
         when {
             image == null -> Unit
             image === thumb -> tileImage = "thumbnail"
@@ -377,7 +368,7 @@ private class TileNode(var value: TileElement) : Modifier.Node(), DrawModifierNo
 
     override fun ContentDrawScope.draw() {
         drawRect(value.background)
-        val image = value.slot.thumbnail ?: value.slot.preview(value.item.thumbHash)
+        val image = slotThumbnail ?: slotPreview
         image?.let { bitmap ->
             val scale = max(size.width / bitmap.width, size.height / bitmap.height)
             val source = IntSize((size.width / scale).roundToInt().coerceIn(1, bitmap.width),

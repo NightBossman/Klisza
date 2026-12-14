@@ -19,6 +19,8 @@ import kotlin.math.abs
 internal class GridSelection(private val grid: LazyGridState, private val haptics: KliszaHaptics) {
     var dragging by mutableStateOf(false)
         private set
+    var edgeDirection by mutableIntStateOf(0)
+        private set
     private var point = Offset.Zero
     private var range: SelectionMode? = null
     private var target: String? = null
@@ -27,6 +29,17 @@ internal class GridSelection(private val grid: LazyGridState, private val haptic
     var selected: Set<String> = emptySet()
     var onSelection: ((Set<String>) -> Unit)? = null
     var visibleTopInset: () -> Int = { 0 }
+    var edgeBand: Float = 0f
+
+    private fun updateEdgeDirection() {
+        val height = grid.layoutInfo.viewportSize.height
+        edgeDirection = when {
+            !dragging || height <= 0 || edgeBand <= 0f -> 0
+            point.y < edgeBand -> -1
+            point.y > height - edgeBand -> 1
+            else -> 0
+        }
+    }
 
     fun hit(point: Offset, nearest: Boolean): String? {
         val layout = grid.layoutInfo
@@ -64,11 +77,13 @@ internal class GridSelection(private val grid: LazyGridState, private val haptic
         if (id !in positions) return
         range = SelectionMode.indexed(items, positions, selected, id)
         this.point = point; target = id; dragging = true
+        updateEdgeDirection()
         haptics.play(KliszaHaptic.SELECTION_START)
         onSelection?.invoke(requireNotNull(range).rangeTo(id))
     }
     fun move(point: Offset) {
         this.point = point
+        updateEdgeDirection()
         val id = hit(point, true) ?: return
         if (id == target || !dragging) return
         target = id
@@ -86,7 +101,7 @@ internal class GridSelection(private val grid: LazyGridState, private val haptic
         }
     }
     fun refresh() = move(point)
-    fun finish() { dragging = false; range = null; target = null }
+    fun finish() { dragging = false; edgeDirection = 0; range = null; target = null }
     fun toggle(id: String) {
         haptics.play(if (selected.isEmpty()) KliszaHaptic.SELECTION_START else KliszaHaptic.SELECTION_TICK)
         onSelection?.invoke(if (id in selected) selected - id else selected + id)
@@ -103,31 +118,36 @@ internal fun rememberGridSelection(grid: LazyGridState, items: List<GridMediaIte
     val haptics = rememberKliszaHaptics()
     val visibleTopInset = LocalGalleryVisibleTopInset.current
     val selection = remember(grid, haptics) { GridSelection(grid, haptics) }
+    val pixels = LocalDensity.current
+    val band = with(pixels) { 48.dp.toPx() }
+    val maximum = with(pixels) { 800.dp.toPx() }
     SideEffect {
         selection.items = items; selection.positions = positions
         selection.selected = selected; selection.onSelection = onSelection
-        selection.visibleTopInset = visibleTopInset
+        selection.visibleTopInset = visibleTopInset; selection.edgeBand = band
     }
     LaunchedEffect(positions, selected) {
         if (selected.isNotEmpty() && selected.any { it !in positions }) {
             onSelection?.invoke(selected.filterTo(HashSet(selected.size * 2)) { it in positions })
         }
     }
-    val pixels = LocalDensity.current
-    val band = with(pixels) { 48.dp.toPx() }
-    val maximum = with(pixels) { 800.dp.toPx() }
     LaunchedEffect(selection, running) {
         if (!running) { selection.finish(); return@LaunchedEffect }
-        snapshotFlow { selection.dragging }.collectLatest { dragging ->
-            if (!dragging) return@collectLatest
+        snapshotFlow {
+            when (selection.edgeDirection) {
+                -1 -> grid.canScrollBackward
+                1 -> grid.canScrollForward
+                else -> false
+            }
+        }.collectLatest { scrolling ->
+            if (!scrolling) return@collectLatest
             var previous = withFrameNanos { it }
             while (selection.dragging) {
-                val now = withFrameNanos { it }
                 val velocity = selection.speed(band, maximum)
-                if (velocity != 0f && if (velocity < 0) grid.canScrollBackward else grid.canScrollForward) {
-                    grid.scrollBy(velocity * ((now - previous) / 1_000_000_000f).coerceAtMost(.05f))
-                    selection.refresh()
-                }
+                if (velocity == 0f || !(if (velocity < 0f) grid.canScrollBackward else grid.canScrollForward)) break
+                val now = withFrameNanos { it }
+                grid.scrollBy(velocity * ((now - previous) / 1_000_000_000f).coerceAtMost(.05f))
+                selection.refresh()
                 previous = now
             }
         }

@@ -444,7 +444,7 @@ private fun formatSortBubbleLabel(item: GridMediaItem?, field: SortField, noDime
         }
     }.orEmpty()
     SortField.PIXEL_AREA -> if (item == null || item.width <= 0 || item.height <= 0) noDimensions
-        else String.format(pixelAreaFormat, PolishFormats.number().format(item.pixelArea))
+        else PolishFormats.text(String.format(pixelAreaFormat, PolishFormats.number().format(item.pixelArea)))
     SortField.DURATION -> item?.takeIf { it.mediaType == MediaType.VIDEO }?.durationMs?.takeIf { it >= 0 }
         ?.let(::mediaDuration) ?: noDuration
     SortField.DATE -> ""
