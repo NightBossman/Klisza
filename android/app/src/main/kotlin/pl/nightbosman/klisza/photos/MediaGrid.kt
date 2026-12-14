@@ -255,6 +255,7 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
     val reportVisible by rememberUpdatedState(onVisibleItems)
     LaunchedEffect(grid, running, zoom.density, zoom.leadingSlots, localUris) {
         var visibleJob: Job? = null
+        var lastThumbSnap: ExposedGridSnapshot? = null
         var lastPreviewItems: List<GridMediaItem>? = null
         var lastPreviewIndices: List<Int>? = null
         try {
@@ -268,15 +269,23 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
                     old.fastScrolling == new.fastScrolling && old.scrolling == new.scrolling &&
                     old.items === new.items && old.timeline === new.timeline && old.indices == new.indices
             }.collect { snap ->
-                if (snap.paused || snap.fastScrolling) thumbnails.pause()
-                else {
-                    val ahead = snap.timeline?.prefetch(snap.indices.map { snap.timeline.gridIndex(it) }, snap.direction)
-                        ?: gridPrefetch(snap.indices, snap.items.size, zoom.density.columns, snap.direction)
-                    fun request(index: Int): ThumbnailRequest {
-                        val item = snap.items[index]
-                        return item.request(context, zoom.density, currentLocalUris[item.mediaId])
+                val prevThumb = lastThumbSnap
+                val thumbChanged = prevThumb == null || prevThumb.paused != snap.paused ||
+                    prevThumb.fastScrolling != snap.fastScrolling || prevThumb.direction != snap.direction ||
+                    prevThumb.items !== snap.items || prevThumb.timeline !== snap.timeline ||
+                    prevThumb.indices != snap.indices
+                if (thumbChanged) {
+                    lastThumbSnap = snap
+                    if (snap.paused || snap.fastScrolling) thumbnails.pause()
+                    else {
+                        val ahead = snap.timeline?.prefetch(snap.indices.map { snap.timeline.gridIndex(it) }, snap.direction)
+                            ?: gridPrefetch(snap.indices, snap.items.size, zoom.density.columns, snap.direction)
+                        fun request(index: Int): ThumbnailRequest {
+                            val item = snap.items[index]
+                            return item.request(context, zoom.density, currentLocalUris[item.mediaId])
+                        }
+                        thumbnails.update(snap.indices.map(::request), ahead.map(::request))
                     }
-                    thumbnails.update(snap.indices.map(::request), ahead.map(::request))
                 }
                 if (!snap.fastScrolling) {
                     val changed = snap.items !== lastPreviewItems || snap.indices != lastPreviewIndices

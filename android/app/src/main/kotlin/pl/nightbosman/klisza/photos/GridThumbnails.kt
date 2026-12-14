@@ -11,85 +11,96 @@ internal class GridThumbnails(private val scope: CoroutineScope,
     private val onLoaded: (ThumbnailRequest, Bitmap?) -> Unit = { _, _ -> },
     private val peek: (ThumbnailRequest) -> Bitmap? = { null },
     private val load: suspend (ThumbnailRequest) -> Bitmap?) {
+    private val lock = Any()
     val bitmaps = mutableMapOf<ThumbnailRequest, Bitmap?>()
     private val byMedia = HashMap<String, Pair<ThumbnailRequest, Bitmap?>>()
     private val jobs = mutableMapOf<ThumbnailRequest, Job>()
 
-    fun loaded(item: GridMediaItem): Bitmap? {
+    fun loaded(item: GridMediaItem): Bitmap? = synchronized(lock) {
         val entry = byMedia[item.mediaId] ?: return null
-        return if (entry.first.matches(item)) entry.second else null
+        if (entry.first.matches(item)) entry.second else null
     }
 
     private var prefetch: Job? = null
 
     fun update(visible: List<ThumbnailRequest>, ahead: List<ThumbnailRequest>) {
-        prefetch?.cancel()
-        val retained = HashSet<ThumbnailRequest>(visible.size + ahead.size + 4).apply {
-            addAll(visible); addAll(ahead)
-        }
-        val visibleSet = HashSet<ThumbnailRequest>(visible.size * 2 + 1).apply { addAll(visible) }
-        jobs.keys.toList().forEach { request ->
-            if (request !in retained || request !in visibleSet && jobs.getValue(request).isActive) {
-                jobs.remove(request)?.cancel()
+        val ready = ArrayList<Pair<ThumbnailRequest, Bitmap?>>()
+        synchronized(lock) {
+            prefetch?.cancel()
+            val retained = HashSet<ThumbnailRequest>(visible.size + ahead.size + 4).apply {
+                addAll(visible); addAll(ahead)
+            }
+            val visibleSet = HashSet<ThumbnailRequest>(visible.size * 2 + 1).apply { addAll(visible) }
+            jobs.keys.toList().forEach { request ->
+                if (request !in retained || request !in visibleSet && jobs.getValue(request).isActive) {
+                    jobs.remove(request)?.cancel()
+                }
+            }
+            val iterator = bitmaps.entries.iterator()
+            while (iterator.hasNext()) {
+                val request = iterator.next().key
+                if (request !in retained) {
+                    iterator.remove()
+                    if (byMedia[request.mediaId]?.first == request) byMedia.remove(request.mediaId)
+                }
+            }
+            val foreground = ArrayList<Job>()
+            for (i in visible.indices) {
+                val request = visible[i]
+                if (!bitmaps.containsKey(request)) {
+                    val cached = peek(request)
+                    if (cached != null) {
+                        storeLocked(request, cached)
+                        ready.add(request to cached)
+                    } else startLocked(request, ready)?.let(foreground::add)
+                }
+            }
+            prefetch = scope.launch {
+                foreground.joinAll()
+                for (i in ahead.indices) {
+                    ensureActive()
+                    val hit = ArrayList<Pair<ThumbnailRequest, Bitmap?>>(1)
+                    val job = synchronized(lock) { startLocked(ahead[i], hit) }
+                    if (hit.isNotEmpty()) onLoaded(hit[0].first, hit[0].second)
+                    job?.join()
+                }
             }
         }
-        val iterator = bitmaps.entries.iterator()
-        while (iterator.hasNext()) {
-            val request = iterator.next().key
-            if (request !in retained) {
-                iterator.remove()
-                if (byMedia[request.mediaId]?.first == request) byMedia.remove(request.mediaId)
-            }
-        }
-        val foreground = ArrayList<Job>()
-        for (i in visible.indices) {
-            val request = visible[i]
-            if (!bitmaps.containsKey(request)) {
-                val cached = peek(request)
-                if (cached != null) {
-                    store(request, cached)
-                    onLoaded(request, cached)
-                } else start(request)?.let(foreground::add)
-            }
-        }
-        prefetch = scope.launch {
-            foreground.joinAll()
-            for (i in ahead.indices) {
-                ensureActive()
-                start(ahead[i])?.join()
-            }
-        }
+        for (i in ready.indices) onLoaded(ready[i].first, ready[i].second)
     }
 
     // Cancels pending reads without discarding loaded bitmaps during fast scroll or brief screen switches.
-    fun pause() {
+    fun pause() = synchronized(lock) {
         prefetch?.cancel(); prefetch = null
         jobs.values.forEach { it.cancel() }; jobs.clear()
     }
 
-    fun close() {
-        pause(); bitmaps.clear(); byMedia.clear()
+    fun close() = synchronized(lock) {
+        prefetch?.cancel(); prefetch = null
+        jobs.values.forEach { it.cancel() }; jobs.clear()
+        bitmaps.clear(); byMedia.clear()
     }
 
-    private fun store(request: ThumbnailRequest, bitmap: Bitmap?) {
+    private fun storeLocked(request: ThumbnailRequest, bitmap: Bitmap?) {
         bitmaps[request] = bitmap
         byMedia[request.mediaId] = request to bitmap
     }
 
-    private fun start(request: ThumbnailRequest): Job? {
+    private fun startLocked(request: ThumbnailRequest, ready: MutableList<Pair<ThumbnailRequest, Bitmap?>>): Job? {
         if (!bitmaps.containsKey(request)) {
             peek(request)?.let { cached ->
-                store(request, cached)
-                onLoaded(request, cached)
+                storeLocked(request, cached)
+                ready.add(request to cached)
                 return null
             }
         }
         return jobs.getOrPut(request) {
             scope.launch(start = CoroutineStart.LAZY) {
-                if (!bitmaps.containsKey(request)) {
+                val needed = synchronized(lock) { !bitmaps.containsKey(request) }
+                if (needed) {
                     val bitmap = load(request)
                     ensureActive()
-                    store(request, bitmap)
+                    synchronized(lock) { storeLocked(request, bitmap) }
                     onLoaded(request, bitmap)
                 }
             }

@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import java.time.Instant
 import java.time.ZoneId
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -61,7 +62,7 @@ private var SemanticsPropertyReceiver.tileBadges by TileBadgeDescription
 // Each tile observes only its own slot, so one finished image does not recompose the whole viewport.
 @Stable
 internal class TileImages(private val scope: CoroutineScope) {
-    private val slots = HashMap<String, TileSlot>()
+    private val slots = ConcurrentHashMap<String, TileSlot>()
     private var wanted: List<GridMediaItem> = emptyList()
     private var previews: Job? = null
     var thumbnails: GridThumbnails? = null
