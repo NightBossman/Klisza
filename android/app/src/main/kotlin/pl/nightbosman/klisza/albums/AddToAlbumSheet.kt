@@ -196,19 +196,23 @@ private fun FolderTarget(card: AlbumTargetCard, request: AddToAlbumRequest,
         onClick = onFolder?.takeUnless { current }?.let { open -> { open(card, name) } })
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TargetTile(name: String, cover: GridMediaItem?, icon: ImageVector,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, modifier: Modifier, current: Boolean = false,
     onClick: (() -> Unit)? = null) {
-    val action = if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick)
-        else Modifier.semantics(mergeDescendants = true) { disabled() }
-    Column(modifier.clip(KliszaShapes.albumCover).then(action),
-        verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
-        CoverImage(cover, Modifier.fillMaxWidth().aspectRatio(1f).alpha(if (current) .55f else 1f),
-            KliszaShapes.albumCover, icon, loadThumbnail)
-        Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge,
-            color = if (current) MaterialTheme.colorScheme.onSurfaceVariant else LocalContentColor.current)
-        if (current) Text(stringResource(R.string.add_album_current), style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    TooltipBox(positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+        tooltip = { PlainTooltip { Text(name) } }, state = rememberTooltipState()) {
+        val action = if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick)
+            else Modifier.semantics(mergeDescendants = true) { disabled() }
+        Column(modifier.clip(KliszaShapes.albumCover).then(action),
+            verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
+            CoverImage(cover, Modifier.fillMaxWidth().aspectRatio(1f).alpha(if (current) .55f else 1f),
+                KliszaShapes.albumCover, icon, loadThumbnail)
+            Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge,
+                color = if (current) MaterialTheme.colorScheme.onSurfaceVariant else LocalContentColor.current)
+            if (current) Text(stringResource(R.string.add_album_current), style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
