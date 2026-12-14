@@ -40,7 +40,7 @@ Monorepo (D-003). Ten plik opisuje, gdzie co leży i jakie zależności są dozw
 │   ├── repo-guard/              strażnik repozytorium (D-012)
 │   ├── mock-phone/              CLI udające Kliszę (PR-TEST-1)
 │   ├── mock-ciemnia/            rdzeń Ciemni z wstrzykiwaniem błędów (PR-TEST-2)
-│   ├── icon-gen/                SVG → .ico i PNG (DS-GRAFIKA-1)
+│   ├── icon-gen/                SVG → .ico, PNG i VectorDrawable (DS-GRAFIKA-1)
 │   ├── lucide-gen/              SVG Lucide → ImageVector w Kotlinie (D-046)
 │   ├── demo-media/              zestaw demonstracyjny do testów i zrzutów README (KL-TEST-4)
 │   ├── verify-rust.ps1          kontrola workspace oraz gotowego pliku PE (A3)
@@ -126,6 +126,7 @@ Od C5 schemat 4 dodaje isAnimated/isMotionPhoto/isHdr, a wzbogacanie wersji 2 na
 Generowane pliki trafiają do repo, a CI sprawdza, że ponowne wygenerowanie nie zmienia niczego (DS-GRAFIKA-1):
 
 - `desktop/ciemnia/resources/*.ico` z `icon-gen`;
+- warstwy launchera w `assets/icons/klisza/android/` i kopie ikon Kliszy w `android/app/src/main/res/` z `icon-gen`;
 - ikony Lucide w Kotlinie z `lucide-gen`;
 - zrzuty w `docs/img/` z emulatora.
 
@@ -249,7 +250,8 @@ Kotlin udostępnia KliszaIcons (linia 1,75) i KliszaBadgeIcons (2,25), z rozszer
 | Wymaganie | Kontrola A6 |
 |---|---|
 | DS-IKONY-1–3 | 46 ikon z tabeli i znak Ciemni; testy parsera oraz testy JVM rozmiaru, buforowania, obrysów i wypełnień. |
-| DS-GRAFIKA-1 | Odczyt wszystkich klatek ICO i ich rozmiarów/alpha; deterministyczność; --check; pięć negatywnych prób CLI w test-generators.ps1; verify-icons.ps1 porównuje zasoby PE z ICO. |
+| DS-GRAFIKA-1 | Odczyt wszystkich klatek ICO i ich rozmiarów/alpha; deterministyczność; --check; siedem negatywnych prób CLI w test-generators.ps1, w tym zmiana i brak pliku ikony w `res/`; test konwersji SVG → VectorDrawable i odrzucania nieobsługiwanych funkcji; verify-icons.ps1 porównuje zasoby PE z ICO. |
+| DS-GRAFIKA-4 | Test `icon-gen`: warstwy launchera mają gradienty liniowe i radialne oraz krycie, monochrom i ikona powiadomień mają jeden kolor bez gradientów, a `klisza-icon.svg` odpowiada złożeniu warstw (O3). |
 | DS-GRAFIKA-2 | Render każdego stanu i motywu; test pikseli Lampy, krycia 45%, pustego słońca i czerwonego błędu. Przełączanie zasobnika w czasie działania należy do R5. |
 
 ## Kontrakt protokołu od P1

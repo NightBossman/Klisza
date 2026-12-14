@@ -21,8 +21,8 @@ Pętla 2: O ⏳ (O1–O2 ✅, O3 1/2 ✅) · Pętla 1: A ✅ · P ✅ · R ✅ �
 - Dalej O4, O5, O6 i wydanie 1.1.0 z pierwszym sprawdzeniem `gh attestation verify`. Kolejne kategorie pętli 2 dopisuje właściciel.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- O3 · część 2/2 w toku, wariant C · Okno (D-421). Krok 1 gotowy: źródła SVG wariantu C, `icon-gen` generuje VectorDrawable i kopie w `res/` (D-422), testy `icon-gen` 8/8, `:app:processDebugResources` przechodzi.
-- Zostało: nowy `assets/icons/podglad-ikon.png`, DESIGN 13 z DS-GRAFIKA-4, pełny build Androida, `PlatformSmokeTest` na POCO, sprawdzenie launchera i ekranu startowego oraz wynik etapu.
+- O3 · część 2/2 w toku, wariant C · Okno (D-421). Gotowe: źródła SVG wariantu C, `icon-gen` generuje VectorDrawable i kopie w `res/` z nagłówkiem źródła (D-422), testy `icon-gen` 8/8, nowy `podglad-ikon.png`, DESIGN 13 z DS-GRAFIKA-4.
+- Zostało: pełny build Androida, `PlatformSmokeTest` na POCO, sprawdzenie launchera i ekranu startowego, push z CI oraz wynik etapu. Ekran powitania i ekran startowy biorą nowe drawable bez zmian w kodzie.
 - Źródło wariantu C: gałęzie `v == "c"` w `local/o3/build.py`, eksport do `assets/` przez `python local/o3/build.py export assets/icons/klisza`. `test-generators.ps1` w PS 5.1 daje fałszywy błąd, CI używa pwsh.
 
 ## Zadania właściciela (najwyżej 5)

@@ -428,6 +428,8 @@ Obie ikony mają tę samą geometrię: zaokrąglony kadr, który krzywa S dzieli
 - **Klisza (pozytyw):** jasne tło w gradiencie Maski, znak w kolorze Atramentu, odbicie prześwituje tłem.
 - **Ciemnia (negatyw):** tło Ciemni z poświatą, znak w kolorze Lampy, odbicie prześwituje ciemnością.
 
+Od pętli 2 ikony mają głębię wariantu C · Okno (D-421). Kadr jest oknem z cieniem wewnątrz, przez które widać scenę. Słońce w Kliszy ma ciepłą poświatę, a grzbiet wzgórza jasną krawędź. Odbicie jest wgłębione w ziemi, a kadr rzuca na tło miękki cień. Kształt, układ i kolory bazowe są takie jak wyżej.
+
 ### 13.2 Geometria (płótno 108)
 
 | Element | Wartość |
@@ -437,14 +439,15 @@ Obie ikony mają tę samą geometrię: zaokrąglony kadr, który krzywa S dzieli
 | Słońce | koło (43, 43), r 6 |
 | Odbicie | koło (65, 65), r 6, wycięte z ziemi |
 | Strefa bezpieczna | znak mieści się w okręgu o średnicy 66 wokół środka |
+| Głębia Kliszy | światło tła z (30, 24), r 78; cień kadru przesunięty o (1,6; 3,6), 17 pierścieni co 0,4 w warstwie tła; poświata słońca r 20; cień wewnątrz kadru 32,4–39; obrys kadru w gradiencie po przekątnej |
 
 ### 13.3 Pliki
 
 | Plik | Przeznaczenie |
 |---|---|
 | `assets/icons/klisza/klisza-icon.svg`, `assets/icons/ciemnia/ciemnia-icon.svg` | Kompozyty 1024 px (obszar widoczny 72 z 108): README, podglądy, źródło `.ico` |
-| `assets/icons/klisza/adaptive-*.svg` | Wzorce warstw adaptacyjnych: tło, przód, monochrom |
-| `assets/icons/klisza/android/*.xml` | Gotowe VectorDrawable i `ic_launcher.xml` (adaptacyjna ikona z warstwą monochromatyczną), do skopiowania do `res/` |
+| `assets/icons/klisza/adaptive-*.svg` | Źródła warstw adaptacyjnych: tło z cieniem kadru, przód z głębią, płaski monochrom |
+| `assets/icons/klisza/android/*.xml` | VectorDrawable tła i przodu wygenerowane z SVG przez `icon-gen` oraz ręcznie pisane `ic_launcher.xml`, monochrom i ikona powiadomień. `icon-gen` kopiuje wszystkie do `res/` |
 | `assets/icons/klisza/notification-icon.svg`, `android/ic_stat_klisza.xml` | Mała ikona powiadomień |
 | `assets/icons/ciemnia/tray/tray-<stan>-<motyw>.svg` | Ikony zasobnika 16×16: stany `idle`, `receiving`, `paused`, `unpaired`, `error` × motyw paska `light`/`dark` |
 | `assets/icons/ui/ciemnia-glyph.svg` | Znak Ciemni w konwencji Lucide do interfejsu Kliszy |
@@ -457,7 +460,9 @@ Obie ikony mają tę samą geometrię: zaokrąglony kadr, który krzywa S dzieli
 - **DS-GRAFIKA-1** `tools/icon-gen`, narzędzie w Rust na bazie `resvg`, generuje:
   - `ciemnia.ico` (16, 20, 24, 32, 48, 64, 256) z `ciemnia-icon.svg`;
   - ikony zasobnika `.ico` (16, 20, 24, 32, 40, 48) dla każdego stanu i motywu. Windows bierze rozmiar małej ikony według skalowania ekranu: 16 px przy 100%, 20 przy 125%, 24 przy 150% i 32 przy 200%;
-  - pliki PNG do README.
+  - pliki PNG do README;
+  - VectorDrawable tła i przodu ikony launchera z `adaptive-background.svg` i `adaptive-foreground.svg`. Generator odrzuca funkcje SVG, których VectorDrawable nie rysuje, zamiast je przybliżać;
+  - kopie pięciu plików `assets/icons/klisza/android/` w `android/app/src/main/res/`, z nagłówkiem wskazującym źródło. Porównanie XML pomija końce linii CRLF.
 
   Wynik jest deterministyczny i wchodzi do repo, a CI sprawdza, że ponowne wygenerowanie nie zmienia plików.
 - **DS-GRAFIKA-2** Stany zasobnika:
@@ -466,6 +471,11 @@ Obie ikony mają tę samą geometrię: zaokrąglony kadr, który krzywa S dzieli
   - `unpaired`: pusty kadr z konturem słońca;
   - `error`: czerwona kropka z „!” w prawym dolnym rogu, z obwódką w kolorze paska.
 - **DS-GRAFIKA-3** Obraz podglądu repozytorium: lewa górna część w kolorze Papieru z ikoną i nazwą Kliszy, prawa dolna w kolorze Ciemni z ikoną i nazwą Ciemni, rozdzielone tą samą krzywą S co w ikonach. PNG renderuje się z SVG z fontem Instrument Sans. README opisuje, jak właściciel wgrywa go ręcznie w ustawieniach repozytorium.
+- **DS-GRAFIKA-4** Ikony aplikacji z głębią i płaskie wyjątki (D-410, D-421):
+  - Głębię budują wyłącznie środki VectorDrawable: gradienty liniowe i kołowe radialne, półprzezroczyste kształty i przycinanie ścieżką. Miękki cień i poświata to nałożone pierścienie o kryciu kilku procent, bo VectorDrawable nie ma rozmyć.
+  - Cień kadru leży w warstwie tła, a znak w warstwie przedniej, więc paralaksa launchera przesuwa znak względem cienia.
+  - Płaskie zostają: warstwa monochromatyczna, ikona powiadomień, znak Ciemni w interfejsie Kliszy i ikony zasobnika, bo system je przebarwia. Klatki ICO 16–24 px mają uproszczone źródło (O4).
+  - Kompozyt `klisza-icon.svg` odpowiada złożeniu warstw adaptacyjnych.
 
 ## 14. Ciemnia: wygląd w Windows
 
