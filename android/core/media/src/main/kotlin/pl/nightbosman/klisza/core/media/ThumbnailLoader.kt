@@ -145,7 +145,6 @@ class ThumbnailLoader(context: Context, memoryBytes: Int = defaultMemoryBytes(co
             }
             if (shouldCancel) {
                 entry.deferred.cancel()
-                withContext(NonCancellable) { entry.deferred.join() }
             }
             throw cancelled
         } finally {

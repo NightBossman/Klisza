@@ -57,6 +57,7 @@ class NavigationViewModel(private val saved: SavedStateHandle) : ViewModel() {
         cleanerFromArchive = saved["cleanerFromArchive"] ?: false,
     ))
     val state = mutableState.asStateFlow()
+    private var persistedInitialized = false
 
     fun selectTab(tab: GalleryTab) {
         val current = state.value
@@ -118,7 +119,11 @@ class NavigationViewModel(private val saved: SavedStateHandle) : ViewModel() {
         if (current.collection == Collection.SCREENSHOTS && current.selected.isEmpty() && current.viewer == null)
             update(current.copy(screenshotSource = source))
     }
-    fun select(mediaIds: Set<String>) = update(state.value.copy(selected = mediaIds.toSet()))
+    fun select(mediaIds: Set<String>) {
+        val current = state.value
+        if (mediaIds == current.selected) return
+        update(current.copy(selected = if (mediaIds.isEmpty()) emptySet() else HashSet(mediaIds)))
+    }
 
     fun openViewer(mediaId: String, chrome: ViewerChrome) {
         val current = state.value
@@ -161,22 +166,32 @@ class NavigationViewModel(private val saved: SavedStateHandle) : ViewModel() {
     }
 
     private fun update(value: NavigationState) {
-        saved["galleryTab"] = value.tab.name
-        saved["galleryScreen"] = value.screen.name
-        saved["galleryAlbum"] = value.albumId
-        saved["galleryCollection"] = value.collection?.name
-        saved["screenshotSource"] = value.screenshotSource
-        saved["gridTarget"] = value.gridTarget
-        saved["includeHiddenAlbum"] = value.includeHiddenAlbum
-        saved["statsTimeline"] = value.statsTimeline
-        saved["monthTarget"] = value.monthTarget?.toString()
-        saved["cleanerCategory"] = value.cleanerCategory?.name
-        saved["cleanerGroup"] = value.cleanerGroup
-        saved["cleanerFromArchive"] = value.cleanerFromArchive
+        val previous = mutableState.value
+        val init = !persistedInitialized
+        if (init || previous.tab != value.tab) saved["galleryTab"] = value.tab.name
+        if (init || previous.screen != value.screen) saved["galleryScreen"] = value.screen.name
+        if (init || previous.albumId != value.albumId) saved["galleryAlbum"] = value.albumId
+        if (init || previous.collection != value.collection) saved["galleryCollection"] = value.collection?.name
+        if (init || previous.screenshotSource != value.screenshotSource) saved["screenshotSource"] = value.screenshotSource
+        if (init || previous.gridTarget != value.gridTarget) saved["gridTarget"] = value.gridTarget
+        if (init || previous.includeHiddenAlbum != value.includeHiddenAlbum) saved["includeHiddenAlbum"] = value.includeHiddenAlbum
+        if (init || previous.statsTimeline != value.statsTimeline) saved["statsTimeline"] = value.statsTimeline
+        if (init || previous.monthTarget != value.monthTarget) saved["monthTarget"] = value.monthTarget?.toString()
+        if (init || previous.cleanerCategory != value.cleanerCategory) saved["cleanerCategory"] = value.cleanerCategory?.name
+        if (init || previous.cleanerGroup != value.cleanerGroup) saved["cleanerGroup"] = value.cleanerGroup
+        if (init || previous.cleanerFromArchive != value.cleanerFromArchive) saved["cleanerFromArchive"] = value.cleanerFromArchive
         val private = value.inPrivate
-        saved["gallerySelection"] = ArrayList(if (private) emptySet() else value.selected)
-        saved["viewerMedia"] = value.viewer?.mediaId.takeUnless { private }
-        saved["viewerChrome"] = value.viewer?.chrome?.name.takeUnless { private }
+        val wasPrivate = previous.inPrivate
+        if (init || private != wasPrivate || previous.selected != value.selected) {
+            saved["gallerySelection"] = ArrayList(if (private) emptySet() else value.selected)
+        }
+        val nextMedia = value.viewer?.mediaId.takeUnless { private }
+        val prevMedia = previous.viewer?.mediaId.takeUnless { wasPrivate }
+        if (init || nextMedia != prevMedia) saved["viewerMedia"] = nextMedia
+        val nextChrome = value.viewer?.chrome?.name.takeUnless { private }
+        val prevChrome = previous.viewer?.chrome?.name.takeUnless { wasPrivate }
+        if (init || nextChrome != prevChrome) saved["viewerChrome"] = nextChrome
+        persistedInitialized = true
         mutableState.value = value
     }
 }

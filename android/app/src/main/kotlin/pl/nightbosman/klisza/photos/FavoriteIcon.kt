@@ -19,9 +19,16 @@ internal fun FavoriteIcon(favorite: Boolean, description: String?, modifier: Mod
     resetKey: Any? = Unit) {
     val animations = LocalKliszaAnimationsEnabled.current
     val motion = MaterialTheme.motionScheme
-    val scale = remember(resetKey) { Animatable(1f) }
-    var wasFavorite by remember(resetKey) { mutableStateOf(favorite) }
+    val scale = remember { Animatable(1f) }
+    var lastResetKey by remember { mutableStateOf(resetKey) }
+    var wasFavorite by remember { mutableStateOf(favorite) }
     LaunchedEffect(resetKey, favorite, animations) {
+        if (lastResetKey != resetKey) {
+            lastResetKey = resetKey
+            wasFavorite = favorite
+            scale.snapTo(1f)
+            return@LaunchedEffect
+        }
         val pulse = favorite && !wasFavorite && animations
         wasFavorite = favorite
         scale.snapTo(1f)

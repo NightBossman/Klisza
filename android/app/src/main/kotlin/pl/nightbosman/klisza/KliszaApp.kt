@@ -251,7 +251,8 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
             loader?.peekBest(request)
         }
     }
-    CompositionLocalProvider(LocalThumbnailPeek provides appPeekThumbnail) {
+    val photosCalendar = rememberPhotosCalendar(true)
+    CompositionLocalProvider(LocalThumbnailPeek provides appPeekThumbnail, LocalPhotosCalendar provides photosCalendar) {
     Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
         when {
             activeSettings == null -> Column(Modifier.fillMaxSize().systemBarsPadding().padding(16.dp),

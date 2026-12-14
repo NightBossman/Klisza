@@ -1,7 +1,7 @@
 package pl.nightbosman.klisza.photos
 
-import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.gestures.stopScroll
@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -36,6 +35,8 @@ internal class GridZoomState(initial: GridDensity, slots: Int = 0) {
     var density by mutableStateOf(initial)
     var leadingSlots by mutableIntStateOf(slots)
     var pinching by mutableStateOf(false)
+    var liveScale by mutableFloatStateOf(1f)
+    var livePivot by mutableStateOf(Offset.Unspecified)
     var pending by mutableStateOf<GridZoomChange?>(null)
     var transition by mutableStateOf<GridZoomChange?>(null)
     private var cachedTimeline: Triple<List<GridMediaItem>, Pair<GridDensity, ZoneId>, PhotosTimeline>? = null
@@ -43,6 +44,7 @@ internal class GridZoomState(initial: GridDensity, slots: Int = 0) {
     val effects = Animatable(1f)
     var request: (Float, Offset) -> Boolean = { _, _ -> false }
     var setPinching: (Boolean) -> Unit = {}
+    var updateLiveScale: (Float, Offset) -> Unit = { _, _ -> }
 
     fun cacheTimeline(items: List<GridMediaItem>, density: GridDensity, zone: ZoneId, timeline: PhotosTimeline) {
         cachedTimeline = Triple(items, density to zone, timeline)
@@ -67,18 +69,28 @@ internal data class GridZoomTile(val offset: IntOffset, val size: IntSize, val i
 @Composable
 internal fun rememberGridZoom(grid: LazyGridState, items: List<GridMediaItem>, positions: Map<String, Int>,
     density: GridDensity, running: Boolean, enabled: Boolean, dateHeaders: Boolean, zone: ZoneId,
-    thumbnail: (String) -> Bitmap?, precomputedLayout: GridLayoutCache? = null,
+    thumbnail: (String) -> ImageBitmap?, precomputedLayout: GridLayoutCache? = null,
     onDensityChange: (GridDensity) -> Unit): GridZoomState {
     val zoom = rememberSaveable(saver = GridZoomState.Saver) { GridZoomState(density) }
     val scope = rememberCoroutineScope()
     val gap = with(LocalDensity.current) { 2.dp.roundToPx() }
     val animations = LocalKliszaAnimationsEnabled.current
-    val motion = MaterialTheme.motionScheme
     val haptics = rememberKliszaHaptics()
     SideEffect {
         zoom.setPinching = { pinching ->
             zoom.pinching = pinching
             if (pinching) scope.launch { grid.stopScroll(MutatePriority.PreventUserInput) }
+            else {
+                zoom.liveScale = 1f
+                zoom.livePivot = Offset.Unspecified
+            }
+        }
+        zoom.updateLiveScale = { scale, point ->
+            if (running && enabled && zoom.pending == null && zoom.transition == null && animations) {
+                val damped = (1f + (scale - 1f) * 0.25f).coerceIn(0.92f, 1.08f)
+                zoom.liveScale = damped
+                zoom.livePivot = point
+            }
         }
         zoom.request = request@{ scale, point ->
             if (!running || !enabled || zoom.pending != null || zoom.transition != null) return@request false
@@ -90,9 +102,12 @@ internal fun rememberGridZoom(grid: LazyGridState, items: List<GridMediaItem>, p
                 val dy = maxOf(tile.offset.y + topPad - point.y, 0f, point.y - (tile.offset.y + topPad) - tile.size.height)
                 dx * dx + dy * dy
             } ?: return@request false
+            zoom.liveScale = 1f
+            zoom.livePivot = Offset.Unspecified
+            haptics.play(KliszaHaptic.GRID_DENSITY)
             zoom.pending = GridZoomChange(target, anchor.key as String, point,
                 ((point.y - (anchor.offset.y + topPad)) / anchor.size.height).coerceIn(0f, 1f), anchor.size.width,
-                tiles.map { GridZoomTile(IntOffset(it.offset.x, it.offset.y + topPad), it.size, thumbnail(it.key as String)?.asImageBitmap()) })
+                tiles.map { GridZoomTile(IntOffset(it.offset.x, it.offset.y + topPad), it.size, thumbnail(it.key as String)) })
             onDensityChange(target)
             true
         }
@@ -105,7 +120,7 @@ internal fun rememberGridZoom(grid: LazyGridState, items: List<GridMediaItem>, p
         val change = gesture ?: tiles.firstOrNull()?.let { anchor ->
             GridZoomChange(density, anchor.key as String, Offset(anchor.offset.x.toFloat(), (anchor.offset.y + topPad).toFloat()),
                 0f, anchor.size.width,
-                tiles.map { GridZoomTile(IntOffset(it.offset.x, it.offset.y + topPad), it.size, thumbnail(it.key as String)?.asImageBitmap()) })
+                tiles.map { GridZoomTile(IntOffset(it.offset.x, it.offset.y + topPad), it.size, thumbnail(it.key as String)) })
         }
         val index = change?.let { value -> positions[value.anchor] } ?: -1
         if (change != null && index >= 0 && grid.layoutInfo.viewportSize.width > gap * (density.columns - 1)) {
@@ -126,10 +141,9 @@ internal fun rememberGridZoom(grid: LazyGridState, items: List<GridMediaItem>, p
             snapshotFlow { grid.layoutInfo.maxSpan }.first { it == density.columns }
             grid.scrollToItem(timeline?.gridIndex(index) ?: layout.scrollIndex, layout.scrollOffset)
             zoom.pending = null
-            if (gesture != null) haptics.play(KliszaHaptic.GRID_DENSITY)
             if (animations) coroutineScope {
-                launch { zoom.spatial.animateTo(1f, motion.defaultSpatialSpec()) }
-                launch { zoom.effects.animateTo(1f, motion.defaultEffectsSpec()) }
+                launch { zoom.spatial.animateTo(1f, spring(dampingRatio = 0.92f, stiffness = 1100f, visibilityThreshold = 0.004f)) }
+                launch { zoom.effects.animateTo(1f, spring(dampingRatio = 1.0f, stiffness = 2600f, visibilityThreshold = 0.005f)) }
             }
             zoom.transition = null
         } else {
@@ -140,7 +154,10 @@ internal fun rememberGridZoom(grid: LazyGridState, items: List<GridMediaItem>, p
     }
     LaunchedEffect(enabled, running) {
         if (enabled && density == zoom.density) zoom.pending = null
-        if (!running) { zoom.pending = null; zoom.transition = null; zoom.pinching = false }
+        if (!running) {
+            zoom.pending = null; zoom.transition = null; zoom.pinching = false
+            zoom.liveScale = 1f; zoom.livePivot = Offset.Unspecified
+        }
     }
     return zoom
 }

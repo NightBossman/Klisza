@@ -11,7 +11,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -23,9 +22,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.ObserverModifierNode
 import androidx.compose.ui.node.SemanticsModifierNode
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.invalidateSemantics
+import androidx.compose.ui.node.observeReads
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.contentDescription
@@ -68,6 +69,8 @@ internal class TileImages(private val scope: CoroutineScope) {
 
     fun thumbnail(mediaId: String): Bitmap? = slots[mediaId]?.thumbnail?.asAndroidBitmap()
 
+    fun imageBitmap(mediaId: String): ImageBitmap? = slots[mediaId]?.thumbnail
+
     fun openingPreview(item: GridMediaItem): Bitmap? {
         val slot = slots[item.mediaId]
         val loaded = slot?.thumbnail ?: slot?.preview(item.thumbHash)
@@ -76,7 +79,7 @@ internal class TileImages(private val scope: CoroutineScope) {
 
     fun publish(request: ThumbnailRequest, bitmap: Bitmap?) {
         val slot = slots[request.mediaId] ?: return
-        if (bitmap != null && request.matches(slot.item)) slot.thumbnail = bitmap.asImageBitmap()
+        if (bitmap != null && request.matches(slot.item)) slot.setThumbnail(bitmap.asImageBitmap())
     }
 
     private var wantedVersion = 0L
@@ -86,17 +89,22 @@ internal class TileImages(private val scope: CoroutineScope) {
         wantedVersion++
         if (previews?.isActive == true) return
         previews = scope.launch {
+            var cursor = 0
+            var cursorVersion = -1L
             while (true) {
                 val version = wantedVersion
                 val list = wanted
+                if (version != cursorVersion) {
+                    cursorVersion = version
+                    cursor = 0
+                }
                 val batch = ArrayList<Pair<TileSlot, ByteArray>>(3)
-                for (i in list.indices) {
-                    val item = list[i]
+                while (cursor < list.size && batch.size < 3) {
+                    val item = list[cursor++]
                     val hash = item.thumbHash ?: continue
                     val slot = slots[item.mediaId] ?: continue
                     if (slot.thumbnail == null && slot.needs(hash)) {
                         batch.add(slot to hash)
-                        if (batch.size == 3) break
                     }
                 }
                 if (batch.isEmpty()) {
@@ -125,10 +133,19 @@ internal class TileImages(private val scope: CoroutineScope) {
 }
 
 internal class TileSlot(private val images: TileImages, val item: GridMediaItem) : RememberObserver {
-    var thumbnail by mutableStateOf((images.thumbnails?.loaded(item) ?: images.peek?.invoke(item))?.asImageBitmap())
-    private var preview by mutableStateOf<Pair<ByteArray, ImageBitmap?>?>(item.thumbHash?.let { hash ->
+    var thumbnail: ImageBitmap? = (images.thumbnails?.loaded(item) ?: images.peek?.invoke(item))?.asImageBitmap()
+        private set
+    private var preview: Pair<ByteArray, ImageBitmap?>? = item.thumbHash?.let { hash ->
         ThumbHashPreview.cached(hash)?.let { hash to it.asImageBitmap() }
-    })
+    }
+    var onChanged: (() -> Unit)? = null
+
+    fun setThumbnail(bitmap: ImageBitmap?) {
+        if (thumbnail !== bitmap) {
+            thumbnail = bitmap
+            onChanged?.invoke()
+        }
+    }
 
     fun needs(hash: ByteArray) = preview?.first?.contentEquals(hash) != true
 
@@ -139,11 +156,15 @@ internal class TileSlot(private val images: TileImages, val item: GridMediaItem)
             else ThumbHashPreview.cached(hash)?.asImageBitmap()
     }
 
-    fun offerPreview(hash: ByteArray, bitmap: Bitmap?) { preview = hash to bitmap?.asImageBitmap() }
+    fun offerPreview(hash: ByteArray, bitmap: Bitmap?) {
+        preview = hash to bitmap?.asImageBitmap()
+        onChanged?.invoke()
+    }
 
     override fun onRemembered() = images.register(this)
     // Deactivated items wait in reuse pools; they must not keep bitmaps alive there.
     override fun onForgotten() {
+        onChanged = null
         images.unregister(this); thumbnail = null; preview = null
     }
     override fun onAbandoned() = Unit
@@ -204,30 +225,24 @@ internal class GridTileSelection {
 internal fun GridTile(item: GridMediaItem, images: TileImages, background: Color, labels: TileLabels,
     badges: TileBadges, selection: GridTileSelection, sparse: Boolean = false,
     onSelect: ((String) -> Unit)? = null, onOpen: ((GridMediaItem, Bitmap?) -> Unit)? = null) {
-    val selectionMode by remember(selection) { derivedStateOf { selection.selected.isNotEmpty() } }
     val selected by remember(selection, item.mediaId) { derivedStateOf { item.mediaId in selection.selected } }
-    val highlighted by remember(selection, item.mediaId) { derivedStateOf { selection.highlighted == item.mediaId } }
     val slot = remember(item.mediaId, item.volumeName, item.mediaStoreId, item.path, item.generationModified,
         item.modifiedAtMs, item.sizeBytes, item.mediaType) { TileSlot(images, item) }
-    // Never replace an already-loaded sharp thumbnail with ThumbHash while scrolling.
-    val thumbnail = slot.thumbnail
-    val image = thumbnail ?: slot.preview(item.thumbHash)
-    val kind = when { image == null -> null; image === thumbnail -> "thumbnail"; else -> "thumbhash" }
     val animations = LocalKliszaAnimationsEnabled.current
     val motion = MaterialTheme.motionScheme
     val initialSelection = remember(item.mediaId) { selected }
     var hasAnimatedSelection by remember(item.mediaId) { mutableStateOf(false) }
-    val progress = if (hasAnimatedSelection || selected != initialSelection) {
-        val selection = remember(item.mediaId) { Animatable(if (initialSelection) 1f else 0f) }
+    val readProgress: () -> Float = if (hasAnimatedSelection || selected != initialSelection) {
+        val anim = remember(item.mediaId) { Animatable(if (initialSelection) 1f else 0f) }
         LaunchedEffect(selected, animations) {
             hasAnimatedSelection = true
             val target = if (selected) 1f else 0f
-            if (animations) selection.animateTo(target, motion.defaultSpatialSpec()) else selection.snapTo(target)
+            if (animations) anim.animateTo(target, motion.defaultSpatialSpec()) else anim.snapTo(target)
         }
-        selection.value.coerceIn(0f, 1f)
-    } else if (selected) 1f else 0f
+        remember(anim) { { anim.value.coerceIn(0f, 1f) } }
+    } else if (selected) ConstantOne else ConstantZero
     var wasFavorite by remember(item.mediaId) { mutableStateOf(item.isFavorite) }
-    val heartScale = if (item.isFavorite && !wasFavorite) {
+    val readHeartScale: () -> Float = if (item.isFavorite && !wasFavorite) {
         val heart = remember(item.mediaId) { Animatable(1f) }
         LaunchedEffect(animations) {
             if (animations) {
@@ -236,84 +251,147 @@ internal fun GridTile(item: GridMediaItem, images: TileImages, background: Color
             } else heart.snapTo(1f)
             wasFavorite = true
         }
-        heart.value
+        remember(heart) { { heart.value } }
     } else {
         if (!item.isFavorite && wasFavorite) SideEffect { wasFavorite = false }
-        1f
+        ConstantOne
     }
     val text = remember(badges, item.typeBadge(), item.durationMs, item.mediaType) { badges.text(item) }
-    val appearance = TileAppearance(badges, text, sparse, selectionMode, selected, progress, heartScale)
-    val selectionLayer = if (progress > 0f) Modifier.graphicsLayer {
-        scaleX = 1f - .12f * progress; scaleY = scaleX
-        shape = RoundedCornerShape(12.dp * progress); clip = true
-    } else Modifier
-    val currentOpen by rememberUpdatedState(onOpen)
-    val open: (() -> Unit)? = if (selectionMode || onOpen == null) null else remember(slot) {
-        {
-            val preview = slot.thumbnail ?: slot.preview(slot.item.thumbHash)
-            currentOpen?.invoke(slot.item, preview?.asAndroidBitmap())
+    val selectionLayer = if (hasAnimatedSelection || selected) Modifier.graphicsLayer {
+        val p = readProgress()
+        if (p > 0f) {
+            scaleX = 1f - .12f * p; scaleY = scaleX
+            shape = RoundedCornerShape(12.dp * p); clip = true
+        } else {
+            scaleX = 1f; scaleY = 1f; clip = false
         }
-    }
-    val highlight = if (highlighted) Modifier.drawWithContent {
-        drawContent()
-        val inset = 2.dp.toPx()
-        drawRect(Color.Black, style = Stroke(6.dp.toPx()))
-        drawRect(Color.White, Offset(inset, inset), Size(size.width - 2 * inset, size.height - 2 * inset),
-            style = Stroke(2.dp.toPx()))
     } else Modifier
-    Spacer(Modifier.fillMaxWidth().aspectRatio(1f).then(selectionLayer).then(highlight)
-        .then(TileElement(item, image, kind, background, labels, appearance, onSelect, open)))
+    Spacer(Modifier.fillMaxWidth().aspectRatio(1f).then(selectionLayer)
+        .then(TileElement(item, slot, background, labels, badges, text, sparse, selection, readProgress, readHeartScale, onSelect, onOpen)))
 }
 
-private data class TileAppearance(val badges: TileBadges, val text: TextLayoutResult?, val sparse: Boolean,
-    val selectionMode: Boolean, val selected: Boolean, val progress: Float, val heartScale: Float)
+private val ConstantZero: () -> Float = { 0f }
+private val ConstantOne: () -> Float = { 1f }
 
-private data class TileElement(val item: GridMediaItem, val image: ImageBitmap?, val kind: String?,
-    val background: Color, val labels: TileLabels, val appearance: TileAppearance,
-    val onSelect: ((String) -> Unit)?, val onOpen: (() -> Unit)?) : ModifierNodeElement<TileNode>() {
+private data class TileElement(val item: GridMediaItem, val slot: TileSlot,
+    val background: Color, val labels: TileLabels, val badges: TileBadges, val text: TextLayoutResult?,
+    val sparse: Boolean, val selection: GridTileSelection, val readProgress: () -> Float,
+    val readHeartScale: () -> Float, val onSelect: ((String) -> Unit)?,
+    val onOpen: ((GridMediaItem, Bitmap?) -> Unit)?) : ModifierNodeElement<TileNode>() {
     override fun create() = TileNode(this)
     override fun update(node: TileNode) = node.update(this)
 }
 
-private class TileNode(var value: TileElement) : Modifier.Node(), DrawModifierNode, SemanticsModifierNode {
+private class TileNode(var value: TileElement) : Modifier.Node(), DrawModifierNode, SemanticsModifierNode, ObserverModifierNode {
     private var description: String? = null
+    private var selectionMode = false
+    private var isSelected = false
+    private var isHighlighted = false
+    private val slotListener: () -> Unit = {
+        if (isAttached) {
+            invalidateDraw()
+            invalidateSemantics()
+        }
+    }
+
+    override fun onAttach() {
+        value.slot.onChanged = slotListener
+        observeSelectionState(notify = false)
+    }
+
+    override fun onDetach() {
+        if (value.slot.onChanged === slotListener) value.slot.onChanged = null
+    }
+
+    override fun onObservedReadsChanged() {
+        observeSelectionState(notify = true)
+    }
+
+    private fun observeSelectionState(notify: Boolean) {
+        var nextMode = false
+        var nextSelected = false
+        var nextHighlighted = false
+        observeReads {
+            val chosen = value.selection.selected
+            nextMode = chosen.isNotEmpty()
+            nextSelected = value.item.mediaId in chosen
+            nextHighlighted = value.selection.highlighted == value.item.mediaId
+        }
+        val changedSelection = selectionMode != nextMode || isSelected != nextSelected
+        val changedHighlight = isHighlighted != nextHighlighted
+        selectionMode = nextMode
+        isSelected = nextSelected
+        isHighlighted = nextHighlighted
+        if (notify) {
+            if (changedSelection || changedHighlight) invalidateDraw()
+            if (changedSelection) invalidateSemantics()
+        }
+    }
+
     fun update(next: TileElement) {
+        if (value.slot !== next.slot) {
+            if (value.slot.onChanged === slotListener) value.slot.onChanged = null
+            if (isAttached) next.slot.onChanged = slotListener
+        }
         val described = value.item != next.item || value.labels !== next.labels
         if (described) description = null
-        val semantic = described || value.kind != next.kind || value.appearance.sparse != next.appearance.sparse ||
-            value.appearance.selectionMode != next.appearance.selectionMode || value.appearance.selected != next.appearance.selected ||
+        val reobserve = value.selection !== next.selection || value.item.mediaId != next.item.mediaId
+        val semantic = described || value.slot !== next.slot || value.sparse != next.sparse ||
             value.onSelect !== next.onSelect || value.onOpen !== next.onOpen
-        val redraw = value.item != next.item || value.image !== next.image || value.background != next.background ||
-            value.appearance != next.appearance
+        val redraw = value.item != next.item || value.slot !== next.slot || value.background != next.background ||
+            value.badges !== next.badges || value.text != next.text || value.sparse != next.sparse ||
+            value.readProgress !== next.readProgress || value.readHeartScale !== next.readHeartScale
         value = next
+        if (reobserve && isAttached) observeSelectionState(notify = true)
         if (semantic) invalidateSemantics()
         if (redraw) invalidateDraw()
     }
+
     override fun SemanticsPropertyReceiver.applySemantics() {
         val item = value.item
         testTag = "tile_${item.mediaId}"
         contentDescription = description ?: value.labels.describe(item).also { description = it }
-        value.kind?.let { tileImage = it }
-        tileBadges = listOfNotNull(item.typeBadge(value.appearance.sparse)?.name,
+        val thumb = value.slot.thumbnail
+        val image = thumb ?: value.slot.preview(item.thumbHash)
+        when {
+            image == null -> Unit
+            image === thumb -> tileImage = "thumbnail"
+            else -> tileImage = "thumbhash"
+        }
+        tileBadges = listOfNotNull(item.typeBadge(value.sparse)?.name,
             "FAVORITE".takeIf { item.isFavorite }, "ON_PC".takeIf { item.isOnPc }).joinToString(",")
-        if (value.appearance.selectionMode) {
-            selected = value.appearance.selected
+        if (selectionMode) {
+            selected = isSelected
             value.onSelect?.let { toggle -> onClick { toggle(item.mediaId); true } }
         } else {
-            value.onOpen?.let { open -> onClick { open(); true } }
+            value.onOpen?.let { open ->
+                onClick {
+                    val preview = value.slot.thumbnail ?: value.slot.preview(item.thumbHash)
+                    open(item, preview?.asAndroidBitmap())
+                    true
+                }
+            }
         }
         if (value.onSelect != null) onLongClick(value.labels.select) { value.onSelect?.invoke(item.mediaId); true }
     }
+
     override fun ContentDrawScope.draw() {
         drawRect(value.background)
-        value.image?.let { bitmap ->
+        val image = value.slot.thumbnail ?: value.slot.preview(value.item.thumbHash)
+        image?.let { bitmap ->
             val scale = max(size.width / bitmap.width, size.height / bitmap.height)
             val source = IntSize((size.width / scale).roundToInt().coerceIn(1, bitmap.width),
                 (size.height / scale).roundToInt().coerceIn(1, bitmap.height))
             drawImage(bitmap, IntOffset((bitmap.width - source.width) / 2, (bitmap.height - source.height) / 2), source,
                 dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
         }
-        with(value.appearance) { badges.draw(this@draw, value.item, sparse, text, selectionMode, progress, heartScale) }
+        value.badges.draw(this, value.item, value.sparse, value.text, selectionMode, value.readProgress(), value.readHeartScale())
+        if (isHighlighted) {
+            val inset = 2.dp.toPx()
+            drawRect(Color.Black, style = Stroke(6.dp.toPx()))
+            drawRect(Color.White, Offset(inset, inset), Size(size.width - 2 * inset, size.height - 2 * inset),
+                style = Stroke(2.dp.toPx()))
+        }
         drawContent()
     }
 }

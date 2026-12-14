@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.material3.MaterialTheme
@@ -14,8 +13,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
@@ -29,11 +31,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
+import kotlin.math.abs
+import kotlin.math.ceil
 import pl.nightbosman.klisza.albums.galleryUri
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.designsystem.*
@@ -60,7 +66,7 @@ internal fun PhotosTab(state: PhotosState = PhotosState(loading = false), active
     monthTarget: YearMonth? = null, onMonthReached: (YearMonth, Boolean) -> Unit = { _, _ -> },
     peekThumbnail: (ThumbnailRequest) -> Bitmap? = { null },
     peekBestThumbnail: (ThumbnailRequest) -> Bitmap? = peekThumbnail) {
-    val calendar = rememberPhotosCalendar(active)
+    val calendar = LocalPhotosCalendar.current ?: rememberPhotosCalendar(active)
     LaunchedEffect(active, monthTarget, canReadMedia, state.failed, state.loading, state.items.isEmpty(), indexing) {
         if (active && monthTarget != null && canReadMedia && !state.failed && !state.loading && state.items.isEmpty() && !indexing)
             onMonthReached(monthTarget, false)
@@ -140,7 +146,7 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
     val images = remember(scope) { TileImages(scope) }
     val zoom = rememberGridZoom(grid, items, positions, density, running,
         densityEnabled && onDensityChange != null && !fastScrolling && !selection.dragging,
-        dateHeaders, zone, images::thumbnail, precomputedLayout) { onDensityChange?.invoke(it) }
+        dateHeaders, zone, images::imageBitmap, precomputedLayout) { onDensityChange?.invoke(it) }
     val sortKey = sort.field.name + sort.direction.name
     var appliedSort by rememberSaveable { mutableStateOf(sortKey) }
     LaunchedEffect(sortKey) {
@@ -180,11 +186,24 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
             tileSelection.highlighted = null
         }
     }
-    var headerHeights by remember(timeline, androidx.compose.ui.platform.LocalDensity.current) { mutableStateOf(emptyMap<Long, Int>()) }
+    val uiDensity = androidx.compose.ui.platform.LocalDensity.current
+    var headerHeights by remember(timeline, uiDensity) { mutableStateOf(emptyMap<Long, Int>()) }
+    val pendingHeaderHeights = remember(timeline, uiDensity) { HashMap<Long, Int>() }
+    var pendingHeaderVersion by remember(timeline, uiDensity) { mutableIntStateOf(0) }
     val headerStyle = if (zoom.density == GridDensity.COLS_4) {
         MaterialTheme.typography.labelLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
     } else MaterialTheme.typography.titleMedium
-    val defaultHeaderHeight = with(androidx.compose.ui.platform.LocalDensity.current) { (headerStyle.lineHeight.toDp() + 24.dp).roundToPx() }
+    val defaultHeaderHeight = with(uiDensity) { ceil((headerStyle.lineHeight.toDp() + 24.dp).toPx()).toInt() }
+    LaunchedEffect(timeline, uiDensity, pendingHeaderVersion, grid.isScrollInProgress, fastScrolling) {
+        if (!grid.isScrollInProgress && !fastScrolling && pendingHeaderHeights.isNotEmpty()) {
+            val next = HashMap(headerHeights)
+            for ((k, h) in pendingHeaderHeights) {
+                if (h == defaultHeaderHeight) next.remove(k) else next[k] = h
+            }
+            pendingHeaderHeights.clear()
+            if (next != headerHeights) headerHeights = next
+        }
+    }
     val densityDescription = stringResource(when (zoom.density) {
         GridDensity.COLS_4 -> R.string.grid_density_4
         GridDensity.COLS_8 -> R.string.grid_density_8
@@ -233,47 +252,55 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
         }
         return result
     }
+    val reportVisible by rememberUpdatedState(onVisibleItems)
     LaunchedEffect(grid, running, zoom.density, zoom.leadingSlots, localUris) {
+        var visibleJob: Job? = null
+        var lastPreviewItems: List<GridMediaItem>? = null
+        var lastPreviewIndices: List<Int>? = null
         try {
             if (running) snapshotFlow {
                 val observedMotion = motionState.value
-                if (observedMotion.paused || fastScrolling) null
-                else Quad(exposedIndices(), observedMotion.direction, currentItems, currentTimeline)
+                val indices = exposedIndices()
+                ExposedGridSnapshot(indices, observedMotion.direction, observedMotion.paused,
+                    fastScrolling, grid.isScrollInProgress, currentItems, currentTimeline)
             }.distinctUntilChanged { old, new ->
-                old === new || (old != null && new != null && old.direction == new.direction &&
-                    old.items === new.items && old.timeline === new.timeline && old.indices == new.indices)
-            }.collect { state ->
-                if (state == null) thumbnails.pause()
+                old.direction == new.direction && old.paused == new.paused &&
+                    old.fastScrolling == new.fastScrolling && old.scrolling == new.scrolling &&
+                    old.items === new.items && old.timeline === new.timeline && old.indices == new.indices
+            }.collect { snap ->
+                if (snap.paused || snap.fastScrolling) thumbnails.pause()
                 else {
-                    val (indices, direction, snapshot, grouped) = state
-                    val ahead = grouped?.prefetch(indices.map { grouped.gridIndex(it) }, direction)
-                        ?: gridPrefetch(indices, snapshot.size, zoom.density.columns, direction)
+                    val ahead = snap.timeline?.prefetch(snap.indices.map { snap.timeline.gridIndex(it) }, snap.direction)
+                        ?: gridPrefetch(snap.indices, snap.items.size, zoom.density.columns, snap.direction)
                     fun request(index: Int): ThumbnailRequest {
-                        val item = snapshot[index]
+                        val item = snap.items[index]
                         return item.request(context, zoom.density, currentLocalUris[item.mediaId])
                     }
-                    thumbnails.update(indices.map(::request), ahead.map(::request))
+                    thumbnails.update(snap.indices.map(::request), ahead.map(::request))
                 }
-            }
-        } finally { thumbnails.pause() }
-    }
-    val reportVisible by rememberUpdatedState(onVisibleItems)
-    LaunchedEffect(grid, running) {
-        try {
-            if (running) snapshotFlow { Triple(exposedIndices(), currentItems, fastScrolling || grid.isScrollInProgress) }
-                .distinctUntilChanged { a, b ->
-                    a.second === b.second && a.third == b.third && a.first == b.first
-                }.collectLatest { (indices, snapshot, scrolling) ->
-                    if (!fastScrolling) {
-                        val exposed = indices.map { snapshot[it] }
+                if (!snap.fastScrolling) {
+                    val changed = snap.items !== lastPreviewItems || snap.indices != lastPreviewIndices
+                    if (changed) {
+                        lastPreviewItems = snap.items
+                        lastPreviewIndices = snap.indices
+                        val exposed = snap.indices.map { snap.items[it] }
                         images.requestPreviews(exposed)
-                        // Defer enrichment visibility updates while flinging to avoid 60 fps main-thread churn at 12 cols.
-                        if (scrolling) kotlinx.coroutines.delay(120)
+                        visibleJob?.cancel()
+                        visibleJob = launch {
+                            // Defer enrichment visibility updates while flinging to avoid 60 fps main-thread churn at 12 cols.
+                            if (snap.scrolling) delay(120)
+                            reportVisible(exposed.map { it.mediaId })
+                        }
+                    } else if (!snap.scrolling && visibleJob?.isActive == true) {
+                        val exposed = snap.indices.map { snap.items[it] }
+                        visibleJob?.cancel()
                         reportVisible(exposed.map { it.mediaId })
                     }
                 }
+            }
         } finally {
-            images.close()
+            visibleJob?.cancel()
+            thumbnails.pause()
             reportVisible(emptyList())
         }
     }
@@ -289,25 +316,41 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
     val tapInteractive = running && !fastScrolling && !zoom.pinching && zoom.pending == null && zoom.transition == null
     Box(Modifier.fillMaxSize().clipToBounds().gridSelection(selection, tapInteractive && onSelection != null)
         .pointerInput(zoom, running) {
-        if (running) detectGridPinch({ zoom.setPinching(it) }, { scale, point -> zoom.request(scale, point) })
+        if (running) detectGridPinch({ zoom.setPinching(it) }, { scale, point -> zoom.updateLiveScale(scale, point) },
+            { scale, point -> zoom.request(scale, point) })
     }) {
         LazyVerticalGrid(EqualColumns(zoom.density.columns), Modifier.fillMaxSize().testTag("photos_content")
             // One grid-level tap detector avoids 300+ per-tile pointerInput/clickable modifier swaps.
-            .pointerInput(grid, tapInteractive) {
+            .pointerInput(grid, tapInteractive, fling) {
                 if (!tapInteractive) return@pointerInput
                 awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    if (down.isConsumed || down.position.y < visibleTopInset()) return@awaitEachGesture
-                    val up = waitForUpOrCancellation()
-                    if (up != null && !up.isConsumed &&
-                        up.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis &&
-                        (up.position - down.position).getDistance() <= viewConfiguration.touchSlop) {
-                        val id = selection.hit(down.position, false) ?: return@awaitEachGesture
-                        if (currentSelectionMode) onSelect?.invoke(id)
-                        else currentPositions[id]?.let { idx ->
-                            val item = currentItems.getOrNull(idx) ?: return@awaitEachGesture
-                            currentOnOpen?.invoke(item, images.openingPreview(item))
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    val consumedBeforeMain = down.isConsumed
+                    if (consumedBeforeMain || down.position.y < visibleTopInset()) return@awaitEachGesture
+                    val flingSpeed = abs((fling as? KliszaFlingBehavior)?.activeVelocityDpPerSec ?: 0f)
+                    val allowSlowFlingTap = grid.isScrollInProgress && flingSpeed <= SLOW_FLING_TAP_DP_PER_SECOND
+                    var multiTouch = false
+                    var moved = false
+                    var release: PointerInputChange? = null
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Final)
+                        if (event.changes.size > 1) multiTouch = true
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
+                        if (!change.pressed) {
+                            release = change
+                            break
                         }
+                    }
+                    val up = release ?: return@awaitEachGesture
+                    if (multiTouch || moved) return@awaitEachGesture
+                    if (up.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) return@awaitEachGesture
+                    if ((down.isConsumed || up.isConsumed) && !allowSlowFlingTap) return@awaitEachGesture
+                    val id = selection.hit(up.position, false) ?: return@awaitEachGesture
+                    if (currentSelectionMode) onSelect?.invoke(id)
+                    else currentPositions[id]?.let { idx ->
+                        val item = currentItems.getOrNull(idx) ?: return@awaitEachGesture
+                        currentOnOpen?.invoke(item, images.openingPreview(item))
                     }
                 }
             }
@@ -323,7 +366,13 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
                     scaleX = scale; scaleY = scale
                     alpha = zoom.effects.value.coerceIn(0f, 1f)
                     transformOrigin = TransformOrigin(change.point.x / size.width, change.point.y / size.height)
-                } ?: run { scaleX = 1f; scaleY = 1f; alpha = 1f }
+                } ?: if (zoom.liveScale != 1f && zoom.livePivot.isSpecified && size.width > 0f && size.height > 0f) {
+                    scaleX = zoom.liveScale; scaleY = zoom.liveScale; alpha = 1f
+                    transformOrigin = TransformOrigin(
+                        (zoom.livePivot.x / size.width).coerceIn(0f, 1f),
+                        (zoom.livePivot.y / size.height).coerceIn(0f, 1f),
+                    )
+                } else { scaleX = 1f; scaleY = 1f; alpha = 1f }
             }, state = grid, contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding), flingBehavior = fling,
             userScrollEnabled = !selection.dragging && !zoom.pinching && zoom.transition == null && zoom.pending == null,
             horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
@@ -349,8 +398,17 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
                             val ids = items.subList(group.start, group.endExclusive).mapTo(HashSet()) { it.mediaId }
                             selection.group(ids)
                         })) { key, height ->
-                        if (height != defaultHeaderHeight && headerHeights[key] != height) headerHeights = headerHeights + (key to height)
-                        else if (height == defaultHeaderHeight && key in headerHeights) headerHeights = headerHeights - key
+                        if (height != defaultHeaderHeight && headerHeights[key] != height ||
+                            height == defaultHeaderHeight && key in headerHeights) {
+                            if (grid.isScrollInProgress || fastScrolling) {
+                                pendingHeaderHeights[key] = height
+                                pendingHeaderVersion++
+                            } else if (height != defaultHeaderHeight) {
+                                headerHeights = headerHeights + (key to height)
+                            } else {
+                                headerHeights = headerHeights - key
+                            }
+                        }
                     } else GridTile(item, images, tileBackground, labels, badges, tileSelection, sparseBadges, onSelect, onOpen)
                 }
             }
@@ -362,7 +420,10 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
     }
 }
 
-private data class Quad(val indices: List<Int>, val direction: Int, val items: List<GridMediaItem>,
+private const val SLOW_FLING_TAP_DP_PER_SECOND = 90f
+
+private data class ExposedGridSnapshot(val indices: List<Int>, val direction: Int, val paused: Boolean,
+    val fastScrolling: Boolean, val scrolling: Boolean, val items: List<GridMediaItem>,
     val timeline: PhotosTimeline?)
 
 /** Every column gets the same whole-pixel edge; the leftover pixels go to the two outer margins. */

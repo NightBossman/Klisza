@@ -27,6 +27,8 @@ import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.model.*
 
+internal val LocalPhotosCalendar = compositionLocalOf<Pair<LocalDate, ZoneId>?> { null }
+
 @Composable
 internal fun rememberPhotosCalendar(active: Boolean): Pair<LocalDate, ZoneId> {
     fun current(): Pair<LocalDate, ZoneId> = ZoneId.systemDefault().let { LocalDate.now(it) to it }

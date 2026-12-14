@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.*
 
 internal suspend fun PointerInputScope.detectGridPinch(onPinching: (Boolean) -> Unit,
+    onLiveScale: (Float, Offset) -> Unit = { _, _ -> },
     onScale: (Float, Offset) -> Boolean) {
     try {
         awaitEachGesture {
@@ -19,8 +20,10 @@ internal suspend fun PointerInputScope.detectGridPinch(onPinching: (Boolean) -> 
                 if (pressed >= 2) {
                     if (!claimed) { claimed = true; onPinching(true) }
                     if (pressed == count && !changed) {
+                        val centroid = event.calculateCentroid()
                         scale *= event.calculateZoom()
-                        changed = onScale(scale, event.calculateCentroid())
+                        onLiveScale(scale, centroid)
+                        changed = onScale(scale, centroid)
                     } else if (pressed != count) scale = 1f
                 }
                 if (claimed) event.changes.forEach { it.consume() }
