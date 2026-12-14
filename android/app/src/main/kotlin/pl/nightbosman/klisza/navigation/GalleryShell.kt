@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.drop
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.MediaSortDialog
@@ -56,7 +57,7 @@ internal fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettin
     selectionActions: @Composable () -> Unit = {}, notice: SnackbarHostState? = null,
     onAlbumsDisplay: (() -> Unit)? = null, onStats: (() -> Unit)? = null, onCleaner: (() -> Unit)? = null,
     ciemnia: CiemniaIndicator = CiemniaIndicator(), keepPagesWarm: Boolean = false,
-    showNotice: () -> Boolean = { true }) {
+    showNotice: () -> Boolean = { true }, ciemniaFlow: StateFlow<CiemniaIndicator>? = null) {
     val selecting = selection != null
     val currentSelecting by rememberUpdatedState(selecting)
     BackHandler(enabled = selecting, onBack = onClearSelection)
@@ -128,7 +129,7 @@ internal fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettin
                     GalleryTopBar(tab, onTab, onSettings, onCiemnia,
                         if (selecting) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier,
                         sort, onSort.takeIf { tab == GalleryTab.PHOTOS },
-                        onAlbumsDisplay.takeIf { tab == GalleryTab.ALBUMS }, onStats, onCleaner, ciemnia)
+                        onAlbumsDisplay.takeIf { tab == GalleryTab.ALBUMS }, onStats, onCleaner, ciemnia, ciemniaFlow)
                     KliszaOverlayBarTransition(selection, Modifier.matchParentSize(),
                         slideDirection = -0.35f, slideDistance = 10.dp) { summary ->
                         SelectionTopBar(summary, onClearSelection, Modifier.fillMaxSize())
@@ -180,19 +181,20 @@ internal fun SelectionTopBar(selection: SelectionSummary, onClear: () -> Unit, m
 @Composable
 private fun GalleryTopBar(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettings: () -> Unit,
     onCiemnia: () -> Unit, modifier: Modifier, sort: MediaSort, onSort: ((MediaSort) -> Unit)?,
-    onAlbumsDisplay: (() -> Unit)?, onStats: (() -> Unit)?, onCleaner: (() -> Unit)?, ciemnia: CiemniaIndicator) {
+    onAlbumsDisplay: (() -> Unit)?, onStats: (() -> Unit)?, onCleaner: (() -> Unit)?, ciemnia: CiemniaIndicator,
+    ciemniaFlow: StateFlow<CiemniaIndicator>?) {
     val largeText = LocalDensity.current.fontScale > 1.3f
     Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface) {
         if (largeText) Column(Modifier.padding(horizontal = KliszaSpacing.screen, vertical = 8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                GalleryActions(onSettings, onCiemnia, sort, onSort, onAlbumsDisplay, onStats, onCleaner, ciemnia)
+                GalleryActions(onSettings, onCiemnia, sort, onSort, onAlbumsDisplay, onStats, onCleaner, ciemnia, ciemniaFlow)
             }
             GalleryTabs(tab, onTab, Modifier.fillMaxWidth())
         } else Row(Modifier.heightIn(min = 64.dp).padding(horizontal = KliszaSpacing.screen),
             verticalAlignment = Alignment.CenterVertically) {
             GalleryTabs(tab, onTab, Modifier.weight(1f))
             Spacer(Modifier.width(8.dp))
-            GalleryActions(onSettings, onCiemnia, sort, onSort, onAlbumsDisplay, onStats, onCleaner, ciemnia)
+            GalleryActions(onSettings, onCiemnia, sort, onSort, onAlbumsDisplay, onStats, onCleaner, ciemnia, ciemniaFlow)
         }
     }
 }
@@ -236,27 +238,25 @@ private fun GalleryTabs(tab: GalleryTab, onTab: (GalleryTab) -> Unit, modifier: 
 
 @Composable
 private fun GalleryActions(onSettings: () -> Unit, onCiemnia: () -> Unit, sort: MediaSort, onSort: ((MediaSort) -> Unit)?,
-    onAlbumsDisplay: (() -> Unit)?, onStats: (() -> Unit)?, onCleaner: (() -> Unit)?, ciemnia: CiemniaIndicator) {
+    onAlbumsDisplay: (() -> Unit)?, onStats: (() -> Unit)?, onCleaner: (() -> Unit)?, ciemnia: CiemniaIndicator,
+    ciemniaFlow: StateFlow<CiemniaIndicator>?) {
     var menu by rememberSaveable { mutableStateOf(false) }
     var sortPicker by rememberSaveable { mutableStateOf(false) }
     KliszaModalSlot(sortPicker && onSort != null) { visible, onExited ->
         if (onSort != null) MediaSortDialog(sort, { sortPicker = false }, { onSort(it); sortPicker = false }, visible, onExited)
     }
     BackHandler(enabled = menu) { menu = false }
-    CiemniaStatusIcon(ciemnia, onCiemnia)
-    val entries = buildList {
-        if (onSort != null) add(KliszaMenuEntry(stringResource(R.string.sort_title), KliszaIcons.ArrowUpDown) { sortPicker = true })
-        if (onAlbumsDisplay != null) add(KliszaMenuEntry(stringResource(R.string.albums_display), KliszaIcons.LayoutGrid, onClick = onAlbumsDisplay))
-        if (onCleaner != null) add(KliszaMenuEntry(stringResource(R.string.cleaner_title), KliszaIcons.Sparkles, onClick = onCleaner))
-        if (onStats != null) add(KliszaMenuEntry(stringResource(R.string.stats_title), KliszaIcons.ChartColumn, onClick = onStats))
-        add(KliszaMenuEntry(stringResource(R.string.settings_title), KliszaIcons.Settings, onClick = onSettings))
-    }
+    CiemniaStatusIcon(ciemniaFlow, ciemnia, onCiemnia)
     Box {
         IconButton({ menu = true }, Modifier.size(KliszaSpacing.touchTarget)) {
             Icon(KliszaIcons.EllipsisVertical, stringResource(R.string.gallery_menu), Modifier.size(KliszaIconSizes.action))
         }
         KliszaDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            entries.forEach { KliszaMenuItem(it, { menu = false }) }
+            if (onSort != null) KliszaMenuItem(KliszaMenuEntry(stringResource(R.string.sort_title), KliszaIcons.ArrowUpDown) { sortPicker = true }, { menu = false })
+            if (onAlbumsDisplay != null) KliszaMenuItem(KliszaMenuEntry(stringResource(R.string.albums_display), KliszaIcons.LayoutGrid, onClick = onAlbumsDisplay), { menu = false })
+            if (onCleaner != null) KliszaMenuItem(KliszaMenuEntry(stringResource(R.string.cleaner_title), KliszaIcons.Sparkles, onClick = onCleaner), { menu = false })
+            if (onStats != null) KliszaMenuItem(KliszaMenuEntry(stringResource(R.string.stats_title), KliszaIcons.ChartColumn, onClick = onStats), { menu = false })
+            KliszaMenuItem(KliszaMenuEntry(stringResource(R.string.settings_title), KliszaIcons.Settings, onClick = onSettings), { menu = false })
         }
     }
 }

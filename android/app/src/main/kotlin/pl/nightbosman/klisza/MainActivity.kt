@@ -221,7 +221,8 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             val state by onboarding.state.collectAsStateWithLifecycle()
-            val settings = state.settings ?: AppSettings()
+            val displaySettings by onboarding.displaySettings.collectAsStateWithLifecycle()
+            val settings = displaySettings ?: state.settings ?: AppSettings()
             val darkTheme = settings.themeMode.isDark(isSystemInDarkTheme())
             val mediaView = externalView
             val screens = rememberSaveableStateHolder()

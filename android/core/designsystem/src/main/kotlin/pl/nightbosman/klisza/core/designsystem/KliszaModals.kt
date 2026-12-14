@@ -1,6 +1,9 @@
 package pl.nightbosman.klisza.core.designsystem
 
 import android.graphics.drawable.ColorDrawable
+import android.view.View
+import android.view.Window
+import android.view.WindowManager
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.snap
@@ -59,7 +62,7 @@ private val InstantMotionScheme = object : MotionScheme {
     override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> = snap()
 }
 
-/** Modal bottom sheet with crisp open/close springs and animated exit even on programmatic dismiss. */
+/** Modal bottom sheet with crisp open/close springs, touch pass-through on exit, and stable content slot. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun KliszaBottomSheet(
@@ -67,6 +70,7 @@ fun KliszaBottomSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     sheetGesturesEnabled: Boolean = true,
+    dismissOnBackPress: Boolean = true,
     onExited: () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -77,7 +81,7 @@ fun KliszaBottomSheet(
     if (visible) mounted = true
     if (!mounted) return
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    LaunchedEffect(visible, animations) {
+    LaunchedEffect(visible, animations, sheetState.currentValue) {
         if (!visible) {
             if (animations && sheetState.isVisible) {
                 try { sheetState.hide() } catch (_: CancellationException) { return@LaunchedEffect }
@@ -95,13 +99,19 @@ fun KliszaBottomSheet(
             sheetState = sheetState,
             sheetGesturesEnabled = sheetGesturesEnabled && visible,
             shape = KliszaShapes.sheet,
+            properties = ModalBottomSheetProperties(shouldDismissOnBackPress = dismissOnBackPress && visible),
         ) {
-            MaterialExpressiveTheme(motionScheme = parentScheme) {
-                if (visible) {
-                    content()
-                } else {
-                    Column(Modifier.fillMaxWidth().blockExitingLayer(), content = content)
+            val window = findDialogWindow(LocalView.current)
+            DisposableEffect(window, visible) {
+                window?.let { w ->
+                    val flags = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                    if (visible) w.clearFlags(flags) else w.addFlags(flags)
                 }
+                onDispose {}
+            }
+            MaterialExpressiveTheme(motionScheme = parentScheme) {
+                // Keep a single unconditional Column slot so dismissing never tears down and cold-recomposes sheet state.
+                Column(if (visible) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().blockExitingLayer(), content = content)
             }
         }
     }
@@ -114,6 +124,7 @@ fun <T> KliszaBottomSheetPresence(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     sheetGesturesEnabled: Boolean = true,
+    dismissOnBackPress: Boolean = true,
     content: @Composable ColumnScope.(T) -> Unit,
 ) {
     var retained by remember { mutableStateOf(target) }
@@ -124,6 +135,7 @@ fun <T> KliszaBottomSheetPresence(
         onDismissRequest = onDismissRequest,
         modifier = modifier,
         sheetGesturesEnabled = sheetGesturesEnabled,
+        dismissOnBackPress = dismissOnBackPress,
         onExited = { if (target == null) retained = null },
     ) {
         content(current)
@@ -177,14 +189,22 @@ fun KliszaAlertDialog(
             decorFitsSystemWindows = false,
         ),
     ) {
-        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        SideEffect {
+        val window = findDialogWindow(LocalView.current)
+        DisposableEffect(window) {
             window?.let {
                 it.setWindowAnimations(0)
                 it.setDimAmount(0f)
                 it.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
                 it.setDecorFitsSystemWindows(false)
             }
+            onDispose {}
+        }
+        DisposableEffect(window, visible) {
+            window?.let { w ->
+                val flags = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                if (visible) w.clearFlags(flags) else w.addFlags(flags)
+            }
+            onDispose {}
         }
         Box(Modifier.fillMaxSize()
             .drawBehind {
@@ -278,3 +298,6 @@ fun KliszaModalSlot(
     if (!mounted) return
     content(visible) { if (!visible) mounted = false }
 }
+
+private fun findDialogWindow(view: View): Window? =
+    generateSequence(view.parent) { it.parent }.filterIsInstance<DialogWindowProvider>().firstOrNull()?.window

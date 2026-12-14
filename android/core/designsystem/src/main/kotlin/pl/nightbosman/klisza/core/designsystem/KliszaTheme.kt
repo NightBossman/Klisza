@@ -8,6 +8,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import pl.nightbosman.klisza.core.model.ThemeMode
 
@@ -25,13 +26,16 @@ fun KliszaTheme(themeMode: ThemeMode = ThemeMode.LIGHT, dynamicColors: Boolean =
     content: @Composable () -> Unit) {
     val darkTheme = themeMode.isDark(isSystemInDarkTheme())
     val context = LocalContext.current
-    val wallpaper = if (dynamicColors && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-    } else null
+    val scheme = remember(darkTheme, dynamicColors, context) {
+        val wallpaper = if (dynamicColors && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        } else null
+        kliszaColorScheme(darkTheme, wallpaper)
+    }
     val animationsEnabled = systemAnimationsEnabled()
     CompositionLocalProvider(LocalKliszaAnimationsEnabled provides animationsEnabled) {
         MaterialExpressiveTheme(
-            colorScheme = kliszaColorScheme(darkTheme, wallpaper), motionScheme = KliszaMotionScheme,
+            colorScheme = scheme, motionScheme = KliszaMotionScheme,
             shapes = KliszaShapes.material, typography = KliszaTypography, content = { MenuScrimHost(content) },
         )
     }

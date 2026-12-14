@@ -29,7 +29,7 @@ import pl.nightbosman.klisza.core.transfer.CiemniaAddress
 import pl.nightbosman.klisza.core.model.QueueMode
 
 @Composable
-internal fun CiemniaSettings(state: CiemniaState, model: CiemniaViewModel) {
+internal fun CiemniaSettings(state: CiemniaSettingsState, model: CiemniaViewModel) {
     var confirming by rememberSaveable { mutableStateOf(false) }
     var editingAddress by rememberSaveable { mutableStateOf(false) }
     var editingQueue by rememberSaveable { mutableStateOf(false) }
@@ -73,13 +73,16 @@ internal fun CiemniaSettings(state: CiemniaState, model: CiemniaViewModel) {
             Text(stringResource(R.string.ciemnia_forget))
         }
     }
-    KliszaAlertDialog(visible = confirming, onDismissRequest = { confirming = false }, shape = KliszaShapes.dialog,
-        title = { Text(stringResource(R.string.ciemnia_forget)) },
-        text = { Text(stringResource(R.string.ciemnia_forget_confirm)) },
-        confirmButton = { KliszaTextButton({ confirming = false; model.forget() }) {
-            Text(stringResource(R.string.ciemnia_forget))
-        } },
-        dismissButton = { KliszaTextButton({ confirming = false }) { Text(stringResource(R.string.add_album_cancel)) } })
+    KliszaModalSlot(confirming) { visible, onExited ->
+        KliszaAlertDialog(visible = visible, onDismissRequest = { confirming = false }, shape = KliszaShapes.dialog,
+            onExited = onExited,
+            title = { Text(stringResource(R.string.ciemnia_forget)) },
+            text = { Text(stringResource(R.string.ciemnia_forget_confirm)) },
+            confirmButton = { KliszaTextButton({ confirming = false; model.forget() }) {
+                Text(stringResource(R.string.ciemnia_forget))
+            } },
+            dismissButton = { KliszaTextButton({ confirming = false }) { Text(stringResource(R.string.add_album_cancel)) } })
+    }
     if (state.storageFailed) PairingMessage(R.string.ciemnia_storage_failed)
 }
 

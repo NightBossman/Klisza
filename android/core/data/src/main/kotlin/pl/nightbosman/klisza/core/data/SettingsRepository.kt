@@ -5,9 +5,12 @@ import android.content.SharedPreferences
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.withContext
 import pl.nightbosman.klisza.core.model.*
 import pl.nightbosman.klisza.core.model.Collection
 
@@ -15,7 +18,8 @@ private val Context.settingsDataStore by preferencesDataStore(name = "settings")
 
 class SettingsRepository(private val store: DataStore<Preferences>,
     private val snapshot: StartupSettingsCache? = null) {
-    val settings = store.data.map(::decode).distinctUntilChanged().onEach { snapshot?.write(it) }
+    val settings = store.data.map(::decode).distinctUntilChanged()
+        .onEach { snapshot?.write(it) }.flowOn(Dispatchers.IO)
     val cacheSuggestionDismissals = store.data.map { it.read(Keys.cacheSuggestionDismissals).orEmpty() }.distinctUntilChanged()
     val recentAlbumTargets = store.data.map { it.read(Keys.recentTargets).orEmpty().lineSequence()
         .filter(String::isNotEmpty).distinct().take(8).toList() }.distinctUntilChanged()
@@ -30,7 +34,7 @@ class SettingsRepository(private val store: DataStore<Preferences>,
             encode(next, preferences)
             updated = next
         }
-        updated?.let { snapshot?.write(it) }
+        updated?.let { next -> withContext(Dispatchers.IO) { snapshot?.write(next) } }
     }
 
     suspend fun dismissCacheSuggestions(paths: Set<String>) {

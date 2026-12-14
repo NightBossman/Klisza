@@ -15,21 +15,30 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -135,7 +144,12 @@ fun <T> KliszaSectionTransition(
     }
 }
 
-/** Smoothly slides and fades a transient overlay bar while retaining its last value during exit. */
+private class SnapshotTracker {
+    var recorded = false
+    var size = IntSize.Zero
+}
+
+/** Smoothly slides and fades a transient overlay bar while letting touches pass through during exit. */
 @Composable
 fun <T> KliszaOverlayBarTransition(
     target: T?,
@@ -147,35 +161,48 @@ fun <T> KliszaOverlayBarTransition(
     val animations = LocalKliszaAnimationsEnabled.current
     var retained by remember { mutableStateOf(target) }
     val progress = remember { Animatable(if (target != null) 1f else 0f) }
+    val layer = rememberGraphicsLayer()
+    val snapshot = remember { SnapshotTracker() }
     if (target != null) retained = target
     LaunchedEffect(target != null, animations) {
         val goal = if (target != null) 1f else 0f
-        if (!animations) {
+        if (!animations || (target == null && !snapshot.recorded)) {
             progress.snapTo(goal)
         } else {
             progress.animateTo(goal, if (target != null) KliszaMotion.barEnter() else KliszaMotion.barExit())
         }
-        if (target == null) retained = null
-    }
-    val current = target ?: retained ?: return
-    val slidePx = with(LocalDensity.current) { slideDistance.toPx() }
-    val exiting = target == null
-    Box(modifier
-        .graphicsLayer {
-            val p = progress.value.coerceIn(0f, 1f)
-            alpha = p
-            translationY = slideDirection * (1f - p) * slidePx
-            val scale = 0.96f + 0.04f * p
-            scaleX = scale
-            scaleY = scale
-            transformOrigin = TransformOrigin(0.5f, if (slideDirection >= 0f) 1f else 0f)
+        if (target == null) {
+            retained = null
+            snapshot.recorded = false
         }
-        .then(if (exiting) Modifier.blockExitingLayer() else Modifier)) {
-        content(current)
+    }
+    if (target == null && retained == null) return
+    val density = LocalDensity.current
+    val slidePx = with(density) { slideDistance.toPx() }
+    val animModifier = Modifier.graphicsLayer {
+        val p = progress.value.coerceIn(0f, 1f)
+        alpha = p
+        translationY = slideDirection * (1f - p) * slidePx
+        val scale = 0.96f + 0.04f * p
+        scaleX = scale
+        scaleY = scale
+        transformOrigin = TransformOrigin(0.5f, if (slideDirection >= 0f) 1f else 0f)
+    }
+    if (target != null) {
+        Box(modifier.then(animModifier).onSizeChanged { snapshot.size = it }.drawWithContent {
+            layer.record { this@drawWithContent.drawContent() }
+            snapshot.recorded = true
+            drawLayer(layer)
+        }) { content(target) }
+    } else if (snapshot.recorded && snapshot.size.width > 0 && snapshot.size.height > 0) {
+        val w = with(density) { snapshot.size.width.toDp() }
+        val h = with(density) { snapshot.size.height.toDp() }
+        Spacer(modifier.size(w, h).then(animModifier).clearAndSetSemantics { hideFromAccessibility() }
+            .drawBehind { drawLayer(layer) })
     }
 }
 
-/** Smoothly opens and closes a full-screen overlay above warm underlying content with GPU-only layers. */
+/** Smoothly opens and closes a full-screen overlay; GPU snapshot exit lets touches hit underlying gallery immediately. */
 @Composable
 fun <T> KliszaScreenOverlay(
     target: T?,
@@ -191,6 +218,8 @@ fun <T> KliszaScreenOverlay(
     var retained by remember { mutableStateOf(target) }
     val spatial = remember { Animatable(if (target != null) 1f else 0f) }
     val effects = remember { Animatable(if (target != null) 1f else 0f) }
+    val layer = rememberGraphicsLayer()
+    val snapshot = remember { SnapshotTracker() }
     if (target != null) {
         retained = target
     } else if (retained != null && !animations) {
@@ -210,7 +239,8 @@ fun <T> KliszaScreenOverlay(
                 }
             }
         } else {
-            if (!animations || retained == null) {
+            val canAnimateExit = animations && retained != null && (snapshot.recorded || privateShield(retained!!))
+            if (!canAnimateExit) {
                 spatial.snapTo(0f)
                 effects.snapTo(0f)
             } else {
@@ -220,32 +250,46 @@ fun <T> KliszaScreenOverlay(
                 }
             }
             retained = null
+            snapshot.recorded = false
             currentExited()
         }
     }
     val shown = target ?: retained ?: return
     val slidePx = with(LocalDensity.current) { 18.dp.toPx() }
-    val exiting = target == null
-    CompositionLocalProvider(LocalOverlayActive provides !exiting) {
-        Surface(modifier.fillMaxSize()
-            .graphicsLayer {
-                val s = spatial.value.coerceIn(0f, 1f)
-                val e = effects.value.coerceIn(0f, 1f)
-                alpha = e
-                val scale = 0.965f + 0.035f * s
-                scaleX = scale
-                scaleY = scale
-                translationY = (1f - s) * slidePx
-            }
-            .then(if (exiting) Modifier.blockExitingLayer() else Modifier)) {
-            if (exiting && privateShield(shown)) {
-                Box(Modifier.fillMaxSize())
-            } else {
-                KliszaSectionTransition(shown, Modifier.fillMaxSize(), contentKey = routeKey) { route ->
+    val animModifier = modifier.fillMaxSize().graphicsLayer {
+        val s = spatial.value.coerceIn(0f, 1f)
+        val e = effects.value.coerceIn(0f, 1f)
+        alpha = e
+        val scale = 0.965f + 0.035f * s
+        scaleX = scale
+        scaleY = scale
+        translationY = (1f - s) * slidePx
+    }
+    if (target != null) {
+        val shield = privateShield(target)
+        CompositionLocalProvider(LocalOverlayActive provides true) {
+            Surface(animModifier.drawWithContent {
+                if (!shield) {
+                    layer.record { this@drawWithContent.drawContent() }
+                    snapshot.recorded = true
+                    drawLayer(layer)
+                } else {
+                    snapshot.recorded = false
+                    drawContent()
+                }
+            }) {
+                KliszaSectionTransition(target, Modifier.fillMaxSize(), contentKey = routeKey) { route ->
                     content(route)
                 }
             }
         }
+    } else {
+        // Non-touchable GPU replay unmounts the live overlay immediately so taps reach GalleryShell on frame 0.
+        val surfaceColor = MaterialTheme.colorScheme.surface
+        val shield = privateShield(shown)
+        Spacer(animModifier.clearAndSetSemantics { hideFromAccessibility() }.drawBehind {
+            if (shield || !snapshot.recorded) drawRect(surfaceColor) else drawLayer(layer)
+        })
     }
 }
 

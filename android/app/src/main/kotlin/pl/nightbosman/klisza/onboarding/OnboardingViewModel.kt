@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import java.io.IOException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import pl.nightbosman.klisza.cleaner.CleanerThreshold
@@ -37,12 +38,37 @@ class OnboardingViewModel(
     visibleCount: Flow<Int> = flowOf(0),
     initialSettings: AppSettings? = null,
 ) : ViewModel() {
+    private class PendingWrite(val transform: (AppSettings) -> AppSettings, val sortChange: Boolean, val success: () -> Unit)
+
     private val mutableState = MutableStateFlow(initialUiState(initialSettings))
     val state: StateFlow<OnboardingUiState> = mutableState.asStateFlow()
+    private val mutableDisplaySettings = MutableStateFlow(initialSettings)
+    // Reflects user edits on frame 0 before DataStore fsync finishes; reverts if persistence fails.
+    val displaySettings: StateFlow<AppSettings?> = mutableDisplaySettings.asStateFlow()
+    private var persistedSettings: AppSettings? = initialSettings
+    private val pendingWrites = ArrayDeque<PendingWrite>()
+    private val writeQueue = Channel<PendingWrite>(Channel.UNLIMITED)
     private var settingsJob: Job? = null
 
     init {
         readSettings()
+        viewModelScope.launch {
+            for (write in writeQueue) {
+                try {
+                    repository.update(write.transform)
+                    pendingWrites.remove(write)
+                    persistedSettings = persistedSettings?.let(write.transform)
+                    recomputeDisplaySettings()
+                    write.success()
+                } catch (_: IOException) {
+                    pendingWrites.remove(write)
+                    recomputeDisplaySettings()
+                    mutableState.update { it.copy(problem = OnboardingProblem.WRITE_SETTINGS, sortWriteFailed = write.sortChange) }
+                } finally {
+                    if (pendingWrites.isEmpty()) mutableState.update { it.copy(saving = false) }
+                }
+            }
+        }
         viewModelScope.launch { initialIndex.collect { index -> mutableState.update { it.copy(index = index) } } }
         // Counting the whole index is only shown during onboarding; skip it on normal gallery launches.
         viewModelScope.launch {
@@ -50,6 +76,11 @@ class OnboardingViewModel(
                 .flatMapLatest { active -> if (active) visibleCount else emptyFlow() }
                 .collect { count -> mutableState.update { it.copy(visibleCount = count) } }
         }
+    }
+
+    private fun recomputeDisplaySettings() {
+        val base = persistedSettings
+        mutableDisplaySettings.value = if (base == null) null else pendingWrites.fold(base) { acc, item -> item.transform(acc) }
     }
 
     private fun initialUiState(initialSettings: AppSettings?): OnboardingUiState {
@@ -73,8 +104,13 @@ class OnboardingViewModel(
         settingsJob = viewModelScope.launch {
             repository.settings.catch { error ->
                 if (error !is IOException) throw error
+                persistedSettings = null
+                pendingWrites.clear()
+                mutableDisplaySettings.value = null
                 mutableState.update { it.copy(settings = null, problem = OnboardingProblem.READ_SETTINGS) }
             }.collect { settings ->
+                persistedSettings = settings
+                recomputeDisplaySettings()
                 mutableState.update { current ->
                     val step = guardedStep(current, current.access, settings)
                     saved["step"] = step.name
@@ -177,7 +213,7 @@ class OnboardingViewModel(
     }
 
     private fun guardedStep(current: OnboardingUiState, access: MediaAccess, settings: AppSettings?): OnboardingStep {
-        val needsMedia = current.step !in listOf(OnboardingStep.WELCOME, OnboardingStep.MEDIA) ||
+        val needsMedia = (current.step != OnboardingStep.WELCOME && current.step != OnboardingStep.MEDIA) ||
             (settings?.onboardingCompleted == true && !current.reviewing)
         return if (!access.canReadMedia && needsMedia) OnboardingStep.MEDIA else current.step
     }
@@ -188,17 +224,11 @@ class OnboardingViewModel(
     }
 
     private fun writeSettings(transform: (AppSettings) -> AppSettings, sortChange: Boolean = false, success: () -> Unit = {}) {
-        if (state.value.saving || state.value.settings == null) return
+        if (state.value.settings == null) return
+        val write = PendingWrite(transform, sortChange, success)
+        pendingWrites.addLast(write)
+        recomputeDisplaySettings()
         mutableState.update { it.copy(saving = true, problem = null, sortWriteFailed = false) }
-        viewModelScope.launch {
-            try {
-                repository.update(transform)
-                success()
-            } catch (_: IOException) {
-                mutableState.update { it.copy(problem = OnboardingProblem.WRITE_SETTINGS, sortWriteFailed = sortChange) }
-            } finally {
-                mutableState.update { it.copy(saving = false) }
-            }
-        }
+        writeQueue.trySend(write)
     }
 }

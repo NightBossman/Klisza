@@ -55,6 +55,14 @@ internal sealed interface PairingStep {
     data class Failure(val code: ErrorCode) : PairingStep
 }
 
+internal data class CiemniaSettingsState(
+    val device: PairedDevice? = null,
+    val saving: Boolean = false,
+    val storageFailed: Boolean = false,
+    val queueMode: QueueMode = QueueMode.IMMEDIATE,
+    val queueSettingsFailed: Boolean = false,
+)
+
 internal data class CiemniaState(
     val device: PairedDevice? = null,
     val loading: Boolean = false,
@@ -68,15 +76,18 @@ internal data class CiemniaState(
     val connection: CiemniaConnection.Connected? = null,
     val queueMode: QueueMode = QueueMode.IMMEDIATE,
     val batchProgress: BatchProgress? = null,
+    val activeBatchId: String? = null,
     val transferError: ErrorCode? = null,
     val hasFailedTransfers: Boolean = false,
     val queueSettingsFailed: Boolean = false,
     val eventLogFailed: Boolean = false,
 ) {
     val transferProgress get() = batchProgress?.percent?.div(100f)
+    val transferring get() = activeBatchId != null || batchProgress != null
     val indicator: CiemniaIndicator
         get() = CiemniaIndicator.resolve(device != null, opened, discovered.isNotEmpty(), recentlyReached,
             transferProgress, hasFailedTransfers || transferError?.errorClass == ErrorClass.PERMANENT)
+    fun toSettingsState() = CiemniaSettingsState(device, saving, storageFailed, queueMode, queueSettingsFailed)
 }
 
 internal data class DiagnosticsState(
@@ -96,9 +107,14 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
     private val preferences = context.getSharedPreferences("ciemnia-ui", Context.MODE_PRIVATE)
     private val mutableState = MutableStateFlow(CiemniaState(loading = true, opened = preferences.getBoolean("opened", false)))
     val state = mutableState.asStateFlow()
-    // Expose only the compact indicator so gallery chrome does not recompose on transfer speed or polling ticks.
-    val indicator: StateFlow<CiemniaIndicator> = state.map { it.indicator }.distinctUntilChanged()
-        .stateIn(viewModelScope, SharingStarted.Eagerly, mutableState.value.indicator)
+    // Keep high-frequency transfer progress outside CiemniaState so hub and settings do not recompose per tick.
+    val batchProgress: StateFlow<BatchProgress?> = transferWork?.progress ?: MutableStateFlow(null)
+    val settingsState: StateFlow<CiemniaSettingsState> = state.map { it.toSettingsState() }.distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), mutableState.value.toSettingsState())
+    val indicator: StateFlow<CiemniaIndicator> = combine(state, batchProgress) { s, progress ->
+        CiemniaIndicator.resolve(s.device != null, s.opened, s.discovered.isNotEmpty(), s.recentlyReached,
+            progress?.percent?.div(100f), s.hasFailedTransfers || s.transferError?.errorClass == ErrorClass.PERMANENT)
+    }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.Eagerly, mutableState.value.indicator)
     private val foreground = MutableStateFlow(false)
     private val hubVisible = MutableStateFlow(false)
     private val refresh = MutableStateFlow(0L)
@@ -165,9 +181,10 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
             }
         }
         if (transferWork != null) viewModelScope.launch {
-            combine(transferWork.progress, queue?.transferError ?: flowOf(null), ::Pair).collect { (progress, code) ->
-                val error = ErrorCode.entries.firstOrNull { it.wireCode == code }
-                mutableState.update { it.copy(batchProgress = progress, transferError = error) }
+            val activeBatch = transferWork.progress.map { it?.batchId }.distinctUntilChanged()
+            combine(activeBatch, queue?.transferError ?: flowOf(null), ::Pair).collect { (batchId, code) ->
+                val error = code?.let(ERROR_CODES_BY_WIRE::get)
+                mutableState.update { it.copy(activeBatchId = batchId, transferError = error) }
             }
         }
     }
@@ -450,5 +467,6 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
     private companion object {
         const val REACHABLE_MS = 60_000L
         const val HUB_REFRESH_MS = 10_000L
+        val ERROR_CODES_BY_WIRE = ErrorCode.entries.associateBy { it.wireCode }
     }
 }

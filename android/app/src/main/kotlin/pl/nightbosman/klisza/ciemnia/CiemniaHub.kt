@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.StateFlow
 import pl.nightbosman.klisza.BackTitle
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.designsystem.*
@@ -204,7 +205,7 @@ private fun HubConnection(state: CiemniaState, cameraProblem: Int?, onScan: (() 
             Text(stringResource(R.string.ciemnia_unpaired_description))
             Text(stringResource(R.string.ciemnia_pair_instructions))
         } else {
-            DarkroomStatusCard(device.name, state.connection, state.transferProgress != null, onDiagnose,
+            DarkroomStatusCard(device.name, state.connection, state.transferring, onDiagnose,
                 onDisconnect, disconnectEnabled = !state.saving)
         }
         when (val step = state.step) {
@@ -253,6 +254,12 @@ private fun PairingProgress(label: Int) {
 internal fun PairingMessage(message: Int) {
     Text(stringResource(message), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         color = MaterialTheme.colorScheme.error)
+}
+
+@Composable
+internal fun CiemniaStatusIcon(indicatorFlow: StateFlow<CiemniaIndicator>?, fallback: CiemniaIndicator, onClick: () -> Unit) {
+    val indicator = indicatorFlow?.collectAsStateWithLifecycle()?.value ?: fallback
+    CiemniaStatusIcon(indicator, onClick)
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

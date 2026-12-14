@@ -332,7 +332,7 @@ internal class CiemniaTransferWork(private val context: Context, private val que
                         val progress = current.copy(completed = completed, percent = percent,
                             bytesPerSecond = (transferred * 1000.0 / elapsed).toLong())
                         updates.value = progress
-                        if (now - lastUiAt >= 250L || completed != lastUiCompleted || percent != lastUiPercent) {
+                        if (now - lastUiAt >= 250L || (completed >= current.total && completed != lastUiCompleted)) {
                             lastUiAt = now
                             lastUiCompleted = completed
                             lastUiPercent = percent

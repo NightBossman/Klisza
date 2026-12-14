@@ -1,5 +1,6 @@
 package pl.nightbosman.klisza.core.designsystem
 
+import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -9,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import pl.nightbosman.klisza.core.model.PolishFormats
@@ -16,6 +18,13 @@ import pl.nightbosman.klisza.core.model.PolishFormats
 @Composable
 fun polishStringResource(@StringRes id: Int, vararg formatArgs: Any): String {
     val value = if (formatArgs.isEmpty()) stringResource(id) else stringResource(id, *formatArgs)
+    return remember(value) { PolishFormats.text(value) }
+}
+
+@Composable
+fun polishPluralStringResource(@PluralsRes id: Int, count: Int, vararg formatArgs: Any): String {
+    val value = if (formatArgs.isEmpty()) pluralStringResource(id, count)
+    else pluralStringResource(id, count, *formatArgs)
     return remember(value) { PolishFormats.text(value) }
 }
 

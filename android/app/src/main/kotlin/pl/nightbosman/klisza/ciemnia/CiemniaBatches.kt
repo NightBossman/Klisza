@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.ceil
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.albums.CoverImage
@@ -44,8 +45,8 @@ internal fun LazyListScope.ciemniaBatches(
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onReveal: (String, String?, Boolean) -> Unit,
     errors: LazyListScope.() -> Unit,
 ) {
-    val progress = state.batchProgress
-    val active = batches.firstOrNull { it.batch.batchId == progress?.batchId && it.batch.finishedAtMs == null }
+    val activeBatchId = state.activeBatchId ?: state.batchProgress?.batchId
+    val active = batches.firstOrNull { it.batch.batchId == activeBatchId && it.batch.finishedAtMs == null }
     val pending = batches.filter { it.batch.finishedAtMs == null && it != active }
     val history = batches.filter { it.batch.finishedAtMs != null }
     item("sending_heading") {
@@ -54,8 +55,8 @@ internal fun LazyListScope.ciemniaBatches(
             if (active == null) Text(stringResource(R.string.ciemnia_hub_empty_active))
         }
     }
-    if (active != null && progress != null) {
-        hubBatch(active, progress, state, model, expanded, entries, onExpand, onCancel, loadThumbnail, onReveal)
+    if (active != null) {
+        hubBatch(active, model.batchProgress, state, model, expanded, entries, onExpand, onCancel, loadThumbnail, onReveal)
     }
     item("queue_heading") {
         Column(verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
@@ -86,7 +87,7 @@ internal fun LazyListScope.ciemniaBatches(
 }
 
 private fun LazyListScope.hubBatch(
-    summary: HubBatch, progress: BatchProgress?, state: CiemniaState, model: CiemniaViewModel,
+    summary: HubBatch, progressFlow: StateFlow<BatchProgress?>?, state: CiemniaState, model: CiemniaViewModel,
     expanded: String?, entries: List<HubTransferEntry>, onExpand: (String?) -> Unit, onCancel: (String) -> Unit,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onReveal: (String, String?, Boolean) -> Unit,
 ) {
@@ -98,7 +99,7 @@ private fun LazyListScope.hubBatch(
     val canSend = model.canSendInBackground && receiver != null && (batch.ciemniaId == null || batch.ciemniaId == receiver)
     item("batch-$id") {
         val previews by remember(model, id) { model.batchEntries(id, limit = 4) }.collectAsStateWithLifecycle(emptyList())
-        HubBatchCard(summary, previews, progress, open, onExpand = { onExpand(if (open) null else id) },
+        HubBatchCard(summary, previews, progressFlow, open, onExpand = { onExpand(if (open) null else id) },
             onAction = { action ->
                 if (action == HubTransferAction.CANCEL) onCancel(id) else model.transferAction(action, id)
             }, canEdit = model.canSendInBackground, canSend = canSend, loadThumbnail = loadThumbnail)
@@ -121,11 +122,12 @@ private fun HubHeading(text: Int) {
 
 @Composable
 private fun HubBatchCard(
-    summary: HubBatch, previews: List<HubTransferEntry>, progress: BatchProgress?, expanded: Boolean, onExpand: () -> Unit,
+    summary: HubBatch, previews: List<HubTransferEntry>, progressFlow: StateFlow<BatchProgress?>?, expanded: Boolean, onExpand: () -> Unit,
     onAction: (HubTransferAction) -> Unit, canEdit: Boolean, canSend: Boolean, loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?,
 ) {
     val batch = summary.batch
     val finished = batch.finishedAtMs != null
+    val active = progressFlow != null
     val whenShown = batch.finishedAtMs ?: batch.createdAtMs
     val date = remember(whenShown) {
         PolishFormats.date("d MMMM yyyy, HH:mm").format(Instant.ofEpochMilli(whenShown).atZone(ZoneId.systemDefault()))
@@ -134,12 +136,10 @@ private fun HubBatchCard(
         Column(Modifier.padding(KliszaSpacing.screen), verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit * 2)) {
             Text(date, style = MaterialTheme.typography.titleMedium)
             val count = if (finished && summary.receivedCount > 0) summary.receivedCount else summary.itemCount
-            val items = PolishFormats.text(pluralStringResource(R.plurals.ciemnia_hub_item_count, count,
-                PolishFormats.number().format(count)))
+            val items = polishPluralStringResource(R.plurals.ciemnia_hub_item_count, count, PolishFormats.number().format(count))
             val bytes = if (finished && summary.receivedCount > 0) summary.receivedBytes else summary.queuedBytes
             Text(stringResource(R.string.ciemnia_hub_batch_size, items, PolishFormats.bytes(bytes)))
-            if (progress != null) HubProgress(progress,
-                if (progress.entireBatch) summary.remainingBytes else summary.priorityRemainingBytes)
+            if (active) HubProgressHost(progressFlow, summary.remainingBytes, summary.priorityRemainingBytes)
             else Text(stringResource(if (finished || batch.state == TransferState.PAUSED) batch.state.label()
                 else R.string.ciemnia_hub_queued), style = MaterialTheme.typography.bodySmall)
             if (previews.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState(),
@@ -152,7 +152,7 @@ private fun HubBatchCard(
                     Text(stringResource(if (expanded) R.string.ciemnia_hub_hide_items else R.string.ciemnia_hub_show_items))
                 }
                 if (canEdit && !finished) {
-                    if (progress != null) KliszaTextButton({ onAction(HubTransferAction.PAUSE) }) {
+                    if (active) KliszaTextButton({ onAction(HubTransferAction.PAUSE) }) {
                         Text(stringResource(R.string.ciemnia_transfer_pause))
                     }
                     if (batch.state == TransferState.PAUSED) KliszaTextButton({ onAction(HubTransferAction.RESUME) }, enabled = canSend) {
@@ -160,7 +160,7 @@ private fun HubBatchCard(
                     }
                     KliszaTextButton({ onAction(HubTransferAction.CANCEL) }) { Text(stringResource(R.string.add_album_cancel)) }
                 }
-                if (canSend && progress == null && (batch.state == TransferState.FAILED || summary.failedCount > 0) &&
+                if (canSend && !active && (batch.state == TransferState.FAILED || summary.failedCount > 0) &&
                     batch.state != TransferState.PAUSED) {
                     KliszaTextButton({ onAction(HubTransferAction.RETRY_FAILED) }) {
                         Text(stringResource(R.string.ciemnia_hub_retry_failed))
@@ -169,6 +169,12 @@ private fun HubBatchCard(
             }
         }
     }
+}
+
+@Composable
+private fun HubProgressHost(progressFlow: StateFlow<BatchProgress?>, remainingBytes: Long, priorityRemainingBytes: Long) {
+    val progress = progressFlow.collectAsStateWithLifecycle().value ?: return
+    HubProgress(progress, if (progress.entireBatch) remainingBytes else priorityRemainingBytes)
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

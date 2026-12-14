@@ -15,12 +15,15 @@ object PolishFormats {
     private val units = Regex("(?<=\\d) +(?=(?:B|kB|KB|MB|GB|TB|px|dp|sp|ms|s|min|h|Hz|%)(?:/s)?(?![\\p{L}\\p{N}_]))")
     private val dateCache = ConcurrentHashMap<String, DateTimeFormatter>()
     private val decimalFormat = ThreadLocal.withInitial { createNumberFormat() }
+    private val numberFormat = ThreadLocal.withInitial { createNumberFormat() }
 
     private fun createNumberFormat(): DecimalFormat = (NumberFormat.getNumberInstance(locale) as DecimalFormat).apply {
         decimalFormatSymbols = DecimalFormatSymbols(locale).apply { groupingSeparator = '\u00a0' }
     }
 
-    fun number(): NumberFormat = createNumberFormat()
+    fun number(): NumberFormat = numberFormat.get()!!.apply { maximumFractionDigits = 3 }
+
+    fun number(maxFractionDigits: Int): NumberFormat = createNumberFormat().apply { maximumFractionDigits = maxFractionDigits }
 
     fun quantity(value: Number, unit: String, fractionDigits: Int = 1): String {
         require(fractionDigits in 0..3)

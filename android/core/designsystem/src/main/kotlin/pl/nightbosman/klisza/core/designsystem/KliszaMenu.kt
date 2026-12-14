@@ -46,7 +46,6 @@ class MenuScrimState {
 val LocalMenuScrim = staticCompositionLocalOf<MenuScrimState?> { null }
 
 /** Dims the content with the theme's dialog dim amount while any [KliszaDropdownMenu] is open. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MenuScrimHost(content: @Composable () -> Unit) {
     val state = remember { MenuScrimState() }
@@ -54,16 +53,22 @@ fun MenuScrimHost(content: @Composable () -> Unit) {
     val dim = remember(context) {
         context.obtainStyledAttributes(intArrayOf(android.R.attr.backgroundDimAmount)).use { it.getFloat(0, .6f) }
     }
-    val spec = if (LocalKliszaAnimationsEnabled.current) MaterialTheme.motionScheme.fastEffectsSpec<Float>() else snap()
-    val alpha = animateFloatAsState(if (state.visible) dim else 0f, spec, label = "menuScrim")
     CompositionLocalProvider(LocalMenuScrim provides state) {
         Box {
             content()
-            Spacer(Modifier.matchParentSize().testTag("menu_scrim").drawBehind {
-                if (alpha.value > 0f) drawRect(Color.Black, alpha = alpha.value)
-            })
+            MenuScrimOverlay(state, dim, Modifier.matchParentSize())
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun MenuScrimOverlay(state: MenuScrimState, dim: Float, modifier: Modifier) {
+    val spec = if (LocalKliszaAnimationsEnabled.current) MaterialTheme.motionScheme.fastEffectsSpec<Float>() else snap()
+    val alpha = animateFloatAsState(if (state.visible) dim else 0f, spec, label = "menuScrim")
+    Spacer(modifier.testTag("menu_scrim").drawBehind {
+        if (alpha.value > 0f) drawRect(Color.Black, alpha = alpha.value)
+    })
 }
 
 @Composable
@@ -93,10 +98,13 @@ fun KliszaMenuItem(entry: KliszaMenuEntry, close: () -> Unit, color: Color = Col
 /** Rows in Polish alphabetical order, then the destructive row under a divider. */
 @Composable
 fun KliszaSortedMenuItems(entries: List<KliszaMenuEntry>, close: () -> Unit, destructive: KliszaMenuEntry? = null) {
-    val collator = remember { Collator.getInstance(PolishFormats.locale) }
-    entries.sortedWith(compareBy(collator) { it.label }).forEach { KliszaMenuItem(it, close) }
+    val sorted = remember(entries) {
+        val collator = Collator.getInstance(PolishFormats.locale)
+        entries.sortedWith(compareBy(collator) { it.label })
+    }
+    sorted.forEach { KliszaMenuItem(it, close) }
     if (destructive != null) {
-        if (entries.isNotEmpty()) HorizontalDivider(Modifier.padding(vertical = 4.dp).testTag("menu_divider"),
+        if (sorted.isNotEmpty()) HorizontalDivider(Modifier.padding(vertical = 4.dp).testTag("menu_divider"),
             thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
         KliszaMenuItem(destructive, close, MaterialTheme.colorScheme.error)
     }

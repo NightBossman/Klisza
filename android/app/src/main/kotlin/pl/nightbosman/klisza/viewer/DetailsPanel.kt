@@ -123,7 +123,7 @@ internal fun DetailsPanelContent(item: GridMediaItem, uri: Uri, indexed: Indexed
                 DetailsSection(R.string.details_capture) {
                     content?.camera?.let { CameraDetails(it) }
                     content?.coordinates?.let {
-                        val coordinate = remember { PolishFormats.number().apply { maximumFractionDigits = 6 } }
+                        val coordinate = remember { PolishFormats.number(6) }
                         DetailValue(R.string.details_gps, stringResource(R.string.details_coordinates,
                             coordinate.format(it.latitude), coordinate.format(it.longitude)))
                     }
@@ -174,7 +174,7 @@ private fun CameraDetails(camera: CameraMetadata) {
         val formatted = if (denominator > 1 && abs(inverse - denominator) / inverse < .01) {
             stringResource(R.string.details_exposure_fraction, number.format(denominator))
         } else {
-            val decimal = remember { PolishFormats.number().apply { maximumFractionDigits = 8 } }
+            val decimal = remember { PolishFormats.number(8) }
             stringResource(R.string.details_exposure_seconds, decimal.format(it))
         }
         DetailValue(R.string.details_exposure, formatted)
