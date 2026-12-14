@@ -100,6 +100,8 @@ Kolejność: O1 i O2 idą przed ikonami, bo publiczne repozytorium ma minuty Git
     - `LICENSE`, `SECURITY.md` i szablony zgłoszeń są w repozytorium;
     - README nie zawiera instrukcji dla prywatnego repozytorium.
 
+  Wynik (2026-12-14): Audyt historii, plików i GitHuba nie zostawił otwartych pozycji, a jedyne znalezisko, imię w przykładzie testu, zastąpiono fikcyjnym (D-413). Po sprawdzeniu zgodności wszystkich zależności `LICENSE` zawiera tekst GPL-3.0 z linią praw autorskich, a Cargo i wykaz licencji podają GPL-3.0-or-later (D-414). `SECURITY.md`, formularze „Błąd” i „Propozycja”, README bez instrukcji dla prywatnego repozytorium, `docs/plans/LOOP-1-ODBIOR.md` i filtr `paths` są w repozytorium (D-415).
+
 - **O2 · Upublicznienie i ustawienia repozytorium.**
   - Zawartość:
     - **Widoczność:** zmiana na publiczną po wyraźnym „tak” właściciela w rozmowie (`gh repo edit --visibility public`) albo przez właściciela w ustawieniach. Upublicznienie odsłania całą historię, dotychczasowe wydania i logi Actions.
