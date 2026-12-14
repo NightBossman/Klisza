@@ -1,7 +1,8 @@
 # Licencje zależności
 
-Ten wykaz obejmuje składniki osób trzecich używane w Kliszy, Ciemni oraz
-w narzędziach projektu. Zastrzeżenie praw do projektu opisuje [LICENSE](LICENSE).
+Klisza i Ciemnia są wolnym oprogramowaniem na licencji [GNU GPL 3.0](https://www.gnu.org/licenses/gpl-3.0.html)
+lub dowolnej późniejszej wersji (GPL-3.0-or-later). Pełny tekst licencji jest w pliku [LICENSE](LICENSE).
+Ten wykaz obejmuje składniki osób trzecich używane w Kliszy, Ciemni oraz w narzędziach projektu.
 
 ## Generator danych demonstracyjnych (B1)
 

@@ -2498,3 +2498,11 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
     - Lokalny schowek z przerwanej sesji zawiera tylko dokument planu i nie jest wypychany.
   - Skaner sekretów nie był użyty, bo nie było zgody na pobranie. Dosłowne wartości z maszyny właściciela sprawdzają więcej niż ogólne wzorce skanera.
 - **Dlaczego:** Upublicznienie w O2 odsłania całą historię, wydania i logi. Wyszukiwanie dosłownych wartości daje pewność bez publikowania ich w dzienniku.
+
+### D-414 · Licencja GPL-3.0-or-later po sprawdzeniu zależności (etap O1)
+- **Decyzja:** `LICENSE` zawiera linię praw autorskich NightBossman i niezmieniony tekst GNU GPL 3.0 (zgodny bajt w bajt z `gpl-3.0.txt` FSF, SHA-256 `3972dc97…`). Wersję „lub dowolną późniejszą” podają README, wstęp `THIRD_PARTY_NOTICES.md` i pole `license = "GPL-3.0-or-later"` we wspólnych metadanych pakietów Cargo.
+  - Licencje wszystkich pakietów z `Cargo.lock` i zależności czasu działania Kliszy (POM-y z `releaseRuntimeClasspath`) są zgodne z GPL-3.0: MIT, Apache-2.0, BSD, ISC, Zlib, Unlicense, 0BSD i Unicode-3.0.
+  - Wyjątki nie trafiają do dystrybuowanego kodu: JUnit (EPL-1.0) działa tylko w testach, JDK Temurin i FFmpeg tylko przy budowaniu. Font Instrument Sans (OFL-1.1) jest dołączany do APK jako osobny plik z licencją, na co OFL pozwala.
+  - CRT MSVC linkowany statycznie, Rich Edit i API Androida to biblioteki systemowe w rozumieniu GPL.
+  - Teksty aplikacji nie mówią o zastrzeżonych prawach. Klisza nie ma ekranu licencji, a okno „O programie Ciemnia” pokazuje `THIRD_PARTY_NOTICES.md`, którego wstęp odsyłał do zastrzeżenia praw. Teraz podaje GPL-3.0-or-later z odnośnikiem do tekstu licencji.
+- **Dlaczego:** Plan O1 wymaga sprawdzenia zależności przed zmianą licencji (D-409). GitHub rozpoznaje licencję po samym tekście, więc dopisek o późniejszych wersjach w `LICENSE` mógłby zepsuć to rozpoznanie.
