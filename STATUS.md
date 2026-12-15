@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 1.0.12 · Aktywna pętla: 2 (docs/plans/LOOP-2.md) · Pętla 1 zamknięta (docs/plans/LOOP-1.md)
-Bieżący etap: O6 · Strona na GitHub Pages (nierozpoczęty)
+Bieżący etap: O6 · Strona na GitHub Pages (w toku)
 
 ## Kategorie
 Pętla 2: O ⏳ (O1–O5 ✅) · Pętla 1: A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ · H ✅ · T ✅ · W ✅
@@ -21,7 +21,8 @@ Pętla 2: O ⏳ (O1–O5 ✅) · Pętla 1: A ✅ · P ✅ · R ✅ · B ✅ · C
 - Dalej wydanie 1.1.0 z pierwszym sprawdzeniem `gh attestation verify`. Kolejne kategorie pętli 2 dopisuje właściciel.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- O6: `site/` gotowe (HTML, CSS, font, kopie ikon i zrzutów), DS-STRONA-1–4 w DESIGN 15, drzewo w `struktura.md`. Lokalnie 6 rozmiarów × 2 motywy bez przewijania.
+- Zostało: `pages.yml` (upload-pages-artifact v5.0.0 `fc324d35…`, deploy-pages v5.0.1 `368f8252…`), `!site/**` w `ci.yml`, ci-actions i THIRD_PARTY_NOTICES, włączenie Pages (`build_type=workflow`), sprawdzenie opublikowanej strony, pole Website, README, D-428.
 
 ## Zadania właściciela (najwyżej 5)
 - Wgraj nowy obraz podglądu `assets/social/social-preview.png` w Settings → General → Social preview repozytorium (GitHub nie ma do tego API) i obejrzyj README w jasnym i ciemnym motywie GitHuba.

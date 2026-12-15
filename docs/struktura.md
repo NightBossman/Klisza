@@ -19,7 +19,8 @@ Monorepo (D-003). Ten plik opisuje, gdzie co leży i jakie zależności są dozw
 ├── rust-toolchain.toml          przypięta wersja stabilna, cel x86_64-pc-windows-msvc
 ├── .github/workflows/
 │   ├── ci.yml                   push poza samą dokumentacją: buildy, testy, repo-guard, kontrole generatorów
-│   └── release.yml              tag v*: podpisany APK, ciemnia.exe, GitHub Release
+│   ├── release.yml              tag v*: podpisany APK, ciemnia.exe, GitHub Release
+│   └── pages.yml                zmiana site/**: strona projektu na GitHub Pages (DS-STRONA-1)
 ├── android/                     Klisza (Gradle)
 │   ├── settings.gradle.kts
 │   ├── build.gradle.kts
@@ -52,6 +53,7 @@ Monorepo (D-003). Ten plik opisuje, gdzie co leży i jakie zależności są dozw
 │   ├── readme/                  źródła banera README (jasny i ciemny)
 │   ├── social/                  obraz podglądu repozytorium
 │   └── design-makieta.png
+├── site/                        strona projektu: HTML, CSS, font i kopie grafik (DS-STRONA-2)
 └── docs/
     ├── SLOWNIK.md  DECISIONS.md  PROTOCOL.md  SPEC-KLISZA.md  SPEC-CIEMNIA.md  DESIGN.md  struktura.md
     ├── plans/LOOP-1.md          plan pętli 1; kolejne pętle: LOOP-2.md itd.
