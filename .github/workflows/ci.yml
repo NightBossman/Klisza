@@ -3,13 +3,14 @@ name: CI
 on:
   push:
     branches: ['**']
-    # Pushes of documentation, the licence or issue forms skip CI; files read by builds or tests still run it.
+    # Pushes of documentation, the licence, issue forms or the project page skip CI; files read by builds or tests still run it.
     paths:
       - '**'
       - '!docs/**'
       - '!**/*.md'
       - '!LICENSE'
       - '!.github/ISSUE_TEMPLATE/**'
+      - '!site/**'
       - 'docs/DESIGN.md'
       - 'docs/PROTOCOL.md'
       - 'docs/TESTY-PROTOKOLU.md'

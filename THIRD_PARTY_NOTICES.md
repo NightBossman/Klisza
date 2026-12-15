@@ -55,7 +55,7 @@ Biblioteki Compose dziedziczą dokładne wersje z BOM. Kolejne zależności doch
 | AndroidX WorkManager: runtime, testing tylko w testach | 2.12.0 | Apache-2.0, [AndroidX](https://developer.android.com/jetpack/androidx/releases/work) |
 | AndroidX Test Runner / Ext JUnit / UI Automator | 1.7.0 / 1.3.0 / 2.3.0 | Apache-2.0, [AndroidX Test](https://github.com/android/android-test) |
 | JUnit | 4.13.2 | EPL-1.0, [JUnit](https://github.com/junit-team/junit4/blob/r4.13.2/LICENSE-junit.txt) |
-| Instrument Sans, zmienny font normalny | 1.000 | SIL OFL-1.1, [Google Fonts](https://github.com/google/fonts/tree/0b58fb370093f9a9f4ff785d94405710b79de67c/ofl/instrumentsans); pełna licencja w `android/core/designsystem/src/main/assets/licenses/InstrumentSans-OFL.txt` |
+| Instrument Sans, zmienny font normalny | 1.000 | SIL OFL-1.1, [Google Fonts](https://github.com/google/fonts/tree/0b58fb370093f9a9f4ff785d94405710b79de67c/ofl/instrumentsans); pełna licencja w `android/core/designsystem/src/main/assets/licenses/InstrumentSans-OFL.txt`, a strona projektu podaje ją w `site/fonts/OFL.txt` |
 
 Font pobrano z rewizji `0b58fb370093f9a9f4ff785d94405710b79de67c`.
 SHA-256 pliku `instrument_sans.ttf`: `b24f1812584816958afcf22e22d08e44318c5e51651e25d2438efdde389b33b1`.
@@ -127,7 +127,11 @@ Rewizje akcji są przypięte w workflow i w workspace.metadata.ci-actions w Carg
 | actions/upload-artifact | 7.0.2 | MIT, [źródło](https://github.com/actions/upload-artifact/tree/cf430e030ddbb5b0abf93d22962f4752f3646cd9) |
 | actions/download-artifact | 8.0.2 | MIT, [źródło](https://github.com/actions/download-artifact/tree/9000827ccba6bdab643e8b6fd33ac0654aef8333) |
 | actions/attest | 4.2.2 | MIT, [źródło](https://github.com/actions/attest/tree/1e69f48acb82d1966a394da916b4c1698aa569d6) |
+| actions/upload-pages-artifact | 5.0.0 | MIT, [źródło](https://github.com/actions/upload-pages-artifact/tree/fc324d3547104276b827a68afc52ff2a11cc49c9) |
+| actions/deploy-pages | 5.0.1 | MIT, [źródło](https://github.com/actions/deploy-pages/tree/368f82528645a54fb793d4d04e342629a3f51346) |
 | Eclipse Temurin JDK | 21 | GPL-2.0 z Classpath Exception, [Adoptium](https://adoptium.net/about/) |
+
+Akcje Pages publikują stronę projektu z `site/` (DS-STRONA-1). actions/upload-pages-artifact uruchamia actions/upload-artifact 7.0.0, przypiętą przez jej autorów do rewizji bbbca2ddaa5d8feaa63e36b76fdaad77386f024f.
 
 GitHub-hosted runners dostarczają PowerShell, GitHub CLI, Android SDK i narzędzia systemowe. Nie są kopiowane do dystrybucji Kliszy ani Ciemni.
 

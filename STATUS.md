@@ -21,8 +21,9 @@ Pętla 2: O ⏳ (O1–O5 ✅) · Pętla 1: A ✅ · P ✅ · R ✅ · B ✅ · C
 - Dalej wydanie 1.1.0 z pierwszym sprawdzeniem `gh attestation verify`. Kolejne kategorie pętli 2 dopisuje właściciel.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- O6: `site/` gotowe (HTML, CSS, font, kopie ikon i zrzutów), DS-STRONA-1–4 w DESIGN 15, drzewo w `struktura.md`. Lokalnie 6 rozmiarów × 2 motywy bez przewijania.
-- Zostało: `pages.yml` (upload-pages-artifact v5.0.0 `fc324d35…`, deploy-pages v5.0.1 `368f8252…`), `!site/**` w `ci.yml`, ci-actions i THIRD_PARTY_NOTICES, włączenie Pages (`build_type=workflow`), sprawdzenie opublikowanej strony, pole Website, README, D-428.
+- O6: `site/` (32e7b8e), DS-STRONA-1–4 w DESIGN 15. Lokalnie 6 rozmiarów × 2 motywy bez przewijania.
+- Krok 2: `pages.yml` (upload i deploy przypięte do SHA), `!site/**` w `ci.yml`, ci-actions, THIRD_PARTY_NOTICES. Pages włączone przez API (`build_type=workflow`, środowisko `github-pages` tylko z `main`).
+- Zostało: push i przebieg Pages, sprawdzenie opublikowanej strony (200, sieć, 6 rozmiarów × 2 motywy, pobieranie), pole Website, README, D-428, wynik w planie.
 
 ## Zadania właściciela (najwyżej 5)
 - Wgraj nowy obraz podglądu `assets/social/social-preview.png` w Settings → General → Social preview repozytorium (GitHub nie ma do tego API) i obejrzyj README w jasnym i ciemnym motywie GitHuba.
