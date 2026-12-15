@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
-Wersja: 1.0.12 · Aktywna pętla: 2 (docs/plans/LOOP-2.md) · Pętla 1 zamknięta (docs/plans/LOOP-1.md)
-Bieżący etap: zamknięcie kategorii O · wydanie 1.1.0 (nierozpoczęte)
+Wersja: 1.1.0 · Aktywna pętla: 2 (docs/plans/LOOP-2.md) · Pętla 1 zamknięta (docs/plans/LOOP-1.md)
+Bieżący etap: zamknięcie kategorii O · wydanie 1.1.0 (w toku)
 
 ## Kategorie
 Pętla 2: O ⏳ (O1–O6 ✅, zostało wydanie 1.1.0) · Pętla 1: A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ · H ✅ · T ✅ · W ✅
@@ -21,7 +21,8 @@ Pętla 2: O ⏳ (O1–O6 ✅, zostało wydanie 1.1.0) · Pętla 1: A ✅ · P �
 - Potem kolejne kategorie pętli 2 dopisuje właściciel.
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- Wydanie 1.1.0: wersja w Cargo, Gradle (`versionCode` 10100) i README, `[1.1.0]` w CHANGELOG, D-429, `release-metadata.ps1` przechodzi.
+- Zostało: CI na commicie wydania, tag `v1.1.0` (nie da się go przenieść, PULAPKI), workflow Release, `gh attestation verify` obu plików, sprawdzenie i instalacja pobranego APK na POCO, lista kontrolna O w zadaniach właściciela.
 
 ## Zadania właściciela (najwyżej 5)
 - Wgraj nowy obraz podglądu `assets/social/social-preview.png` w Settings → General → Social preview repozytorium (GitHub nie ma do tego API) i obejrzyj README w jasnym i ciemnym motywie GitHuba oraz [stronę projektu](https://nightbossman.github.io/Klisza/) na komputerze i telefonie: bez przewijania w obu motywach, przyciski pobierania działają.

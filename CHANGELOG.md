@@ -4,6 +4,17 @@ Zmiany w Kliszy i Ciemni widoczne dla użytkownika. Format według [Keep a Chang
 
 ## [Nieopublikowane]
 
+## [1.1.0] - 2026-12-15
+
+### Dodano
+- Powstała [strona projektu](https://nightbossman.github.io/Klisza/) z opisem, zrzutami i przyciskami pobierania najnowszego wydania.
+- Wydania otrzymały atestacje pochodzenia `klisza.apk` i `ciemnia.exe` do sprawdzenia poleceniem `gh attestation verify`.
+
+### Zmieniono
+- Ikona Kliszy zyskała głębię: kadr wygląda jak okno z cieniem, a słońce ma ciepłą poświatę.
+- Ikona Ciemni zyskała głębię z czerwoną poświatą lampy ciemniowej, a jej najmniejsze rozmiary na pasku zadań pozostały płaskie.
+- Klisza i Ciemnia stały się wolnym oprogramowaniem na licencji GPL-3.0-or-later, którą podaje okno „O programie Ciemnia”.
+
 ## [1.0.12] - 2026-12-14
 
 ### Zmieniono
