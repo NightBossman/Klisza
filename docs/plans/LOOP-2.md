@@ -230,6 +230,8 @@ Kolejność: O1 i O2 idą przed ikonami, bo publiczne repozytorium ma minuty Git
 
 - **Zamknięcie kategorii O.** Wpis `[1.1.0]` w `CHANGELOG.md` (nowe ikony Kliszy i Ciemni, strona projektu), wersja 1.1.0 z `versionCode` 10100, tag `v1.1.0`, stabilne wydanie z atestacjami i sprawdzenie pobranego APK według zasad ukończenia kategorii.
 
+  Wynik (2026-12-15): Kategoria O ukończona wydaniem [v1.1.0](https://github.com/NightBossman/Klisza/releases/tag/v1.1.0) z `versionCode` 10100 (D-429). CI i Release przeszły za pierwszym razem, `gh attestation verify` potwierdza oba pliki, a pobrany APK ma zgodną sumę, certyfikat i wersję i jest zainstalowany na POCO. Lista kontrolna O trafiła do „Zadań właściciela”.
+
 <a name="odbior-o"></a>
 
 **Lista kontrolna właściciela (O):**
