@@ -13,6 +13,8 @@
 
 **Klisza** to galeria zdjęć i filmów na Androida, a **Ciemnia** odbiera z niej pliki na komputerze z Windowsem. Klisza porządkuje zdjęcia i filmy zapisane na telefonie. Gdy chcesz zachować kopię, wysyła wybrane elementy lub nowe pliki z albumów archiwizowanych do Ciemni w sieci lokalnej. Kopie trafiają do wybranego folderu na PC i są dostępne w Eksploratorze plików. Galeria działa samodzielnie, a połączenie z Ciemnią jest potrzebne do wysyłki i sprawdzania kopii.
 
+Krótki przegląd obu aplikacji i przyciski pobierania najnowszego wydania są na [stronie projektu](https://nightbossman.github.io/Klisza/).
+
 ## Funkcje
 
 ### Klisza na Androida
@@ -182,6 +184,7 @@ Debug APK powstaje w `android/app/build/outputs/apk/debug/`, a Ciemnia w `target
 | [`desktop/`](desktop/) | Ciemnia, przenośny rdzeń odbiornika i integracja z Windowsem. |
 | [`tools/`](tools/) | Generatory, strażnik repozytorium i narzędzia do prób protokołu. |
 | [`assets/`](assets/) | Źródła ikon, banerów README i obrazu podglądu repozytorium. |
+| [`site/`](site/) | Strona projektu na GitHub Pages: HTML, CSS, font i kopie grafik. |
 | [`docs/`](docs/) | Specyfikacje, decyzje, dokumentacja testów i plan prac. |
 
 ## Dokumentacja i pętle

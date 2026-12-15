@@ -226,6 +226,8 @@ Kolejność: O1 i O2 idą przed ikonami, bo publiczne repozytorium ma minuty Git
     - w przeglądarce przy 1280 × 720, 1366 × 768, 1920 × 1080, 360 × 640, 390 × 844 i 768 × 1024 w obu motywach `scrollHeight` nie przekracza wysokości okna;
     - przyciski pobierania prowadzą do plików najnowszego wydania.
 
+  Wynik (2026-12-15): Etap ukończony: strona [nightbossman.github.io/Klisza](https://nightbossman.github.io/Klisza/) z `site/` w HTML i CSS bez JavaScriptu ma obie ikony, opis, cztery zalety sprawdzone w kodzie, zrzuty z O5 w obu motywach i przyciski do `releases/latest/download/…`, a `pages.yml` publikuje ją akcjami Pages przypiętymi do SHA (D-428, DS-STRONA-1–4). Opublikowana strona odpowiada 200, pobiera pliki wyłącznie z własnej domeny i w sześciu rozmiarach z planu w obu motywach ma `scrollHeight` równy wysokości okna. Przyciski prowadzą do plików wydania 1.0.12, a adres jest w polu „Website” i w README.
+
 - **Zamknięcie kategorii O.** Wpis `[1.1.0]` w `CHANGELOG.md` (nowe ikony Kliszy i Ciemni, strona projektu), wersja 1.1.0 z `versionCode` 10100, tag `v1.1.0`, stabilne wydanie z atestacjami i sprawdzenie pobranego APK według zasad ukończenia kategorii.
 
 <a name="odbior-o"></a>
