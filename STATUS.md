@@ -20,9 +20,9 @@ Pętla 2: O ✅ · Pętla 1: A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ 
 - Plan pętli 2 nie ma kolejnych kategorii. Agent czeka, aż właściciel dopisze następną kategorię w `docs/plans/LOOP-2.md` (D-408).
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- Zrobione: Centrum Ciemni (znak w linii nazwy, menu „Skanuj kod” i „Kolejka”, historia 4 + strona całej historii).
-- Zrobione: Przeglądarka (5 akcji, znak edycji, Opcje bez nagłówka, „Pobrane · aplikacja”, tło według motywu); testy UI jeszcze nie poprawione.
-- Zostało: data pobrania dla elementów zapisanych przez aplikacje (migracja 17→18 wymusza pełną synchronizację), top 10 rozdzielczości w Statystykach, testy UI, DESIGN/SPEC/SŁOWNIK, D-430–D-434, pełny build, instalacja na POCO.
+- Zrobione i w commitach: Centrum Ciemni, Przeglądarka (D-430–D-432), data pobrania z migracją 17→18 (D-433).
+- Kod gotowy: top 10 rozdzielczości (D-434), testy UI (pasek 5 akcji, Szczegóły z paska, karta okna ciemni, Statystyki).
+- Zostało: pełny build Androida z `lintDebug`, instalacja na POCO (1 monit MIUI), testy zakresu i regresja POCO, README, STATUS, wynik, push, sprzątanie.
 - `pwsh` nie ma w PATH: skrypty przez `powershell -NoProfile -File <pełna ścieżka>\tools\run-local.ps1`.
 
 ## Zadania właściciela (najwyżej 5)

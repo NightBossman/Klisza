@@ -35,6 +35,7 @@ import pl.nightbosman.klisza.core.model.FileNameKind
 import pl.nightbosman.klisza.core.model.FileNameParser
 import pl.nightbosman.klisza.core.model.GridMediaItem
 import pl.nightbosman.klisza.core.model.PolishFormats
+import pl.nightbosman.klisza.core.model.SourceAppPolicy
 
 @Composable
 internal fun ViewerHeader(item: GridMediaItem, metadata: ViewerMetadata?, modifier: Modifier = Modifier,
@@ -110,11 +111,9 @@ internal fun viewerSource(path: String, name: String, sourceApp: String?, source
             if (label == null || parsed.sourceApp == null || parsed.sourceApp != sourceApp) ViewerSource(R.string.viewer_source_screenshot)
             else ViewerSource(R.string.viewer_source_screenshot_app, label)
         }
-        sourceApp in CAMERA_APPS ||
+        sourceApp in SourceAppPolicy.cameraApps ||
             (label == null && folder.equals("DCIM/Camera", ignoreCase = true)) -> ViewerSource(R.string.viewer_source_camera)
         label == null -> null
         else -> ViewerSource(R.string.viewer_source_download, label)
     }
 }
-
-private val CAMERA_APPS = setOf("com.android.camera", "com.google.android.GoogleCamera")

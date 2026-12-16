@@ -23,6 +23,29 @@ class DatePolicyTest {
         assertEquals(ResolvedDate(modified, DateSource.MODIFIED, true), policy.resolve(0, 0, modifiedAtMs = modified))
     }
 
+    @Test fun appSavedFilesAreDatedWhenTheyReachedThePhone() {
+        val origin = ms("2026-10-20T10:00:00Z")
+        val added = ms("2026-10-25T21:30:00Z")
+        val reddit = DatePolicy.downloadedAtMs("Download/demo.mp4", "demo.mp4", "com.reddit.frontpage", added, added)
+        assertEquals(ResolvedDate(added, DateSource.DOWNLOADED, true), policy.resolve(origin, origin, modifiedAtMs = added,
+            downloadedAtMs = reddit))
+        assertEquals(added, DatePolicy.downloadedAtMs("Pictures/Reddit/demo.jpg", "demo.jpg", "com.reddit.frontpage", added, added))
+        // A restore keeps the old mtime while MediaStore adds the file again.
+        assertEquals(origin, DatePolicy.downloadedAtMs("Download/demo.jpg", "demo.jpg", "org.mozilla.firefox", added, origin))
+        listOf(
+            DatePolicy.downloadedAtMs("DCIM/Camera/demo.jpg", "demo.jpg", "com.android.camera", added, added),
+            DatePolicy.downloadedAtMs("Pictures/demo.jpg", "demo.jpg", "com.google.android.GoogleCamera", added, added),
+            DatePolicy.downloadedAtMs("DCIM/Screenshots/demo.jpg", "demo.jpg", "com.miui.gallery", added, added),
+            DatePolicy.downloadedAtMs("Pictures/Demo/demo.jpg", "demo.jpg", "pl.nightbosman.klisza", added, added),
+            DatePolicy.downloadedAtMs("Pictures/Gallery/demo.jpg", "demo.jpg", null, added, added),
+            DatePolicy.downloadedAtMs("Download/IMG_20260901_121314.jpg", "IMG_20260901_121314.jpg", "org.mozilla.firefox",
+                added, added),
+            DatePolicy.downloadedAtMs("Pictures/WhatsApp/IMG-20260901-WA0001.jpg", "IMG-20260901-WA0001.jpg", "com.whatsapp",
+                added, added),
+        ).forEach { assertNull(it) }
+        assertEquals(DateSource.EXIF, policy.resolve(origin, origin, modifiedAtMs = added, downloadedAtMs = 0).source)
+    }
+
     @Test fun suspiciousValuesFallThroughAndAllMissingOrRejectedMeansUndated() {
         val rejected = listOf(0L, ms("1980-01-01T00:00:00Z"), ms("2099-01-01T00:00:00Z"), Long.MIN_VALUE, Long.MAX_VALUE)
         rejected.forEach {

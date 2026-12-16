@@ -460,6 +460,15 @@ class MediaIndexTest {
         assertEquals(1, db.media().observeAlbumCards().first().single().itemCount)
     }
 
+    @Test fun migrationSeventeenToEighteenRequestsAFullResyncForDownloadDates() = runBlocking {
+        migrations.createDatabase(databaseName, 17).apply {
+            execSQL("INSERT INTO index_sync VALUES ('external_primary', 'v1', 42)")
+            close()
+        }
+        migrations.runMigrationsAndValidate(databaseName, 18, true, MediaIndex.MIGRATION_17_18).close()
+        assertEquals(-1L, open().media().sync("external_primary")!!.generation)
+    }
+
     @Test fun migrationFromOnePreservesSettingsAndRequestsOwnerBackfill() = runBlocking {
         migrations.createDatabase(databaseName, 1).apply {
             execSQL("INSERT INTO albums (albumId, volumeName, path, name, folderClass, archiveToCiemnia, newItemsPolicy) VALUES ('old', 'demo', 'Pictures/Demo/', 'Demo', 'OWN', 1, 'AUTO')")

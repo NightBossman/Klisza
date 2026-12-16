@@ -43,10 +43,11 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Synchronizacja | `IndexSync` | Przyrostowe uzgadnianie indeksu z MediaStore (generacje + obserwator zmian). |
 | Data wykonania | `takenAt` | Data elementu ustalona przez politykę dat. |
 | Znana godzina wykonania | `takenAtHasTime` | Czy wybrane źródło zawiera godzinę; fałsz dla daty z nazwy WhatsAppa i elementu Bez daty. (B6) |
-| Polityka dat | `DatePolicy` | Kolejność źródeł daty: EXIF → MediaStore → nazwa pliku → data modyfikacji. |
+| Polityka dat | `DatePolicy` | Kolejność źródeł daty: data pobrania (pliki zapisane przez aplikacje) → EXIF → MediaStore → nazwa pliku → data modyfikacji. |
+| Data pobrania | `DatePolicy.downloadedAtMs`, `DateSource.DOWNLOADED` | Chwila, w której plik zapisany przez aplikację trafił na telefon: wcześniejsza z `DATE_ADDED` i daty modyfikacji. W Szczegółach „Pobranie”. (D-433) |
 | Podejrzana data | `isSuspiciousDate` | Wartość przed 1990-01-02 albo po teraz +1 dzień; znacznik elementu oznacza brak wiarygodnego źródła po odrzuceniu takich dat. (B6) |
 | Bez daty | `undated` | Element, którego wszystkie źródła daty są podejrzane. Trafia na koniec osi czasu. |
-| Źródło daty | `DateSource` (`EXIF`, `MEDIA_STORE`, `FILE_NAME`, `MODIFIED`) | Źródło wybrane przez politykę dat; niezależne od aplikacji źródłowej. (B6) |
+| Źródło daty | `DateSource` (`DOWNLOADED`, `EXIF`, `MEDIA_STORE`, `FILE_NAME`, `MODIFIED`) | Źródło wybrane przez politykę dat; niezależne od aplikacji źródłowej. (B6) |
 | Dane z nazwy pliku | `FileNameMetadata`, `FileNameParser`, `FileNameKind` | Rozpoznana lokalna data, znana godzina, rodzaj wzorca i pakiet zrzutu; wzorce: `CAMERA`, `WHATSAPP`, `SCREENSHOT`, `SCREEN_RECORDING`, `OTHER`. (B6) |
 | Wymiary | `pixelArea` | Szerokość × wysokość w pikselach. Podstawa sortowania „Wymiary”. |
 | Rzeczywisty format | `detectedFormat` | Format rozpoznany z zawartości pliku, a nie z rozszerzenia. |
@@ -272,6 +273,7 @@ Te napisy mają brzmieć dokładnie tak w każdym miejscu interfejsu.
 | Wyślij brakujące | Menu albumu archiwizowanego |
 | Archiwizuj album | Menu albumu |
 | Pokaż w siatce | Statystyki, Sprzątacz |
+| Pokaż wszystkie (N) · Zwiń | Rozdzielczości filmów w Statystykach, gdy jest ich więcej niż 10 (D-434) |
 | Uprzątnij album | Menu albumu (H2) |
 | Zaznacz sugerowane | Widok kategorii Sprzątacza (H2) |
 | Zostaw | Plakietka egzemplarza do zachowania (H2) |

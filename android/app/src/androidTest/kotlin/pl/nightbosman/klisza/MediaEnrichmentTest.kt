@@ -155,7 +155,9 @@ class MediaEnrichmentTest {
     }
 
     @Test fun completeEnrichmentPersistsExifPolicyAndResumesOnlyChangedFiles() = runBlocking {
-        sync.apply("demo", listOf(record()))
+        // A camera file keeps its EXIF date; app-saved files are dated on arrival instead (D-433).
+        fun camera(generation: Long = 1) = record(generation = generation).copy(ownerPackageName = "com.android.camera")
+        sync.apply("demo", listOf(camera()))
         val original = db.media().storeItem("demo", 1)!!
         val exif = java.time.Instant.parse("2026-10-03T01:50:09.785Z").toEpochMilli()
         assertTrue(store.apply(original, DetectedFormat.JPEG, null, null, exif, complete = true))
@@ -170,11 +172,11 @@ class MediaEnrichmentTest {
         val similarity = db.media().item(original.mediaId)!!.copy(enrichmentVersion = MediaEnrichmentStore.SIMILARITY_VERSION)
         db.media().putItems(listOf(similarity))
         assertTrue(store.applyCleanerImageMetadata(similarity, null, false, null, 0.04, 10.0))
-        sync.apply("demo", listOf(record()))
+        sync.apply("demo", listOf(camera()))
         val backfilled = db.media().item(original.mediaId)!!
         assertEquals(enriched.copy(cameraModel = "Demo", perceptualHash = 123L, hasExif = true,
             meanBrightness = 0.04, laplacianVariance = 10.0), backfilled)
-        sync.apply("demo", listOf(record(generation = 2)))
+        sync.apply("demo", listOf(camera(generation = 2)))
         val changed = db.media().item(original.mediaId)!!
         assertNull(changed.exifTakenAtMs)
         assertNull(changed.cameraModel)

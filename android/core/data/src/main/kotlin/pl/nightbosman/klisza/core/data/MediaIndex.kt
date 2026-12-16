@@ -18,7 +18,7 @@ import pl.nightbosman.klisza.core.model.FolderPolicy
         HideRuleEntity::class, TrashEntity::class, BatchEntity::class, TransferQueueEntity::class,
         ReceiptEntity::class, MediaOpenEntity::class, CleanerIgnoreEntity::class, WatermarkPresetEntity::class,
         SourceAppEntity::class, EventLogEntity::class, VideoPositionEntity::class, ArchiveArrival::class],
-    version = 17,
+    version = 18,
     exportSchema = true,
 )
 abstract class MediaIndex : RoomDatabase() {
@@ -204,6 +204,12 @@ abstract class MediaIndex : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_event_log_type_occurredAtMs` ON `event_log` (`type`, `occurredAtMs`)")
             }
         }
+        val MIGRATION_17_18 = object : Migration(17, 18) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // A full resync dates app-saved files by their arrival on the phone (D-433).
+                db.execSQL("UPDATE index_sync SET generation = -1")
+            }
+        }
         fun open(context: Context, name: String = "media-index.db"): MediaIndex =
             Room.databaseBuilder(context.applicationContext, MediaIndex::class.java, name)
                 .addCallback(object : Callback() {
@@ -216,6 +222,6 @@ abstract class MediaIndex : RoomDatabase() {
                 .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
                     MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11,
                     MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16,
-                    MIGRATION_16_17).build()
+                    MIGRATION_16_17, MIGRATION_17_18).build()
     }
 }

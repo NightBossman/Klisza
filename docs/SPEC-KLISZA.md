@@ -83,6 +83,8 @@ Klisza to galeria zdjęć i filmów na Androida, dopasowana do jednego właścic
   - `Screenrecorder-RRRR-MM-DD-GG-MM-SS-mmm*` (nagranie ekranu MIUI; wzorzec do potwierdzenia na prawdziwej nazwie od właściciela).
 
   Data bez godziny daje `takenAt` w południe czasu lokalnego. Dzięki temu nie przeskakuje na sąsiedni dzień przy przeliczaniu stref.
+
+  Plik zapisany przez aplikację ma datę pobrania, czyli wcześniejszą z `DATE_ADDED` i daty modyfikacji. Ma ona pierwszeństwo przed EXIF i `DATE_TAKEN`, więc świeżo pobrany film trafia na oś czasu w chwili pobrania. Dotyczy to plików, których właściciel w MediaStore nie jest aparatem ani Kliszą, leżących poza `DCIM/` i `Pictures/Screenshots/`, z nazwą bez wzorca aparatu, zrzutu, nagrania ekranu ani WhatsAppa (D-433).
 - **KL-DANE-2** Wartość jest podejrzana, gdy wypada przed 1990-01-02 albo później niż teraz plus 1 dzień. Taka wartość jest odrzucana i bierze się następne źródło. Gdy wszystkie źródła są podejrzane, element trafia do grupy „Bez daty” (D-026).
 - **KL-DANE-3** Wymiary według D-027. Wyświetlane wymiary uwzględniają obrót z EXIF i rotację wideo, a pole w pikselach od obrotu nie zależy.
 - **KL-DANE-4** Rzeczywisty format pochodzi z sygnatury zawartości, według tabeli z PROTOCOL sekcja 8. Rozbieżność z rozszerzeniem jest widoczna w Szczegółach, np. „WebP (rozszerzenie .jpg)” (D-028).

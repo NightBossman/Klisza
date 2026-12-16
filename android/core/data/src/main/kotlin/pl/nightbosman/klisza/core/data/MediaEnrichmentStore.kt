@@ -24,7 +24,8 @@ class MediaEnrichmentStore(private val database: MediaIndex,
             val policy = datePolicy()
             val name = FileNameParser.parse(current.displayName)
             val exif = if (complete) exifTakenAtMs else current.exifTakenAtMs
-            val date = policy.resolve(exif, current.mediaStoreTakenAtMs, name, current.modifiedAtMs)
+            val date = policy.resolve(exif, current.mediaStoreTakenAtMs, name, current.modifiedAtMs, DatePolicy.downloadedAtMs(
+                current.path, current.displayName, current.ownerPackageName, current.addedAtMs, current.modifiedAtMs))
             current.copy(
                 width = size.width, height = size.height,
                 rotationDegrees = dimensions?.rotationDegrees ?: current.rotationDegrees,

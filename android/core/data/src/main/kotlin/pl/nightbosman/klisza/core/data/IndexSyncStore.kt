@@ -58,7 +58,8 @@ class IndexSyncStore(private val database: MediaIndex, private val now: () -> Lo
             val enriched = !changed && (base.enrichmentVersion > 0 || base.detectedFormat != null || base.thumbHash != null)
             val name = FileNameParser.parse(record.displayName)
             val exif = if (changed) null else base.exifTakenAtMs
-            val date = policy.resolve(exif, record.takenAtMs, name, record.modifiedAtMs)
+            val date = policy.resolve(exif, record.takenAtMs, name, record.modifiedAtMs, DatePolicy.downloadedAtMs(
+                record.path, record.displayName, record.ownerPackageName, record.addedAtMs, record.modifiedAtMs))
             val updated = base.copy(path = record.path, displayName = record.displayName, mediaType = record.mediaType,
                 mimeType = record.mimeType, albumId = album.albumId, sizeBytes = record.sizeBytes,
                 width = if (enriched) base.width else record.width,

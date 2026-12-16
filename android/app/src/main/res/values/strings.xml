@@ -859,6 +859,7 @@
     <string name="details_no">Nie</string>
     <string name="details_unknown">Brak danych</string>
     <string name="details_dates">Daty</string>
+    <string name="details_date_downloaded">Pobranie</string>
     <string name="details_date_exif">EXIF</string>
     <string name="details_date_media_store">MediaStore</string>
     <string name="details_date_file_name">Nazwa pliku</string>

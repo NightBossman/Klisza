@@ -95,8 +95,12 @@ internal fun DetailsPanelContent(item: GridMediaItem, uri: Uri, indexed: Indexed
         ?: MediaDimensions(item.width, item.height)
     val name = remember(item.displayName) { FileNameParser.parse(item.displayName) }
     val dates = remember(content?.exifTakenAtMs, record?.exifTakenAtMs, record?.mediaStoreTakenAtMs,
-        record?.fileNameTakenAtMs, item.modifiedAtMs, name, zone) {
-        listOf(
+        record?.fileNameTakenAtMs, record?.addedAtMs, record?.ownerPackageName, item.modifiedAtMs, name, zone) {
+        val downloaded = record?.let {
+            DatePolicy.downloadedAtMs(it.path, it.displayName, it.ownerPackageName, it.addedAtMs, it.modifiedAtMs)
+        }
+        listOfNotNull(
+            downloaded?.let { DetailsDate(DateSource.DOWNLOADED, it) },
             DetailsDate(DateSource.EXIF, content?.exifTakenAtMs ?: record?.exifTakenAtMs),
             DetailsDate(DateSource.MEDIA_STORE, record?.mediaStoreTakenAtMs),
             DetailsDate(DateSource.FILE_NAME, record?.fileNameTakenAtMs ?: DatePolicy(Instant.now(), zone).fileNameTakenAtMs(name), name.hasTime),
@@ -209,6 +213,7 @@ internal fun datesDisagree(dates: List<DetailsDate>, zone: ZoneId): Boolean {
 }
 
 private fun DateSource.label(): Int = when (this) {
+    DateSource.DOWNLOADED -> R.string.details_date_downloaded
     DateSource.EXIF -> R.string.details_date_exif
     DateSource.MEDIA_STORE -> R.string.details_date_media_store
     DateSource.FILE_NAME -> R.string.details_date_file_name
