@@ -85,7 +85,12 @@ class DateIndexTest {
             execSQL("INSERT INTO favorites VALUES ('whatsapp', 123)")
             close()
         }
-        migrations.runMigrationsAndValidate(migrationName, 3, true, MediaIndex.MIGRATION_2_3).close()
+        migrations.runMigrationsAndValidate(migrationName, 3, true, MediaIndex.MIGRATION_2_3).use { db ->
+            db.query("SELECT generation FROM index_sync WHERE volumeName = 'demo'").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(42L, it.getLong(0))
+            }
+        }
         val migrated = MediaIndex.open(context, migrationName)
         try {
             val item = migrated.media().item("whatsapp")!!
@@ -95,7 +100,8 @@ class DateIndexTest {
             assertFalse(item.takenAtHasTime)
             assertTrue(migrated.media().item("undated")!!.undated)
             assertTrue(migrated.media().item("undated")!!.isSuspiciousDate)
-            assertEquals(42L, migrated.media().sync("demo")!!.generation)
+            // Only the later full resync for download dates resets it (D-433).
+            assertEquals(-1L, migrated.media().sync("demo")!!.generation)
             assertEquals(FavoriteEntity("whatsapp", 123), migrated.metadata().favorite("whatsapp"))
             assertTrue(migrated.media().album("album")!!.archiveToCiemnia)
         } finally { migrated.close() }

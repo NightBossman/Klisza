@@ -680,8 +680,13 @@ class MediaIndexTest {
             execSQL("INSERT INTO index_sync VALUES ('demo', 'v3', 42)")
             close()
         }
-        migrations.runMigrationsAndValidate(databaseName, 4, true, MediaIndex.MIGRATION_3_4).close()
-        val db = open()
-        assertEquals(42L, db.media().sync("demo")!!.generation)
+        migrations.runMigrationsAndValidate(databaseName, 4, true, MediaIndex.MIGRATION_3_4).use { db ->
+            db.query("SELECT generation FROM index_sync WHERE volumeName = 'demo'").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(42L, it.getLong(0))
+            }
+        }
+        // Only the later full resync for download dates resets it (D-433).
+        assertEquals(-1L, open().media().sync("demo")!!.generation)
     }
 }
