@@ -10,6 +10,10 @@ W E2 `gh` w piaskownicy zgłaszał nieważny token lub HTTP 404 dla prywatnego r
 
 Jeśli trzeba sprawdzić możliwość wysłania zmian, w tym samym profilu zadziałał `git -c credential.interactive=false -c http.sslBackend=openssl push --dry-run origin main`. Przy komunikacie o braku zapisu `.git/index.lock` użyj zatwierdzonego wykonania poleceń zapisujących indeks i commit. Commit nadal przechodzi przez `tools/run-local.ps1 git commit` i hook repo-guard.
 
+### Bez `pwsh` skrypty działają przez Windows PowerShell z pełną ścieżką
+
+W poprawce U z 2026-12-16 `pwsh` nie istniał ani w PATH, ani w `C:\Program Files\PowerShell`. `powershell -NoProfile -File tools/run-local.ps1 …` przechodzi, ale narzędzie PowerShell agenta potrafi zmienić katalog bieżący na `android/`, a wtedy względna ścieżka skryptu kończy się błędem „-File parameter does not exist”. Podawaj pełną ścieżkę skryptu. `tools/release-metadata.ps1` pod PowerShell 5.1 wymaga jawnego `-Repository <katalog repozytorium>`, bo domyślna wartość liczona z `$PSScriptRoot` w bloku `param` jest pusta.
+
 ### Podpis release zależy od profilu uruchomienia Gradle
 
 W E2 build zatrzymał się dopiero na `:app:packageRelease` z błędem `SigningConfig "release" is missing required property "storeFile"`. Gradle czyta `.klisza/keystore.properties` pod swoim `user.home`. Sprawdzenie ścieżki pod `$env:USERPROFILE` w PowerShell nie potwierdza dostępu JVM do tej konfiguracji.
