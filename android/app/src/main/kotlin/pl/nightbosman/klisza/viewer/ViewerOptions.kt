@@ -34,7 +34,6 @@ import pl.nightbosman.klisza.core.designsystem.icons.FolderPlus
 import pl.nightbosman.klisza.core.designsystem.icons.FolderInput
 import pl.nightbosman.klisza.core.designsystem.icons.Image
 import pl.nightbosman.klisza.core.designsystem.icons.KliszaIcons
-import pl.nightbosman.klisza.core.designsystem.icons.Info
 import pl.nightbosman.klisza.core.designsystem.icons.Pencil
 import pl.nightbosman.klisza.core.designsystem.icons.Share2
 import pl.nightbosman.klisza.core.designsystem.icons.SquareArrowOutUpRight
@@ -52,11 +51,11 @@ internal enum class ViewerAction(val label: Int, val failure: Int) {
 }
 
 @Composable
-internal fun ViewerOptionsContent(type: MediaType, onDetails: () -> Unit,
+internal fun ViewerOptionsContent(type: MediaType,
     onWatermark: (() -> Unit)?, onAddToAlbum: (() -> Unit)? = null, onSetCover: (() -> Unit)? = null,
     onRename: (() -> Unit)? = null, fromPrivate: Boolean = false, systemActions: Boolean = true,
     onAction: (ViewerAction) -> Unit) {
-    ViewerSheetBody(R.string.viewer_options) {
+    ViewerSheetBody(null) {
         if (onAddToAlbum != null) ViewerOption(if (fromPrivate) R.string.private_take_out else R.string.add_to_album,
             if (fromPrivate) KliszaIcons.FolderInput else KliszaIcons.FolderPlus, onAddToAlbum)
         if (onSetCover != null) ViewerOption(R.string.viewer_set_album_cover, KliszaIcons.Image, onSetCover)
@@ -64,7 +63,6 @@ internal fun ViewerOptionsContent(type: MediaType, onDetails: () -> Unit,
         if (systemActions && type == MediaType.IMAGE) ViewerOption(ViewerAction.WALLPAPER.label, KliszaIcons.Wallpaper) {
             onAction(ViewerAction.WALLPAPER)
         }
-        ViewerOption(R.string.viewer_details, KliszaIcons.Info, onDetails)
         if (type == MediaType.IMAGE && onWatermark != null) ViewerOption(R.string.watermark, KliszaIcons.Stamp, onWatermark)
         // A clip outlives the Private lock, so private items are only shared on purpose.
         if (systemActions && type == MediaType.IMAGE && !fromPrivate) ViewerOption(ViewerAction.COPY.label, KliszaIcons.Copy) {
@@ -78,10 +76,10 @@ internal fun ViewerOptionsContent(type: MediaType, onDetails: () -> Unit,
 }
 
 @Composable
-internal fun ViewerSheetBody(title: Int, content: @Composable ColumnScope.() -> Unit) {
+internal fun ViewerSheetBody(title: Int?, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState(), flingBehavior = rememberKliszaFlingBehavior())
         .padding(bottom = KliszaSpacing.screen)) {
-        Text(stringResource(title), Modifier.padding(horizontal = KliszaSpacing.screen)
+        if (title != null) Text(stringResource(title), Modifier.padding(horizontal = KliszaSpacing.screen)
             .padding(bottom = KliszaSpacing.unit).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         content()
     }

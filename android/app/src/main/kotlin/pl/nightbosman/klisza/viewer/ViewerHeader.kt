@@ -27,7 +27,7 @@ import pl.nightbosman.klisza.rememberDecodedIcon
 import pl.nightbosman.klisza.core.data.ViewerMetadata
 import pl.nightbosman.klisza.core.designsystem.KliszaIconSizes
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
-import pl.nightbosman.klisza.core.designsystem.KliszaSpecialColors
+import pl.nightbosman.klisza.core.designsystem.kliszaViewerColors
 import pl.nightbosman.klisza.core.designsystem.icons.EllipsisVertical
 import pl.nightbosman.klisza.core.designsystem.icons.KliszaIcons
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
@@ -40,8 +40,9 @@ import pl.nightbosman.klisza.core.model.PolishFormats
 internal fun ViewerHeader(item: GridMediaItem, metadata: ViewerMetadata?, modifier: Modifier = Modifier,
     onOptions: (() -> Unit)? = null, optionsEnabled: Boolean = true) {
     val fade = 32.dp
+    val colors = kliszaViewerColors()
     Box(modifier.fillMaxWidth().heightIn(min = KliszaSpacing.viewerScrimTop).drawWithCache {
-        val scrim = KliszaSpecialColors.viewerScrimTop
+        val scrim = colors.scrimTop
         val brush = Brush.verticalGradient(listOf(scrim.compositeOver(scrim), Color.Transparent),
             startY = size.height - fade.toPx(), endY = size.height)
         onDrawBehind { drawRect(brush) }
@@ -62,7 +63,7 @@ internal fun ViewerHeader(item: GridMediaItem, metadata: ViewerMetadata?, modifi
                     time == null -> parts.first
                     else -> stringResource(R.string.viewer_date_time, parts.first, time)
                 }
-                Text(date, Modifier.semantics { heading() }, color = KliszaSpecialColors.viewerContent,
+                Text(date, Modifier.semantics { heading() }, color = colors.content,
                     style = MaterialTheme.typography.titleMedium)
                 val source = remember(item.path, item.displayName, metadata?.sourceApp, metadata?.sourceLabel) {
                     viewerSource(item.path, item.displayName, metadata?.sourceApp, metadata?.sourceLabel)
@@ -78,14 +79,14 @@ internal fun ViewerHeader(item: GridMediaItem, metadata: ViewerMetadata?, modifi
                             val bitmap = rememberDecodedIcon(iconKey, icon)
                             if (bitmap != null) Image(bitmap, null, Modifier.size(16.dp).clip(RoundedCornerShape(4.dp)))
                         }
-                        Text(label, color = KliszaSpecialColors.viewerSecondary, style = MaterialTheme.typography.bodySmall)
+                        Text(label, color = colors.secondary, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
             if (onOptions != null) IconButton(onOptions, enabled = optionsEnabled,
                 modifier = Modifier.padding(end = KliszaSpacing.unit).size(KliszaSpacing.touchTarget).testTag("viewer_options")) {
                 Icon(KliszaIcons.EllipsisVertical, stringResource(R.string.viewer_options), Modifier.size(KliszaIconSizes.action),
-                    tint = KliszaSpecialColors.viewerContent)
+                    tint = colors.content)
             }
         }
     }
@@ -112,8 +113,7 @@ internal fun viewerSource(path: String, name: String, sourceApp: String?, source
         sourceApp in CAMERA_APPS ||
             (label == null && folder.equals("DCIM/Camera", ignoreCase = true)) -> ViewerSource(R.string.viewer_source_camera)
         label == null -> null
-        path.startsWith("Download/", ignoreCase = true) -> ViewerSource(R.string.viewer_source_download, label)
-        else -> ViewerSource(R.string.viewer_source_app, label)
+        else -> ViewerSource(R.string.viewer_source_download, label)
     }
 }
 

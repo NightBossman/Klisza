@@ -265,7 +265,9 @@ Te napisy mają brzmieć dokładnie tak w każdym miejscu interfejsu.
 | Wstrzymaj · Wznów · Anuluj · Ponów nieudane | Centrum Ciemni, akcje Paczki (T4) |
 | Wyślij teraz · Pomiń · Usuń z kolejki | Centrum Ciemni, akcje elementu Paczki (T4) |
 | Sprawdź obecność na PC | Historia w Centrum Ciemni (T4) |
-| Skanuj kod · Sparuj | Parowanie w Centrum Ciemni (T2) |
+| Skanuj kod · Sparuj | Menu Centrum Ciemni i parowanie przed pierwszym sparowaniem (T2, D-430) |
+| Kolejka | Menu Centrum Ciemni i tytuł strony kolejki (D-430) |
+| Pokaż całą historię | Historia w Centrum Ciemni, gdy jest więcej niż 4 zakończone Paczki (D-430) |
 | Adres ręczny · Zapomnij Ciemnię | Ciemnia w Ustawieniach (T2) |
 | Wyślij brakujące | Menu albumu archiwizowanego |
 | Archiwizuj album | Menu albumu |
@@ -279,11 +281,12 @@ Te napisy mają brzmieć dokładnie tak w każdym miejscu interfejsu.
 | O programie Ciemnia | Menu zasobnika i tytuł okna informacji Ciemni |
 | Powiększ · Oddal | Akcje czytnika ekranu na zdjęciu w Przeglądarce |
 | Odtwórz zdjęcie ruchome | Akcja przytrzymania dostępna w czytniku ekranu w Przeglądarce |
-| Opcje | Trzy pionowe kropki w prawym górnym rogu Przeglądarki i tytuł arkusza (D-392) |
+| Opcje | Trzy pionowe kropki w prawym górnym rogu Przeglądarki; arkusz nie ma tytułu (D-392, D-431) |
+| Szczegóły | Dolny pasek Przeglądarki, ostatnia ikona po prawej (D-431) |
 | Ulubione | Dolny pasek Przeglądarki i pasek akcji zaznaczania |
 | Ustaw jako tapetę | Opcje Przeglądarki dla zdjęcia |
 | Kopiuj | Opcje Przeglądarki dla zdjęcia poza Prywatnymi i przytrzymanie zdjęcia przez 1,5 s: zdjęcie trafia do schowka (D-386, D-392) |
-| Edytuj | Dolny pasek Przeglądarki; do czasu edytora komunikat o kolejnej wersji (D-392) |
+| Edytuj | Dolny pasek Przeglądarki, pierwsza ikona po lewej; do czasu edytora komunikat o kolejnej wersji, osobny dla zdjęć i filmów (D-392, D-431) |
 | Udostępnij | Opcje Przeglądarki |
 | Otwórz za pomocą | Opcje Przeglądarki |
 | Znak wodny | Opcje Przeglądarki i pasek akcji zaznaczania (D6) |

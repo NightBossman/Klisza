@@ -39,11 +39,13 @@ pub fn generate(root: &Path) -> Result<Vec<(String, Vec<u8>)>> {
             kotlin(&name, &svg)?.into_bytes(),
         ));
     }
-    let svg = fs::read_to_string(root.join("assets/icons/ui/ciemnia-glyph.svg"))?;
-    outputs.push((
-        format!("{OUTPUT}/Ciemnia.kt"),
-        kotlin("Ciemnia", &svg)?.into_bytes(),
-    ));
+    for (glyph, name) in [("ciemnia-glyph", "Ciemnia"), ("edit-glyph", "Edit")] {
+        let svg = fs::read_to_string(root.join(format!("assets/icons/ui/{glyph}.svg")))?;
+        outputs.push((
+            format!("{OUTPUT}/{name}.kt"),
+            kotlin(name, &svg)?.into_bytes(),
+        ));
+    }
     outputs.push((format!("{OUTPUT}/KliszaIcons.kt"), format!(
         "{HEADER}package pl.nightbosman.klisza.core.designsystem.icons\n\nobject KliszaIcons\nobject KliszaBadgeIcons\n"
     ).into_bytes()));

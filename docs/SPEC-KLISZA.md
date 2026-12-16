@@ -232,13 +232,12 @@ Dotyczy wszystkich siatek elementów: Zdjęć, albumów, kolekcji, kosza, Prywat
 - **KL-PRZEGLADARKA-2** Stan startowy jest ustawieniem (domyślnie z interfejsem). Tapnięcie przełącza stany. Tryb immersyjny chowa paski systemowe, które wysuwają się na chwilę po przeciągnięciu od krawędzi (D-041). Interfejs Kliszy chowa się i wraca razem z paskami systemu, w tym samym ruchu (D-392).
 - **KL-PRZEGLADARKA-3** Nagłówek w stanie z interfejsem:
   - **linia 1:** data i godzina według polityki dat, np. „Sobota, 3 października 2026 · 03:50”. Dla elementu bez godziny (data tylko z nazwy WhatsAppa) sama data;
-  - **linia 2:** źródło z ikoną aplikacji, np. „Zrzut ekranu · Instagram”, „Zapisane przez WhatsApp”, „Aparat”, „Pobrane · Chrome”. Przy nieznanym źródle linia jest pusta.
-- **KL-PRZEGLADARKA-4** Dolny pasek ma zawsze cztery przyciski: „Wyślij do Ciemni”, „Ulubione”, „Edytuj” (do czasu edytora komunikat o kolejnej wersji) i „Usuń”. „Opcje” to trzy pionowe kropki w prawym górnym rogu nagłówka (D-392). Ulubione przełącza się z animacją wypełnienia serca. Usunięcie przechodzi przez koordynator usuwania (sekcja 16) i przechodzi do następnego elementu.
+  - **linia 2:** źródło z ikoną aplikacji, np. „Zrzut ekranu · Instagram”, „Aparat”, „Pobrane · Chrome”. Plik zapisany przez aplikację ma zawsze postać „Pobrane · aplikacja”, niezależnie od folderu, więc zdjęcia i filmy z jednej aplikacji mają ten sam podpis (D-432). Przy nieznanym źródle linia jest pusta.
+- **KL-PRZEGLADARKA-4** Dolny pasek ma zawsze pięć przycisków, od lewej: „Edytuj” (do czasu edytora komunikat o kolejnej wersji, osobny dla zdjęć i filmów), „Ulubione”, „Wyślij do Ciemni”, „Usuń” i „Szczegóły”. „Opcje” to trzy pionowe kropki w prawym górnym rogu nagłówka (D-392, D-431). Ulubione przełącza się z animacją wypełnienia serca. Usunięcie przechodzi przez koordynator usuwania (sekcja 16) i przechodzi do następnego elementu.
 - **KL-PRZEGLADARKA-5** Arkusz „Opcje”:
   - „Dodaj do albumu”;
   - „Ustaw jako okładkę albumu”;
   - „Ustaw jako tapetę” (systemowe „Ustaw jako”, D-044);
-  - „Szczegóły”;
   - „Znak wodny” (tylko zdjęcia);
   - „Udostępnij”;
   - „Otwórz za pomocą”;
@@ -249,7 +248,7 @@ Dotyczy wszystkich siatek elementów: Zdjęć, albumów, kolekcji, kosza, Prywat
   - szczypanie przybliża z sub-samplingiem, bez wyczerpania pamięci przy zdjęciach 50 MP i większych;
   - przytrzymanie zdjęcia ruchomego odtwarza jego wideo;
   - przytrzymanie zdjęcia przez 1,5 s kopiuje je do schowka, z płynnym wciśnięciem zdjęcia i błyskiem; poza filmami i Prywatnymi (D-392).
-- **KL-PRZEGLADARKA-7** Tło jest zawsze czarne. GIF i animowany WebP odtwarzają się automatycznie, w pętli.
+- **KL-PRZEGLADARKA-7** Tło odpowiada motywowi: czarne w ciemnym, jasne tło motywu w jasnym (D-432). GIF i animowany WebP odtwarzają się automatycznie, w pętli.
 - **KL-PRZEGLADARKA-8** Szczegóły według D-043 jako arkusz wysuwany od dołu. Daty z różnych źródeł są wymienione osobno, a rozbieżność większa niż 1 minuta jest oznaczona.
 
 ### 9.1 Wideo

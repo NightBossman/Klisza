@@ -85,10 +85,10 @@ Wartości referencyjne. Agent może je wygenerować w Material Theme Builder z z
 
 | Token | Wartość | Użycie |
 |---|---|---|
-| `viewer.background` | `#000000` | Tło przeglądarki |
-| `viewer.content` | `#FFFFFF`, drugorzędny `#FFFFFFCC` | Tekst i ikony przeglądarki |
-| `viewer.scrimTop` | gradient `#0000008C` → przezroczysty, 120 dp | Pod nagłówkiem przeglądarki |
-| `viewer.scrimBottom` | przezroczysty → `#000000A6`, 180 dp | Pod paskiem klatek i dolnym paskiem |
+| `viewer.background` | ciemny motyw `#000000`, jasny `#FAFAF7` (tło motywu) | Tło przeglądarki (D-432) |
+| `viewer.content` | ciemny `#FFFFFF`, drugorzędny `#FFFFFFCC`; jasny `#1C1B19`, drugorzędny `#1C1B19CC` | Tekst i ikony nagłówka i dolnego paska |
+| `viewer.scrimTop` | gradient `#0000008C` (jasny: `#FAFAF78C`) → przezroczysty, 120 dp | Pod nagłówkiem przeglądarki |
+| `viewer.scrimBottom` | przezroczysty → `#000000A6` (jasny: `#FAFAF7A6`), 180 dp | Pod paskiem klatek i dolnym paskiem; ciemne pigułki kontrolek filmu w obu motywach |
 | `badge.content` | `#FFFFFF` | Znaczki na kafelkach |
 | `badge.halo` | `#00000099` rozmyte wzdłuż obrysu ikony i tekstu: 3 dp, 2 dp i 1,5 dp przy 4, 8 i 12 kolumnach | Pod znaczkami (D-381) |
 | `darkroom.room` | `#120D0C` | Okno ciemni w obu motywach |
@@ -157,6 +157,7 @@ Wartości referencyjne. Agent może je wygenerować w Material Theme Builder z z
   - rozmiary: 24 dp w paskach i menu, 20 dp w chipach, 16, 12 i 8 dp w znaczkach (DS-EKRANY-3).
 - **DS-IKONY-2** Wyjątki od Lucide:
   - **znak Ciemni** (`assets/icons/ui/ciemnia-glyph.svg`), narysowany w konwencji Lucide (siatka 24, linia z okrągłymi końcami), jest używany we wskaźniku Ciemni i na przycisku „Wyślij do Ciemni”;
+  - **znak edycji** (`assets/icons/ui/edit-glyph.svg`): ołówek Lucide skrzyżowany z pędzlem, którego środek chowa się pod ołówkiem jak linijka w `pencil-ruler`. Jest używany na przycisku „Edytuj” w Przeglądarce (D-431);
   - **mała ikona powiadomień** to sylwetka znaku Kliszy (`ic_stat_klisza.xml`).
 - **DS-IKONY-3** Przypisanie ikon do akcji. Nazwy pochodzą z Lucide; gdy w przypiętej wersji ikona ma inną nazwę, agent bierze najbliższą i zapisuje to w dzienniku.
 
@@ -173,7 +174,8 @@ Wartości referencyjne. Agent może je wygenerować w Material Theme Builder z z
 | Szczegóły | `info` |
 | Znak wodny | `stamp` |
 | Udostępnij / Otwórz za pomocą | `share-2` / `square-arrow-out-up-right` |
-| Zmień nazwę, Edytuj | `pencil` |
+| Zmień nazwę | `pencil` |
+| Edytuj | znak edycji (własny) |
 | Przywróć / Ponów / Cofnij | `rotate-ccw` / `refresh-cw` / `undo-2` |
 | Ukryj / Pokaż | `eye-off` / `eye` |
 | Prywatne / odblokuj | `lock` / `fingerprint` |
@@ -187,7 +189,7 @@ Wartości referencyjne. Agent może je wygenerować w Material Theme Builder z z
 | Dźwięk: włączony / wyciszony / brak ścieżki | `volume-2` / `volume-x` / `volume-off` |
 | Na PC / Czeka / Błąd | `monitor-check` / `clock` / `triangle-alert` |
 | Wi-Fi / VPN / Testuj połączenie | `wifi` / `shield` / `radar` |
-| Skanuj kod / Kopiuj dziennik / Paczka | `scan-qr-code` / `copy` / `package` |
+| Skanuj kod / Kopiuj dziennik / Paczka / Kolejka | `scan-qr-code` / `copy` / `package` / `clock` |
 | Zaznaczony / niezaznaczony | `circle-check` (wypełnione) / `circle` |
 | Znaczek: film / zdjęcie / zdjęcie ruchome | `play` (wypełnione) / `image` / `circle-play` |
 | Znaczek: GIF, HDR, RAW | tekst w labelSmall, bez ikony |
@@ -322,18 +324,18 @@ Piątek, 2 października
 
 ```
 ┌──────────────────────────────────────┐
-│ Sobota, 3 października 2026 · 03:50 ⋮│  ← titleMedium, biały; ⋮ Opcje
-│ [ig] Zrzut ekranu · Instagram        │  ← bodySmall, biały 80%
+│ Sobota, 3 października 2026 · 03:50 ⋮│  ← titleMedium, viewer.content; ⋮ Opcje
+│ [ig] Zrzut ekranu · Instagram        │  ← bodySmall, viewer.content 80%
 │                                      │
 │              (zdjęcie)               │
 │                                      │
 │ ▕▒▒▒▒▒▒▒▒▒▒▒│▒▒▒▒▒▒▒▒▒▒▕   0:03 / 0:42│  ← pasek klatek (film)
-│    [◫]      [♥]      [✎]      [🗑]    │
+│   [✎]    [♥]    [◫]    [🗑]    [ⓘ]   │
 └──────────────────────────────────────┘
 ```
 
-- **Tło i nagłówek:** tło `viewer.background`, gradienty `viewer.scrimTop` i `viewer.scrimBottom`. Ikona aplikacji źródłowej ma 16 dp i zaokrąglenie 4 dp. Opcje to pionowe trzy kropki `ellipsis-vertical` w prawym górnym rogu, jak na innych ekranach (D-392).
-- **Dolny pasek** ma zawsze cztery ikony 24 dp z celem 48 dp, równo rozmieszczone: Wyślij do Ciemni (znak Ciemni), Ulubione, Edytuj (`pencil`) i Kosz. Akcja niedostępna w danym miejscu jest wyszarzona, ale zostaje na swoim miejscu. „Edytuj” na razie pokazuje komunikat, że edycja pojawi się w kolejnej wersji. Przycisku ukrywania interfejsu nie ma: interfejs chowa tapnięcie zdjęcia (D-392).
+- **Tło i nagłówek:** tło `viewer.background`, gradienty `viewer.scrimTop` i `viewer.scrimBottom`. W jasnym motywie tło, gradienty i paski systemu są jasne, a w ciemnym czarne (D-432). Ikona aplikacji źródłowej ma 16 dp i zaokrąglenie 4 dp. Opcje to pionowe trzy kropki `ellipsis-vertical` w prawym górnym rogu, jak na innych ekranach (D-392). Arkusz Opcji nie ma nagłówka (D-431).
+- **Dolny pasek** ma zawsze pięć ikon 24 dp z celem 48 dp, równo rozmieszczonych, od lewej: Edytuj (znak edycji), Ulubione, Wyślij do Ciemni (znak Ciemni), Kosz i Szczegóły (`info`). Akcja niedostępna w danym miejscu jest wyszarzona, ale zostaje na swoim miejscu. „Edytuj” na razie pokazuje komunikat, że edycja zdjęć albo filmów pojawi się w kolejnej wersji. Przycisku ukrywania interfejsu nie ma: interfejs chowa tapnięcie zdjęcia (D-392, D-431).
 - **Chowanie interfejsu:** nagłówek wyjeżdża w górę, a dolny pasek w dół, razem z przenikaniem. Ruch podąża za animacją pasków systemu, więc interfejs Kliszy i paski telefonu chowają się i wracają jednocześnie. Kontrolki mają stałe wcięcia, więc nie skaczą przy zmianie pasków (D-392).
 - **Kopiowanie przytrzymaniem:** przytrzymanie zdjęcia przez 1,5 s kopiuje je do schowka. Po 0,25 s zdjęcie płynnie się wciska (do 96%), a po skopiowaniu wraca sprężyście i nad zdjęciem przechodzi biały błysk (60% krycia, 0,5 s), z haptyką potwierdzenia. Nie dotyczy filmów ani Prywatnych (D-392).
 - **Pasek klatek:**
@@ -364,8 +366,8 @@ Piątek, 2 października
 
 ```
 ╭──────────────────────────────────────╮
-│  [ikona Ciemni 32]                   │  ← darkroom.room + poświata lampy
-│  NIGHT-PC                            │     (w obu motywach!)
+│  [ikona Ciemni 32]  NIGHT-PC         │  ← darkroom.room + poświata lampy
+│                                      │     (w obu motywach!)
 │  ● Połączono · Wi-Fi · 4 ms          │
 │  Wolne 412 GB · Ciemnia 0.6.0        │
 │                                      │
@@ -377,10 +379,12 @@ Piątek, 2 października
 
 - **Okno ciemni** to karta z zaokrągleniem 28 dp i tłem `darkroom.room`.
   - Poświata to gradient promienisty koloru Lampy od prawego górnego narożnika, z kryciem według DS-RUCH-2.
-  - Tekst ma kolor `darkroom.content`: nazwa komputera titleLarge, reszta bodySmall.
+  - Tekst ma kolor `darkroom.content`: nazwa komputera titleLarge, reszta bodySmall. Znak Ciemni 32 dp stoi w jednej linii przed nazwą komputera, 8 dp od niej (D-430).
   - Przyciski stoją w jednym rzędzie, 12 dp pod tekstem, z lewą krawędzią na linii tekstu; przy dużym tekście drugi przechodzi do nowej linii.
   - „Testuj połączenie” ma obrys w kolorze Lampy i tło Lampy z kryciem 16%. „Rozłącz Kliszę” jest obrysowany w `darkroom.content` i pyta o potwierdzenie (D-374).
 - **Reszta Centrum** podlega motywowi.
+- **Menu Centrum** to `ellipsis-vertical` w linii tytułu z pozycjami „Kolejka” i „Skanuj kod”. „Kolejka” otwiera stronę z trybem kolejki, przyciskiem „Wyślij kolejkę” i oczekującymi Paczkami. Przycisk „Skanuj kod” stoi pod oknem ciemni tylko przed pierwszym parowaniem (D-430).
+- **Historia** pokazuje 4 ostatnio zakończone Paczki. Przy większej liczbie „Pokaż całą historię” otwiera stronę ze wszystkimi Paczkami od najnowszej (D-430).
 - **Postęp paczki** to falisty pasek postępu M3 Expressive w kolorze `primary`.
 - **Karty błędów** mają tło `errorContainer`, a kod błędu jest w pigułce obok tytułu.
 

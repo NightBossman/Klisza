@@ -73,6 +73,7 @@ import pl.nightbosman.klisza.core.designsystem.KliszaSectionTransition
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
 import pl.nightbosman.klisza.core.designsystem.KliszaHaptic
 import pl.nightbosman.klisza.core.designsystem.KliszaSpecialColors
+import pl.nightbosman.klisza.core.designsystem.kliszaViewerColors
 import pl.nightbosman.klisza.core.designsystem.LocalKliszaAnimationsEnabled
 import pl.nightbosman.klisza.core.designsystem.rememberKliszaHaptics
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
@@ -126,6 +127,7 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
     var viewportSize by remember {
         mutableStateOf(Size(metrics.widthPixels.coerceAtLeast(1), metrics.heightPixels.coerceAtLeast(1)))
     }
+    val viewerBackground = kliszaViewerColors().background
     Box(Modifier.fillMaxSize()
         .onSizeChanged { if (it.width > 0 && it.height > 0) viewportSize = Size(it.width, it.height) }
         .onGloballyPositioned { motion.origin = it.positionInRoot() }
@@ -133,7 +135,7 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
             motion.activeTile?.visible?.translate(-motion.origin)?.let {
                 drawRect(tileBackground, it.topLeft, it.size)
             }
-            drawRect(KliszaSpecialColors.viewerBackground, alpha = motion.opacity)
+            drawRect(viewerBackground, alpha = motion.opacity)
         }.testTag("viewer")) {
         if (items.isNotEmpty()) {
             val currentItems by rememberUpdatedState(items)
@@ -171,6 +173,7 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
             val haptics = rememberKliszaHaptics()
             val copyFailed = stringResource(ViewerAction.COPY.failure)
             val editSoon = stringResource(R.string.viewer_edit_soon)
+            val editVideoSoon = stringResource(R.string.viewer_edit_soon_video)
             val toggleLabel = stringResource(if (visible) R.string.viewer_hide_chrome else R.string.viewer_show_chrome)
             val settledItem = items.getOrNull(pager.settledPage)
             val currentPageItem = items.getOrNull(pager.currentPage) ?: settledItem
@@ -252,7 +255,7 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                         showDetails = false
                         sheetFor = item.mediaId
                     }, optionsEnabled = controlsReady)
-                val scrim = KliszaSpecialColors.viewerScrimBottom
+                val scrim = kliszaViewerColors().scrimBottom
                 Spacer(Modifier.align(Alignment.BottomCenter).then(fade).fillMaxWidth()
                     .height(KliszaSpacing.viewerScrimBottom).background(
                         Brush.verticalGradient(0f to Color.Transparent, .6f to scrim, 1f to scrim)))
@@ -265,8 +268,12 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                     enabled = controlsReady, favoriteItem = item.takeIf { onToggleFavorite != null },
                     onToggleFavorite = { onToggleFavorite?.invoke(it) },
                     onSend = item?.let { target -> onSend?.let { send -> { send(target) } } },
-                    onEdit = { scope.launch { notice.showSnackbar(editSoon) } },
-                    onTrash = item?.let { target -> onTrash?.let { move -> { move(target.mediaId) } } }) {
+                    onEdit = { scope.launch { notice.showSnackbar(if (item?.mediaType == MediaType.VIDEO) editVideoSoon else editSoon) } },
+                    onTrash = item?.let { target -> onTrash?.let { move -> { move(target.mediaId) } } },
+                    onDetails = item?.let { target -> {
+                        showDetails = true
+                        sheetFor = target.mediaId
+                    } }) {
                     if (playableVideo != null && videoItem != null && videoUri != null) {
                         Filmstrip(playableVideo, videoUri, videoItem)
                     }
@@ -304,7 +311,7 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                                 DetailsPanelContent(currentItem, currentUri, indexed)
                             }
                         } else {
-                            ViewerOptionsContent(currentItem.mediaType, onDetails = { showDetails = true },
+                            ViewerOptionsContent(currentItem.mediaType,
                                 fromPrivate = privateAlbum, systemActions = currentItem.mediaId !in localUris,
                                 onAddToAlbum = onAddToAlbum?.let { open -> { sheetFor = null; open(currentItem) } },
                                 onSetCover = onSetCover?.takeIf { currentItem.mediaStoreId != null }
@@ -440,7 +447,7 @@ private fun ViewerPage(item: GridMediaItem, uri: Uri, size: Size, openingPreview
         } else if (!videoVisible && failed && video == null) {
             Text(stringResource(if (external) R.string.viewer_external_unavailable else R.string.viewer_media_unavailable),
                 Modifier.graphicsLayer { alpha = motion.opacity }.padding(KliszaSpacing.screen),
-                color = KliszaSpecialColors.viewerSecondary,
+                color = kliszaViewerColors().secondary,
                 textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
         }
         if (photo != null && playing) {

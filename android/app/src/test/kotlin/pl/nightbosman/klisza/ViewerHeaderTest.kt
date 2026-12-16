@@ -27,8 +27,11 @@ class ViewerHeaderTest {
             viewerSource("DCIM/Camera/demo.jpg", "demo.jpg", null, null))
         assertEquals(ViewerSource(R.string.viewer_source_download, "Chrome"),
             viewerSource("Download/demo.jpg", "demo.jpg", "com.android.chrome", "Chrome"))
-        assertEquals(ViewerSource(R.string.viewer_source_app, "WhatsApp"),
+        assertEquals(ViewerSource(R.string.viewer_source_download, "WhatsApp"),
             viewerSource("Pictures/demo.jpg", "demo.jpg", "com.whatsapp", "WhatsApp"))
+        // An app's photos and videos share one wording, wherever the app puts each of them.
+        assertEquals(viewerSource("Download/demo.mp4", "demo.mp4", "com.reddit.frontpage", "Reddit"),
+            viewerSource("Pictures/Reddit/demo.jpg", "demo.jpg", "com.reddit.frontpage", "Reddit"))
         assertNull(viewerSource("Pictures/demo.jpg", "demo.jpg", "demo.unknown", "demo.unknown"))
     }
 }

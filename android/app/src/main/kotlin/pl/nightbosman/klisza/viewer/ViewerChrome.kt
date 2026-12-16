@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -20,11 +21,12 @@ import kotlinx.coroutines.withTimeoutOrNull
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.designsystem.KliszaIconSizes
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
-import pl.nightbosman.klisza.core.designsystem.KliszaSpecialColors
+import pl.nightbosman.klisza.core.designsystem.kliszaViewerColors
 import pl.nightbosman.klisza.core.designsystem.LocalKliszaAnimationsEnabled
 import pl.nightbosman.klisza.core.designsystem.icons.Ciemnia
 import pl.nightbosman.klisza.core.designsystem.icons.KliszaIcons
-import pl.nightbosman.klisza.core.designsystem.icons.Pencil
+import pl.nightbosman.klisza.core.designsystem.icons.Edit
+import pl.nightbosman.klisza.core.designsystem.icons.Info
 import pl.nightbosman.klisza.core.designsystem.icons.Trash2
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.model.GridMediaItem
@@ -81,44 +83,47 @@ internal fun viewerChromeProgress(visible: Boolean, followSystemBars: Boolean): 
     return remember(barsFraction) { derivedStateOf { if (followBars) barsFraction() ?: own.value else own.value } }
 }
 
-/** Four fixed actions; one that does not apply here stays in place, disabled, so the bar never shifts. */
+/** Five fixed actions; one that does not apply here stays in place, disabled, so the bar never shifts. */
 @Composable
 internal fun ViewerBottomBar(modifier: Modifier = Modifier, enabled: Boolean, favoriteItem: GridMediaItem?,
     onToggleFavorite: (String) -> Unit, onSend: (() -> Unit)?, onEdit: () -> Unit, onTrash: (() -> Unit)?,
-    aboveActions: @Composable () -> Unit) {
+    onDetails: (() -> Unit)?, aboveActions: @Composable () -> Unit) {
     Column(modifier.fillMaxWidth()
         .windowInsetsPadding(viewerStableInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
         .padding(horizontal = KliszaSpacing.screen)) {
         aboveActions()
+        val content = kliszaViewerColors().content
         Row(Modifier.fillMaxWidth().testTag("viewer_bottom_bar"), horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically) {
-            ViewerBarButton(KliszaIcons.Ciemnia, stringResource(R.string.ciemnia_send_to), enabled && onSend != null,
-                Modifier.testTag("viewer_send")) { onSend?.invoke() }
+            ViewerBarButton(KliszaIcons.Edit, stringResource(R.string.viewer_edit), enabled, content,
+                Modifier.testTag("viewer_edit"), onEdit)
             val favorite = favoriteItem?.isFavorite == true
             val state = stringResource(if (favorite) R.string.favorite_on else R.string.favorite_off)
             IconToggleButton(checked = favorite, onCheckedChange = { favoriteItem?.let { onToggleFavorite(it.mediaId) } },
                 enabled = enabled && favoriteItem != null, modifier = Modifier.size(KliszaSpacing.touchTarget)
                     .testTag("viewer_favorite").semantics { stateDescription = state }) {
                 FavoriteIcon(favorite, stringResource(R.string.favorites), Modifier.size(KliszaIconSizes.action),
-                    viewerActionTint(enabled && favoriteItem != null))
+                    viewerActionTint(enabled && favoriteItem != null, content))
             }
-            ViewerBarButton(KliszaIcons.Pencil, stringResource(R.string.viewer_edit), enabled,
-                Modifier.testTag("viewer_edit"), onEdit)
-            ViewerBarButton(KliszaIcons.Trash2, stringResource(R.string.trash_action), enabled && onTrash != null,
+            ViewerBarButton(KliszaIcons.Ciemnia, stringResource(R.string.ciemnia_send_to), enabled && onSend != null, content,
+                Modifier.testTag("viewer_send")) { onSend?.invoke() }
+            ViewerBarButton(KliszaIcons.Trash2, stringResource(R.string.trash_action), enabled && onTrash != null, content,
                 Modifier.testTag("viewer_trash")) { onTrash?.invoke() }
+            ViewerBarButton(KliszaIcons.Info, stringResource(R.string.viewer_details), enabled && onDetails != null, content,
+                Modifier.testTag("viewer_details")) { onDetails?.invoke() }
         }
     }
 }
 
 @Composable
-private fun ViewerBarButton(icon: ImageVector, label: String, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun ViewerBarButton(icon: ImageVector, label: String, enabled: Boolean, content: Color, modifier: Modifier,
+    onClick: () -> Unit) {
     IconButton(onClick, enabled = enabled, modifier = modifier.size(KliszaSpacing.touchTarget)) {
-        Icon(icon, label, Modifier.size(KliszaIconSizes.action), tint = viewerActionTint(enabled))
+        Icon(icon, label, Modifier.size(KliszaIconSizes.action), tint = viewerActionTint(enabled, content))
     }
 }
 
-private fun viewerActionTint(enabled: Boolean) =
-    if (enabled) KliszaSpecialColors.viewerContent else KliszaSpecialColors.viewerContent.copy(alpha = .38f)
+private fun viewerActionTint(enabled: Boolean, content: Color) = if (enabled) content else content.copy(alpha = .38f)
 
 /** Insets that do not change while the bars hide, so the controls slide instead of jumping. */
 internal val viewerStableInsets: WindowInsets

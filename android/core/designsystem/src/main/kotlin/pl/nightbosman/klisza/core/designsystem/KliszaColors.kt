@@ -1,9 +1,14 @@
 package pl.nightbosman.klisza.core.designsystem
 
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 
 object KliszaBrand {
     val paper = Color(0xFFFAFAF7)
@@ -34,7 +39,19 @@ object KliszaSpecialColors {
     fun connected(darkTheme: Boolean) = if (darkTheme) Color(0xFF73CC94) else Color(0xFF2E8B57)
     /** The connected green; in the light theme one shade darker, because 12 sp text needs 4.5:1 on surface. */
     fun addedToday(darkTheme: Boolean) = if (darkTheme) Color(0xFF73CC94) else Color(0xFF257A4B)
+    fun viewer(darkTheme: Boolean) = if (darkTheme) darkViewer else lightViewer
+    private val darkViewer = ViewerColors(viewerBackground, viewerContent, viewerSecondary, viewerScrimTop, viewerScrimBottom)
+    private val lightViewer = ViewerColors(KliszaBrand.paper, KliszaBrand.silver, Color(0xCC1C1B19),
+        Color(0x8CFAFAF7), Color(0xA6FAFAF7))
 }
+
+/** The Viewer's surroundings follow the theme; controls drawn on a video keep their dark chips in both themes. */
+@Immutable
+class ViewerColors(val background: Color, val content: Color, val secondary: Color, val scrimTop: Color, val scrimBottom: Color)
+
+@Composable
+@ReadOnlyComposable
+fun kliszaViewerColors(): ViewerColors = KliszaSpecialColors.viewer(MaterialTheme.colorScheme.background.luminance() < .5f)
 
 fun kliszaColorScheme(darkTheme: Boolean, wallpaper: ColorScheme? = null): ColorScheme {
     val base = if (darkTheme) darkColorScheme(

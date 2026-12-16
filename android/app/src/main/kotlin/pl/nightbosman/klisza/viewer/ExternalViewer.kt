@@ -35,7 +35,7 @@ import pl.nightbosman.klisza.core.files.AlbumTransfers
 import pl.nightbosman.klisza.core.data.MediaDao
 import pl.nightbosman.klisza.core.designsystem.KliszaLoadingIndicator
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
-import pl.nightbosman.klisza.core.designsystem.KliszaSpecialColors
+import pl.nightbosman.klisza.core.designsystem.kliszaViewerColors
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.files.WatermarkSource
 import pl.nightbosman.klisza.core.media.ThumbnailLoader
@@ -95,7 +95,7 @@ internal fun ExternalViewer(uri: Uri?, mime: String?, state: OnboardingUiState, 
     systemBars(chrome.takeIf { pages != null })
     ReportDrawnWhen { content != null }
     Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
-        color = KliszaSpecialColors.viewerBackground, contentColor = KliszaSpecialColors.viewerContent) {
+        color = kliszaViewerColors().background, contentColor = kliszaViewerColors().content) {
         val notice = remember { SnackbarHostState() }
         val addToAlbum = rememberAddToAlbum(photos, albums, transfers, notice, settings, onOpenAlbum, thumbnails::load,
             allFiles = state.access.allFiles, onPrivateMove = onClose)?.open
@@ -109,7 +109,7 @@ internal fun ExternalViewer(uri: Uri?, mime: String?, state: OnboardingUiState, 
                         textAlign = TextAlign.Center)
                 }
                 if (content != null) BackButton(onClose, Modifier.offset(x = -BackButtonInset),
-                    contentColor = KliszaSpecialColors.viewerContent)
+                    contentColor = kliszaViewerColors().content)
             }
         } else key(uri) {
             val positions = remember(pages.items) {

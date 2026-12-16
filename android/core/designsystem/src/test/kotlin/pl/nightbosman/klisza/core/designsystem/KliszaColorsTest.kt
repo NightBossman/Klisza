@@ -56,6 +56,10 @@ class KliszaColorsTest {
             assertTrue(contrast(scheme.outline, scheme.surface) >= 3.0)
             assertTrue(contrast(KliszaSpecialColors.connected(dark), scheme.surface) >= 3.0)
             assertTrue(contrast(KliszaSpecialColors.addedToday(dark), scheme.surface) >= 4.5)
+            val viewer = KliszaSpecialColors.viewer(dark)
+            if (!dark) assertTrue(viewer.background == scheme.background)
+            assertTrue(contrast(viewer.content, viewer.background) >= 4.5)
+            assertTrue(contrast(viewer.secondary.compositeOver(viewer.background), viewer.background) >= 4.5)
             assertNotEquals(KliszaBrand.lamp, scheme.error)
         }
         assertTrue(contrast(KliszaSpecialColors.viewerContent, KliszaSpecialColors.viewerBackground) >= 4.5)

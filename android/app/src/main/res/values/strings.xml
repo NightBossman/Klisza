@@ -836,6 +836,7 @@
     <string name="viewer_options">Opcje</string>
     <string name="viewer_edit">Edytuj</string>
     <string name="viewer_edit_soon">Edycja zdjęć pojawi się w kolejnej wersji Kliszy.</string>
+    <string name="viewer_edit_soon_video">Edycja filmów pojawi się w kolejnej wersji Kliszy.</string>
     <string name="viewer_wallpaper">Ustaw jako tapetę</string>
     <string name="viewer_share">Udostępnij</string>
     <string name="viewer_copy">Kopiuj</string>
@@ -887,7 +888,6 @@
     <string name="viewer_source_screenshot_app">Zrzut ekranu · %1$s</string>
     <string name="viewer_source_camera">Aparat</string>
     <string name="viewer_source_download">Pobrane · %1$s</string>
-    <string name="viewer_source_app">Zapisane przez %1$s</string>
     <string name="viewer_media_unavailable">Nie można otworzyć elementu.</string>
     <string name="viewer_external_unavailable">Nie można otworzyć elementu. Sprawdź, czy plik jest dostępny, i otwórz go ponownie.</string>
     <string name="viewer_external_element">Element</string>

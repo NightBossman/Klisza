@@ -21,7 +21,7 @@ Pętla 2: O ✅ · Pętla 1: A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ 
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
 - Zrobione: Centrum Ciemni (znak w linii nazwy, menu „Skanuj kod” i „Kolejka”, historia 4 + strona całej historii).
-- Kod gotowy, bez commita: Przeglądarka (5 akcji, znak edycji, Opcje bez nagłówka, „Pobrane · aplikacja”, tło według motywu).
+- Zrobione: Przeglądarka (5 akcji, znak edycji, Opcje bez nagłówka, „Pobrane · aplikacja”, tło według motywu); testy UI jeszcze nie poprawione.
 - Zostało: data pobrania dla elementów zapisanych przez aplikacje (migracja 17→18 wymusza pełną synchronizację), top 10 rozdzielczości w Statystykach, testy UI, DESIGN/SPEC/SŁOWNIK, D-430–D-434, pełny build, instalacja na POCO.
 - `pwsh` nie ma w PATH: skrypty przez `powershell -NoProfile -File <pełna ścieżka>\tools\run-local.ps1`.
 

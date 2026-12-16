@@ -364,10 +364,9 @@ class MainActivity : ComponentActivity() {
 
     /** Restyling only when the style changes leaves a viewer tap as a single hide or show request to the system. */
     private fun applyViewerSystemBars(darkTheme: Boolean, chrome: ViewerChrome?) {
-        val dark = darkTheme || chrome != null
-        if (appliedDarkBars != dark) {
-            applySystemBars(dark)
-            appliedDarkBars = dark
+        if (appliedDarkBars != darkTheme) {
+            applySystemBars(darkTheme)
+            appliedDarkBars = darkTheme
         }
         val hidden = chrome == ViewerChrome.HIDDEN
         if (appliedChromeHidden == hidden) return

@@ -12,12 +12,13 @@ fn root() -> &'static Path {
 #[test]
 fn design_table_and_brand_are_complete() {
     let outputs = generate(root()).unwrap();
-    assert_eq!(outputs.len(), 54);
+    assert_eq!(outputs.len(), 55);
     for name in [
         "Heart",
         "Trash2",
         "Fingerprint",
         "Ciemnia",
+        "Edit",
         "CircleCheck",
         "VolumeOff",
     ] {
@@ -100,6 +101,7 @@ fn check_detects_edits_missing_and_unexpected_files_without_repairing() {
         "assets/lucide/VERSION",
         "assets/lucide/LICENSE",
         "assets/icons/ui/ciemnia-glyph.svg",
+        "assets/icons/ui/edit-glyph.svg",
         "docs/DESIGN.md",
     ] {
         fs::copy(root().join(file), temp.join(file)).unwrap();
