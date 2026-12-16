@@ -2655,3 +2655,7 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 ### D-434 · Statystyki: 10 najczęstszych rozdzielczości z rozwijaniem (poprawka U)
 - **Decyzja:** Lista „Rozdzielczości filmów” pokazuje 10 najczęstszych pozycji. Przy większej liczbie pod listą stoi „Pokaż wszystkie (N)”, a po rozwinięciu „Zwiń”. Stan rozwinięcia przetrwa obrót ekranu. Pozostałe listy Statystyk się nie zmieniają.
 - **Dlaczego:** Właściciel chce krótszej listy domyślnie i możliwości zwinięcia jej z powrotem.
+
+### D-435 · Wydanie 1.1.1 z poprawkami D-430–D-434 (poprawka U)
+- **Decyzja:** Właściciel zlecił w rozmowie wydanie poprawek D-430–D-434 jako 1.1.1 z `versionCode` 10101. CHANGELOG ma sekcje „Zmieniono” (Centrum Ciemni, Przeglądarka, Statystyki) i „Poprawiono” (data pobrania plików z aplikacji). Przykład wersji w formularzu „Błąd” wskazuje 1.1.1. Ciemnia 1.1.1 różni się od 1.1.0 tylko numerem wersji. Zrzuty w README zostają z 1.0.12, choć Centrum Ciemni ma nowy układ menu i Historii.
+- **Dlaczego:** Poprawki U wychodzą jako kolejne patche (D-408). Pełny build, regresja POCO 298/298 i CI 7/7 na `b3d7071` przeszły przed wydaniem.

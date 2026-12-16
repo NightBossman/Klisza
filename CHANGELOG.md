@@ -4,6 +4,22 @@ Zmiany w Kliszy i Ciemni widoczne dla użytkownika. Format według [Keep a Chang
 
 ## [Nieopublikowane]
 
+## [1.1.1] - 2026-12-16
+
+### Zmieniono
+- Okno ciemni pokazuje znak Ciemni w jednej linii przed nazwą komputera.
+- „Skanuj kod” i „Kolejka” przeszły do menu ⋮ Centrum Ciemni, a Kolejka otwiera osobną stronę z trybem kolejki i oczekującymi Paczkami.
+- Historia w Centrum Ciemni pokazuje 4 ostatnie Paczki, a „Pokaż całą historię” otwiera pełną listę.
+- Dolny pasek Przeglądarki ma pięć akcji: Edytuj, Ulubione, Wyślij do Ciemni, Usuń i Szczegóły, które zniknęły z Opcji.
+- „Edytuj” dostał ikonę ołówka skrzyżowanego z pędzlem, a jego komunikat rozróżnia zdjęcia i filmy.
+- Arkusz Opcji stracił zbędny nagłówek.
+- Przeglądarka w jasnym motywie ma jasne tło, cieniowanie i paski systemu.
+- Pliki zapisane przez aplikacje mają w nagłówku Przeglądarki jeden podpis „Pobrane · aplikacja”, ten sam dla zdjęć i filmów.
+- Statystyki pokazują 10 najczęstszych rozdzielczości filmów, a resztę listy można rozwinąć i zwinąć.
+
+### Poprawiono
+- Świeżo pobrane pliki z aplikacji, np. filmy z Reddita, trafiały na oś czasu kilka dni wstecz. Mają teraz datę pobrania, widoczną w Szczegółach jako „Pobranie”, a pierwsze uruchomienie po aktualizacji jednorazowo przelicza daty.
+
 ## [1.1.0] - 2026-12-15
 
 ### Dodano

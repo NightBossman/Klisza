@@ -12,7 +12,7 @@ body:
     attributes:
       label: Wersja Kliszy
       description: Widać ją na górze Dziennika zdarzeń w Centrum Ciemni albo w ustawieniach Androida w informacjach o aplikacji.
-      placeholder: np. 1.1.0
+      placeholder: np. 1.1.1
     validations:
       required: true
   - type: input
@@ -20,7 +20,7 @@ body:
     attributes:
       label: Wersja Ciemni
       description: Widać ją w oknie „O programie Ciemnia” w menu zasobnika. Wpisz „nie dotyczy”, jeśli błąd nie dotyczy Ciemni.
-      placeholder: np. 1.1.0
+      placeholder: np. 1.1.1
     validations:
       required: true
   - type: input
