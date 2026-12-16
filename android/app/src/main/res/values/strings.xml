@@ -700,6 +700,8 @@
     <string name="stats_formats">Rzeczywiste formaty</string>
     <string name="stats_format_3gp" translatable="false">3GP</string>
     <string name="stats_video_resolutions">Rozdzielczości filmów</string>
+    <string name="stats_show_all">Pokaż wszystkie (%1$s)</string>
+    <string name="stats_collapse">Zwiń</string>
     <string name="stats_frame_rate">Klatkaż filmów</string>
     <string name="stats_frames_per_second">%1$s&#160;kl./s</string>
     <string name="stats_cameras">Aparaty</string>

@@ -52,7 +52,7 @@ internal fun DarkroomStatusCard(name: String, connection: CiemniaConnection.Conn
         }.padding(KliszaSpacing.screen), verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
             Row(horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.unit * 2),
                 verticalAlignment = Alignment.CenterVertically) {
-                Icon(KliszaIcons.Ciemnia, null, Modifier.size(32.dp), tint = KliszaBrand.lamp)
+                Icon(KliszaIcons.Ciemnia, null, Modifier.size(32.dp).testTag("darkroom_icon"), tint = KliszaBrand.lamp)
                 Text(connection?.hello?.name ?: name, style = MaterialTheme.typography.titleLarge)
             }
             val status = connection?.status

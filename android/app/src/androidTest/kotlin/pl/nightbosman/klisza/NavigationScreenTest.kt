@@ -594,7 +594,7 @@ class NavigationScreenTest {
         compose.onNodeWithTag("viewer_page_screen").performTouchInput { click(center) }
         compose.onNodeWithTag("viewer_header").assertIsDisplayed()
         val bar = compose.onNodeWithTag("viewer_bottom_bar").assertIsDisplayed()
-        val buttons = listOf("viewer_send", "viewer_favorite", "viewer_edit", "viewer_trash")
+        val buttons = listOf("viewer_edit", "viewer_favorite", "viewer_send", "viewer_trash", "viewer_details")
             .map { compose.onNodeWithTag(it).assertIsDisplayed().getBoundsInRoot() }
         assertEquals(buttons.sortedBy { it.left }, buttons)
         val gaps = buttons.zipWithNext { left, right -> (right.left - left.right).value }
@@ -728,7 +728,11 @@ class NavigationScreenTest {
         compose.onNodeWithText(text(R.string.watermark)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.viewer_share)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.viewer_open_with)).assertIsDisplayed()
-        compose.onNodeWithText(text(R.string.viewer_details)).performClick()
+        compose.onNodeWithText(text(R.string.viewer_details)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.viewer_options)).assertDoesNotExist()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(text(R.string.viewer_share)).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithTag("viewer_details").performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText(text(R.string.details_date_disagreement)).fetchSemanticsNodes().isNotEmpty()
         }
@@ -741,7 +745,13 @@ class NavigationScreenTest {
         options.performClick()
         compose.onNodeWithText(text(R.string.viewer_wallpaper)).assertDoesNotExist()
         compose.onNodeWithText(text(R.string.watermark)).assertDoesNotExist()
-        compose.onNodeWithText(text(R.string.viewer_details)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.viewer_share)).assertIsDisplayed()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(text(R.string.viewer_share)).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithTag("viewer_edit").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText(text(R.string.viewer_edit_soon_video)).fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     @Test fun shortDownwardDragReturnsAndLongDragClosesTheSettledPage() {

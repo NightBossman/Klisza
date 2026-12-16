@@ -21,6 +21,7 @@ import java.time.YearMonth
 import java.time.format.TextStyle
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
+import pl.nightbosman.klisza.core.designsystem.KliszaTextButton
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.designsystem.rememberKliszaFlingBehavior
 import pl.nightbosman.klisza.core.model.DetectedFormat
@@ -38,7 +39,9 @@ internal fun StatsFormatsSection(stats: StatsBreakdowns) = StatsSection(R.string
         }
     }
     StatsSubheading(R.string.stats_video_resolutions)
-    StatsCounts(stats.videoResolutions) { it?.let { size -> stringResource(R.string.stats_dimensions, size.width, size.height) } ?: unknown }
+    StatsCounts(stats.videoResolutions, limit = STATS_RESOLUTIONS_SHOWN, tag = "stats_resolutions") {
+        it?.let { size -> stringResource(R.string.stats_dimensions, size.width, size.height) } ?: unknown
+    }
     StatsSubheading(R.string.stats_frame_rate)
     StatsProgress(stats.frameRateAnalysis)
     StatsCounts(stats.frameRates, showEmpty = stats.frameRateAnalysis.completed == stats.frameRateAnalysis.total) {
@@ -171,10 +174,18 @@ private fun StatsProgress(analysis: StatsAnalysis) {
     }
 }
 
+internal const val STATS_RESOLUTIONS_SHOWN = 10
+
 @Composable
-private fun <T> StatsCounts(rows: List<StatsCount<T>>, showEmpty: Boolean = true, label: @Composable (T) -> String) {
+private fun <T> StatsCounts(rows: List<StatsCount<T>>, showEmpty: Boolean = true, limit: Int? = null, tag: String? = null,
+    label: @Composable (T) -> String) {
     if (rows.isEmpty() && showEmpty) StatsEmpty()
-    rows.forEach { StatsValue(label(it.key), number(it.count)) }
+    var expanded by rememberSaveable(tag) { mutableStateOf(false) }
+    val folded = limit != null && rows.size > limit
+    (if (folded && !expanded) rows.take(limit) else rows).forEach { StatsValue(label(it.key), number(it.count)) }
+    if (folded) KliszaTextButton({ expanded = !expanded }, Modifier.then(if (tag == null) Modifier else Modifier.testTag("${tag}_toggle"))) {
+        Text(if (expanded) stringResource(R.string.stats_collapse) else stringResource(R.string.stats_show_all, number(rows.size)))
+    }
 }
 
 @Composable

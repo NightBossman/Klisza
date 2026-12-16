@@ -32,6 +32,16 @@ import pl.nightbosman.klisza.ciemnia.DarkroomStatusCard
 import pl.nightbosman.klisza.core.designsystem.KliszaTheme
 import pl.nightbosman.klisza.core.model.PolishFormats
 import pl.nightbosman.klisza.navigation.GalleryTab
+import pl.nightbosman.klisza.stats.STATS_RESOLUTIONS_SHOWN
+import pl.nightbosman.klisza.stats.StatsAnalysis
+import pl.nightbosman.klisza.stats.StatsBreakdowns
+import pl.nightbosman.klisza.stats.StatsCount
+import pl.nightbosman.klisza.stats.StatsFormatsSection
+import pl.nightbosman.klisza.stats.StatsResolution
+import pl.nightbosman.klisza.stats.StatsTime
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import pl.nightbosman.klisza.navigation.GalleryShell
 
 class GalleryChromeTest {
@@ -44,16 +54,19 @@ class GalleryChromeTest {
         compose.waitForIdle()
     }
 
-    @Test fun darkroomButtonsShareOneRowAlignedWithTheText() {
+    @Test fun darkroomIconLeadsTheNameAndButtonsShareOneRowAlignedWithTheContent() {
         var diagnosed = 0
         var disconnected = 0
         show { DarkroomStatusCard("NIGHT-PC", null, false, { diagnosed++ }, onDisconnect = { disconnected++ }) }
         val name = compose.onNodeWithText("NIGHT-PC").getBoundsInRoot()
+        val icon = compose.onNodeWithTag("darkroom_icon", useUnmergedTree = true).getBoundsInRoot()
+        assertTrue(name.left >= icon.right)
+        assertEquals((icon.top + icon.bottom).value / 2, (name.top + name.bottom).value / 2, 1f)
         val diagnose = compose.onNodeWithTag("ciemnia_diagnose").assertTextEquals(text(R.string.ciemnia_diagnostics_title))
         val disconnect = compose.onNodeWithTag("ciemnia_disconnect").assertTextEquals(text(R.string.ciemnia_disconnect))
         val left = diagnose.getBoundsInRoot()
         val right = disconnect.getBoundsInRoot()
-        assertEquals(name.left.value, left.left.value, 1f)
+        assertEquals(icon.left.value, left.left.value, 1f)
         assertEquals(left.top.value, right.top.value, 1f)
         assertTrue(right.left >= left.right)
         diagnose.performClick()
@@ -62,6 +75,22 @@ class GalleryChromeTest {
             assertEquals(1, diagnosed)
             assertEquals(1, disconnected)
         }
+    }
+
+    @Test fun videoResolutionsShowTheTopTenUntilExpandedAndCollapseAgain() {
+        val resolutions = (1..12).map { StatsCount<StatsResolution?>(StatsResolution(100 + it, 200), 13 - it) }
+        val stats = StatsBreakdowns(emptyList(), resolutions, emptyList(), StatsAnalysis(0, 0), emptyList(),
+            StatsAnalysis(0, 0), StatsTime(emptyMap(), emptyMap(), emptyList(), emptyList(), null),
+            emptyList(), emptyList(), emptyList())
+        show { Column(Modifier.verticalScroll(rememberScrollState())) { StatsFormatsSection(stats) } }
+        fun shown() = compose.onAllNodes(hasText("×200", substring = true)).fetchSemanticsNodes().size
+        assertEquals(STATS_RESOLUTIONS_SHOWN, shown())
+        compose.onNodeWithTag("stats_resolutions_toggle").assertTextContains("12", substring = true).performClick()
+        compose.waitForIdle()
+        assertEquals(12, shown())
+        compose.onNodeWithTag("stats_resolutions_toggle").assertTextEquals(text(R.string.stats_collapse)).performClick()
+        compose.waitForIdle()
+        assertEquals(STATS_RESOLUTIONS_SHOWN, shown())
     }
 
     @Test fun cameraSectionStandsApartAndTheThirdAlbumRowStartsBelowTheFold() {

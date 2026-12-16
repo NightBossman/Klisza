@@ -393,7 +393,8 @@ Piątek, 2 października
 - **Statystyki:**
   - karty na `surfaceContainerLow`;
   - rekordy jako wiersze z miniaturą 56 dp (zaokrąglenie 12 dp), wartością titleMedium i opisem bodySmall;
-  - wykresy słupkowe w kolorze `primary`, słupki zaokrąglone 4 dp u góry, odstęp 2 dp, etykiety labelSmall.
+  - wykresy słupkowe w kolorze `primary`, słupki zaokrąglone 4 dp u góry, odstęp 2 dp, etykiety labelSmall;
+  - lista rozdzielczości filmów pokazuje 10 najczęstszych. Przycisk tekstowy „Pokaż wszystkie (N)” pod listą rozwija ją, a „Zwiń” zwija (D-434).
 - **Sprzątacz:**
   - na górze wyśrodkowany kontener `primaryContainer` z zaokrągleniem 28 dp: wielka liczba odzyskiwanego miejsca (displayMedium) i pod nią „Możesz odzyskać” (bodyLarge), 24 dp od pierwszej karty;
   - karty kategorii na `surfaceContainer` ze stosem 3 miniatur przesuniętych o 8 dp, liczbą i zyskiem; „Duże i nieotwierane” przez pierwsze X dni ma pod opisem „Otwarcia liczone od 4 grudnia” (D-390);
