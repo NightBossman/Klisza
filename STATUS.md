@@ -1,7 +1,7 @@
 # STATUS — Klisza / Ciemnia
 
 Wersja: 1.1.0 · Aktywna pętla: 2 (docs/plans/LOOP-2.md) · Pętla 1 zamknięta (docs/plans/LOOP-1.md)
-Bieżący etap: brak · kategorie z planu pętli 2 są ukończone, kolejne dopisuje właściciel
+Bieżący etap: poprawka U · 11 uwag właściciela do Kliszy (Centrum Ciemni, Przeglądarka, daty, Statystyki)
 
 ## Kategorie
 Pętla 2: O ✅ · Pętla 1: A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ · E ✅ · F ✅ · G ✅ · H ✅ · T ✅ · W ✅
@@ -20,7 +20,10 @@ Pętla 2: O ✅ · Pętla 1: A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ 
 - Plan pętli 2 nie ma kolejnych kategorii. Agent czeka, aż właściciel dopisze następną kategorię w `docs/plans/LOOP-2.md` (D-408).
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- Zrobione: Centrum Ciemni (znak w linii nazwy, menu „Skanuj kod” i „Kolejka”, historia 4 + strona całej historii).
+- Kod gotowy, bez commita: Przeglądarka (5 akcji, znak edycji, Opcje bez nagłówka, „Pobrane · aplikacja”, tło według motywu).
+- Zostało: data pobrania dla elementów zapisanych przez aplikacje (migracja 17→18 wymusza pełną synchronizację), top 10 rozdzielczości w Statystykach, testy UI, DESIGN/SPEC/SŁOWNIK, D-430–D-434, pełny build, instalacja na POCO.
+- `pwsh` nie ma w PATH: skrypty przez `powershell -NoProfile -File <pełna ścieżka>\tools\run-local.ps1`.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista kontrolna O ([LOOP-2.md](docs/plans/LOOP-2.md#odbior-o)). Repozytorium: wgraj `assets/social/social-preview.png` w Settings → General → Social preview, obejrzyj README, opis, tematy i adres strony w obu motywach GitHuba. Otwórz [stronę projektu](https://nightbossman.github.io/Klisza/) na komputerze i telefonie: bez przewijania w obu motywach, przyciski pobierają pliki 1.1.0.

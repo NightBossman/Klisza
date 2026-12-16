@@ -557,6 +557,7 @@
     <string name="ciemnia_hub_empty_active">Brak trwających wysyłek.</string>
     <string name="ciemnia_hub_empty_queue">Kolejka jest pusta.</string>
     <string name="ciemnia_hub_empty_history">Brak zakończonych Paczek.</string>
+    <string name="ciemnia_hub_history_all">Pokaż całą historię</string>
     <string name="ciemnia_hub_send_queue">Wyślij kolejkę</string>
     <string name="ciemnia_hub_send_now">Wyślij teraz</string>
     <string name="ciemnia_hub_show_items">Pokaż elementy</string>

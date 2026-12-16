@@ -50,8 +50,11 @@ internal fun DarkroomStatusCard(name: String, connection: CiemniaConnection.Conn
             drawRect(Brush.radialGradient(listOf(glow, glow.copy(alpha = 0f)),
                 center = Offset(size.width, 0f), radius = size.width.coerceAtLeast(1f)))
         }.padding(KliszaSpacing.screen), verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
-            Icon(KliszaIcons.Ciemnia, null, Modifier.size(32.dp), tint = KliszaBrand.lamp)
-            Text(connection?.hello?.name ?: name, style = MaterialTheme.typography.titleLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.unit * 2),
+                verticalAlignment = Alignment.CenterVertically) {
+                Icon(KliszaIcons.Ciemnia, null, Modifier.size(32.dp), tint = KliszaBrand.lamp)
+                Text(connection?.hello?.name ?: name, style = MaterialTheme.typography.titleLarge)
+            }
             val status = connection?.status
             Row(horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.unit),
                 verticalAlignment = Alignment.CenterVertically) {

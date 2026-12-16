@@ -39,50 +39,65 @@ import pl.nightbosman.klisza.core.model.ThumbnailRequest
 import pl.nightbosman.klisza.core.model.TransferState
 import pl.nightbosman.klisza.core.transfer.ProtocolFailure
 
+/** The Hub itself and the two pages its menu and history button open. */
+internal enum class HubPage { MAIN, QUEUE, HISTORY }
+
+internal const val HUB_HISTORY_PREVIEW = 4
+
 internal fun LazyListScope.ciemniaBatches(
-    batches: List<HubBatch>, state: CiemniaState, model: CiemniaViewModel, expanded: String?,
+    page: HubPage, batches: List<HubBatch>, state: CiemniaState, model: CiemniaViewModel, expanded: String?,
     entries: List<HubTransferEntry>, onExpand: (String?) -> Unit, onCancel: (String) -> Unit,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onReveal: (String, String?, Boolean) -> Unit,
-    errors: LazyListScope.() -> Unit,
+    onShowHistory: () -> Unit, errors: LazyListScope.() -> Unit,
 ) {
     val activeBatchId = state.activeBatchId ?: state.batchProgress?.batchId
     val active = batches.firstOrNull { it.batch.batchId == activeBatchId && it.batch.finishedAtMs == null }
     val pending = batches.filter { it.batch.finishedAtMs == null && it != active }
-    val history = batches.filter { it.batch.finishedAtMs != null }
-    item("sending_heading") {
-        Column(verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
-            HubHeading(R.string.ciemnia_hub_active)
-            if (active == null) Text(stringResource(R.string.ciemnia_hub_empty_active))
-        }
-    }
-    if (active != null) {
-        hubBatch(active, model.batchProgress, state, model, expanded, entries, onExpand, onCancel, loadThumbnail, onReveal)
-    }
-    item("queue_heading") {
-        Column(verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
-            HubHeading(R.string.ciemnia_hub_queue)
-            QueueModeChoices(state.queueMode, model::setQueueMode)
-            if (state.queueSettingsFailed) PairingMessage(R.string.ciemnia_queue_settings_failed)
-            if (state.queueMode == QueueMode.MANUAL && pending.any { it.batch.state != TransferState.PAUSED }) {
-                KliszaButton(model::requestQueue, enabled = state.device != null && model.canSendInBackground) {
-                    Text(stringResource(R.string.ciemnia_hub_send_queue))
+    val history = batches.filter { it.batch.finishedAtMs != null }.sortedByDescending { it.batch.finishedAtMs }
+    fun batch(summary: HubBatch, progress: StateFlow<BatchProgress?>? = null) =
+        hubBatch(summary, progress, state, model, expanded, entries, onExpand, onCancel, loadThumbnail, onReveal)
+    when (page) {
+        HubPage.MAIN -> {
+            item("sending_heading") {
+                Column(verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
+                    HubHeading(R.string.ciemnia_hub_active)
+                    if (active == null) Text(stringResource(R.string.ciemnia_hub_empty_active))
                 }
             }
-            if (pending.isEmpty()) Text(stringResource(R.string.ciemnia_hub_empty_queue))
+            if (active != null) batch(active, model.batchProgress)
+            errors()
+            item("history_heading") {
+                Column(verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
+                    HubHeading(R.string.ciemnia_hub_history)
+                    if (history.isEmpty()) Text(stringResource(R.string.ciemnia_hub_empty_history))
+                }
+            }
+            history.take(HUB_HISTORY_PREVIEW).forEach { batch(it) }
+            if (history.size > HUB_HISTORY_PREVIEW) item("history_all") {
+                KliszaTextButton(onShowHistory, Modifier.testTag("ciemnia_history_all")) {
+                    Text(stringResource(R.string.ciemnia_hub_history_all))
+                }
+            }
         }
-    }
-    for (batch in pending) {
-        hubBatch(batch, null, state, model, expanded, entries, onExpand, onCancel, loadThumbnail, onReveal)
-    }
-    errors()
-    item("history_heading") {
-        Column(verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
-            HubHeading(R.string.ciemnia_hub_history)
-            if (history.isEmpty()) Text(stringResource(R.string.ciemnia_hub_empty_history))
+        HubPage.QUEUE -> {
+            item("queue_settings") {
+                Column(verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
+                    QueueModeChoices(state.queueMode, model::setQueueMode)
+                    if (state.queueSettingsFailed) PairingMessage(R.string.ciemnia_queue_settings_failed)
+                    if (state.queueMode == QueueMode.MANUAL && pending.any { it.batch.state != TransferState.PAUSED }) {
+                        KliszaButton(model::requestQueue, enabled = state.device != null && model.canSendInBackground) {
+                            Text(stringResource(R.string.ciemnia_hub_send_queue))
+                        }
+                    }
+                    if (pending.isEmpty()) Text(stringResource(R.string.ciemnia_hub_empty_queue))
+                }
+            }
+            pending.forEach { batch(it) }
         }
-    }
-    for (batch in history) {
-        hubBatch(batch, null, state, model, expanded, entries, onExpand, onCancel, loadThumbnail, onReveal)
+        HubPage.HISTORY -> {
+            if (history.isEmpty()) item("history_empty") { Text(stringResource(R.string.ciemnia_hub_empty_history)) }
+            history.forEach { batch(it) }
+        }
     }
 }
 

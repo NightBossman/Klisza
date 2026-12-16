@@ -37,7 +37,10 @@ import pl.nightbosman.klisza.BackTitle
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.designsystem.icons.Ciemnia
+import pl.nightbosman.klisza.core.designsystem.icons.Clock
+import pl.nightbosman.klisza.core.designsystem.icons.EllipsisVertical
 import pl.nightbosman.klisza.core.designsystem.icons.KliszaIcons
+import pl.nightbosman.klisza.core.designsystem.icons.ScanQrCode
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.model.ThumbnailRequest
 import pl.nightbosman.klisza.core.transfer.ErrorCode
@@ -50,6 +53,7 @@ internal fun CiemniaRoute(model: CiemniaViewModel?, onBack: () -> Unit,
     var scanning by rememberSaveable { mutableStateOf(false) }
     var showingDiagnostics by rememberSaveable { mutableStateOf(false) }
     var showingLog by rememberSaveable { mutableStateOf(false) }
+    var hubPage by rememberSaveable { mutableStateOf(HubPage.MAIN) }
     var cameraProblem by rememberSaveable { mutableStateOf<Int?>(null) }
     var networkPermissionPending by rememberSaveable { mutableStateOf(false) }
     val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -65,6 +69,7 @@ internal fun CiemniaRoute(model: CiemniaViewModel?, onBack: () -> Unit,
             showingDiagnostics = false
             model?.clearDiagnostics()
         } else if (showingLog) showingLog = false
+        else if (hubPage != HubPage.MAIN) hubPage = HubPage.MAIN
         else {
             model?.dismissPairing()
             onBack()
@@ -80,8 +85,15 @@ internal fun CiemniaRoute(model: CiemniaViewModel?, onBack: () -> Unit,
         scanning -> 1
         showingDiagnostics && model != null -> 2
         showingLog && model != null -> 3
+        hubPage == HubPage.QUEUE && model != null -> 4
+        hubPage == HubPage.HISTORY && model != null -> 5
         else -> 0
     }
+    val onScan = {
+        cameraProblem = null
+        if (context.hasPermission(Manifest.permission.CAMERA)) scanning = true
+        else cameraPermission.launch(Manifest.permission.CAMERA)
+    }.takeIf { model != null }
     KliszaSectionTransition(subPage, Modifier.fillMaxSize()) { page ->
         when (page) {
             1 -> PairingPage(R.string.ciemnia_scan, ::close) {
@@ -108,13 +120,13 @@ internal fun CiemniaRoute(model: CiemniaViewModel?, onBack: () -> Unit,
                 val entries by model.eventLog.collectAsStateWithLifecycle(emptyList())
                 CiemniaEventLog(entries, state.eventLogFailed, ::close)
             }
-            else -> CiemniaHub(state, model, cameraProblem, ::close, onScan = {
-                cameraProblem = null
-                if (context.hasPermission(Manifest.permission.CAMERA)) scanning = true
-                else cameraPermission.launch(Manifest.permission.CAMERA)
-            }.takeIf { model != null }, onPermissions = { context.openAppSettings() },
+            else -> CiemniaHub(when (page) {
+                4 -> HubPage.QUEUE
+                5 -> HubPage.HISTORY
+                else -> HubPage.MAIN
+            }, state, model, cameraProblem, ::close, onScan = onScan, onPermissions = { context.openAppSettings() },
                 loadThumbnail = loadThumbnail, onReveal = onReveal, onDiagnose = { showingDiagnostics = true },
-                onShowLog = { showingLog = true })
+                onShowLog = { showingLog = true }, onShowPage = { hubPage = it })
         }
     }
     val target = state.step as? PairingStep.Confirm
@@ -139,9 +151,10 @@ internal fun CiemniaRoute(model: CiemniaViewModel?, onBack: () -> Unit,
 }
 
 @Composable
-private fun CiemniaHub(state: CiemniaState, model: CiemniaViewModel?, cameraProblem: Int?, onBack: () -> Unit,
+private fun CiemniaHub(page: HubPage, state: CiemniaState, model: CiemniaViewModel?, cameraProblem: Int?, onBack: () -> Unit,
     onScan: (() -> Unit)?, onPermissions: () -> Unit, loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?,
-    onReveal: (String, String?, Boolean) -> Unit, onDiagnose: () -> Unit, onShowLog: () -> Unit) {
+    onReveal: (String, String?, Boolean) -> Unit, onDiagnose: () -> Unit, onShowLog: () -> Unit,
+    onShowPage: (HubPage) -> Unit) {
     var expanded by rememberSaveable { mutableStateOf<String?>(null) }
     var cancelBatch by rememberSaveable { mutableStateOf<String?>(null) }
     var disconnecting by rememberSaveable { mutableStateOf(false) }
@@ -156,17 +169,28 @@ private fun CiemniaHub(state: CiemniaState, model: CiemniaViewModel?, cameraProb
         LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(KliszaSpacing.screen),
             flingBehavior = rememberKliszaFlingBehavior(),
             verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
-            item("title") { BackTitle(stringResource(R.string.ciemnia_hub_title), onBack) }
-            item("connection") {
+            item("title") {
+                when (page) {
+                    HubPage.MAIN -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        BackTitle(stringResource(R.string.ciemnia_hub_title), onBack, Modifier.weight(1f))
+                        if (model != null) HubMenu(enabled = !state.loading, scanEnabled = !state.saving, onScan = onScan,
+                            onQueue = { onShowPage(HubPage.QUEUE) })
+                    }
+                    HubPage.QUEUE -> BackTitle(stringResource(R.string.ciemnia_hub_queue), onBack)
+                    HubPage.HISTORY -> BackTitle(stringResource(R.string.ciemnia_hub_history), onBack)
+                }
+            }
+            if (page == HubPage.MAIN) item("connection") {
                 HubConnection(state, cameraProblem, onScan, onPermissions, onDiagnose,
                     onDisconnect = model?.let { { disconnecting = true } })
             }
-            if (model != null && (state.device != null || batches.isNotEmpty())) {
-                ciemniaBatches(batches, state, model, expanded, entries, { expanded = it }, { cancelBatch = it }, loadThumbnail, onReveal) {
+            if (model != null && (page != HubPage.MAIN || state.device != null || batches.isNotEmpty())) {
+                ciemniaBatches(page, batches, state, model, expanded, entries, { expanded = it }, { cancelBatch = it },
+                    loadThumbnail, onReveal, onShowHistory = { onShowPage(HubPage.HISTORY) }) {
                     ciemniaErrors(state, model, batches, errors, loadThumbnail)
                 }
             }
-            if (model != null) item("event_log") {
+            if (model != null && page == HubPage.MAIN) item("event_log") {
                 KliszaTextButton(onShowLog) { Text(stringResource(R.string.ciemnia_event_log)) }
             }
         }
@@ -219,12 +243,31 @@ private fun HubConnection(state: CiemniaState, cameraProblem: Int?, onScan: (() 
         }
         if (state.storageFailed) PairingMessage(R.string.ciemnia_storage_failed)
         if (cameraProblem != null) PairingMessage(cameraProblem)
-        if (onScan != null && !state.loading) {
+        // Paired, the code lives in the menu; unpaired, it is the only next step, so it stays in view.
+        if (onScan != null && !state.loading && device == null) {
             KliszaButton(onScan, enabled = !state.saving) { Text(stringResource(R.string.ciemnia_scan)) }
         }
         if (cameraProblem == R.string.ciemnia_camera_denied ||
             (state.step as? PairingStep.Failure)?.code == ErrorCode.A3 || state.connectionError == ErrorCode.A3
         ) KliszaTextButton(onPermissions) { Text(stringResource(R.string.ciemnia_permissions)) }
+    }
+}
+
+@Composable
+private fun HubMenu(enabled: Boolean, scanEnabled: Boolean, onScan: (() -> Unit)?, onQueue: () -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton({ expanded = true }, Modifier.size(KliszaSpacing.touchTarget).testTag("ciemnia_menu"), enabled = enabled) {
+            Icon(KliszaIcons.EllipsisVertical, stringResource(R.string.gallery_menu), Modifier.size(KliszaIconSizes.action))
+        }
+        KliszaDropdownMenu(expanded, { expanded = false }) {
+            KliszaSortedMenuItems(listOf(
+                KliszaMenuEntry(stringResource(R.string.ciemnia_hub_queue), KliszaIcons.Clock, tag = "ciemnia_menu_queue",
+                    onClick = onQueue),
+                KliszaMenuEntry(stringResource(R.string.ciemnia_scan), KliszaIcons.ScanQrCode,
+                    enabled = scanEnabled && onScan != null, tag = "ciemnia_menu_scan") { onScan?.invoke() },
+            ), close = { expanded = false })
+        }
     }
 }
 
