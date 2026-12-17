@@ -19,7 +19,7 @@ class CiemniaConformanceTest {
     private val arguments = InstrumentationRegistry.getArguments()
     private val client = CiemniaClient(instrumentation.targetContext)
     private val photograph by lazy { instrumentation.context.assets.open("large.jpg").use { it.readBytes() } }
-    private val largePhotograph by lazy { photograph.copyOf(1024 * 1024 + 73) }
+    private val largePhotograph by lazy { photograph.copyOf(4 * 1024 * 1024 + 73) }
     private val album = id(1)
     private val secondAlbum = id(2)
 

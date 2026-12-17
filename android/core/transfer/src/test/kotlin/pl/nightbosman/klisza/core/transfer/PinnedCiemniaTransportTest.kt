@@ -189,6 +189,57 @@ class PinnedCiemniaTransportTest {
         assertEquals(ErrorCode.S1, (error as ProtocolFailure).code)
     }
 
+    @Test
+    fun channelEnablesTcpNoDelayReusesTlsAndReconnectsWhenStale() = runBlocking {
+        val loopback = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)) as Inet4Address
+        val credentials = DeviceCredentials(UUID.randomUUID(), testToken(32))
+        val createdSockets = mutableListOf<Socket>()
+        val accepted = java.util.concurrent.atomic.AtomicInteger(0)
+        val server = serverContext.serverSocketFactory.createServerSocket(0, 4, loopback) as SSLServerSocket
+        server.use {
+            server.soTimeout = 5_000
+            val worker = CompletableFuture.runAsync {
+                (server.accept() as SSLSocket).use { first ->
+                    accepted.incrementAndGet()
+                    first.soTimeout = 5_000
+                    val input = first.inputStream.bufferedReader(Charsets.US_ASCII)
+                    assertEquals("GET /v1/hello HTTP/1.1", input.headers().first())
+                    first.respond(hello())
+                    assertEquals("GET /v1/ping HTTP/1.1", input.headers().first())
+                    first.respond("""{"serverTime":"2026-10-04T12:30:00.123Z"}""")
+                    assertEquals("GET /v1/ping HTTP/1.1", input.headers().first())
+                    first.respond("""{"serverTime":"2026-10-04T12:30:00.456Z"}""")
+                }
+                (server.accept() as SSLSocket).use { second ->
+                    accepted.incrementAndGet()
+                    second.soTimeout = 5_000
+                    val input = second.inputStream.bufferedReader(Charsets.US_ASCII)
+                    assertEquals("GET /v1/hello HTTP/1.1", input.headers().first())
+                    second.respond(hello())
+                    assertEquals("GET /v1/ping HTTP/1.1", input.headers().first())
+                    second.respond("""{"serverTime":"2026-10-04T12:30:00.789Z"}""")
+                }
+            }
+            val transport = PinnedCiemniaTransport(fingerprint)
+            val address = CiemniaAddress(loopback, server.localPort)
+            transport.withChannel(address, { Socket().also(createdSockets::add) }) { channel ->
+                channel.exchange { it.send(CiemniaRequest.PING, credentials) }
+                assertTrue(createdSockets.single().tcpNoDelay)
+                channel.exchange { it.send(CiemniaRequest.PING, credentials) }
+                // Give the server a moment to close the first idle socket before the stale reuse.
+                Thread.sleep(50)
+                var received = false
+                channel.exchange(retryIfReused = { !received }) {
+                    it.send(CiemniaRequest.PING, credentials)
+                    received = true
+                }
+            }
+            worker.get(6, TimeUnit.SECONDS)
+        }
+        assertEquals(2, accepted.get())
+        assertEquals(2, createdSockets.size)
+    }
+
     private fun codeForServer(code: PairingCode): PairingCode {
         val bytes = fingerprint.hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
         return requireNotNull(PairingCode.parse(testPairingCode(Base64.getUrlEncoder().withoutPadding()

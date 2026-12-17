@@ -1,6 +1,7 @@
 package pl.nightbosman.klisza.core.transfer
 
 import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
 import java.io.EOFException
 import java.io.InputStream
 import java.io.OutputStream
@@ -30,10 +31,13 @@ internal enum class CiemniaRequest(val method: String, val path: String, val sta
 
 internal data class ChunkReply(val offset: Long, val conflict: Boolean)
 
-internal class CiemniaHttp(input: InputStream, private val output: OutputStream, private val host: String,
+internal class CiemniaHttp(input: InputStream, output: OutputStream, private val host: String,
     private val setReadTimeout: (Int) -> Unit = {}) {
     private val input = BufferedInputStream(input)
+    // Coalesce request headers with the body so JSON calls do not split across TLS records.
+    private val output = BufferedOutputStream(output, 64 * 1024)
     private var keepAlive = true
+    val isReusable: Boolean get() = keepAlive
 
     fun send(
         request: CiemniaRequest,

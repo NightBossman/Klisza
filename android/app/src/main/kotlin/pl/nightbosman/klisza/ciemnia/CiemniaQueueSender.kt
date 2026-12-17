@@ -32,6 +32,7 @@ import pl.nightbosman.klisza.core.model.TransferState
 import pl.nightbosman.klisza.core.transfer.CiemniaAddress
 import pl.nightbosman.klisza.core.transfer.CiemniaClient
 import pl.nightbosman.klisza.core.transfer.CiemniaUploadSession
+import pl.nightbosman.klisza.core.transfer.CiemniaUploadWorker
 import pl.nightbosman.klisza.core.transfer.ErrorClass
 import pl.nightbosman.klisza.core.transfer.ErrorCode
 import pl.nightbosman.klisza.core.transfer.FileDeclaration
@@ -179,19 +180,21 @@ internal class CiemniaQueueSender(
             coroutineScope {
                 repeat(workers) {
                     launch {
-                        while (true) {
-                            val index = nextIndex.getAndIncrement()
-                            if (index >= selected.size) break
-                            val item = selected[index]
-                            fun report(percent: Int, bytes: Long) = synchronized(progressLock) {
-                                val previous = filePercents[index]
-                                filePercents[index] = percent
-                                runningSum += percent - previous
-                                if (previous < 100 && percent == 100) doneInRun++
-                                onProgress(completed + doneInRun, (completed + runningSum / 100f) / total, bytes)
+                        session.withWorker { worker ->
+                            while (true) {
+                                val index = nextIndex.getAndIncrement()
+                                if (index >= selected.size) break
+                                val item = selected[index]
+                                fun report(percent: Int, bytes: Long) = synchronized(progressLock) {
+                                    val previous = filePercents[index]
+                                    filePercents[index] = percent
+                                    runningSum += percent - previous
+                                    if (previous < 100 && percent == 100) doneInRun++
+                                    onProgress(completed + doneInRun, (completed + runningSum / 100f) / total, bytes)
+                                }
+                                sendItem(worker, device, item, automaticArchive, ::report)
+                                report(100, 0)
                             }
-                            sendItem(session, device, item, automaticArchive, ::report)
-                            report(100, 0)
                         }
                     }
                 }
@@ -200,7 +203,7 @@ internal class CiemniaQueueSender(
         return selected.size == pending.size
     }
 
-    private suspend fun sendItem(session: CiemniaUploadSession, device: PairedDevice, item: TransferQueueEntity,
+    private suspend fun sendItem(worker: CiemniaUploadWorker, device: PairedDevice, item: TransferQueueEntity,
         automaticArchive: Boolean,
         onProgress: (Int, Long) -> Unit) {
         var entry = item.copy(state = TransferState.SENDING)
@@ -209,7 +212,7 @@ internal class CiemniaQueueSender(
             val (source, stamp, input) = deleteCoordinator.withTransferSource {
                 val current = source(entry, automaticArchive)
                 val stamp = readLocal { media.stamp(current) }
-                if (stamp.size > session.status.maxFileBytes) throw ProtocolFailure(ErrorCode.F4)
+                if (stamp.size > worker.status.maxFileBytes) throw ProtocolFailure(ErrorCode.F4)
                 Triple(current, stamp, readLocal { media.open(current) })
             }
             val coroutine = currentCoroutineContext()
@@ -240,7 +243,7 @@ internal class CiemniaQueueSender(
                 var previousOffset: Long? = null
                 var persistedOffset = entry.offsetBytes
                 var persistedAt = SystemClock.elapsedRealtime()
-                session.upload(file,
+                worker.upload(file,
                     read = { offset, bytes, count -> readLocal { channel.readFully(offset, ByteBuffer.wrap(bytes, 0, count)) } },
                     beforeDeclare = { verifySource() },
                     beforeCommit = {
@@ -273,7 +276,7 @@ internal class CiemniaQueueSender(
                     })
             }
         } catch (_: AutomaticArchiveUnavailable) {
-            if (entry.declaration != null) session.cancel(UUID.fromString(entry.fileId))
+            if (entry.declaration != null) worker.cancel(UUID.fromString(entry.fileId))
             queue.putTransfer(entry.copy(state = TransferState.CANCELLED, errorCode = null, retryAtMs = null))
         } catch (failure: ProtocolFailure) {
             val retry = transferRetry(failure.code, item.errorCode, item.attemptCount, System.currentTimeMillis())

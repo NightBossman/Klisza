@@ -20,8 +20,8 @@ Pętla 2: O ✅ · Pętla 1: A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ 
 - Plan pętli 2 nie ma kolejnych kategorii. Agent czeka, aż właściciel dopisze następną kategorię w `docs/plans/LOOP-2.md` (D-408).
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- Poprawka U (audyt sieciowy Ciemni i Kliszy): kroki 1–4/6 gotowe (dziennik/dysk, `StorageWorker`, TCP/TLS/HTTP, mDNS z priorytetem LAN/debounce/pomijaniem bez zmian, Modern Standby, bezpieczne ponawianie pełnej kolejki komend w `Runtime`).
-- Zostało: krok 5 (Klisza: `TCP_NODELAY`, buforowanie zapisu HTTP, kawałki 4 MiB + współdzielony bufor, ponowne użycie połączenia TLS per worker), krok 6 (pełne testy, pomiary, POCO, sprzątanie).
+- Poprawka U (audyt sieciowy Ciemni i Kliszy): kroki 1–5/6 gotowe (Ciemnia: dziennik/dysk, `StorageWorker`, TCP/TLS/HTTP, mDNS/zdarzenia; Klisza: `TCP_NODELAY`, bufor zapisu HTTP `64 KiB`, kawałki 4 MiB + współdzielony bufor, ponowne użycie TLS 1.3 per worker z limitem 20 s i ponowieniem przed `DECLARE`).
+- Zostało: krok 6 (pełne kontrole Rust + build release + sanity check pamięci/przepustowości, build/lint Androida, testy na POCO po uzgodnieniu 2 monitów MIUI, wpisy `DECISIONS.md`/`STATUS.md`/`GEMINI.md`, sprzątanie PC i telefonu).
 
 ## Zadania właściciela (najwyżej 5)
 - Lista kontrolna O ([LOOP-2.md](docs/plans/LOOP-2.md#odbior-o)). Repozytorium: wgraj `assets/social/social-preview.png` w Settings → General → Social preview, obejrzyj README, opis, tematy i adres strony w obu motywach GitHuba. Otwórz [stronę projektu](https://nightbossman.github.io/Klisza/) na komputerze i telefonie: bez przewijania w obu motywach, przyciski pobierają pliki najnowszego wydania (1.1.1).

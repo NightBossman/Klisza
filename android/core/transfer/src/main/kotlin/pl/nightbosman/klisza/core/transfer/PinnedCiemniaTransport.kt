@@ -9,14 +9,18 @@ import java.util.UUID
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.X509TrustManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val CONNECT_TIMEOUT_MS = 5_000
+private const val IDLE_REUSE_LIMIT_NS = 20_000_000_000L
 
 sealed interface CiemniaConnection {
     data class Connected(
@@ -90,6 +94,28 @@ internal class PinnedCiemniaTransport(private val fingerprint: CertificateFinger
         }
     }
 
+    suspend fun <T> withChannel(
+        address: CiemniaAddress,
+        newSocket: () -> Socket,
+        idleReuseLimitNs: Long = IDLE_REUSE_LIMIT_NS,
+        block: suspend (CiemniaChannel) -> T,
+    ): T = coroutineScope {
+        val channel = CiemniaChannel(this@PinnedCiemniaTransport, address, newSocket, idleReuseLimitNs)
+        val closeOnCancellation = launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                awaitCancellation()
+            } finally {
+                channel.close()
+            }
+        }
+        try {
+            withContext(Dispatchers.IO) { block(channel) }
+        } finally {
+            closeOnCancellation.cancel()
+            channel.close()
+        }
+    }
+
     private suspend fun <T> exchangeOnSocket(
         socket: Socket,
         address: CiemniaAddress,
@@ -97,34 +123,175 @@ internal class PinnedCiemniaTransport(private val fingerprint: CertificateFinger
         onSecure: () -> Unit,
         request: suspend (CiemniaHttp, CiemniaHello) -> T,
     ): T {
-        val host = address.ipv4.hostAddress
-        var negotiated = false
+        val opened = openOnSocket(socket, address, onVerify, onSecure)
         return try {
-            socket.connect(InetSocketAddress(address.ipv4, address.port), CONNECT_TIMEOUT_MS)
-            socket.soTimeout = CONNECT_TIMEOUT_MS
-            val tls = factory.createSocket(socket, host, address.port, true) as SSLSocket
-            tls.use {
-                tls.enabledProtocols = arrayOf("TLSv1.3")
-                onVerify()
-                tls.startHandshake()
-                negotiated = true
-                onSecure()
-                val http = CiemniaHttp(tls.inputStream, tls.outputStream, "$host:${address.port}") {
-                    tls.soTimeout = it
-                }
-                val hello = readHello(http.send(CiemniaRequest.HELLO), fingerprint.ciemniaId)
-                request(http, hello)
-            }
+            opened.tls.use { request(opened.http, opened.hello) }
         } catch (_: SecurityException) {
             throw ProtocolFailure(ErrorCode.A3)
+        } catch (_: IOException) {
+            throw ProtocolFailure(ErrorCode.N5)
+        }
+    }
+
+    internal fun openOnSocket(
+        socket: Socket,
+        address: CiemniaAddress,
+        onVerify: () -> Unit = {},
+        onSecure: () -> Unit = {},
+    ): OpenedConnection {
+        val host = address.ipv4.hostAddress
+        var negotiated = false
+        var tls: SSLSocket? = null
+        return try {
+            socket.connect(InetSocketAddress(address.ipv4, address.port), CONNECT_TIMEOUT_MS)
+            socket.tcpNoDelay = true
+            socket.soTimeout = CONNECT_TIMEOUT_MS
+            val wrapped = factory.createSocket(socket, host, address.port, true) as SSLSocket
+            tls = wrapped
+            wrapped.enabledProtocols = arrayOf("TLSv1.3")
+            onVerify()
+            wrapped.startHandshake()
+            negotiated = true
+            onSecure()
+            val http = CiemniaHttp(wrapped.inputStream, wrapped.outputStream, "$host:${address.port}") {
+                wrapped.soTimeout = it
+            }
+            val hello = readHello(http.send(CiemniaRequest.HELLO), fingerprint.ciemniaId)
+            OpenedConnection(wrapped, http, hello)
+        } catch (_: SecurityException) {
+            runCatching { (tls ?: socket).close() }
+            throw ProtocolFailure(ErrorCode.A3)
         } catch (failure: IOException) {
+            runCatching { (tls ?: socket).close() }
             val code = when {
                 generateSequence<Throwable>(failure) { it.cause }.any { it is PinMismatch } -> ErrorCode.S1
                 negotiated -> ErrorCode.N5
                 else -> ErrorCode.N4
             }
             throw ProtocolFailure(code)
+        } catch (failure: Throwable) {
+            runCatching { (tls ?: socket).close() }
+            throw failure
         }
+    }
+}
+
+internal class OpenedConnection(
+    val tls: SSLSocket,
+    val http: CiemniaHttp,
+    val hello: CiemniaHello,
+)
+
+internal class CiemniaChannel(
+    private val transport: PinnedCiemniaTransport,
+    private val address: CiemniaAddress,
+    private val newSocket: () -> Socket,
+    private val idleReuseLimitNs: Long = IDLE_REUSE_LIMIT_NS,
+) {
+    private val lock = Any()
+    private var closed = false
+    private var socket: Socket? = null
+    private var tls: SSLSocket? = null
+    private var http: CiemniaHttp? = null
+    private var lastUsedNs = 0L
+
+    suspend fun <T> exchange(
+        retryIfReused: () -> Boolean = { false },
+        request: suspend (CiemniaHttp) -> T,
+    ): T {
+        while (true) {
+            val (current, reused) = acquire()
+            try {
+                val result = request(current)
+                lastUsedNs = System.nanoTime()
+                if (!current.isReusable) closeConnection()
+                return result
+            } catch (_: IOException) {
+                closeConnection()
+                currentCoroutineContext().ensureActive()
+                // A stale keep-alive socket may close between files; reconnect once before mutating.
+                if (reused && !isClosed() && retryIfReused()) continue
+                throw ProtocolFailure(ErrorCode.N5)
+            } catch (_: SecurityException) {
+                closeConnection()
+                throw ProtocolFailure(ErrorCode.A3)
+            } catch (failure: Throwable) {
+                closeConnection()
+                throw failure
+            }
+        }
+    }
+
+    private suspend fun acquire(): Pair<CiemniaHttp, Boolean> {
+        val existing = synchronized(lock) { http }
+        if (existing != null && existing.isReusable &&
+            System.nanoTime() - lastUsedNs < idleReuseLimitNs && !isClosed()
+        ) {
+            return existing to true
+        }
+        closeConnection()
+        val raw = try {
+            newSocket()
+        } catch (_: IOException) {
+            throw ProtocolFailure(ErrorCode.N4)
+        } catch (_: SecurityException) {
+            throw ProtocolFailure(ErrorCode.A3)
+        }
+        val accepted = synchronized(lock) {
+            if (closed) {
+                false
+            } else {
+                socket = raw
+                true
+            }
+        }
+        if (!accepted) {
+            runCatching { raw.close() }
+            throw CancellationException("Channel closed")
+        }
+        val opened = try {
+            transport.openOnSocket(raw, address)
+        } catch (failure: ProtocolFailure) {
+            closeConnection()
+            currentCoroutineContext().ensureActive()
+            throw failure
+        } catch (failure: Throwable) {
+            closeConnection()
+            throw failure
+        }
+        val kept = synchronized(lock) {
+            if (closed) {
+                false
+            } else {
+                tls = opened.tls
+                http = opened.http
+                true
+            }
+        }
+        if (!kept) {
+            runCatching { opened.tls.close() }
+            throw CancellationException("Channel closed")
+        }
+        return opened.http to false
+    }
+
+    private fun isClosed(): Boolean = synchronized(lock) { closed }
+
+    private fun closeConnection() {
+        val (currentTls, currentSocket) = synchronized(lock) {
+            val pair = tls to socket
+            tls = null
+            socket = null
+            http = null
+            pair
+        }
+        runCatching { currentTls?.close() }
+        runCatching { currentSocket?.close() }
+    }
+
+    fun close() {
+        synchronized(lock) { closed = true }
+        closeConnection()
     }
 }
 

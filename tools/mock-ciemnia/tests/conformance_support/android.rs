@@ -25,7 +25,7 @@ const SCENARIOS: &[&str] = &[
 ];
 const RUNNER: &str = "pl.nightbosman.klisza.debug.test/androidx.test.runner.AndroidJUnitRunner";
 const PHOTO: &[u8] = include_bytes!("../../../demo-media/fixtures/viewer/large.jpg");
-const LARGE_SIZE: usize = 1024 * 1024 + 73;
+const LARGE_SIZE: usize = 4 * 1024 * 1024 + 73;
 const PART: &str = ".ciemnia/tmp/00000000-0000-4000-8000-000000000003.part";
 
 #[test]

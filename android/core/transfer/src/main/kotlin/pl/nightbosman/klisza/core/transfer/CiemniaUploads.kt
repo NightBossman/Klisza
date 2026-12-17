@@ -72,6 +72,8 @@ internal fun readOffset(body: ByteArray): Long = (readObject(body) ?: throw Prot
 
 private fun JsonObject.uploadOffset(): Long = required("offset") { it.longOrNull?.takeIf { offset -> offset >= 0 } }
 
+private const val MAX_UPLOAD_CHUNK_BYTES = 4L * 1024 * 1024
+
 class CiemniaUploadSession internal constructor(
     private val transport: PinnedCiemniaTransport,
     private val address: CiemniaAddress,
@@ -87,6 +89,11 @@ class CiemniaUploadSession internal constructor(
             withContext(NonCancellable) { onReceipt(receipt) }
         }
 
+    suspend fun <T> withWorker(block: suspend (CiemniaUploadWorker) -> T): T =
+        transport.withChannel(address, newSocket) { channel ->
+            block(CiemniaUploadWorker(channel, credentials, status))
+        }
+
     suspend fun finish(batchId: String) {
         transport.exchange(address, newSocket) { http, _ ->
             http.send(CiemniaRequest.FINISH, credentials, path = "/v1/batches/$batchId/finish")
@@ -100,17 +107,62 @@ class CiemniaUploadSession internal constructor(
     }
 }
 
+class CiemniaUploadWorker internal constructor(
+    private val channel: CiemniaChannel,
+    private val credentials: DeviceCredentials,
+    val status: CiemniaStatus,
+) {
+    private var buffer: ByteArray? = null
+
+    private fun bufferFor(size: Int): ByteArray {
+        val existing = buffer
+        if (existing != null && existing.size >= size) return existing
+        return ByteArray(size).also { buffer = it }
+    }
+
+    suspend fun upload(
+        file: FileDeclaration,
+        read: (Long, ByteArray, Int) -> Unit,
+        beforeDeclare: suspend () -> Unit,
+        beforeCommit: suspend () -> Unit,
+        onOffset: suspend (Long) -> Unit,
+        onReceipt: suspend (Receipt) -> Unit,
+    ) {
+        var declared = false
+        val receipt = channel.exchange(retryIfReused = { !declared }) { http ->
+            declared = false
+            uploadFile(
+                http, credentials, status.chunkMaxBytes, file, read,
+                beforeDeclare, beforeCommit, onOffset,
+                onDeclared = { declared = true },
+                bufferFor = ::bufferFor,
+            )
+        }
+        withContext(NonCancellable) { onReceipt(receipt) }
+    }
+
+    suspend fun cancel(fileId: UUID) {
+        var sent = false
+        channel.exchange(retryIfReused = { !sent }) { http ->
+            http.send(CiemniaRequest.CANCEL_FILE, credentials, path = "/v1/files/$fileId")
+            sent = true
+        }
+    }
+}
+
 internal suspend fun uploadFile(http: CiemniaHttp, credentials: DeviceCredentials, chunkMaxBytes: Long,
     file: FileDeclaration, read: (Long, ByteArray, Int) -> Unit, beforeDeclare: suspend () -> Unit,
-    beforeCommit: suspend () -> Unit, onOffset: suspend (Long) -> Unit): Receipt {
+    beforeCommit: suspend () -> Unit, onOffset: suspend (Long) -> Unit,
+    onDeclared: () -> Unit = {}, bufferFor: (Int) -> ByteArray = ::ByteArray): Receipt {
     beforeDeclare()
     val reply = http.send(CiemniaRequest.DECLARE, credentials, file.encode().encodeToByteArray())
+    onDeclared()
     val declared = readObject(reply) ?: throw ProtocolFailure()
     return when (declared.requiredText("action")) {
         "ALREADY_RECEIVED", "COPIED_ON_PC" -> declared.receiptFor(file)
         "UPLOAD" -> {
             val path = "/v1/files/${file.fileId}"
-            uploadChunks(http, credentials, path, file.size, chunkMaxBytes, declared.uploadOffset(), read, onOffset)
+            uploadChunks(http, credentials, path, file.size, chunkMaxBytes, declared.uploadOffset(), read, onOffset, bufferFor)
             beforeCommit()
             val committed = http.send(CiemniaRequest.COMMIT, credentials, path = "$path/commit")
             (readObject(committed) ?: throw ProtocolFailure()).receiptFor(file)
@@ -120,15 +172,17 @@ internal suspend fun uploadFile(http: CiemniaHttp, credentials: DeviceCredential
 }
 
 private suspend fun uploadChunks(http: CiemniaHttp, credentials: DeviceCredentials, path: String, size: Long,
-    chunkMaxBytes: Long, start: Long, read: (Long, ByteArray, Int) -> Unit, onOffset: suspend (Long) -> Unit) {
+    chunkMaxBytes: Long, start: Long, read: (Long, ByteArray, Int) -> Unit, onOffset: suspend (Long) -> Unit,
+    bufferFor: (Int) -> ByteArray) {
     if (start !in 0..size) throw ProtocolFailure()
     var offset = start
     onOffset(offset)
-    val buffer = ByteArray(minOf(chunkMaxBytes, 1024L * 1024, size).toInt())
+    val chunkSize = minOf(chunkMaxBytes, MAX_UPLOAD_CHUNK_BYTES, size).toInt()
+    val buffer = bufferFor(chunkSize)
     var conflicts = 0
     while (offset < size) {
         currentCoroutineContext().ensureActive()
-        val count = minOf(buffer.size.toLong(), size - offset).toInt()
+        val count = minOf(chunkSize.toLong(), size - offset).toInt()
         read(offset, buffer, count)
         val reply = http.sendChunk(credentials, "$path/content?offset=$offset", buffer, count)
         conflicts = if (reply.conflict) conflicts + 1 else 0

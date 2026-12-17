@@ -63,6 +63,50 @@ class CiemniaUploadsTest {
         }
     }
 
+    @Test fun coalescesJsonWritesUsesFourMiBChunksAndReusesBuffer() = runBlocking {
+        var writes = 0
+        val counting = object : java.io.OutputStream() {
+            override fun write(b: Int) { writes++ }
+            override fun write(b: ByteArray, off: Int, len: Int) { writes++ }
+        }
+        val closeResponse = "HTTP/1.1 200 OK\r\nCiemnia-Protocol: 1\r\nConnection: close\r\nContent-Length: 2\r\n\r\n{}"
+        val http = CiemniaHttp(closeResponse.byteInputStream(), counting, "localhost")
+        assertTrue(http.isReusable)
+        http.send(CiemniaRequest.DECLARE, credentials, file.encode().encodeToByteArray())
+        assertEquals(1, writes)
+        assertFalse(http.isReusable)
+
+        val fiveMiB = 5L * 1024 * 1024
+        val fourMiB = 4L * 1024 * 1024
+        val largeFile = file.copy(size = fiveMiB)
+        val responses = uploadAt(0) + response("""{"offset":$fourMiB}""") +
+            response("""{"offset":$fiveMiB}""") + response(receiptBody())
+        val sink = java.io.OutputStream.nullOutputStream()
+        val offsets = mutableListOf<Long>()
+        var shared: ByteArray? = null
+        var allocations = 0
+        val provider: (Int) -> ByteArray = { size ->
+            shared?.takeIf { it.size >= size } ?: ByteArray(size).also {
+                shared = it
+                allocations++
+            }
+        }
+        uploadFile(
+            CiemniaHttp(responses.byteInputStream(), sink, "localhost"),
+            credentials, 8L * 1024 * 1024, largeFile, { _, _, _ -> },
+            {}, {}, { offsets += it }, bufferFor = provider,
+        )
+        assertEquals(listOf(0L, fourMiB, fiveMiB), offsets)
+        assertEquals(fourMiB.toInt(), shared?.size)
+        val smallResponses = uploadAt(0) + response("""{"offset":8}""") + response(receiptBody())
+        uploadFile(
+            CiemniaHttp(smallResponses.byteInputStream(), sink, "localhost"),
+            credentials, 8L * 1024 * 1024, file, { _, _, _ -> },
+            {}, {}, {}, bufferFor = provider,
+        )
+        assertEquals(1, allocations)
+    }
+
     private fun uploadAt(offset: Long) = response("""{"action":"UPLOAD","offset":$offset}""")
 
     private fun receiptBody(action: String = "", fileId: String = file.fileId): String =
