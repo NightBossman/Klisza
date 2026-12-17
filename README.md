@@ -19,7 +19,7 @@ Krótki przegląd obu aplikacji i przyciski pobierania najnowszego wydania są n
 
 ### Klisza na Androida
 
-- **Zdjęcia i Przeglądarka.** Wstęga z nagłówkami dat, uchwyt szybkiego przewijania z dymkiem daty, siatka 4/8/12 kolumn zmieniana szczypaniem i zaznaczanie przeciąganiem. Przeglądarka obsługuje zdjęcia ruchome, animowane GIF i WebP oraz filmy z Paskiem klatek i regulacją prędkości. Zdjęcie można skopiować do schowka opcją „Kopiuj” albo przytrzymując je przez 1,5 s.
+- **Zdjęcia i Przeglądarka.** Wstęga z nagłówkami dat, uchwyt szybkiego przewijania z dymkiem daty, siatka 4/8/12 kolumn zmieniana szczypaniem oraz zaznaczanie przeciąganiem (w tym zbiorcze udostępnianie). Przeglądarka obsługuje zdjęcia ruchome, animowane GIF i WebP oraz filmy z Paskiem klatek i regulacją prędkości. Przeciągnięcie w górę otwiera Szczegóły, a zdjęcie można skopiować do schowka opcją „Kopiuj” albo przytrzymując je przez 1,5 s.
 - **Albumy.** Sekcja „Aparat, filmy i zrzuty”, własne foldery i okładki, liczba elementów dodanych od północy, Ulubione, sortowanie w kolekcjach, „Dodaj album”, przenoszenie i kopiowanie z opcją „Cofnij”, ukrywanie folderów (także podpowiedź ukrycia pamięci podręcznej aplikacji) oraz Znak wodny zapisywany na kopii zdjęcia.
 - **Prywatne i Kosz.** Dostęp do Prywatnych przez odcisk palca lub blokadę ekranu telefonu. Pliki w Prywatnych są przechowywane bez szyfrowania. Kosz przywraca element w oryginalnym folderze i ma konfigurowalną retencję.
 - **Statystyki i Sprzątacz.** Rekordy galerii, podziały według źródeł i formatów oraz wykresy. Sprzątacz wyszukuje Duplikaty, Podobne, Duże i nieotwierane, Stare zrzuty ekranu, Bardzo ciemne, Rozmazane, Malutkie obrazki i Największe filmy, z podglądem przed przeniesieniem do Kosza.
