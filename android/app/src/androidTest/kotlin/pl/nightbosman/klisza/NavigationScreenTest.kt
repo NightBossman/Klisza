@@ -809,6 +809,9 @@ class NavigationScreenTest {
         first.assertIsDisplayed()
         compose.onNodeWithTag("viewer_bottom_bar").assertIsDisplayed()
         first.performTouchInput { swipe(center, center.copy(y = centerY - height * .35f)) }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(text(R.string.details_file)).fetchSemanticsNodes().isNotEmpty() }
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(text(R.string.details_file)).fetchSemanticsNodes().isEmpty() }
         first.assertIsDisplayed()
         first.performTouchInput { swipeLeft() }
         compose.waitUntil(5_000) { navigation.state.value.viewer?.mediaId == "second" }

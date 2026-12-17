@@ -145,37 +145,6 @@ internal suspend fun launchViewerActionAsync(context: Context, item: GridMediaIt
     }
 }
 
-internal fun launchViewerAction(context: Context, item: GridMediaItem, sourceUri: Uri, action: ViewerAction): Boolean {
-    return try {
-        val uri = item.privateShareUri(context) ?: sourceUri
-        if (uri.scheme != "content") return false
-        if (action == ViewerAction.COPY) return copyToClipboard(context, item, uri)
-        val intent = when (action) {
-            ViewerAction.WALLPAPER -> WallpaperManager.getInstance(context).getCropAndSetWallpaperIntent(uri)
-                .withMediaReadAccess(uri)
-            ViewerAction.COPY -> return false
-            ViewerAction.SHARE, ViewerAction.OPEN_WITH -> {
-                val mime = item.mimeType.takeUnless { it.isBlank() || it == "application/octet-stream" }
-                    ?: if (item.mediaType == MediaType.IMAGE) "image/*" else "video/*"
-                val title = if (action == ViewerAction.OPEN_WITH) context.getString(action.label) else null
-                Intent.createChooser(viewerMediaIntent(action, uri, mime), title).apply {
-                    if (action == ViewerAction.OPEN_WITH) {
-                        putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(context, MainActivity::class.java)))
-                    }
-                }
-            }
-        }
-        context.startActivity(intent)
-        true
-    } catch (_: ActivityNotFoundException) {
-        false
-    } catch (_: SecurityException) {
-        false
-    } catch (_: IllegalArgumentException) {
-        false
-    }
-}
-
 /** The clipboard keeps the content URI after Klisza closes; the system grants read access to the app that pastes. */
 private fun copyToClipboard(context: Context, item: GridMediaItem, uri: Uri): Boolean {
     val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return false

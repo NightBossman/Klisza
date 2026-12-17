@@ -5,7 +5,14 @@ import java.io.StringReader
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
 
-internal data class XmpTraits(val motion: Boolean = false, val hdr: Boolean = false, val videoLength: Long? = null) {
+internal data class XmpTraits(
+    val motion: Boolean = false,
+    val hdr: Boolean = false,
+    val videoLength: Long? = null,
+    val videoOffsetFromEnd: Long? = videoLength,
+) {
+    private data class ContainerItem(val semantic: String?, val mime: String?, val length: Long, val padding: Long)
+
     companion object {
         private const val CAMERA = "http://ns.google.com/photos/1.0/camera/"
         private const val CONTAINER = "http://ns.google.com/photos/1.0/container/"
@@ -34,9 +41,7 @@ internal data class XmpTraits(val motion: Boolean = false, val hdr: Boolean = fa
             var microVideoOffset: Long? = null
             var hdr = false
             var directoryDepth = 0
-            var itemCount = 0
-            var primary = false
-            var lastVideoLength: Long? = null
+            val directoryItems = ArrayList<ContainerItem>(4)
             fun property(namespace: String?, name: String, value: String) {
                 if (namespace == CAMERA) when (name) {
                     "MotionPhoto" -> motion = value.trim().toIntOrNull() == 1
@@ -55,29 +60,48 @@ internal data class XmpTraits(val motion: Boolean = false, val hdr: Boolean = fa
                 when {
                     namespace == CONTAINER && name == "Directory" -> {
                         directoryDepth = parser.depth
-                        itemCount = 0
-                        primary = false
-                        lastVideoLength = null
+                        directoryItems.clear()
                     }
                     namespace == CONTAINER && name == "Item" && directoryDepth > 0 -> {
-                        val semantic = parser.getAttributeValue(ITEM, "Semantic")
-                        val mime = parser.getAttributeValue(ITEM, "Mime")
-                        if (itemCount++ == 0) primary = semantic == "Primary" && mime?.startsWith("image/") == true
-                        lastVideoLength = if (primary && semantic == "MotionPhoto" &&
-                            (mime == "video/mp4" || mime == "video/quicktime")) {
-                            parser.getAttributeValue(ITEM, "Length")?.trim()?.toLongOrNull()
-                        } else null
+                        directoryItems.add(ContainerItem(
+                            semantic = parser.getAttributeValue(ITEM, "Semantic"),
+                            mime = parser.getAttributeValue(ITEM, "Mime"),
+                            length = parser.getAttributeValue(ITEM, "Length")?.trim()?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L,
+                            padding = parser.getAttributeValue(ITEM, "Padding")?.trim()?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L,
+                        ))
                     }
                     namespace == CAMERA && name in cameraProperties || namespace == HDR && name == "Version" ->
                         property(namespace, name, parser.nextText())
                 }
             }
-            val length = when (motion) {
-                true -> lastVideoLength
-                false -> null
-                null -> microVideoOffset.takeIf { microVideo }
+            val (length, offsetFromEnd) = when (motion) {
+                true -> resolveContainerVideo(directoryItems)
+                false -> null to null
+                null -> microVideoOffset.takeIf { microVideo }.let { it to it }
             }
-            return XmpTraits(motion ?: microVideo, hdr, length)
+            return XmpTraits(motion ?: microVideo, hdr, length, offsetFromEnd)
+        }
+
+        // Preserve MotionPhoto items followed by a trailing GainMap by summing subsequent lengths and padding.
+        private fun resolveContainerVideo(items: List<ContainerItem>): Pair<Long?, Long?> {
+            val first = items.firstOrNull() ?: return null to null
+            if (first.semantic != "Primary" || first.mime?.startsWith("image/") != true) return null to null
+            val index = items.indexOfLast {
+                it.semantic == "MotionPhoto" && (it.mime == "video/mp4" || it.mime == "video/quicktime") && it.length > 0L
+            }
+            if (index <= 0) return null to null
+            val video = items[index]
+            var fromEnd = video.length
+            fun addSafe(delta: Long): Boolean {
+                if (delta < 0L || delta > Long.MAX_VALUE - fromEnd) return false
+                fromEnd += delta
+                return true
+            }
+            if (!addSafe(video.padding)) return null to null
+            for (next in index + 1 until items.size) {
+                if (!addSafe(items[next].length) || !addSafe(items[next].padding)) return null to null
+            }
+            return video.length to fromEnd
         }
     }
 }

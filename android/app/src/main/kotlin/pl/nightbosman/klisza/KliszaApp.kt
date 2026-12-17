@@ -448,10 +448,17 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                     lastAlbumContent = albumContent
                 }
                 val galleryViewer = viewer.takeIf { destination.screen == GalleryScreen.GALLERY }
+                val viewerOpenState = rememberUpdatedState(galleryViewer != null)
+                var readViewerCover by remember { mutableStateOf<() -> Float>({ 0f }) }
                 BackHandler(enabled = galleryViewer == null && destination.screen == GalleryScreen.GALLERY && destination.handlesBack) {
                     navigation.back()
                 }
-                Box(if (galleryViewer == null) Modifier else Modifier.clearAndSetSemantics { hideFromAccessibility() }) {
+                Box(Modifier
+                    .drawWithContent {
+                        // Skip drawing gallery and album layers underneath once the Viewer is fully opaque.
+                        if (!viewerOpenState.value || readViewerCover() < 0.995f) drawContent()
+                    }
+                    .then(if (galleryViewer == null) Modifier else Modifier.clearAndSetSemantics { hideFromAccessibility() })) {
                     // Keep GalleryShell warm underneath all secondary screens so closing any screen avoids cold recomposition.
                     val galleryCovered = overlay != null
                     var readOverlayCover by remember { mutableStateOf<() -> Float>({ if (galleryCovered) 1f else 0f }) }
@@ -762,7 +769,8 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                         onWatermark = if (inPrivate || readOnlyAlbum) null else { item, uri ->
                             openWatermark(WatermarkRequest(listOf(WatermarkSource(uri, item.takenAt))))
                         }, followSystemBars = followSystemBars,
-                        initialIndex = viewerIndex)
+                        initialIndex = viewerIndex,
+                        onCoverProgress = { readViewerCover = it })
                 }
                 }
             }

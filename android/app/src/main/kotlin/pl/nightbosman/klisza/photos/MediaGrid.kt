@@ -364,7 +364,7 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
                 }
             }
             .onGloballyPositioned {
-                viewerAnchor?.update(it, grid)
+                viewerAnchor?.update(it, grid, visibleTopInset)
                 if (it.size.height > 0 && grid.layoutInfo.visibleItemsInfo.isNotEmpty()) onGridPlaced()
             }
             .semantics { stateDescription = densityDescription }

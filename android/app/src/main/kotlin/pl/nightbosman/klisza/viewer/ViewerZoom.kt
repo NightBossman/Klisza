@@ -4,14 +4,21 @@ import android.content.ContentResolver
 import android.graphics.RectF
 import android.net.Uri
 import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.AnimationState
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateDecay
+import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.util.lerp
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +47,13 @@ internal data class ViewerTransform(val scale: Float = 1f, val offset: Offset = 
     }
 }
 
+internal fun doubleTapZoomScale(fitted: Rect, viewport: Rect, zoomed: Boolean): Float {
+    if (zoomed) return 1f
+    if (fitted.width <= 0f || fitted.height <= 0f || viewport.width <= 0f || viewport.height <= 0f) return 2.5f
+    val fillScale = maxOf(viewport.width / fitted.width, viewport.height / fitted.height)
+    return maxOf(2.5f, fillScale).coerceIn(2.5f, 8f)
+}
+
 internal class ViewerZoom(private val viewport: Rect) {
     private var fitted by mutableStateOf<Rect?>(null)
     private var transform by mutableStateOf(ViewerTransform())
@@ -55,6 +69,7 @@ internal class ViewerZoom(private val viewport: Rect) {
     val frame get() = fitted?.takeIf { transform.scale > 1f }?.let(transform::frame)
 
     fun setImageSize(width: Int, height: Int) {
+        if (width <= 0 || height <= 0 || viewport.width <= 0f || viewport.height <= 0f) return
         val next = fittedViewerImage(viewport, width, height)
         if (fitted != next) fitted = next
     }
@@ -65,15 +80,43 @@ internal class ViewerZoom(private val viewport: Rect) {
         transform = transform.around(image, viewport, focus, (transform.scale * factor).coerceIn(1f, 8f), pan)
     }
 
+    fun fling(scope: CoroutineScope, velocity: Velocity) {
+        val image = fitted ?: return
+        if (!zoomed || velocity.x * velocity.x + velocity.y * velocity.y < 100f) return
+        animation?.cancel()
+        val decay = exponentialDecay<Offset>(frictionMultiplier = 2.2f)
+        var previous = Offset.Zero
+        animation = scope.launch {
+            AnimationState(Offset.VectorConverter, Offset.Zero, Offset(velocity.x, velocity.y)).animateDecay(decay) {
+                val delta = value - previous
+                previous = value
+                val before = transform
+                val after = before.around(image, viewport, viewport.center, before.scale, delta)
+                transform = after
+                if (after.offset == before.offset && delta.getDistanceSquared() > 0.25f) cancelAnimation()
+            }
+        }
+    }
+
     fun toggle(scope: CoroutineScope, focus: Offset, spec: AnimationSpec<Float>?) {
         val image = fitted ?: return
         animation?.cancel()
         val start = transform
-        val target = if (zoomed) 1f else 2.5f
+        val target = doubleTapZoomScale(image, viewport, zoomed)
         if (spec == null) transform = start.around(image, viewport, focus, target, Offset.Zero)
-        else animation = scope.launch {
-            val effective = if (target == 1f) spring(dampingRatio = 1.0f, stiffness = 1450f, visibilityThreshold = 0.002f)
-                else spring(dampingRatio = 0.94f, stiffness = 1350f, visibilityThreshold = 0.002f)
+        else if (target == 1f) {
+            // Interpolate scale and offset together so zooming out from a corner does not kink on one axis.
+            animation = scope.launch {
+                val effective = spring(dampingRatio = 1.0f, stiffness = 1450f, visibilityThreshold = 0.002f)
+                animate(0f, 1f, animationSpec = effective) { t, _ ->
+                    val clamped = t.coerceIn(0f, 1f)
+                    transform = ViewerTransform(lerp(start.scale, 1f, clamped).coerceIn(1f, 8f),
+                        lerp(start.offset, Offset.Zero, clamped))
+                }
+                transform = ViewerTransform()
+            }
+        } else animation = scope.launch {
+            val effective = spring(dampingRatio = 0.94f, stiffness = 1350f, visibilityThreshold = 0.002f)
             animate(start.scale, target, animationSpec = effective) { scale, _ ->
                 transform = start.around(image, viewport, focus, scale.coerceIn(1f, 8f), Offset.Zero)
             }
@@ -93,41 +136,50 @@ private val regionDecoders = Dispatchers.IO.limitedParallelism(1)
 internal class CachedViewerRegion(val region: ViewerRegion, val image: ImageBitmap)
 
 @Composable
-internal fun viewerRegionState(resolver: ContentResolver, uri: Uri, zoom: ViewerZoom): State<CachedViewerRegion?> =
-    produceState<CachedViewerRegion?>(null, uri, zoom) {
+internal fun viewerRegionState(resolver: ContentResolver, uri: Uri, zoom: ViewerZoom,
+    baseWidth: Int = 0, baseHeight: Int = 0): State<CachedViewerRegion?> {
+    val currentBase by rememberUpdatedState(baseWidth to baseHeight)
+    return produceState<CachedViewerRegion?>(null, uri, zoom) {
         var previous: CachedViewerRegion? = null
+        var decoder: ViewerRegions? = null
+        var openFailed = false
         try {
-            withContext(regionDecoders) {
-                var decoder: ViewerRegions? = null
-                try {
-                    snapshotFlow { zoom.frame }.collectLatest { frame ->
-                        if (frame == null) {
-                            previous = null
-                            withContext(Dispatchers.Main.immediate) { value = null }
-                            decoder?.close()
-                            decoder = null
-                            return@collectLatest
-                        }
-                        // Debounce even the first pinch frame so a 1.03x nudge does not decode a throwaway tile.
-                        delay(50)
-                        val regions = decoder ?: ViewerRegions.open(resolver, uri)?.also { decoder = it }
-                        val decoded = regions?.decode(zoom.visibleRegion(frame), frame.width, previous?.region)
-                        val next = when {
-                            decoded == null -> null
-                            decoded === previous?.region -> previous
-                            else -> CachedViewerRegion(decoded, decoded.bitmap.asImageBitmap())
-                        }
-                        previous = next
-                        withContext(Dispatchers.Main.immediate) { value = next }
-                    }
-                } finally {
-                    decoder?.close()
+            // Collect snapshotFlow on main so high-refresh pans do not wake the region I/O thread per frame.
+            snapshotFlow { zoom.frame }.collectLatest { frame ->
+                if (frame == null) {
+                    previous = null
+                    value = null
+                    return@collectLatest
                 }
+                if (openFailed) return@collectLatest
+                // Debounce even the first pinch frame so a 1.03x nudge does not decode a throwaway tile.
+                delay(50)
+                val visible = zoom.visibleRegion(frame)
+                val (bw, bh) = currentBase
+                val next = withContext(regionDecoders) {
+                    val regions = decoder ?: ViewerRegions.open(resolver, uri)?.also { decoder = it }
+                        ?: run { openFailed = true; return@withContext null }
+                    if (bw > 0 && bh > 0 && regions.fitsWithin(bw, bh)) return@withContext null
+                    val decoded = regions.decode(visible, frame.width, previous?.region)
+                    when {
+                        decoded == null -> null
+                        decoded === previous?.region -> previous
+                        else -> CachedViewerRegion(decoded, decoded.bitmap.asImageBitmap())
+                    }
+                }
+                previous = next
+                value = next
             }
         } catch (_: IOException) { }
         catch (_: SecurityException) { }
         catch (_: IllegalArgumentException) { }
+        finally {
+            val active = decoder
+            decoder = null
+            if (active != null) withContext(regionDecoders + kotlinx.coroutines.NonCancellable) { active.close() }
+        }
     }
+}
 
 internal fun DrawScope.drawViewerRegion(cached: CachedViewerRegion, frame: Rect) {
     val bounds = cached.region.bounds

@@ -41,6 +41,7 @@ internal class ViewerMotion(val opening: ViewerOpening?, animations: Boolean) {
     private val effects = Animatable(spatial.value)
     var exit by mutableStateOf<ViewerExit?>(null)
     var origin by mutableStateOf(Offset.Zero)
+    private var dragOffsetX by mutableFloatStateOf(0f)
     private var dragFraction by mutableFloatStateOf(0f)
     private var dragReturn: Job? = null
     private var closeJob: Job? = null
@@ -55,24 +56,32 @@ internal class ViewerMotion(val opening: ViewerOpening?, animations: Boolean) {
     val opacity: Float get() = visibility * (1f - .75f * dragProgress)
     val imageScale: Float get() = 1f - .32f * dragProgress
     val imageAlpha: Float get() = 1f - .36f * dragProgress
+    fun imageHorizontalOffset(viewportWidth: Float) = viewportWidth * dragOffsetX
     fun imageVerticalOffset(viewportHeight: Float) = viewportHeight * dragFraction
     val activeTile: ViewerTile?
         get() = if (exit != null) exit?.tile else opening?.tile?.takeIf { entering }
-    fun showsPreview(mediaId: String) = entering && opening?.mediaId == mediaId
 
-    fun dragTo(fraction: Float) {
+    fun dragTo(fractionX: Float, fractionY: Float) {
         dragReturn?.cancel()
-        dragFraction = fraction
+        dragOffsetX = fractionX
+        dragFraction = fractionY
     }
 
     fun restoreDrag(scope: CoroutineScope, animations: Boolean, scheme: MotionScheme) {
         if (exit != null) return
-        if (!animations) dragTo(0f)
-        else dragReturn = scope.launch {
-            animate(dragFraction, 0f, animationSpec = spring(dampingRatio = 0.92f, stiffness = 1100f, visibilityThreshold = 0.0004f)) { value, _ ->
-                dragFraction = value.coerceAtLeast(0f)
+        if (!animations) dragTo(0f, 0f)
+        else {
+            val startX = dragOffsetX
+            val startY = dragFraction
+            dragReturn = scope.launch {
+                animate(0f, 1f, animationSpec = spring(dampingRatio = 0.92f, stiffness = 1100f, visibilityThreshold = 0.0004f)) { t, _ ->
+                    val clamped = t.coerceIn(0f, 1f)
+                    dragOffsetX = startX * (1f - clamped)
+                    dragFraction = (startY * (1f - clamped)).coerceAtLeast(0f)
+                }
+                dragOffsetX = 0f
+                dragFraction = 0f
             }
-            dragFraction = 0f
         }
     }
 
@@ -108,7 +117,7 @@ internal class ViewerMotion(val opening: ViewerOpening?, animations: Boolean) {
     }
 
     fun drawImage(scope: DrawScope, mediaId: String, image: ImageBitmap, zoomedFrame: Rect? = null) = with(scope) {
-        val center = Offset(size.width / 2f, size.height / 2f + imageVerticalOffset(size.height))
+        val center = Offset(size.width / 2f + imageHorizontalOffset(size.width), size.height / 2f + imageVerticalOffset(size.height))
         val halfSize = Offset(size.width, size.height) * (imageScale / 2f)
         val fitted = zoomedFrame ?: fittedViewerImage(Rect(center - halfSize, center + halfSize), image.width, image.height)
         val media = if (exit == null || entering) opening?.mediaId else exit?.mediaId
@@ -145,6 +154,7 @@ internal fun markViewerFrame(name: String) {
 }
 
 internal fun fittedViewerImage(viewport: Rect, width: Int, height: Int): Rect {
+    if (width <= 0 || height <= 0 || viewport.width <= 0f || viewport.height <= 0f) return viewport
     val scale = min(viewport.width / width, viewport.height / height)
     val half = Offset(width * scale / 2f, height * scale / 2f)
     return Rect(viewport.center - half, viewport.center + half)

@@ -75,7 +75,12 @@ internal fun viewerChromeProgress(visible: Boolean, followSystemBars: Boolean): 
                     snapshotFlow { barsFraction() }.first { it == null || abs(it - target) < .001f }
                 }
             } else null
-            if (reached != null) { own.snapTo(target); return@LaunchedEffect }
+            if (reached != null) {
+                own.snapTo(target)
+                // Stop mirroring once hidden so transient system bar peeks do not pop controls back open.
+                if (target == 0f) followBars = false
+                return@LaunchedEffect
+            }
             own.snapTo(barsFraction() ?: own.value)
         }
         followBars = false
@@ -101,7 +106,7 @@ internal fun ViewerBottomBar(modifier: Modifier = Modifier, enabled: Boolean, fa
                 bottom = KliszaSpacing.unit * 3)
             .testTag("viewer_bottom_bar"), horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically) {
-            ViewerBarButton(KliszaIcons.Edit, stringResource(R.string.viewer_edit), enabled, content,
+            ViewerBarButton(KliszaIcons.Edit, stringResource(R.string.viewer_edit), enabled, true, content,
                 Modifier.testTag("viewer_edit"), onEdit)
             val favorite = favoriteItem?.isFavorite == true
             val state = stringResource(if (favorite) R.string.favorite_on else R.string.favorite_off)
@@ -109,23 +114,24 @@ internal fun ViewerBottomBar(modifier: Modifier = Modifier, enabled: Boolean, fa
                 enabled = enabled && favoriteItem != null, modifier = Modifier.size(KliszaSpacing.touchTarget)
                     .testTag("viewer_favorite").semantics { stateDescription = state }) {
                 FavoriteIcon(favorite, stringResource(R.string.favorites), Modifier.size(KliszaIconSizes.action),
-                    viewerActionTint(enabled && favoriteItem != null, content))
+                    viewerActionTint(favoriteItem != null, content), resetKey = favoriteItem?.mediaId)
             }
-            ViewerBarButton(KliszaIcons.Ciemnia, stringResource(R.string.ciemnia_send_to), enabled && onSend != null, content,
+            ViewerBarButton(KliszaIcons.Ciemnia, stringResource(R.string.ciemnia_send_to), enabled, onSend != null, content,
                 Modifier.testTag("viewer_send")) { onSend?.invoke() }
-            ViewerBarButton(KliszaIcons.Trash2, stringResource(R.string.trash_action), enabled && onTrash != null, content,
+            ViewerBarButton(KliszaIcons.Trash2, stringResource(R.string.trash_action), enabled, onTrash != null, content,
                 Modifier.testTag("viewer_trash")) { onTrash?.invoke() }
-            ViewerBarButton(KliszaIcons.Info, stringResource(R.string.viewer_details), enabled && onDetails != null, content,
+            ViewerBarButton(KliszaIcons.Info, stringResource(R.string.viewer_details), enabled, onDetails != null, content,
                 Modifier.testTag("viewer_details")) { onDetails?.invoke() }
         }
     }
 }
 
 @Composable
-private fun ViewerBarButton(icon: ImageVector, label: String, enabled: Boolean, content: Color, modifier: Modifier,
-    onClick: () -> Unit) {
-    IconButton(onClick, enabled = enabled, modifier = modifier.size(KliszaSpacing.touchTarget)) {
-        Icon(icon, label, Modifier.size(KliszaIconSizes.action), tint = viewerActionTint(enabled, content))
+private fun ViewerBarButton(icon: ImageVector, label: String, enabled: Boolean, available: Boolean, content: Color,
+    modifier: Modifier, onClick: () -> Unit) {
+    // Only dim genuinely unavailable actions; transitions disable clicks without flashing icons grey.
+    IconButton(onClick, enabled = enabled && available, modifier = modifier.size(KliszaSpacing.touchTarget)) {
+        Icon(icon, label, Modifier.size(KliszaIconSizes.action), tint = viewerActionTint(available, content))
     }
 }
 

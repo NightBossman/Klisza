@@ -16,6 +16,7 @@ import pl.nightbosman.klisza.core.data.AlbumRepository
 import pl.nightbosman.klisza.core.media.AndroidFolderPresence
 import pl.nightbosman.klisza.core.media.AndroidSourceApps
 import pl.nightbosman.klisza.core.media.FilmstripLoader
+import pl.nightbosman.klisza.core.media.ViewerImageCache
 import pl.nightbosman.klisza.core.model.InitialIndexState
 import pl.nightbosman.klisza.core.transfer.PairingStore
 import pl.nightbosman.klisza.core.data.SourceAppRepository
@@ -29,6 +30,7 @@ import pl.nightbosman.klisza.ciemnia.CiemniaQueueSender
 import pl.nightbosman.klisza.ciemnia.deviceDisplayName
 import pl.nightbosman.klisza.ciemnia.CiemniaTransferWork
 import pl.nightbosman.klisza.ciemnia.TransferNotifications
+import pl.nightbosman.klisza.viewer.clearPrivateViewerMetadata
 
 class KliszaApplication : Application(), Configuration.Provider {
     internal val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -37,6 +39,8 @@ class KliszaApplication : Application(), Configuration.Provider {
     val thumbnails by thumbnailLoader
     private val filmstripLoader = lazy { FilmstripLoader(this) }
     val filmstrips by filmstripLoader
+    private val viewerImageCache = lazy { ViewerImageCache() }
+    val viewerImages by viewerImageCache
     val mediaIndex: MediaIndex by lazy { MediaIndex.open(this) }
     val settings: SettingsRepository by lazy { SettingsRepository.open(this) }
     val pairingStore by lazy { PairingStore(this) }
@@ -94,11 +98,14 @@ class KliszaApplication : Application(), Configuration.Provider {
 
     internal fun clearPrivateCaches() {
         if (filmstripLoader.isInitialized()) filmstrips.clearPrivateMemory()
+        if (viewerImageCache.isInitialized()) viewerImages.clearPrivateMemory()
+        clearPrivateViewerMetadata()
     }
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (thumbnailLoader.isInitialized()) thumbnails.trimMemory(level)
         if (filmstripLoader.isInitialized()) filmstrips.clearMemory()
+        if (viewerImageCache.isInitialized()) viewerImages.trimMemory(level)
     }
 }

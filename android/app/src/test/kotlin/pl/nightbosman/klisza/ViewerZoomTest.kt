@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.Rect
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import pl.nightbosman.klisza.viewer.ViewerTransform
+import pl.nightbosman.klisza.viewer.doubleTapZoomScale
 import pl.nightbosman.klisza.viewer.fittedViewerImage
 
 class ViewerZoomTest {
@@ -24,5 +25,14 @@ class ViewerZoomTest {
         assertEquals(500f, zoom.offset.x, .001f)
         assertEquals(0f, zoom.offset.y, .001f)
         assertEquals(ViewerTransform(), zoom.around(fitted, viewport, viewport.center, 1f, Offset.Zero))
+    }
+
+    @Test fun doubleTapFillsViewportForVeryTallOrWideImagesAndClampsToMax() {
+        assertEquals(2.5f, doubleTapZoomScale(fitted, viewport, zoomed = false), .001f)
+        assertEquals(1f, doubleTapZoomScale(fitted, viewport, zoomed = true), .001f)
+        val tall = fittedViewerImage(viewport, 1000, 6400)
+        assertEquals(4f, doubleTapZoomScale(tall, viewport, zoomed = false), .001f)
+        val extreme = fittedViewerImage(viewport, 100, 10000)
+        assertEquals(8f, doubleTapZoomScale(extreme, viewport, zoomed = false), .001f)
     }
 }

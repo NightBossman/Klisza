@@ -11,12 +11,9 @@ import java.io.IOException
 import java.util.concurrent.Executors
 import pl.nightbosman.klisza.core.media.MotionPhoto
 
+// One executor serializes MediaPlayer setup and release so surface teardown cannot race preparation.
 private val motionPhotoExecutor = Executors.newSingleThreadExecutor { runnable ->
     Thread(runnable, "klisza-motion-photo").apply { isDaemon = true }
-}
-
-private val motionPhotoReleaseExecutor = Executors.newSingleThreadExecutor { runnable ->
-    Thread(runnable, "klisza-motion-release").apply { isDaemon = true }
 }
 
 internal class MotionPhotoView(context: Context, private val uri: Uri, private val photo: MotionPhoto,
@@ -80,7 +77,11 @@ internal class MotionPhotoView(context: Context, private val uri: Uri, private v
                     false
                 }
                 playback.setOnPreparedListener { prepared ->
-                    if (!synchronized(lock) { released }) prepared.start()
+                    try {
+                        synchronized(lock) { if (!released && player === prepared) prepared.start() }
+                    } catch (_: IllegalStateException) {
+                        fail()
+                    }
                 }
                 playback.setOnCompletionListener { post { onEnd() } }
                 playback.setOnErrorListener { _, _, _ -> post { onEnd() }; true }
@@ -127,7 +128,7 @@ internal class MotionPhotoView(context: Context, private val uri: Uri, private v
             p to s
         }
         if (oldPlayer != null || oldSurface != null) {
-            motionPhotoReleaseExecutor.execute {
+            motionPhotoExecutor.execute {
                 oldPlayer?.release()
                 oldSurface?.release()
             }

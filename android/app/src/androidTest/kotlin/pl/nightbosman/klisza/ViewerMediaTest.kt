@@ -85,10 +85,17 @@ class ViewerMediaTest {
             </rdf:Seq></box:Directory>"""
         val modern = motionFixture("modern.jpg", "camera:MotionPhoto=\"1\"", directory)
         modern.appendBytes(extra)
+        val trailingGainMapDirectory = """<box:Directory><rdf:Seq>
+            <rdf:li><box:Item info:Mime="image/jpeg" info:Semantic="Primary"/></rdf:li>
+            <rdf:li><box:Item info:Mime="video/mp4" info:Semantic="MotionPhoto" info:Length="${video.size}"/></rdf:li>
+            <rdf:li><box:Item info:Mime="image/jpeg" info:Semantic="GainMap" info:Length="${extra.size}"/></rdf:li>
+            </rdf:Seq></box:Directory>"""
+        val beforeGainMap = motionFixture("before-gainmap.jpg", "camera:MotionPhoto=\"1\"", trailingGainMapDirectory)
         val legacy = motionFixture("legacy.jpg", "camera:MicroVideo=\"1\" camera:MicroVideoOffset=\"${video.size}\"")
-        for (file in listOf(modern, legacy)) {
+        for (file in listOf(modern, beforeGainMap, legacy)) {
             val expectedOffset = file.length()
             file.appendBytes(video)
+            if (file === beforeGainMap) file.appendBytes(extra)
             val clip = requireNotNull(loadMotionPhoto(resolver, Uri.fromFile(file)))
             assertEquals(expectedOffset, clip.offset)
             assertEquals(video.size.toLong(), clip.length)

@@ -54,18 +54,20 @@ internal fun Modifier.viewerSurfaceGestures(
     canZoom: Boolean,
     canPlayMotion: Boolean,
     canCopy: Boolean,
+    suppressCopy: Boolean = false,
     animations: Boolean,
     effect: ViewerCopyEffect,
     scope: CoroutineScope,
     onTap: () -> Unit,
     onDoubleTap: (Offset) -> Unit,
     onPlayMotion: () -> Unit,
-    onCopy: () -> Unit,
+    onCopy: ((Boolean) -> Unit) -> Unit,
 ): Modifier {
     val isInteractive by rememberUpdatedState(interactive)
     val zoomable by rememberUpdatedState(canZoom)
     val playable by rememberUpdatedState(canPlayMotion)
     val copyable by rememberUpdatedState(canCopy)
+    val copySuppressed by rememberUpdatedState(suppressCopy)
     val animate by rememberUpdatedState(animations)
     val tapCallback by rememberUpdatedState(onTap)
     val doubleTapCallback by rememberUpdatedState(onDoubleTap)
@@ -79,7 +81,7 @@ internal fun Modifier.viewerSurfaceGestures(
             val down = awaitFirstDown(requireUnconsumed = false)
             if (!isInteractive || down.isConsumed) return@awaitEachGesture
             val allowMotion = playable
-            val allowCopy = copyable && !allowMotion
+            val allowCopy = copyable && !allowMotion && !copySuppressed
             var pressing: Job? = null
             if (allowCopy) {
                 pressing = scope.launch {
@@ -117,11 +119,11 @@ internal fun Modifier.viewerSurfaceGestures(
                     return@awaitEachGesture
                 }
                 if (allowCopy) {
-                    copyCallback()
-                    if (animate) {
-                        scope.launch { effect.release() }
-                        scope.launch { effect.flash() }
+                    copyCallback { copied ->
+                        if (animate && copied) scope.launch { effect.flash() }
                     }
+                    if (animate) scope.launch { effect.release() }
+                    else if (effect.press.value > 0f) scope.launch { effect.press.snapTo(0f) }
                     while (currentEvent.changes.any { it.pressed }) awaitPointerEvent(PointerEventPass.Final)
                     return@awaitEachGesture
                 }
@@ -129,11 +131,13 @@ internal fun Modifier.viewerSurfaceGestures(
                 while (currentEvent.changes.any { it.pressed }) awaitPointerEvent(PointerEventPass.Final)
                 return@awaitEachGesture
             }
-            if (animate && effect.press.value > 0f) scope.launch { effect.release() }
+            if (effect.press.value > 0f) scope.launch {
+                if (animate) effect.release() else effect.press.snapTo(0f)
+            }
             if (movedOrMulti || liftedAt < 0L) return@awaitEachGesture
             val pressDuration = liftedAt - down.uptimeMillis
-            // An aborted copy-hold past longPressTimeout must not hide controls on finger lift.
-            if (pressDuration >= longPressMs) return@awaitEachGesture
+            // Abort tap once the copy press-in animation has started or longPressTimeout has elapsed.
+            if (pressDuration >= longPressMs || (allowCopy && pressDuration >= PRESS_DELAY_MS)) return@awaitEachGesture
             if (!zoomable || pressDuration >= DOUBLE_TAP_WINDOW_MS) {
                 tapCallback()
                 return@awaitEachGesture

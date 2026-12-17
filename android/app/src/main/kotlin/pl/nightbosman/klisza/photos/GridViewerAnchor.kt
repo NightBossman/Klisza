@@ -10,10 +10,12 @@ import pl.nightbosman.klisza.viewer.ViewerTile
 internal class GridViewerAnchor {
     private var coordinates: LayoutCoordinates? = null
     private var grid: LazyGridState? = null
+    private var visibleTopInset: () -> Int = { 0 }
 
-    fun update(coordinates: LayoutCoordinates, grid: LazyGridState) {
+    fun update(coordinates: LayoutCoordinates, grid: LazyGridState, visibleTopInset: () -> Int = { 0 }) {
         this.coordinates = coordinates
         this.grid = grid
+        this.visibleTopInset = visibleTopInset
     }
 
     fun tile(mediaId: String): ViewerTile? {
@@ -25,7 +27,9 @@ internal class GridViewerAnchor {
         val end = coordinates.localToRoot(Offset((item.offset.x + item.size.width).toFloat(),
             item.offset.y + topPad + item.size.height))
         val frame = Rect(start, end)
-        val visible = frame.intersect(coordinates.boundsInRoot())
+        val bounds = coordinates.boundsInRoot()
+        val insetTop = (bounds.top + visibleTopInset().coerceAtLeast(0)).coerceAtMost(bounds.bottom)
+        val visible = frame.intersect(Rect(bounds.left, insetTop, bounds.right, bounds.bottom))
         return if (visible.isEmpty) null else ViewerTile(frame, visible)
     }
 }

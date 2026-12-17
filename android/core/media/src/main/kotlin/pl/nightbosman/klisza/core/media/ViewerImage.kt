@@ -1,5 +1,6 @@
 package pl.nightbosman.klisza.core.media
 
+import android.content.ComponentCallbacks2
 import android.content.ContentResolver
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
@@ -8,6 +9,7 @@ import android.media.ThumbnailUtils
 import android.net.Uri
 import android.os.CancellationSignal
 import android.os.OperationCanceledException
+import android.util.LruCache
 import android.util.Size
 import java.io.File
 import java.io.IOException
@@ -24,6 +26,61 @@ private val priorityDecoders = Dispatchers.IO.limitedParallelism(2)
 private val prefetchDecoders = Dispatchers.IO.limitedParallelism(1)
 
 data class ViewerImage(val bitmap: Bitmap, val animated: Boolean = false)
+
+data class ViewerImageKey(
+    val uri: Uri,
+    val generation: Long,
+    val modifiedAtMs: Long,
+    val sizeBytes: Long,
+    val width: Int,
+    val height: Int,
+    val type: MediaType,
+)
+
+class ViewerImageCache(publicBytes: Int = 48 * 1024 * 1024, privateBytes: Int = 24 * 1024 * 1024) {
+    private val entryOverheadBytes = 32 * 1024
+    private val publicMemory = createCache(publicBytes)
+    // Private full-screen images stay segregated so locking evicts them immediately.
+    private val privateMemory = createCache(privateBytes)
+
+    private fun createCache(maxBytes: Int) = object : LruCache<ViewerImageKey, ViewerImage>(maxBytes) {
+        override fun sizeOf(key: ViewerImageKey, value: ViewerImage) = value.bitmap.allocationByteCount + entryOverheadBytes
+    }
+
+    private fun store(private: Boolean) = if (private) privateMemory else publicMemory
+
+    fun peek(key: ViewerImageKey, private: Boolean): ViewerImage? = store(private).get(key)
+
+    /** Matches by URI and target size so external fallback-to-indexed switches avoid re-decoding. */
+    fun peekByUri(uri: Uri, width: Int, height: Int, type: MediaType, private: Boolean): ViewerImage? {
+        val cache = store(private)
+        val matched = cache.snapshot().keys.firstOrNull {
+            it.uri == uri && it.width == width && it.height == height && it.type == type
+        } ?: return null
+        return cache.get(matched)
+    }
+
+    fun put(key: ViewerImageKey, image: ViewerImage, private: Boolean) {
+        store(private).put(key, image)
+    }
+
+    fun clearPrivateMemory() = privateMemory.evictAll()
+
+    fun trimMemory(level: Int) {
+        when {
+            level >= ComponentCallbacks2.TRIM_MEMORY_COMPLETE ||
+                level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL -> {
+                publicMemory.evictAll()
+                privateMemory.evictAll()
+            }
+            level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN ||
+                level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> {
+                publicMemory.trimToSize(publicMemory.maxSize() / 2)
+                privateMemory.trimToSize(privateMemory.maxSize() / 2)
+            }
+        }
+    }
+}
 
 suspend fun loadViewerImage(resolver: ContentResolver, uri: Uri, type: MediaType, size: Size,
     priority: Boolean = true): ViewerImage? =
@@ -68,6 +125,7 @@ internal fun imageSource(resolver: ContentResolver, uri: Uri): ImageDecoder.Sour
 internal fun ImageDecoder.fit(info: ImageDecoder.ImageInfo, size: Size) {
     val width = info.size.width
     val height = info.size.height
+    if (width <= 0 || height <= 0 || size.width <= 0 || size.height <= 0) return
     val scale = minOf(1.0, size.width.toDouble() / width, size.height.toDouble() / height)
     setTargetSize((width * scale).roundToInt().coerceAtLeast(1), (height * scale).roundToInt().coerceAtLeast(1))
 }
