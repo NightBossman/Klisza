@@ -148,3 +148,22 @@ fn disk_storage_rejects_executable_over_https_without_receipt() {
     );
     drop(server);
 }
+
+#[test]
+fn disk_storage_rejects_large_executable_with_f3_instead_of_reset() {
+    let dir = Directory::new();
+    let server = start(&dir, 0, None);
+    pair(&dir, &server);
+    let large = dir.0.join("large-invalid.jpg");
+    #[path = "../../demo-media/fixtures/executable_payload.rs"]
+    mod executable;
+    fs::write(&large, executable::executable_payload(1024 * 1024)).unwrap();
+    let Err(error) = run(&dir, &["send", large.to_str().unwrap()]) else {
+        panic!("expected E-F3 rejection for large executable");
+    };
+    assert!(
+        error.to_string().contains("E-F3"),
+        "unexpected error: {error}"
+    );
+    drop(server);
+}

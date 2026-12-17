@@ -1619,3 +1619,205 @@ fn network_refresh_does_not_republish_after_device_is_forgotten_during_withdrawa
     assert_eq!(published.history.len(), 1);
     assert_eq!(published.withdrawals, 1);
 }
+
+struct BlockingCommitStorage {
+    entered: mpsc::Sender<()>,
+    release: Arc<(std::sync::Mutex<bool>, std::sync::Condvar)>,
+}
+
+impl Storage for BlockingCommitStorage {
+    fn status(&mut self) -> StorageResult<StorageStatus> {
+        Ok(StorageStatus {
+            save_root_display: "Blocking".into(),
+            free_bytes: 1_000_000_000,
+            subfolder_layout: SubfolderLayout::ByAlbum,
+        })
+    }
+    fn open_batch(&mut self, _: OpenBatchRequest) -> StorageResult<()> {
+        Ok(())
+    }
+    fn finish_batch(&mut self, _: &str) -> StorageResult<FinishBatchResponse> {
+        Ok(FinishBatchResponse {
+            received: 0,
+            deduplicated: 0,
+            failed: vec![],
+        })
+    }
+    fn declare_file(&mut self, _: DeclareFileRequest) -> StorageResult<DeclareFileResponse> {
+        Ok(DeclareFileResponse::Upload { offset: 0 })
+    }
+    fn begin_chunk(&mut self, _: &str, _: u64) -> StorageResult<()> {
+        Ok(())
+    }
+    fn write_chunk(&mut self, _: &str, bytes: &[u8]) -> StorageResult<u64> {
+        Ok(bytes.len() as u64)
+    }
+    fn commit_file(&mut self, file_id: &str) -> StorageResult<CommitFileResponse> {
+        let _ = self.entered.send(());
+        let (lock, condvar) = &*self.release;
+        let mut done = lock.lock().unwrap();
+        while !*done {
+            done = condvar.wait(done).unwrap();
+        }
+        Ok(CommitFileResponse {
+            receipt: Receipt {
+                file_id: file_id.into(),
+                sha256: HASH.into(),
+                relative_path: "Test/test.jpg".into(),
+                received_at: "2026-10-09T12:00:00.000Z".into(),
+                via: ReceiptVia::Upload,
+            },
+        })
+    }
+    fn cancel_file(&mut self, _: &str) -> StorageResult<()> {
+        Ok(())
+    }
+    fn query_receipts(&mut self, _: QueryReceiptsRequest) -> StorageResult<QueryReceiptsResponse> {
+        Ok(QueryReceiptsResponse { items: vec![] })
+    }
+    fn rename_album(
+        &mut self,
+        _: &str,
+        _: RenameAlbumRequest,
+    ) -> StorageResult<RenameAlbumResponse> {
+        Ok(RenameAlbumResponse::NotMapped)
+    }
+}
+
+#[test]
+fn ping_stays_responsive_while_storage_commit_blocks() {
+    let (entered_tx, entered_rx) = mpsc::channel();
+    let release = Arc::new((std::sync::Mutex::new(false), std::sync::Condvar::new()));
+    let (event_tx, _) = mpsc::channel();
+    let server = ServerHandle::spawn(
+        ServerConfig {
+            bind_address: Ipv4Addr::LOCALHOST,
+            preferred_port: 0,
+            ..Default::default()
+        },
+        Box::new(support::MemorySecrets::default()),
+        Box::new(BlockingCommitStorage {
+            entered: entered_tx,
+            release: release.clone(),
+        }),
+        Arc::new(ChannelEvents::new(event_tx, || {})),
+    )
+    .unwrap();
+    let session = server.begin_pairing(false).unwrap();
+    let mut pair_client = Client::new(
+        session.address,
+        &server.certificate_der,
+        &[&rustls::version::TLS13],
+    );
+    let (_, reply) = pair_client.request(
+        "POST",
+        "/v1/pairing",
+        "",
+        Some(json!({ "pairingToken": session.code.token,
+            "deviceId": DEVICE, "deviceName": "Test phone", "kliszaVersion": "0.1.0" })),
+    );
+    let token = reply["deviceToken"].as_str().unwrap().to_owned();
+    let mut commit_client = Client::new(
+        session.address,
+        &server.certificate_der,
+        &[&rustls::version::TLS13],
+    );
+    let commit_token = token.clone();
+    let commit_thread = std::thread::spawn(move || {
+        commit_client.request(
+            "POST",
+            &format!("/v1/files/{FILE}/commit"),
+            &commit_token,
+            None,
+        )
+    });
+    entered_rx.recv_timeout(Duration::from_secs(3)).unwrap();
+    let mut ping_client = Client::new(
+        session.address,
+        &server.certificate_der,
+        &[&rustls::version::TLS13],
+    );
+    assert_eq!(ping_client.request("GET", "/v1/ping", &token, None).0, 200);
+    {
+        let (lock, condvar) = &*release;
+        *lock.lock().unwrap() = true;
+        condvar.notify_all();
+    }
+    assert_eq!(commit_thread.join().unwrap().0, 200);
+}
+
+#[test]
+fn rename_album_waits_for_active_chunk_upload_and_409_keeps_warm_session() {
+    let fixture = Fixture::new();
+    let (address, token) = fixture.pair();
+    let (sender, notices) = mpsc::channel();
+    let (calls_tx, calls) = mpsc::channel();
+    {
+        let mut probe = fixture.storage.0.lock().unwrap();
+        probe.session_notices = Some(sender);
+        probe.notices = Some(calls_tx);
+    }
+    let mut first = fixture.client(address);
+    first.send(format!("PUT /v1/files/{FILE}/content?offset=0 HTTP/1.1\r\nHost: ciemnia.local\r\nCiemnia-Protocol: 1\r\n{}Content-Type: application/octet-stream\r\nContent-Length: 4\r\n\r\ntest", Client::auth(&token)).as_bytes());
+    assert_eq!(first.response().0, 200);
+    assert_eq!(
+        notices.recv_timeout(Duration::from_secs(3)).unwrap(),
+        format!("barrier:{FILE}")
+    );
+    while calls.try_recv().is_ok() {}
+
+    let mut conflict = fixture.client(address);
+    conflict.send(format!("PUT /v1/files/{FILE}/content?offset=0 HTTP/1.1\r\nHost: ciemnia.local\r\nCiemnia-Protocol: 1\r\n{}Content-Type: application/octet-stream\r\nContent-Length: 4\r\n\r\ntest", Client::auth(&token)).as_bytes());
+    assert_eq!(conflict.response(), (409, json!({"offset": 4})));
+    assert!(notices.recv_timeout(Duration::from_millis(150)).is_err());
+
+    first.send(format!("PUT /v1/files/{FILE}/content?offset=4 HTTP/1.1\r\nHost: ciemnia.local\r\nCiemnia-Protocol: 1\r\n{}Content-Type: application/octet-stream\r\nContent-Length: 8\r\n\r\ntest", Client::auth(&token)).as_bytes());
+    while calls.recv_timeout(Duration::from_secs(3)).unwrap() != "write" {}
+    let mut renamer = fixture.client(address);
+    let rename_token = token.clone();
+    let rename_thread = std::thread::spawn(move || {
+        renamer.request(
+            "POST",
+            &format!("/v1/albums/{DEVICE}/rename"),
+            &rename_token,
+            Some(json!({"newName": "Renamed"})),
+        )
+    });
+    assert!(calls.recv_timeout(Duration::from_millis(150)).is_err());
+    first.send(b"more");
+    assert_eq!(first.response().0, 200);
+    assert_eq!(rename_thread.join().unwrap().0, 200);
+}
+
+#[test]
+fn idle_pre_auth_sockets_cannot_starve_paired_client_and_throughput_logs_operation() {
+    let fixture = Fixture::new();
+    let (address, token) = fixture.pair();
+    let _idle: Vec<_> = (0..10)
+        .map(|_| TcpStream::connect_timeout(&address, Duration::from_secs(3)).unwrap())
+        .collect();
+    std::thread::sleep(Duration::from_millis(50));
+    let mut client = fixture.client(address);
+    assert_eq!(client.request("GET", "/v1/ping", &token, None).0, 200);
+    fixture.events.try_iter().for_each(drop);
+    client.send(format!("POST /v1/diagnostics/throughput HTTP/1.1\r\nHost: ciemnia.local\r\nCiemnia-Protocol: 1\r\n{}Content-Type: application/octet-stream\r\nContent-Length: {}\r\n\r\n", Client::auth(&token), MAX_THROUGHPUT_BYTES + 1).as_bytes());
+    assert_eq!(client.response().0, 413);
+    let mut logged = false;
+    let deadline = std::time::Instant::now() + Duration::from_secs(2);
+    while let Ok(event) = fixture
+        .events
+        .recv_timeout(deadline.saturating_duration_since(std::time::Instant::now()))
+    {
+        if let ServerEvent::RequestCompleted {
+            operation,
+            status: 413,
+            ..
+        } = event
+        {
+            assert_eq!(operation, "throughput");
+            logged = true;
+            break;
+        }
+    }
+    assert!(logged);
+}

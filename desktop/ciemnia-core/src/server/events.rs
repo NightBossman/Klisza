@@ -37,6 +37,10 @@ pub enum ServerEvent {
     DeviceForgotten,
     Failed,
     ListenerFailed(ListenerFailure),
+    ListenerWarning {
+        reason: &'static str,
+        os: Option<i32>,
+    },
     CommandCompleted,
     NetworkRefreshed,
     SaveRootAvailable(bool),

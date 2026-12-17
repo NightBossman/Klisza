@@ -192,6 +192,13 @@ impl EventLog {
                 ),
             ),
             ListenerFailed(failure) => ("ERROR", format!("listener code=E-X1 reason={failure:?}")),
+            ListenerWarning { reason, os } => match os {
+                Some(code) => (
+                    "WARN",
+                    format!("listener warning reason={reason} os={code}"),
+                ),
+                None => ("WARN", format!("listener warning reason={reason}")),
+            },
             PairingClosed => ("INFO", "pairing closed".into()),
             Paired { .. } => ("INFO", "pairing completed".into()),
             DeviceRenamed { .. } => ("INFO", "device renamed".into()),

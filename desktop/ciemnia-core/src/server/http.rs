@@ -26,6 +26,13 @@ use crate::protocol::*;
 type Reply = Response<Full<Bytes>>;
 type Result<T> = std::result::Result<T, StorageError>;
 
+const FRAME_TIMEOUT: Duration = Duration::from_secs(30);
+const JSON_BODY_TIMEOUT: Duration = Duration::from_secs(30);
+const STREAM_BODY_TIMEOUT: Duration = Duration::from_secs(180);
+const DRAIN_BODY_TIMEOUT: Duration = Duration::from_secs(10);
+const SLOT_DRAIN_TIMEOUT: Duration = Duration::from_secs(5);
+const SLOT_WAIT_TIMEOUT: Duration = Duration::from_millis(100);
+
 pub(crate) async fn handle(
     state: Shared,
     request: Request<Incoming>,
@@ -40,7 +47,7 @@ pub(crate) async fn handle(
         Some("files") => "file",
         Some("receipts") => "receipts",
         Some("albums") => "album",
-        Some("throughput") => "throughput",
+        Some("diagnostics") if path.get(3).copied() == Some("throughput") => "throughput",
         _ => "unknown",
     };
     let item_id = path
@@ -144,14 +151,18 @@ fn length_limit(request: &Request<Incoming>, limit: u64) -> Result<()> {
     Ok(())
 }
 
-async fn next_data(body: &mut Incoming) -> Result<Option<Bytes>> {
+async fn next_data(body: &mut Incoming, deadline: Instant) -> Result<Option<Bytes>> {
+    // Empty data frames and trailers must not reset the per-frame stall timeout.
+    let frame_deadline = (Instant::now() + FRAME_TIMEOUT).min(deadline);
     loop {
-        let frame = tokio::time::timeout(Duration::from_secs(30), body.frame())
+        let frame = tokio::time::timeout_at(frame_deadline.into(), body.frame())
             .await
             .map_err(|_| ErrorCode::X1)?;
         match frame {
             Some(Ok(frame)) => {
-                if let Ok(data) = frame.into_data() {
+                if let Ok(data) = frame.into_data()
+                    && !data.is_empty()
+                {
                     return Ok(Some(data));
                 }
             }
@@ -165,23 +176,37 @@ async fn next_authorized_data(
     state: &Shared,
     generation: (u64, u64),
     body: &mut Incoming,
+    deadline: Instant,
 ) -> Result<Option<Bytes>> {
     let interrupted = state.borrow().interrupted.clone();
     loop {
         authorized(state, generation)?;
         tokio::select! {
-            result = next_data(body) => return result,
+            result = next_data(body, deadline) => return result,
             _ = interrupted.notified() => {},
         }
     }
 }
 
-async fn read_json<T: DeserializeOwned>(request: Request<Incoming>) -> Result<T> {
+async fn read_json<T: DeserializeOwned>(
+    request: Request<Incoming>,
+    auth: Option<(&Shared, (u64, u64))>,
+) -> Result<T> {
     content_type(&request, JSON_CONTENT_TYPE)?;
     length_limit(&request, MAX_JSON_BYTES as u64)?;
+    let deadline = Instant::now() + JSON_BODY_TIMEOUT;
     let mut body = request.into_body();
     let mut bytes = Vec::new();
-    while let Some(data) = next_data(&mut body).await? {
+    loop {
+        let next = match auth {
+            Some((state, generation)) => {
+                next_authorized_data(state, generation, &mut body, deadline).await?
+            }
+            None => next_data(&mut body, deadline).await?,
+        };
+        let Some(data) = next else {
+            break;
+        };
         if bytes.len() + data.len() > MAX_JSON_BYTES {
             return Err(ErrorCode::F4.into());
         }
@@ -192,8 +217,9 @@ async fn read_json<T: DeserializeOwned>(request: Request<Incoming>) -> Result<T>
 
 async fn no_body(request: Request<Incoming>) -> Result<()> {
     length_limit(&request, 0)?;
+    let deadline = Instant::now() + JSON_BODY_TIMEOUT;
     let mut body = request.into_body();
-    while let Some(data) = next_data(&mut body).await? {
+    while let Some(data) = next_data(&mut body, deadline).await? {
         if !data.is_empty() {
             return Err(ErrorCode::X1.into());
         }
@@ -203,11 +229,12 @@ async fn no_body(request: Request<Incoming>) -> Result<()> {
 
 async fn reject_json_request(request: Request<Incoming>, code: ErrorCode) -> Result<Reply> {
     // Discard bounded input so unread TLS bytes do not hide the authorization error.
+    let deadline = Instant::now() + JSON_BODY_TIMEOUT;
     let discard = async {
         length_limit(&request, MAX_JSON_BYTES as u64)?;
         let mut body = request.into_body();
         let mut bytes = 0usize;
-        while let Some(data) = next_data(&mut body).await? {
+        while let Some(data) = next_data(&mut body, deadline).await? {
             bytes += data.len();
             if bytes > MAX_JSON_BYTES {
                 return Err(ErrorCode::F4.into());
@@ -215,8 +242,61 @@ async fn reject_json_request(request: Request<Incoming>, code: ErrorCode) -> Res
         }
         Ok::<_, StorageError>(())
     };
-    let _ = tokio::time::timeout(Duration::from_secs(30), discard).await;
+    let _ = tokio::time::timeout(JSON_BODY_TIMEOUT, discard).await;
     Err(code.into())
+}
+
+async fn drain_chunk(
+    state: &Shared,
+    generation: (u64, u64),
+    body: &mut Incoming,
+    already_read: u64,
+    timeout: Duration,
+) -> Result<()> {
+    let deadline = Instant::now() + timeout;
+    let mut bytes = already_read;
+    while let Some(data) = next_authorized_data(state, generation, body, deadline).await? {
+        bytes += data.len() as u64;
+        if bytes > CHUNK_MAX_BYTES {
+            return Err(ErrorCode::F4.into());
+        }
+    }
+    Ok(())
+}
+
+async fn wait_upload_slot(
+    state: &Shared,
+    generation: (u64, u64),
+    file_id: &str,
+    check_capacity: bool,
+) -> Result<()> {
+    // Absorb brief FIN/SYN races when a reconnect arrives right before the old socket closes.
+    let deadline = Instant::now() + SLOT_WAIT_TIMEOUT;
+    loop {
+        authorized(state, generation)?;
+        let (free, uploads_changed, interrupted) = {
+            let state = state.borrow();
+            let free = !state.uploads.contains(file_id)
+                && (!check_capacity || state.uploads.len() < MAX_PARALLEL_UPLOADS as usize);
+            (
+                free,
+                state.uploads_changed.clone(),
+                state.interrupted.clone(),
+            )
+        };
+        if free {
+            return Ok(());
+        }
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return Err(ErrorCode::X1.into());
+        }
+        tokio::select! {
+            _ = uploads_changed.notified() => {},
+            _ = interrupted.notified() => {},
+            _ = tokio::time::sleep(remaining) => {},
+        }
+    }
 }
 
 fn authorized(state: &Shared, generation: (u64, u64)) -> Result<()> {
@@ -256,8 +336,12 @@ async fn dispatch(
         (method.as_str(), path.as_str()),
         ("GET", "/v1/hello") | ("POST", "/v1/pairing")
     );
+    let connection = request
+        .extensions()
+        .get::<super::runtime::ConnectionId>()
+        .copied();
     let (generation, rejection) = {
-        let state = state.borrow();
+        let mut state = state.borrow_mut();
         let rejection = if !public {
             let token = header(&request, "Authorization")
                 .and_then(|value| value.strip_prefix("Bearer "))
@@ -268,6 +352,9 @@ async fn dispatch(
             } else if !state.config.receiving {
                 Some(ErrorCode::C1)
             } else {
+                if let Some(connection) = connection {
+                    state.pre_auth.retain(|(id, _)| *id != connection.0);
+                }
                 None
             }
         } else {
@@ -311,7 +398,7 @@ async fn dispatch(
             ))
         }
         ("POST", "/v1/pairing") => {
-            let request: PairingRequest = read_json(request).await?;
+            let request: PairingRequest = read_json(request, None).await?;
             // An unread JSON body can abort TLS before the injected error reaches Windows.
             #[cfg(feature = "test-faults")]
             if state.borrow().config.test_faults.fail == Some(ErrorCode::S4) {
@@ -396,9 +483,12 @@ async fn dispatch(
             content_type(&request, FILE_CONTENT_TYPE)?;
             length_limit(&request, MAX_THROUGHPUT_BYTES)?;
             let start = Instant::now();
+            let stream_deadline = start + STREAM_BODY_TIMEOUT;
             let mut bytes = 0;
             let mut body = request.into_body();
-            while let Some(data) = next_authorized_data(&state, generation, &mut body).await? {
+            while let Some(data) =
+                next_authorized_data(&state, generation, &mut body, stream_deadline).await?
+            {
                 authorized(&state, generation)?;
                 bytes += data.len() as u64;
                 if bytes > MAX_THROUGHPUT_BYTES {
@@ -415,7 +505,7 @@ async fn dispatch(
             ))
         }
         ("POST", "/v1/batches") => {
-            let request: OpenBatchRequest = read_json(request).await?;
+            let request: OpenBatchRequest = read_json(request, Some((&state, generation))).await?;
             validate_uuid(&request.batch_id)?;
             authorized(&state, generation)?;
             {
@@ -433,7 +523,8 @@ async fn dispatch(
             Ok(empty(201))
         }
         ("POST", "/v1/files") => {
-            let request: DeclareFileRequest = read_json(request).await?;
+            let request: DeclareFileRequest =
+                read_json(request, Some((&state, generation))).await?;
             validate_uuid(&request.file_id)?;
             validate_uuid(&request.batch_id)?;
             validate_uuid(&request.album.album_id)?;
@@ -455,10 +546,7 @@ async fn dispatch(
                 .await?;
                 return Err(ErrorCode::F4.into());
             }
-            authorized(&state, generation)?;
-            if state.borrow().uploads.contains(&request.file_id) {
-                return Err(ErrorCode::X1.into());
-            }
+            wait_upload_slot(&state, generation, &request.file_id, false).await?;
             let guard = crate::file_guard::FileGuard::new(&request.file_name, &request.mime_type);
             if crate::file_guard::FileGuard::has_multiple_extensions(&request.file_name) {
                 state
@@ -490,7 +578,8 @@ async fn dispatch(
             Ok(json(200, &response))
         }
         ("POST", "/v1/receipts/query") => {
-            let request: QueryReceiptsRequest = read_json(request).await?;
+            let request: QueryReceiptsRequest =
+                read_json(request, Some((&state, generation))).await?;
             if request.sha256.len() > MAX_QUERY_HASHES
                 || request.sha256.iter().any(|value| !hash(value))
             {
@@ -561,10 +650,7 @@ async fn dispatch_item(
         | ("DELETE", ["", "v1", "files", file_id]) => {
             validate_uuid(file_id)?;
             no_body(request).await?;
-            authorized(&state, generation)?;
-            if state.borrow().uploads.contains(*file_id) {
-                return Err(ErrorCode::X1.into());
-            }
+            wait_upload_slot(&state, generation, file_id, false).await?;
             let id = (*file_id).to_owned();
             if method == "DELETE" {
                 run_storage(&state, move |storage| storage.cancel_file(&id)).await?;
@@ -582,9 +668,10 @@ async fn dispatch_item(
         }
         ("POST", ["", "v1", "albums", album_id, "rename"]) => {
             validate_uuid(album_id)?;
-            let request: RenameAlbumRequest = read_json(request).await?;
+            let request: RenameAlbumRequest =
+                read_json(request, Some((&state, generation))).await?;
             // Wait for active chunk PUTs to finish so rename_folder does not drop open writers.
-            let wait_deadline = Instant::now() + Duration::from_secs(20);
+            let wait_deadline = Instant::now() + Duration::from_secs(15);
             loop {
                 authorized(&state, generation)?;
                 let (empty, uploads_changed, interrupted) = {
@@ -626,17 +713,26 @@ struct UploadGuard {
     finished: bool,
 }
 
-impl Drop for UploadGuard {
-    fn drop(&mut self) {
-        self.cancelled.store(true, Ordering::SeqCst);
-        let mut state = self.state.borrow_mut();
-        if !self.finished && self.opened.swap(false, Ordering::SeqCst) {
+impl UploadGuard {
+    fn release_session(&self) {
+        if self.opened.swap(false, Ordering::SeqCst) {
             let id = self.file_id.clone();
+            let mut state = self.state.borrow_mut();
             state.write_connections.remove(&id);
             state.storage.enqueue(move |storage| {
                 let _ = storage.close_session(&id);
             });
         }
+    }
+}
+
+impl Drop for UploadGuard {
+    fn drop(&mut self) {
+        self.cancelled.store(true, Ordering::SeqCst);
+        if !self.finished {
+            self.release_session();
+        }
+        let mut state = self.state.borrow_mut();
         state.uploads.remove(&self.file_id);
         state.uploads_changed.notify_waiters();
         if state.uploads.is_empty() {
@@ -661,6 +757,13 @@ async fn upload(
         .extensions()
         .get::<super::runtime::ConnectionId>()
         .copied();
+    if let Err(error) = wait_upload_slot(&state, generation, file_id, true).await {
+        if error == StorageError::Protocol(ErrorCode::X1) {
+            let mut body = request.into_body();
+            let _ = drain_chunk(&state, generation, &mut body, 0, SLOT_DRAIN_TIMEOUT).await;
+        }
+        return Err(error);
+    }
     {
         let mut state = state.borrow_mut();
         if state.uploads.len() >= MAX_PARALLEL_UPLOADS as usize || state.uploads.contains(file_id) {
@@ -722,12 +825,7 @@ async fn upload(
     let mut body = request.into_body();
     if let Some(error) = rejection {
         // Unread content can abort TLS before a rejection reaches the client.
-        while let Some(data) = next_authorized_data(&state, generation, &mut body).await? {
-            bytes += data.len() as u64;
-            if bytes > CHUNK_MAX_BYTES {
-                return Err(ErrorCode::F4.into());
-            }
-        }
+        drain_chunk(&state, generation, &mut body, 0, DRAIN_BODY_TIMEOUT).await?;
         authorized(&state, generation)?;
         return Err(error);
     }
@@ -737,10 +835,11 @@ async fn upload(
         disconnect.notify_one();
         return std::future::pending().await;
     }
+    let stream_deadline = Instant::now() + STREAM_BODY_TIMEOUT;
     loop {
         #[cfg(feature = "resource-profile")]
         let started = std::time::Instant::now();
-        let data = next_authorized_data(&state, generation, &mut body).await;
+        let data = next_authorized_data(&state, generation, &mut body, stream_deadline).await;
         #[cfg(feature = "resource-profile")]
         crate::resource_profile::record(
             crate::resource_profile::Metric::BodyAwait,
@@ -774,12 +873,22 @@ async fn upload(
         let write_id = file_id.to_owned();
         #[cfg(feature = "resource-profile")]
         let write_started = Instant::now();
-        offset = run_storage(&state, move |storage| storage.write_chunk(&write_id, &data)).await?;
+        let write_result =
+            run_storage(&state, move |storage| storage.write_chunk(&write_id, &data)).await;
         #[cfg(feature = "resource-profile")]
         crate::resource_profile::record(
             crate::resource_profile::Metric::StorageWrite,
             write_started.elapsed(),
         );
+        offset = match write_result {
+            Ok(offset) => offset,
+            Err(error) => {
+                guard.release_session();
+                // Drain remaining bounded chunk bytes so Windows Winsock does not mask E-F3 with RST.
+                let _ = drain_chunk(&state, generation, &mut body, bytes, DRAIN_BODY_TIMEOUT).await;
+                return Err(error);
+            }
+        };
         #[cfg(feature = "test-faults")]
         if drop_connection {
             disconnect.notify_one();

@@ -1,6 +1,6 @@
 use std::{
     cell::RefCell,
-    collections::{HashMap, HashSet},
+    collections::{HashMap, HashSet, VecDeque},
     io,
     net::{Ipv4Addr, SocketAddr},
     rc::Rc,
@@ -20,7 +20,9 @@ use tokio_rustls::TlsAcceptor;
 
 use super::{
     EventSink, ListenerFailure, Pairing, PairingCode, SecretStore, ServerEvent, ServerIdentity,
-    Storage, StorageResult, allowed_peer, storage_worker::StorageWorker,
+    Storage, StorageResult, allowed_peer,
+    storage_worker::StorageWorker,
+    stream::{BufferedRead, TimeoutWrite},
 };
 use crate::{
     discovery::{Advertisement, Discovery, NoDiscovery},
@@ -30,6 +32,8 @@ use crate::{
 pub const CHUNK_MAX_BYTES: u64 = 8 * 1024 * 1024;
 pub const MAX_PARALLEL_UPLOADS: u32 = 2;
 const MAX_CONNECTIONS: usize = 16;
+const MAX_PRE_AUTH_CONNECTIONS: usize = 8;
+const WRITE_TIMEOUT: Duration = Duration::from_secs(30);
 
 #[cfg(feature = "test-faults")]
 #[derive(Default, Clone)]
@@ -78,6 +82,7 @@ pub(crate) struct State {
     pub uploads: HashSet<String>,
     pub uploads_changed: Arc<Notify>,
     pub write_connections: HashMap<String, u64>,
+    pub pre_auth: VecDeque<(u64, Arc<Notify>)>,
     pub generation: u64,
     pub receiving_generation: u64,
     pub failure: Option<ListenerFailure>,
@@ -97,6 +102,7 @@ struct ConnectionGuard {
 impl Drop for ConnectionGuard {
     fn drop(&mut self) {
         let mut state = self.state.borrow_mut();
+        state.pre_auth.retain(|(id, _)| *id != self.id);
         let files: Vec<_> = state
             .write_connections
             .iter()
@@ -267,6 +273,7 @@ impl ServerHandle {
                     uploads: HashSet::new(),
                     uploads_changed: Arc::new(Notify::new()),
                     write_connections: HashMap::new(),
+                    pre_auth: VecDeque::new(),
                     generation: 0,
                     receiving_generation: 0,
                     failure: None,
@@ -528,7 +535,20 @@ async fn refresh_network(
     Ok(())
 }
 
-async fn serve_connection(state: Shared, stream: TcpStream, generation: (u64, u64), id: u64) {
+async fn serve_connection(
+    state: Shared,
+    stream: TcpStream,
+    generation: (u64, u64),
+    id: u64,
+    evict: Arc<Notify>,
+) {
+    let _guard = ConnectionGuard {
+        state: state.clone(),
+        id,
+    };
+    let evicted = evict.notified();
+    tokio::pin!(evicted);
+    evicted.as_mut().enable();
     // Separate TLS records for HTTP headers and content must not wait for delayed ACKs.
     if super::socket::configure_socket(socket2::SockRef::from(&stream)).is_err() {
         return;
@@ -543,15 +563,12 @@ async fn serve_connection(state: Shared, stream: TcpStream, generation: (u64, u6
         }
     }
     let closing = state.borrow().connections_closing.clone();
-    let _guard = ConnectionGuard {
-        state: state.clone(),
-        id,
-    };
     let closed = closing.notified();
     tokio::pin!(closed);
     closed.as_mut().enable();
     let serving = async {
         let tls = TlsAcceptor::from(state.borrow().identity.tls.clone());
+        let stream = BufferedRead::new(stream);
         if let Ok(Ok(stream)) =
             tokio::time::timeout(Duration::from_secs(10), tls.accept(stream)).await
         {
@@ -571,9 +588,10 @@ async fn serve_connection(state: Shared, stream: TcpStream, generation: (u64, u6
             let mut builder = http1::Builder::new();
             builder
                 .keep_alive(true)
-                .max_buf_size(32 * 1024)
+                .max_buf_size(64 * 1024)
                 .timer(TokioTimer::new())
                 .header_read_timeout(Duration::from_secs(30));
+            let stream = TimeoutWrite::new(stream, WRITE_TIMEOUT);
             #[cfg(feature = "resource-profile")]
             let stream = crate::resource_profile::Tls(stream);
             let connection = builder.serve_connection(TokioIo::new(stream), service);
@@ -590,6 +608,7 @@ async fn serve_connection(state: Shared, stream: TcpStream, generation: (u64, u6
     };
     tokio::select! {
         _ = serving => {},
+        _ = evicted => {},
         _ = async { closed.await; tokio::time::sleep(Duration::from_secs(2)).await; } => {},
     }
 }
@@ -779,23 +798,64 @@ async fn run(
                 state.borrow().events.emit(ServerEvent::CommandCompleted);
             },
             accepted = accept(listener.as_ref()) => match accepted {
-                Ok((stream, peer))
-                    if allowed_peer(peer.ip()) && connections.len() < MAX_CONNECTIONS =>
-                {
-                    let generation = {
-                        let state = state.borrow();
-                        (state.generation, state.receiving_generation)
+                Ok((stream, peer)) if allowed_peer(peer.ip()) => {
+                    let spawned = {
+                        let mut state = state.borrow_mut();
+                        let active_auth = connections.len().saturating_sub(state.pre_auth.len());
+                        if connections.len() >= MAX_CONNECTIONS + MAX_PRE_AUTH_CONNECTIONS
+                            || active_auth >= MAX_CONNECTIONS
+                        {
+                            state.events.emit(ServerEvent::ListenerWarning {
+                                reason: "connection-limit",
+                                os: None,
+                            });
+                            None
+                        } else {
+                            // Evict the oldest unauthenticated socket so idle scans cannot block Klisza.
+                            if state.pre_auth.len() >= MAX_PRE_AUTH_CONNECTIONS
+                                && let Some((_, old)) = state.pre_auth.pop_front()
+                            {
+                                old.notify_one();
+                                state.events.emit(ServerEvent::ListenerWarning {
+                                    reason: "pre-auth-evicted",
+                                    os: None,
+                                });
+                            }
+                            connection_id += 1;
+                            let evict = Arc::new(Notify::new());
+                            state.pre_auth.push_back((connection_id, evict.clone()));
+                            Some(((state.generation, state.receiving_generation), evict))
+                        }
                     };
-                    connection_id += 1;
-                    connections.spawn_local(serve_connection(
-                        state.clone(),
-                        stream,
-                        generation,
-                        connection_id,
-                    ));
+                    if let Some((generation, evict)) = spawned {
+                        connections.spawn_local(serve_connection(
+                            state.clone(),
+                            stream,
+                            generation,
+                            connection_id,
+                            evict,
+                        ));
+                    }
                 }
                 Ok(_) => {}
-                Err(_) => {
+                Err(error) if is_transient_accept_error(&error) => {
+                    state.borrow().events.emit(ServerEvent::ListenerWarning {
+                        reason: "transient-accept",
+                        os: error.raw_os_error(),
+                    });
+                }
+                Err(error) if is_resource_accept_error(&error) => {
+                    state.borrow().events.emit(ServerEvent::ListenerWarning {
+                        reason: "resource-limit",
+                        os: error.raw_os_error(),
+                    });
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
+                Err(error) => {
+                    state.borrow().events.emit(ServerEvent::ListenerWarning {
+                        reason: "fatal-accept",
+                        os: error.raw_os_error(),
+                    });
                     report_failure(&state, ListenerFailure::PortUnavailable);
                     let _ = close_listener(&state, &mut listener, discovery.as_mut()).await;
                 }
@@ -841,4 +901,53 @@ async fn run(
         report_failure(&state, ListenerFailure::DiscoveryUnavailable);
     }
     state.borrow_mut().storage.shutdown();
+}
+
+fn is_transient_accept_error(error: &io::Error) -> bool {
+    matches!(
+        error.kind(),
+        io::ErrorKind::ConnectionReset
+            | io::ErrorKind::ConnectionAborted
+            | io::ErrorKind::ConnectionRefused
+            | io::ErrorKind::Interrupted
+            | io::ErrorKind::WouldBlock
+            | io::ErrorKind::TimedOut
+            | io::ErrorKind::BrokenPipe
+    )
+}
+
+fn is_resource_accept_error(error: &io::Error) -> bool {
+    #[cfg(windows)]
+    {
+        matches!(error.raw_os_error(), Some(10024 | 10055))
+    }
+    #[cfg(not(windows))]
+    {
+        matches!(error.raw_os_error(), Some(12 | 23 | 24 | 105))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn accept_error_classification_separates_transient_and_fatal_errors() {
+        for kind in [
+            io::ErrorKind::ConnectionReset,
+            io::ErrorKind::ConnectionAborted,
+            io::ErrorKind::ConnectionRefused,
+            io::ErrorKind::Interrupted,
+            io::ErrorKind::WouldBlock,
+            io::ErrorKind::TimedOut,
+            io::ErrorKind::BrokenPipe,
+        ] {
+            assert!(is_transient_accept_error(&io::Error::from(kind)));
+        }
+        assert!(!is_transient_accept_error(&io::Error::other("fatal")));
+        #[cfg(windows)]
+        assert!(is_resource_accept_error(&io::Error::from_raw_os_error(
+            10054 - 30
+        )));
+    }
 }

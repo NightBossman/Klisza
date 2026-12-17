@@ -20,8 +20,8 @@ Pętla 2: O ✅ · Pętla 1: A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ 
 - Plan pętli 2 nie ma kolejnych kategorii. Agent czeka, aż właściciel dopisze następną kategorię w `docs/plans/LOOP-2.md` (D-408).
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- Poprawka U (audyt sieciowy Ciemni i Kliszy): kroki 1–2/6 gotowe (`StorageWorker` na jednym wątku, zegar wygaszania Paczek, `rename_album` czekający na koniec kawałka, `UploadGuard` bez zamykania cudzej sesji, auto-odzyskiwanie `ManagedStorage`).
-- Zostało: krok 3 (TCP/TLS/HTTP), krok 4 (mDNS/zdarzenia), krok 5 (Klisza), krok 6 (pełne testy, pomiary, POCO, sprzątanie).
+- Poprawka U (audyt sieciowy Ciemni i Kliszy): kroki 1–3/6 gotowe (dziennik/dysk, `StorageWorker`, TCP keepalive + `BufferedRead` + `TimeoutWrite`, odporny `accept()`, limit pre-auth, opróżnianie ciała przy `E-F3`/braku slotu, FIN/SYN, limity czasu ciała, operacja `throughput`).
+- Zostało: krok 4 (mDNS, zdarzenia sieciowe i kolejka komend), krok 5 (Klisza), krok 6 (pełne testy, pomiary, POCO, sprzątanie).
 
 ## Zadania właściciela (najwyżej 5)
 - Lista kontrolna O ([LOOP-2.md](docs/plans/LOOP-2.md#odbior-o)). Repozytorium: wgraj `assets/social/social-preview.png` w Settings → General → Social preview, obejrzyj README, opis, tematy i adres strony w obu motywach GitHuba. Otwórz [stronę projektu](https://nightbossman.github.io/Klisza/) na komputerze i telefonie: bez przewijania w obu motywach, przyciski pobierają pliki najnowszego wydania (1.1.1).

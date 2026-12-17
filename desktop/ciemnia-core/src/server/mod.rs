@@ -6,6 +6,7 @@ mod runtime;
 mod socket;
 mod storage;
 mod storage_worker;
+mod stream;
 pub(crate) mod validation;
 
 pub use events::*;
