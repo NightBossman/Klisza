@@ -24,6 +24,7 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel as composeViewModel
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import pl.nightbosman.klisza.core.model.GridDensity
@@ -175,7 +176,8 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                 else -> null
             }
         }
-        flow?.collectAsStateWithLifecycle(initialValue = AlbumContent())?.value ?: AlbumContent(PhotosState(loading = false))
+        val initial = (flow as? SharedFlow<AlbumContent>)?.replayCache?.lastOrNull() ?: AlbumContent()
+        flow?.collectAsStateWithLifecycle(initialValue = initial)?.value ?: AlbumContent(PhotosState(loading = false))
     }
     val photosGrid = if (destination.statsTimeline && photosState.sort.field != SortField.DATE &&
         !photosState.loading && !photosState.failed) {
@@ -224,11 +226,26 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
         }
     }
     LaunchedEffect(destination.viewer != null) { if (destination.viewer == null) viewerOpening = null }
+    var viewerSeen by remember(destination.viewer != null, destination.albumId, destination.collection, destination.screenshotSource) {
+        mutableStateOf(false)
+    }
+    var lastViewerIndex by remember(destination.viewer != null, destination.albumId, destination.collection, destination.screenshotSource) {
+        mutableIntStateOf(-1)
+    }
     LaunchedEffect(viewer?.mediaId, currentGrid, destination.screen) {
         if (viewer != null && destination.screen == GalleryScreen.GALLERY && !currentGrid.loading) {
-            val missing = currentGrid.layout?.positions?.let { viewer.mediaId !in it }
-                ?: currentGrid.items.none { it.mediaId == viewer.mediaId }
-            if (missing) navigation.back()
+            val index = currentGrid.layout?.positions?.get(viewer.mediaId)
+                ?: currentGrid.items.indexOfFirst { it.mediaId == viewer.mediaId }
+            if (index >= 0) {
+                viewerSeen = true
+                lastViewerIndex = index
+            } else if (!currentGrid.partial) {
+                val nextIndex = nextViewerIndexAfterRemoval(viewerSeen, lastViewerIndex, currentGrid.items.size)
+                if (nextIndex >= 0) {
+                    lastViewerIndex = nextIndex
+                    navigation.viewMedia(currentGrid.items[nextIndex].mediaId)
+                } else navigation.back()
+            }
         }
     }
     LaunchedEffect(destination.inAlbum, currentGrid, selectionSummary == null) {
@@ -585,7 +602,8 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                                     setIncludeHidden = viewModel::setIncludeHiddenInStats, navigation = navigation,
                                     viewer = viewer.takeIf { destination.screen == GalleryScreen.STATS },
                                     photos = photosViewModel, loadThumbnail = { thumbnails?.load(it) },
-                                    setVideoMuted = viewModel::setVideoMuted)
+                                    setVideoMuted = viewModel::setVideoMuted,
+                                    followSystemBars = followSystemBars)
                             }
                             AppOverlay.Cleaner -> if (resolvedCleaner != null) {
                                 CleanerRoute(resolvedCleaner, settings, albumContent.album?.let { albumTitle(it) },
@@ -599,7 +617,8 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                                     photos = photosViewModel, loadThumbnail = { thumbnails?.load(it) },
                                     setVideoMuted = viewModel::setVideoMuted,
                                     onDensity = viewModel::setGridDensity,
-                                    onTransferQueued = requestTransferNotifications)
+                                    onTransferQueued = requestTransferNotifications,
+                                    followSystemBars = followSystemBars)
                             }
                             is AppOverlay.Archive -> if (resolvedAlbums != null && resolvedCiemnia != null) key(activeOverlay.albumId) {
                                 val archiveNotice = remember { SnackbarHostState() }
@@ -713,30 +732,46 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                         }
                     }
                 }
-                if (galleryViewer != null) Viewer(currentGrid.items, galleryViewer, viewerOpening, viewerAnchor::tile,
-                    { navigation.back() }, navigation::viewMedia, navigation::toggleViewerChrome,
-                    observeMetadata = photosViewModel?.let { it::viewerMetadata },
-                    observeDetails = photosViewModel?.let { it::viewerDetails },
-                    videoMuted = settings.videoMuted, onVideoMuted = viewModel::setVideoMuted,
-                    loadVideoPosition = photosViewModel?.let { it::videoPosition },
-                    saveVideoPosition = photosViewModel?.let { it::saveVideoPosition },
-                    onOpen = photosViewModel?.let { it::recordOpen },
-                    onToggleFavorite = toggleFavorites?.let { toggle -> { toggle(setOf(it)) } }, notice = notice,
-                    onAddToAlbum = openAddToAlbum?.let { open -> { open(listOf(it), destination.albumId) } },
-                    onSetCover = setCover?.let { save -> { save(it, null) } },
-                    onRename = rename?.file,
-                    onTrash = moveToTrash?.let { move -> { move(setOf(it)) } },
-                    onSend = send?.let { add -> { add(listOf(it)) } },
-                    localUris = albumContent.localUris,
-                    onWatermark = if (inPrivate || readOnlyAlbum) null else { item, uri ->
-                        openWatermark(WatermarkRequest(listOf(WatermarkSource(uri, item.takenAt))))
-                    }, followSystemBars = followSystemBars,
-                    initialIndex = currentGrid.layout?.positions?.get(galleryViewer.mediaId) ?: -1)
+                if (galleryViewer != null) {
+                    val privateUnlocked = inPrivate && !privateLocked
+                    val observeMetadata = remember(photosViewModel, privateUnlocked) {
+                        photosViewModel?.let { model -> { id: String -> model.viewerMetadata(id, privateUnlocked) } }
+                    }
+                    val observeDetails = remember(photosViewModel, privateUnlocked) {
+                        photosViewModel?.let { model -> { id: String -> model.viewerDetails(id, privateUnlocked) } }
+                    }
+                    val viewerIndex = currentGrid.layout?.positions?.get(galleryViewer.mediaId)
+                        ?: currentGrid.items.indexOfFirst { it.mediaId == galleryViewer.mediaId }
+                    // Wait for the full list before mounting the pager when restoring an item past the initial page.
+                    val viewerItems = if (currentGrid.partial && viewerIndex < 0) emptyList() else currentGrid.items
+                    Viewer(viewerItems, galleryViewer, viewerOpening, viewerAnchor::tile,
+                        { navigation.back() }, navigation::viewMedia, navigation::toggleViewerChrome,
+                        observeMetadata = observeMetadata,
+                        observeDetails = observeDetails,
+                        videoMuted = settings.videoMuted, onVideoMuted = viewModel::setVideoMuted,
+                        loadVideoPosition = photosViewModel?.let { it::videoPosition },
+                        saveVideoPosition = photosViewModel?.let { it::saveVideoPosition },
+                        onOpen = photosViewModel?.let { it::recordOpen },
+                        onToggleFavorite = toggleFavorites?.let { toggle -> { toggle(setOf(it)) } }, notice = notice,
+                        onAddToAlbum = openAddToAlbum?.let { open -> { open(listOf(it), destination.albumId) } },
+                        onSetCover = setCover?.let { save -> { save(it, null) } },
+                        onRename = rename?.file,
+                        onTrash = moveToTrash?.let { move -> { move(setOf(it)) } },
+                        onSend = send?.let { add -> { add(listOf(it)) } },
+                        localUris = albumContent.localUris,
+                        onWatermark = if (inPrivate || readOnlyAlbum) null else { item, uri ->
+                            openWatermark(WatermarkRequest(listOf(WatermarkSource(uri, item.takenAt))))
+                        }, followSystemBars = followSystemBars,
+                        initialIndex = viewerIndex)
+                }
                 }
             }
         }
     }
 }
+
+internal fun nextViewerIndexAfterRemoval(seenInGrid: Boolean, lastIndex: Int, remainingCount: Int): Int =
+    if (seenInGrid && remainingCount > 0) lastIndex.coerceIn(0, remainingCount - 1) else -1
 
 private fun selectedGridItems(grid: PhotosState, chosen: Set<String>): List<GridMediaItem> {
     if (chosen.isEmpty()) return emptyList()

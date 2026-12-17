@@ -20,7 +20,9 @@ Pętla 2: O ✅ · Pętla 1: A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ 
 - Plan pętli 2 nie ma kolejnych kategorii. Agent czeka, aż właściciel dopisze następną kategorię w `docs/plans/LOOP-2.md` (D-408).
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
-- brak
+- Poprawka U (audyt przeglądania i konsumpcji Kliszy, gałąź `klisza_media_browser_ux`, 5 decyzji zaakceptowanych przez właściciela).
+- Zrobione: krok 1/5 (stan Przeglądarki, obrót, usunięcie → sąsiad, `partial`, `AlbumsViewModel` LRU, Prywatne metadane, `ExternalViewer`, `followSystemBars`); zaliczone `:core:data:testDebugUnitTest` i `:app:testDebugUnitTest`.
+- Zostało: krok 2 (wideo/dźwięk/Pasek klatek), krok 3 (obrazy RAM/przejścia/gesty), krok 4 (siatka/multi-share/Albumy/Szczegóły), krok 5 (pełna weryfikacja, POCO, dokumenty, sprzątanie).
 
 ## Zadania właściciela (najwyżej 5)
 - Lista kontrolna O ([LOOP-2.md](docs/plans/LOOP-2.md#odbior-o)). Repozytorium: wgraj `assets/social/social-preview.png` w Settings → General → Social preview, obejrzyj README, opis, tematy i adres strony w obu motywach GitHuba. Otwórz [stronę projektu](https://nightbossman.github.io/Klisza/) na komputerze i telefonie: bez przewijania w obu motywach, przyciski pobierają pliki najnowszego wydania (1.1.4).

@@ -50,11 +50,13 @@ internal class StartupPreload(private val app: KliszaApplication) : StartupPhoto
                     (BenchmarkMediaSetup.isolated || EnrichmentWork.canRead(app)) &&
                     active.sortField == SortField.DATE && active.sortDirection == SortDirection.DESCENDING) {
                     val minPx = if (active.smallImageFilter) active.smallImageThresholdPx else 0
-                    val items = app.mediaIndex.media().photosInitialPage(minPx, initialPhotosLimit(active.gridDensity))
+                    val limit = initialPhotosLimit(active.gridDensity)
+                    val items = app.mediaIndex.media().photosInitialPage(minPx, limit)
                     val layout = withContext(Dispatchers.Default) {
                         buildGridLayout(items, MediaSort(), active.gridDensity, ZoneId.systemDefault())
                     }
-                    preloaded = PreloadedPhotos(minPx, PhotosState(items, loading = false, sort = MediaSort(), layout = layout))
+                    preloaded = PreloadedPhotos(minPx, PhotosState(items, loading = false, sort = MediaSort(),
+                        layout = layout, partial = items.size >= limit))
                     mutablePhotos.value = preloaded
                     photosDone.complete(preloaded)
                     val viewportCount = when (active.gridDensity) {

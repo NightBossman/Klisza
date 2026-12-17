@@ -8,6 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import pl.nightbosman.klisza.core.model.*
+import pl.nightbosman.klisza.nextViewerIndexAfterRemoval
 
 class GridStartupTest {
     @Test fun gridLayoutBuildsIndexAndDateTimelineOnlyForDateSort() {
@@ -43,6 +44,18 @@ class GridStartupTest {
             PhotosState(items, loading = false, layout = first),
             PhotosState(items, loading = false, layout = second),
         )
+        assertNotEquals(
+            PhotosState(items, loading = false, layout = first, partial = true),
+            PhotosState(items, loading = false, layout = first, partial = false),
+        )
+    }
+
+    @Test fun nextViewerIndexAdvancesToNeighborAndClosesWhenEmptyOrUnseen() {
+        assertEquals(1, nextViewerIndexAfterRemoval(seenInGrid = true, lastIndex = 1, remainingCount = 3))
+        assertEquals(1, nextViewerIndexAfterRemoval(seenInGrid = true, lastIndex = 2, remainingCount = 2))
+        assertEquals(0, nextViewerIndexAfterRemoval(seenInGrid = true, lastIndex = 0, remainingCount = 1))
+        assertEquals(-1, nextViewerIndexAfterRemoval(seenInGrid = true, lastIndex = 0, remainingCount = 0))
+        assertEquals(-1, nextViewerIndexAfterRemoval(seenInGrid = false, lastIndex = 1, remainingCount = 3))
     }
 
     private fun item(id: String, takenAt: Long?) = GridMediaItem(

@@ -49,7 +49,7 @@ internal fun CleanerRoute(cleaner: Cleaner, settings: AppSettings, albumName: St
     onGrantMedia: () -> Unit, coordinator: DeleteCoordinator?, allFiles: Boolean, onGrantFiles: () -> Unit,
     navigation: NavigationViewModel, destination: NavigationState, viewer: ViewerState?, photos: PhotosViewModel?,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, setVideoMuted: ((Boolean) -> Unit)?, onDensity: (GridDensity) -> Unit,
-    onTransferQueued: (() -> Unit)?) {
+    onTransferQueued: (() -> Unit)?, followSystemBars: Boolean = false) {
     val albumId = destination.albumId
     var attempt by remember { mutableIntStateOf(0) }
     val flow = remember(cleaner, settings.cleanerLargeBytes, settings.cleanerUnopenedDays, settings.cleanerScreenshotDays,
@@ -180,7 +180,7 @@ internal fun CleanerRoute(cleaner: Cleaner, settings: AppSettings, albumName: St
                     navigation::toggleViewerChrome, observeMetadata = photos?.let { it::viewerMetadata },
                     observeDetails = photos?.let { it::viewerDetails }, videoMuted = settings.videoMuted, onVideoMuted = setVideoMuted,
                     loadVideoPosition = photos?.let { it::videoPosition }, saveVideoPosition = photos?.let { it::saveVideoPosition },
-                    onOpen = photos?.let { it::recordOpen })
+                    onOpen = photos?.let { it::recordOpen }, followSystemBars = followSystemBars)
         }
     }
 }

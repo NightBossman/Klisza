@@ -139,16 +139,11 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
         }.testTag("viewer")) {
         if (items.isNotEmpty()) {
             val currentItems by rememberUpdatedState(items)
-            val pager = remember {
-                val start = initialIndex.takeIf { it in items.indices && items[it].mediaId == state.mediaId }
-                    ?: items.indexOfFirst { it.mediaId == state.mediaId }.coerceAtLeast(0)
+            // Recreate PagerState when the backing list switches from external fallback to the full album to avoid a frame on page 0.
+            val pager = remember(syncPageKey) {
+                val start = initialIndex.takeIf { it in currentItems.indices && currentItems[it].mediaId == state.mediaId }
+                    ?: currentItems.indexOfFirst { it.mediaId == state.mediaId }.coerceAtLeast(0)
                 PagerState(currentPage = start, pageCount = { currentItems.size })
-            }
-            LaunchedEffect(syncPageKey) {
-                if (syncPageKey == null) return@LaunchedEffect
-                val target = initialIndex.takeIf { it in currentItems.indices && currentItems[it].mediaId == state.mediaId }
-                    ?: currentItems.indexOfFirst { it.mediaId == state.mediaId }
-                if (target >= 0 && target != pager.currentPage) pager.scrollToPage(target)
             }
             val latestVideo = remember { mutableStateOf<ViewerVideoPlayback?>(null) }
             var closingFrame by remember { mutableStateOf<Pair<String, Bitmap>?>(null) }
@@ -201,7 +196,9 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
             }
             val video = if (videoItem != null && videoUri != null) {
                 val player = sharedPlayer ?: createSharedViewerPlayer(context).also { sharedPlayer = it }
-                key(videoUri, videoItem.mediaId, videoItem.generationModified, videoItem.modifiedAtMs, videoItem.sizeBytes) {
+                val videoKey: Any = if (originalUri != null && videoUri == originalUri.second) videoUri
+                    else listOf(videoUri, videoItem.mediaId, videoItem.generationModified, videoItem.modifiedAtMs, videoItem.sizeBytes)
+                key(videoKey) {
                     rememberViewerVideo(videoUri, videoMuted, { loadVideoPosition?.invoke(videoItem) ?: 0L },
                         { position -> saveVideoPosition?.invoke(videoItem, position) }, sharedPlayer = player)
                 }

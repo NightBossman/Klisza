@@ -62,9 +62,25 @@ internal suspend fun readExternalMedia(context: Context, uri: Uri?, requestedMim
         var sizeBytes: Long? = null
         var relativePath: String? = null
         var volumeName: String? = null
+        var takenAt: Long? = null
+        var modifiedAtMs = 0L
+        var durationMs: Long? = null
+        var width = 0
+        var height = 0
+        fun readMediaFields(row: android.database.Cursor) {
+            fun longOrNull(name: String) = row.getColumnIndex(name).takeIf { it >= 0 && !row.isNull(it) }?.let(row::getLong)
+            fun intOrZero(name: String) = row.getColumnIndex(name).takeIf { it >= 0 && !row.isNull(it) }?.let(row::getInt) ?: 0
+            takenAt = longOrNull(MediaStore.MediaColumns.DATE_TAKEN)?.takeIf { it > 0 } ?: takenAt
+            modifiedAtMs = longOrNull(MediaStore.MediaColumns.DATE_MODIFIED)?.takeIf { it > 0 }?.times(1_000L) ?: modifiedAtMs
+            if (type == MediaType.VIDEO) durationMs = longOrNull(MediaStore.MediaColumns.DURATION)?.takeIf { it >= 0 } ?: durationMs
+            width = intOrZero(MediaStore.MediaColumns.WIDTH).takeIf { it > 0 } ?: width
+            height = intOrZero(MediaStore.MediaColumns.HEIGHT).takeIf { it > 0 } ?: height
+        }
+        val mediaFields = arrayOf(MediaStore.MediaColumns.RELATIVE_PATH, MediaStore.MediaColumns.VOLUME_NAME,
+            MediaStore.MediaColumns.DATE_TAKEN, MediaStore.MediaColumns.DATE_MODIFIED,
+            MediaStore.MediaColumns.DURATION, MediaStore.MediaColumns.WIDTH, MediaStore.MediaColumns.HEIGHT)
         if (mediaUri != null && mediaUri == uri) {
-            val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE,
-                MediaStore.MediaColumns.RELATIVE_PATH, MediaStore.MediaColumns.VOLUME_NAME)
+            val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE) + mediaFields
             providerValue {
                 resolver.query(uri, columns, null, null, null)?.use { row ->
                     if (!row.moveToFirst()) return@use
@@ -72,6 +88,7 @@ internal suspend fun readExternalMedia(context: Context, uri: Uri?, requestedMim
                     sizeBytes = row.getColumnIndex(OpenableColumns.SIZE).takeIf { it >= 0 && !row.isNull(it) }?.let(row::getLong)
                     relativePath = row.getColumnIndex(MediaStore.MediaColumns.RELATIVE_PATH).takeIf { it >= 0 }?.let(row::getString)
                     volumeName = row.getColumnIndex(MediaStore.MediaColumns.VOLUME_NAME).takeIf { it >= 0 }?.let(row::getString)
+                    readMediaFields(row)
                 }
             }
         } else {
@@ -85,11 +102,11 @@ internal suspend fun readExternalMedia(context: Context, uri: Uri?, requestedMim
             }
             if (mediaUri != null) {
                 providerValue {
-                    resolver.query(mediaUri, arrayOf(MediaStore.MediaColumns.RELATIVE_PATH, MediaStore.MediaColumns.VOLUME_NAME),
-                        null, null, null)?.use { row ->
+                    resolver.query(mediaUri, mediaFields, null, null, null)?.use { row ->
                         if (!row.moveToFirst()) return@use
-                        relativePath = row.getString(0)
-                        volumeName = row.getString(1)
+                        relativePath = row.getColumnIndex(MediaStore.MediaColumns.RELATIVE_PATH).takeIf { it >= 0 }?.let(row::getString)
+                        volumeName = row.getColumnIndex(MediaStore.MediaColumns.VOLUME_NAME).takeIf { it >= 0 }?.let(row::getString)
+                        readMediaFields(row)
                     }
                 }
             }
@@ -98,7 +115,8 @@ internal suspend fun readExternalMedia(context: Context, uri: Uri?, requestedMim
         val item = GridMediaItem(mediaId = "external", volumeName = "", mediaStoreId = null, path = "",
             displayName = displayName?.takeIf { it.isNotBlank() } ?: unnamed,
             mediaType = type, sizeBytes = sizeBytes?.takeIf { it >= 0 } ?: -1,
-            generationModified = 0, modifiedAtMs = 0, takenAt = null, durationMs = null, mimeType = mime.orEmpty())
+            generationModified = 0, modifiedAtMs = modifiedAtMs, takenAt = takenAt ?: modifiedAtMs.takeIf { it > 0 },
+            durationMs = durationMs, mimeType = mime.orEmpty(), width = width, height = height)
         ExternalMedia(uri, item, mediaUri?.let { indexKeyFromVolume(it, volumeName) })
     }
 

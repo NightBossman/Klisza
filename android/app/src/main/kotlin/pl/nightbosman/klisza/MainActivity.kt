@@ -9,11 +9,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -45,6 +47,7 @@ import pl.nightbosman.klisza.onboarding.*
 import pl.nightbosman.klisza.stats.StatsRepository
 import pl.nightbosman.klisza.albums.ClaimFoldersViewModel
 import pl.nightbosman.klisza.albums.AlbumsViewModel
+import pl.nightbosman.klisza.albums.LocalThumbnailPeek
 import pl.nightbosman.klisza.albums.PrivateAlbumAccess
 import pl.nightbosman.klisza.navigation.NavigationViewModel
 import pl.nightbosman.klisza.navigation.GalleryScreen
@@ -166,8 +169,7 @@ class MainActivity : ComponentActivity() {
             startedForView = savedInstanceState.getBoolean("startedForView")
         }
         val systemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        val initialDark = externalView != null ||
-            (dependencies.startupPreload.settingsOrPeek()?.themeMode?.isDark(systemDark) == true)
+        val initialDark = dependencies.startupPreload.settingsOrPeek()?.themeMode?.isDark(systemDark) == true
         applySystemBars(initialDark)
         appliedDarkBars = initialDark
         window.attributes = window.attributes.apply { preferredRefreshRate = 120f }
@@ -260,17 +262,21 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 if (mediaView != null) key(externalSequence) {
-                    ExternalViewer(mediaView.data, mediaView.type, state, dependencies.mediaIndex.media(), photos, albums,
-                        dependencies.thumbnails, dependencies.albumTransfers,
-                        setVideoMuted = onboarding::setVideoMuted, onClose = ::closeExternalView, onOpenAlbum = { id ->
-                            navigation.openAlbum(id)
-                            externalView = null
-                        }, ciemnia = ciemnia, onOpenHub = {
-                            startedForView = false
-                            externalView = null
-                            navigation.open(GalleryScreen.CIEMNIA)
-                        }, followSystemBars = true) { chrome ->
-                        SideEffect { applyViewerSystemBars(darkTheme = true, chrome = chrome) }
+                    val externalPeek = remember(dependencies.thumbnails) { dependencies.thumbnails::peekBest }
+                    CompositionLocalProvider(LocalThumbnailPeek provides externalPeek) {
+                        ExternalViewer(mediaView.data, mediaView.type, state, dependencies.mediaIndex.media(), photos, albums,
+                            dependencies.thumbnails, dependencies.albumTransfers,
+                            setVideoMuted = onboarding::setVideoMuted, onClose = ::closeExternalView, onOpenAlbum = { id ->
+                                startedForView = false
+                                navigation.openAlbum(id)
+                                externalView = null
+                            }, ciemnia = ciemnia, onOpenHub = {
+                                startedForView = false
+                                externalView = null
+                                navigation.open(GalleryScreen.CIEMNIA)
+                            }, followSystemBars = true, activeSettings = settings) { chrome ->
+                            SideEffect { applyViewerSystemBars(darkTheme = darkTheme, chrome = chrome) }
+                        }
                     }
                 } else screens.SaveableStateProvider("galleryEntry") {
                     KliszaApp(onboarding, ::grantAccess, onVisibleItems = { ids ->

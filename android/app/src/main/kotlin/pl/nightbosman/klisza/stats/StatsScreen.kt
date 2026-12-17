@@ -50,7 +50,8 @@ private sealed interface StatsRead {
 internal fun StatsRoute(repository: StatsRepository, settings: AppSettings, allFiles: Boolean, canReadMedia: Boolean, onGrantMedia: () -> Unit,
     saving: Boolean, writeFailed: Boolean, setIncludeHidden: (Boolean) -> Unit,
     navigation: NavigationViewModel, viewer: ViewerState?, photos: PhotosViewModel?,
-    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, setVideoMuted: ((Boolean) -> Unit)?) {
+    loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, setVideoMuted: ((Boolean) -> Unit)?,
+    followSystemBars: Boolean = false) {
     var attempt by rememberSaveable { mutableIntStateOf(0) }
     val (_, zone) = LocalPhotosCalendar.current ?: rememberPhotosCalendar(active = true)
     val resultFlow = remember(repository, settings.includeHiddenInStats, allFiles, settings.trashRetention, zone, attempt) {
@@ -148,7 +149,8 @@ internal fun StatsRoute(repository: StatsRepository, settings: AppSettings, allF
                     observeDetails = photos?.let { it::viewerDetails }, videoMuted = settings.videoMuted, onVideoMuted = setVideoMuted,
                     loadVideoPosition = photos?.let { it::videoPosition }, saveVideoPosition = photos?.let { it::saveVideoPosition },
                     onOpen = photos?.let { it::recordOpen },
-                    localUris = opened.localUri?.let { mapOf(mediaId to it) }.orEmpty())
+                    localUris = opened.localUri?.let { mapOf(mediaId to it) }.orEmpty(),
+                    followSystemBars = followSystemBars)
             }
         }
     }
