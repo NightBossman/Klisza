@@ -3,11 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#FAFAF7">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#15120F">
+<meta name="theme-color" content="#100e0d">
 <title>Klisza i Ciemnia · galeria na Androida i odbiornik na Windows</title>
 <meta name="description" content="Klisza to galeria zdjęć i filmów na Androida, a Ciemnia odbiera z niej kopie na komputerze z Windowsem, tylko w sieci lokalnej. Bez chmury, konta i reklam.">
 <link rel="canonical" href="https://nightbossman.github.io/Klisza/">
@@ -25,71 +24,178 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="img/klisza-icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
 </head>
 <body>
-<main class="page">
-  <header class="intro">
-    <div class="icons">
-      <img src="img/klisza-icon.svg" width="1024" height="1024" alt="Ikona Kliszy">
-      <img src="img/ciemnia-icon.svg" width="1024" height="1024" alt="Ikona Ciemni">
+<main>
+  <div class="scene" aria-hidden="true">
+    <img src="img/sun.webp" alt="" fetchpriority="high">
+  </div>
+  <header>
+    <div class="brand">
+      <img src="img/klisza-icon.svg" alt="" width="44" height="44">
+      <img src="img/ciemnia-icon.svg" alt="" width="44" height="44">
+      <span>Klisza <em>i</em> Ciemnia</span>
     </div>
-    <h1>Klisza i&nbsp;Ciemnia</h1>
-    <p class="lead">Galeria zdjęć i&nbsp;filmów na Androida i&nbsp;jej domowy odbiornik na Windows.</p>
+    <nav aria-label="O projekcie">
+      <a href="https://github.com/NightBossman/Klisza#funkcje" data-open="features">Funkcje</a>
+      <a href="https://github.com/NightBossman/Klisza#instalacja-i-aktualizacja" data-open="install">Instalacja</a>
+      <a class="git" href="https://github.com/NightBossman/Klisza">GitHub <svg aria-hidden="true" class="icon external"><use href="img/icons.svg#ArrowLeft"/></svg></a>
+    </nav>
   </header>
 
-  <ul class="perks">
-    <li>
-      <h2>Galeria</h2>
-      <p>Wstęga z&nbsp;datami, albumy, Prywatne, Kosz i&nbsp;Sprzątacz.</p>
-    </li>
-    <li class="perk-ciemnia">
-      <h2>Ciemnia</h2>
-      <p>Odbiera kopie na komputerze z&nbsp;Windowsem.</p>
-    </li>
-    <li>
-      <h2>Sieć lokalna</h2>
-      <p>Pliki idą tylko w&nbsp;sieci lokalnej, szyfrowane TLS&nbsp;1.3.</p>
-    </li>
-    <li>
-      <h2>Prywatność</h2>
-      <p>Bez chmury, konta, reklam i&nbsp;śledzenia.</p>
-    </li>
-  </ul>
-
-  <div class="shots">
-    <div class="strip">
-      <picture class="phone side">
-        <source media="(prefers-color-scheme: dark)" srcset="img/klisza-albumy-dark.png">
-        <img src="img/klisza-albumy-light.png" width="540" height="1200" alt="Albumy w Kliszy: skróty Ulubione, Prywatne, Dodaj album i Kosz oraz okładki albumów">
-      </picture>
-      <picture class="phone main">
-        <source media="(prefers-color-scheme: dark)" srcset="img/klisza-zdjecia-dark.png">
-        <img src="img/klisza-zdjecia-light.png" width="540" height="1200" alt="Zdjęcia w Kliszy: wstęga z nagłówkami dni i siatka czterech kolumn">
-      </picture>
-      <picture class="phone side">
-        <source media="(prefers-color-scheme: dark)" srcset="img/klisza-centrum-dark.png">
-        <img src="img/klisza-centrum-light.png" width="540" height="1200" alt="Centrum Ciemni w Kliszy: okno ciemni z połączonym komputerem, Kolejka i Historia">
-      </picture>
+  <section class="intro" aria-labelledby="headline">
+    <div class="eyebrow">Bez chmury <b>·</b> Bez konta <b>·</b> Bez reklam</div>
+    <h1 id="headline">Twoje zdjęcia.<br><em>Twoje zasady.</em></h1>
+    <p><strong>Klisza</strong> porządkuje zdjęcia i&nbsp;filmy na Androidzie. <span><strong>Ciemnia</strong> zapisuje ich kopie na komputerze.</span> Wystarczy domowe&nbsp;Wi-Fi.</p>
+    <div class="downloads">
+      <a href="https://github.com/NightBossman/Klisza/releases/latest/download/klisza.apk">
+        <svg aria-hidden="true" class="icon Smartphone"><use href="img/icons.svg#Smartphone"/></svg><span>Pobierz Kliszę<small>Android 13+ <i>·</i> APK</small></span><svg aria-hidden="true" class="icon down"><use href="img/icons.svg#ArrowLeft"/></svg>
+      </a>
+      <a href="https://github.com/NightBossman/Klisza/releases/latest/download/ciemnia.exe">
+        <svg aria-hidden="true" class="icon MonitorCheck"><use href="img/icons.svg#MonitorCheck"/></svg><span>Pobierz Ciemnię<small>Windows 10/11 x64 <i>·</i> EXE</small></span><svg aria-hidden="true" class="icon down"><use href="img/icons.svg#ArrowLeft"/></svg>
+      </a>
     </div>
-  </div>
+    <button class="demo-link" data-open="demo" hidden><span><svg aria-hidden="true" class="icon Play"><use href="img/icons.svg#Play"/></svg></span>Zobacz, jak to działa</button>
+  </section>
 
-  <div class="downloads">
-    <a class="button button-klisza" href="https://github.com/NightBossman/Klisza/releases/latest/download/klisza.apk">
-      <span class="button-label">Pobierz Kliszę</span>
-      <span class="button-meta">Android 13+</span>
-    </a>
-    <a class="button button-ciemnia" href="https://github.com/NightBossman/Klisza/releases/latest/download/ciemnia.exe">
-      <span class="button-label">Pobierz Ciemnię</span>
-      <span class="button-meta">Windows 10/11 x64</span>
-    </a>
-  </div>
+  <section class="reel" aria-label="Galeria demonstracyjna" hidden>
+    <div class="caption" aria-live="polite" aria-atomic="true">
+      <span class="counter">Kadr <b>01</b> / 05</span>
+      <span class="title">Złota godzina</span>
+    </div>
+    <div class="controls">
+      <button class="round prev" aria-label="Poprzedni kadr"><svg aria-hidden="true" class="icon ArrowLeft"><use href="img/icons.svg#ArrowLeft"/></svg></button>
+      <div class="film">
+        <button data-title="Złota godzina" data-tone="sun" data-src="img/sun.webp" aria-pressed="true" aria-label="Złota godzina">
+          <img src="img/sun-small.webp" alt="Wędrowiec nad morzem chmur o zachodzie słońca">
+        </button>
+        <button data-title="Noc polarna" data-tone="aurora" data-src="img/aurora.webp" aria-pressed="false" aria-label="Noc polarna">
+          <img src="img/aurora-small.webp" alt="Zorza nad domkiem przy fiordzie">
+        </button>
+        <button data-title="Światła miasta" data-tone="neon" data-src="img/neon.webp" aria-pressed="false" aria-label="Światła miasta">
+          <img src="img/neon-small.webp" alt="Neony odbite w mokrej ulicy">
+        </button>
+        <button data-title="W sercu lasu" data-tone="falls" data-src="img/falls.webp" aria-pressed="false" aria-label="W sercu lasu">
+          <img src="img/falls-small.webp" alt="Wodospad wśród zieleni">
+        </button>
+        <button data-title="O świcie" data-tone="dawn" data-src="img/dawn.webp" aria-pressed="false" aria-label="O świcie">
+          <img src="img/dawn-small.webp" alt="Balony nad doliną o świcie">
+        </button>
+      </div>
+      <button class="round next" aria-label="Następny kadr"><svg aria-hidden="true" class="icon forward"><use href="img/icons.svg#ArrowLeft"/></svg></button>
+    </div>
+    <button class="auto" aria-label="Pokaz slajdów" aria-pressed="false">
+      <span><svg aria-hidden="true" class="icon Play"><use href="img/icons.svg#Play"/></svg><svg aria-hidden="true" class="icon Pause"><use href="img/icons.svg#Pause"/></svg></span><span class="auto-label">Pokaz slajdów</span>
+    </button>
+  </section>
+  <noscript><a href="https://github.com/NightBossman/Klisza#zrzuty-ekranu">Zobacz ekrany aplikacji</a></noscript>
+</main>
 
-  <footer class="links">
-    <a href="https://github.com/NightBossman/Klisza">Kod źródłowy</a>
-    <a href="https://github.com/NightBossman/Klisza#instalacja-i-aktualizacja">Instalacja</a>
+<dialog id="features" aria-label="Funkcje aplikacji">
+  <button class="round close" aria-label="Zamknij"><svg aria-hidden="true" class="icon X"><use href="img/icons.svg#X"/></svg></button>
+  <div class="tour">
+    <div class="selector" role="group" aria-label="Wybierz ekran">
+      <button aria-pressed="true">Zdjęcia</button>
+      <button aria-pressed="false">Albumy</button>
+      <button aria-pressed="false">Sprzątacz</button>
+      <button aria-pressed="false">Centrum Ciemni</button>
+      <button aria-pressed="false">Ciemnia</button>
+    </div>
+    <article>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="img/klisza-zdjecia-dark.png">
+        <img loading="lazy" src="img/klisza-zdjecia-light.png" alt="Zdjęcia – ekran Kliszy na Androidzie">
+      </picture>
+      <div>
+        <div class="label">Klisza · Android</div>
+        <h2>Znajdź ten jeden dzień</h2>
+        <p>Przesuń uchwyt na Wstędze do wybranej daty. Gestem szczypania zmienisz siatkę z 12 kolumn na 8 lub 4, żeby przyjrzeć się zdjęciom.</p>
+      </div>
+    </article>
+    <article hidden>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="img/klisza-albumy-dark.png">
+        <img loading="lazy" src="img/klisza-albumy-light.png" alt="Albumy – ekran Kliszy na Androidzie">
+      </picture>
+      <div>
+        <div class="label">Klisza · Android</div>
+        <h2>Każdy wyjazd na swoim miejscu</h2>
+        <p>Stwórz album i wybierz jego okładkę. Do Prywatnych wejdziesz odciskiem palca lub blokadą ekranu. Pliki w tym albumie nie są szyfrowane.</p>
+      </div>
+    </article>
+    <article hidden>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="img/klisza-sprzatacz-dark.png">
+        <img loading="lazy" src="img/klisza-sprzatacz-light.png" alt="Sprzątacz – ekran Kliszy na Androidzie">
+      </picture>
+      <div>
+        <div class="label">Klisza · Android</div>
+        <h2>Które ujęcie zostaje?</h2>
+        <p>Sprzątacz znajduje duplikaty, podobne kadry i rozmazane zdjęcia. Porównujesz je i decydujesz, co trafi do Kosza.</p>
+      </div>
+    </article>
+    <article hidden>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="img/klisza-centrum-dark.png">
+        <img loading="lazy" src="img/klisza-centrum-light.png" alt="Centrum Ciemni – ekran Kliszy na Androidzie">
+      </picture>
+      <div>
+        <div class="label">Klisza · Android</div>
+        <h2>Czy zdjęcie już dotarło?</h2>
+        <p>Sprawdź Historię w Centrum Ciemni. Znacznik „Na PC” pojawia się po potwierdzeniu odbioru. Możesz też włączyć automatyczną wysyłkę nowych plików z albumu.</p>
+      </div>
+    </article>
+    <article hidden>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="img/ciemnia-parowanie-dark.png">
+        <img loading="lazy" src="img/ciemnia-parowanie-light.png" alt="Ciemnia – ekran parowania w Windows">
+      </picture>
+      <div>
+        <div class="label">Ciemnia · Windows</div>
+        <h2>Kopie w zwykłym folderze</h2>
+        <p>Sparuj urządzenia kodem QR. Ciemnia działa przy zegarze Windows i zapisuje pliki w wybranym folderze. Otworzysz je w Eksploratorze plików, nawet gdy telefon jest wyłączony.</p>
+      </div>
+    </article>
+    <button class="action" data-open="demo">Wypróbuj wysyłkę <svg aria-hidden="true" class="icon forward"><use href="img/icons.svg#ArrowLeft"/></svg></button>
+  </div>
+</dialog>
+
+<dialog id="demo" aria-labelledby="demo-heading">
+  <button class="round close" aria-label="Zamknij"><svg aria-hidden="true" class="icon X"><use href="img/icons.svg#X"/></svg></button>
+  <div class="label">Interaktywne demo</div>
+  <h2 id="demo-heading">Z telefonu na komputer</h2>
+  <div class="stage" aria-hidden="true">
+    <div class="phone"><img alt=""><span>Klisza</span></div>
+    <div class="signal"><svg aria-hidden="true" class="icon Wifi"><use href="img/icons.svg#Wifi"/></svg><svg aria-hidden="true" class="icon CircleCheck"><use href="img/icons.svg#CircleCheck"/></svg><div class="track"><img alt=""></div></div>
+    <div class="monitor"><img alt=""><svg aria-hidden="true" class="icon Ciemnia"><use href="img/icons.svg#Ciemnia"/></svg><span>Ciemnia</span></div>
+  </div>
+  <div role="status">
+    <p>Wyślij wybrany kadr przez sieć lokalną. To symulacja. Żaden plik nie opuści przeglądarki.</p>
+    <p hidden>Klisza wysyła zdjęcie przez szyfrowane połączenie TLS&nbsp;1.3. Ciemnia sprawdza zgodność kopii z&nbsp;oryginałem.</p>
+    <p hidden><strong>Na PC.</strong> Ciemnia potwierdziła odbiór. Kopię znajdziesz w&nbsp;wybranym folderze na komputerze, a&nbsp;oryginał zostaje na telefonie.</p>
+  </div>
+  <div class="actions">
+    <button class="action send"><svg aria-hidden="true" class="icon Ciemnia"><use href="img/icons.svg#Ciemnia"/></svg> Wyślij do Ciemni</button>
+    <button class="action again" hidden><svg aria-hidden="true" class="icon RefreshCw"><use href="img/icons.svg#RefreshCw"/></svg> Powtórz</button>
+    <button data-open="install">Jak zacząć? <svg aria-hidden="true" class="icon forward"><use href="img/icons.svg#ArrowLeft"/></svg></button>
+  </div>
+</dialog>
+
+<dialog id="install" aria-labelledby="start-heading">
+  <button class="round close" aria-label="Zamknij"><svg aria-hidden="true" class="icon X"><use href="img/icons.svg#X"/></svg></button>
+  <div class="label">Instalacja</div>
+  <h2 id="start-heading">Jak zacząć?</h2>
+  <ol>
+    <li><strong>Klisza na telefonie</strong>Otwórz pobrany plik APK i&nbsp;zainstaluj Kliszę. Daj jej dostęp do zdjęć i&nbsp;filmów. Z&nbsp;galerii możesz korzystać od razu, także bez komputera.</li>
+    <li><strong>Ciemnia na komputerze</strong>Uruchom <code>ciemnia.exe</code> z&nbsp;tego samego wydania. Połącz oba urządzenia z&nbsp;tą samą siecią lokalną.</li>
+    <li><strong>Jednorazowe parowanie</strong>Kliknij ikonę Ciemni przy zegarze Windows i&nbsp;wybierz „Sparuj nowe urządzenie…”. W&nbsp;Centrum Ciemni na telefonie wybierz „Skanuj kod”. Zeskanuj kod QR, sprawdź nazwę komputera i&nbsp;wybierz „Sparuj”.</li>
+  </ol>
+  <div class="links">
+    <a href="https://github.com/NightBossman/Klisza#instalacja-i-aktualizacja">Pełna instrukcja</a>
     <a href="https://github.com/NightBossman/Klisza/releases">Wydania</a>
     <a href="https://github.com/NightBossman/Klisza/blob/main/LICENSE">GPL-3.0</a>
-  </footer>
-</main>
+  </div>
+</dialog>
 </body>
 </html>

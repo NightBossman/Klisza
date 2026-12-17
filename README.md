@@ -13,7 +13,7 @@
 
 **Klisza** to galeria zdjęć i filmów na Androida, a **Ciemnia** odbiera z niej pliki na komputerze z Windowsem. Klisza porządkuje zdjęcia i filmy zapisane na telefonie. Gdy chcesz zachować kopię, wysyła wybrane elementy lub nowe pliki z albumów archiwizowanych do Ciemni w sieci lokalnej. Kopie trafiają do wybranego folderu na PC i są dostępne w Eksploratorze plików. Galeria działa samodzielnie, a połączenie z Ciemnią jest potrzebne do wysyłki i sprawdzania kopii.
 
-Krótki przegląd obu aplikacji i przyciski pobierania najnowszego wydania są na [stronie projektu](https://nightbossman.github.io/Klisza/).
+Na [stronie projektu](https://nightbossman.github.io/Klisza/) wybierz kadr na pasku filmu i wypróbuj wysyłkę do Ciemni. Pokaz działa w przeglądarce bez dostępu do Twoich zdjęć. Znajdziesz tam też ekrany obu aplikacji i przyciski pobierania najnowszego wydania.
 
 ## Funkcje
 

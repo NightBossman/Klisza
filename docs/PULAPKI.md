@@ -4,6 +4,10 @@ Przy nowym wpisie podaj objaw, przyczynę albo warunki wystąpienia i sprawdzony
 
 ## Przed buildem i wysłaniem
 
+### Windows odrzuca zbyt długie polecenie przed uruchomieniem procesu
+
+Przy zmianie strony projektu przekazanie całego `docs/DESIGN.md` w argumencie PowerShella skończyło się błędem `CreateProcessAsUserW failed: 206`. Długość przekroczył wiersz poleceń, choć ścieżka do pliku była krótka. Zadziałało odczytanie pliku wewnątrz PowerShella i przekazanie tylko treści zmienianej sekcji. Zakres zmian sprawdź przez `git diff --stat`.
+
 ### GitHub może działać w profilu właściciela mimo błędu w piaskownicy
 
 W E2 `gh` w piaskownicy zgłaszał nieważny token lub HTTP 404 dla prywatnego repozytorium. Git zgłaszał błąd Schannel `SEC_E_NO_CREDENTIALS`. Już przy pierwszym takim błędzie użyj zatwierdzonego wykonania w profilu właściciela i sprawdź dostęp poleceniem `pwsh -NoProfile -File tools/ci-times.ps1`. Na tym komputerze Windows PowerShell 5.1 może zablokować skrypt zasadą wykonywania. W E2 zadziałał `pwsh`.

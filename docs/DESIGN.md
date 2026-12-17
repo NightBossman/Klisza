@@ -505,17 +505,12 @@ Od pętli 2 ikony mają głębię wariantu C · Okno (D-421). Kadr jest oknem z 
 
 ## 15. Strona projektu
 
-- **DS-STRONA-1** Strona projektu leży w `site/` i trafia na GitHub Pages przez workflow `pages.yml` pod adres `https://nightbossman.github.io/Klisza/` (D-428). To czysty HTML i CSS po polsku (`lang="pl"`), bez frameworka i bez JavaScriptu. Pokazuje:
+- **DS-STRONA-1** Strona projektu leży w `site/` i trafia na GitHub Pages przez workflow `pages.yml` pod adres `https://nightbossman.github.io/Klisza/` (D-428, D-449). To HTML i CSS po polsku (`lang="pl"`) bez frameworka. Lokalny `site.js` obsługuje pasek filmu, okna i symulację wysyłki. Bez skryptu pozostają opis, oba przyciski pobierania i odnośniki do README i repozytorium. Strona pokazuje
   - obie ikony, nazwę „Klisza i Ciemnia” i jednozdaniowy opis;
   - cztery zalety: Galeria, Ciemnia, Sieć lokalna i Prywatność. Każda obietnica wynika z kodu, manifestu albo protokołu, np. „tylko w sieci lokalnej” z PR-OGOLNE-10;
-  - zrzuty Albumów, Zdjęć i Centrum Ciemni z O5 w wersji dla motywu strony;
+  - w oknie „Funkcje” zrzuty Zdjęć, Albumów, Sprzątacza, Centrum Ciemni i parowania z O5 w motywie systemu;
   - przyciski pobierania prowadzące do `releases/latest/download/klisza.apk` i `ciemnia.exe`, więc strona nie zmienia się przy wydaniach;
   - odnośniki do repozytorium, instalacji, wydań i licencji.
-- **DS-STRONA-2** Strona nie pobiera niczego z innych domen i niczego nie śledzi: bez ciasteczek, statystyk i fontów z zewnątrz. Font Instrument Sans z Kliszy i jego licencja OFL leżą w `site/fonts/`, a ikony, zrzuty i obraz podglądu w `site/img/` jako kopie z `assets/` i `docs/img/`. Zmiana źródła wymaga zmiany kopii w tym samym commicie. Polityka CSP w meta ma `default-src 'none'` i dopuszcza tylko obrazy, style i font z własnej domeny. Meta Open Graph wskazuje obraz podglądu repozytorium, a favicon to `klisza-icon.svg`.
-- **DS-STRONA-3** Bez przewijania: przy 1280 × 720, 1366 × 768, 1920 × 1080, 360 × 640, 390 × 844 i 768 × 1024, w obu motywach, `scrollHeight` nie przekracza wysokości okna. Zrzuty zajmują miejsce, które zostaje po tekście (kontener z `container-type: size`), a przy szerokości od 60rem stoją w prawej kolumnie. W mniejszym oknie albo przy powiększeniu 200% strona się przewija, zamiast ucinać treść.
-- **DS-STRONA-4** Wygląd według sekcji 1–4:
-  - tło Papier albo Ciemnia według `prefers-color-scheme`, z ciepłym światłem w rogu;
-  - przycisk Kliszy w gradiencie Maski z tekstem w kolorze Atramentu;
-  - przycisk Ciemni w kolorze Ciemni z poświatą i obwódką Lampy.
-
-  Tekst ma kontrast co najmniej 4,5:1 (DS-DOSTEP-1), a przyciski mają co najmniej 56 px wysokości. Ruch ogranicza się do uniesienia przycisku po najechaniu, które `prefers-reduced-motion` wyłącza.
+- **DS-STRONA-2** Strona nie pobiera niczego z innych domen i niczego nie śledzi: bez ciasteczek, statystyk i fontów z zewnątrz. Font Instrument Sans z Kliszy i jego licencja OFL leżą w `site/fonts/`, a ikony, zrzuty i obraz podglądu w `site/img/` jako kopie z `assets/` i `docs/img/`. Zmiana źródła wymaga zmiany kopii w tym samym commicie. W `site/img/` leżą też kadry WebP, ich miniatury oraz znaki z lucide-gen z licencją Lucide. Polityka CSP w meta ma `default-src 'none'` i dopuszcza tylko obrazy, style, skrypt i font z własnej domeny. Meta Open Graph wskazuje obraz podglądu repozytorium, a favicon to `klisza-icon.svg`.
+- **DS-STRONA-3** Bez przewijania: przy 1280 × 720, 1366 × 768, 1920 × 1080, 360 × 640, 390 × 844 i 768 × 1024, w obu motywach, `scrollHeight` nie przekracza wysokości okna. W mniejszym oknie, przy powiększeniu 200% lub w otwartym oknie szczegółów przewijanie zapewnia dostęp do całej treści.
+- **DS-STRONA-4** Kadr na ciemnym tle, jasne napisy i akcent dobrany do kadru. Pobieranie Kliszy w gradiencie Maski z tekstem w kolorze Atramentu, Ciemni na ciemnym tle z jasną obwódką. Oba przyciski mają co najmniej 56 px wysokości. Okna i zrzuty reagują na `prefers-color-scheme`. Tekst ma kontrast co najmniej 4,5:1 (DS-DOSTEP-1). Kadry zmienia się miniaturami, strzałkami, klawiaturą i gestem. Pokaz slajdów startuje tylko na żądanie. `prefers-reduced-motion` wyłącza animacje i ruch zdjęcia za kursorem. Symulacja na wybranym kadrze nie odczytuje ani nie wysyła plików odwiedzającego.
