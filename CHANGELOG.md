@@ -4,7 +4,7 @@ Zmiany w Kliszy i Ciemni widoczne dla użytkownika. Format według [Keep a Chang
 
 ## [Nieopublikowane]
 
-## [1.1.2] - 2026-12-17
+## [1.1.3] - 2026-12-17
 
 ### Zmieniono
 - Wysyłanie do Ciemni przyspieszyło: Klisza utrzymuje jedno połączenie przez całą Paczkę i wysyła pliki w większych kawałkach.

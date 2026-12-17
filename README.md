@@ -6,7 +6,7 @@
 </h1>
 
 [![Stan buildu CI](https://github.com/NightBossman/Klisza/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/NightBossman/Klisza/actions/workflows/ci.yml)
-[![Wersja 1.1.2](https://img.shields.io/badge/wersja-1.1.2-b56a26)](https://github.com/NightBossman/Klisza/releases/tag/v1.1.2)
+[![Wersja 1.1.3](https://img.shields.io/badge/wersja-1.1.3-b56a26)](https://github.com/NightBossman/Klisza/releases/tag/v1.1.3)
 ![Android 13+](https://img.shields.io/badge/Android-13%2B-3d7450)
 ![Windows 10 i 11](https://img.shields.io/badge/Windows-10%20%2F%2011-3368a1)
 [![Licencja GPL-3.0-or-later](https://img.shields.io/badge/licencja-GPL--3.0--or--later-6b5e52)](LICENSE)
