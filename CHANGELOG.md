@@ -4,6 +4,27 @@ Zmiany w Kliszy i Ciemni widoczne dla użytkownika. Format według [Keep a Chang
 
 ## [Nieopublikowane]
 
+## [1.1.4] - 2026-12-17
+
+### Dodano
+- Ustawienia mają przełącznik „Komunikat po wysłaniu do Ciemni”, który wyłącza pasek po wysyłce.
+- Menu ⋮ Zrzutów ekranu ma przełącznik „Pokaż źródła”, który chowa rząd aplikacji źródłowych.
+- „Usuń” w Przeglądarce i w zaznaczaniu pyta przed przeniesieniem do kosza.
+
+### Zmieniono
+- Nagłówek i dolny pasek Przeglądarki mają pełne tło bez cieniowania, a dolny pasek przechodzi w pasek nawigacji telefonu.
+- Tapnięcie grającego filmu go wstrzymuje, a przycisk odtwarzania pokazuje się tylko przy zatrzymanym filmie.
+- Przesunięcie do sąsiedniego elementu nie zatrzymuje filmu, a jego dźwięk płynnie cichnie.
+- Pasek klatek i przyciski filmu przesuwają się razem z filmem.
+- Pasek po „Wyślij do Ciemni” mówi „Wysyłanie”, gdy Paczka wychodzi od razu.
+- Akcje na paskach komunikatów są przyciskami.
+- „Pokaż całą historię” i „Dziennik zdarzeń” przeszły do menu ⋮ Centrum Ciemni.
+- Przyciski usuwania i rozłączania w okienkach są czerwone.
+
+### Poprawiono
+- Pod koniec filmu klatka kurczyła się do małego kwadratu na tle pełnej klatki.
+- Zamknięcie filmu kończyło się szarpnięciem zamiast płynnego powrotu do kafelka.
+
 ## [1.1.3] - 2026-12-17
 
 ### Zmieniono

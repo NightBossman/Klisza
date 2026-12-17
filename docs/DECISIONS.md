@@ -2704,3 +2704,7 @@ Rozstrzygane przez właściciela przed przekazaniem pakietu agentowi. Jeśli age
 ### D-445 · Pytanie przed przeniesieniem do kosza i czerwone akcje niszczące (poprawka U)
 - **Decyzja:** Na prośbę właściciela „Usuń” w Przeglądarce i na pasku zaznaczenia pyta „Usunąć N element(y/ów)?” z opcjami „Anuluj” i „Usuń”. Zastępuje to „bez okienka” z KL-USUWANIE-3. Arkusz ostrzeżenia z D-096 i pytanie Sprzątacza same są potwierdzeniem, więc drugiego okienka nie ma. Cofnięcie z paska zostaje. Akcja potwierdzająca w okienkach, które usuwają albo rozłączają („Usuń”, „Usuń na zawsze”, „Usuń album”, „Anuluj Paczkę”, „Rozłącz Kliszę”, „Zapomnij Ciemnię”), jest wypełnionym przyciskiem w kolorze `error`.
 - **Dlaczego:** Właściciel chce pytania przed każdym usunięciem i czerwieni przy poważnych akcjach. Wypełniony przycisk spełnia też DS-EKRANY-7: akcja domyślna jest wypełniona, a niszcząca ma kolor `error`.
+
+### D-446 · Wydanie 1.1.4 z poprawkami D-439–D-445 (poprawka U)
+- **Decyzja:** Właściciel zlecił w rozmowie wydanie poprawek D-439–D-445 jako 1.1.4 z `versionCode` 10104. CHANGELOG ma sekcje „Dodano”, „Zmieniono” i „Poprawiono”, a przykład wersji w formularzu „Błąd” wskazuje 1.1.4. Ciemnia 1.1.4 różni się od 1.1.3 tylko numerem wersji. Tag powstaje po zielonym CI na `main`, bo zmiana objęła test `lucide-gen` sprawdzany też na Linuksie.
+- **Dlaczego:** Poprawki U wychodzą jako kolejne patche (D-408). Pełny build Androida i regresja POCO 298/298 przeszły na kodzie wydania, a CI i workflow wydania powtarzają kontrole na tagu.
