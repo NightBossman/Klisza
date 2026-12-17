@@ -21,8 +21,8 @@ Pętla 2: O ✅ · Pętla 1: A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ 
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
 - Poprawka U (audyt przeglądania i konsumpcji Kliszy, gałąź `klisza_media_browser_ux`, 5 decyzji zaakceptowanych przez właściciela).
-- Zrobione: krok 1/5 (stan Przeglądarki, obrót, usunięcie → sąsiad, `partial`, `AlbumsViewModel` LRU, Prywatne metadane, `ExternalViewer`, `followSystemBars`); zaliczone `:core:data:testDebugUnitTest` i `:app:testDebugUnitTest`.
-- Zostało: krok 2 (wideo/dźwięk/Pasek klatek), krok 3 (obrazy RAM/przejścia/gesty), krok 4 (siatka/multi-share/Albumy/Szczegóły), krok 5 (pełna weryfikacja, POCO, dokumenty, sprzątanie).
+- Zrobione: krok 1/5 (`55964cd`), krok 2/5 (wideo: audio focus przy odciszeniu, noisy audio, właścicielstwo `SharedViewerPlayer`, `keepScreenOn`, trailing seek, leniwy `ExoPlayer`, `STARTED`, `KliszaDropdownMenu` prędkości, `AlbumSnackbarHost`, `Filmstrip` 144 px `filmstrips-v2` + RAM Prywatnych + publikacja przed zapisem + 1 Hz semantyka); zaliczone `:core:media` i `:app` JVM.
+- Zostało: krok 3 (obrazy RAM/przejścia/gesty), krok 4 (siatka/multi-share/Albumy/Szczegóły), krok 5 (pełna weryfikacja, POCO, dokumenty, sprzątanie).
 
 ## Zadania właściciela (najwyżej 5)
 - Lista kontrolna O ([LOOP-2.md](docs/plans/LOOP-2.md#odbior-o)). Repozytorium: wgraj `assets/social/social-preview.png` w Settings → General → Social preview, obejrzyj README, opis, tematy i adres strony w obu motywach GitHuba. Otwórz [stronę projektu](https://nightbossman.github.io/Klisza/) na komputerze i telefonie: bez przewijania w obu motywach, przyciski pobierają pliki najnowszego wydania (1.1.4).

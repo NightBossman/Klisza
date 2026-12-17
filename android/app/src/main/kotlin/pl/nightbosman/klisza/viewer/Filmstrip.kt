@@ -3,6 +3,7 @@ package pl.nightbosman.klisza.viewer
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.SystemClock
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -46,13 +48,17 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+import kotlinx.coroutines.launch
 import pl.nightbosman.klisza.KliszaApplication
 import pl.nightbosman.klisza.R
+import pl.nightbosman.klisza.albums.inPrivateAlbum
 import pl.nightbosman.klisza.core.designsystem.KliszaHaptic
 import pl.nightbosman.klisza.core.designsystem.KliszaHaptics
+import pl.nightbosman.klisza.core.designsystem.KliszaMotion
 import pl.nightbosman.klisza.core.designsystem.KliszaShapes
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
 import pl.nightbosman.klisza.core.designsystem.KliszaSpecialColors
+import pl.nightbosman.klisza.core.designsystem.LocalKliszaAnimationsEnabled
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.designsystem.rememberKliszaHaptics
 import pl.nightbosman.klisza.core.media.FILMSTRIP_FRAME_COUNT
@@ -67,14 +73,26 @@ private val playheadRadius = 6.dp
 @Composable
 internal fun Filmstrip(playback: ViewerVideoPlayback, uri: Uri, item: GridMediaItem) {
     val loader = (LocalContext.current.applicationContext as KliszaApplication).filmstrips
-    val cacheKey = remember(uri, item.mediaId, item.mediaStoreId, item.generationModified, item.modifiedAtMs, item.sizeBytes) {
-        item.mediaStoreId?.let {
+    val isPrivate = item.inPrivateAlbum
+    val cacheKey = remember(uri, item.mediaId, item.mediaStoreId, isPrivate, item.generationModified, item.modifiedAtMs, item.sizeBytes) {
+        if (isPrivate || item.mediaStoreId != null) {
             ThumbnailRequest(uri.toString(), item.mediaId, item.generationModified,
                 item.modifiedAtMs, item.sizeBytes, mediaType = item.mediaType).cacheKey
+        } else null
+    }
+    val initialFrames = remember(uri, cacheKey, isPrivate, loader) {
+        when {
+            cacheKey == null -> null
+            isPrivate -> loader.peekPrivate(cacheKey)
+            else -> loader.peek(cacheKey)
         }
     }
-    val frames = key(uri, cacheKey) {
-        val bitmap by produceState(cacheKey?.let(loader::peek)) { value = loader.load(uri, cacheKey) }
+    val frames = key(uri, cacheKey, isPrivate) {
+        val bitmap by produceState(initialFrames) {
+            if (value != null) return@produceState
+            value = if (isPrivate && cacheKey != null) loader.loadPrivate(uri, cacheKey)
+            else loader.load(uri, cacheKey) { ready -> launch { value = ready } }
+        }
         bitmap
     }
     val duration = playback.durationMs.takeIf { it > 0 } ?: item.durationMs?.coerceAtLeast(0L) ?: 0L
@@ -82,10 +100,22 @@ internal fun Filmstrip(playback: ViewerVideoPlayback, uri: Uri, item: GridMediaI
     val label = stringResource(R.string.viewer_filmstrip)
     val resources = LocalResources.current
     val haptics = rememberKliszaHaptics()
+    // Sync playhead before the first draw when returning from immersive mode.
+    DisposableEffect(playback) {
+        playback.updatePlayhead()
+        onDispose { }
+    }
     LaunchedEffect(playback, playback.playing) {
+        playback.updatePlayhead()
         while (playback.playing) {
             playback.updatePlayhead()
             withFrameNanos { }
+        }
+    }
+    val semanticPositionMs = remember(playback, duration) {
+        derivedStateOf {
+            val clamped = playback.playheadMs.coerceIn(0L, duration)
+            if (playback.playing) (clamped / 1_000L) * 1_000L else clamped
         }
     }
 
@@ -93,7 +123,7 @@ internal fun Filmstrip(playback: ViewerVideoPlayback, uri: Uri, item: GridMediaI
         Box(Modifier.fillMaxWidth().height(KliszaSpacing.touchTarget)
             .testTag("viewer_filmstrip")
             .semantics {
-                val position = playback.playheadMs.coerceIn(0L, duration)
+                val position = semanticPositionMs.value
                 contentDescription = label
                 stateDescription = PolishFormats.text(
                     resources.getString(R.string.viewer_filmstrip_position, mediaDuration(position), total))
@@ -137,8 +167,19 @@ private fun FilmstripElapsed(playback: ViewerVideoPlayback, duration: Long) {
 @Composable
 private fun FilmstripFrames(frames: Bitmap?, modifier: Modifier) {
     val image = remember(frames) { frames?.asImageBitmap() }
+    val animations = LocalKliszaAnimationsEnabled.current
+    val alpha = remember { Animatable(if (frames != null || !animations) 1f else 0f) }
+    LaunchedEffect(image != null, animations) {
+        when {
+            !animations -> alpha.snapTo(1f)
+            image == null -> alpha.snapTo(0f)
+            alpha.value < 1f -> alpha.animateTo(1f, KliszaMotion.viewerEffects())
+        }
+    }
     Canvas(modifier.clip(KliszaShapes.chip).background(KliszaSpecialColors.viewerScrimBottom)) {
         if (image == null || size.height < 1f) return@Canvas
+        val frameAlpha = alpha.value.coerceIn(0f, 1f)
+        if (frameAlpha <= 0f) return@Canvas
         val frameHeight = size.height.roundToInt()
         val cellWidth = size.width / FILMSTRIP_FRAME_COUNT
         for (index in 0 until FILMSTRIP_FRAME_COUNT) {
@@ -150,8 +191,8 @@ private fun FilmstripFrames(frames: Bitmap?, modifier: Modifier) {
             val sourceHeight = (FILMSTRIP_FRAME_EDGE / maxOf(1.0, aspect)).roundToInt().coerceAtLeast(1)
             drawImage(image, srcOffset = IntOffset(index * FILMSTRIP_FRAME_EDGE + (FILMSTRIP_FRAME_EDGE - sourceWidth) / 2,
                 (FILMSTRIP_FRAME_EDGE - sourceHeight) / 2), srcSize = IntSize(sourceWidth, sourceHeight),
-                dstOffset = IntOffset(left, 0), dstSize = IntSize(width, frameHeight))
-            if (index > 0) drawLine(Color.Black.copy(alpha = .35f), Offset(left.toFloat(), 0f),
+                dstOffset = IntOffset(left, 0), dstSize = IntSize(width, frameHeight), alpha = frameAlpha)
+            if (index > 0) drawLine(Color.Black.copy(alpha = .35f * frameAlpha), Offset(left.toFloat(), 0f),
                 Offset(left.toFloat(), size.height), 1.dp.toPx())
         }
     }

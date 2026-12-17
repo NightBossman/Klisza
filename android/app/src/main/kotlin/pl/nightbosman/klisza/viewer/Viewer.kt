@@ -9,6 +9,8 @@ import android.widget.ImageView
 import android.util.Size
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -51,7 +53,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.media3.exoplayer.ExoPlayer
 import java.time.ZoneId
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -70,6 +71,7 @@ import pl.nightbosman.klisza.core.designsystem.KliszaBottomSheetPresence
 import pl.nightbosman.klisza.core.designsystem.KliszaMotion
 import pl.nightbosman.klisza.core.designsystem.KliszaMotionScheme
 import pl.nightbosman.klisza.core.designsystem.KliszaSectionTransition
+import pl.nightbosman.klisza.core.designsystem.KliszaShapes
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
 import pl.nightbosman.klisza.core.designsystem.KliszaHaptic
 import pl.nightbosman.klisza.core.designsystem.KliszaSpecialColors
@@ -119,7 +121,7 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
     LaunchedEffect(Unit) {
         motion.animate(animations, scheme)
     }
-    var sharedPlayer by remember { mutableStateOf<ExoPlayer?>(null) }
+    var sharedPlayer by remember { mutableStateOf<SharedViewerPlayer?>(null) }
     DisposableEffect(Unit) {
         onDispose { sharedPlayer?.release(); sharedPlayer = null }
     }
@@ -173,6 +175,12 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
             val metadataCache = remember(observeMetadata) { mutableStateMapOf<String, ViewerMetadata?>() }
             val haptics = rememberKliszaHaptics()
             val copyFailed = stringResource(ViewerAction.COPY.failure)
+            fun showNotice(message: String) {
+                scope.launch {
+                    notice.currentSnackbarData?.dismiss()
+                    notice.showSnackbar(message)
+                }
+            }
             val editSoon = stringResource(R.string.viewer_edit_soon)
             val editVideoSoon = stringResource(R.string.viewer_edit_soon_video)
             val toggleLabel = stringResource(if (visible) R.string.viewer_hide_chrome else R.string.viewer_show_chrome)
@@ -188,14 +196,24 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                 else rememberSaveable(visitId) { mutableStateOf<String?>(null) }
             val active = !pager.isScrollInProgress && lifecycle == Lifecycle.State.RESUMED && motion.interactive
             val controlsReady = lifecycle == Lifecycle.State.RESUMED && motion.controlsReady
-            // Keep ExoPlayer warm across open/close/drag so videos start earlier and shrink smoothly on exit.
-            val videoReady = lifecycle == Lifecycle.State.RESUMED
+            // Keep ExoPlayer warm across brief ON_PAUSE dialogs so only ON_STOP tears down the codec.
+            val videoReady = lifecycle.isAtLeast(Lifecycle.State.STARTED)
             val videoItem = settledItem?.takeIf { videoReady && it.mediaType == MediaType.VIDEO }
             val videoUri = videoItem?.let {
                 remember(it.volumeName, it.mediaStoreId, it.path, originalUri, localUris[it.mediaId]) { uriFor(it) }
             }
-            val video = if (videoItem != null && videoUri != null) {
-                val player = sharedPlayer ?: createSharedViewerPlayer(context).also { sharedPlayer = it }
+            // Defer ExoPlayer construction off the opening frame until controls become ready.
+            LaunchedEffect(videoItem != null, motion.controlsReady) {
+                if (videoItem != null && motion.controlsReady && sharedPlayer == null) {
+                    sharedPlayer = createSharedViewerPlayer(context)
+                }
+            }
+            var videoPosterAspect by remember { mutableStateOf<Pair<String, Float>?>(null) }
+            val reportVideoAspect = remember<(String, Float) -> Unit> {
+                { id, ratio -> if (videoPosterAspect?.first != id || videoPosterAspect?.second != ratio) videoPosterAspect = id to ratio }
+            }
+            val player = sharedPlayer
+            val video = if (videoItem != null && videoUri != null && player != null) {
                 val videoKey: Any = if (originalUri != null && videoUri == originalUri.second) videoUri
                     else listOf(videoUri, videoItem.mediaId, videoItem.generationModified, videoItem.modifiedAtMs, videoItem.sizeBytes)
                 key(videoKey) {
@@ -236,7 +254,7 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                     {
                         scope.launch {
                             if (launchViewerActionAsync(context, item, uri, ViewerAction.COPY)) haptics.play(KliszaHaptic.CONFIRM)
-                            else notice.showSnackbar(copyFailed)
+                            else showNotice(copyFailed)
                         }
                     }
                 } else null
@@ -245,16 +263,26 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                     active = settled && active, interactive = settled && motion.controlsReady,
                     priorityDecode = settled || it == pager.currentPage,
                     motionReady = settled && videoReady && motion.interactive,
-                    video = video.takeIf { settled }, external = originalUri?.first == item.mediaId,
+                    video = video.takeIf { settled },
+                    videoFallbackAspect = videoPosterAspect?.takeIf { it.first == item.mediaId }?.second,
+                    onVideoAspect = reportVideoAspect.takeIf { item.mediaType == MediaType.VIDEO },
+                    external = originalUri?.first == item.mediaId,
                     onOpened = recordOpen?.let { open -> { countedId = item.mediaId; open(item.mediaId) } },
                     onCopy = copy.takeIf { settled && active },
                     closingFrame = closingFrame?.takeIf { it.first == item.mediaId }?.second)
             }
             var bottomHeight by remember { mutableIntStateOf(0) }
             val playableVideo = video?.takeUnless { it.failed }
+            val videoFallbackAspect = videoPosterAspect?.takeIf { it.first == videoItem?.mediaId }?.second
+            val videoChromeAlpha by animateFloatAsState(
+                if (playableVideo != null && videoUri != null) 1f else 0f,
+                if (animations) KliszaMotion.viewerEffects() else snap(),
+                label = "videoChromeAlpha",
+            )
+            val filmstripLabelHeight = with(LocalDensity.current) { MaterialTheme.typography.labelSmall.lineHeight.toDp() }
             if (visible || chromeShown) {
                 val item = currentPageItem
-                val fade = Modifier.graphicsLayer { alpha = motion.opacity * chromeProgress.value }
+                val videoFade = Modifier.graphicsLayer { alpha = motion.opacity * chromeProgress.value * videoChromeAlpha }
                 fun Modifier.slide(direction: Float) = graphicsLayer {
                     alpha = motion.opacity * chromeProgress.value
                     translationY = direction * (1f - chromeProgress.value) * this.size.height
@@ -266,20 +294,24 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                     }, optionsEnabled = controlsReady)
                 if (playableVideo != null) {
                     ViewerVideoControls(playableVideo, onVideoMuted, with(LocalDensity.current) { bottomHeight.toDp() },
-                        Modifier.fillMaxSize().then(fade).then(lockedToPage))
+                        Modifier.fillMaxSize().then(videoFade).then(lockedToPage),
+                        fallbackAspectRatio = videoFallbackAspect, onNotice = ::showNotice)
                 }
                 ViewerBottomBar(Modifier.align(Alignment.BottomCenter).slide(1f).onSizeChanged { bottomHeight = it.height },
                     enabled = controlsReady, favoriteItem = item.takeIf { onToggleFavorite != null },
                     onToggleFavorite = { onToggleFavorite?.invoke(it) },
                     onSend = item?.let { target -> onSend?.let { send -> { send(target) } } },
-                    onEdit = { scope.launch { notice.showSnackbar(if (item?.mediaType == MediaType.VIDEO) editVideoSoon else editSoon) } },
+                    onEdit = { showNotice(if (item?.mediaType == MediaType.VIDEO) editVideoSoon else editSoon) },
                     onTrash = item?.let { target -> onTrash?.let { move -> { move(target.mediaId) } } },
                     onDetails = item?.let { target -> {
                         showDetails = true
                         sheetFor = target.mediaId
                     } }) {
-                    if (playableVideo != null && videoItem != null && videoUri != null) {
-                        Box(lockedToPage) { Filmstrip(playableVideo, videoUri, videoItem) }
+                    if (videoItem != null && video?.failed != true) {
+                        Box(lockedToPage.defaultMinSize(minHeight = KliszaSpacing.touchTarget + filmstripLabelHeight)
+                            .graphicsLayer { alpha = videoChromeAlpha }) {
+                            if (playableVideo != null && videoUri != null) Filmstrip(playableVideo, videoUri, videoItem)
+                        }
                     }
                 }
             }
@@ -329,7 +361,7 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                                 sheetFor = null
                                 scope.launch {
                                     if (!launchViewerActionAsync(context, currentItem, currentUri, action)) {
-                                        notice.showSnackbar(failures.getValue(action))
+                                        showNotice(failures.getValue(action))
                                     }
                                 }
                             }
@@ -346,8 +378,9 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
 private fun ViewerPage(item: GridMediaItem, uri: Uri, size: Size, openingPreview: Bitmap?, motion: ViewerMotion,
     zoom: ViewerZoom?, toggleLabel: String, onToggle: () -> Unit, active: Boolean, interactive: Boolean,
     priorityDecode: Boolean, motionReady: Boolean,
-    video: ViewerVideoPlayback?, external: Boolean, onOpened: (() -> Unit)?, onCopy: (() -> Unit)? = null,
-    closingFrame: Bitmap? = null) {
+    video: ViewerVideoPlayback?, videoFallbackAspect: Float? = null,
+    onVideoAspect: ((String, Float) -> Unit)? = null, external: Boolean, onOpened: (() -> Unit)?,
+    onCopy: (() -> Unit)? = null, closingFrame: Bitmap? = null) {
     val context = LocalContext.current
     val peek = LocalThumbnailPeek.current
     val initialPlaceholder = remember(item, uri, openingPreview, peek) {
@@ -365,6 +398,12 @@ private fun ViewerPage(item: GridMediaItem, uri: Uri, size: Size, openingPreview
     }
     val image = displayed?.bitmap
     val animated = displayed?.animated == true
+    LaunchedEffect(onVideoAspect, item.mediaId, image, failed) {
+        if (onVideoAspect != null && !failed && image != null && image !== initialPlaceholder &&
+            image.width > 0 && image.height > 0) {
+            onVideoAspect(item.mediaId, image.width.toFloat() / image.height)
+        }
+    }
     val currentOpen by rememberUpdatedState(onOpened)
     val visibleForOpen = onOpened != null && (image != null || video?.frameVisible == true)
     LaunchedEffect(visibleForOpen) {
@@ -474,12 +513,16 @@ private fun ViewerPage(item: GridMediaItem, uri: Uri, size: Size, openingPreview
                 // The surface cannot follow the tile animation, so the decoded poster or closing frame does.
                 ViewerVideoFrame(video, Modifier.fillMaxSize().viewerPlaybackLayer(null, motion) {
                     video.frameVisible && motion.interactive
-                })
+                }, fallbackAspectRatio = videoFallbackAspect)
             }
         } else if (video?.failed == true) {
             Text(stringResource(if (external) R.string.viewer_external_unavailable else R.string.viewer_video_unavailable),
-                Modifier.background(KliszaSpecialColors.viewerScrimBottom).padding(KliszaSpacing.screen),
-                color = KliszaSpecialColors.viewerContent, style = MaterialTheme.typography.bodyMedium)
+                Modifier.graphicsLayer { alpha = motion.opacity }
+                    .padding(KliszaSpacing.screen)
+                    .background(KliszaSpecialColors.viewerScrimBottom, KliszaShapes.chip)
+                    .padding(horizontal = KliszaSpacing.screen, vertical = KliszaSpacing.unit * 3),
+                color = KliszaSpecialColors.viewerContent, textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodyMedium)
         }
         if (canCopy) Canvas(Modifier.fillMaxSize()) {
             val flash = copyEffect.flash.value

@@ -4,18 +4,20 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.media.AudioManager
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.TextureView
 import androidx.annotation.OptIn
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -25,16 +27,21 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -51,12 +58,15 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import pl.nightbosman.klisza.R
+import pl.nightbosman.klisza.core.designsystem.KliszaDropdownMenu
 import pl.nightbosman.klisza.core.designsystem.KliszaIconSizes
+import pl.nightbosman.klisza.core.designsystem.KliszaMotion
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
 import pl.nightbosman.klisza.core.designsystem.KliszaSpecialColors
+import pl.nightbosman.klisza.core.designsystem.LocalKliszaAnimationsEnabled
+import pl.nightbosman.klisza.core.designsystem.icons.CircleCheck
 import pl.nightbosman.klisza.core.designsystem.icons.Gauge
 import pl.nightbosman.klisza.core.designsystem.icons.KliszaIcons
 import pl.nightbosman.klisza.core.designsystem.icons.Play
@@ -81,22 +91,49 @@ internal enum class ViewerVideoSpeed(val multiplier: Float, val label: Int) {
     DOUBLE(2f, R.string.viewer_video_speed_double),
 }
 
+private val viewerAudioAttributes = AudioAttributes.Builder()
+    .setUsage(C.USAGE_MEDIA)
+    .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+    .build()
+
+internal class SharedViewerPlayer(val player: ExoPlayer) {
+    var owner: ViewerVideoPlayback? = null
+    fun release() {
+        owner = null
+        player.release()
+    }
+}
+
 @OptIn(UnstableApi::class)
-internal fun createSharedViewerPlayer(context: Context): ExoPlayer =
-    ExoPlayer.Builder(context.applicationContext).setAudioAttributes(AudioAttributes.DEFAULT, true).build()
+internal fun createSharedViewerPlayer(context: Context): SharedViewerPlayer =
+    SharedViewerPlayer(ExoPlayer.Builder(context.applicationContext)
+        .setAudioAttributes(viewerAudioAttributes, false)
+        .setHandleAudioBecomingNoisy(true)
+        .build())
 
 @OptIn(UnstableApi::class)
 internal class ViewerVideoPlayback(context: Context, uri: Uri, initiallyMuted: Boolean, initialPositionMs: Long = 0,
-    private val savePosition: (Long) -> Unit = {}, private val sharedPlayer: ExoPlayer? = null) : Player.Listener {
-    private val player = sharedPlayer ?: createSharedViewerPlayer(context)
+    private val savePosition: (Long) -> Unit = {}, private val sharedPlayer: SharedViewerPlayer? = null) : Player.Listener {
+    private val player = sharedPlayer?.player ?: createSharedViewerPlayer(context).player
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var attachedView: TextureView? = null
     private var lastScrubSeekUptimeMs = 0L
+    private var pendingScrubPositionMs: Long? = null
     private var hasAudio by mutableStateOf<Boolean?>(null)
     private var muted by mutableStateOf(initiallyMuted)
     private var fade = 1f
     private var positionChanged = false
     private var savedPositionMs = initialPositionMs
     private var scrubOriginMs by mutableStateOf<Long?>(null)
+    private val activeOwner: Boolean get() = sharedPlayer == null || sharedPlayer.owner === this
+    private val pendingScrubSeek = Runnable {
+        val pending = pendingScrubPositionMs ?: return@Runnable
+        pendingScrubPositionMs = null
+        if (scrubOriginMs != null && activeOwner && durationMs > 0) {
+            lastScrubSeekUptimeMs = SystemClock.uptimeMillis()
+            player.seekTo(pending.coerceIn(0, durationMs - 1))
+        }
+    }
     val scrubbing: Boolean get() = scrubOriginMs != null
     val positionMs: Long get() = player.currentPosition
     var durationMs by mutableLongStateOf(C.TIME_UNSET)
@@ -125,13 +162,18 @@ internal class ViewerVideoPlayback(context: Context, uri: Uri, initiallyMuted: B
 
     init {
         if (sharedPlayer != null) {
+            sharedPlayer.owner?.onSuperseded()
+            sharedPlayer.owner = this
             player.stop()
             player.clearMediaItems()
             player.playWhenReady = false
+            player.repeatMode = Player.REPEAT_MODE_OFF
             player.setPlaybackSpeed(1f)
             player.setScrubbingModeEnabled(false)
             player.setSeekParameters(SeekParameters.EXACT)
         }
+        // Only claim audio focus when unmuted so muted previews do not pause background music.
+        player.setAudioAttributes(viewerAudioAttributes, !muted)
         player.addListener(this)
         applyVolume()
         player.setMediaItem(MediaItem.fromUri(uri), initialPositionMs)
@@ -139,6 +181,7 @@ internal class ViewerVideoPlayback(context: Context, uri: Uri, initiallyMuted: B
     }
 
     override fun onEvents(player: Player, events: Player.Events) {
+        if (!activeOwner) return
         if (events.contains(Player.EVENT_TIMELINE_CHANGED)) {
             durationMs = player.duration
             player.repeatMode = if (shouldLoopVideo(durationMs)) Player.REPEAT_MODE_ONE
@@ -166,6 +209,7 @@ internal class ViewerVideoPlayback(context: Context, uri: Uri, initiallyMuted: B
     }
 
     fun togglePlaying() {
+        if (!activeOwner) return
         if (playing) pause()
         else {
             if (player.playbackState == Player.STATE_ENDED) player.seekToDefaultPosition()
@@ -175,19 +219,20 @@ internal class ViewerVideoPlayback(context: Context, uri: Uri, initiallyMuted: B
     }
 
     fun pause() {
+        if (!activeOwner) return
         cancelScrub()
         player.pause()
         checkpointPosition()
     }
 
     fun updatePlayhead() {
-        if (scrubOriginMs != null) return
+        if (!activeOwner || scrubOriginMs != null) return
         val position = positionMs
         playheadMs = if (durationMs > 1 && position == durationMs - 1) durationMs else position
     }
 
     fun beginScrub(): Boolean {
-        if (!canSeek || scrubOriginMs != null) return false
+        if (!activeOwner || !canSeek || scrubOriginMs != null) return false
         pause()
         scrubOriginMs = positionMs
         player.setSeekParameters(SeekParameters.CLOSEST_SYNC)
@@ -196,17 +241,24 @@ internal class ViewerVideoPlayback(context: Context, uri: Uri, initiallyMuted: B
     }
 
     fun previewScrub(position: Long) {
-        if (scrubOriginMs == null || position == playheadMs) return
+        if (!activeOwner || scrubOriginMs == null || position == playheadMs || durationMs <= 0) return
         playheadMs = position
         val now = SystemClock.uptimeMillis()
-        if (now - lastScrubSeekUptimeMs >= SCRUB_SEEK_INTERVAL_MS) {
+        val elapsed = now - lastScrubSeekUptimeMs
+        if (elapsed >= SCRUB_SEEK_INTERVAL_MS) {
+            cancelPendingScrub()
             lastScrubSeekUptimeMs = now
             player.seekTo(position.coerceIn(0, durationMs - 1))
+        } else {
+            pendingScrubPositionMs = position
+            mainHandler.removeCallbacks(pendingScrubSeek)
+            mainHandler.postDelayed(pendingScrubSeek, SCRUB_SEEK_INTERVAL_MS - elapsed)
         }
     }
 
     fun finishScrub(position: Long) {
-        if (scrubOriginMs == null) return
+        cancelPendingScrub()
+        if (scrubOriginMs == null || !activeOwner) return
         scrubOriginMs = null
         lastScrubSeekUptimeMs = 0L
         player.setScrubbingModeEnabled(false)
@@ -219,7 +271,7 @@ internal class ViewerVideoPlayback(context: Context, uri: Uri, initiallyMuted: B
     }
 
     fun seekPaused(position: Long): Boolean {
-        if (!canSeek || scrubOriginMs != null) return false
+        if (!activeOwner || !canSeek || scrubOriginMs != null) return false
         player.pause()
         positionChanged = true
         player.seekTo(position.coerceIn(0, durationMs - 1))
@@ -231,7 +283,10 @@ internal class ViewerVideoPlayback(context: Context, uri: Uri, initiallyMuted: B
     fun changeMuted(muted: Boolean) {
         if (this.muted == muted) return
         this.muted = muted
-        applyVolume()
+        if (activeOwner) {
+            player.setAudioAttributes(viewerAudioAttributes, !muted)
+            applyVolume()
+        }
     }
 
     /** Lowers the sound while the page leaves the screen, so it fades instead of stopping abruptly. */
@@ -239,7 +294,7 @@ internal class ViewerVideoPlayback(context: Context, uri: Uri, initiallyMuted: B
         val next = value.coerceIn(0f, 1f)
         if (next == fade) return
         fade = next
-        applyVolume()
+        if (activeOwner) applyVolume()
     }
 
     private fun applyVolume() {
@@ -251,24 +306,46 @@ internal class ViewerVideoPlayback(context: Context, uri: Uri, initiallyMuted: B
         ?.let { it.getBitmap(it.width / 2, it.height / 2) }
 
     fun changeSpeed(speed: ViewerVideoSpeed) {
+        if (!activeOwner) return
         player.setPlaybackSpeed(speed.multiplier)
         this.speed = speed
     }
 
     fun attach(view: TextureView) {
+        if (!activeOwner) return
         attachedView = view
         player.setVideoTextureView(view)
     }
 
-    fun release() {
+    private fun cancelPendingScrub() {
+        pendingScrubPositionMs = null
+        mainHandler.removeCallbacks(pendingScrubSeek)
+    }
+
+    private fun onSuperseded() {
+        cancelPendingScrub()
         checkpointPosition()
         scrubOriginMs = null
         canSeek = false
         player.removeListener(this)
+        attachedView?.let(player::clearVideoTextureView)
+        attachedView = null
+    }
+
+    fun release() {
+        cancelPendingScrub()
+        val ownsPlayer = activeOwner
+        if (ownsPlayer) checkpointPosition()
+        scrubOriginMs = null
+        canSeek = false
+        player.removeListener(this)
         if (sharedPlayer != null) {
-            player.stop()
-            player.clearMediaItems()
-            attachedView?.let(player::clearVideoTextureView)
+            if (ownsPlayer) {
+                player.stop()
+                player.clearMediaItems()
+                attachedView?.let(player::clearVideoTextureView)
+                sharedPlayer.owner = null
+            }
             attachedView = null
         } else {
             player.release()
@@ -288,7 +365,7 @@ internal class ViewerVideoPlayback(context: Context, uri: Uri, initiallyMuted: B
 
 @Composable
 internal fun rememberViewerVideo(uri: Uri, muted: Boolean, loadPosition: suspend () -> Long,
-    savePosition: (Long) -> Unit, sharedPlayer: ExoPlayer? = null): ViewerVideoPlayback? {
+    savePosition: (Long) -> Unit, sharedPlayer: SharedViewerPlayer? = null): ViewerVideoPlayback? {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val currentMuted by rememberUpdatedState(muted)
@@ -318,16 +395,20 @@ internal fun rememberViewerVideo(uri: Uri, muted: Boolean, loadPosition: suspend
 }
 
 @Composable
-internal fun ViewerVideoFrame(playback: ViewerVideoPlayback, modifier: Modifier = Modifier) {
+internal fun ViewerVideoFrame(playback: ViewerVideoPlayback, modifier: Modifier = Modifier,
+    fallbackAspectRatio: Float? = null) {
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
-        val aspectRatio = playback.videoSize.aspectRatio
+        val aspectRatio = playback.videoSize.aspectRatio(fallbackAspectRatio)
         val width = minOf(maxWidth, maxHeight * aspectRatio)
         AndroidView(factory = { context ->
             TextureView(context).apply {
                 importantForAccessibility = TextureView.IMPORTANT_FOR_ACCESSIBILITY_NO
                 isOpaque = true
+                keepScreenOn = playback.playing
                 playback.attach(this)
             }
+        }, update = { view ->
+            if (view.keepScreenOn != playback.playing) view.keepScreenOn = playback.playing
         }, modifier = Modifier.size(width, width / aspectRatio))
     }
 }
@@ -335,10 +416,16 @@ internal fun ViewerVideoFrame(playback: ViewerVideoPlayback, modifier: Modifier 
 /** Only a paused video shows a button; while it plays, a tap anywhere on the page pauses it. */
 @Composable
 internal fun ViewerVideoPlayButton(playback: ViewerVideoPlayback, modifier: Modifier = Modifier) {
-    if (playback.playing || playback.scrubbing) return
-    Box(modifier, contentAlignment = Alignment.Center) {
+    val visible = !playback.playing && !playback.scrubbing
+    val animations = LocalKliszaAnimationsEnabled.current
+    val alpha by animateFloatAsState(if (visible) 1f else 0f,
+        if (animations) KliszaMotion.viewerEffects() else snap(), label = "videoPlayAlpha")
+    if (!visible && alpha <= 0.004f) return
+    val semanticsModifier = if (visible) Modifier else Modifier.clearAndSetSemantics { hideFromAccessibility() }
+    Box(modifier.graphicsLayer { this.alpha = alpha.coerceIn(0f, 1f) }.then(semanticsModifier),
+        contentAlignment = Alignment.Center) {
         IconButton(playback::togglePlaying, videoControl(Modifier).testTag("viewer_video_play"),
-            enabled = !playback.failed) {
+            enabled = visible && !playback.failed) {
             Icon(KliszaIcons.Play, stringResource(R.string.viewer_video_play),
                 Modifier.size(KliszaIconSizes.action), tint = KliszaSpecialColors.viewerContent)
         }
@@ -347,22 +434,25 @@ internal fun ViewerVideoPlayButton(playback: ViewerVideoPlayback, modifier: Modi
 
 private const val SCRUB_SEEK_INTERVAL_MS = 33L
 
-private val VideoSize.aspectRatio: Float
-    get() = if (width > 0 && height > 0) width * pixelWidthHeightRatio / height else 1f
+internal fun videoAspectRatio(width: Int, height: Int, pixelRatio: Float = 1f, fallback: Float? = null): Float = when {
+    width > 0 && height > 0 && pixelRatio.isFinite() && pixelRatio > 0f -> width * pixelRatio / height
+    fallback != null && fallback.isFinite() && fallback > 0f -> fallback
+    else -> 1f
+}
+
+private fun VideoSize.aspectRatio(fallback: Float?): Float = videoAspectRatio(width, height, pixelWidthHeightRatio, fallback)
 
 @Composable
 internal fun ViewerVideoControls(playback: ViewerVideoPlayback, onMuted: ((Boolean) -> Unit)?, bottomBarHeight: Dp,
-    modifier: Modifier = Modifier) {
+    modifier: Modifier = Modifier, fallbackAspectRatio: Float? = null, onNotice: (String) -> Unit = {}) {
     val context = LocalContext.current
     val audioManager = remember(context) { context.getSystemService(AudioManager::class.java) }
-    val scope = rememberCoroutineScope()
-    val notice = remember { SnackbarHostState() }
     val volumeMessage = stringResource(R.string.viewer_video_system_muted)
     BoxWithConstraints(modifier) {
         val safe = viewerStableInsets.asPaddingValues()
         val end = safe.calculateEndPadding(LocalLayoutDirection.current)
         val bottom = safe.calculateBottomPadding()
-        val aspect = playback.videoSize.aspectRatio
+        val aspect = playback.videoSize.aspectRatio(fallbackAspectRatio)
         val width = minOf(maxWidth, maxHeight * aspect)
         val height = width / aspect
         val bottomChrome = maxOf(bottom + KliszaSpacing.touchTarget, bottomBarHeight)
@@ -376,14 +466,11 @@ internal fun ViewerVideoControls(playback: ViewerVideoPlayback, onMuted: ((Boole
                     val mute = indicator == AudioIndicator.ON
                     onMuted?.invoke(mute)
                     if (!mute && audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) == 0) {
-                        scope.launch { notice.showSnackbar(volumeMessage) }
+                        onNotice(volumeMessage)
                     }
                 }
             }
         }
-        SnackbarHost(notice, Modifier.align(Alignment.BottomCenter)
-            .padding(bottom = bottomChrome + KliszaSpacing.touchTarget)
-            .padding(horizontal = KliszaSpacing.screen))
     }
 }
 
@@ -406,17 +493,33 @@ private fun VideoAudioButton(indicator: AudioIndicator, enabled: Boolean, onClic
 @Composable
 private fun VideoSpeedButton(playback: ViewerVideoPlayback) {
     var expanded by remember { mutableStateOf(false) }
+    val currentLabel = stringResource(playback.speed.label)
+    val speedDescription = stringResource(R.string.viewer_video_speed, currentLabel)
     Box {
         IconButton({ expanded = true }, videoControl(Modifier).testTag("viewer_video_speed")) {
-            Icon(KliszaIcons.Gauge, stringResource(R.string.viewer_video_speed, stringResource(playback.speed.label)),
-                Modifier.size(KliszaIconSizes.action), tint = KliszaSpecialColors.viewerContent)
+            if (playback.speed == ViewerVideoSpeed.NORMAL) {
+                Icon(KliszaIcons.Gauge, speedDescription,
+                    Modifier.size(KliszaIconSizes.action), tint = KliszaSpecialColors.viewerContent)
+            } else {
+                Text(currentLabel, Modifier.clearAndSetSemantics { contentDescription = speedDescription },
+                    color = KliszaSpecialColors.viewerContent,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
+            }
         }
-        DropdownMenu(expanded, { expanded = false }) {
+        KliszaDropdownMenu(expanded, { expanded = false }) {
+            val activeColor = MaterialTheme.colorScheme.primary
             ViewerVideoSpeed.entries.forEach { speed ->
-                DropdownMenuItem(text = { Text(stringResource(speed.label)) },
+                val isSelected = speed == playback.speed
+                DropdownMenuItem(text = {
+                    Text(stringResource(speed.label),
+                        color = if (isSelected) activeColor else Color.Unspecified,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal)
+                }, trailingIcon = if (isSelected) ({
+                    Icon(KliszaIcons.CircleCheck, null, Modifier.size(KliszaIconSizes.action), tint = activeColor)
+                }) else null,
                     onClick = { playback.changeSpeed(speed); expanded = false },
                     modifier = Modifier.heightIn(min = KliszaSpacing.touchTarget)
-                        .semantics { selected = speed == playback.speed })
+                        .semantics { selected = isSelected })
             }
         }
     }

@@ -21,6 +21,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import pl.nightbosman.klisza.KliszaApplication
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.media.ThumbnailLoader
 
@@ -104,6 +105,7 @@ internal class PrivateAlbumAccess(private val activity: Activity, private val sc
         mutableSession.value?.clearMemory()
         mutableSession.value = null
         mutableError.value = null
+        (activity.applicationContext as? KliszaApplication)?.clearPrivateCaches()
     }
 
     private companion object {

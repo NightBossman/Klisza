@@ -92,6 +92,10 @@ class KliszaApplication : Application(), Configuration.Provider {
         startupPreload.start()
     }
 
+    internal fun clearPrivateCaches() {
+        if (filmstripLoader.isInitialized()) filmstrips.clearPrivateMemory()
+    }
+
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (thumbnailLoader.isInitialized()) thumbnails.trimMemory(level)
