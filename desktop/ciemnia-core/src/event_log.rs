@@ -231,6 +231,7 @@ impl EventLog {
                     ),
                 )
             }
+            BatchExpired { batch_id } => ("INFO", format!("batch={batch_id} expired")),
             FileNameWithMultipleExtensions { file_id, rejected } => (
                 "WARN",
                 format!("file={file_id} multiple-extensions rejected={rejected}"),

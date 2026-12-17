@@ -57,6 +57,10 @@ impl SignatureGuard {
         }
     }
 
+    pub fn is_accepted(&self) -> bool {
+        matches!(self.state, State::Accepted)
+    }
+
     pub fn finish(&self) -> Result<(), ErrorCode> {
         if matches!(self.state, State::Accepted)
             || matches!(&self.state, State::Ftyp { to_eof: true, matched: true, word, .. } if word.is_empty())

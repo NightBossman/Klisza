@@ -2,31 +2,71 @@ use ring::digest::Context;
 use std::{
     fs::File,
     io::{self, BufWriter, Write},
-    sync::mpsc::{self, Receiver, SyncSender},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+        mpsc::{self, Receiver, SyncSender},
+    },
     thread::{self, JoinHandle},
 };
 
 const FRAME_BYTES: usize = 1024 * 1024;
 const WRITE_BYTES: usize = 64 * 1024;
+const INLINE_LIMIT: u64 = 256 * 1024;
 
 struct Frame {
     bytes: Vec<u8>,
     flushed: Option<SyncSender<io::Result<()>>>,
 }
 
-pub(super) struct ChunkOutput {
+struct InlineOutput {
+    output: Option<BufWriter<File>>,
+    hash: Option<Context>,
+    discard: bool,
+}
+
+struct ThreadedOutput {
     sender: Option<SyncSender<Frame>>,
     worker: Option<JoinHandle<io::Result<Context>>>,
     pending: Vec<u8>,
     recycled: Receiver<Vec<u8>>,
+    frame_bytes: usize,
+    aborted: Arc<AtomicBool>,
+}
+
+enum Mode {
+    Inline(InlineOutput),
+    Threaded(ThreadedOutput),
+}
+
+pub(super) struct ChunkOutput {
+    mode: Mode,
 }
 
 impl ChunkOutput {
+    #[cfg(test)]
     pub fn new(file: File, hash: Context) -> io::Result<Self> {
+        Self::with_remaining(file, hash, u64::MAX)
+    }
+
+    pub fn with_remaining(file: File, hash: Context, remaining: u64) -> io::Result<Self> {
+        if remaining <= INLINE_LIMIT {
+            let capacity = (remaining.max(1) as usize).min(WRITE_BYTES);
+            return Ok(Self {
+                mode: Mode::Inline(InlineOutput {
+                    output: Some(BufWriter::with_capacity(capacity, file)),
+                    hash: Some(hash),
+                    discard: false,
+                }),
+            });
+        }
+        let frame_bytes = (remaining.min(FRAME_BYTES as u64) as usize).max(WRITE_BYTES);
+        let aborted = Arc::new(AtomicBool::new(false));
+        let worker_aborted = aborted.clone();
         let (sender, receiver) = mpsc::sync_channel::<Frame>(1);
         let (recycle, recycled) = mpsc::sync_channel(3);
         for _ in 0..2 {
-            recycle.send(Vec::with_capacity(FRAME_BYTES)).unwrap();
+            recycle.send(Vec::with_capacity(frame_bytes)).unwrap();
         }
         let worker = thread::Builder::new()
             .name("ciemnia-write".into())
@@ -37,6 +77,9 @@ impl ChunkOutput {
                 let result = (|| {
                     while let Ok(mut frame) = crate::resource_time!(WorkerReceive, receiver.recv())
                     {
+                        if worker_aborted.load(Ordering::Acquire) {
+                            return Err(closed());
+                        }
                         let written = crate::resource_time!(
                             WorkerWrite,
                             output.write_all(&frame.bytes).and_then(|()| {
@@ -62,21 +105,116 @@ impl ChunkOutput {
                         // Three buffers leave room to return every frame during shutdown.
                         let _ = crate::resource_time!(WorkerRecycle, recycle.send(frame.bytes));
                     }
+                    if worker_aborted.load(Ordering::Acquire) {
+                        return Err(closed());
+                    }
                     crate::resource_time!(WorkerFlush, output.flush())?;
                     Ok(hash)
                 })();
-                // Failed writes must discard unwritten bytes before prefix recovery.
+                // Failed or aborted writes must discard unwritten bytes before recovery.
                 drop(output.into_parts());
                 result
             })?;
         Ok(Self {
-            sender: Some(sender),
-            worker: Some(worker),
-            pending: Vec::with_capacity(FRAME_BYTES),
-            recycled,
+            mode: Mode::Threaded(ThreadedOutput {
+                sender: Some(sender),
+                worker: Some(worker),
+                pending: Vec::with_capacity(frame_bytes),
+                recycled,
+                frame_bytes,
+                aborted,
+            }),
         })
     }
 
+    pub fn write(&mut self, bytes: &[u8], flush: bool) -> io::Result<()> {
+        match &mut self.mode {
+            Mode::Inline(inline) => {
+                let output = inline.output.as_mut().ok_or_else(closed)?;
+                let written = output
+                    .write_all(bytes)
+                    .and_then(|()| if flush { output.flush() } else { Ok(()) });
+                if let Err(error) = written {
+                    inline.discard = true;
+                    return Err(error);
+                }
+                if let Some(hash) = &mut inline.hash {
+                    hash.update(bytes);
+                }
+                Ok(())
+            }
+            Mode::Threaded(threaded) => threaded.write(bytes, flush),
+        }
+    }
+
+    pub fn finish(&mut self) -> io::Result<Context> {
+        match &mut self.mode {
+            Mode::Inline(inline) => {
+                let hash = inline.hash.take().ok_or_else(closed)?;
+                let mut output = inline.output.take().ok_or_else(closed)?;
+                if inline.discard {
+                    drop(output.into_parts());
+                    return Err(closed());
+                }
+                let result = output.flush();
+                drop(output.into_parts());
+                result?;
+                Ok(hash)
+            }
+            Mode::Threaded(threaded) => threaded.finish(),
+        }
+    }
+
+    pub fn barrier(&mut self) -> io::Result<()> {
+        match &mut self.mode {
+            Mode::Inline(inline) => {
+                let output = inline.output.as_mut().ok_or_else(closed)?;
+                if let Err(error) = output.flush() {
+                    inline.discard = true;
+                    return Err(error);
+                }
+                Ok(())
+            }
+            Mode::Threaded(threaded) => threaded.send(true),
+        }
+    }
+
+    pub fn abort(mut self) {
+        match &mut self.mode {
+            Mode::Inline(inline) => {
+                inline.discard = true;
+                inline.hash.take();
+                if let Some(output) = inline.output.take() {
+                    drop(output.into_parts());
+                }
+            }
+            Mode::Threaded(threaded) => {
+                threaded.aborted.store(true, Ordering::Release);
+                threaded.pending.clear();
+                threaded.sender.take();
+                if let Some(worker) = threaded.worker.take() {
+                    let _ = worker.join();
+                }
+            }
+        }
+    }
+
+    pub fn failure(mut self, cause: io::Error) -> io::Error {
+        match &mut self.mode {
+            Mode::Inline(inline) => {
+                inline.discard = true;
+                inline.hash.take();
+                if let Some(output) = inline.output.take() {
+                    drop(output.into_parts());
+                }
+                cause
+            }
+            Mode::Threaded(threaded) => threaded.finish().err().unwrap_or(cause),
+        }
+    }
+}
+
+impl ThreadedOutput {
     fn send(&mut self, flush: bool) -> io::Result<()> {
         let (flushed, acknowledgement) = if flush {
             let (sender, receiver) = mpsc::sync_channel(1);
@@ -101,7 +239,7 @@ impl ChunkOutput {
         Ok(())
     }
 
-    pub fn write(&mut self, mut bytes: &[u8], flush: bool) -> io::Result<()> {
+    fn write(&mut self, mut bytes: &[u8], flush: bool) -> io::Result<()> {
         if flush {
             if !self.pending.is_empty() {
                 self.send(true)?;
@@ -113,17 +251,17 @@ impl ChunkOutput {
             return Ok(());
         }
         while !bytes.is_empty() {
-            let count = (FRAME_BYTES - self.pending.len()).min(bytes.len());
+            let count = (self.frame_bytes - self.pending.len()).min(bytes.len());
             crate::resource_time!(Copy, self.pending.extend_from_slice(&bytes[..count]));
             bytes = &bytes[count..];
-            if self.pending.len() == FRAME_BYTES {
+            if self.pending.len() == self.frame_bytes {
                 self.send(false)?;
             }
         }
         Ok(())
     }
 
-    pub fn finish(&mut self) -> io::Result<Context> {
+    fn finish(&mut self) -> io::Result<Context> {
         if !self.pending.is_empty() {
             let _ = self.send(false);
         }
@@ -137,20 +275,24 @@ impl ChunkOutput {
                 .map_err(|_| closed())
         )?
     }
-
-    pub fn barrier(&mut self) -> io::Result<()> {
-        self.send(true)
-    }
-
-    pub fn failure(mut self, cause: io::Error) -> io::Error {
-        self.finish().err().unwrap_or(cause)
-    }
 }
 
 impl Drop for ChunkOutput {
     fn drop(&mut self) {
-        if self.worker.is_some() {
-            let _ = self.finish();
+        match &mut self.mode {
+            Mode::Inline(inline) => {
+                if let Some(mut output) = inline.output.take() {
+                    if !inline.discard {
+                        let _ = output.flush();
+                    }
+                    drop(output.into_parts());
+                }
+            }
+            Mode::Threaded(threaded) => {
+                if threaded.worker.is_some() {
+                    let _ = threaded.finish();
+                }
+            }
         }
     }
 }
@@ -178,6 +320,13 @@ mod tests {
         ))
     }
 
+    fn threaded(output: &ChunkOutput) -> &ThreadedOutput {
+        match &output.mode {
+            Mode::Threaded(threaded) => threaded,
+            Mode::Inline(_) => panic!("expected threaded output"),
+        }
+    }
+
     #[test]
     fn barriers_preserve_the_worker_buffers_and_hash_across_requests() {
         let path = path();
@@ -187,17 +336,20 @@ mod tests {
             Context::new(&ring::digest::SHA256),
         )
         .unwrap();
-        let worker = output.worker.as_ref().unwrap().thread().id();
+        let worker = threaded(&output).worker.as_ref().unwrap().thread().id();
         let mut buffers = std::collections::HashSet::new();
         for (index, chunk) in bytes.chunks(FRAME_BYTES + 39).enumerate() {
             output.write(chunk, index == 0).unwrap();
             output.barrier().unwrap();
-            assert_eq!(output.worker.as_ref().unwrap().thread().id(), worker);
+            assert_eq!(
+                threaded(&output).worker.as_ref().unwrap().thread().id(),
+                worker
+            );
             assert_eq!(
                 std::fs::read(&path).unwrap(),
                 bytes[..((index + 1) * (FRAME_BYTES + 39)).min(bytes.len())]
             );
-            buffers.insert(output.pending.as_ptr() as usize);
+            buffers.insert(threaded(&output).pending.as_ptr() as usize);
             assert!(buffers.len() <= 3);
         }
         output.barrier().unwrap();
@@ -217,15 +369,16 @@ mod tests {
             Context::new(&ring::digest::SHA256),
         )
         .unwrap();
-        let mut buffers = std::collections::HashSet::from([output.pending.as_ptr() as usize]);
+        let mut buffers =
+            std::collections::HashSet::from([threaded(&output).pending.as_ptr() as usize]);
         output.write(&bytes[..64 * 1024], true).unwrap();
         assert_eq!(std::fs::read(&path).unwrap(), bytes[..64 * 1024]);
-        buffers.insert(output.pending.as_ptr() as usize);
+        buffers.insert(threaded(&output).pending.as_ptr() as usize);
         for fragment in bytes[64 * 1024..].chunks(15_937) {
             output.write(fragment, false).unwrap();
-            assert_eq!(output.pending.capacity(), FRAME_BYTES);
-            assert!(output.pending.len() < FRAME_BYTES);
-            buffers.insert(output.pending.as_ptr() as usize);
+            assert_eq!(threaded(&output).pending.capacity(), FRAME_BYTES);
+            assert!(threaded(&output).pending.len() < FRAME_BYTES);
+            buffers.insert(threaded(&output).pending.as_ptr() as usize);
             assert!(buffers.len() <= 3);
         }
         let hash = output.finish().unwrap().finish();
@@ -234,8 +387,8 @@ mod tests {
             ring::digest::digest(&ring::digest::SHA256, &bytes).as_ref()
         );
         assert_eq!(std::fs::read(&path).unwrap(), bytes);
-        buffers.insert(output.pending.as_ptr() as usize);
-        let returned: Vec<_> = output.recycled.try_iter().collect();
+        buffers.insert(threaded(&output).pending.as_ptr() as usize);
+        let returned: Vec<_> = threaded(&output).recycled.try_iter().collect();
         assert_eq!(returned.len(), 2);
         for buffer in returned {
             assert!(buffer.is_empty());
@@ -243,8 +396,8 @@ mod tests {
             buffers.insert(buffer.as_ptr() as usize);
         }
         assert_eq!(buffers.len(), 3);
-        assert!(output.worker.is_none());
-        assert!(output.sender.is_none());
+        assert!(threaded(&output).worker.is_none());
+        assert!(threaded(&output).sender.is_none());
         std::fs::remove_file(path).unwrap();
     }
 
@@ -284,5 +437,41 @@ mod tests {
         assert_eq!(original.kind(), expected.kind());
         assert_eq!(original.raw_os_error(), expected.raw_os_error());
         std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn small_files_stay_inline_and_abort_discards_buffered_bytes() {
+        let inline_path = path();
+        let bytes = media::jpeg_payload(128 * 1024);
+        let mut inline = ChunkOutput::with_remaining(
+            File::create(&inline_path).unwrap(),
+            Context::new(&ring::digest::SHA256),
+            bytes.len() as u64,
+        )
+        .unwrap();
+        assert!(matches!(inline.mode, Mode::Inline(_)));
+        inline.write(&bytes[..32 * 1024], false).unwrap();
+        inline.barrier().unwrap();
+        inline.write(&bytes[32 * 1024..], false).unwrap();
+        let digest = inline.finish().unwrap().finish();
+        assert_eq!(
+            digest.as_ref(),
+            ring::digest::digest(&ring::digest::SHA256, &bytes).as_ref()
+        );
+        assert_eq!(std::fs::read(&inline_path).unwrap(), bytes);
+        std::fs::remove_file(inline_path).unwrap();
+
+        let abort_path = path();
+        let mut aborted = ChunkOutput::with_remaining(
+            File::create(&abort_path).unwrap(),
+            Context::new(&ring::digest::SHA256),
+            300 * 1024,
+        )
+        .unwrap();
+        assert_eq!(threaded(&aborted).frame_bytes, 300 * 1024);
+        aborted.write(&bytes[..64 * 1024], false).unwrap();
+        aborted.abort();
+        assert!(std::fs::read(&abort_path).unwrap().is_empty());
+        std::fs::remove_file(abort_path).unwrap();
     }
 }

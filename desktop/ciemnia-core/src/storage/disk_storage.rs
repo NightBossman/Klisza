@@ -16,11 +16,12 @@ use std::{
     io::{Read, Write},
     path::{Path, PathBuf},
     sync::Arc,
-    time::{Duration, SystemTime},
+    time::{Duration, Instant, SystemTime},
 };
 
 const SPACE_RESERVE: u64 = 1 << 30;
 const RETENTION: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+const BATCH_IDLE_TIMEOUT: Duration = Duration::from_secs(15 * 60);
 
 #[path = "chunk_output.rs"]
 mod chunk_output;
@@ -61,6 +62,41 @@ struct ActiveFile {
 struct Rejection {
     batch_id: String,
     code: ErrorCode,
+}
+
+#[derive(Default)]
+struct BatchSummary {
+    received: u64,
+    deduplicated: u64,
+    received_bytes: u64,
+    received_videos: u64,
+    common_folder: Option<PathBuf>,
+    mixed_folders: bool,
+}
+
+impl BatchSummary {
+    fn total(&self) -> u64 {
+        self.received.saturating_add(self.deduplicated)
+    }
+
+    fn record(&mut self, entry: &Entry) {
+        if entry.receipt.via == ReceiptVia::Dedup {
+            self.deduplicated += 1;
+        } else {
+            self.received += 1;
+            self.received_bytes = self.received_bytes.saturating_add(entry.size);
+            if entry.request.mime_type.starts_with("video/") {
+                self.received_videos += 1;
+            }
+        }
+        let path = entry.save_root.join(&entry.receipt.relative_path);
+        let folder = path.parent().unwrap_or(&entry.save_root).to_path_buf();
+        if let Some(previous) = &self.common_folder {
+            self.mixed_folders |= previous != &folder;
+        } else {
+            self.common_folder = Some(folder);
+        }
+    }
 }
 
 impl ActiveFile {
@@ -112,7 +148,9 @@ pub struct DiskStorage {
     albums: AlbumFolders,
     journal: Journal,
     batches: HashMap<String, OpenBatchRequest>,
-    batch_received: HashMap<String, u64>,
+    batch_summaries: HashMap<String, BatchSummary>,
+    batch_activity: HashMap<String, Instant>,
+    batch_idle_timeout: Duration,
     rejections: HashMap<String, Rejection>,
     files: HashMap<String, ActiveFile>,
     chunk_outputs: HashMap<String, ChunkOutput>,
@@ -123,13 +161,139 @@ impl DiskStorage {
     pub fn batch_progress(&self, batch_id: &str) -> Option<(u64, u64)> {
         self.batches.get(batch_id).map(|batch| {
             (
-                self.batch_received.get(batch_id).copied().unwrap_or(0),
+                self.batch_summaries
+                    .get(batch_id)
+                    .map_or(0, BatchSummary::total),
                 batch.item_count,
             )
         })
     }
     pub fn set_max_file_bytes(&mut self, limit: u64) {
         self.max_file_bytes = limit;
+    }
+    pub fn set_batch_idle_timeout(&mut self, timeout: Duration) {
+        self.batch_idle_timeout = timeout;
+    }
+    fn touch_batch(&mut self, batch_id: &str) {
+        if self.batches.contains_key(batch_id) {
+            self.batch_activity
+                .insert(batch_id.to_owned(), Instant::now());
+        }
+    }
+    fn batch_has_active_chunk(&self, batch_id: &str) -> bool {
+        self.active_chunks.iter().any(|file_id| {
+            self.files
+                .get(file_id)
+                .is_some_and(|file| file.metadata.request.batch_id == batch_id)
+        })
+    }
+    fn save_rejections(&self, rejections: &HashMap<String, Rejection>) -> StorageResult<()> {
+        atomic_json(
+            self.disk.as_ref(),
+            &self.data_root.join("batch-rejections.json"),
+            rejections,
+        )
+    }
+    fn remove_rejection(&mut self, file_id: &str) -> StorageResult<()> {
+        if !self.rejections.contains_key(file_id) {
+            return Ok(());
+        }
+        let mut rejections = self.rejections.clone();
+        rejections.remove(file_id);
+        self.save_rejections(&rejections)?;
+        self.rejections = rejections;
+        Ok(())
+    }
+    fn find_journal_file(
+        &self,
+        file_id: &str,
+        sha256: Option<&str>,
+    ) -> StorageResult<Option<Entry>> {
+        if let Some(hash) = sha256 {
+            let mut matched = None;
+            self.journal.for_hash(hash, |entry| {
+                if matched.is_none() && entry.receipt.file_id == file_id {
+                    matched = Some(entry);
+                }
+                Ok(())
+            })?;
+            if matched.is_some() {
+                return Ok(matched);
+            }
+        }
+        self.journal.find_by_file_id(file_id)
+    }
+    pub fn expire_idle_batch_ids(&mut self) -> StorageResult<Vec<String>> {
+        if self.batches.is_empty() {
+            return Ok(Vec::new());
+        }
+        let now = Instant::now();
+        let mut expired: Vec<String> =
+            self.batches
+                .keys()
+                .filter(|batch_id| {
+                    !self.batch_has_active_chunk(batch_id)
+                        && self.batch_activity.get(*batch_id).is_some_and(|last| {
+                            now.duration_since(*last) >= self.batch_idle_timeout
+                        })
+                })
+                .cloned()
+                .collect();
+        if expired.is_empty() {
+            return Ok(Vec::new());
+        }
+        expired.sort();
+        let mut batches = self.batches.clone();
+        for batch_id in &expired {
+            batches.remove(batch_id);
+        }
+        atomic_json(
+            self.disk.as_ref(),
+            &self.data_root.join("batches.json"),
+            &batches,
+        )?;
+        self.batches = batches;
+        for batch_id in &expired {
+            self.batch_summaries.remove(batch_id);
+            self.batch_activity.remove(batch_id);
+        }
+        if self
+            .rejections
+            .values()
+            .any(|rejection| !self.batches.contains_key(&rejection.batch_id))
+        {
+            let mut rejections = self.rejections.clone();
+            rejections.retain(|_, rejection| self.batches.contains_key(&rejection.batch_id));
+            self.save_rejections(&rejections)?;
+            self.rejections = rejections;
+        }
+        for batch_id in &expired {
+            self.events.emit(ServerEvent::BatchExpired {
+                batch_id: batch_id.clone(),
+            });
+        }
+        Ok(expired)
+    }
+    fn prune_stale_files(&mut self) -> StorageResult<()> {
+        let stale_ids: Vec<String> = self
+            .files
+            .iter()
+            .filter(|(id, file)| {
+                !self.active_chunks.contains(*id)
+                    && file.metadata.publishing.is_none()
+                    && stale(&file.part())
+                        .unwrap_or_else(|_| stale(&file.sidecar()).unwrap_or(false))
+            })
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in stale_ids {
+            let _ = self.close_session(&id);
+            if let Some(file) = self.files.remove(&id) {
+                remove_if_exists(&file.part())?;
+                remove_if_exists(&file.sidecar())?;
+            }
+        }
+        Ok(())
     }
     fn try_existing(&mut self, file: &mut ActiveFile) -> StorageResult<Option<Receipt>> {
         let request = &file.metadata.request;
@@ -145,7 +309,19 @@ impl DiskStorage {
                 invalid_type = true;
                 return Ok(());
             }
+            if invalid_type || same_folder.is_some() {
+                return Ok(());
+            }
             if !safe_relative(&entry.receipt.relative_path, false) {
+                return Ok(());
+            }
+            let parent = entry
+                .receipt
+                .relative_path
+                .rsplit_once('/')
+                .map_or("", |(parent, _)| parent);
+            let is_same_folder = entry.save_root == file.root && parent == file.metadata.folder;
+            if !is_same_folder && source.is_some() {
                 return Ok(());
             }
             let source_path = entry.save_root.join(&entry.receipt.relative_path);
@@ -154,12 +330,7 @@ impl DiskStorage {
             {
                 return Ok(());
             }
-            let parent = entry
-                .receipt
-                .relative_path
-                .rsplit_once('/')
-                .map_or("", |(parent, _)| parent);
-            if entry.save_root == file.root && parent == file.metadata.folder {
+            if is_same_folder {
                 same_folder = Some(entry.clone());
             }
             source = Some(entry);
@@ -177,7 +348,7 @@ impl DiskStorage {
                 via: ReceiptVia::Dedup,
             });
             file.save(self.disk.as_ref())?;
-            return self.finalize(file).map(Some);
+            return self.finalize(file, true).map(Some);
         }
         let Some(entry) = source else {
             return Ok(None);
@@ -199,29 +370,22 @@ impl DiskStorage {
             }
             return Err(io_error(error));
         }
-        if let Err(error) = verify(&file.part(), request) {
-            remove_if_exists(&file.part())?;
-            remove_if_exists(&file.sidecar())?;
-            file.metadata.via = ReceiptVia::Upload;
-            return match error {
-                StorageError::Protocol(ErrorCode::F2 | ErrorCode::F3) => Ok(None),
-                other => Err(other),
-            };
-        }
-        file.signature = FileGuard::new(&request.file_name, &request.mime_type)?.signature_guard();
-        let mut input = File::open(file.part()).map_err(io_error)?;
-        let mut buffer = [0; 64 * 1024];
-        loop {
-            let count = input.read(&mut buffer).map_err(io_error)?;
-            if count == 0 {
-                break;
+        let (hash, signature) = match verify_and_state(&file.part(), request) {
+            Ok(state) => state,
+            Err(error) => {
+                remove_if_exists(&file.part())?;
+                remove_if_exists(&file.sidecar())?;
+                file.metadata.via = ReceiptVia::Upload;
+                return match error {
+                    StorageError::Protocol(ErrorCode::F2 | ErrorCode::F3) => Ok(None),
+                    other => Err(other),
+                };
             }
-            file.hash.update(&buffer[..count]);
-            file.signature.push(&buffer[..count])?;
-            file.offset += count as u64;
-        }
-        drop(input);
-        self.finalize(file).map(Some)
+        };
+        file.hash = hash;
+        file.signature = signature;
+        file.offset = request.size;
+        self.finalize(file, false).map(Some)
     }
 
     pub fn open(
@@ -250,7 +414,9 @@ impl DiskStorage {
             journal: Journal::open(data_root)?,
             albums: AlbumFolders::open(data_root)?,
             batches,
-            batch_received: HashMap::new(),
+            batch_summaries: HashMap::new(),
+            batch_activity: HashMap::new(),
+            batch_idle_timeout: BATCH_IDLE_TIMEOUT,
             rejections: read_json_or(&data_root.join("batch-rejections.json"), HashMap::new())?,
             files: HashMap::new(),
             chunk_outputs: HashMap::new(),
@@ -259,22 +425,35 @@ impl DiskStorage {
         if storage.rejections.len() > 4096 {
             return Err(ErrorCode::C6.into());
         }
+        let initial_rejections = storage.rejections.len();
         storage
             .rejections
             .retain(|_, rejection| storage.batches.contains_key(&rejection.batch_id));
         storage.set_destination(&root, layout, strategy)?;
         storage.finish_rename()?;
         storage.recover()?;
-        storage.batch_received.clear();
-        storage.journal.find(|entry| {
-            if storage.batches.contains_key(&entry.request.batch_id) {
-                *storage
-                    .batch_received
-                    .entry(entry.request.batch_id.clone())
-                    .or_default() += 1;
-            }
-            false
-        })?;
+        let now = Instant::now();
+        for batch_id in storage.batches.keys() {
+            storage.batch_activity.insert(batch_id.clone(), now);
+        }
+        storage.batch_summaries.clear();
+        if !storage.batches.is_empty() {
+            let ids: Vec<String> = storage.batches.keys().cloned().collect();
+            let needles: Vec<&str> = ids.iter().map(String::as_str).collect();
+            storage.journal.for_matching_lines(&needles, |entry| {
+                if storage.batches.contains_key(&entry.request.batch_id) {
+                    storage
+                        .batch_summaries
+                        .entry(entry.request.batch_id.clone())
+                        .or_default()
+                        .record(entry);
+                    storage.rejections.remove(&entry.receipt.file_id);
+                }
+            })?;
+        }
+        if storage.rejections.len() != initial_rejections {
+            storage.save_rejections(&storage.rejections)?;
+        }
         Ok(storage)
     }
 
@@ -312,14 +491,27 @@ impl DiskStorage {
     }
 
     fn recover(&mut self) -> StorageResult<()> {
-        for root in &self.roots {
+        let current_root = self.root.clone();
+        'roots: for root in self.roots.clone() {
+            let is_current = root == current_root;
             let temporary = root.join(".ciemnia/tmp");
-            reject_link(&root.join(".ciemnia"))?;
-            reject_link(&temporary)?;
+            for check in [&root.join(".ciemnia"), &temporary] {
+                match reject_link(check) {
+                    Ok(()) => (),
+                    Err(StorageError::Protocol(ErrorCode::C3)) if !is_current => continue 'roots,
+                    Err(error) => return Err(error),
+                }
+            }
             let entries = match fs::read_dir(&temporary) {
                 Ok(entries) => entries,
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
-                Err(error) => return Err(io_error(error)),
+                Err(error) => {
+                    let mapped = io_error(error);
+                    if !is_current && mapped == StorageError::Protocol(ErrorCode::C3) {
+                        continue;
+                    }
+                    return Err(mapped);
+                }
             };
             for entry in entries {
                 let path = entry.map_err(io_error)?.path();
@@ -344,8 +536,7 @@ impl DiskStorage {
                 let part = path.with_extension("part");
                 reject_link(&part)?;
                 if self
-                    .journal
-                    .find(|entry| entry.receipt.file_id == metadata.request.file_id)?
+                    .find_journal_file(&metadata.request.file_id, Some(&metadata.request.sha256))?
                     .is_some()
                 {
                     remove_if_exists(&part)?;
@@ -369,25 +560,39 @@ impl DiskStorage {
                     offset: 0,
                     needs_reload: false,
                 };
-                if part.exists() {
-                    let mut input = File::open(&part).map_err(io_error)?;
-                    let mut buffer = [0; 64 * 1024];
-                    loop {
-                        let count = input.read(&mut buffer).map_err(io_error)?;
-                        if count == 0 {
-                            break;
-                        }
-                        active.hash.update(&buffer[..count]);
-                        if let Err(code) = active.signature.push(&buffer[..count]) {
-                            active.metadata.failure = Some(code);
-                        }
-                        active.offset += count as u64;
-                    }
-                    if active.offset > active.metadata.request.size {
+                let part_meta = match fs::metadata(&part) {
+                    Ok(meta) => Some(meta),
+                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+                    Err(error) => return Err(io_error(error)),
+                };
+                if let Some(file_meta) = part_meta {
+                    let file_len = file_meta.len();
+                    if file_len > active.metadata.request.size {
                         active.metadata.failure = Some(ErrorCode::F4);
+                    } else {
+                        let mut input = File::open(&part).map_err(io_error)?;
+                        let mut buffer = [0; 64 * 1024];
+                        let mut inspected = 0u64;
+                        loop {
+                            let count = input.read(&mut buffer).map_err(io_error)?;
+                            if count == 0 {
+                                break;
+                            }
+                            active.hash.update(&buffer[..count]);
+                            if let Err(code) = active.signature.push(&buffer[..count]) {
+                                active.metadata.failure = Some(code);
+                                break;
+                            }
+                            inspected += count as u64;
+                            if active.signature.is_accepted() && inspected < file_len {
+                                // Defer hashing the full prefix until this upload is actually resumed.
+                                active.needs_reload = true;
+                                break;
+                            }
+                        }
+                        active.offset = file_len;
                     }
                     if active.metadata.failure.is_some() {
-                        drop(input);
                         remove_if_exists(&part)?;
                         active.save(self.disk.as_ref())?;
                     }
@@ -403,7 +608,18 @@ impl DiskStorage {
                     return Err(ErrorCode::C6.into());
                 }
             }
-            for entry in fs::read_dir(&temporary).map_err(io_error)? {
+            let cleanup_entries = match fs::read_dir(&temporary) {
+                Ok(entries) => entries,
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(error) => {
+                    let mapped = io_error(error);
+                    if !is_current && mapped == StorageError::Protocol(ErrorCode::C3) {
+                        continue;
+                    }
+                    return Err(mapped);
+                }
+            };
+            for entry in cleanup_entries {
                 let path = entry.map_err(io_error)?.path();
                 if path.extension().is_some_and(|e| e == "part")
                     && !path.with_extension("json").exists()
@@ -441,8 +657,8 @@ impl DiskStorage {
         Ok(())
     }
 
-    fn finalize(&mut self, file: &mut ActiveFile) -> StorageResult<Receipt> {
-        if file.needs_reload {
+    fn finalize(&mut self, file: &mut ActiveFile, verified_target: bool) -> StorageResult<Receipt> {
+        if file.metadata.publishing.is_none() && file.needs_reload {
             file.reload_prefix()?;
         }
         let request = &file.metadata.request;
@@ -476,22 +692,32 @@ impl DiskStorage {
                 .sync_all()
                 .map_err(io_error)?;
         }
+        let mut already_verified = verified_target;
         loop {
             let receipt = match &file.metadata.publishing {
                 Some(receipt) => receipt.clone(),
-                None => self.destination(file)?,
+                None => {
+                    let receipt = self.destination(file)?;
+                    if receipt.via == ReceiptVia::Dedup {
+                        already_verified = true;
+                    }
+                    receipt
+                }
             };
             file.metadata.publishing = Some(receipt.clone());
             file.save(self.disk.as_ref())?;
             let target = file.root.join(&receipt.relative_path);
             reject_link(&target)?;
             if receipt.via == ReceiptVia::Dedup {
-                verify(&target, &file.metadata.request)?;
+                if !already_verified {
+                    verify(&target, &file.metadata.request)?;
+                }
             } else if file.part().exists() {
                 match self.disk.move_file(&file.part(), &target, false) {
                     Ok(()) => (),
                     Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
                         file.metadata.publishing = None;
+                        already_verified = false;
                         file.save(self.disk.as_ref())?;
                         continue;
                     }
@@ -503,19 +729,24 @@ impl DiskStorage {
             self.disk
                 .set_times(&target, file.metadata.request.mtime_ms)
                 .map_err(io_error)?;
-            let appended = self.journal.append(&Entry {
+            let entry = Entry {
                 receipt: receipt.clone(),
                 size: file.metadata.request.size,
                 album_id: file.metadata.request.album.album_id.clone(),
                 save_root: file.root.clone(),
                 request: file.metadata.request.clone(),
-            })?;
-            if appended && self.batches.contains_key(&file.metadata.request.batch_id) {
-                *self
-                    .batch_received
-                    .entry(file.metadata.request.batch_id.clone())
-                    .or_default() += 1;
+            };
+            let appended = self.journal.append(&entry)?;
+            if appended {
+                if self.batches.contains_key(&entry.request.batch_id) {
+                    self.batch_summaries
+                        .entry(entry.request.batch_id.clone())
+                        .or_default()
+                        .record(&entry);
+                }
+                self.remove_rejection(&entry.receipt.file_id)?;
             }
+            self.touch_batch(&file.metadata.request.batch_id.clone());
             remove_if_exists(&file.part())?;
             remove_if_exists(&file.sidecar())?;
             return Ok(receipt);
@@ -593,12 +824,9 @@ impl Storage for DiskStorage {
                 code,
             },
         );
-        atomic_json(
-            self.disk.as_ref(),
-            &self.data_root.join("batch-rejections.json"),
-            &rejections,
-        )?;
+        self.save_rejections(&rejections)?;
         self.rejections = rejections;
+        self.touch_batch(batch_id);
         Ok(())
     }
     fn status(&self) -> StorageResult<StorageStatus> {
@@ -615,23 +843,29 @@ impl Storage for DiskStorage {
         }
         if let Some(previous) = self.batches.get(&request.batch_id) {
             return if previous.same_batch(&request) {
+                self.touch_batch(&request.batch_id);
                 Ok(())
             } else {
                 Err(ErrorCode::X1.into())
             };
         }
         if self.batches.len() >= 256 {
+            let _ = self.expire_idle_batch_ids();
+        }
+        if self.batches.len() >= 256 {
             return Err(ErrorCode::X1.into());
         }
         let mut batches = self.batches.clone();
+        let batch_id = request.batch_id.clone();
         let (item_count, video_count) = (request.item_count, request.video_count);
-        batches.insert(request.batch_id.clone(), request);
+        batches.insert(batch_id.clone(), request);
         atomic_json(
             self.disk.as_ref(),
             &self.data_root.join("batches.json"),
             &batches,
         )?;
         self.batches = batches;
+        self.batch_activity.insert(batch_id, Instant::now());
         self.events.emit(ServerEvent::BatchStarted {
             item_count,
             video_count,
@@ -643,43 +877,22 @@ impl Storage for DiskStorage {
         if !self.batches.contains_key(batch_id) {
             return Err(ErrorCode::X1.into());
         }
+        let summary = self.batch_summaries.get(batch_id);
         let mut response = FinishBatchResponse {
-            received: 0,
-            deduplicated: 0,
+            received: summary.map_or(0, |item| item.received),
+            deduplicated: summary.map_or(0, |item| item.deduplicated),
             failed: vec![],
         };
-        let mut received_bytes = 0u64;
-        let mut received_videos = 0u64;
-        let mut common_folder = None;
-        let mut mixed_folders = false;
+        let received_bytes = summary.map_or(0, |item| item.received_bytes);
+        let received_videos = summary.map_or(0, |item| item.received_videos);
+        let common_folder = summary.and_then(|item| item.common_folder.clone());
+        let mixed_folders = summary.is_some_and(|item| item.mixed_folders);
         let mut rejected: HashMap<_, _> = self
             .rejections
             .iter()
             .filter(|(_, rejection)| rejection.batch_id == batch_id)
             .map(|(id, rejection)| (id.clone(), rejection.code))
             .collect();
-        self.journal.find(|entry| {
-            if entry.request.batch_id == batch_id {
-                rejected.remove(&entry.receipt.file_id);
-                if entry.receipt.via == ReceiptVia::Dedup {
-                    response.deduplicated += 1;
-                } else {
-                    response.received += 1;
-                    received_bytes = received_bytes.saturating_add(entry.size);
-                    if entry.request.mime_type.starts_with("video/") {
-                        received_videos += 1;
-                    }
-                }
-                let path = entry.save_root.join(&entry.receipt.relative_path);
-                let folder = path.parent().unwrap_or(&entry.save_root).to_path_buf();
-                if let Some(previous) = &common_folder {
-                    mixed_folders |= previous != &folder;
-                } else {
-                    common_folder = Some(folder);
-                }
-            }
-            false
-        })?;
         for file in self
             .files
             .values()
@@ -706,9 +919,18 @@ impl Storage for DiskStorage {
             &batches,
         )?;
         self.batches = batches;
-        self.batch_received.remove(batch_id);
-        self.rejections
-            .retain(|_, rejection| rejection.batch_id != batch_id);
+        self.batch_summaries.remove(batch_id);
+        self.batch_activity.remove(batch_id);
+        if self
+            .rejections
+            .values()
+            .any(|rejection| rejection.batch_id == batch_id)
+        {
+            let mut rejections = self.rejections.clone();
+            rejections.retain(|_, rejection| rejection.batch_id != batch_id);
+            self.save_rejections(&rejections)?;
+            self.rejections = rejections;
+        }
         let mut rejection_counts = vec![];
         for code in rejected.values() {
             if let Some((_, count)) = rejection_counts.iter_mut().find(|(value, _)| value == code) {
@@ -737,10 +959,8 @@ impl Storage for DiskStorage {
         if !self.batches.contains_key(&request.batch_id) {
             return Err(ErrorCode::X1.into());
         }
-        if let Some(entry) = self
-            .journal
-            .find(|e| e.receipt.file_id == request.file_id)?
-        {
+        self.touch_batch(&request.batch_id);
+        if let Some(entry) = self.find_journal_file(&request.file_id, Some(&request.sha256))? {
             if entry.request != request {
                 return Err(ErrorCode::X1.into());
             }
@@ -749,8 +969,13 @@ impl Storage for DiskStorage {
                 &entry.save_root.join(&entry.receipt.relative_path),
                 &request,
             )?;
+            self.close_session(&request.file_id)?;
+            if let Some(file) = self.files.remove(&request.file_id) {
+                remove_if_exists(&file.part())?;
+                remove_if_exists(&file.sidecar())?;
+            }
             return Ok(DeclareFileResponse::AlreadyReceived {
-                receipt: self.commit_file(&request.file_id)?.receipt,
+                receipt: entry.receipt,
             });
         }
         if let Some(file) = self.files.get_mut(&request.file_id)
@@ -778,6 +1003,9 @@ impl Storage for DiskStorage {
             return Ok(DeclareFileResponse::Upload {
                 offset: file.offset,
             });
+        }
+        if self.files.len() >= 4096 {
+            self.prune_stale_files()?;
         }
         if self.files.len() >= 4096 {
             return Err(ErrorCode::X1.into());
@@ -827,10 +1055,7 @@ impl Storage for DiskStorage {
             &format!(".ciemnia/tmp/{}.part", file.metadata.request.file_id),
         )?;
         remove_if_exists(&file.part())?;
-        File::create_new(file.part())
-            .map_err(io_error)?
-            .sync_all()
-            .map_err(io_error)?;
+        File::create_new(file.part()).map_err(io_error)?;
         if let Err(error) = file.save(self.disk.as_ref()) {
             remove_if_exists(&file.part())?;
             return Err(error);
@@ -860,6 +1085,8 @@ impl Storage for DiskStorage {
             return Err(StorageError::Offset(file.offset));
         }
         if self.chunk_outputs.contains_key(file_id) {
+            let batch_id = self.files[file_id].metadata.request.batch_id.clone();
+            self.touch_batch(&batch_id);
             self.active_chunks.insert(file_id.into());
             return Ok(());
         }
@@ -874,6 +1101,8 @@ impl Storage for DiskStorage {
             self.close_session(&idle)?;
         }
         let file = self.files.get(file_id).ok_or(ErrorCode::X1)?;
+        let batch_id = file.metadata.request.batch_id.clone();
+        let remaining = file.metadata.request.size.saturating_sub(file.offset);
         check_parents(&file.root, &format!(".ciemnia/tmp/{file_id}.part"))?;
         let output = OpenOptions::new()
             .append(true)
@@ -881,13 +1110,21 @@ impl Storage for DiskStorage {
             .map_err(io_error)?;
         self.chunk_outputs.insert(
             file_id.into(),
-            ChunkOutput::new(output, file.hash.clone()).map_err(io_error)?,
+            ChunkOutput::with_remaining(output, file.hash.clone(), remaining).map_err(io_error)?,
         );
+        self.touch_batch(&batch_id);
         self.active_chunks.insert(file_id.into());
         Ok(())
     }
     fn end_chunk(&mut self, file_id: &str) -> StorageResult<()> {
         self.active_chunks.remove(file_id);
+        if let Some(batch_id) = self
+            .files
+            .get(file_id)
+            .map(|file| file.metadata.request.batch_id.clone())
+        {
+            self.touch_batch(&batch_id);
+        }
         if let Some(output) = self.chunk_outputs.get_mut(file_id)
             && let Err(error) = output.barrier()
         {
@@ -927,6 +1164,17 @@ impl Storage for DiskStorage {
         }
         result
     }
+    fn next_batch_expiry(&self) -> Option<Instant> {
+        self.batches
+            .keys()
+            .filter(|batch_id| !self.batch_has_active_chunk(batch_id))
+            .filter_map(|batch_id| self.batch_activity.get(batch_id))
+            .map(|last| *last + self.batch_idle_timeout)
+            .min()
+    }
+    fn expire_idle_batches(&mut self) -> StorageResult<()> {
+        self.expire_idle_batch_ids().map(|_| ())
+    }
     fn write_chunk(&mut self, file_id: &str, bytes: &[u8]) -> StorageResult<u64> {
         if !self.chunk_outputs.contains_key(file_id) {
             self.finish_rename()?;
@@ -959,7 +1207,9 @@ impl Storage for DiskStorage {
         if let Err(code) = crate::resource_time!(Signature, file.signature.push(bytes)) {
             file.metadata.failure = Some(code);
             file.save(self.disk.as_ref())?;
-            self.chunk_outputs.remove(file_id);
+            if let Some(output) = self.chunk_outputs.remove(file_id) {
+                output.abort();
+            }
             self.active_chunks.remove(file_id);
             drop(uncached);
             remove_if_exists(&file.part())?;
@@ -992,10 +1242,11 @@ impl Storage for DiskStorage {
     fn commit_file(&mut self, file_id: &str) -> StorageResult<CommitFileResponse> {
         self.close_session(file_id)?;
         self.finish_rename()?;
-        if let Some(entry) = self
-            .journal
-            .find(|entry| entry.receipt.file_id == file_id)?
-        {
+        let known_hash = self
+            .files
+            .get(file_id)
+            .map(|file| file.metadata.request.sha256.clone());
+        if let Some(entry) = self.find_journal_file(file_id, known_hash.as_deref())? {
             check_parents(&entry.save_root, &entry.receipt.relative_path)?;
             verify(
                 &entry.save_root.join(&entry.receipt.relative_path),
@@ -1006,12 +1257,14 @@ impl Storage for DiskStorage {
                 remove_if_exists(&file.sidecar())?;
             }
             self.files.remove(file_id);
+            self.touch_batch(&entry.request.batch_id);
             return Ok(CommitFileResponse {
                 receipt: entry.receipt,
             });
         }
         let mut file = self.files.remove(file_id).ok_or(ErrorCode::X1)?;
-        let result = self.finalize(&mut file);
+        self.touch_batch(&file.metadata.request.batch_id.clone());
+        let result = self.finalize(&mut file, false);
         if let Err(StorageError::Protocol(code)) = &result {
             file.metadata.last_error = Some(*code);
             if let Err(error) = file.save(self.disk.as_ref()) {
@@ -1034,8 +1287,10 @@ impl Storage for DiskStorage {
             self.record_rejection(&batch_id, file_id, code)?;
         }
         if let Some(file) = self.files.get(file_id) {
+            let batch_id = file.metadata.request.batch_id.clone();
             remove_if_exists(&file.part())?;
             remove_if_exists(&file.sidecar())?;
+            self.touch_batch(&batch_id);
         }
         self.files.remove(file_id);
         Ok(())
@@ -1048,34 +1303,35 @@ impl Storage for DiskStorage {
         if request.sha256.len() > 500 || request.sha256.iter().any(|hash| !validation::hash(hash)) {
             return Err(ErrorCode::X1.into());
         }
-        let mut items = Vec::with_capacity(request.sha256.len());
-        for hash in request.sha256 {
-            let mut item = ReceiptPresence {
+        let mut items: Vec<ReceiptPresence> = request
+            .sha256
+            .iter()
+            .map(|hash| ReceiptPresence {
                 sha256: hash.clone(),
                 known: false,
                 relative_paths: Vec::new(),
                 present: false,
-            };
-            self.journal.for_hash(&hash, |entry| {
-                item.known = true;
-                item.relative_paths
-                    .push(entry.receipt.relative_path.clone());
-                if request.check_presence {
-                    item.present |= check_parents(&entry.save_root, &entry.receipt.relative_path)
-                        .is_ok()
-                        && fs::metadata(entry.save_root.join(&entry.receipt.relative_path))
-                            .is_ok_and(|metadata| {
-                                metadata.is_file() && metadata.len() == entry.size
-                            });
-                }
-                Ok(())
-            })?;
+            })
+            .collect();
+        self.journal.for_hashes(&request.sha256, |slot, entry| {
+            let item = &mut items[slot];
+            item.known = true;
+            item.relative_paths
+                .push(entry.receipt.relative_path.clone());
+            if request.check_presence {
+                item.present |= check_parents(&entry.save_root, &entry.receipt.relative_path)
+                    .is_ok()
+                    && fs::metadata(entry.save_root.join(&entry.receipt.relative_path))
+                        .is_ok_and(|metadata| metadata.is_file() && metadata.len() == entry.size);
+            }
+            Ok(())
+        })?;
+        for item in &mut items {
             item.relative_paths.sort();
             item.relative_paths.dedup();
             if !request.check_presence {
                 item.present = item.known;
             }
-            items.push(item);
         }
         Ok(QueryReceiptsResponse { items })
     }
@@ -1177,6 +1433,13 @@ fn hash_hex(context: Context) -> String {
 }
 
 fn verify(path: &Path, request: &DeclareFileRequest) -> StorageResult<()> {
+    verify_and_state(path, request).map(|_| ())
+}
+
+fn verify_and_state(
+    path: &Path,
+    request: &DeclareFileRequest,
+) -> StorageResult<(Context, SignatureGuard)> {
     reject_link(path)?;
     let mut file = File::open(path).map_err(io_error)?;
     let metadata = file.metadata().map_err(io_error)?;
@@ -1195,10 +1458,10 @@ fn verify(path: &Path, request: &DeclareFileRequest) -> StorageResult<()> {
         hash.update(&buffer[..count]);
     }
     signature.finish()?;
-    if hash_hex(hash) != request.sha256 {
+    if hash_hex(hash.clone()) != request.sha256 {
         return Err(ErrorCode::F2.into());
     }
-    Ok(())
+    Ok((hash, signature))
 }
 
 fn timestamp() -> StorageResult<String> {

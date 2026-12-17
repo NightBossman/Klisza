@@ -1,4 +1,5 @@
 use crate::protocol::*;
+use std::time::Instant;
 
 pub struct StorageStatus {
     pub save_root_display: String,
@@ -39,6 +40,12 @@ pub trait Storage: Send {
         self.end_chunk(file_id)
     }
     fn close_sessions(&mut self) -> StorageResult<()> {
+        Ok(())
+    }
+    fn next_batch_expiry(&self) -> Option<Instant> {
+        None
+    }
+    fn expire_idle_batches(&mut self) -> StorageResult<()> {
         Ok(())
     }
     fn write_chunk(&mut self, file_id: &str, bytes: &[u8]) -> StorageResult<u64>;

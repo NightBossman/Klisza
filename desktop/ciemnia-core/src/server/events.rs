@@ -58,6 +58,9 @@ pub enum ServerEvent {
         received_videos: u64,
         folder: PathBuf,
     },
+    BatchExpired {
+        batch_id: String,
+    },
     FileNameWithMultipleExtensions {
         file_id: String,
         rejected: bool,

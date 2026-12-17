@@ -3,8 +3,10 @@ use std::{
     ffi::c_void,
     fs::{self, File},
     io,
-    os::windows::{ffi::OsStrExt, io::AsRawHandle},
+    os::windows::{ffi::OsStrExt, fs::OpenOptionsExt, io::AsRawHandle},
     path::Path,
+    thread,
+    time::Duration,
 };
 
 #[repr(C)]
@@ -84,7 +86,17 @@ impl DiskOps for WindowsDisk {
     }
     fn move_file(&self, source: &Path, target: &Path, replace: bool) -> io::Result<()> {
         let (source, target) = (wide(source)?, wide(target)?);
-        checked(unsafe { MoveFileExW(source.as_ptr(), target.as_ptr(), 8 | u32::from(replace)) })
+        let flags = 8 | u32::from(replace);
+        for delay in [10u64, 25, 50] {
+            match checked(unsafe { MoveFileExW(source.as_ptr(), target.as_ptr(), flags) }) {
+                Err(error) if matches!(error.raw_os_error(), Some(32 | 33)) => {
+                    // Brief sharing/lock retries absorb transient antivirus or indexer scans.
+                    thread::sleep(Duration::from_millis(delay));
+                }
+                result => return result,
+            }
+        }
+        checked(unsafe { MoveFileExW(source.as_ptr(), target.as_ptr(), flags) })
     }
     fn copy_file(&self, source: &Path, target: &Path) -> io::Result<()> {
         let (source, target) = (wide(source)?, wide(target)?);
@@ -114,9 +126,12 @@ impl DiskOps for WindowsDisk {
             low: ticks as u32,
             high: (ticks >> 32) as u32,
         };
-        let file: File = fs::OpenOptions::new().write(true).open(path)?;
-        checked(unsafe { SetFileTime(file.as_raw_handle(), &time, std::ptr::null(), &time) })?;
-        file.sync_all()
+        // FILE_WRITE_ATTRIBUTES avoids blocking concurrent read-only scanners and extra flushes.
+        const FILE_WRITE_ATTRIBUTES: u32 = 0x100;
+        let file: File = fs::OpenOptions::new()
+            .access_mode(FILE_WRITE_ATTRIBUTES)
+            .open(path)?;
+        checked(unsafe { SetFileTime(file.as_raw_handle(), &time, std::ptr::null(), &time) })
     }
 }
 

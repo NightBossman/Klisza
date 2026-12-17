@@ -133,6 +133,13 @@ impl DiskStorage {
         {
             update_metadata(&mut file.metadata, &rename);
         }
+        let old_folder = rename.root.join(&rename.old);
+        let new_folder = rename.root.join(&rename.new);
+        for summary in self.batch_summaries.values_mut() {
+            if summary.common_folder.as_ref() == Some(&old_folder) {
+                summary.common_folder = Some(new_folder.clone());
+            }
+        }
         self.albums.renamed(
             self.disk.as_ref(),
             &rename.album_id,

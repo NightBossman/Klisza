@@ -234,6 +234,20 @@ impl Storage for ManagedStorage {
     fn close_sessions(&mut self) -> StorageResult<()> {
         self.call(|disk| disk.close_sessions())
     }
+    fn next_batch_expiry(&self) -> Option<Instant> {
+        self.disk.as_ref().and_then(Storage::next_batch_expiry)
+    }
+    fn expire_idle_batches(&mut self) -> StorageResult<()> {
+        let Some(disk) = &mut self.disk else {
+            return Ok(());
+        };
+        let expired = disk.expire_idle_batch_ids()?;
+        for id in expired {
+            self.batches.remove(&id);
+            self.files.retain(|_, batch| batch != &id);
+        }
+        Ok(())
+    }
     fn commit_file(&mut self, id: &str) -> StorageResult<CommitFileResponse> {
         let response = self.call(|disk| disk.commit_file(id))?;
         if let Some(batch) = self.files.remove(id) {

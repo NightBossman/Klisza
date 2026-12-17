@@ -1250,3 +1250,97 @@ fn album_symlink_cannot_redirect_upload_outside_save_root() {
     assert_eq!(store.commit_file(&r.file_id), Err(ErrorCode::C4.into()));
     assert_eq!(fs::read_dir(&outside.0).unwrap().count(), 0);
 }
+
+#[test]
+fn idle_batches_expire_without_finish_event_and_persist_rejection_cleanup() {
+    let dir = Directory::new();
+    let events = Arc::new(Events::default());
+    let mut store = DiskStorage::open(
+        &dir.0,
+        &dir.0.join("state"),
+        Box::new(TestDisk::default()),
+        events.clone(),
+        SubfolderLayout::ByAlbum,
+        DuplicateStrategy::Copy,
+        1 << 32,
+    )
+    .unwrap();
+    store.set_batch_idle_timeout(std::time::Duration::from_millis(20));
+    let bytes = media::jpeg_payload(128);
+    let r = request(1, &bytes);
+    open(&mut store, &r);
+    store
+        .record_rejection(&r.batch_id, &r.file_id, ErrorCode::F3)
+        .unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(35));
+    let expired = store.expire_idle_batch_ids().unwrap();
+    assert_eq!(expired, vec![r.batch_id.clone()]);
+    assert!(store.next_batch_expiry().is_none());
+    let rejections: serde_json::Value =
+        serde_json::from_slice(&fs::read(dir.0.join("state/batch-rejections.json")).unwrap())
+            .unwrap();
+    assert!(rejections.as_object().unwrap().is_empty());
+    let recorded = events.0.lock().unwrap();
+    assert!(recorded.contains(&ServerEvent::BatchExpired {
+        batch_id: r.batch_id.clone()
+    }));
+    assert!(
+        !recorded
+            .iter()
+            .any(|event| matches!(event, ServerEvent::BatchFinished { .. }))
+    );
+    drop(recorded);
+
+    let mut r2 = request(2, &bytes);
+    r2.batch_id = "22222222-2222-4222-8222-222222222222".into();
+    open(&mut store, &r2);
+    store.declare_file(r2.clone()).unwrap();
+    store.begin_chunk(&r2.file_id, 0).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(35));
+    assert!(store.next_batch_expiry().is_none());
+    assert!(store.expire_idle_batch_ids().unwrap().is_empty());
+    store.end_chunk(&r2.file_id).unwrap();
+    store
+        .record_rejection(&r2.batch_id, &request(3, &bytes).file_id, ErrorCode::F4)
+        .unwrap();
+    store.finish_batch(&r2.batch_id).unwrap();
+    let rejections: serde_json::Value =
+        serde_json::from_slice(&fs::read(dir.0.join("state/batch-rejections.json")).unwrap())
+            .unwrap();
+    assert!(rejections.as_object().unwrap().is_empty());
+}
+
+#[test]
+fn large_partial_file_resumes_lazily_and_missing_old_root_does_not_block_open() {
+    let dir = Directory::new();
+    let mut store = storage(&dir, TestDisk::default());
+    let bytes = media::jpeg_payload(256 * 1024 + 17);
+    let r = request(1, &bytes);
+    open(&mut store, &r);
+    store.declare_file(r.clone()).unwrap();
+    store.begin_chunk(&r.file_id, 0).unwrap();
+    store.write_chunk(&r.file_id, &bytes[..128 * 1024]).unwrap();
+    store.end_chunk(&r.file_id).unwrap();
+    drop(store);
+
+    let roots_path = dir.0.join("state/storage-roots.json");
+    let mut roots: Vec<std::path::PathBuf> =
+        serde_json::from_slice(&fs::read(&roots_path).unwrap()).unwrap();
+    roots.push(std::path::PathBuf::from(
+        r"\\?\Z:\nonexistent-old-ciemnia-root",
+    ));
+    fs::write(&roots_path, serde_json::to_vec(&roots).unwrap()).unwrap();
+
+    let mut store = storage(&dir, TestDisk::default());
+    assert_eq!(
+        store.declare_file(r.clone()).unwrap(),
+        DeclareFileResponse::Upload { offset: 128 * 1024 }
+    );
+    store.begin_chunk(&r.file_id, 128 * 1024).unwrap();
+    store.write_chunk(&r.file_id, &bytes[128 * 1024..]).unwrap();
+    store.end_chunk(&r.file_id).unwrap();
+    assert_eq!(
+        store.commit_file(&r.file_id).unwrap().receipt.sha256,
+        r.sha256
+    );
+}

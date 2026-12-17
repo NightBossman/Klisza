@@ -2,7 +2,7 @@ use crate::{protocol::ErrorCode, server::StorageResult};
 use serde::Serialize;
 use std::{
     fs::{self, OpenOptions},
-    io::{self, Write},
+    io::{self, BufWriter, Write},
     path::Path,
 };
 
@@ -39,16 +39,17 @@ pub(crate) fn atomic_json<T: Serialize>(
 ) -> StorageResult<()> {
     let temporary = path.with_extension("json.new");
     reject_link(&temporary)?;
-    let mut file = OpenOptions::new()
+    let file = OpenOptions::new()
         .create(true)
         .truncate(true)
         .write(true)
         .open(&temporary)
         .map_err(io_error)?;
-    serde_json::to_writer(&mut file, value).map_err(|_| ErrorCode::C6)?;
-    file.flush().map_err(io_error)?;
-    file.sync_all().map_err(io_error)?;
-    drop(file);
+    let mut writer = BufWriter::new(file);
+    serde_json::to_writer(&mut writer, value).map_err(|_| ErrorCode::C6)?;
+    writer.flush().map_err(io_error)?;
+    writer.get_ref().sync_all().map_err(io_error)?;
+    drop(writer);
     disk.move_file(&temporary, path, true).map_err(io_error)
 }
 
