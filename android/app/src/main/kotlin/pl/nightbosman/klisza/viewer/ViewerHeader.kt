@@ -12,10 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.foundation.background
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -40,16 +37,12 @@ import pl.nightbosman.klisza.core.model.SourceAppPolicy
 @Composable
 internal fun ViewerHeader(item: GridMediaItem, metadata: ViewerMetadata?, modifier: Modifier = Modifier,
     onOptions: (() -> Unit)? = null, optionsEnabled: Boolean = true) {
-    val fade = 32.dp
     val colors = kliszaViewerColors()
-    Box(modifier.fillMaxWidth().heightIn(min = KliszaSpacing.viewerScrimTop).drawWithCache {
-        val scrim = colors.scrimTop
-        val brush = Brush.verticalGradient(listOf(scrim.compositeOver(scrim), Color.Transparent),
-            startY = size.height - fade.toPx(), endY = size.height)
-        onDrawBehind { drawRect(brush) }
-    }.testTag("viewer_header")) {
-        Row(Modifier.windowInsetsPadding(viewerStableInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))) {
-            Column(Modifier.weight(1f).padding(start = KliszaSpacing.screen, end = KliszaSpacing.unit, top = 8.dp, bottom = fade),
+    // A solid band with a hard edge, like the status bar above it; it may cover the top of the photo.
+    Box(modifier.fillMaxWidth().background(colors.background).testTag("viewer_header")) {
+        Row(Modifier.windowInsetsPadding(viewerStableInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)),
+            verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(start = KliszaSpacing.screen, end = KliszaSpacing.unit, top = 16.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
                 val datePattern = stringResource(R.string.viewer_date_pattern)
                 val timePattern = stringResource(R.string.viewer_time_pattern)

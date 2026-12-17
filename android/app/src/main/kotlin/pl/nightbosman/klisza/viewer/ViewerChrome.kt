@@ -1,6 +1,7 @@
 package pl.nightbosman.klisza.viewer
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -88,12 +89,17 @@ internal fun viewerChromeProgress(visible: Boolean, followSystemBars: Boolean): 
 internal fun ViewerBottomBar(modifier: Modifier = Modifier, enabled: Boolean, favoriteItem: GridMediaItem?,
     onToggleFavorite: (String) -> Unit, onSend: (() -> Unit)?, onEdit: () -> Unit, onTrash: (() -> Unit)?,
     onDetails: (() -> Unit)?, aboveActions: @Composable () -> Unit) {
-    Column(modifier.fillMaxWidth()
-        .windowInsetsPadding(viewerStableInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
-        .padding(horizontal = KliszaSpacing.screen)) {
-        aboveActions()
-        val content = kliszaViewerColors().content
-        Row(Modifier.fillMaxWidth().testTag("viewer_bottom_bar"), horizontalArrangement = Arrangement.SpaceEvenly,
+    val colors = kliszaViewerColors()
+    Column(modifier.fillMaxWidth()) {
+        Box(Modifier.windowInsetsPadding(viewerStableInsets.only(WindowInsetsSides.Horizontal))
+            .padding(horizontal = KliszaSpacing.screen, vertical = KliszaSpacing.unit)) { aboveActions() }
+        val content = colors.content
+        // A solid band that continues the navigation bar below it, raised a little above the gesture area.
+        Row(Modifier.fillMaxWidth().background(colors.background)
+            .windowInsetsPadding(viewerStableInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+            .padding(start = KliszaSpacing.screen, end = KliszaSpacing.screen, top = KliszaSpacing.unit,
+                bottom = KliszaSpacing.unit * 3)
+            .testTag("viewer_bottom_bar"), horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically) {
             ViewerBarButton(KliszaIcons.Edit, stringResource(R.string.viewer_edit), enabled, content,
                 Modifier.testTag("viewer_edit"), onEdit)

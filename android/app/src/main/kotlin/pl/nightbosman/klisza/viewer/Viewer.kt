@@ -28,7 +28,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
+import kotlin.math.abs
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -150,16 +150,22 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                     ?: currentItems.indexOfFirst { it.mediaId == state.mediaId }
                 if (target >= 0 && target != pager.currentPage) pager.scrollToPage(target)
             }
+            val latestVideo = remember { mutableStateOf<ViewerVideoPlayback?>(null) }
+            var closingFrame by remember { mutableStateOf<Pair<String, Bitmap>?>(null) }
             fun close() {
                 if (!animations) onClose()
                 else if (motion.exit == null) {
                     if (BenchmarkMediaSetup.isolated) markViewerFrame("ViewerCloseInput")
                     val mediaId = currentItems.getOrNull(pager.settledPage)?.mediaId
+                    if (mediaId != null) latestVideo.value?.snapshot()?.let { closingFrame = mediaId to it }
                     val target = mediaId?.takeUnless { pager.isScrollInProgress }?.let(tile)
                     motion.startClose(ViewerExit(mediaId, target), scope, animations) { currentClose() }
                 }
             }
             BackHandler { close() }
+            val pageWidth = viewportSize.width.toFloat()
+            val pageOffset = { pager.currentPage - pager.settledPage + pager.currentPageOffsetFraction }
+            val lockedToPage = Modifier.graphicsLayer { translationX = -pageOffset() * pageWidth }
             val onPageChanged by rememberUpdatedState(onPage)
             LaunchedEffect(pager) {
                 snapshotFlow { currentItems.getOrNull(pager.settledPage)?.mediaId }
@@ -200,8 +206,12 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                         { position -> saveVideoPosition?.invoke(videoItem, position) }, sharedPlayer = player)
                 }
             } else null
-            LaunchedEffect(video, pager.isScrollInProgress, motion.exit != null) {
-                if (pager.isScrollInProgress || motion.exit != null) video?.pause()
+            latestVideo.value = video
+            // A swiped or closing video keeps playing until it leaves; only its sound fades out.
+            LaunchedEffect(video) {
+                val playback = video ?: return@LaunchedEffect
+                snapshotFlow { (1f - 2f * abs(pageOffset())).coerceIn(0f, 1f) * motion.opacity }
+                    .collect(playback::changeFade)
             }
             val zoom = remember(settledItem?.mediaId, settledItem?.generationModified, settledItem?.modifiedAtMs, size) {
                 settledItem?.takeIf { it.mediaType == MediaType.IMAGE }?.let {
@@ -240,9 +250,11 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                     motionReady = settled && videoReady && motion.interactive,
                     video = video.takeIf { settled }, external = originalUri?.first == item.mediaId,
                     onOpened = recordOpen?.let { open -> { countedId = item.mediaId; open(item.mediaId) } },
-                    onCopy = copy.takeIf { settled && active })
+                    onCopy = copy.takeIf { settled && active },
+                    closingFrame = closingFrame?.takeIf { it.first == item.mediaId }?.second)
             }
             var bottomHeight by remember { mutableIntStateOf(0) }
+            val playableVideo = video?.takeUnless { it.failed }
             if (visible || chromeShown) {
                 val item = currentPageItem
                 val fade = Modifier.graphicsLayer { alpha = motion.opacity * chromeProgress.value }
@@ -255,14 +267,9 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                         showDetails = false
                         sheetFor = item.mediaId
                     }, optionsEnabled = controlsReady)
-                val scrim = kliszaViewerColors().scrimBottom
-                Spacer(Modifier.align(Alignment.BottomCenter).then(fade).fillMaxWidth()
-                    .height(KliszaSpacing.viewerScrimBottom).background(
-                        Brush.verticalGradient(0f to Color.Transparent, .6f to scrim, 1f to scrim)))
-                val playableVideo = video?.takeUnless { it.failed }
                 if (playableVideo != null) {
                     ViewerVideoControls(playableVideo, onVideoMuted, with(LocalDensity.current) { bottomHeight.toDp() },
-                        Modifier.fillMaxSize().then(fade))
+                        Modifier.fillMaxSize().then(fade).then(lockedToPage))
                 }
                 ViewerBottomBar(Modifier.align(Alignment.BottomCenter).slide(1f).onSizeChanged { bottomHeight = it.height },
                     enabled = controlsReady, favoriteItem = item.takeIf { onToggleFavorite != null },
@@ -275,10 +282,13 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
                         sheetFor = target.mediaId
                     } }) {
                     if (playableVideo != null && videoItem != null && videoUri != null) {
-                        Filmstrip(playableVideo, videoUri, videoItem)
+                        Box(lockedToPage) { Filmstrip(playableVideo, videoUri, videoItem) }
                     }
                 }
             }
+            // Outside the chrome, so a video can start with the interface hidden.
+            if (playableVideo != null) ViewerVideoPlayButton(playableVideo, Modifier.fillMaxSize()
+                .graphicsLayer { alpha = motion.opacity }.then(lockedToPage))
             val noticeBottom = if (visible) with(LocalDensity.current) { bottomHeight.toDp() }
                 else viewerStableInsets.asPaddingValues().calculateBottomPadding()
             AlbumSnackbarHost(notice, Modifier.align(Alignment.BottomCenter).padding(bottom = noticeBottom))
@@ -339,7 +349,8 @@ internal fun Viewer(items: List<GridMediaItem>, state: ViewerState, opening: Vie
 private fun ViewerPage(item: GridMediaItem, uri: Uri, size: Size, openingPreview: Bitmap?, motion: ViewerMotion,
     zoom: ViewerZoom?, toggleLabel: String, onToggle: () -> Unit, active: Boolean, interactive: Boolean,
     priorityDecode: Boolean, motionReady: Boolean,
-    video: ViewerVideoPlayback?, external: Boolean, onOpened: (() -> Unit)?, onCopy: (() -> Unit)? = null) {
+    video: ViewerVideoPlayback?, external: Boolean, onOpened: (() -> Unit)?, onCopy: (() -> Unit)? = null,
+    closingFrame: Bitmap? = null) {
     val context = LocalContext.current
     val peek = LocalThumbnailPeek.current
     val initialPlaceholder = remember(item, uri, openingPreview, peek) {
@@ -389,6 +400,8 @@ private fun ViewerPage(item: GridMediaItem, uri: Uri, size: Size, openingPreview
     val animations = LocalKliszaAnimationsEnabled.current
     val scheme = MaterialTheme.motionScheme
     val toggle by rememberUpdatedState(onToggle)
+    val playingVideo by rememberUpdatedState(video?.takeIf { it.playing })
+    val pauseLabel = stringResource(R.string.viewer_video_pause)
     val canZoom = zoom?.ready == true
     val canPlay = photo != null
     val zoomLabel = stringResource(if (zoom?.zoomed == true) R.string.viewer_zoom_out else R.string.viewer_zoom_in)
@@ -406,7 +419,7 @@ private fun ViewerPage(item: GridMediaItem, uri: Uri, size: Size, openingPreview
         animations = animations,
         effect = copyEffect,
         scope = scope,
-        onTap = { toggle() },
+        onTap = { playingVideo?.pause() ?: toggle() },
         onDoubleTap = { position ->
             zoom?.toggle(scope, position, if (animations) scheme.defaultSpatialSpec() else null)
         },
@@ -417,7 +430,9 @@ private fun ViewerPage(item: GridMediaItem, uri: Uri, size: Size, openingPreview
         .semantics {
             contentDescription = item.displayName
             if (interactive) {
-                onClick(toggleLabel) { toggle(); true }
+                val playing = playingVideo
+                if (playing != null) onClick(pauseLabel) { playing.pause(); true }
+                else onClick(toggleLabel) { toggle(); true }
                 if (canPlay) onLongClick(playLabel) { startMotion(); true }
                 customActions = listOfNotNull(
                     CustomAccessibilityAction(zoomLabel) {
@@ -434,8 +449,8 @@ private fun ViewerPage(item: GridMediaItem, uri: Uri, size: Size, openingPreview
         contentAlignment = Alignment.Center) {
         if (!videoVisible && animation != null) {
             key(animation) { AnimatedViewerImage(animation, Modifier.fillMaxSize().viewerPlaybackLayer(zoom, motion)) }
-        } else if (!videoVisible && (image != null || openingPreview != null)) {
-            val bitmap = remember(image) { image?.asImageBitmap() }
+        } else if (!videoVisible && (image != null || openingPreview != null || closingFrame != null)) {
+            val bitmap = remember(image, closingFrame) { (closingFrame ?: image)?.asImageBitmap() }
             val preview = remember(openingPreview) { openingPreview?.asImageBitmap() }
             Canvas(Modifier.fillMaxSize()) {
                 val displayed = if (motion.showsPreview(item.mediaId)) preview ?: bitmap else bitmap
@@ -458,7 +473,10 @@ private fun ViewerPage(item: GridMediaItem, uri: Uri, size: Size, openingPreview
         }
         if (video != null && !video.failed) {
             key(video) {
-                ViewerVideoFrame(video, Modifier.fillMaxSize().viewerPlaybackLayer(null, motion) { video.frameVisible })
+                // The surface cannot follow the tile animation, so the decoded poster or closing frame does.
+                ViewerVideoFrame(video, Modifier.fillMaxSize().viewerPlaybackLayer(null, motion) {
+                    video.frameVisible && motion.interactive
+                })
             }
         } else if (video?.failed == true) {
             Text(stringResource(if (external) R.string.viewer_external_unavailable else R.string.viewer_video_unavailable),

@@ -25,7 +25,6 @@ object KliszaSpecialColors {
     val viewerBackground = Color.Black
     val viewerContent = Color.White
     val viewerSecondary = Color(0xCCFFFFFF)
-    val viewerScrimTop = Color(0x8C000000)
     val viewerScrimBottom = Color(0xA6000000)
     val viewerAudioScrim = Color(0x6C000000)
     val viewerAudioUnavailable = Color(0xFFB3B3B3)
@@ -40,14 +39,13 @@ object KliszaSpecialColors {
     /** The connected green; in the light theme one shade darker, because 12 sp text needs 4.5:1 on surface. */
     fun addedToday(darkTheme: Boolean) = if (darkTheme) Color(0xFF73CC94) else Color(0xFF257A4B)
     fun viewer(darkTheme: Boolean) = if (darkTheme) darkViewer else lightViewer
-    private val darkViewer = ViewerColors(viewerBackground, viewerContent, viewerSecondary, viewerScrimTop, viewerScrimBottom)
-    private val lightViewer = ViewerColors(KliszaBrand.paper, KliszaBrand.silver, Color(0xCC1C1B19),
-        Color(0x8CFAFAF7), Color(0xA6FAFAF7))
+    private val darkViewer = ViewerColors(viewerBackground, viewerContent, viewerSecondary)
+    private val lightViewer = ViewerColors(KliszaBrand.paper, KliszaBrand.silver, Color(0xCC1C1B19))
 }
 
 /** The Viewer's surroundings follow the theme; controls drawn on a video keep their dark chips in both themes. */
 @Immutable
-class ViewerColors(val background: Color, val content: Color, val secondary: Color, val scrimTop: Color, val scrimBottom: Color)
+class ViewerColors(val background: Color, val content: Color, val secondary: Color)
 
 @Composable
 @ReadOnlyComposable

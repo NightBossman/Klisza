@@ -1,6 +1,7 @@
 package pl.nightbosman.klisza.viewer
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.media.AudioManager
 import android.net.Uri
 import android.os.SystemClock
@@ -58,7 +59,6 @@ import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
 import pl.nightbosman.klisza.core.designsystem.KliszaSpecialColors
 import pl.nightbosman.klisza.core.designsystem.icons.Gauge
 import pl.nightbosman.klisza.core.designsystem.icons.KliszaIcons
-import pl.nightbosman.klisza.core.designsystem.icons.Pause
 import pl.nightbosman.klisza.core.designsystem.icons.Play
 import pl.nightbosman.klisza.core.designsystem.icons.Volume2
 import pl.nightbosman.klisza.core.designsystem.icons.VolumeOff
@@ -93,6 +93,7 @@ internal class ViewerVideoPlayback(context: Context, uri: Uri, initiallyMuted: B
     private var lastScrubSeekUptimeMs = 0L
     private var hasAudio by mutableStateOf<Boolean?>(null)
     private var muted by mutableStateOf(initiallyMuted)
+    private var fade = 1f
     private var positionChanged = false
     private var savedPositionMs = initialPositionMs
     private var scrubOriginMs by mutableStateOf<Long?>(null)
@@ -132,7 +133,7 @@ internal class ViewerVideoPlayback(context: Context, uri: Uri, initiallyMuted: B
             player.setSeekParameters(SeekParameters.EXACT)
         }
         player.addListener(this)
-        player.volume = if (initiallyMuted) 0f else 1f
+        applyVolume()
         player.setMediaItem(MediaItem.fromUri(uri), initialPositionMs)
         player.prepare()
     }
@@ -156,7 +157,8 @@ internal class ViewerVideoPlayback(context: Context, uri: Uri, initiallyMuted: B
     }
 
     override fun onVideoSizeChanged(videoSize: VideoSize) {
-        this.videoSize = videoSize
+        // A disabled renderer reports an unknown size near the end; a square fallback would shrink the frame.
+        if (videoSize.width > 0 && videoSize.height > 0) this.videoSize = videoSize
     }
 
     override fun onRenderedFirstFrame() {
@@ -229,8 +231,24 @@ internal class ViewerVideoPlayback(context: Context, uri: Uri, initiallyMuted: B
     fun changeMuted(muted: Boolean) {
         if (this.muted == muted) return
         this.muted = muted
-        player.volume = if (muted) 0f else 1f
+        applyVolume()
     }
+
+    /** Lowers the sound while the page leaves the screen, so it fades instead of stopping abruptly. */
+    fun changeFade(value: Float) {
+        val next = value.coerceIn(0f, 1f)
+        if (next == fade) return
+        fade = next
+        applyVolume()
+    }
+
+    private fun applyVolume() {
+        player.volume = if (muted) 0f else fade
+    }
+
+    /** The current frame at half size, for the closing animation that the video surface cannot follow. */
+    fun snapshot(): Bitmap? = attachedView?.takeIf { frameVisible && it.isAvailable && it.width > 1 && it.height > 1 }
+        ?.let { it.getBitmap(it.width / 2, it.height / 2) }
 
     fun changeSpeed(speed: ViewerVideoSpeed) {
         player.setPlaybackSpeed(speed.multiplier)
@@ -314,13 +332,16 @@ internal fun ViewerVideoFrame(playback: ViewerVideoPlayback, modifier: Modifier 
     }
 }
 
+/** Only a paused video shows a button; while it plays, a tap anywhere on the page pauses it. */
 @Composable
-private fun ViewerVideoPlayButton(playback: ViewerVideoPlayback, modifier: Modifier = Modifier) {
-    IconButton(playback::togglePlaying, videoControl(modifier).testTag("viewer_video_play"),
-        enabled = !playback.failed) {
-        Icon(if (playback.playing) KliszaIcons.Pause else KliszaIcons.Play,
-            stringResource(if (playback.playing) R.string.viewer_video_pause else R.string.viewer_video_play),
-            Modifier.size(KliszaIconSizes.action), tint = KliszaSpecialColors.viewerContent)
+internal fun ViewerVideoPlayButton(playback: ViewerVideoPlayback, modifier: Modifier = Modifier) {
+    if (playback.playing || playback.scrubbing) return
+    Box(modifier, contentAlignment = Alignment.Center) {
+        IconButton(playback::togglePlaying, videoControl(Modifier).testTag("viewer_video_play"),
+            enabled = !playback.failed) {
+            Icon(KliszaIcons.Play, stringResource(R.string.viewer_video_play),
+                Modifier.size(KliszaIconSizes.action), tint = KliszaSpecialColors.viewerContent)
+        }
     }
 }
 
@@ -347,10 +368,6 @@ internal fun ViewerVideoControls(playback: ViewerVideoPlayback, onMuted: ((Boole
         val bottomChrome = maxOf(bottom + KliszaSpacing.touchTarget, bottomBarHeight)
         val controlBottom = maxOf(bottomChrome, (maxHeight - height) / 2)
         val controlEnd = maxOf(end + KliszaSpacing.screen, (maxWidth - width) / 2)
-        val playButton = if (playback.playing) Modifier.align(Alignment.BottomStart)
-            .padding(start = safe.calculateStartPadding(LocalLayoutDirection.current) + KliszaSpacing.screen,
-                bottom = bottomChrome) else Modifier.align(Alignment.Center)
-        if (!playback.scrubbing) ViewerVideoPlayButton(playback, playButton)
         Row(Modifier.align(Alignment.BottomEnd).padding(end = controlEnd, bottom = controlBottom),
             horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.unit)) {
             VideoSpeedButton(playback)
