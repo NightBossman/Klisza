@@ -833,6 +833,28 @@ class NavigationScreenTest {
         compose.onNodeWithTag("tile_first").assertIsDisplayed()
     }
 
+    @Test fun removingSettledItemAdvancesToNeighborAndSelectionShowsShare() {
+        renderApp(viewerItems(), animations = false)
+        compose.onNodeWithTag("tile_first").performTouchInput { longClick() }
+        compose.onNodeWithTag("selection_share").assertIsDisplayed()
+        back()
+        compose.onNodeWithTag("tile_first").performClick()
+        compose.onNodeWithTag("viewer_page_first").assertIsDisplayed()
+        runBlocking {
+            requireNotNull(mediaIndex).openHelper.writableDatabase
+                .execSQL("UPDATE media_items SET isMissing = 1 WHERE mediaId = 'first'")
+            requireNotNull(mediaIndex).invalidationTracker.refreshVersionsAsync()
+        }
+        compose.waitUntil(5_000) { navigation.state.value.viewer?.mediaId == "second" }
+        compose.onNodeWithTag("viewer_page_second").assertIsDisplayed()
+        runBlocking {
+            requireNotNull(mediaIndex).openHelper.writableDatabase
+                .execSQL("UPDATE media_items SET isMissing = 1 WHERE mediaId = 'second'")
+            requireNotNull(mediaIndex).invalidationTracker.refreshVersionsAsync()
+        }
+        compose.waitUntil(5_000) { navigation.state.value.viewer == null }
+    }
+
     private fun viewerItems() = listOf("first", "second").mapIndexed { index, id ->
         MediaItemEntity(id, "demo", index.toLong() + 1, "Pictures/Demo/$id.jpg", "$id.jpg",
             MediaType.IMAGE, "image/jpeg", null, 42, modifiedAtMs = 0)
