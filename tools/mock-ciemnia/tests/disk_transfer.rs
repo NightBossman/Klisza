@@ -2,6 +2,8 @@
 #[path = "../../mock-phone/src/lib.rs"]
 mod phone;
 pub use phone::{Result, app, cli, client, invalid, state, transfer};
+#[path = "../../demo-media/fixtures/executable_payload.rs"]
+mod executable;
 #[allow(dead_code)]
 #[path = "../../../desktop/ciemnia-core/tests/storage_support/mod.rs"]
 mod storage_support;
@@ -131,8 +133,6 @@ fn disk_storage_rejects_executable_over_https_without_receipt() {
     let server = start(&dir, 0, None);
     pair(&dir, &server);
     let path = dir.0.join("invalid.jpg");
-    #[path = "../../demo-media/fixtures/executable_payload.rs"]
-    mod executable;
     fs::write(&path, executable::executable_payload(128)).unwrap();
     assert!(run(&dir, &["send", path.to_str().unwrap()]).is_err());
     assert_eq!(
@@ -155,8 +155,6 @@ fn disk_storage_rejects_large_executable_with_f3_instead_of_reset() {
     let server = start(&dir, 0, None);
     pair(&dir, &server);
     let large = dir.0.join("large-invalid.jpg");
-    #[path = "../../demo-media/fixtures/executable_payload.rs"]
-    mod executable;
     fs::write(&large, executable::executable_payload(1024 * 1024)).unwrap();
     let Err(error) = run(&dir, &["send", large.to_str().unwrap()]) else {
         panic!("expected E-F3 rejection for large executable");
