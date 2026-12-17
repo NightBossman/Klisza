@@ -4,6 +4,27 @@ Zmiany w Kliszy i Ciemni widoczne dla użytkownika. Format według [Keep a Chang
 
 ## [Nieopublikowane]
 
+## [1.1.5] - 2026-12-17
+
+### Dodano
+- Pasek trybu zaznaczania ma „Udostępnij”, które przekazuje wszystkie zaznaczone elementy naraz (poza Prywatnymi).
+- Przeciągnięcie elementu w górę w Przeglądarce otwiera Szczegóły.
+- Szczegóły filmu pokazują czas trwania, klatkaż i przepływność, rozmiar ma też dokładną liczbę bajtów, a współrzędne GPS można skopiować.
+
+### Zmieniono
+- Po usunięciu elementu Przeglądarka przechodzi do sąsiedniego zamiast się zamykać.
+- Obrót telefonu nie przerywa odtwarzania filmu, a ekran nie gaśnie podczas odtwarzania.
+- Wyciszony film nie zatrzymuje muzyki z innych aplikacji, a odłączenie słuchawek wstrzymuje film.
+- Pasek klatek ma ostrzejsze klatki, a menu prędkości oznacza bieżącą prędkość.
+- Zdjęcie otwiera się od razu w pełnej ostrości, a niedawno oglądane wracają bez ponownego wczytywania.
+- Szybki ruch w dół zamyka Przeglądarkę, powiększone zdjęcie przesuwa się z rozpędem, a dwukrotne tapnięcie bardzo wysokiego lub szerokiego zdjęcia wypełnia nim ekran.
+- Przeglądarka otwarta z innej aplikacji zachowuje kolejność albumu i przenosi element do Kosza.
+- Pasek trybu zaznaczania ma zaokrąglone rogi i cień, a kółko zaznaczenia zmniejsza się przy 8 i 12 kolumnach.
+
+### Poprawiono
+- Animowane GIF i WebP wracały do pierwszej klatki przy przesuwaniu do sąsiedniego elementu.
+- Ikony Przeglądarki migały na szaro, a serce Ulubionych pulsowało przy przejściu do sąsiedniego elementu.
+
 ## [1.1.4] - 2026-12-17
 
 ### Dodano
