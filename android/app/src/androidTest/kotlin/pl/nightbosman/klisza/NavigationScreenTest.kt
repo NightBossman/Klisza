@@ -3,8 +3,11 @@ package pl.nightbosman.klisza
 import android.content.ContentUris
 import android.content.ContentValues
 import android.os.Environment
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -76,6 +79,15 @@ class NavigationScreenTest {
     private val navigation = NavigationViewModel(SavedStateHandle())
     private fun text(id: Int) = PolishFormats.text(compose.activity.getString(id))
     private fun back() = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+
+    private fun tapWindow(window: View, x: Float, y: Float) = InstrumentationRegistry.getInstrumentation().runOnMainSync {
+        val start = SystemClock.uptimeMillis()
+        for ((action, time) in listOf(MotionEvent.ACTION_DOWN to start, MotionEvent.ACTION_UP to start + 50)) {
+            val event = MotionEvent.obtain(start, time, action, x, y, 0)
+            window.dispatchTouchEvent(event)
+            event.recycle()
+        }
+    }
 
     @After fun close() = runBlocking {
         compose.runOnUiThread { models.clear() }
@@ -723,9 +735,13 @@ class NavigationScreenTest {
             filmstrip.performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(1_250f)) }
             compose.waitUntil(5_000) { position() == 1_250f }
             val play = hasContentDescription(text(R.string.viewer_video_play))
+            val page = compose.onNodeWithTag("viewer_page_film").fetchSemanticsNode().boundsInWindow
+            val window = compose.activity.window.decorView
             compose.onNode(play).assertIsDisplayed().performClick()
-            compose.waitUntil(5_000) { compose.onAllNodes(play).fetchSemanticsNodes().isEmpty() }
-            compose.onNodeWithTag("viewer_page_film").performTouchInput { click(Offset(centerX, height * .35f)) }
+            // A playing video redraws its playhead every frame, so Compose never idles: the pausing tap goes
+            // straight to the window, and the button returns with the filmstrip only if that tap paused it.
+            Thread.sleep(1_000)
+            tapWindow(window, page.center.x, page.top + page.height * .35f)
             compose.waitUntil(5_000) { compose.onAllNodes(play).fetchSemanticsNodes().isNotEmpty() }
             filmstrip.assertIsDisplayed()
 

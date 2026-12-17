@@ -400,7 +400,7 @@ private fun ViewerPage(item: GridMediaItem, uri: Uri, size: Size, openingPreview
     val animations = LocalKliszaAnimationsEnabled.current
     val scheme = MaterialTheme.motionScheme
     val toggle by rememberUpdatedState(onToggle)
-    val playingVideo by rememberUpdatedState(video?.takeIf { it.playing })
+    val currentVideo by rememberUpdatedState(video)
     val pauseLabel = stringResource(R.string.viewer_video_pause)
     val canZoom = zoom?.ready == true
     val canPlay = photo != null
@@ -419,7 +419,8 @@ private fun ViewerPage(item: GridMediaItem, uri: Uri, size: Size, openingPreview
         animations = animations,
         effect = copyEffect,
         scope = scope,
-        onTap = { playingVideo?.pause() ?: toggle() },
+        // Reads the player at tap time, so a tap right after starting playback already pauses it.
+        onTap = { currentVideo?.takeIf { it.playing }?.pause() ?: toggle() },
         onDoubleTap = { position ->
             zoom?.toggle(scope, position, if (animations) scheme.defaultSpatialSpec() else null)
         },
@@ -430,7 +431,7 @@ private fun ViewerPage(item: GridMediaItem, uri: Uri, size: Size, openingPreview
         .semantics {
             contentDescription = item.displayName
             if (interactive) {
-                val playing = playingVideo
+                val playing = video?.takeIf { it.playing }
                 if (playing != null) onClick(pauseLabel) { playing.pause(); true }
                 else onClick(toggleLabel) { toggle(); true }
                 if (canPlay) onLongClick(playLabel) { startMotion(); true }
