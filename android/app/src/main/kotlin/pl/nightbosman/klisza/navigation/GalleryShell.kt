@@ -2,11 +2,13 @@ package pl.nightbosman.klisza.navigation
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectable
@@ -19,7 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.*
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -27,7 +31,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -39,6 +45,7 @@ import pl.nightbosman.klisza.ciemnia.CiemniaStatusIcon
 import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.designsystem.icons.*
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import pl.nightbosman.klisza.core.model.*
 
@@ -62,26 +69,58 @@ internal fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettin
     BackHandler(enabled = selecting, onBack = onClearSelection)
     val pager = rememberPagerState(initialPage = tab.ordinal, pageCount = { GalleryTab.entries.size })
     val animations = LocalKliszaAnimationsEnabled.current
+    val currentAnimations by rememberUpdatedState(animations)
+    val barScope = rememberCoroutineScope()
     val density = LocalDensity.current
     val defaultBarHeight = with(density) { 64.dp.roundToPx() }
     var barOffset by rememberSaveable { mutableFloatStateOf(0f) }
     var barHeight by remember { mutableIntStateOf(defaultBarHeight) }
+    var barSnapJob by remember { mutableStateOf<Job?>(null) }
     var progressHeight by remember { mutableIntStateOf(0) }
     var selectionBarHeight by remember { mutableIntStateOf(defaultBarHeight) }
-    val scroll = remember {
+    val animateBarTo = remember(barScope) {
+        { target: Float ->
+            barSnapJob?.cancel()
+            val clamped = target.coerceIn(-barHeight.toFloat(), 0f)
+            if (barOffset != clamped) {
+                if (!currentAnimations) barOffset = clamped
+                else {
+                    val start = barOffset
+                    val spec = if (clamped == 0f) KliszaMotion.barEnter() else KliszaMotion.barExit()
+                    barSnapJob = barScope.launch {
+                        animate(start, clamped, animationSpec = spec) { value, _ -> barOffset = value }
+                        barOffset = clamped
+                    }
+                }
+            }
+        }
+    }
+    val scroll = remember(animateBarTo) {
         object : NestedScrollConnection {
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
                 val delta = consumed.y + available.y.coerceAtLeast(0f)
                 if (!currentSelecting && delta != 0f) {
+                    barSnapJob?.cancel()
                     barOffset = (barOffset + delta).coerceIn(-barHeight.toFloat(), 0f)
                 }
                 return Offset.Zero
             }
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                if (!currentSelecting && barHeight > 0) {
+                    val minOffset = -barHeight.toFloat()
+                    if (barOffset > minOffset + 1f && barOffset < -1f) {
+                        val reveal = available.y > 0f || -barOffset < barHeight / 2f
+                        animateBarTo(if (reveal) 0f else minOffset)
+                    }
+                }
+                return Velocity.Zero
+            }
         }
     }
-    val revealTopBar = remember { { barOffset = 0f } }
+    val revealTopBar = remember(animateBarTo) { { animateBarTo(0f) } }
     LaunchedEffect(tab, selecting) {
-        barOffset = 0f
+        animateBarTo(0f)
         if (pager.currentPage != tab.ordinal) {
             if (animations) pager.animateScrollToPage(tab.ordinal, animationSpec = KliszaMotion.pagerSpec())
             else pager.scrollToPage(tab.ordinal)
@@ -110,6 +149,7 @@ internal fun GalleryShell(tab: GalleryTab, onTab: (GalleryTab) -> Unit, onSettin
             ) {
                 HorizontalPager(pager, Modifier.fillMaxSize().testTag("gallery_pages").nestedScroll(scroll),
                     beyondViewportPageCount = if (keepPagesWarm) 1 else 0,
+                    flingBehavior = PagerDefaults.flingBehavior(pager, snapAnimationSpec = KliszaMotion.pagerSpec()),
                     userScrollEnabled = !selecting, key = { GalleryTab.entries[it].name }) { page ->
                     PagerPage(pager, page) {
                         if (page == GalleryTab.PHOTOS.ordinal) photos() else albums()
@@ -247,13 +287,23 @@ private fun GalleryTabs(tab: GalleryTab, pager: PagerState, onTab: (GalleryTab) 
                             }
                         }
                     }), contentAlignment = Alignment.Center) {
-                    Text(stringResource(if (entry == GalleryTab.PHOTOS) R.string.photos_title else R.string.albums_title),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (entry == tab) selectedColor else unselectedColor)
+                    GalleryTabLabel(entry, pager, selectedColor, unselectedColor)
                 }
             }
         }
     }
+}
+
+@Composable
+private fun GalleryTabLabel(entry: GalleryTab, pager: PagerState, selectedColor: Color, unselectedColor: Color) {
+    val color by remember(pager, entry, selectedColor, unselectedColor) {
+        derivedStateOf {
+            val position = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
+            lerp(unselectedColor, selectedColor, (1f - abs(position - entry.ordinal)).coerceIn(0f, 1f))
+        }
+    }
+    Text(stringResource(if (entry == GalleryTab.PHOTOS) R.string.photos_title else R.string.albums_title),
+        style = MaterialTheme.typography.labelLarge, color = color)
 }
 
 @Composable

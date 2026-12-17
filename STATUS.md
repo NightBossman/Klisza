@@ -21,8 +21,8 @@ Pętla 2: O ✅ · Pętla 1: A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ 
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
 - Poprawka U (audyt przeglądania i konsumpcji Kliszy, gałąź `klisza_media_browser_ux`, 5 decyzji zaakceptowanych przez właściciela).
-- Zrobione: kroki 1–3/5 (`55964cd`, `4bd1d24`, krok 3: `ViewerImageCache` + `peekByUri`, `preview→decoded`, gesty 2D/flick/swipe-up/fling, inteligentny double-tap, `viewerRegionState` na `Main`, odstęp `16 dp`, pomijanie tła pod Przeglądarką, `GridViewerAnchor` inset, brak szarego mignięcia, `ViewerMetadataStore`, GIF/MotionPhoto/`GainMap`, `ViewerCopy` po sukcesie); zaliczone `:core:media` i `:app` JVM.
-- Zostało: krok 4 (siatka/multi-share/Albumy/Szczegóły), krok 5 (pełna weryfikacja, POCO, dokumenty, sprzątanie).
+- Zrobione: kroki 1–4/5 (`55964cd`, `4bd1d24`, `7319fc3`, krok 4: multi-share `ACTION_SEND_MULTIPLE`, `SelectionActionBar` 28 dp, Szczegóły wideo + rozmiar z bajtami + kopiowalny GPS + `…` + prywatny cache + `setRequireOriginal` dla wideo, `ThumbnailLoader` `diskPermits`, `GridSelection` inset, `GridZoomState` sprężyna/ciągłość/reset, `exposedIndices` cache, `PhotosFastScroll`, `GalleryShell` snap + kolor zakładek, `TileBadges`, `AlbumsTab`/`AlbumScreen`, `GridTile`); zaliczone `:core:media` i `:app` JVM.
+- Zostało: krok 5 (pełna weryfikacja `test`/`verifyModuleBoundaries`/`lintDebug`/`verifyReleaseResources`/APK/`repo-guard`/`lucide-gen`, zgoda i testy POCO, dokumenty, sprzątanie).
 
 ## Zadania właściciela (najwyżej 5)
 - Lista kontrolna O ([LOOP-2.md](docs/plans/LOOP-2.md#odbior-o)). Repozytorium: wgraj `assets/social/social-preview.png` w Settings → General → Social preview, obejrzyj README, opis, tematy i adres strony w obu motywach GitHuba. Otwórz [stronę projektu](https://nightbossman.github.io/Klisza/) na komputerze i telefonie: bez przewijania w obu motywach, przyciski pobierają pliki najnowszego wydania (1.1.4).

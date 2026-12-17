@@ -33,9 +33,10 @@ internal class GridSelection(private val grid: LazyGridState, private val haptic
 
     private fun updateEdgeDirection() {
         val height = grid.layoutInfo.viewportSize.height
+        val top = visibleTopInset().toFloat().coerceAtLeast(0f)
         edgeDirection = when {
             !dragging || height <= 0 || edgeBand <= 0f -> 0
-            point.y < edgeBand -> -1
+            point.y < top + edgeBand -> -1
             point.y > height - edgeBand -> 1
             else -> 0
         }
@@ -56,14 +57,19 @@ internal class GridSelection(private val grid: LazyGridState, private val haptic
             }
             return null
         }
+        val minY = visibleTopInset().toFloat().coerceAtLeast(0f)
+        val clampedY = point.y.coerceAtLeast(minY)
         var bestKey: String? = null
         var bestDist = Float.MAX_VALUE
         for (i in visible.indices) {
             val it = visible[i]
             val key = it.key as? String ?: continue
+            val itemTop = (it.offset.y + topPad).toFloat()
+            val itemBottom = (it.offset.y + topPad + it.size.height).toFloat()
+            if (itemBottom <= minY) continue
             val x = point.x.coerceIn(it.offset.x.toFloat(), (it.offset.x + it.size.width).toFloat())
-            val y = point.y.coerceIn((it.offset.y + topPad).toFloat(), (it.offset.y + topPad + it.size.height).toFloat())
-            val dist = abs(point.x - x) + abs(point.y - y)
+            val y = clampedY.coerceIn(itemTop, itemBottom)
+            val dist = abs(point.x - x) + abs(clampedY - y)
             if (dist < bestDist) {
                 bestDist = dist
                 bestKey = key
@@ -92,10 +98,11 @@ internal class GridSelection(private val grid: LazyGridState, private val haptic
         haptics.play(KliszaHaptic.SELECTION_TICK)
     }
     fun speed(band: Float, maximum: Float): Float {
-        if (!dragging) return 0f
+        if (!dragging || band <= 0f) return 0f
         val height = grid.layoutInfo.viewportSize.height
+        val top = visibleTopInset().toFloat().coerceAtLeast(0f)
         return when {
-            point.y < band -> -maximum * ((band - point.y) / band).coerceIn(0f, 1f)
+            point.y < top + band -> -maximum * ((top + band - point.y) / band).coerceIn(0f, 1f)
             point.y > height - band -> maximum * ((point.y - height + band) / band).coerceIn(0f, 1f)
             else -> 0f
         }

@@ -27,7 +27,8 @@ data class CameraMetadata(val make: String?, val model: String?, val lens: Strin
 
 data class MediaDetails(val format: String? = null, val fullPath: String? = null,
     val dimensions: MediaDimensions? = null, val exifTakenAtMs: Long? = null, val camera: CameraMetadata? = null,
-    val coordinates: MediaCoordinates? = null, val colorSpace: String? = null, val hdr: Boolean? = null)
+    val coordinates: MediaCoordinates? = null, val colorSpace: String? = null, val hdr: Boolean? = null,
+    val durationMs: Long? = null, val frameRate: Double? = null, val bitrateBps: Long? = null)
 
 suspend fun readMediaDetails(context: Context, uri: Uri, type: MediaType, includePhotoLocation: Boolean,
     zone: ZoneId): MediaDetails = withContext(Dispatchers.IO) {
@@ -41,7 +42,7 @@ suspend fun readMediaDetails(context: Context, uri: Uri, type: MediaType, includ
         }
         else -> null
     }
-    val preferredUri = if (type == MediaType.IMAGE && includePhotoLocation && uri.authority == MediaStore.AUTHORITY) {
+    val preferredUri = if (includePhotoLocation && uri.authority == MediaStore.AUTHORITY) {
         readMetadata { MediaStore.setRequireOriginal(uri) }
     } else null
     val asset = preferredUri?.let { readMetadata { resolver.openAssetFileDescriptor(it, "r") } }
@@ -59,13 +60,13 @@ suspend fun readMediaDetails(context: Context, uri: Uri, type: MediaType, includ
                     if (descriptor.declaredLength >= 0) {
                         source.setDataSource(fd, descriptor.startOffset, descriptor.declaredLength)
                     } else source.setDataSource(fd)
-                    source.details()
+                    source.details(includePhotoLocation)
                 }
             }
         } ?: readMetadata {
             MediaMetadataRetriever().use { source ->
                 source.setDataSource(context, uri)
-                source.details()
+                source.details(includePhotoLocation)
             }
         } ?: MediaDetails()
     } else {
@@ -121,7 +122,7 @@ private fun ExifInterface.camera(): CameraMetadata? {
     return CameraMetadata(make, model, lens, iso, aperture, exposure, focal)
 }
 
-private fun MediaMetadataRetriever.details(): MediaDetails {
+private fun MediaMetadataRetriever.details(includeLocation: Boolean): MediaDetails {
     fun number(key: Int) = extractMetadata(key)?.toIntOrNull()
     val standard = when (number(MediaMetadataRetriever.METADATA_KEY_COLOR_STANDARD)) {
         MediaFormat.COLOR_STANDARD_BT709 -> "BT.709"
@@ -131,14 +132,22 @@ private fun MediaMetadataRetriever.details(): MediaDetails {
         else -> null
     }
     val transfer = number(MediaMetadataRetriever.METADATA_KEY_COLOR_TRANSFER)
-    val location = extractMetadata(MediaMetadataRetriever.METADATA_KEY_LOCATION)
-        ?.let(videoLocation::matchEntire)?.groupValues
+    val location = if (includeLocation) extractMetadata(MediaMetadataRetriever.METADATA_KEY_LOCATION)
+        ?.let(videoLocation::matchEntire)?.groupValues else null
+    val durationMs = extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?.takeIf { it > 0L }
+    val captureFps = extractMetadata(MediaMetadataRetriever.METADATA_KEY_CAPTURE_FRAMERATE)
+        ?.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
+    val frameCount = extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)?.toLongOrNull()?.takeIf { it > 0L }
+    val frameRate = captureFps ?: if (frameCount != null && durationMs != null) {
+        (frameCount * 1_000.0 / durationMs).takeIf { it.isFinite() && it > 0.0 }
+    } else null
+    val bitrateBps = extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE)?.toLongOrNull()?.takeIf { it > 0L }
     return MediaDetails(dimensions = detailsDimensions(number(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH),
         number(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT), number(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)),
         coordinates = location?.let { coordinates(it[1].toDoubleOrNull(), it[2].toDoubleOrNull()) },
         colorSpace = standard, hdr = transfer?.let {
             it == MediaFormat.COLOR_TRANSFER_ST2084 || it == MediaFormat.COLOR_TRANSFER_HLG
-        })
+        }, durationMs = durationMs, frameRate = frameRate, bitrateBps = bitrateBps)
 }
 
 private val videoLocation = Regex("([+-][0-9]+(?:\\.[0-9]+)?)([+-][0-9]+(?:\\.[0-9]+)?)(?:[+-][0-9]+(?:\\.[0-9]+)?)?/?")

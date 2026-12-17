@@ -30,6 +30,7 @@ import pl.nightbosman.klisza.ciemnia.CiemniaQueueSender
 import pl.nightbosman.klisza.ciemnia.deviceDisplayName
 import pl.nightbosman.klisza.ciemnia.CiemniaTransferWork
 import pl.nightbosman.klisza.ciemnia.TransferNotifications
+import pl.nightbosman.klisza.viewer.clearPrivateMediaDetails
 import pl.nightbosman.klisza.viewer.clearPrivateViewerMetadata
 
 class KliszaApplication : Application(), Configuration.Provider {
@@ -100,6 +101,7 @@ class KliszaApplication : Application(), Configuration.Provider {
         if (filmstripLoader.isInitialized()) filmstrips.clearPrivateMemory()
         if (viewerImageCache.isInitialized()) viewerImages.clearPrivateMemory()
         clearPrivateViewerMetadata()
+        clearPrivateMediaDetails()
     }
 
     override fun onTrimMemory(level: Int) {

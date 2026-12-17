@@ -69,7 +69,9 @@ internal class TileBadges(val density: GridDensity, private val icons: List<Pain
         when (this@TileBadges.density) { GridDensity.COLS_4 -> 6.dp; GridDensity.COLS_8 -> 4.dp; GridDensity.COLS_12 -> 3.dp }.toPx()
     }
     private val gapPx = with(scale) { 3.dp.toPx() }
-    private val selectionLengthPx = with(scale) { 22.dp.toPx() }
+    private val selectionLengthPx = with(scale) {
+        when (this@TileBadges.density) { GridDensity.COLS_4 -> 22.dp; GridDensity.COLS_8 -> 18.dp; GridDensity.COLS_12 -> 14.dp }.toPx()
+    }
     private val haloBits = halo.toRawBits()
     private val defaultEdgeInt = edgePx.roundToInt()
     private val selectionLengthInt = selectionLengthPx.roundToInt()
@@ -111,7 +113,8 @@ internal class TileBadges(val density: GridDensity, private val icons: List<Pain
         if (badge != null) {
             val specialText = badge == TileBadge.ANIMATION || badge == TileBadge.HDR || badge == TileBadge.RAW
             val hasIcon = !specialText
-            val available = (size.width - inset * 2 - if (hasIcon && text != null) edge + gapPx else 0f).coerceAtLeast(1f)
+            val rightReserve = if (this@TileBadges.density == GridDensity.COLS_4 && item.isFavorite) edge + gapPx else 0f
+            val available = (size.width - inset * 2 - rightReserve - if (hasIcon && text != null) edge + gapPx else 0f).coerceAtLeast(1f)
             val factor = if (text == null) 1f else minOf(1f, available / text.size.width.coerceAtLeast(1))
             if (hasIcon) {
                 val y = size.height - inset - edge

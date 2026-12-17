@@ -22,6 +22,7 @@ import kotlin.math.abs
 import kotlin.math.roundToLong
 import kotlinx.coroutines.CompletableDeferred
 import pl.nightbosman.klisza.R
+import pl.nightbosman.klisza.albums.inPrivateAlbum
 import pl.nightbosman.klisza.core.data.IndexedViewerDetails
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
@@ -33,7 +34,9 @@ import pl.nightbosman.klisza.core.model.DateSource
 import pl.nightbosman.klisza.core.model.FileNameParser
 import pl.nightbosman.klisza.core.model.GridMediaItem
 import pl.nightbosman.klisza.core.model.MediaDimensions
+import pl.nightbosman.klisza.core.model.MediaType
 import pl.nightbosman.klisza.core.model.PolishFormats
+import pl.nightbosman.klisza.core.model.mediaDuration
 
 private data class DetailsCacheKey(
     val uri: Uri,
@@ -42,14 +45,21 @@ private data class DetailsCacheKey(
     val sizeBytes: Long,
     val locationAllowed: Boolean,
     val zone: ZoneId,
+    val isPrivate: Boolean,
 )
 
 private val detailsCache = LruCache<DetailsCacheKey, MediaDetails>(16)
 private val detailsInFlight = ConcurrentHashMap<DetailsCacheKey, CompletableDeferred<MediaDetails>>()
 
+internal fun clearPrivateMediaDetails() = synchronized(detailsCache) {
+    for (key in detailsCache.snapshot().keys) {
+        if (key.isPrivate) detailsCache.remove(key)
+    }
+}
+
 private fun detailsCacheKey(context: Context, item: GridMediaItem, uri: Uri, zone: ZoneId): DetailsCacheKey {
     val locationAllowed = context.checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) == PackageManager.PERMISSION_GRANTED
-    return DetailsCacheKey(uri, item.generationModified, item.modifiedAtMs, item.sizeBytes, locationAllowed, zone)
+    return DetailsCacheKey(uri, item.generationModified, item.modifiedAtMs, item.sizeBytes, locationAllowed, zone, item.inPrivateAlbum)
 }
 
 internal fun peekMediaDetails(context: Context, item: GridMediaItem, uri: Uri, zone: ZoneId): MediaDetails? {
@@ -84,13 +94,15 @@ internal fun DetailsPanelContent(item: GridMediaItem, uri: Uri, indexed: Indexed
         peekMediaDetails(context, item, uri, zone)
     }
     val content by produceState(cached, context, uri, item.generationModified, item.modifiedAtMs, item.sizeBytes, zone) {
-        value = prefetchMediaDetails(context, item, uri, zone)
+        if (value == null) value = prefetchMediaDetails(context, item, uri, zone)
     }
     val record = indexed?.item?.takeIf {
         it.generationModified == item.generationModified && it.modifiedAtMs == item.modifiedAtMs &&
             it.sizeBytes == item.sizeBytes && it.path == item.path
     }
     val unknown = stringResource(R.string.details_unknown)
+    val loading = content == null
+    val placeholder = if (loading) stringResource(R.string.details_loading) else unknown
     val dimensions = content?.dimensions ?: record?.let { MediaDimensions(it.width, it.height, it.rotationDegrees) }
         ?: MediaDimensions(item.width, item.height)
     val name = remember(item.displayName) { FileNameParser.parse(item.displayName) }
@@ -113,12 +125,27 @@ internal fun DetailsPanelContent(item: GridMediaItem, uri: Uri, indexed: Indexed
         Column(Modifier.fillMaxWidth().padding(horizontal = KliszaSpacing.screen),
             verticalArrangement = Arrangement.spacedBy(KliszaSpacing.section)) {
             DetailsSection(R.string.details_file) {
-                DetailValue(R.string.details_format, content?.format ?: record?.detectedFormat ?: item.detectedFormat ?: unknown)
+                DetailValue(R.string.details_format, content?.format ?: record?.detectedFormat ?: item.detectedFormat ?: placeholder)
                 DetailValue(R.string.details_dimensions, if (dimensions.pixelArea > 0) stringResource(R.string.details_pixels,
-                    number.format(dimensions.displayWidth), number.format(dimensions.displayHeight)) else unknown)
-                DetailValue(R.string.details_size, if (item.sizeBytes >= 0)
-                    stringResource(R.string.details_bytes, number.format(item.sizeBytes)) else unknown)
-                SelectionContainer { DetailValue(R.string.details_path, content?.fullPath ?: unknown) }
+                    number.format(dimensions.displayWidth), number.format(dimensions.displayHeight)) else placeholder)
+                if (item.mediaType == MediaType.VIDEO) {
+                    val durationMs = content?.durationMs ?: item.durationMs?.takeIf { it > 0L }
+                    if (durationMs != null) DetailValue(R.string.details_duration, mediaDuration(durationMs))
+                    val fps = content?.frameRate ?: record?.videoFrameRate?.toDouble()?.takeIf { it > 0.0 }
+                    if (fps != null) DetailValue(R.string.details_frame_rate,
+                        stringResource(R.string.stats_frames_per_second, formatDetailsFrameRate(fps)))
+                    content?.bitrateBps?.let { DetailValue(R.string.details_bitrate, formatDetailsBitrate(it)) }
+                }
+                val sizeText = when {
+                    item.sizeBytes < 0 -> unknown
+                    item.sizeBytes >= 1_000 -> stringResource(R.string.details_size_with_bytes,
+                        PolishFormats.bytes(item.sizeBytes), number.format(item.sizeBytes))
+                    else -> stringResource(R.string.details_bytes, number.format(item.sizeBytes))
+                }
+                DetailValue(R.string.details_size, sizeText)
+                SelectionContainer {
+                    DetailValue(R.string.details_path, content?.fullPath ?: item.path.takeIf { loading && it.isNotBlank() } ?: placeholder)
+                }
                 DetailValue(R.string.details_source, indexed?.sourceLabel?.takeIf { record != null } ?: record?.sourceApp ?: unknown)
                 DetailValue(R.string.details_on_pc, stringResource(if (item.isOnPc) R.string.details_yes else R.string.details_no))
             }
@@ -132,7 +159,8 @@ internal fun DetailsPanelContent(item: GridMediaItem, uri: Uri, indexed: Indexed
                 dates.forEach { date ->
                     val parts = date.millis?.let { viewerDate(it, date.hasTime, zone, datePattern, timePattern) }
                     val time = parts?.second
-                    val text = if (time == null) parts?.first ?: unknown
+                    val missing = if (loading && date.source == DateSource.EXIF) placeholder else unknown
+                    val text = if (time == null) parts?.first ?: missing
                         else stringResource(R.string.viewer_date_time, parts.first, time)
                     DetailValue(date.source.label(), text)
                 }
@@ -142,17 +170,19 @@ internal fun DetailsPanelContent(item: GridMediaItem, uri: Uri, indexed: Indexed
                     content?.camera?.let { CameraDetails(it) }
                     content?.coordinates?.let {
                         val coordinate = remember { PolishFormats.number(6) }
-                        DetailValue(R.string.details_gps, stringResource(R.string.details_coordinates,
-                            coordinate.format(it.latitude), coordinate.format(it.longitude)))
+                        SelectionContainer {
+                            DetailValue(R.string.details_gps, stringResource(R.string.details_coordinates,
+                                coordinate.format(it.latitude), coordinate.format(it.longitude)))
+                        }
                     }
                 }
             }
             DetailsSection(R.string.details_color) {
-                DetailValue(R.string.details_color_space, content?.colorSpace ?: unknown)
+                DetailValue(R.string.details_color_space, content?.colorSpace ?: placeholder)
                 DetailValue(R.string.details_hdr, when {
                     hdr -> stringResource(R.string.details_yes)
                     content?.hdr == false -> stringResource(R.string.details_no)
-                    else -> unknown
+                    else -> placeholder
                 })
             }
         }
@@ -186,7 +216,7 @@ private fun CameraDetails(camera: CameraMetadata) {
     camera.aperture?.let {
         DetailValue(R.string.details_aperture, stringResource(R.string.details_aperture_value, number.format(it)))
     }
-    camera.exposureSeconds?.let {
+    camera.exposureSeconds?.takeIf { it.isFinite() && it > 0.0 }?.let {
         val inverse = 1 / it
         val denominator = inverse.roundToLong()
         val formatted = if (denominator > 1 && abs(inverse - denominator) / inverse < .01) {
@@ -200,6 +230,18 @@ private fun CameraDetails(camera: CameraMetadata) {
     camera.focalLengthMm?.let {
         DetailValue(R.string.details_focal_length, stringResource(R.string.details_millimeters, number.format(it)))
     }
+}
+
+internal fun formatDetailsFrameRate(fps: Double): String {
+    val rounded = fps.roundToLong()
+    return if (abs(fps - rounded) < 0.01) PolishFormats.number(0).format(rounded)
+    else PolishFormats.number(2).format(fps)
+}
+
+internal fun formatDetailsBitrate(bps: Long): String = when {
+    bps >= 1_000_000 -> PolishFormats.quantity(bps / 1_000_000.0, "Mb/s")
+    bps >= 1_000 -> PolishFormats.quantity(bps / 1_000.0, "kb/s", 0)
+    else -> PolishFormats.quantity(bps, "b/s", 0)
 }
 
 internal data class DetailsDate(val source: DateSource, val millis: Long?, val hasTime: Boolean = true)

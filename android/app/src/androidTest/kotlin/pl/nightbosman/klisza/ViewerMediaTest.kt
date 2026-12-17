@@ -24,6 +24,7 @@ import pl.nightbosman.klisza.core.media.readMediaDetails
 import pl.nightbosman.klisza.core.model.MediaType
 import pl.nightbosman.klisza.viewer.ViewerAction
 import pl.nightbosman.klisza.viewer.viewerMediaIntent
+import pl.nightbosman.klisza.viewer.viewerMultiShareIntent
 
 class ViewerMediaTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -170,6 +171,13 @@ class ViewerMediaTest {
             assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION, chooser.flags)
             assertEquals(uri, chooser.clipData!!.getItemAt(0).uri)
         }
+        val second = Uri.parse("content://media/external_primary/images/media/2")
+        val multi = requireNotNull(viewerMultiShareIntent(listOf(uri, second), listOf(MediaType.VIDEO, MediaType.IMAGE)))
+        assertEquals(Intent.ACTION_SEND_MULTIPLE, multi.action)
+        assertEquals("*/*", multi.type)
+        assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION, multi.flags)
+        assertEquals(2, multi.clipData!!.itemCount)
+        assertEquals(listOf(uri, second), multi.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java))
     }
 
     private fun motionFixture(name: String, attributes: String, children: String = ""): File =

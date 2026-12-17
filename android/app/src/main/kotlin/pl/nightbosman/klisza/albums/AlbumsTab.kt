@@ -78,7 +78,7 @@ internal fun AlbumsTab(state: AlbumsState = AlbumsState(loading = false), column
                 top = topPadding + KliszaSpacing.albumGrid, bottom = KliszaSpacing.albumGrid),
             horizontalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid),
             verticalArrangement = Arrangement.spacedBy(KliszaSpacing.albumGrid)) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
+        item(key = "shortcuts", span = { GridItemSpan(maxLineSpan) }) {
             Row(Modifier.fillMaxWidth().padding(bottom = CaptureGapAbove).testTag("album_collections")) {
                 for (collection in PinnedCollections) {
                     if (collection == Collection.TRASH && onNewAlbum != null) ShortcutTile(stringResource(R.string.albums_add),
@@ -96,12 +96,12 @@ internal fun AlbumsTab(state: AlbumsState = AlbumsState(loading = false), column
         }
         item(key = "capture_end", span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(CaptureGapBelow)) }
         when {
-            state.loading -> item(span = { GridItemSpan(maxLineSpan) }) {
+            state.loading -> item(key = "loading", span = { GridItemSpan(maxLineSpan) }) {
                 Box(Modifier.fillMaxWidth().padding(KliszaSpacing.section), contentAlignment = Alignment.Center) {
                     KliszaLoadingIndicator(Modifier.size(48.dp))
                 }
             }
-            state.failed || state.cards.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
+            state.failed || state.cards.isEmpty() -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                 Column(Modifier.padding(KliszaSpacing.screen)) {
                     Text(stringResource(if (state.failed) R.string.albums_read_failed else R.string.albums_empty),
                         color = if (state.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
@@ -111,7 +111,7 @@ internal fun AlbumsTab(state: AlbumsState = AlbumsState(loading = false), column
         }
         for (section in listOf(R.string.albums_own, R.string.albums_other)) {
             val cards = sections[section] ?: continue
-            item(span = { GridItemSpan(maxLineSpan) }) { SectionHeading(section) }
+            item(key = "heading_$section", span = { GridItemSpan(maxLineSpan) }) { SectionHeading(section) }
             items(cards, key = { it.albumId }, contentType = { "album" }) { card ->
                 AlbumTile(card, list, loadThumbnail) { onAlbum(card.albumId) }
             }
@@ -319,19 +319,30 @@ internal fun CoverImage(cover: GridMediaItem?, modifier: Modifier, shape: Shape,
     val shownImage = image ?: initialPeek
     val exactRamHit = request != null && shownImage != null &&
         shownImage.width == request.edgePx && shownImage.height == request.edgePx
+    var loadFailed by remember(cover?.mediaId, cover?.generationModified, cover?.modifiedAtMs, cover?.sizeBytes, uri) {
+        mutableStateOf(false)
+    }
     LaunchedEffect(cover?.mediaId, cover?.generationModified, hash != null, shownImage == null) {
         if (shownImage == null && preview == null && hash != null) preview = ThumbHashPreview.load(hash)
     }
     LaunchedEffect(request, exactRamHit) {
-        if (request != null && !exactRamHit) loadThumbnail(request)?.let { image = it }
+        if (request != null && !exactRamHit) {
+            val loaded = loadThumbnail(request)
+            if (loaded != null) {
+                image = loaded
+                loadFailed = false
+            } else if (shownImage == null) {
+                loadFailed = true
+            }
+        }
     }
     val bitmap = shownImage ?: preview
     val imageBitmap = remember(bitmap) { bitmap?.asImageBitmap() }
     val sizeModifier = if (knownEdgePx > 0) modifier else modifier.onSizeChanged { sizePx = maxOf(it.width, it.height) }
     Box(sizeModifier.clip(shape)
         .background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
-        if (imageBitmap == null) Icon(fallback, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        else Image(imageBitmap, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+        if (imageBitmap != null) Image(imageBitmap, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+        else if (cover == null || loadFailed) Icon(fallback, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         overlay()
     }
 }

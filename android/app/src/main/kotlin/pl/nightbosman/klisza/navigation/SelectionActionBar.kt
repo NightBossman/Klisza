@@ -3,7 +3,7 @@ package pl.nightbosman.klisza.navigation
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.triStateToggleable
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.unit.dp
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.core.designsystem.KliszaIconSizes
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
@@ -25,6 +26,7 @@ import pl.nightbosman.klisza.core.designsystem.icons.FolderPlus
 import pl.nightbosman.klisza.core.designsystem.icons.Ciemnia
 import pl.nightbosman.klisza.core.designsystem.icons.FolderInput
 import pl.nightbosman.klisza.core.designsystem.icons.KliszaIcons
+import pl.nightbosman.klisza.core.designsystem.icons.Share2
 import pl.nightbosman.klisza.core.designsystem.icons.Stamp
 import pl.nightbosman.klisza.core.designsystem.icons.Trash2
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
@@ -34,7 +36,8 @@ import pl.nightbosman.klisza.photos.FavoriteIcon
 @Composable
 internal fun SelectionActionBar(selection: SelectionSummary, onToggle: () -> Unit,
     onAddToAlbum: (() -> Unit)? = null, fromPrivate: Boolean = false, onWatermark: (() -> Unit)?,
-    onTrash: (() -> Unit)? = null, onSend: (() -> Unit)? = null, selectionKey: Any? = Unit) {
+    onTrash: (() -> Unit)? = null, onSend: (() -> Unit)? = null, onShare: (() -> Unit)? = null,
+    selectionKey: Any? = Unit) {
     val state = when (selection.favoriteCount) {
         0 -> ToggleableState.Off
         selection.count -> ToggleableState.On
@@ -48,9 +51,11 @@ internal fun SelectionActionBar(selection: SelectionSummary, onToggle: () -> Uni
     val spacing = KliszaSpacing.unit * 2
     Box(Modifier.fillMaxWidth().padding(horizontal = KliszaSpacing.screen, vertical = spacing),
         contentAlignment = Alignment.Center) {
-        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 2.dp, shadowElevation = 6.dp) {
             FlowRow(horizontalArrangement = Arrangement.Center) {
                 if (onSend != null) SelectionAction(R.string.ciemnia_send_to, KliszaIcons.Ciemnia, "selection_send", onSend)
+                if (onShare != null) SelectionAction(R.string.viewer_share, KliszaIcons.Share2, "selection_share", onShare)
                 if (onAddToAlbum != null) SelectionAction(if (fromPrivate) R.string.private_take_out else R.string.add_to_album,
                     if (fromPrivate) KliszaIcons.FolderInput else KliszaIcons.FolderPlus,
                     "selection_add_album", onAddToAlbum)

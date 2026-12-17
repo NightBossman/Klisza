@@ -57,6 +57,7 @@ import pl.nightbosman.klisza.core.designsystem.LocalKliszaAnimationsEnabled
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.designsystem.rememberKliszaHaptics
 import pl.nightbosman.klisza.core.model.*
+import pl.nightbosman.klisza.navigation.LocalGalleryTopPadding
 import pl.nightbosman.klisza.navigation.LocalGalleryVisibleTopInset
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -176,8 +177,10 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline?, de
     val handleHeightPx = with(units) { HANDLE_TARGET_HEIGHT.toPx() }
     val revealTargetState = rememberUpdatedState(revealTarget)
     val bubbleTargetState = rememberUpdatedState(bubbleTarget)
+    val animationsState = rememberUpdatedState(animations)
     val handleMounted by remember { derivedStateOf { reveal.value > 0.004f || revealTargetState.value > 0f } }
     val bubbleMounted by remember { derivedStateOf { bubbleReveal.value > 0.004f || bubbleTargetState.value > 0f } }
+    val yearsAlphaVisible by remember { derivedStateOf { bubbleReveal.value < 0.996f } }
     // Keep the track container mounted while scrollable to eliminate BoxWithConstraints cold-show lag.
     Box(Modifier.fillMaxSize().onSizeChanged { trackSize = it }.testTag("photos_fast_scroll_track").drawBehind {
         val alpha = reveal.value
@@ -217,8 +220,11 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline?, de
                 }
             }
         }
-        if (density == GridDensity.COLS_12 && !dragging && !bubbleMounted && years.isNotEmpty()) {
-            FastScrollYearMarkers(years, trackSize.height, handleHeightPx, topInsetPx, { reveal.value })
+        val maxTopInsetPx = with(units) { LocalGalleryTopPadding.current.roundToPx() }
+        val yearsHidden = dragging || bubbleTarget > 0f
+        if (density == GridDensity.COLS_12 && years.isNotEmpty() && yearsAlphaVisible && (animations || !yearsHidden)) {
+            FastScrollYearMarkers(years, trackSize.height, handleHeightPx, maxTopInsetPx, topInsetPx,
+                { reveal.value * (1f - bubbleReveal.value.coerceIn(0f, 1f)) }, yearsHidden)
         }
         if (bubbleMounted) {
             FastScrollBubble(grid, timeline, items, sortField, leadingSlots, readLabel, displayFraction,
@@ -226,6 +232,18 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline?, de
         }
         val currentDisplayFraction by rememberUpdatedState(displayFraction)
         val currentTrackSize by rememberUpdatedState(trackSize)
+        val semanticLabel = remember(grid, timeline, items, sortField, leadingSlots, readLabel) {
+            derivedStateOf { readLabel() }
+        }
+        val semanticFraction = remember(displayFraction, grid) {
+            derivedStateOf {
+                val raw = displayFraction.value
+                if (grid.isScrollInProgress && !currentDragging && !bubbleFromSeek) {
+                    (raw * 100f).roundToInt() / 100f
+                } else raw
+            }
+        }
+        var dragGeneration by remember { mutableIntStateOf(0) }
         val pressed = dragging || focused
         Box(Modifier.align(Alignment.TopEnd).offset {
             val topInset = topInsetPx()
@@ -237,8 +255,8 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline?, de
             translationX = (1f - progress) * (this.size.width * 0.65f)
         }.size(48.dp, HANDLE_TARGET_HEIGHT).testTag("photos_fast_scroll_handle").semantics {
             contentDescription = description
-            stateDescription = readLabel()
-            progressBarRangeInfo = ProgressBarRangeInfo(displayFraction.value, 0f..1f)
+            stateDescription = semanticLabel.value
+            progressBarRangeInfo = ProgressBarRangeInfo(semanticFraction.value, 0f..1f)
             setProgress { value ->
                 if (!value.isFinite()) false else {
                     requests.trySend(value)
@@ -252,7 +270,9 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline?, de
         }.onFocusChanged { focused = it.isFocused }.focusable().pointerInput(grid) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
+                if (revealTargetState.value <= 0f && reveal.value < 0.2f) return@awaitEachGesture
                 down.consume()
+                val generation = ++dragGeneration
                 var position = currentDisplayFraction.value
                 dragFraction = position
                 haptics.play(KliszaHaptic.SELECTION_TICK)
@@ -273,8 +293,14 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline?, de
                         }
                     }
                 } finally {
-                    dragFraction = null
                     onDragging(false)
+                    if (!animationsState.value) dragFraction = null
+                    else scope.launch {
+                        // Hold dragFraction until the final queued scroll jump lands to avoid a 1-frame snap-back.
+                        withFrameNanos { }
+                        withFrameNanos { }
+                        if (dragGeneration == generation) dragFraction = null
+                    }
                 }
             }
         }, contentAlignment = Alignment.CenterEnd) {
@@ -285,33 +311,42 @@ internal fun PhotosFastScroll(grid: LazyGridState, timeline: PhotosTimeline?, de
 
 @Composable
 private fun BoxScope.FastScrollYearMarkers(years: List<PhotosYearMarker>, trackHeight: Int,
-    handleHeightPx: Float, topInsetPx: () -> Int, readReveal: () -> Float) {
+    handleHeightPx: Float, maxTopInsetPx: Int, topInsetPx: () -> Int, readReveal: () -> Float, hidden: Boolean) {
     val units = LocalDensity.current
     val colors = MaterialTheme.colorScheme
     val markerHeight = with(units) { (MaterialTheme.typography.labelSmall.lineHeight.toDp() + 8.dp).toPx() }
     val markerGap = with(units) { 4.dp.toPx() }
     val markerSlide = with(units) { 12.dp.toPx() }
-    val topInset = topInsetPx()
-    val travel = (trackHeight - topInset - handleHeightPx).coerceAtLeast(1f)
-    val maxMarkerTop = (trackHeight - markerHeight).coerceAtLeast(topInset.toFloat())
-    var previous = -Float.MAX_VALUE
-    years.forEach { marker ->
-        val top = (topInset + marker.position * travel).coerceAtMost(maxMarkerTop)
-        if (top - previous >= markerHeight + markerGap) {
-            previous = top
-            Text(marker.year.toString(), Modifier.align(Alignment.TopEnd)
-                .offset { IntOffset(0, top.roundToInt()) }
-                .graphicsLayer {
-                    val p = readReveal()
-                    alpha = p
-                    translationX = (1f - p) * markerSlide
-                }
-                .padding(end = 24.dp).testTag("photos_year_${marker.year}")
-                .background(colors.surfaceContainerHigh.copy(alpha = 0.94f), YearChipShape)
-                .border(0.75.dp, colors.outlineVariant.copy(alpha = 0.55f), YearChipShape)
-                .padding(horizontal = 6.dp, vertical = 3.dp),
-                style = MaterialTheme.typography.labelSmall, color = colors.onSurface)
+    val minTravel = (trackHeight - maxTopInsetPx - handleHeightPx).coerceAtLeast(1f)
+    val minMaxTop = (trackHeight - markerHeight).coerceAtLeast(maxTopInsetPx.toFloat())
+    val visibleYears = remember(years, minTravel, minMaxTop, maxTopInsetPx, markerHeight, markerGap) {
+        var previous = -Float.MAX_VALUE
+        years.filter { marker ->
+            val top = (maxTopInsetPx + marker.position * minTravel).coerceAtMost(minMaxTop)
+            val fits = top - previous >= markerHeight + markerGap
+            if (fits) previous = top
+            fits
         }
+    }
+    val semanticsModifier = if (hidden) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier
+    visibleYears.forEach { marker ->
+        Text(marker.year.toString(), Modifier.align(Alignment.TopEnd)
+            .offset {
+                val topInset = topInsetPx()
+                val travel = (trackHeight - topInset - handleHeightPx).coerceAtLeast(1f)
+                val maxMarkerTop = (trackHeight - markerHeight).coerceAtLeast(topInset.toFloat())
+                IntOffset(0, (topInset + marker.position * travel).coerceAtMost(maxMarkerTop).roundToInt())
+            }
+            .graphicsLayer {
+                val p = readReveal().coerceIn(0f, 1f)
+                alpha = p
+                translationX = (1f - p) * markerSlide
+            }
+            .padding(end = 24.dp).then(semanticsModifier).testTag("photos_year_${marker.year}")
+            .background(colors.surfaceContainerHigh.copy(alpha = 0.94f), YearChipShape)
+            .border(0.75.dp, colors.outlineVariant.copy(alpha = 0.55f), YearChipShape)
+            .padding(horizontal = 6.dp, vertical = 3.dp),
+            style = MaterialTheme.typography.labelSmall, color = colors.onSurface)
     }
 }
 

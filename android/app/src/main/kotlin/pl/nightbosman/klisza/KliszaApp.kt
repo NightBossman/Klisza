@@ -58,6 +58,7 @@ import pl.nightbosman.klisza.core.model.PRIVATE_ALBUM_PATH
 import androidx.compose.ui.platform.LocalContext
 import pl.nightbosman.klisza.viewer.Viewer
 import pl.nightbosman.klisza.viewer.ViewerOpening
+import pl.nightbosman.klisza.viewer.launchMultiShareAsync
 import pl.nightbosman.klisza.viewer.markViewerFrame
 import pl.nightbosman.klisza.watermark.WatermarkRequest
 import pl.nightbosman.klisza.watermark.rememberWatermarkFlow
@@ -368,6 +369,8 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                 }
                 var lastSelectionSummary by remember { mutableStateOf(selectionSummary) }
                 if (selectionSummary != null) lastSelectionSummary = selectionSummary
+                val shareFailed = stringResource(R.string.viewer_share_unavailable)
+                val shareManyFailed = stringResource(R.string.viewer_share_many_unavailable)
                 val selectionActions: @Composable () -> Unit = {
                     val activeSummary = selectionSummary ?: lastSelectionSummary
                     if (activeSummary != null && toggleFavorites != null && state.access.canReadMedia) {
@@ -382,6 +385,17 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                                     add(selectedGridItems(currentGrid, navigation.state.value.selected))
                                 }
                             },
+                            onShare = if (inPrivate) null else ({
+                                val chosen = selectedGridItems(currentGrid, navigation.state.value.selected)
+                                val local = if (destination.inAlbum) albumContent.localUris else emptyMap()
+                                scope.launch {
+                                    val shared = launchMultiShareAsync(context, chosen) { local[it.mediaId] ?: it.galleryUri(context) }
+                                    if (!shared) {
+                                        notice.currentSnackbarData?.dismiss()
+                                        notice.showSnackbar(if (chosen.size > 1) shareManyFailed else shareFailed)
+                                    }
+                                }
+                            }),
                             onWatermark = if (inPrivate) null else ({
                                 val selected = selectedGridItems(currentGrid, navigation.state.value.selected)
                                 val images = selected.filter { it.mediaType == MediaType.IMAGE && it.mediaStoreId != null }

@@ -29,7 +29,7 @@ internal suspend fun PointerInputScope.detectGridPinch(onPinching: (Boolean) -> 
                 if (claimed) event.changes.forEach { it.consume() }
                 count = pressed
             } while (event.changes.any { it.pressed })
-            onPinching(false)
+            if (claimed) onPinching(false)
         }
     } finally { onPinching(false) }
 }

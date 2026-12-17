@@ -2,6 +2,8 @@ package pl.nightbosman.klisza.photos
 
 import android.graphics.Bitmap
 import android.net.Uri
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
@@ -98,6 +100,7 @@ internal fun PhotosTab(state: PhotosState = PhotosState(loading = false), active
                 CompositionLocalProvider(LocalGalleryTopPadding provides if (hasBanners) 0.dp else LocalGalleryTopPadding.current) {
                     MediaGrid(state.items, active, loadThumbnail, onVisibleItems, density = density,
                         densityEnabled = densityEnabled, onDensityChange = onDensityChange,
+                        densityWriteFailed = densityWriteFailed,
                         dateHeaders = dateHeaders && state.sort.field == SortField.DATE,
                         today = calendar.first, zone = calendar.second, sparseBadges = sparseBadges,
                         selected = selected, onSelection = onSelection, sort = state.sort, onGridPlaced = onGridPlaced,
@@ -116,7 +119,8 @@ internal fun PhotosTab(state: PhotosState = PhotosState(loading = false), active
 internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onVisibleItems: (List<String>) -> Unit,
     grid: LazyGridState = rememberLazyGridState(), density: GridDensity = GridDensity.COLS_4,
-    densityEnabled: Boolean = true, onDensityChange: ((GridDensity) -> Unit)? = null, dateHeaders: Boolean = false,
+    densityEnabled: Boolean = true, onDensityChange: ((GridDensity) -> Unit)? = null,
+    densityWriteFailed: Boolean = false, dateHeaders: Boolean = false,
     today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault(), sparseBadges: Boolean = false,
     selected: Set<String> = emptySet(), onSelection: ((Set<String>) -> Unit)? = null, sort: MediaSort = MediaSort(),
     onGridPlaced: () -> Unit = {}, onOpen: ((GridMediaItem, Bitmap?) -> Unit)? = null,
@@ -146,7 +150,7 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
     val images = remember(scope) { TileImages(scope) }
     val zoom = rememberGridZoom(grid, items, positions, density, running,
         densityEnabled && onDensityChange != null && !fastScrolling && !selection.dragging,
-        dateHeaders, zone, images::imageBitmap, precomputedLayout) { onDensityChange?.invoke(it) }
+        dateHeaders, zone, images::imageBitmap, precomputedLayout, densityWriteFailed) { onDensityChange?.invoke(it) }
     val sortKey = sort.field.name + sort.direction.name
     var appliedSort by rememberSaveable { mutableStateOf(sortKey) }
     LaunchedEffect(sortKey) {
@@ -180,10 +184,16 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
             reportMonthReached(monthTarget, group?.date?.let(YearMonth::from) == monthTarget)
         }
     }
-    LaunchedEffect(tileSelection.highlighted) {
+    val animations = LocalKliszaAnimationsEnabled.current
+    LaunchedEffect(tileSelection.highlighted, animations) {
         if (tileSelection.highlighted != null) {
-            kotlinx.coroutines.delay(1_200)
+            tileSelection.highlightAlpha = 1f
+            delay(700)
+            if (animations) {
+                animate(1f, 0f, animationSpec = tween(500)) { value, _ -> tileSelection.highlightAlpha = value }
+            } else delay(500)
             tileSelection.highlighted = null
+            tileSelection.highlightAlpha = 1f
         }
     }
     val uiDensity = androidx.compose.ui.platform.LocalDensity.current
@@ -237,19 +247,51 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
     val currentOnOpen by rememberUpdatedState(onOpen)
     val currentSelectionMode by rememberUpdatedState(selected.isNotEmpty())
     val visibleTopInset = LocalGalleryVisibleTopInset.current
+    var cachedExposedItems: List<GridMediaItem>? = null
+    var cachedExposedTimeline: PhotosTimeline? = null
+    var cachedVisibleCount = -1
+    var cachedExposedStart = -1
+    var cachedFirstKey: Any? = null
+    var cachedLastKey: Any? = null
+    var cachedExposedIndices: List<Int> = emptyList()
     fun exposedIndices(): List<Int> {
         val info = grid.layoutInfo
         // Exclude tiles completely tucked behind the opaque top bar overlay.
         val threshold = visibleTopInset() - info.beforeContentPadding
         val visible = info.visibleItemsInfo
-        val pos = currentPositions
-        val result = ArrayList<Int>(visible.size)
+        val itemsRef = currentItems
+        val timelineRef = currentTimeline
+        var firstExposed = visible.size
         for (i in visible.indices) {
+            val item = visible[i]
+            if (item.offset.y + item.size.height > threshold) {
+                firstExposed = i
+                break
+            }
+        }
+        val firstKey = visible.getOrNull(firstExposed)?.key
+        val lastKey = visible.lastOrNull()?.key
+        // Reuse the previous list reference while the exposed row range is unchanged during scrolling.
+        if (itemsRef === cachedExposedItems && timelineRef === cachedExposedTimeline &&
+            visible.size == cachedVisibleCount && firstExposed == cachedExposedStart &&
+            firstKey == cachedFirstKey && lastKey == cachedLastKey) {
+            return cachedExposedIndices
+        }
+        val pos = currentPositions
+        val result = ArrayList<Int>((visible.size - firstExposed).coerceAtLeast(0))
+        for (i in firstExposed until visible.size) {
             val item = visible[i]
             if (item.offset.y + item.size.height > threshold) {
                 pos[item.key]?.let(result::add)
             }
         }
+        cachedExposedItems = itemsRef
+        cachedExposedTimeline = timelineRef
+        cachedVisibleCount = visible.size
+        cachedExposedStart = firstExposed
+        cachedFirstKey = firstKey
+        cachedLastKey = lastKey
+        cachedExposedIndices = result
         return result
     }
     val reportVisible by rememberUpdatedState(onVisibleItems)
@@ -369,13 +411,17 @@ internal fun MediaGrid(items: List<GridMediaItem>, active: Boolean,
             }
             .semantics { stateDescription = densityDescription }
             .graphicsLayer {
-                zoom.transition?.let { change ->
-                    val initial = change.oldEdge.toFloat() / change.newEdge
+                val change = zoom.transition
+                if (change != null && change.oldEdge > 0 && change.newEdge > 0 && size.width > 0f && size.height > 0f) {
+                    val initial = (change.oldEdge.toFloat() / change.newEdge) * change.startScale
                     val scale = initial + (1f - initial) * zoom.spatial.value
                     scaleX = scale; scaleY = scale
                     alpha = zoom.effects.value.coerceIn(0f, 1f)
-                    transformOrigin = TransformOrigin(change.point.x / size.width, change.point.y / size.height)
-                } ?: if (zoom.liveScale != 1f && zoom.livePivot.isSpecified && size.width > 0f && size.height > 0f) {
+                    transformOrigin = TransformOrigin(
+                        (change.point.x / size.width).coerceIn(0f, 1f),
+                        (change.point.y / size.height).coerceIn(0f, 1f),
+                    )
+                } else if (zoom.liveScale != 1f && zoom.livePivot.isSpecified && size.width > 0f && size.height > 0f) {
                     scaleX = zoom.liveScale; scaleY = zoom.liveScale; alpha = 1f
                     transformOrigin = TransformOrigin(
                         (zoom.livePivot.x / size.width).coerceIn(0f, 1f),

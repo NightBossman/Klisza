@@ -169,15 +169,14 @@ class ThumbnailLoader(context: Context, memoryBytes: Int = defaultMemoryBytes(co
                 }
                 if (diskHit != null) return diskHit
             }
-            fetchPermits.withPermit {
+            val fetched = fetchPermits.withPermit {
                 currentCoroutineContext().ensureActive()
-                memory.get(memKey)?.let { return@withPermit it }
+                memory.get(memKey)?.let { return@loadUncached it }
                 val source = fetchCancellable(request)
                 if (disk == null) {
                     val hardware = toHardware(source)
-                    return@withPermit publish(memKey, hardware)
+                    return@loadUncached publish(memKey, hardware)
                 }
-                val diskKey = request.cacheKey
                 val result: Bitmap
                 val encoded: ByteArray
                 try {
@@ -189,10 +188,19 @@ class ThumbnailLoader(context: Context, memoryBytes: Int = defaultMemoryBytes(co
                     currentCoroutineContext().ensureActive()
                     result = source.copy(Bitmap.Config.HARDWARE, false) ?: decode(encoded, request.edgePx)
                 } finally { source.recycle() }
-                currentCoroutineContext().ensureActive()
-                try { disk.write(diskKey, encoded) } catch (_: IOException) { }
-                publish(memKey, result)
+                result to encoded
             }
+            // Publish to RAM and release fetch permits before queuing disk writes behind diskPermits.
+            val published = publish(memKey, fetched.first)
+            val cache = disk
+            if (cache != null) {
+                val diskKey = request.cacheKey
+                diskPermits.withPermit {
+                    currentCoroutineContext().ensureActive()
+                    try { cache.write(diskKey, fetched.second) } catch (_: IOException) { }
+                }
+            }
+            published
         } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: OperationCanceledException) { currentCoroutineContext().ensureActive(); null }
             catch (_: IOException) { null }
@@ -244,6 +252,7 @@ class ThumbnailLoader(context: Context, memoryBytes: Int = defaultMemoryBytes(co
 
         private fun decodeCovering(source: ImageDecoder.Source, edge: Int): Bitmap =
             ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                if (info.size.width <= 0 || info.size.height <= 0) throw IOException("Empty image dimensions")
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
                 val scale = edge.toDouble() / minOf(info.size.width, info.size.height)
                 val width = maxOf(edge, (info.size.width * scale).toInt())

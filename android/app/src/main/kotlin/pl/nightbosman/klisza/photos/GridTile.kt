@@ -155,6 +155,8 @@ internal class TileSlot(private val images: TileImages, val item: GridMediaItem)
             else ThumbHashPreview.cached(hash)?.asImageBitmap()
     }
 
+    fun openingPreview(): Bitmap? = images.openingPreview(item)
+
     fun offerPreview(hash: ByteArray, bitmap: Bitmap?) {
         preview = hash to bitmap?.asImageBitmap()
     }
@@ -215,6 +217,7 @@ internal class TileLabels(resources: Resources) {
 internal class GridTileSelection {
     var selected by mutableStateOf(emptySet<String>())
     var highlighted by mutableStateOf<String?>(null)
+    var highlightAlpha by mutableFloatStateOf(1f)
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -358,8 +361,7 @@ private class TileNode(var value: TileElement) : Modifier.Node(), DrawModifierNo
         } else {
             value.onOpen?.let { open ->
                 onClick {
-                    val preview = value.slot.thumbnail ?: value.slot.preview(item.thumbHash)
-                    open(item, preview?.asAndroidBitmap())
+                    open(item, value.slot.openingPreview())
                     true
                 }
             }
@@ -379,10 +381,13 @@ private class TileNode(var value: TileElement) : Modifier.Node(), DrawModifierNo
         }
         value.badges.draw(this, value.item, value.sparse, value.text, selectionMode, value.readProgress(), value.readHeartScale())
         if (isHighlighted) {
-            val inset = 2.dp.toPx()
-            drawRect(Color.Black, style = Stroke(6.dp.toPx()))
-            drawRect(Color.White, Offset(inset, inset), Size(size.width - 2 * inset, size.height - 2 * inset),
-                style = Stroke(2.dp.toPx()))
+            val alpha = value.selection.highlightAlpha.coerceIn(0f, 1f)
+            if (alpha > 0f) {
+                val inset = 2.dp.toPx()
+                drawRect(Color.Black.copy(alpha = alpha), style = Stroke(6.dp.toPx()))
+                drawRect(Color.White.copy(alpha = alpha), Offset(inset, inset), Size(size.width - 2 * inset, size.height - 2 * inset),
+                    style = Stroke(2.dp.toPx()))
+            }
         }
         drawContent()
     }

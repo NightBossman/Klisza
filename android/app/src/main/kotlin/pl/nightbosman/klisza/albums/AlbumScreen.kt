@@ -1,5 +1,12 @@
 package pl.nightbosman.klisza.albums
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -32,7 +39,7 @@ import pl.nightbosman.klisza.core.model.Collection
 import pl.nightbosman.klisza.navigation.LocalGalleryBottomPadding
 import pl.nightbosman.klisza.navigation.SelectionTopBar
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun AlbumScreen(album: AlbumEntity?, collection: Collection?, selection: SelectionSummary?,
     onBack: () -> Unit, onClearSelection: () -> Unit, sort: MediaSort, onSort: (MediaSort) -> Unit,
@@ -74,8 +81,17 @@ internal fun AlbumScreen(album: AlbumEntity?, collection: Collection?, selection
                             change(visible)
                         } } })
                 }
-                if (collection == Collection.SCREENSHOTS && sourcesShown && (sources.isNotEmpty() || source != null))
+                val showSources = collection == Collection.SCREENSHOTS && sourcesShown && (sources.isNotEmpty() || source != null)
+                val animations = LocalKliszaAnimationsEnabled.current
+                AnimatedVisibility(
+                    visible = showSources,
+                    enter = if (animations) expandVertically(KliszaMotionScheme.fastSpatialSpec()) + fadeIn(KliszaMotion.barEnter())
+                        else EnterTransition.None,
+                    exit = if (animations) shrinkVertically(KliszaMotionScheme.fastSpatialSpec()) + fadeOut(KliszaMotion.barExit())
+                        else ExitTransition.None,
+                ) {
                     SourceFilters(sources, source, onSource)
+                }
             }
             KliszaOverlayBarTransition(selection, Modifier.matchParentSize(),
                 slideDirection = -0.35f, slideDistance = 10.dp) { summary ->
@@ -110,7 +126,7 @@ private fun AlbumMenu(album: AlbumEntity, name: String, sort: MediaSort, onSort:
     var sorting by rememberSaveable { mutableStateOf(false) }
     var confirming by rememberSaveable { mutableStateOf(false) }
     Box {
-        IconButton({ expanded = true }, Modifier.size(KliszaSpacing.touchTarget)) {
+        IconButton({ expanded = true }, Modifier.size(KliszaSpacing.touchTarget).testTag("album_menu")) {
             Icon(KliszaIcons.EllipsisVertical, stringResource(R.string.claim_folder_menu, name))
         }
         KliszaDropdownMenu(expanded, { expanded = false }) {
@@ -192,7 +208,7 @@ private fun SourceFilters(sources: List<ScreenshotSource>, source: String?, onSo
         }
         items(sources, key = { it.packageName }) { app ->
             FilterChip(source == app.packageName, { onSource(if (source == app.packageName) null else app.packageName) },
-                { Text(app.label) }, Modifier.widthIn(max = 220.dp).heightIn(min = KliszaSpacing.touchTarget),
+                { Text(app.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }, Modifier.widthIn(max = 220.dp).heightIn(min = KliszaSpacing.touchTarget),
                 leadingIcon = {
                     val icon = rememberDecodedIcon(app.packageName, app.icon)
                     if (icon != null) Image(icon, null, Modifier.size(KliszaIconSizes.chip))

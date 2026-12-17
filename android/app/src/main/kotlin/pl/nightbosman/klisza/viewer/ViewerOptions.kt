@@ -25,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import pl.nightbosman.klisza.MainActivity
 import pl.nightbosman.klisza.R
+import pl.nightbosman.klisza.albums.inPrivateAlbum
 import pl.nightbosman.klisza.albums.privateShareUri
 import pl.nightbosman.klisza.core.designsystem.KliszaIconSizes
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
@@ -108,6 +109,63 @@ internal fun viewerMediaIntent(action: ViewerAction, uri: Uri, mime: String): In
 
 private fun Intent.withMediaReadAccess(uri: Uri): Intent =
     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = ClipData.newRawUri(null, uri) }
+
+internal fun multiShareMimeType(types: Collection<MediaType>): String = when {
+    types.isEmpty() -> "*/*"
+    types.all { it == MediaType.IMAGE } -> "image/*"
+    types.all { it == MediaType.VIDEO } -> "video/*"
+    else -> "*/*"
+}
+
+internal fun viewerMultiShareIntent(uris: List<Uri>, types: Collection<MediaType>, singleMime: String? = null): Intent? {
+    if (uris.isEmpty()) return null
+    if (uris.size == 1) {
+        val mime = singleMime?.takeUnless { it.isBlank() || it == "application/octet-stream" }
+            ?: if (types.firstOrNull() == MediaType.VIDEO) "video/*" else "image/*"
+        return viewerMediaIntent(ViewerAction.SHARE, uris[0], mime)
+    }
+    val clip = ClipData.newRawUri(null, uris[0]).apply {
+        for (index in 1 until uris.size) addItem(ClipData.Item(uris[index]))
+    }
+    return Intent(Intent.ACTION_SEND_MULTIPLE)
+        .setType(multiShareMimeType(types))
+        .putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        .apply { clipData = clip }
+}
+
+internal suspend fun launchMultiShareAsync(context: Context, items: List<GridMediaItem>,
+    uriFor: (GridMediaItem) -> Uri): Boolean {
+    if (items.size == 1) {
+        val single = items[0]
+        if (single.inPrivateAlbum) return false
+        return launchViewerActionAsync(context, single, uriFor(single), ViewerAction.SHARE)
+    }
+    return try {
+        val chooser = withContext(Dispatchers.IO) {
+            val uris = ArrayList<Uri>(items.size)
+            val types = ArrayList<MediaType>(items.size)
+            var firstMime: String? = null
+            for (item in items) {
+                if (item.inPrivateAlbum) continue
+                val uri = uriFor(item)
+                if (uri.scheme != "content") continue
+                if (firstMime == null) firstMime = item.mimeType
+                uris.add(uri)
+                types.add(item.mediaType)
+            }
+            viewerMultiShareIntent(uris, types, firstMime)?.let { Intent.createChooser(it, null) }
+        } ?: return false
+        withContext(Dispatchers.Main.immediate) { context.startActivity(chooser) }
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
+    } catch (_: SecurityException) {
+        false
+    } catch (_: IllegalArgumentException) {
+        false
+    }
+}
 
 internal suspend fun launchViewerActionAsync(context: Context, item: GridMediaItem, sourceUri: Uri, action: ViewerAction): Boolean {
     return try {
