@@ -48,6 +48,7 @@ pub struct Runtime {
     snapshot_pending: Option<PendingResponse<ServerSnapshot>>,
     snapshot_dirty: bool,
     action_pending: Option<PendingResponse<Result<(), ErrorCode>>>,
+    cancel_pairing_dirty: bool,
     pairing_pending: Option<PendingResponse<Result<PairingSession, ErrorCode>>>,
     pairing_window: Option<PairingWindow>,
     debug_pairing_uri: bool,
@@ -174,6 +175,7 @@ impl Runtime {
             snapshot_pending: None,
             snapshot_dirty: true,
             action_pending: None,
+            cancel_pairing_dirty: false,
             pairing_pending: None,
             pairing_window: None,
             debug_pairing_uri: false,
@@ -218,6 +220,7 @@ impl Runtime {
         self.update_pending.is_some()
             || self.config_pending.is_some()
             || self.action_pending.is_some()
+            || self.cancel_pairing_dirty
             || self.pairing_pending.is_some()
     }
     pub fn take_notices(&mut self) -> Vec<StartupNotice> {
@@ -382,11 +385,7 @@ impl Runtime {
             .is_some_and(PairingWindow::is_closed)
         {
             self.pairing_window.take();
-            self.action_pending = Some(
-                self.server()
-                    .request_cancel_pairing()
-                    .map_err(protocol_error)?,
-            );
+            self.cancel_pairing_dirty = true;
         }
         if self
             .about_window
@@ -438,17 +437,9 @@ impl Runtime {
                     match result {
                         Ok(session) => {
                             if updates.pairing_closed {
-                                self.action_pending = Some(
-                                    self.server()
-                                        .request_cancel_pairing()
-                                        .map_err(protocol_error)?,
-                                );
+                                self.cancel_pairing_dirty = true;
                             } else if let Err(error) = self.open_pairing(session) {
-                                self.action_pending = Some(
-                                    self.server()
-                                        .request_cancel_pairing()
-                                        .map_err(protocol_error)?,
-                                );
+                                self.cancel_pairing_dirty = true;
                                 platform::message(
                                     self.tray.window(),
                                     &strings::ACTION_FAILED.replace("{code}", &error.to_string()),
@@ -480,9 +471,25 @@ impl Runtime {
                 _ => {}
             }
         }
+        if self.cancel_pairing_dirty && self.action_pending.is_none() {
+            match self.server().try_cancel_pairing() {
+                Ok(pending) => {
+                    self.action_pending = Some(pending);
+                    self.cancel_pairing_dirty = false;
+                }
+                Err(CommandSendError::Full) => {}
+                Err(CommandSendError::Closed) => return Err(protocol_error(ErrorCode::X1)),
+            }
+        }
         if self.snapshot_dirty && self.snapshot_pending.is_none() {
-            self.snapshot_pending = Some(self.server().request_snapshot().map_err(protocol_error)?);
-            self.snapshot_dirty = false;
+            match self.server().try_snapshot() {
+                Ok(pending) => {
+                    self.snapshot_pending = Some(pending);
+                    self.snapshot_dirty = false;
+                }
+                Err(CommandSendError::Full) => {}
+                Err(CommandSendError::Closed) => return Err(protocol_error(ErrorCode::X1)),
+            }
         }
         let status = self.status();
         if self.notifications_enabled {

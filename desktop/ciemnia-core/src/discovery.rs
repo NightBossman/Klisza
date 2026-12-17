@@ -18,6 +18,9 @@ pub trait Discovery: Send {
     fn publish(&mut self, advertisement: &Advertisement) -> io::Result<()>;
     fn withdraw(&mut self) -> DiscoveryFuture<'_>;
     fn next_error(&self) -> DiscoveryFuture<'_>;
+    fn needs_refresh(&self, _advertisement: &Advertisement) -> io::Result<bool> {
+        Ok(true)
+    }
 }
 
 pub struct NoDiscovery;
@@ -39,8 +42,19 @@ pub struct MdnsDiscovery {
     daemon: Option<ServiceDaemon>,
     monitor: Option<Receiver<DaemonEvent>>,
     fullname: Option<String>,
+    published: Option<(Advertisement, Vec<Ipv4Addr>)>,
     #[cfg(test)]
     test_network: Option<(u16, Vec<Ipv4Addr>)>,
+}
+
+fn address_rank(address: Ipv4Addr) -> u8 {
+    match address.octets() {
+        [192, 168, ..] => 0,
+        [10, ..] => 1,
+        [172, 16..=31, ..] => 2,
+        [169, 254, ..] => 3,
+        _ => 4,
+    }
 }
 
 pub fn private_addresses(addresses: impl IntoIterator<Item = Ipv4Addr>) -> Vec<Ipv4Addr> {
@@ -48,21 +62,31 @@ pub fn private_addresses(addresses: impl IntoIterator<Item = Ipv4Addr>) -> Vec<I
         .into_iter()
         .filter(|address| address.is_private() || address.is_link_local())
         .collect();
-    addresses.sort_unstable();
+    addresses.sort_unstable_by_key(|address| (address_rank(*address), *address));
     addresses.dedup();
     addresses
 }
 
 pub fn local_addresses() -> io::Result<Vec<Ipv4Addr>> {
-    Ok(private_addresses(
-        if_addrs::get_if_addrs()?
-            .into_iter()
-            .filter(|interface| interface.is_oper_up())
-            .filter_map(|interface| match interface.ip() {
-                std::net::IpAddr::V4(address) => Some(address),
-                _ => None,
-            }),
-    ))
+    let mut candidates: Vec<(bool, Ipv4Addr)> = if_addrs::get_if_addrs()?
+        .into_iter()
+        .filter(|interface| interface.is_oper_up())
+        .filter_map(|interface| match interface.ip() {
+            std::net::IpAddr::V4(address) if address.is_private() || address.is_link_local() => {
+                Some((interface.is_p2p(), address))
+            }
+            _ => None,
+        })
+        .collect();
+    // Try non-tunnel LAN addresses ahead of VPN/P2P and link-local addresses during QR pairing.
+    candidates.sort_unstable_by_key(|(p2p, address)| (*p2p, address_rank(*address), *address));
+    let mut ordered = Vec::with_capacity(candidates.len());
+    for (_, address) in candidates {
+        if !ordered.contains(&address) {
+            ordered.push(address);
+        }
+    }
+    Ok(ordered)
 }
 
 impl MdnsDiscovery {
@@ -100,27 +124,55 @@ impl Discovery for MdnsDiscovery {
     fn publish(&mut self, advertisement: &Advertisement) -> io::Result<()> {
         let (port, addresses) = self.network()?;
         let service = Self::service(advertisement, &addresses)?;
+        let mut created = false;
         if self.daemon.is_none() {
             let daemon = ServiceDaemon::new_with_port(port).map_err(io::Error::other)?;
-            self.daemon = Some(daemon);
-            let daemon = self.daemon.as_ref().unwrap();
-            daemon.set_ip_check_interval(0).map_err(io::Error::other)?;
-            daemon
-                .disable_interface(IfKind::All)
-                .map_err(io::Error::other)?;
-            for address in addresses {
+            created = true;
+            let setup = (|| {
+                daemon.set_ip_check_interval(0).map_err(io::Error::other)?;
                 daemon
-                    .enable_interface(std::net::IpAddr::V4(address))
+                    .disable_interface(IfKind::All)
                     .map_err(io::Error::other)?;
+                if !addresses.is_empty() {
+                    let kinds: Vec<IfKind> = addresses
+                        .iter()
+                        .copied()
+                        .map(|address| IfKind::from(std::net::IpAddr::V4(address)))
+                        .collect();
+                    daemon.enable_interface(kinds).map_err(io::Error::other)?;
+                }
+                daemon.monitor().map_err(io::Error::other)
+            })();
+            match setup {
+                Ok(monitor) => {
+                    self.daemon = Some(daemon);
+                    self.monitor = Some(monitor);
+                }
+                Err(error) => {
+                    let _ = daemon.shutdown();
+                    return Err(error);
+                }
             }
-            self.monitor = Some(daemon.monitor().map_err(io::Error::other)?);
         }
         let fullname = service.get_fullname().to_owned();
-        self.daemon
+        if let Err(error) = self
+            .daemon
             .as_ref()
             .unwrap()
             .register(service)
-            .map_err(io::Error::other)?;
+            .map_err(io::Error::other)
+        {
+            if created {
+                self.monitor = None;
+                if let Some(daemon) = self.daemon.take() {
+                    let _ = daemon.shutdown();
+                }
+            }
+            return Err(error);
+        }
+        let mut sorted = addresses;
+        sorted.sort_unstable();
+        self.published = Some((advertisement.clone(), sorted));
         self.fullname = Some(fullname);
         Ok(())
     }
@@ -128,23 +180,19 @@ impl Discovery for MdnsDiscovery {
     fn withdraw(&mut self) -> DiscoveryFuture<'_> {
         Box::pin(async move {
             self.monitor = None;
+            self.published = None;
             let mut result = Ok(());
             if let Some(daemon) = self.daemon.take() {
-                let withdrawal = self
-                    .fullname
-                    .take()
-                    .map(|fullname| daemon.unregister(&fullname));
-                let shutdown = daemon.shutdown();
-                if let Some(withdrawal) = withdrawal {
-                    result = match withdrawal {
+                if let Some(fullname) = self.fullname.take() {
+                    result = match daemon.unregister(&fullname) {
                         Ok(receiver) => match receiver.recv_async().await {
-                            Ok(UnregisterStatus::OK) => Ok(()),
+                            Ok(UnregisterStatus::OK | UnregisterStatus::NotFound) => Ok(()),
                             _ => Err(io::Error::other("mDNS withdrawal failed")),
                         },
                         Err(error) => Err(io::Error::other(error)),
                     };
                 }
-                let shutdown = match shutdown {
+                let shutdown = match daemon.shutdown() {
                     Ok(receiver) => receiver
                         .recv_async()
                         .await
@@ -156,6 +204,18 @@ impl Discovery for MdnsDiscovery {
             }
             result
         })
+    }
+
+    fn needs_refresh(&self, advertisement: &Advertisement) -> io::Result<bool> {
+        let Some((current_ad, current_addresses)) = &self.published else {
+            return Ok(true);
+        };
+        if self.daemon.is_none() || current_ad != advertisement {
+            return Ok(true);
+        }
+        let (_, mut addresses) = self.network()?;
+        addresses.sort_unstable();
+        Ok(&addresses != current_addresses)
     }
 
     fn next_error(&self) -> DiscoveryFuture<'_> {
@@ -216,6 +276,16 @@ mod tests {
             Ipv4Addr::new(203, 0, 113, 2),
         ]);
         assert_eq!(addresses.len(), 5);
+        assert_eq!(
+            addresses,
+            vec![
+                Ipv4Addr::new(192, 168, 0, 2),
+                Ipv4Addr::new(10, 0, 0, 2),
+                Ipv4Addr::new(172, 16, 0, 2),
+                Ipv4Addr::new(172, 31, 255, 2),
+                Ipv4Addr::new(169, 254, 0, 2),
+            ]
+        );
         let service = MdnsDiscovery::service(&advertisement(), &addresses).unwrap();
         assert_eq!(service.get_type(), SERVICE_TYPE);
         assert_eq!(service.get_fullname(), "Test Ciemnia._ciemnia._tcp.local.");
@@ -240,6 +310,10 @@ mod tests {
         let mut publisher = MdnsDiscovery::default();
         publisher.test_network = Some((port, vec![Ipv4Addr::LOCALHOST]));
         publisher.publish(&advertisement()).unwrap();
+        assert!(!publisher.needs_refresh(&advertisement()).unwrap());
+        publisher.test_network = Some((port, vec![Ipv4Addr::new(192, 168, 1, 9)]));
+        assert!(publisher.needs_refresh(&advertisement()).unwrap());
+        publisher.test_network = Some((port, vec![Ipv4Addr::LOCALHOST]));
         assert_eq!(
             publisher
                 .daemon

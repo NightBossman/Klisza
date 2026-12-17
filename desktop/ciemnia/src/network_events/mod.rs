@@ -45,12 +45,13 @@ impl Drop for Registration {
 
 unsafe extern "system" fn network_changed(context: *mut c_void, _: *const c_void, _: i32) {
     if let Some(refresh) = unsafe { (context as *const NetworkRefresh).as_ref() } {
-        refresh.request();
+        refresh.request_interface_change();
     }
 }
 
 pub struct NetworkEvents {
     window: Handle,
+    power: Handle,
     registrations: Vec<Registration>,
     _context: Box<NetworkRefresh>,
     thread_owner: PhantomData<Rc<()>>,
@@ -59,6 +60,10 @@ pub struct NetworkEvents {
 impl NetworkEvents {
     pub fn new(refresh: NetworkRefresh) -> io::Result<Self> {
         let mut events = Self::create_window(refresh.clone())?;
+        // Modern Standby (S0ix) only sends resume broadcasts to windows registered here.
+        events.power = unsafe {
+            RegisterSuspendResumeNotification(events.window, DEVICE_NOTIFY_WINDOW_HANDLE)
+        };
         events.registrations.push(Registration::new(
             refresh.clone(),
             NotifyIpInterfaceChange,
@@ -123,6 +128,7 @@ impl NetworkEvents {
         }
         Ok(Self {
             window,
+            power: ptr::null_mut(),
             registrations: vec![],
             _context: context,
             thread_owner: PhantomData,
@@ -133,6 +139,10 @@ impl NetworkEvents {
 impl Drop for NetworkEvents {
     fn drop(&mut self) {
         self.registrations.clear();
+        if !self.power.is_null() {
+            unsafe { UnregisterSuspendResumeNotification(self.power) };
+            self.power = ptr::null_mut();
+        }
         unsafe {
             SetWindowLongPtrW(self.window, GWLP_USERDATA, 0);
             DestroyWindow(self.window);

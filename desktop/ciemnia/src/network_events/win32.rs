@@ -9,6 +9,7 @@ pub const WM_NCCREATE: u32 = 0x0081;
 pub const WM_NCDESTROY: u32 = 0x0082;
 pub const WM_POWERBROADCAST: u32 = 0x0218;
 pub const PBT_APMRESUMEAUTOMATIC: usize = 0x12;
+pub const DEVICE_NOTIFY_WINDOW_HANDLE: u32 = 0;
 pub const GWLP_USERDATA: i32 = -21;
 
 #[repr(C)]
@@ -72,4 +73,6 @@ unsafe extern "system" {
     pub fn DefWindowProcW(window: Handle, message: u32, wparam: usize, lparam: isize) -> isize;
     pub fn SetWindowLongPtrW(window: Handle, index: i32, value: isize) -> isize;
     pub fn GetWindowLongPtrW(window: Handle, index: i32) -> isize;
+    pub fn RegisterSuspendResumeNotification(recipient: Handle, flags: u32) -> Handle;
+    pub fn UnregisterSuspendResumeNotification(handle: Handle) -> i32;
 }

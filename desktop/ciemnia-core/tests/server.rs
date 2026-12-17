@@ -1821,3 +1821,24 @@ fn idle_pre_auth_sockets_cannot_starve_paired_client_and_throughput_logs_operati
     }
     assert!(logged);
 }
+
+#[test]
+fn interface_change_burst_debounces_into_one_refresh() {
+    let (fixture, probe) = discovered_fixture(true);
+    fixture.pair();
+    fixture.events.try_iter().for_each(drop);
+    let refresh = fixture.server.network_refresh();
+    for _ in 0..100 {
+        refresh.request_interface_change();
+    }
+    wait_network_refresh(&fixture);
+    assert!(
+        fixture
+            .events
+            .recv_timeout(Duration::from_millis(350))
+            .is_err()
+    );
+    let published = probe.published.lock().unwrap();
+    assert_eq!(published.history.len(), 2);
+    assert_eq!(published.withdrawals, 1);
+}

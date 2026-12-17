@@ -158,12 +158,32 @@ impl<T> PendingResponse<T> {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CommandSendError {
+    Full,
+    Closed,
+}
+
 #[derive(Clone)]
-pub struct NetworkRefresh(Arc<Notify>);
+pub struct NetworkRefresh {
+    forced: Arc<Notify>,
+    interface: Arc<Notify>,
+}
 
 impl NetworkRefresh {
+    fn new() -> Self {
+        Self {
+            forced: Arc::new(Notify::new()),
+            interface: Arc::new(Notify::new()),
+        }
+    }
+
     pub fn request(&self) {
-        self.0.notify_one();
+        self.forced.notify_one();
+    }
+
+    pub fn request_interface_change(&self) {
+        self.interface.notify_one();
     }
 }
 
@@ -194,8 +214,12 @@ impl ServerHandle {
     }
 
     pub fn request_snapshot(&self) -> Result<PendingResponse<ServerSnapshot>, ErrorCode> {
+        self.try_snapshot().map_err(|_| ErrorCode::X1)
+    }
+
+    pub fn try_snapshot(&self) -> Result<PendingResponse<ServerSnapshot>, CommandSendError> {
         let (tx, rx) = oneshot::channel();
-        self.try_command(ServerCommand::Snapshot(tx))?;
+        self.try_command_status(ServerCommand::Snapshot(tx))?;
         Ok(PendingResponse(rx))
     }
 
@@ -217,8 +241,14 @@ impl ServerHandle {
     pub fn request_cancel_pairing(
         &self,
     ) -> Result<PendingResponse<Result<(), ErrorCode>>, ErrorCode> {
+        self.try_cancel_pairing().map_err(|_| ErrorCode::X1)
+    }
+
+    pub fn try_cancel_pairing(
+        &self,
+    ) -> Result<PendingResponse<Result<(), ErrorCode>>, CommandSendError> {
         let (tx, rx) = oneshot::channel();
-        self.try_command(ServerCommand::Cancel(tx))?;
+        self.try_command_status(ServerCommand::Cancel(tx))?;
         Ok(PendingResponse(rx))
     }
 
@@ -245,7 +275,7 @@ impl ServerHandle {
         let ciemnia_id = identity.ciemnia_id.clone();
         let qr_fingerprint = identity.qr_fingerprint();
         let (sender, receiver) = mpsc::channel(16);
-        let network_refresh = NetworkRefresh(Arc::new(Notify::new()));
+        let network_refresh = NetworkRefresh::new();
         let refresh = network_refresh.clone();
         let (ready_tx, ready_rx) = std_mpsc::sync_channel(1);
         let worker = thread::Builder::new()
@@ -295,7 +325,14 @@ impl ServerHandle {
     }
 
     pub fn try_command(&self, command: ServerCommand) -> Result<(), ErrorCode> {
-        self.sender.try_send(command).map_err(|_| ErrorCode::X1)
+        self.try_command_status(command).map_err(|_| ErrorCode::X1)
+    }
+
+    pub fn try_command_status(&self, command: ServerCommand) -> Result<(), CommandSendError> {
+        self.sender.try_send(command).map_err(|error| match error {
+            mpsc::error::TrySendError::Full(_) => CommandSendError::Full,
+            mpsc::error::TrySendError::Closed(_) => CommandSendError::Closed,
+        })
     }
 
     pub fn network_refresh(&self) -> NetworkRefresh {
@@ -501,10 +538,28 @@ async fn refresh_network(
     state: &Shared,
     listener: &mut Option<TcpListener>,
     discovery: &mut dyn Discovery,
-) -> io::Result<()> {
+    force: bool,
+) -> io::Result<bool> {
+    if !force && state.borrow().failure.is_none() {
+        let wanted = listening_wanted(&state.borrow());
+        if wanted && let Some(bound) = listener.as_ref() {
+            let advertisement = {
+                let state = state.borrow();
+                Advertisement {
+                    name: state.config.name.clone(),
+                    ciemnia_id: state.identity.ciemnia_id.clone(),
+                    port: bound.local_addr()?.port(),
+                }
+            };
+            if matches!(discovery.needs_refresh(&advertisement), Ok(false)) {
+                return Ok(false);
+            }
+        }
+    }
     state.borrow_mut().failure = None;
     if !listening_wanted(&state.borrow()) || listener.is_none() {
-        return reconcile(state, listener, discovery).await;
+        reconcile(state, listener, discovery).await?;
+        return Ok(true);
     }
     let advertisement = {
         let state = state.borrow();
@@ -521,7 +576,8 @@ async fn refresh_network(
     let result = match result {
         Ok(()) => {
             if !listening_wanted(&state.borrow()) {
-                return reconcile(state, listener, discovery).await;
+                reconcile(state, listener, discovery).await?;
+                return Ok(true);
             }
             discovery.publish(&advertisement)
         }
@@ -532,7 +588,7 @@ async fn refresh_network(
         report_failure(state, ListenerFailure::DiscoveryUnavailable);
         return Err(error);
     }
-    Ok(())
+    Ok(true)
 }
 
 async fn serve_connection(
@@ -786,6 +842,7 @@ async fn run(
     let batch_changed = state.borrow().batch_changed.clone();
     let mut connections = JoinSet::new();
     let mut connection_id = 0;
+    let mut interface_deadline: Option<Instant> = None;
     loop {
         let deadline = state.borrow().pairing.deadline();
         let batch_deadline = state.borrow().storage.batch_expiry();
@@ -878,9 +935,23 @@ async fn run(
             _ = changed.notified() => {
                 let _ = reconcile(&state, &mut listener, discovery.as_mut()).await;
             },
-            _ = refresh.0.notified() => {
-                let _ = refresh_network(&state, &mut listener, discovery.as_mut()).await;
+            _ = refresh.forced.notified() => {
+                interface_deadline = None;
+                let _ = refresh_network(&state, &mut listener, discovery.as_mut(), true).await;
                 state.borrow().events.emit(ServerEvent::NetworkRefreshed);
+            },
+            _ = refresh.interface.notified() => {
+                // Coalesce bursty Windows adapter notifications without starving under rapid flaps.
+                interface_deadline.get_or_insert_with(|| Instant::now() + Duration::from_millis(250));
+            },
+            _ = wait_until(interface_deadline) => {
+                interface_deadline = None;
+                if !matches!(
+                    refresh_network(&state, &mut listener, discovery.as_mut(), false).await,
+                    Ok(false)
+                ) {
+                    state.borrow().events.emit(ServerEvent::NetworkRefreshed);
+                }
             },
             error = discovery.next_error() => {
                 if error.is_err() {
