@@ -1,5 +1,9 @@
 use std::{
     convert::Infallible,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration, Instant},
 };
 
@@ -14,7 +18,7 @@ use serde::{Serialize, de::DeserializeOwned};
 use super::{
     CHUNK_MAX_BYTES, MAX_PARALLEL_UPLOADS, ServerEvent, StorageError,
     identity::timestamp,
-    runtime::Shared,
+    runtime::{Shared, close_write_sessions, run_storage},
     validation::{date, hash, uuid_v4},
 };
 use crate::protocol::*;
@@ -313,53 +317,57 @@ async fn dispatch(
             if state.borrow().config.test_faults.fail == Some(ErrorCode::S4) {
                 return Err(ErrorCode::S4.into());
             }
-            let mut state = state.borrow_mut();
-            if !state.config.receiving {
-                return Err(ErrorCode::C1.into());
-            }
-            let was_open = state.pairing.deadline().is_some();
-            let result = state.pairing.complete(request, Instant::now());
-            if was_open && state.pairing.deadline().is_none() {
-                state.events.emit(ServerEvent::PairingClosed);
-            }
-            state.changed.notify_one();
-            let token = result?;
-            state.generation += 1;
-            state.interrupted.notify_waiters();
-            state.events.emit(ServerEvent::Paired {
-                device_name: state
-                    .pairing
-                    .device()
-                    .expect("paired device")
-                    .device_name
-                    .clone(),
-            });
-            Ok(json(
-                200,
-                &PairingResponse {
+            let response = {
+                let mut state = state.borrow_mut();
+                if !state.config.receiving {
+                    return Err(ErrorCode::C1.into());
+                }
+                let was_open = state.pairing.deadline().is_some();
+                let result = state.pairing.complete(request, Instant::now());
+                if was_open && state.pairing.deadline().is_none() {
+                    state.events.emit(ServerEvent::PairingClosed);
+                }
+                state.changed.notify_one();
+                let token = result?;
+                state.generation += 1;
+                state.interrupted.notify_waiters();
+                state.events.emit(ServerEvent::Paired {
+                    device_name: state
+                        .pairing
+                        .device()
+                        .expect("paired device")
+                        .device_name
+                        .clone(),
+                });
+                PairingResponse {
                     device_token: token,
                     ciemnia_id: state.identity.ciemnia_id.clone(),
                     name: state.config.name.clone(),
                     app_version: state.config.app_version.clone(),
-                },
-            ))
+                }
+            };
+            close_write_sessions(&state).await;
+            Ok(json(200, &response))
         }
         ("DELETE", "/v1/pairing") => {
             no_body(request).await?;
             authorized(&state, generation)?;
-            let mut state = state.borrow_mut();
-            state.pairing.forget()?;
-            state.generation += 1;
-            state.interrupted.notify_waiters();
-            state.events.emit(ServerEvent::DeviceForgotten);
-            state.changed.notify_one();
+            {
+                let mut state = state.borrow_mut();
+                state.pairing.forget()?;
+                state.generation += 1;
+                state.interrupted.notify_waiters();
+                state.events.emit(ServerEvent::DeviceForgotten);
+                state.changed.notify_one();
+            }
+            close_write_sessions(&state).await;
             Ok(empty(204))
         }
         ("GET", "/v1/status") => {
             no_body(request).await?;
             authorized(&state, generation)?;
+            let status = run_storage(&state, |storage| storage.status()).await?;
             let state = state.borrow();
-            let status = state.storage.status()?;
             Ok(json(
                 200,
                 &StatusResponse {
@@ -410,16 +418,18 @@ async fn dispatch(
             let request: OpenBatchRequest = read_json(request).await?;
             validate_uuid(&request.batch_id)?;
             authorized(&state, generation)?;
-            let mut state = state.borrow_mut();
-            if let Some(name) = request.device_name.as_deref()
-                && state.pairing.rename(name)
             {
-                let device_name = name.trim().to_string();
-                state
-                    .events
-                    .emit(ServerEvent::DeviceRenamed { device_name });
+                let mut state = state.borrow_mut();
+                if let Some(name) = request.device_name.as_deref()
+                    && state.pairing.rename(name)
+                {
+                    let device_name = name.trim().to_string();
+                    state
+                        .events
+                        .emit(ServerEvent::DeviceRenamed { device_name });
+                }
             }
-            state.storage.open_batch(request)?;
+            run_storage(&state, move |storage| storage.open_batch(request)).await?;
             Ok(empty(201))
         }
         ("POST", "/v1/files") => {
@@ -438,11 +448,11 @@ async fn dispatch(
                 size: request.size,
             });
             if request.size > state.borrow().config.max_file_bytes {
-                state.borrow_mut().storage.record_rejection(
-                    &request.batch_id,
-                    &request.file_id,
-                    ErrorCode::F4,
-                )?;
+                let (batch_id, file_id) = (request.batch_id, request.file_id);
+                run_storage(&state, move |storage| {
+                    storage.record_rejection(&batch_id, &file_id, ErrorCode::F4)
+                })
+                .await?;
                 return Err(ErrorCode::F4.into());
             }
             authorized(&state, generation)?;
@@ -460,14 +470,15 @@ async fn dispatch(
                     });
             }
             if let Err(code) = guard {
-                state.borrow_mut().storage.record_rejection(
-                    &request.batch_id,
-                    &request.file_id,
-                    code,
-                )?;
+                let (batch_id, file_id) = (request.batch_id, request.file_id);
+                run_storage(&state, move |storage| {
+                    storage.record_rejection(&batch_id, &file_id, code)
+                })
+                .await?;
                 return Err(code.into());
             }
-            let response = state.borrow_mut().storage.declare_file(request)?;
+            let response =
+                run_storage(&state, move |storage| storage.declare_file(request)).await?;
             if let DeclareFileResponse::AlreadyReceived { receipt }
             | DeclareFileResponse::CopiedOnPc { receipt } = &response
             {
@@ -486,7 +497,8 @@ async fn dispatch(
                 return Err(ErrorCode::X1.into());
             }
             authorized(&state, generation)?;
-            let response = state.borrow_mut().storage.query_receipts(request)?;
+            let response =
+                run_storage(&state, move |storage| storage.query_receipts(request)).await?;
             Ok(json(200, &response))
         }
         _ => {
@@ -520,7 +532,9 @@ async fn dispatch_item(
             validate_uuid(batch_id)?;
             no_body(request).await?;
             authorized(&state, generation)?;
-            let response = state.borrow_mut().storage.finish_batch(batch_id)?;
+            let batch_id = (*batch_id).to_owned();
+            let response =
+                run_storage(&state, move |storage| storage.finish_batch(&batch_id)).await?;
             Ok(json(200, &response))
         }
         ("PUT", ["", "v1", "files", file_id, "content"]) => {
@@ -551,12 +565,13 @@ async fn dispatch_item(
             if state.borrow().uploads.contains(*file_id) {
                 return Err(ErrorCode::X1.into());
             }
+            let id = (*file_id).to_owned();
             if method == "DELETE" {
-                state.borrow_mut().storage.cancel_file(file_id)?;
+                run_storage(&state, move |storage| storage.cancel_file(&id)).await?;
                 state.borrow_mut().write_connections.remove(*file_id);
                 Ok(empty(204))
             } else {
-                let response = state.borrow_mut().storage.commit_file(file_id)?;
+                let response = run_storage(&state, move |storage| storage.commit_file(&id)).await?;
                 state.borrow_mut().write_connections.remove(*file_id);
                 state
                     .borrow()
@@ -568,8 +583,35 @@ async fn dispatch_item(
         ("POST", ["", "v1", "albums", album_id, "rename"]) => {
             validate_uuid(album_id)?;
             let request: RenameAlbumRequest = read_json(request).await?;
-            authorized(&state, generation)?;
-            let response = state.borrow_mut().storage.rename_album(album_id, request)?;
+            // Wait for active chunk PUTs to finish so rename_folder does not drop open writers.
+            let wait_deadline = Instant::now() + Duration::from_secs(20);
+            loop {
+                authorized(&state, generation)?;
+                let (empty, uploads_changed, interrupted) = {
+                    let state = state.borrow();
+                    (
+                        state.uploads.is_empty(),
+                        state.uploads_changed.clone(),
+                        state.interrupted.clone(),
+                    )
+                };
+                if empty {
+                    break;
+                }
+                let remaining = wait_deadline.saturating_duration_since(Instant::now());
+                if remaining.is_zero() {
+                    return Err(ErrorCode::X1.into());
+                }
+                tokio::select! {
+                    _ = uploads_changed.notified() => {},
+                    _ = interrupted.notified() => {},
+                    _ = tokio::time::sleep(remaining) => {},
+                }
+            }
+            let id = (*album_id).to_owned();
+            let response =
+                run_storage(&state, move |storage| storage.rename_album(&id, request)).await?;
+            state.borrow_mut().write_connections.clear();
             Ok(json(200, &response))
         }
         _ => Err(ErrorCode::X1.into()),
@@ -579,17 +621,24 @@ async fn dispatch_item(
 struct UploadGuard {
     state: Shared,
     file_id: String,
+    opened: Arc<AtomicBool>,
+    cancelled: Arc<AtomicBool>,
     finished: bool,
 }
 
 impl Drop for UploadGuard {
     fn drop(&mut self) {
+        self.cancelled.store(true, Ordering::SeqCst);
         let mut state = self.state.borrow_mut();
-        if !self.finished {
-            let _ = state.storage.close_session(&self.file_id);
-            state.write_connections.remove(&self.file_id);
+        if !self.finished && self.opened.swap(false, Ordering::SeqCst) {
+            let id = self.file_id.clone();
+            state.write_connections.remove(&id);
+            state.storage.enqueue(move |storage| {
+                let _ = storage.close_session(&id);
+            });
         }
         state.uploads.remove(&self.file_id);
+        state.uploads_changed.notify_waiters();
         if state.uploads.is_empty() {
             state.events.emit(ServerEvent::TransferIdle);
         }
@@ -612,29 +661,62 @@ async fn upload(
         .extensions()
         .get::<super::runtime::ConnectionId>()
         .copied();
-    let rejection = {
+    {
         let mut state = state.borrow_mut();
         if state.uploads.len() >= MAX_PARALLEL_UPLOADS as usize || state.uploads.contains(file_id) {
             return Err(ErrorCode::X1.into());
         }
-        let rejection =
-            match crate::resource_time!(BeginPut, state.storage.begin_chunk(file_id, offset)) {
-                Ok(()) => {
-                    if let Some(connection) = connection {
-                        state.write_connections.insert(file_id.into(), connection.0);
-                    }
-                    None
-                }
-                Err(error) => Some(error),
-            };
         state.uploads.insert(file_id.into());
-        rejection
-    };
+    }
+    let opened = Arc::new(AtomicBool::new(false));
+    let cancelled = Arc::new(AtomicBool::new(false));
     let mut guard = UploadGuard {
         state: state.clone(),
         file_id: file_id.into(),
+        opened: opened.clone(),
+        cancelled: cancelled.clone(),
         finished: false,
     };
+    let begin_id = file_id.to_owned();
+    let opened_flag = opened.clone();
+    let cancelled_flag = cancelled.clone();
+    #[cfg(feature = "resource-profile")]
+    let begin_started = Instant::now();
+    let begin_result = run_storage(&state, move |storage| {
+        if cancelled_flag.load(Ordering::SeqCst) {
+            return Err(ErrorCode::X1.into());
+        }
+        let result = storage.begin_chunk(&begin_id, offset);
+        if result.is_ok() {
+            opened_flag.store(true, Ordering::SeqCst);
+            if cancelled_flag.load(Ordering::SeqCst) && opened_flag.swap(false, Ordering::SeqCst) {
+                let _ = storage.close_session(&begin_id);
+                return Err(ErrorCode::X1.into());
+            }
+        }
+        result
+    })
+    .await;
+    #[cfg(feature = "resource-profile")]
+    crate::resource_profile::record(
+        crate::resource_profile::Metric::BeginPut,
+        begin_started.elapsed(),
+    );
+    let rejection = match begin_result {
+        Ok(()) => {
+            if let Some(connection) = connection {
+                state
+                    .borrow_mut()
+                    .write_connections
+                    .insert(file_id.into(), connection.0);
+            }
+            None
+        }
+        Err(error) => Some(error),
+    };
+    if rejection.is_none() {
+        authorized(&state, generation)?;
+    }
     let mut bytes = 0;
     let mut offset = offset;
     let mut body = request.into_body();
@@ -689,10 +771,15 @@ async fn upload(
                 None => (data, false),
             }
         };
-        offset = crate::resource_time!(
-            StorageWrite,
-            state.borrow_mut().storage.write_chunk(file_id, &data)
-        )?;
+        let write_id = file_id.to_owned();
+        #[cfg(feature = "resource-profile")]
+        let write_started = Instant::now();
+        offset = run_storage(&state, move |storage| storage.write_chunk(&write_id, &data)).await?;
+        #[cfg(feature = "resource-profile")]
+        crate::resource_profile::record(
+            crate::resource_profile::Metric::StorageWrite,
+            write_started.elapsed(),
+        );
         #[cfg(feature = "test-faults")]
         if drop_connection {
             disconnect.notify_one();
@@ -700,7 +787,15 @@ async fn upload(
         }
     }
     authorized(&state, generation)?;
-    crate::resource_time!(EndPut, state.borrow_mut().storage.end_chunk(file_id))?;
+    let end_id = file_id.to_owned();
+    #[cfg(feature = "resource-profile")]
+    let end_started = Instant::now();
+    run_storage(&state, move |storage| storage.end_chunk(&end_id)).await?;
+    #[cfg(feature = "resource-profile")]
+    crate::resource_profile::record(
+        crate::resource_profile::Metric::EndPut,
+        end_started.elapsed(),
+    );
     guard.finished = true;
     Ok(json(200, &OffsetResponse { offset }))
 }

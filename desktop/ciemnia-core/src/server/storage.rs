@@ -28,7 +28,7 @@ pub trait Storage: Send {
     fn configure(&mut self, _: &crate::config::Config) -> StorageResult<()> {
         Err(ErrorCode::X1.into())
     }
-    fn status(&self) -> StorageResult<StorageStatus>;
+    fn status(&mut self) -> StorageResult<StorageStatus>;
     fn open_batch(&mut self, request: OpenBatchRequest) -> StorageResult<()>;
     fn finish_batch(&mut self, batch_id: &str) -> StorageResult<FinishBatchResponse>;
     fn declare_file(&mut self, request: DeclareFileRequest) -> StorageResult<DeclareFileResponse>;
@@ -65,7 +65,7 @@ pub trait Storage: Send {
 pub struct UnavailableStorage;
 
 impl Storage for UnavailableStorage {
-    fn status(&self) -> StorageResult<StorageStatus> {
+    fn status(&mut self) -> StorageResult<StorageStatus> {
         Err(ErrorCode::C3.into())
     }
     fn open_batch(&mut self, _: OpenBatchRequest) -> StorageResult<()> {

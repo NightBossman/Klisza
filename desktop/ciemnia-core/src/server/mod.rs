@@ -5,6 +5,7 @@ mod pairing;
 mod runtime;
 mod socket;
 mod storage;
+mod storage_worker;
 pub(crate) mod validation;
 
 pub use events::*;

@@ -20,7 +20,7 @@ use tokio_rustls::TlsAcceptor;
 
 use super::{
     EventSink, ListenerFailure, Pairing, PairingCode, SecretStore, ServerEvent, ServerIdentity,
-    Storage, allowed_peer,
+    Storage, StorageResult, allowed_peer, storage_worker::StorageWorker,
 };
 use crate::{
     discovery::{Advertisement, Discovery, NoDiscovery},
@@ -70,11 +70,13 @@ pub(crate) struct State {
     pub config: ServerConfig,
     pub identity: ServerIdentity,
     pub pairing: Pairing,
-    pub storage: Box<dyn Storage>,
+    pub storage: StorageWorker,
     pub events: Arc<dyn EventSink>,
     pub changed: Arc<Notify>,
+    pub batch_changed: Arc<Notify>,
     pub interrupted: Arc<Notify>,
     pub uploads: HashSet<String>,
+    pub uploads_changed: Arc<Notify>,
     pub write_connections: HashMap<String, u64>,
     pub generation: u64,
     pub receiving_generation: u64,
@@ -103,7 +105,9 @@ impl Drop for ConnectionGuard {
             .collect();
         for id in files {
             state.write_connections.remove(&id);
-            let _ = state.storage.close_session(&id);
+            state.storage.enqueue(move |storage| {
+                let _ = storage.close_session(&id);
+            });
         }
     }
 }
@@ -255,11 +259,13 @@ impl ServerHandle {
                     config,
                     identity,
                     pairing,
-                    storage,
+                    storage: StorageWorker::new(storage),
                     events,
                     changed: Arc::new(Notify::new()),
+                    batch_changed: Arc::new(Notify::new()),
                     interrupted: Arc::new(Notify::new()),
                     uploads: HashSet::new(),
+                    uploads_changed: Arc::new(Notify::new()),
                     write_connections: HashMap::new(),
                     generation: 0,
                     receiving_generation: 0,
@@ -363,13 +369,37 @@ fn listening_wanted(state: &State) -> bool {
         && (state.pairing.device().is_some() || state.pairing.is_open(Instant::now()))
 }
 
-fn close_write_sessions(state: &mut State) {
-    let _ = state.storage.close_sessions();
-    state.write_connections.clear();
+pub(super) async fn run_storage<T: Send + 'static>(
+    state: &Shared,
+    action: impl FnOnce(&mut (dyn Storage + 'static)) -> StorageResult<T> + Send + 'static,
+) -> StorageResult<T> {
+    let reply = state.borrow_mut().storage.submit(action);
+    match reply.await {
+        Ok((result, expiry)) => {
+            let mut state = state.borrow_mut();
+            if state.storage.set_batch_expiry(expiry) {
+                state.batch_changed.notify_one();
+            }
+            result
+        }
+        Err(_) => Err(ErrorCode::X1.into()),
+    }
 }
 
-fn interrupt_receiving(state: &mut State) {
-    close_write_sessions(state);
+pub(super) async fn close_write_sessions(state: &Shared) {
+    let skip = {
+        let mut state = state.borrow_mut();
+        let active = !state.write_connections.is_empty() || !state.uploads.is_empty();
+        state.write_connections.clear();
+        state.storage.is_idle() && !active
+    };
+    if !skip {
+        let _ = run_storage(state, |storage| storage.close_sessions()).await;
+    }
+}
+
+fn mark_receiving_stopped(state: &mut State) {
+    state.config.receiving = false;
     state.receiving_generation += 1;
     state.interrupted.notify_waiters();
 }
@@ -392,9 +422,8 @@ async fn close_listener(
 ) -> io::Result<()> {
     let was_open = listener.take().is_some();
     if was_open {
-        let mut state = state.borrow_mut();
-        close_write_sessions(&mut state);
-        state.connections_closing.notify_waiters();
+        state.borrow().connections_closing.notify_waiters();
+        close_write_sessions(state).await;
     }
     let result = tokio::time::timeout(Duration::from_secs(1), discovery.withdraw())
         .await
@@ -573,17 +602,24 @@ async fn handle_command(
 ) -> bool {
     match command {
         ServerCommand::Configure(config, reply) => {
-            let result = state.borrow_mut().storage.configure(&config);
+            let next = config.clone();
+            let result = run_storage(state, move |storage| storage.configure(&next)).await;
             match result {
                 Ok(()) => {
-                    {
+                    let stop = {
                         let mut state = state.borrow_mut();
-                        if state.config.receiving && !config.receiving {
-                            interrupt_receiving(&mut state);
+                        let stop = state.config.receiving && !config.receiving;
+                        if stop {
+                            mark_receiving_stopped(&mut state);
+                        } else {
+                            state.config.receiving = config.receiving;
                         }
-                        state.config.receiving = config.receiving;
                         state.config.max_file_bytes = config.max_file_bytes;
                         state.failure = None;
+                        stop
+                    };
+                    if stop {
+                        close_write_sessions(state).await;
                     }
                     let _ = reconcile(state, listener, discovery).await;
                     let _ = reply.send(Ok(()));
@@ -645,11 +681,11 @@ async fn handle_command(
             if result.is_ok() {
                 {
                     let mut state = state.borrow_mut();
-                    close_write_sessions(&mut state);
                     state.generation += 1;
                     state.interrupted.notify_waiters();
                     state.events.emit(ServerEvent::DeviceForgotten);
                 }
+                close_write_sessions(state).await;
                 let _ = reconcile(state, listener, discovery).await;
             }
             let _ = reply.send(result);
@@ -659,9 +695,13 @@ async fn handle_command(
                 let mut state = state.borrow_mut();
                 state.failure = None;
                 if !receiving {
-                    interrupt_receiving(&mut state);
+                    mark_receiving_stopped(&mut state);
+                } else {
+                    state.config.receiving = true;
                 }
-                state.config.receiving = receiving;
+            }
+            if !receiving {
+                close_write_sessions(state).await;
             }
             let result = reconcile(state, listener, discovery)
                 .await
@@ -688,11 +728,8 @@ async fn handle_command(
             let idle = state.borrow().uploads.is_empty();
             if idle {
                 // Check and pause share the network thread, so a new upload cannot race them.
-                {
-                    let mut state = state.borrow_mut();
-                    close_write_sessions(&mut state);
-                    state.config.receiving = false;
-                }
+                state.borrow_mut().config.receiving = false;
+                close_write_sessions(state).await;
                 let _ = close_listener(state, listener, discovery).await;
             }
             let _ = reply.send(idle);
@@ -727,10 +764,12 @@ async fn run(
     let _ = reconcile(&state, &mut listener, discovery.as_mut()).await;
     let _ = ready.send(Ok(()));
     let changed = state.borrow().changed.clone();
+    let batch_changed = state.borrow().batch_changed.clone();
     let mut connections = JoinSet::new();
     let mut connection_id = 0;
     loop {
         let deadline = state.borrow().pairing.deadline();
+        let batch_deadline = state.borrow().storage.batch_expiry();
         tokio::select! {
             command = commands.recv() => {
                 let Some(command) = command else { break };
@@ -766,6 +805,16 @@ async fn run(
                 state.borrow().events.emit(ServerEvent::PairingClosed);
                 let _ = reconcile(&state, &mut listener, discovery.as_mut()).await;
             },
+            _ = wait_until(batch_deadline) => {
+                if run_storage(&state, |storage| storage.expire_idle_batches()).await.is_err() {
+                    // Back off after a disk error so an overdue deadline cannot spin the loop.
+                    state
+                        .borrow_mut()
+                        .storage
+                        .set_batch_expiry(Some(Instant::now() + Duration::from_secs(60)));
+                }
+            },
+            _ = batch_changed.notified() => {},
             _ = changed.notified() => {
                 let _ = reconcile(&state, &mut listener, discovery.as_mut()).await;
             },
@@ -784,11 +833,12 @@ async fn run(
     }
     connections.abort_all();
     while connections.join_next().await.is_some() {}
-    let _ = state.borrow_mut().storage.close_sessions();
+    close_write_sessions(&state).await;
     if close_listener(&state, &mut listener, discovery.as_mut())
         .await
         .is_err()
     {
         report_failure(&state, ListenerFailure::DiscoveryUnavailable);
     }
+    state.borrow_mut().storage.shutdown();
 }

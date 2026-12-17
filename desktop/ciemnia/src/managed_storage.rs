@@ -13,6 +13,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+const OPEN_RETRY_COOLDOWN: Duration = Duration::from_secs(2);
+
 struct BatchProgress {
     started: Instant,
     bytes: u64,
@@ -28,6 +30,7 @@ pub struct ManagedStorage {
     batches: HashMap<String, BatchProgress>,
     files: HashMap<String, String>,
     folder_available: Cell<Option<bool>>,
+    last_open_attempt: Option<Instant>,
 }
 
 impl ManagedStorage {
@@ -46,10 +49,29 @@ impl ManagedStorage {
             batches: HashMap::new(),
             files: HashMap::new(),
             folder_available: Cell::new(None),
+            last_open_attempt: None,
         };
         storage.disk = storage.open_disk(&storage.config).ok();
+        if storage.disk.is_none() {
+            storage.last_open_attempt = Some(Instant::now());
+        }
         storage.report_folder(storage.disk.is_some());
         storage
+    }
+    fn try_open(&mut self) {
+        if self.disk.is_some() {
+            return;
+        }
+        if self
+            .last_open_attempt
+            .is_some_and(|at| at.elapsed() < OPEN_RETRY_COOLDOWN)
+        {
+            return;
+        }
+        self.last_open_attempt = Some(Instant::now());
+        if let Ok(disk) = self.open_disk(&self.config) {
+            self.disk = Some(disk);
+        }
     }
     fn report_folder(&self, available: bool) {
         if self.folder_available.replace(Some(available)) != Some(available) {
@@ -72,6 +94,7 @@ impl ManagedStorage {
         &mut self,
         action: impl FnOnce(&mut DiskStorage) -> StorageResult<T>,
     ) -> StorageResult<T> {
+        self.try_open();
         let result = self
             .disk
             .as_mut()
@@ -172,10 +195,11 @@ impl Storage for ManagedStorage {
         self.report_folder(self.disk.is_some());
         Ok(())
     }
-    fn status(&self) -> StorageResult<StorageStatus> {
+    fn status(&mut self) -> StorageResult<StorageStatus> {
+        self.try_open();
         let result = self
             .disk
-            .as_ref()
+            .as_mut()
             .ok_or(StorageError::Protocol(ErrorCode::C3))
             .and_then(Storage::status);
         self.report_folder(result.is_ok());

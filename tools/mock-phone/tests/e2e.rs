@@ -38,7 +38,7 @@ struct Probe {
 struct TestStorage(Arc<Mutex<Probe>>);
 
 impl Storage for TestStorage {
-    fn status(&self) -> StorageResult<StorageStatus> {
+    fn status(&mut self) -> StorageResult<StorageStatus> {
         Ok(StorageStatus {
             save_root_display: "Synthetic storage".into(),
             free_bytes: 100_000_000_000,

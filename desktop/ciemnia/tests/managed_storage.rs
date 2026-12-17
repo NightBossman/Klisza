@@ -308,6 +308,29 @@ fn unavailable_save_root_keeps_controller_usable_and_can_be_replaced() {
 }
 
 #[test]
+fn unavailable_save_root_recovers_automatically_after_cooldown() {
+    let dir = Directory::new();
+    let data = dir.data();
+    let mut config = data.loaded_config.config;
+    let target = dir.0.join("removable-root");
+    fs::write(&target, b"synthetic").unwrap();
+    config.save_root = target.clone();
+    data.config_store.save(&config).unwrap();
+    let events = Arc::new(Events::default());
+    let mut storage = dir.storage(events.clone());
+    assert!(storage.status().is_err());
+    fs::remove_file(&target).unwrap();
+    // Respect the open-retry cooldown before the next status call reopens DiskStorage.
+    assert!(storage.status().is_err());
+    std::thread::sleep(Duration::from_millis(2100));
+    assert!(storage.status().is_ok());
+    assert!(target.is_dir());
+    let events = events.0.lock().unwrap();
+    assert!(events.contains(&ServerEvent::SaveRootAvailable(false)));
+    assert!(events.contains(&ServerEvent::SaveRootAvailable(true)));
+}
+
+#[test]
 fn progress_counts_receipts_once_and_settings_leave_declared_files_in_old_root() {
     let dir = Directory::new();
     let events = Arc::new(Events::default());

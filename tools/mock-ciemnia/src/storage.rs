@@ -105,7 +105,7 @@ impl MemoryStorage {
 }
 
 impl Storage for MemoryStorage {
-    fn status(&self) -> StorageResult<StorageStatus> {
+    fn status(&mut self) -> StorageResult<StorageStatus> {
         Ok(StorageStatus {
             save_root_display: self.save_root.clone(),
             free_bytes: self.free_bytes.saturating_sub(self.used()),

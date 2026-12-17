@@ -68,7 +68,7 @@ impl Storage for TestStorage {
         }
         Ok(())
     }
-    fn status(&self) -> StorageResult<StorageStatus> {
+    fn status(&mut self) -> StorageResult<StorageStatus> {
         self.call("status")?;
         Ok(StorageStatus {
             save_root_display: "Test storage".into(),

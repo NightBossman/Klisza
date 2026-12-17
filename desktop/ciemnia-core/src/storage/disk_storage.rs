@@ -829,7 +829,7 @@ impl Storage for DiskStorage {
         self.touch_batch(batch_id);
         Ok(())
     }
-    fn status(&self) -> StorageResult<StorageStatus> {
+    fn status(&mut self) -> StorageResult<StorageStatus> {
         Ok(StorageStatus {
             save_root_display: display_path(&self.root),
             free_bytes: self.disk.free_bytes(&self.root).map_err(io_error)?,

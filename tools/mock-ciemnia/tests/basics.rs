@@ -118,12 +118,12 @@ fn test_identity_survives_restart_and_corruption_never_regenerates() {
 #[test]
 fn status_reports_the_chosen_save_root_text() {
     use mock_ciemnia::storage::MemoryStorage;
-    let storage = MemoryStorage::new(1, false);
+    let mut storage = MemoryStorage::new(1, false);
     assert_eq!(
         storage.status().unwrap().save_root_display,
         "Simulated memory storage"
     );
-    let storage = storage.with_save_root("D:\\Zdjęcia\\Ciemnia");
+    let mut storage = storage.with_save_root("D:\\Zdjęcia\\Ciemnia");
     assert_eq!(
         storage.status().unwrap().save_root_display,
         "D:\\Zdjęcia\\Ciemnia"
