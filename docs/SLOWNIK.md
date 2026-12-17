@@ -141,6 +141,7 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Album archiwizowany | `Album.archiveToCiemnia` | Album objęty kopią zapasową w Ciemni. |
 | Zachowanie przy nowych plikach | `NewItemsPolicy` (`NONE`, `REMIND`, `AUTO`) | Brak / Przypominaj / Wysyłaj automatycznie. |
 | Archiwizuj album | `ArchiveFlow` | Prowadzony przepływ: sprzątanie → wysyłka brakujących → zwolnienie miejsca. |
+| Pokaż źródła | `AppSettings.screenshotSources` | Widoczność rzędu filtrów aplikacji źródłowych w Zrzutach ekranu, przełączana w menu ⋮. (D-444) |
 
 ## Kosz
 
@@ -225,6 +226,7 @@ Jedno pojęcie = jedna nazwa w interfejsie (PL) i jedna nazwa w kodzie (EN).
 | Ikona zasobnika | `TrayIcon`, `TraySender` | Natywna ikona Windows oraz skrzynka ostatniego stanu budząca wątek UI komunikatem. (R5) |
 | Klient protokołu | `CiemniaClient` | Sprawdza stan sieci, wykrywa sparowaną Ciemnię i otwiera sesję TLS. (T1) |
 | Adres Ciemni | `CiemniaAddress` | Lokalny IPv4 i port Ciemni z wykrywania, ostatniego połączenia, kodu parowania albo ustawień. (T1) |
+| Komunikat po wysłaniu | `AppSettings.sendNotice`, `EnqueueResult.Added.queuedBehind` | Pasek po „Wyślij do Ciemni”: „Wysyłanie”, gdy Paczka wychodzi od razu, albo „Dodano do kolejki”, gdy czeka; można go wyłączyć. (D-442) |
 
 ## Stałe etykiety UI
 
@@ -237,7 +239,7 @@ Te napisy mają brzmieć dokładnie tak w każdym miejscu interfejsu.
 | Wyjmij z Prywatnych | Opcje Przeglądarki i pasek akcji zaznaczania w Prywatnych (E5) |
 | Przenieś · Kopiuj · Anuluj | Okienko po wyborze albumu docelowego |
 | Cofnij | Pasek po operacjach na plikach |
-| Usuń | Przeglądarka i pasek akcji zaznaczania (F1) |
+| Usuń | Przeglądarka i pasek akcji zaznaczania (F1); także czerwony przycisk w pytaniu „Usunąć N elementów?” (D-445) |
 | Przywróć | Pasek akcji zaznaczania w Koszu (F2) |
 | Usuń album | Menu i potwierdzenie usunięcia albumu (F4) |
 | Usuń na zawsze | Pasek akcji zaznaczenia i potwierdzenie w Koszu (F4) |
@@ -268,7 +270,11 @@ Te napisy mają brzmieć dokładnie tak w każdym miejscu interfejsu.
 | Sprawdź obecność na PC | Historia w Centrum Ciemni (T4) |
 | Skanuj kod · Sparuj | Menu Centrum Ciemni i parowanie przed pierwszym sparowaniem (T2, D-430) |
 | Kolejka | Menu Centrum Ciemni i tytuł strony kolejki (D-430) |
-| Pokaż całą historię | Historia w Centrum Ciemni, gdy jest więcej niż 4 zakończone Paczki (D-430) |
+| Pokaż całą historię | Menu Centrum Ciemni (D-430, D-443) |
+| Dziennik zdarzeń | Menu Centrum Ciemni i tytuł strony dziennika (D-443) |
+| Wysyłanie N elementów do Ciemni | Pasek po „Wyślij do Ciemni”, gdy Paczka wychodzi od razu (D-442) |
+| Komunikat po wysłaniu do Ciemni | Ciemnia w Ustawieniach, przełącznik paska po wysyłce (D-442) |
+| Pokaż źródła | Menu ⋮ Zrzutów ekranu, z przełącznikiem (D-444) |
 | Adres ręczny · Zapomnij Ciemnię | Ciemnia w Ustawieniach (T2) |
 | Wyślij brakujące | Menu albumu archiwizowanego |
 | Archiwizuj album | Menu albumu |

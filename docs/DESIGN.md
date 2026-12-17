@@ -85,10 +85,9 @@ Wartości referencyjne. Agent może je wygenerować w Material Theme Builder z z
 
 | Token | Wartość | Użycie |
 |---|---|---|
-| `viewer.background` | ciemny motyw `#000000`, jasny `#FAFAF7` (tło motywu) | Tło przeglądarki (D-432) |
+| `viewer.background` | ciemny motyw `#000000`, jasny `#FAFAF7` (tło motywu) | Tło przeglądarki oraz pełne pasy nagłówka i dolnego paska (D-432, D-439) |
 | `viewer.content` | ciemny `#FFFFFF`, drugorzędny `#FFFFFFCC`; jasny `#1C1B19`, drugorzędny `#1C1B19CC` | Tekst i ikony nagłówka i dolnego paska |
-| `viewer.scrimTop` | gradient `#0000008C` (jasny: `#FAFAF78C`) → przezroczysty, 120 dp | Pod nagłówkiem przeglądarki |
-| `viewer.scrimBottom` | przezroczysty → `#000000A6` (jasny: `#FAFAF7A6`), 180 dp | Pod paskiem klatek i dolnym paskiem; ciemne pigułki kontrolek filmu w obu motywach |
+| `viewer.scrimBottom` | `#000000A6` | Ciemne pigułki kontrolek filmu i tło klatek paska klatek w obu motywach (gradienty pod paskami usunięto, D-439) |
 | `badge.content` | `#FFFFFF` | Znaczki na kafelkach |
 | `badge.halo` | `#00000099` rozmyte wzdłuż obrysu ikony i tekstu: 3 dp, 2 dp i 1,5 dp przy 4, 8 i 12 kolumnach | Pod znaczkami (D-381) |
 | `darkroom.room` | `#120D0C` | Okno ciemni w obu motywach |
@@ -190,7 +189,7 @@ Wartości referencyjne. Agent może je wygenerować w Material Theme Builder z z
 | Dźwięk: włączony / wyciszony / brak ścieżki | `volume-2` / `volume-x` / `volume-off` |
 | Na PC / Czeka / Błąd | `monitor-check` / `clock` / `triangle-alert` |
 | Wi-Fi / VPN / Testuj połączenie | `wifi` / `shield` / `radar` |
-| Skanuj kod / Kopiuj dziennik / Paczka / Kolejka | `scan-qr-code` / `copy` / `package` / `clock` |
+| Skanuj kod / Kopiuj dziennik / Paczka, Pokaż całą historię / Kolejka / Dziennik zdarzeń | `scan-qr-code` / `copy` / `package` / `clock` / `info` |
 | Zaznaczony / niezaznaczony | `circle-check` (wypełnione) / `circle` |
 | Znaczek: film / zdjęcie / zdjęcie ruchome | `play` (wypełnione) / `image` / `circle-play` |
 | Znaczek: GIF, HDR, RAW | tekst w labelSmall, bez ikony |
@@ -335,15 +334,17 @@ Piątek, 2 października
 └──────────────────────────────────────┘
 ```
 
-- **Tło i nagłówek:** tło `viewer.background`, gradienty `viewer.scrimTop` i `viewer.scrimBottom`. W jasnym motywie tło, gradienty i paski systemu są jasne, a w ciemnym czarne (D-432). Ikona aplikacji źródłowej ma 16 dp i zaokrąglenie 4 dp. Opcje to pionowe trzy kropki `ellipsis-vertical` w prawym górnym rogu, jak na innych ekranach (D-392). Arkusz Opcji nie ma nagłówka (D-431).
-- **Dolny pasek** ma zawsze pięć ikon 24 dp z celem 48 dp, równo rozmieszczonych, od lewej: Edytuj (znak edycji), Ulubione, Wyślij do Ciemni (znak Ciemni), Kosz i Szczegóły (`info`). Akcja niedostępna w danym miejscu jest wyszarzona, ale zostaje na swoim miejscu. „Edytuj” na razie pokazuje komunikat, że edycja zdjęć albo filmów pojawi się w kolejnej wersji. Przycisku ukrywania interfejsu nie ma: interfejs chowa tapnięcie zdjęcia (D-392, D-431).
+- **Tło i nagłówek:** tło `viewer.background`. Nagłówek to pełny pas tego koloru z ostrą krawędzią, bez gradientu: zaczyna się pod paskiem stanu, data stoi 16 dp niżej, a pod podpisem jest 12 dp; ⋮ jest wyśrodkowane w pionie. W jasnym motywie tło, pasy i paski systemu są jasne, a w ciemnym czarne (D-432, D-439). Ikona aplikacji źródłowej ma 16 dp i zaokrąglenie 4 dp. Opcje to pionowe trzy kropki `ellipsis-vertical` w prawym górnym rogu, jak na innych ekranach (D-392). Arkusz Opcji nie ma nagłówka (D-431).
+- **Dolny pasek** to pełny pas `viewer.background`, który przechodzi w pasek nawigacji systemu; ikony stoją 4 dp pod jego górną krawędzią i 12 dp nad paskiem nawigacji. Oba pasy mogą zasłonić brzeg zdjęcia lub filmu (D-439). Pasek ma zawsze pięć ikon 24 dp z celem 48 dp, równo rozmieszczonych, od lewej: Edytuj (znak edycji), Ulubione, Wyślij do Ciemni (znak Ciemni), Kosz i Szczegóły (`info`). Akcja niedostępna w danym miejscu jest wyszarzona, ale zostaje na swoim miejscu. „Edytuj” na razie pokazuje komunikat, że edycja zdjęć albo filmów pojawi się w kolejnej wersji. Przycisku ukrywania interfejsu nie ma: interfejs chowa tapnięcie zdjęcia (D-392, D-431).
 - **Chowanie interfejsu:** nagłówek wyjeżdża w górę, a dolny pasek w dół, razem z przenikaniem. Ruch podąża za animacją pasków systemu, więc interfejs Kliszy i paski telefonu chowają się i wracają jednocześnie. Kontrolki mają stałe wcięcia, więc nie skaczą przy zmianie pasków (D-392).
 - **Kopiowanie przytrzymaniem:** przytrzymanie zdjęcia przez 1,5 s kopiuje je do schowka. Po 0,25 s zdjęcie płynnie się wciska (do 96%), a po skopiowaniu wraca sprężyście i nad zdjęciem przechodzi biały błysk (60% krycia, 0,5 s), z haptyką potwierdzenia. Nie dotyczy filmów ani Prywatnych (D-392).
 - **Pasek klatek:**
+  - leży nad dolnym pasem, na obrazie, i przesuwa się w bok razem ze stroną filmu, tak jak prędkość, ikonka dźwięku i przycisk odtwarzania (D-440);
   - wysokość 48 dp, klatki w kontenerze z zaokrągleniem 8 dp;
   - znacznik pozycji: biała linia 3 dp z cieniem i uchwytem 12 dp;
   - czasy w labelSmall, cyfry tabelaryczne.
 - **Ikonka dźwięku:** 32 dp na pigułce `#00000066` w prawym dolnym rogu obszaru filmu, nad paskiem klatek.
+- **Odtwarzanie:** przycisk `play` na pigułce stoi na środku tylko przy zatrzymanym filmie, także bez interfejsu. Tapnięcie odtwarzanego filmu go wstrzymuje. Przy zamknięciu do kafelka leci bieżąca klatka filmu (D-440, D-441).
 
 ### DS-EKRANY-7 · Arkusze i okienka
 
@@ -352,7 +353,8 @@ Piątek, 2 października
   - stos miniatur zaznaczenia: do 3 warstw przesuniętych o 6 dp;
   - plakietka liczby w kolorze `primary`;
   - pasek „Nowy album” i ostatnich celów z kafelkami 72 dp.
-- **Okienka:** M3, zaokrąglenie 28 dp, tytuł titleLarge, treść bodyLarge. Akcja domyślna jest wypełniona, pozostałe tekstowe. Akcja niszcząca („Usuń na zawsze”) ma kolor `error`.
+- **Okienka:** M3, zaokrąglenie 28 dp, tytuł titleLarge, treść bodyLarge. Akcja domyślna jest wypełniona, pozostałe tekstowe. Akcja niszcząca („Usuń”, „Usuń na zawsze”, „Usuń album”, „Anuluj Paczkę”, „Rozłącz Kliszę”, „Zapomnij Ciemnię”) jest wypełnionym przyciskiem w kolorze `error` (D-445).
+- **Paski komunikatów:** akcja („Otwórz centrum”, „Cofnij”, „Przejdź”) jest wypełnionym przyciskiem `inversePrimary` z tekstem `inverseSurface`; zamknięcie ma ikonę `x` (D-442).
 - **Ostrzeżenia z miniaturami** (niewysłane, prywatne): rząd do 6 miniatur 48 dp z zaokrągleniem 8 dp i „+N” na ostatniej.
 
 ### DS-EKRANY-8 · Pierwsze uruchomienie
@@ -384,8 +386,8 @@ Piątek, 2 października
   - Przyciski stoją w jednym rzędzie, 12 dp pod tekstem, z lewą krawędzią na linii tekstu; przy dużym tekście drugi przechodzi do nowej linii.
   - „Testuj połączenie” ma obrys w kolorze Lampy i tło Lampy z kryciem 16%. „Rozłącz Kliszę” jest obrysowany w `darkroom.content` i pyta o potwierdzenie (D-374).
 - **Reszta Centrum** podlega motywowi.
-- **Menu Centrum** to `ellipsis-vertical` w linii tytułu z pozycjami „Kolejka” i „Skanuj kod”. „Kolejka” otwiera stronę z trybem kolejki, przyciskiem „Wyślij kolejkę” i oczekującymi Paczkami. Przycisk „Skanuj kod” stoi pod oknem ciemni tylko przed pierwszym parowaniem (D-430).
-- **Historia** pokazuje 4 ostatnio zakończone Paczki. Przy większej liczbie „Pokaż całą historię” otwiera stronę ze wszystkimi Paczkami od najnowszej (D-430).
+- **Menu Centrum** to `ellipsis-vertical` w linii tytułu z pozycjami „Dziennik zdarzeń”, „Kolejka”, „Pokaż całą historię” i „Skanuj kod” (D-443). „Kolejka” otwiera stronę z trybem kolejki, przyciskiem „Wyślij kolejkę” i oczekującymi Paczkami. Przycisk „Skanuj kod” stoi pod oknem ciemni tylko przed pierwszym parowaniem (D-430).
+- **Historia** pokazuje 4 ostatnio zakończone Paczki. „Pokaż całą historię” w menu otwiera stronę ze wszystkimi Paczkami od najnowszej (D-430, D-443).
 - **Postęp paczki** to falisty pasek postępu M3 Expressive w kolorze `primary`.
 - **Karty błędów** mają tło `errorContainer`, a kod błędu jest w pigułce obok tytułu.
 
@@ -412,7 +414,7 @@ Piątek, 2 października
 ## 11. Język interfejsu
 
 - **DS-JEZYK-1** Zdania od wielkiej litery. Żadnych wersalików, także w nagłówkach sekcji.
-- **DS-JEZYK-2** Akcja ma tę samą nazwę w całym przepływie. Przycisk „Przenieś” daje komunikat „Przeniesiono”, a „Wyślij do Ciemni” daje „Dodano do kolejki” i „Odebrano na komputerze”.
+- **DS-JEZYK-2** Akcja ma tę samą nazwę w całym przepływie. Przycisk „Przenieś” daje komunikat „Przeniesiono”, a „Wyślij do Ciemni” daje „Wysyłanie do Ciemni” (albo „Dodano do kolejki”, gdy Paczka czeka) i „Odebrano na komputerze” (D-442).
 - **DS-JEZYK-3** Błędy mówią, co się stało i co zrobić. Nie przepraszają i nie są ogólnikowe: „Komputer nieosiągalny (N4). Zezwól Ciemni w zaporze dla sieci prywatnych.”, a nie „Coś poszło nie tak”.
 - **DS-JEZYK-4** Stan pusty zaprasza do działania: „Tu pojawią się twoje zdjęcia i filmy”, „Nic do posprzątania”, „Kosz jest pusty”.
 - **DS-JEZYK-5** Separator `·` jest dozwolony tylko w zwięzłych liniach stanu (liczniki, metadane), najwyżej dwa razy w linii.

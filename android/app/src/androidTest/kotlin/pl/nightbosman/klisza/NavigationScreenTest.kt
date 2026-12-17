@@ -722,7 +722,12 @@ class NavigationScreenTest {
             assertEquals("film", navigation.state.value.viewer?.mediaId)
             filmstrip.performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(1_250f)) }
             compose.waitUntil(5_000) { position() == 1_250f }
-            compose.onNodeWithContentDescription(text(R.string.viewer_video_play)).assertIsDisplayed()
+            val play = hasContentDescription(text(R.string.viewer_video_play))
+            compose.onNode(play).assertIsDisplayed().performClick()
+            compose.waitUntil(5_000) { compose.onAllNodes(play).fetchSemanticsNodes().isEmpty() }
+            compose.onNodeWithTag("viewer_page_film").performTouchInput { click(Offset(centerX, height * .35f)) }
+            compose.waitUntil(5_000) { compose.onAllNodes(play).fetchSemanticsNodes().isNotEmpty() }
+            filmstrip.assertIsDisplayed()
 
             compose.onNodeWithTag("viewer_page_film").performTouchInput { click(Offset(centerX, height * .35f)) }
             filmstrip.assertDoesNotExist()

@@ -212,7 +212,7 @@ Dotyczy wszystkich siatek elementów: Zdjęć, albumów, kolekcji, kosza, Prywat
 - **KL-ALBUMY-3** Kolekcje:
   - **Ulubione:** wszystkie ulubione poza Prywatnymi (D-106);
   - **Filmy:** wszystkie filmy z wyłączeniami jak na wstędze;
-  - **Zrzuty ekranu:** według D-060, z filtrami aplikacji źródłowej (ikona i nazwa) nad siatką;
+  - **Zrzuty ekranu:** według D-060, z filtrami aplikacji źródłowej (ikona i nazwa) nad siatką. Menu ⋮ ma przełącznik „Pokaż źródła” (domyślnie włączony); wyłączenie chowa filtry i zdejmuje aktywny filtr (D-444);
   - **Kosz:** sekcja 13;
   - **Prywatne:** sekcja 12.
 - **KL-ALBUMY-4** Wnętrze albumu to siatka z gęstością globalną, sortowaniem albumu i nagłówkami dni lub miesięcy jak na wstędze. Menu albumu, przy czym pozycje zależą od klasy folderu (D-032):
@@ -231,11 +231,11 @@ Dotyczy wszystkich siatek elementów: Zdjęć, albumów, kolekcji, kosza, Prywat
 ## 9. Przeglądarka
 
 - **KL-PRZEGLADARKA-1** Otwarcie z kafelka to przejście współdzielonego elementu: miniatura z pamięci płynnie rośnie do pełnego ekranu, a pełna rozdzielczość podmienia ją po zdekodowaniu (D-033). Przesuwanie w bok przechodzi do sąsiednich elementów w kolejności siatki źródłowej. Sąsiedzi są ładowani wstępnie.
-- **KL-PRZEGLADARKA-2** Stan startowy jest ustawieniem (domyślnie z interfejsem). Tapnięcie przełącza stany. Tryb immersyjny chowa paski systemowe, które wysuwają się na chwilę po przeciągnięciu od krawędzi (D-041). Interfejs Kliszy chowa się i wraca razem z paskami systemu, w tym samym ruchu (D-392).
+- **KL-PRZEGLADARKA-2** Stan startowy jest ustawieniem (domyślnie z interfejsem). Tapnięcie przełącza stany, a przy odtwarzanym filmie wstrzymuje go (D-440). Tryb immersyjny chowa paski systemowe, które wysuwają się na chwilę po przeciągnięciu od krawędzi (D-041). Interfejs Kliszy chowa się i wraca razem z paskami systemu, w tym samym ruchu (D-392).
 - **KL-PRZEGLADARKA-3** Nagłówek w stanie z interfejsem:
   - **linia 1:** data i godzina według polityki dat, np. „Sobota, 3 października 2026 · 03:50”. Dla elementu bez godziny (data tylko z nazwy WhatsAppa) sama data;
   - **linia 2:** źródło z ikoną aplikacji, np. „Zrzut ekranu · Instagram”, „Aparat”, „Pobrane · Chrome”. Plik zapisany przez aplikację ma zawsze postać „Pobrane · aplikacja”, niezależnie od folderu, więc zdjęcia i filmy z jednej aplikacji mają ten sam podpis (D-432). Przy nieznanym źródle linia jest pusta.
-- **KL-PRZEGLADARKA-4** Dolny pasek ma zawsze pięć przycisków, od lewej: „Edytuj” (do czasu edytora komunikat o kolejnej wersji, osobny dla zdjęć i filmów), „Ulubione”, „Wyślij do Ciemni”, „Usuń” i „Szczegóły”. „Opcje” to trzy pionowe kropki w prawym górnym rogu nagłówka (D-392, D-431). Ulubione przełącza się z animacją wypełnienia serca. Usunięcie przechodzi przez koordynator usuwania (sekcja 16) i przechodzi do następnego elementu.
+- **KL-PRZEGLADARKA-4** Dolny pasek ma zawsze pięć przycisków, od lewej: „Edytuj” (do czasu edytora komunikat o kolejnej wersji, osobny dla zdjęć i filmów), „Ulubione”, „Wyślij do Ciemni”, „Usuń” i „Szczegóły”. „Opcje” to trzy pionowe kropki w prawym górnym rogu nagłówka (D-392, D-431). Ulubione przełącza się z animacją wypełnienia serca. Usunięcie przechodzi przez koordynator usuwania (sekcja 16), po potwierdzeniu (KL-USUWANIE-3), i przechodzi do następnego elementu.
 - **KL-PRZEGLADARKA-5** Arkusz „Opcje”:
   - „Dodaj do albumu”;
   - „Ustaw jako okładkę albumu”;
@@ -250,7 +250,7 @@ Dotyczy wszystkich siatek elementów: Zdjęć, albumów, kolekcji, kosza, Prywat
   - szczypanie przybliża z sub-samplingiem, bez wyczerpania pamięci przy zdjęciach 50 MP i większych;
   - przytrzymanie zdjęcia ruchomego odtwarza jego wideo;
   - przytrzymanie zdjęcia przez 1,5 s kopiuje je do schowka, z płynnym wciśnięciem zdjęcia i błyskiem; poza filmami i Prywatnymi (D-392).
-- **KL-PRZEGLADARKA-7** Tło odpowiada motywowi: czarne w ciemnym, jasne tło motywu w jasnym (D-432). GIF i animowany WebP odtwarzają się automatycznie, w pętli.
+- **KL-PRZEGLADARKA-7** Tło odpowiada motywowi: czarne w ciemnym, jasne tło motywu w jasnym (D-432). Nagłówek i dolny pasek to pełne pasy tego koloru z ostrą krawędzią, bez gradientów; dolny pas przechodzi w pasek nawigacji systemu, a oba mogą zasłonić brzeg zdjęcia lub filmu (D-439). GIF i animowany WebP odtwarzają się automatycznie, w pętli.
 - **KL-PRZEGLADARKA-8** Szczegóły według D-043 jako arkusz wysuwany od dołu. Daty z różnych źródeł są wymienione osobno, a rozbieżność większa niż 1 minuta jest oznaczona.
 
 ### 9.1 Wideo
@@ -264,9 +264,11 @@ Dotyczy wszystkich siatek elementów: Zdjęć, albumów, kolekcji, kosza, Prywat
     - lekka haptyka co pełną sekundę.
   - **Tapnięcie w pasek** przeskakuje do wskazanego miejsca.
   - **Tryb immersyjny** chowa pasek.
+  - **Przy stronie:** pasek, prędkość i ikonka dźwięku przesuwają się w bok razem ze stroną filmu (D-440).
 - **KL-WIDEO-2** Ikonka dźwięku w prawym dolnym rogu filmu, widoczna przed odtworzeniem. Ma trzy stany: wyciszony, włączony, brak ścieżki audio (wyszarzona i nieklikalna). Tapnięcie przełącza stan, a wybór jest zapamiętywany globalnie (domyślnie dźwięk włączony). Przy zerowej głośności multimediów włączenie dźwięku pokazuje podpowiedź „Głośność multimediów jest wyciszona”.
 - **KL-WIDEO-3** Filmy do 30 s zapętlają się. Dostępna jest zmiana prędkości (0,5×, 1×, 1,5×, 2×). Pozycja odtwarzania jest pamiętana dla filmów dłuższych niż 30 s.
-- **KL-WIDEO-4** Film nie startuje sam. Odtwarzanie wymaga tapnięcia przycisku odtwarzania, a pasek klatek pozwala zobaczyć zawartość bez odtwarzania.
+- **KL-WIDEO-4** Film nie startuje sam. Odtwarzanie wymaga tapnięcia przycisku odtwarzania, a pasek klatek pozwala zobaczyć zawartość bez odtwarzania. Przycisk stoi na środku tylko przy zatrzymanym filmie, także w trybie immersyjnym, a tapnięcie odtwarzanego filmu w dowolnym miejscu go wstrzymuje (D-440).
+- **KL-WIDEO-5** Przesunięcie do sąsiedniego elementu nie wstrzymuje filmu: gra, dopóki strona nie zniknie, a dźwięk cichnie płynnie w pierwszej połowie przesunięcia. Zamknięcie Przeglądarki wycisza dźwięk razem z wygaszaniem, a do kafelka leci bieżąca klatka filmu. Klatka zachowuje proporcje filmu do końca odtwarzania (D-440, D-441).
 
 ## 10. Znak wodny
 
@@ -460,7 +462,7 @@ Dotyczy wszystkich siatek elementów: Zdjęć, albumów, kolekcji, kosza, Prywat
   - **dodatkowo, według poziomu ostrzeżeń:**
     - przy poziomie „Tylko albumy archiwizowane” (domyślnym) elementy albumów archiwizowanych bez potwierdzenia odbioru;
     - przy poziomie „Wszystko” każdy element bez potwierdzenia odbioru.
-- **KL-USUWANIE-3** Bez elementów zagrożonych przeniesienie do kosza odbywa się od razu, z paskiem „Przeniesiono do kosza · Cofnij”, bez okienka.
+- **KL-USUWANIE-3** Bez elementów zagrożonych „Usuń” w Przeglądarce i na pasku zaznaczenia pyta „Usunąć N elementów?” z opcjami „Anuluj” i „Usuń” (czerwony, wypełniony). Po potwierdzeniu przeniesienie do kosza kończy pasek „Przeniesiono do kosza · Cofnij”. Arkusz z KL-USUWANIE-4 i pytanie Sprzątacza zastępują to okienko (D-445).
 - **KL-USUWANIE-4** Z elementami zagrożonymi koordynator pokazuje arkusz:
   - miniatury zagrożonych elementów;
   - podsumowanie stanów i kodów błędów;
@@ -515,7 +517,8 @@ Dotyczy wszystkich siatek elementów: Zdjęć, albumów, kolekcji, kosza, Prywat
   - **W toku:** paczka z miniaturami, postęp „9/14”, prędkość, pozostały czas, przyciski „Wstrzymaj” i „Anuluj”.
   - **Kolejka:** paczki z miniaturami i przełącznik trybu „Wysyłaj od razu” / „Zbieraj i wyślij ręcznie”. W trybie ręcznym widoczny jest przycisk „Wyślij kolejkę”.
   - **Błędy:** karty błędów (KL-CENTRUM-4).
-  - **Historia:** paczki zakończone, z datą, liczbą i rozmiarem, rozwijane do miniatur z plakietkami `via` (wysłane, pominięte jako duplikat, skopiowane na PC). Na elemencie są akcje „Sprawdź obecność na PC” i „Pokaż w siatce”.
+  - **Historia:** paczki zakończone, z datą, liczbą i rozmiarem, rozwijane do miniatur z plakietkami `via` (wysłane, pominięte jako duplikat, skopiowane na PC). Na elemencie są akcje „Sprawdź obecność na PC” i „Pokaż w siatce”. Główna strona pokazuje 4 ostatnie Paczki (D-430).
+  - **Menu ⋮:** „Dziennik zdarzeń”, „Kolejka”, „Pokaż całą historię” i „Skanuj kod” (D-430, D-443).
 - **KL-CENTRUM-2** Gdy Centrum jest otwarte, odświeża stan co 10 s. Po zamknięciu nie odpytuje Ciemni.
 - **KL-CENTRUM-3** Akcje według D-088:
   - **na paczce:** „Wstrzymaj”, „Wznów”, „Anuluj”, „Ponów nieudane”;
@@ -537,7 +540,7 @@ Dotyczy wszystkich siatek elementów: Zdjęć, albumów, kolekcji, kosza, Prywat
 
 ### 17.3 Kolejka i wysyłka
 
-- **KL-KOLEJKA-1** „Wyślij do Ciemni” tworzy paczkę: z przeglądarki z jednym elementem, z zaznaczenia z N elementami (D-088). Ostrzeżenie o prywatnych pojawia się przed utworzeniem paczki (KL-PRYWATNE-7). Po utworzeniu pasek: „Dodano N do kolejki · Otwórz centrum”.
+- **KL-KOLEJKA-1** „Wyślij do Ciemni” tworzy paczkę: z przeglądarki z jednym elementem, z zaznaczenia z N elementami (D-088). Ostrzeżenie o prywatnych pojawia się przed utworzeniem paczki (KL-PRYWATNE-7). Po utworzeniu pasek „Wysyłanie N elementów do Ciemni · Otwórz centrum”, gdy Paczka wychodzi od razu, a w trybie ręcznym albo za inną niewstrzymaną Paczką „Dodano N elementów do kolejki · Otwórz centrum”. Akcja paska jest wypełnionym przyciskiem. Przełącznik „Komunikat po wysłaniu do Ciemni” w Ustawieniach wyłącza ten pasek (D-442).
 - **KL-KOLEJKA-2** Kolejka jest trwała, w Room, i odwołuje się do elementów stałymi identyfikatorami Kliszy. Przeniesienie albo zmiana nazwy elementu jej nie psuje. Element w koszu jest wysyłany z kosza.
 - **KL-KOLEJKA-3** Wysyłka według PROTOCOL sekcja 10:
   - paczki są obsługiwane po kolei;

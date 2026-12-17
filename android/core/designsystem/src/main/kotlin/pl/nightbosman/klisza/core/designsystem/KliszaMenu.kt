@@ -27,6 +27,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
@@ -91,7 +96,11 @@ class KliszaMenuEntry(val label: String, val icon: ImageVector, val enabled: Boo
 fun KliszaMenuItem(entry: KliszaMenuEntry, close: () -> Unit, color: Color = Color.Unspecified) {
     val tint = if (color.isSpecified) color else LocalContentColor.current
     DropdownMenuItem(text = { Text(entry.label, color = color) }, onClick = { close(); entry.onClick() },
-        modifier = Modifier.heightIn(min = KliszaSpacing.touchTarget).then(entry.tag?.let { Modifier.testTag(it) } ?: Modifier),
+        modifier = Modifier.heightIn(min = KliszaSpacing.touchTarget).then(entry.tag?.let { Modifier.testTag(it) } ?: Modifier)
+            .then(entry.checked?.let { checked -> Modifier.semantics {
+                role = Role.Switch
+                toggleableState = ToggleableState(checked)
+            } } ?: Modifier),
         enabled = entry.enabled,
         leadingIcon = { Icon(entry.icon, null, Modifier.size(KliszaIconSizes.action), tint = tint) },
         trailingIcon = entry.checked?.let { checked -> { Switch(checked, onCheckedChange = null, enabled = entry.enabled) } })

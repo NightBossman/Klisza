@@ -147,7 +147,7 @@ Przy instalacji przez ADB na Xiaomi w opcjach programistycznych sprawdź **Insta
 
 ## Rozwiązywanie problemów
 
-W **Centrum Ciemni** wybierz **Testuj połączenie**, aby sprawdzić sieć, dostęp do Ciemni i stan odbierania. **Kopiuj dziennik** zbiera ostatnie zdarzenia potrzebne do diagnozy. Kody w Kliszy są wyświetlane bez prefiksu `E-`.
+W **Centrum Ciemni** wybierz **Testuj połączenie**, aby sprawdzić sieć, dostęp do Ciemni i stan odbierania. **Dziennik zdarzeń** w menu ⋮ i jego **Kopiuj dziennik** zbierają ostatnie zdarzenia potrzebne do diagnozy. Kody w Kliszy są wyświetlane bez prefiksu `E-`.
 
 | Kod w Kliszy | Co sprawdzić |
 |---|---|

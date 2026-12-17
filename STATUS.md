@@ -21,8 +21,8 @@ Pętla 2: O ✅ · Pętla 1: A ✅ · P ✅ · R ✅ · B ✅ · C ✅ · D ✅ 
 
 ## Przekazanie (najwyżej 6 linii; czyszczone po ukończeniu etapu)
 - Poprawka U: 14 uwag właściciela (2026-12-17) do Przeglądarki, komunikatu wysyłki, Centrum Ciemni, Zrzutów ekranu i usuwania.
-- Zrobione: film, pełne paski Przeglądarki, komunikat wysyłki z ustawieniem i przyciskiem, menu Centrum, przełącznik źródeł, potwierdzenie usunięcia i czerwone przyciski niszczące; testy dopasowane, kompilują się.
-- Zostało: dokumenty (D-439+, SPEC, DESIGN, SLOWNIK, README), pełny build z testami i lintem, POCO (zakres + regresja), sprzątanie.
+- Zrobione: cały kod, testy, dokumenty (D-439–D-445); pełny build z testami JVM, lintem i release przeszedł, APK debug i testów gotowe.
+- Zostało: POCO (2 monity MIUI, testy zakresu, regresja), odinstalowanie pakietów testowych, sprzątanie dysku, raport.
 
 ## Zadania właściciela (najwyżej 5)
 - Lista kontrolna O ([LOOP-2.md](docs/plans/LOOP-2.md#odbior-o)). Repozytorium: wgraj `assets/social/social-preview.png` w Settings → General → Social preview, obejrzyj README, opis, tematy i adres strony w obu motywach GitHuba. Otwórz [stronę projektu](https://nightbossman.github.io/Klisza/) na komputerze i telefonie: bez przewijania w obu motywach, przyciski pobierają pliki najnowszego wydania (1.1.3).
