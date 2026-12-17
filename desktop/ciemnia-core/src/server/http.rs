@@ -32,6 +32,8 @@ const STREAM_BODY_TIMEOUT: Duration = Duration::from_secs(180);
 const DRAIN_BODY_TIMEOUT: Duration = Duration::from_secs(10);
 const SLOT_DRAIN_TIMEOUT: Duration = Duration::from_secs(5);
 const SLOT_WAIT_TIMEOUT: Duration = Duration::from_millis(100);
+// tokio-rustls fills hyper's whole spare buffer, so one body frame can exceed max_buf_size.
+const STORAGE_WRITE_MAX_BYTES: usize = 64 * 1024;
 
 pub(crate) async fn handle(
     state: Shared,
@@ -873,8 +875,15 @@ async fn upload(
         let write_id = file_id.to_owned();
         #[cfg(feature = "resource-profile")]
         let write_started = Instant::now();
-        let write_result =
-            run_storage(&state, move |storage| storage.write_chunk(&write_id, &data)).await;
+        let write_result = run_storage(&state, move |storage| {
+            let mut pieces = data.chunks(STORAGE_WRITE_MAX_BYTES);
+            let mut offset = storage.write_chunk(&write_id, pieces.next().unwrap_or_default())?;
+            for piece in pieces {
+                offset = storage.write_chunk(&write_id, piece)?;
+            }
+            Ok(offset)
+        })
+        .await;
         #[cfg(feature = "resource-profile")]
         crate::resource_profile::record(
             crate::resource_profile::Metric::StorageWrite,

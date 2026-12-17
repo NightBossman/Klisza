@@ -78,6 +78,10 @@ Po dodaniu `arrow-left` (D-375) `lucide-gen --check` przeszedł lokalnie, a CI i
 
 Od O2 reguła repozytorium dla tagów `v*` odrzuca usunięcie tagu i wypchnięcie go na inny commit, a GitHub zgłasza naruszenie reguły. Przeniesienia tagu jak przy 1.0.4 nie da się więc powtórzyć. Gdy workflow wydania padnie, nie usuwaj tagu. Popraw błąd i wydaj kolejny numer patch: podniesienie wersji, wpis w `CHANGELOG.md` i nowy tag. Nieudany tag zostaje bez wydania. Przed tagiem sprawdź, czy `tools/release-metadata.ps1` przechodzi lokalnie dla nowej wersji.
 
+### Pracę sprawdzoną tylko na Windows tagujesz dopiero po zielonym CI na Linuksie
+
+Przy wydaniu 1.1.2 (2026-12-17) praca Gemini przeszła lokalnie wszystkie testy Rust na Windows, a `rust-linux` w CI i w workflow wydania padł na `large_upload_and_throughput_remain_streamed_and_obey_exact_limits`: zapis kawałka do magazynu przekroczył 64 KiB. Serwerowy `TlsStream` z tokio-rustls czyta w pętli, dopóki bufor hyper ma miejsce, a pojemność `BytesMut` może przekroczyć `max_buf_size`. Linux na pętli zwrotnej z buforem gniazda 2 MiB dostarcza dane szybciej niż Windows, więc ramka ciała rosła powyżej 64 KiB. Ramkę dzieli teraz `STORAGE_WRITE_MAX_BYTES`. Tag `v1.1.2` został bez wydania. Gdy zmiana Rust nie przeszła jeszcze CI na Linuksie, wypchnij najpierw sam `main`, poczekaj na zielone CI i dopiero wtedy wypchnij tag.
+
 ### Parametr Gradle z kropką rozpada się w PowerShell 5.1
 
 Po błędzie kompilacji `powershell -File tools/run-local.ps1 gradle -Pkotlin.incremental=false …` wpisane bez cudzysłowu skończyło się po 29 s komunikatem `Task '.incremental=false' not found`. PowerShell 5.1 dzieli słowo `-Pkotlin.incremental=false` na `-Pkotlin` i `.incremental=false`. Podawaj takie parametry w apostrofach: `'-Pkotlin.incremental=false'`.
