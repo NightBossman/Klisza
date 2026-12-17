@@ -15,6 +15,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -82,9 +83,9 @@ fun KliszaDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, modifier
     DropdownMenu(expanded, onDismissRequest, modifier, content = content)
 }
 
-/** One menu row; every row carries its own Lucide icon (DS-IKONY-3). */
+/** One menu row; every row carries its own Lucide icon (DS-IKONY-3). A non-null [checked] adds a switch. */
 class KliszaMenuEntry(val label: String, val icon: ImageVector, val enabled: Boolean = true,
-    val tag: String? = null, val onClick: () -> Unit)
+    val tag: String? = null, val checked: Boolean? = null, val onClick: () -> Unit)
 
 @Composable
 fun KliszaMenuItem(entry: KliszaMenuEntry, close: () -> Unit, color: Color = Color.Unspecified) {
@@ -92,7 +93,8 @@ fun KliszaMenuItem(entry: KliszaMenuEntry, close: () -> Unit, color: Color = Col
     DropdownMenuItem(text = { Text(entry.label, color = color) }, onClick = { close(); entry.onClick() },
         modifier = Modifier.heightIn(min = KliszaSpacing.touchTarget).then(entry.tag?.let { Modifier.testTag(it) } ?: Modifier),
         enabled = entry.enabled,
-        leadingIcon = { Icon(entry.icon, null, Modifier.size(KliszaIconSizes.action), tint = tint) })
+        leadingIcon = { Icon(entry.icon, null, Modifier.size(KliszaIconSizes.action), tint = tint) },
+        trailingIcon = entry.checked?.let { checked -> { Switch(checked, onCheckedChange = null, enabled = entry.enabled) } })
 }
 
 /** Rows in Polish alphabetical order, then the destructive row under a divider. */

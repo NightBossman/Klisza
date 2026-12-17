@@ -19,6 +19,7 @@ import pl.nightbosman.klisza.core.data.HubTransferEntry
 import pl.nightbosman.klisza.core.data.SettingsRepository
 import pl.nightbosman.klisza.core.data.TransferEvent
 import pl.nightbosman.klisza.core.data.TransferQueue
+import pl.nightbosman.klisza.core.model.AppSettings
 import pl.nightbosman.klisza.core.model.QueueMode
 import pl.nightbosman.klisza.core.transfer.*
 
@@ -61,6 +62,7 @@ internal data class CiemniaSettingsState(
     val storageFailed: Boolean = false,
     val queueMode: QueueMode = QueueMode.IMMEDIATE,
     val queueSettingsFailed: Boolean = false,
+    val sendNotice: Boolean = true,
 )
 
 internal data class CiemniaState(
@@ -81,13 +83,14 @@ internal data class CiemniaState(
     val hasFailedTransfers: Boolean = false,
     val queueSettingsFailed: Boolean = false,
     val eventLogFailed: Boolean = false,
+    val sendNotice: Boolean = true,
 ) {
     val transferProgress get() = batchProgress?.percent?.div(100f)
     val transferring get() = activeBatchId != null || batchProgress != null
     val indicator: CiemniaIndicator
         get() = CiemniaIndicator.resolve(device != null, opened, discovered.isNotEmpty(), recentlyReached,
             transferProgress, hasFailedTransfers || transferError?.errorClass == ErrorClass.PERMANENT)
-    fun toSettingsState() = CiemniaSettingsState(device, saving, storageFailed, queueMode, queueSettingsFailed)
+    fun toSettingsState() = CiemniaSettingsState(device, saving, storageFailed, queueMode, queueSettingsFailed, sendNotice)
 }
 
 internal data class DiagnosticsState(
@@ -126,6 +129,7 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     private val mode = (settings?.settings?.map { it.queueMode } ?: flowOf(QueueMode.IMMEDIATE))
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    private val sendNotice = settings?.settings?.map { it.sendNotice } ?: flowOf(true)
     private var pendingCode: PairingCode? = null
     private var expiry: Job? = null
     private var lastReachedAt: Long? = null
@@ -180,6 +184,7 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
                 mutableState.update { it.copy(queueMode = choice ?: it.queueMode, hasFailedTransfers = failed) }
             }
         }
+        viewModelScope.launch { sendNotice.collect { shown -> mutableState.update { it.copy(sendNotice = shown) } } }
         if (transferWork != null) viewModelScope.launch {
             val activeBatch = transferWork.progress.map { it?.batchId }.distinctUntilChanged()
             combine(activeBatch, queue?.transferError ?: flowOf(null), ::Pair).collect { (batchId, code) ->
@@ -229,11 +234,15 @@ internal class CiemniaViewModel(context: Context, private val store: PairingStor
         }
     }
 
-    fun setQueueMode(mode: QueueMode) {
+    fun setQueueMode(mode: QueueMode) = updateQueueSettings { it.copy(queueMode = mode) }
+
+    fun setSendNotice(shown: Boolean) = updateQueueSettings { it.copy(sendNotice = shown) }
+
+    private fun updateQueueSettings(change: (AppSettings) -> AppSettings) {
         val repository = settings ?: return
         viewModelScope.launch {
             try {
-                repository.update { it.copy(queueMode = mode) }
+                repository.update(change)
                 mutableState.update { it.copy(queueSettingsFailed = false) }
             } catch (_: IOException) {
                 mutableState.update { it.copy(queueSettingsFailed = true) }

@@ -31,10 +31,16 @@ fun polishPluralStringResource(@PluralsRes id: Int, count: Int, vararg formatArg
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun KliszaButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
-    content: @Composable RowScope.() -> Unit) {
+    colors: ButtonColors = ButtonDefaults.buttonColors(), content: @Composable RowScope.() -> Unit) {
     Button(onClick = onClick, modifier = modifier.heightIn(min = KliszaSpacing.touchTarget), enabled = enabled,
-        shapes = KliszaShapes.buttonShapes, content = content)
+        shapes = KliszaShapes.buttonShapes, colors = colors, content = content)
 }
+
+/** The confirming action of a dialog that deletes or disconnects something, filled red (DS-EKRANY-7). */
+@Composable
+fun KliszaDestructiveButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit) = KliszaButton(onClick, modifier, enabled, ButtonDefaults.buttonColors(
+    containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError), content)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

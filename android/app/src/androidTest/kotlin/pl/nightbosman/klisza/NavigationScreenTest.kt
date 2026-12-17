@@ -268,16 +268,24 @@ class NavigationScreenTest {
             compose.onNodeWithTag("viewer_trash").assertIsDisplayed()
             runBlocking { queue.discard(batchId, fileId = null, remove = false) }
             compose.onNodeWithTag("viewer_trash").performClick()
+            waitForTag("trash_confirm_dialog")
+            compose.onNodeWithText(text(R.string.add_album_cancel)).performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("trash_confirm_dialog").fetchSemanticsNodes().isEmpty() }
+            assertEquals("trash-photo", navigation.state.value.viewer?.mediaId)
+            compose.onNodeWithTag("viewer_trash").performClick()
+            confirmTrash()
             compose.waitUntil(8_000) { navigation.state.value.viewer == null }
             undoTrashInGallery()
 
             compose.onNodeWithTag("tile_trash-photo").performTouchInput { longClick() }
             waitForTag("selection_trash")
             compose.onNodeWithTag("selection_trash").performClick()
+            confirmTrash()
             undoTrashInGallery()
 
             compose.onNodeWithTag("tile_trash-photo").performTouchInput { longClick() }
             compose.onNodeWithTag("selection_trash").performClick()
+            confirmTrash()
             compose.waitUntil(10_000) {
                 navigation.state.value.selected.isEmpty() &&
                     compose.onAllNodesWithTag("tile_trash-photo").fetchSemanticsNodes().isEmpty()
@@ -376,6 +384,11 @@ class NavigationScreenTest {
         waitForTag("trash_screen")
     }
 
+    private fun confirmTrash() {
+        waitForTag("trash_confirm")
+        compose.onNodeWithTag("trash_confirm").performClick()
+    }
+
     private fun undoTrashInGallery() {
         val moved = hasText(text(R.string.trash_moved))
         compose.waitUntil(10_000) {
@@ -439,6 +452,15 @@ class NavigationScreenTest {
         compose.onNodeWithTag("tile_unknown").assertDoesNotExist()
         compose.onNodeWithText(text(R.string.albums_sources_all)).performClick()
         waitForTag("tile_unknown")
+        compose.onNodeWithText("Instagram").performClick()
+        waitForTag("tile_instagram")
+        compose.onNodeWithTag("album_menu").performClick()
+        compose.onNodeWithTag("screenshot_sources_toggle").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("screenshot_sources").fetchSemanticsNodes().isEmpty() }
+        waitForTag("tile_unknown")
+        compose.onNodeWithTag("album_menu").performClick()
+        compose.onNodeWithTag("screenshot_sources_toggle").performClick()
+        waitForTag("screenshot_sources")
     }
 
     @Test fun selectionAddsOnlyNewFavoritesAndUndoLeavesExistingOnesInPlace() {
@@ -704,7 +726,8 @@ class NavigationScreenTest {
 
             compose.onNodeWithTag("viewer_page_film").performTouchInput { click(Offset(centerX, height * .35f)) }
             filmstrip.assertDoesNotExist()
-            compose.onNodeWithTag("viewer_page_film").performTouchInput { click(center) }
+            compose.onNodeWithContentDescription(text(R.string.viewer_video_play)).assertIsDisplayed()
+            compose.onNodeWithTag("viewer_page_film").performTouchInput { click(Offset(centerX, height * .35f)) }
             filmstrip.assertIsDisplayed()
             back()
         } finally {

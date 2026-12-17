@@ -39,7 +39,7 @@ import pl.nightbosman.klisza.core.model.ThumbnailRequest
 import pl.nightbosman.klisza.core.model.TransferState
 import pl.nightbosman.klisza.core.transfer.ProtocolFailure
 
-/** The Hub itself and the two pages its menu and history button open. */
+/** The Hub itself and the two batch pages its menu opens. */
 internal enum class HubPage { MAIN, QUEUE, HISTORY }
 
 internal const val HUB_HISTORY_PREVIEW = 4
@@ -48,7 +48,7 @@ internal fun LazyListScope.ciemniaBatches(
     page: HubPage, batches: List<HubBatch>, state: CiemniaState, model: CiemniaViewModel, expanded: String?,
     entries: List<HubTransferEntry>, onExpand: (String?) -> Unit, onCancel: (String) -> Unit,
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?, onReveal: (String, String?, Boolean) -> Unit,
-    onShowHistory: () -> Unit, errors: LazyListScope.() -> Unit,
+    errors: LazyListScope.() -> Unit,
 ) {
     val activeBatchId = state.activeBatchId ?: state.batchProgress?.batchId
     val active = batches.firstOrNull { it.batch.batchId == activeBatchId && it.batch.finishedAtMs == null }
@@ -73,11 +73,6 @@ internal fun LazyListScope.ciemniaBatches(
                 }
             }
             history.take(HUB_HISTORY_PREVIEW).forEach { batch(it) }
-            if (history.size > HUB_HISTORY_PREVIEW) item("history_all") {
-                KliszaTextButton(onShowHistory, Modifier.testTag("ciemnia_history_all")) {
-                    Text(stringResource(R.string.ciemnia_hub_history_all))
-                }
-            }
         }
         HubPage.QUEUE -> {
             item("queue_settings") {

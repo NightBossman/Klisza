@@ -36,7 +36,7 @@ class AlbumRepositoryTest {
         val queue = TransferQueue(db)
         assertEquals(EnqueueResult.Added(1), queue.enqueue(listOf(items[1].mediaId)))
         assertEquals(ArchiveMissing(1, 123), dao.observeMissingArchive(album.albumId).first())
-        assertEquals(EnqueueResult.Added(1), queue.enqueueMissingArchive(album.albumId))
+        assertEquals(EnqueueResult.Added(1, queuedBehind = true), queue.enqueueMissingArchive(album.albumId))
         assertEquals(EnqueueResult.Empty, queue.enqueueMissingArchive(album.albumId))
         val rows = dao.observeStatsMedia(false).first()
         assertEquals(3, rows.size)

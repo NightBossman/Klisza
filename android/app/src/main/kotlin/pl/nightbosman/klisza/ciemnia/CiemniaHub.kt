@@ -39,7 +39,9 @@ import pl.nightbosman.klisza.core.designsystem.*
 import pl.nightbosman.klisza.core.designsystem.icons.Ciemnia
 import pl.nightbosman.klisza.core.designsystem.icons.Clock
 import pl.nightbosman.klisza.core.designsystem.icons.EllipsisVertical
+import pl.nightbosman.klisza.core.designsystem.icons.Info
 import pl.nightbosman.klisza.core.designsystem.icons.KliszaIcons
+import pl.nightbosman.klisza.core.designsystem.icons.Package
 import pl.nightbosman.klisza.core.designsystem.icons.ScanQrCode
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.model.ThumbnailRequest
@@ -174,7 +176,8 @@ private fun CiemniaHub(page: HubPage, state: CiemniaState, model: CiemniaViewMod
                     HubPage.MAIN -> Row(verticalAlignment = Alignment.CenterVertically) {
                         BackTitle(stringResource(R.string.ciemnia_hub_title), onBack, Modifier.weight(1f))
                         if (model != null) HubMenu(enabled = !state.loading, scanEnabled = !state.saving, onScan = onScan,
-                            onQueue = { onShowPage(HubPage.QUEUE) })
+                            onQueue = { onShowPage(HubPage.QUEUE) }, onHistory = { onShowPage(HubPage.HISTORY) },
+                            onLog = onShowLog)
                     }
                     HubPage.QUEUE -> BackTitle(stringResource(R.string.ciemnia_hub_queue), onBack)
                     HubPage.HISTORY -> BackTitle(stringResource(R.string.ciemnia_hub_history), onBack)
@@ -186,12 +189,9 @@ private fun CiemniaHub(page: HubPage, state: CiemniaState, model: CiemniaViewMod
             }
             if (model != null && (page != HubPage.MAIN || state.device != null || batches.isNotEmpty())) {
                 ciemniaBatches(page, batches, state, model, expanded, entries, { expanded = it }, { cancelBatch = it },
-                    loadThumbnail, onReveal, onShowHistory = { onShowPage(HubPage.HISTORY) }) {
+                    loadThumbnail, onReveal) {
                     ciemniaErrors(state, model, batches, errors, loadThumbnail)
                 }
-            }
-            if (model != null && page == HubPage.MAIN) item("event_log") {
-                KliszaTextButton(onShowLog) { Text(stringResource(R.string.ciemnia_event_log)) }
             }
         }
         KliszaVerticalScrollbar(list)
@@ -201,7 +201,7 @@ private fun CiemniaHub(page: HubPage, state: CiemniaState, model: CiemniaViewMod
             onExited = onExited,
             title = { Text(stringResource(R.string.ciemnia_hub_cancel_batch)) },
             text = { Text(stringResource(R.string.ciemnia_hub_cancel_detail)) },
-            confirmButton = { KliszaTextButton({
+            confirmButton = { KliszaDestructiveButton({
                 cancelBatch = null
                 model?.transferAction(HubTransferAction.CANCEL, batchId)
             }) { Text(stringResource(R.string.ciemnia_hub_cancel_batch)) } },
@@ -211,7 +211,7 @@ private fun CiemniaHub(page: HubPage, state: CiemniaState, model: CiemniaViewMod
         shape = KliszaShapes.dialog,
         title = { Text(stringResource(R.string.ciemnia_disconnect)) },
         text = { Text(stringResource(R.string.ciemnia_disconnect_confirm)) },
-        confirmButton = { KliszaTextButton({
+        confirmButton = { KliszaDestructiveButton({
             disconnecting = false
             model?.forget()
         }, Modifier.testTag("ciemnia_disconnect_confirm")) { Text(stringResource(R.string.ciemnia_disconnect)) } },
@@ -254,7 +254,8 @@ private fun HubConnection(state: CiemniaState, cameraProblem: Int?, onScan: (() 
 }
 
 @Composable
-private fun HubMenu(enabled: Boolean, scanEnabled: Boolean, onScan: (() -> Unit)?, onQueue: () -> Unit) {
+private fun HubMenu(enabled: Boolean, scanEnabled: Boolean, onScan: (() -> Unit)?, onQueue: () -> Unit,
+    onHistory: () -> Unit, onLog: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         IconButton({ expanded = true }, Modifier.size(KliszaSpacing.touchTarget).testTag("ciemnia_menu"), enabled = enabled) {
@@ -266,6 +267,10 @@ private fun HubMenu(enabled: Boolean, scanEnabled: Boolean, onScan: (() -> Unit)
                     onClick = onQueue),
                 KliszaMenuEntry(stringResource(R.string.ciemnia_scan), KliszaIcons.ScanQrCode,
                     enabled = scanEnabled && onScan != null, tag = "ciemnia_menu_scan") { onScan?.invoke() },
+                KliszaMenuEntry(stringResource(R.string.ciemnia_hub_history_all), KliszaIcons.Package,
+                    tag = "ciemnia_menu_history", onClick = onHistory),
+                KliszaMenuEntry(stringResource(R.string.ciemnia_event_log), KliszaIcons.Info, tag = "ciemnia_menu_log",
+                    onClick = onLog),
             ), close = { expanded = false })
         }
     }

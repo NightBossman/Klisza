@@ -184,7 +184,7 @@ internal fun CleanerCategoryContent(result: CleanerCategoryResult, selected: Set
             text = { Text(stringResource(R.string.cleaner_move_message, PolishFormats.number().format(summary.count),
                 PolishFormats.bytes(summary.sizeBytes))) },
             confirmButton = {
-                KliszaButton({
+                KliszaDestructiveButton({
                     confirming = false
                     move?.invoke(chosen.mapTo(linkedSetOf()) { it.mediaId })
                 }, Modifier.testTag("cleaner_confirm_move")) { Text(stringResource(R.string.trash_action)) }

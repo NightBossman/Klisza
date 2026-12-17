@@ -48,7 +48,8 @@ class MediaIndexTest {
         assertFalse(queue.hasPendingBatches.first())
         assertEquals(EnqueueResult.Empty, queue.enqueue(listOf(privateItem.mediaId), omitPrivate = true))
         assertEquals(EnqueueResult.Added(1), queue.enqueue(selection, omitPrivate = true, now = 10))
-        assertEquals(EnqueueResult.Added(2), queue.enqueue(selection, approvedPrivate = setOf(privateItem.mediaId), now = 10))
+        assertEquals(EnqueueResult.Added(2, queuedBehind = true),
+            queue.enqueue(selection, approvedPrivate = setOf(privateItem.mediaId), now = 10))
 
         val renamed = public.copy(path = "Pictures/Demo/renamed.png", displayName = "renamed.png")
         db.media().putItems(listOf(renamed))

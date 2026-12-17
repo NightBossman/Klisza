@@ -88,7 +88,7 @@ internal fun CleanerRoute(cleaner: Cleaner, settings: AppSettings, albumName: St
     val scope = rememberCoroutineScope()
     val actionFailed = stringResource(R.string.cleaner_action_failed)
     val moveToTrash = rememberMoveToTrash(coordinator, notice, settings.trashRetention, settings.deleteWarningLevel, allFiles,
-        privateUnlocked = { false }, loadThumbnail = loadThumbnail, expectedItems = { ids ->
+        askFirst = false, privateUnlocked = { false }, loadThumbnail = loadThumbnail, expectedItems = { ids ->
             buildMap(ids.size) { for (id in ids) itemsById[id]?.let { put(id, it) } }
         }, onTransferQueued = onTransferQueued, onMoved = { ids ->
             if (navigation.state.value.cleanerCategory == category)

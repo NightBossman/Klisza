@@ -125,6 +125,8 @@ class StartupSettingsCache internal constructor(private val readPrefs: () -> Sha
             miuiBatteryConfirmed = prefs.getBoolean(Keys.miuiBattery.name, default.miuiBatteryConfirmed),
             miuiPopupsConfirmed = prefs.getBoolean(Keys.miuiPopups.name, default.miuiPopupsConfirmed),
             videoMuted = prefs.getBoolean(Keys.videoMuted.name, default.videoMuted),
+            sendNotice = prefs.getBoolean(Keys.sendNotice.name, default.sendNotice),
+            screenshotSources = prefs.getBoolean(Keys.screenshotSources.name, default.screenshotSources),
         ).also { cached = it }
     }
 
@@ -161,6 +163,8 @@ class StartupSettingsCache internal constructor(private val readPrefs: () -> Sha
             .putBoolean(Keys.miuiAutostart.name, settings.miuiAutostartConfirmed)
             .putBoolean(Keys.miuiBattery.name, settings.miuiBatteryConfirmed)
             .putBoolean(Keys.miuiPopups.name, settings.miuiPopupsConfirmed)
+            .putBoolean(Keys.sendNotice.name, settings.sendNotice)
+            .putBoolean(Keys.screenshotSources.name, settings.screenshotSources)
             .apply()
     }
 
@@ -201,6 +205,8 @@ private object Keys {
     val miuiAutostart = booleanPreferencesKey("miui_autostart_confirmed")
     val miuiBattery = booleanPreferencesKey("miui_battery_confirmed")
     val miuiPopups = booleanPreferencesKey("miui_popups_confirmed")
+    val sendNotice = booleanPreferencesKey("send_notice")
+    val screenshotSources = booleanPreferencesKey("screenshot_sources")
 }
 
 private fun collectionSortField(collection: Collection) = stringPreferencesKey("collection_sort_field_${collection.name}")
@@ -250,6 +256,8 @@ private fun decode(preferences: Preferences): AppSettings = with(preferences.asM
         miuiBatteryConfirmed = read(Keys.miuiBattery) ?: default.miuiBatteryConfirmed,
         miuiPopupsConfirmed = read(Keys.miuiPopups) ?: default.miuiPopupsConfirmed,
         videoMuted = read(Keys.videoMuted) ?: default.videoMuted,
+        sendNotice = read(Keys.sendNotice) ?: default.sendNotice,
+        screenshotSources = read(Keys.screenshotSources) ?: default.screenshotSources,
     )
 }
 
@@ -282,4 +290,6 @@ private fun encode(settings: AppSettings, preferences: MutablePreferences) = wit
     this[Keys.miuiAutostart] = settings.miuiAutostartConfirmed
     this[Keys.miuiBattery] = settings.miuiBatteryConfirmed
     this[Keys.miuiPopups] = settings.miuiPopupsConfirmed
+    this[Keys.sendNotice] = settings.sendNotice
+    this[Keys.screenshotSources] = settings.screenshotSources
 }

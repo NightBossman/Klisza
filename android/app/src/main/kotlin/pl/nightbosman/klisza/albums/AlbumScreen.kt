@@ -42,6 +42,7 @@ internal fun AlbumScreen(album: AlbumEntity?, collection: Collection?, selection
     onCleaner: (() -> Unit)? = null, ciemniaAction: (@Composable () -> Unit)? = null,
     onArchiveSettings: (() -> Unit)? = null, onSendMissing: (() -> Unit)? = null,
     onArchive: (() -> Unit)? = null, fallbackTitle: String? = null,
+    sourcesShown: Boolean = true, onSourcesShown: ((Boolean) -> Unit)? = null,
     grid: @Composable () -> Unit) {
     val title = when {
         collection != null -> stringResource(collection.label)
@@ -66,9 +67,14 @@ internal fun AlbumScreen(album: AlbumEntity?, collection: Collection?, selection
                     if (album != null && showAlbumMenu)
                         AlbumMenu(album, title, sort, onSort, onClaim, onPickCover, onRename, onHide, onDeleteAlbum,
                             onCleaner, onArchiveSettings, onSendMissing, onArchive)
-                    else SortMenu(title, sort, onSort)
+                    else SortMenu(title, sort, onSort, sourcesShown.takeIf { collection == Collection.SCREENSHOTS }
+                        ?.let { shown -> onSourcesShown?.let { change -> shown to { visible: Boolean ->
+                            // A hidden row must not keep filtering the grid out of sight.
+                            if (!visible && source != null) onSource(null)
+                            change(visible)
+                        } } })
                 }
-                if (collection == Collection.SCREENSHOTS && (sources.isNotEmpty() || source != null))
+                if (collection == Collection.SCREENSHOTS && sourcesShown && (sources.isNotEmpty() || source != null))
                     SourceFilters(sources, source, onSource)
             }
             KliszaOverlayBarTransition(selection, Modifier.matchParentSize(),
@@ -151,9 +157,10 @@ private fun AlbumMenu(album: AlbumEntity, name: String, sort: MediaSort, onSort:
     }
 }
 
-/** Collections and read-only albums keep the menu next to the indicator, with sorting as the only option. */
+/** Collections and read-only albums keep the menu next to the indicator; Screenshots add the source row switch. */
 @Composable
-private fun SortMenu(name: String, sort: MediaSort, onSort: (MediaSort) -> Unit) {
+private fun SortMenu(name: String, sort: MediaSort, onSort: (MediaSort) -> Unit,
+    sources: Pair<Boolean, (Boolean) -> Unit>? = null) {
     var expanded by remember { mutableStateOf(false) }
     var sorting by rememberSaveable { mutableStateOf(false) }
     Box {
@@ -161,8 +168,11 @@ private fun SortMenu(name: String, sort: MediaSort, onSort: (MediaSort) -> Unit)
             Icon(KliszaIcons.EllipsisVertical, stringResource(R.string.claim_folder_menu, name))
         }
         KliszaDropdownMenu(expanded, { expanded = false }) {
-            KliszaSortedMenuItems(listOf(KliszaMenuEntry(stringResource(R.string.sort_title), KliszaIcons.ArrowUpDown) {
+            KliszaSortedMenuItems(listOfNotNull(KliszaMenuEntry(stringResource(R.string.sort_title), KliszaIcons.ArrowUpDown) {
                 sorting = true
+            }, sources?.let { (shown, change) ->
+                KliszaMenuEntry(stringResource(R.string.albums_sources_toggle), KliszaIcons.Eye, tag = "screenshot_sources_toggle",
+                    checked = shown) { change(!shown) }
             }), { expanded = false })
         }
     }

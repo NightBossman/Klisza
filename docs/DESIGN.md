@@ -167,6 +167,7 @@ Wartości referencyjne. Agent może je wygenerować w Material Theme Builder z z
 | Ulubione | `heart` (wypełnione, gdy aktywne) |
 | Usuń, Kosz | `trash-2` |
 | Opcje / menu | `ellipsis` / `ellipsis-vertical` |
+| Zamknij komunikat | `x` |
 | Dodaj do albumu, Dodaj album / Nowy album | `folder-plus` / `plus` |
 | Oznacz jako mój folder / Cofnij oznaczenie | `folder-check` / `undo-2` |
 | Przenieś / Kopiuj | `folder-input` / `copy` |

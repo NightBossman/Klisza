@@ -12,7 +12,7 @@ fn root() -> &'static Path {
 #[test]
 fn design_table_and_brand_are_complete() {
     let outputs = generate(root()).unwrap();
-    assert_eq!(outputs.len(), 55);
+    assert_eq!(outputs.len(), 56);
     for name in [
         "Heart",
         "Trash2",

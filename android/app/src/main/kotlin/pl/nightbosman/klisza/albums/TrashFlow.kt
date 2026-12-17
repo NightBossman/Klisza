@@ -8,7 +8,16 @@ import androidx.compose.runtime.*
 import kotlinx.coroutines.launch
 import pl.nightbosman.klisza.R
 import pl.nightbosman.klisza.trashDayMs
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import pl.nightbosman.klisza.core.designsystem.KliszaAlertDialog
+import pl.nightbosman.klisza.core.designsystem.KliszaDestructiveButton
 import pl.nightbosman.klisza.core.designsystem.KliszaDialogPresence
+import pl.nightbosman.klisza.core.designsystem.KliszaShapes
+import pl.nightbosman.klisza.core.designsystem.KliszaTextButton
+import pl.nightbosman.klisza.core.designsystem.polishPluralStringResource
+import pl.nightbosman.klisza.core.model.PolishFormats
 import pl.nightbosman.klisza.core.designsystem.KliszaHaptic
 import pl.nightbosman.klisza.core.designsystem.rememberKliszaHaptics
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
@@ -25,7 +34,7 @@ internal fun rememberMoveToTrash(coordinator: DeleteCoordinator?, notice: Snackb
     loadThumbnail: suspend (ThumbnailRequest) -> Bitmap?,
     expectedItems: ((Set<String>) -> Map<String, GridMediaItem>)? = null,
     onTransferQueued: (() -> Unit)? = null,
-    confirmedAfterReceipt: Boolean = false,
+    confirmedAfterReceipt: Boolean = false, askFirst: Boolean = true,
     onMoved: (Set<String>) -> Unit): ((Set<String>) -> Unit)? {
     if (coordinator == null) return null
     return key(notice) {
@@ -39,6 +48,7 @@ internal fun rememberMoveToTrash(coordinator: DeleteCoordinator?, notice: Snackb
         val undoFailure = stringResource(R.string.trash_undo_failed)
         var writing by remember { mutableStateOf(false) }
         var pending by remember { mutableStateOf<Pair<TrashRequest, DeleteTransferReview>?>(null) }
+        var confirming by remember { mutableStateOf<TrashRequest?>(null) }
         suspend fun doMove(request: TrashRequest, choice: DeleteTransferChoice, received: Set<String> = emptySet()) {
             val ids = if (choice == DeleteTransferChoice.RECEIVED_ONLY) received else request.ids
             writing = true
@@ -64,6 +74,12 @@ internal fun rememberMoveToTrash(coordinator: DeleteCoordinator?, notice: Snackb
                 }
             }
         }
+        KliszaDialogPresence(confirming) { request, visible, onExited ->
+            ConfirmMoveToTrash(request.ids.size, visible, onExited, onDismiss = { confirming = null }) {
+                confirming = null
+                scope.launch { doMove(request, DeleteTransferChoice.ANYWAY) }
+            }
+        }
         KliszaDialogPresence(pending) { (request, review), visible, onExited ->
             DeleteTransferSheet(review, request.ids.size, loadThumbnail,
                 onDismiss = { pending = null }, visible = visible, onExited = onExited) { choice ->
@@ -72,7 +88,7 @@ internal fun rememberMoveToTrash(coordinator: DeleteCoordinator?, notice: Snackb
             }
         }
         val move: (Set<String>) -> Unit = { ids ->
-            if (!writing && pending == null && ids.isNotEmpty()) scope.launch {
+            if (!writing && pending == null && confirming == null && ids.isNotEmpty()) scope.launch {
                 if (!allFiles) {
                     notice.showSnackbar(access)
                     return@launch
@@ -85,6 +101,8 @@ internal fun rememberMoveToTrash(coordinator: DeleteCoordinator?, notice: Snackb
                 } finally { writing = false }
                 if (review == null) notice.showSnackbar(failure)
                 else if (confirmedAfterReceipt) doMove(request, DeleteTransferChoice.AFTER_RECEIPT, review.received)
+                // The transfer warning already asks; otherwise a plain question guards against a stray tap.
+                else if (review.warnings.isEmpty() && askFirst) confirming = request
                 else if (review.warnings.isEmpty()) doMove(request, DeleteTransferChoice.ANYWAY)
                 else pending = request to review
             }
@@ -94,3 +112,16 @@ internal fun rememberMoveToTrash(coordinator: DeleteCoordinator?, notice: Snackb
 }
 
 private data class TrashRequest(val ids: Set<String>, val expected: Map<String, GridMediaItem>?)
+
+@Composable
+private fun ConfirmMoveToTrash(count: Int, visible: Boolean, onExited: () -> Unit, onDismiss: () -> Unit,
+    onConfirm: () -> Unit) {
+    KliszaAlertDialog(visible = visible, onDismissRequest = onDismiss, shape = KliszaShapes.dialog, onExited = onExited,
+        modifier = Modifier.testTag("trash_confirm_dialog"),
+        title = { Text(polishPluralStringResource(R.plurals.trash_confirm_title, count, PolishFormats.number().format(count))) },
+        text = { Text(stringResource(if (count == 1) R.string.trash_confirm_text else R.string.trash_confirm_text_many)) },
+        confirmButton = {
+            KliszaDestructiveButton(onConfirm, Modifier.testTag("trash_confirm")) { Text(stringResource(R.string.trash_action)) }
+        },
+        dismissButton = { KliszaTextButton(onDismiss) { Text(stringResource(R.string.add_album_cancel)) } })
+}

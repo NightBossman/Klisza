@@ -172,8 +172,8 @@ private fun ConfirmAlbumDeletion(plan: AlbumDeletionPreview, retentionDays: Int?
             }
         },
         confirmButton = {
-            KliszaTextButton(onConfirm, Modifier.testTag("album_delete_confirm")) {
-                Text(stringResource(R.string.album_delete_action), color = MaterialTheme.colorScheme.error)
+            KliszaDestructiveButton(onConfirm, Modifier.testTag("album_delete_confirm")) {
+                Text(stringResource(R.string.album_delete_action))
             }
         },
         dismissButton = { KliszaTextButton(onDismiss) { Text(stringResource(R.string.add_album_cancel)) } })

@@ -86,6 +86,7 @@
     <string name="albums_sort_last">Ostatni element</string>
     <string name="albums_sort_count">Liczba elementów</string>
     <string name="albums_sources_all">Wszystkie aplikacje</string>
+    <string name="albums_sources_toggle">Pokaż źródła</string>
     <string name="albums_unsent">%1$s nowych, niewysłanych</string>
     <string name="albums_archive_count">%1$s/%2$s</string>
     <string name="album_archive_enable">Archiwizuj w Ciemni</string>
@@ -133,6 +134,9 @@
     <string name="add_album_undo">Cofnij</string>
     <string name="trash_action">Usuń</string>
     <string name="trash_moved">Przeniesiono do kosza</string>
+    <string name="notice_dismiss">Zamknij komunikat</string>
+    <string name="trash_confirm_text">Element trafi do kosza, skąd możesz go przywrócić.</string>
+    <string name="trash_confirm_text_many">Elementy trafią do kosza, skąd możesz je przywrócić.</string>
     <string name="trash_moved_partial">Część elementów przeniesiono do kosza.</string>
     <string name="trash_move_failed">Nie udało się przenieść elementów do kosza.</string>
     <string name="trash_access_required">Zezwól Kliszy na dostęp do wszystkich plików, aby przenosić elementy do kosza.</string>
@@ -500,6 +504,7 @@
         <item quantity="other">Ciemnia jest w sieci. W Kolejce czeka %1$s elementu.</item>
     </plurals>
     <string name="ciemnia_queue_mode">Tryb kolejki</string>
+    <string name="ciemnia_send_notice">Komunikat po wysłaniu do Ciemni</string>
     <string name="ciemnia_queue_immediate">Wysyłaj od razu</string>
     <string name="ciemnia_queue_manual">Zbieraj i wyślij ręcznie</string>
     <string name="ciemnia_queue_settings_failed">Nie udało się zapisać trybu Kolejki. Wybierz go ponownie.</string>
@@ -524,6 +529,18 @@
         <item quantity="few">%1$s elementy pochodzą z albumu Prywatne. Na komputerze nie będą chronione.</item>
         <item quantity="many">%1$s elementów pochodzi z albumu Prywatne. Na komputerze nie będą chronione.</item>
         <item quantity="other">%1$s elementu pochodzi z albumu Prywatne. Na komputerze nie będzie chroniony.</item>
+    </plurals>
+    <plurals name="ciemnia_send_started">
+        <item quantity="one">Wysyłanie %1$s elementu do Ciemni</item>
+        <item quantity="few">Wysyłanie %1$s elementów do Ciemni</item>
+        <item quantity="many">Wysyłanie %1$s elementów do Ciemni</item>
+        <item quantity="other">Wysyłanie %1$s elementu do Ciemni</item>
+    </plurals>
+    <plurals name="trash_confirm_title">
+        <item quantity="one">Usunąć %1$s element?</item>
+        <item quantity="few">Usunąć %1$s elementy?</item>
+        <item quantity="many">Usunąć %1$s elementów?</item>
+        <item quantity="other">Usunąć %1$s elementu?</item>
     </plurals>
     <plurals name="ciemnia_queue_added">
         <item quantity="one">Dodano %1$s element do kolejki</item>

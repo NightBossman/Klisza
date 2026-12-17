@@ -234,6 +234,8 @@ abstract class MetadataDao {
     internal abstract fun observePendingBatches(): Flow<Boolean>
     @Query("SELECT EXISTS(SELECT 1 FROM batches WHERE finishedAtMs IS NULL AND state != 'PAUSED')")
     internal abstract fun observeUnpausedBatches(): Flow<Boolean>
+    @Query("SELECT EXISTS(SELECT 1 FROM batches WHERE finishedAtMs IS NULL AND state != 'PAUSED')")
+    internal abstract suspend fun hasUnpausedBatch(): Boolean
     @Query("SELECT EXISTS(SELECT 1 FROM batches WHERE finishedAtMs IS NULL AND state != 'PAUSED'" +
         " AND (sendRequested = 1 OR state = 'SENDING' OR " +
         PRIORITY_TRANSFER + "))")

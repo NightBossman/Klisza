@@ -1,5 +1,6 @@
 package pl.nightbosman.klisza.ciemnia
 
+import android.content.res.Resources
 import android.database.sqlite.SQLiteException
 import android.graphics.Bitmap
 import androidx.compose.foundation.horizontalScroll
@@ -24,6 +25,7 @@ import pl.nightbosman.klisza.core.designsystem.icons.Lock
 import pl.nightbosman.klisza.core.designsystem.polishStringResource as stringResource
 import pl.nightbosman.klisza.core.model.GridMediaItem
 import pl.nightbosman.klisza.core.model.PolishFormats
+import pl.nightbosman.klisza.core.model.QueueMode
 import pl.nightbosman.klisza.core.model.ThumbnailRequest
 
 @Composable
@@ -43,10 +45,7 @@ internal fun rememberSendMissingArchive(model: CiemniaViewModel?, notice: Snackb
                 when (val result = try { model.enqueueMissingArchive(albumId) } catch (_: SQLiteException) { null }) {
                     is EnqueueResult.Added -> {
                         queuedCallback?.invoke()
-                        val count = PolishFormats.number().format(result.itemCount)
-                        val message = PolishFormats.text(resources.getQuantityString(R.plurals.ciemnia_queue_added, result.itemCount, count))
-                        if (notice.showSnackbar(message, hubLabel, withDismissAction = true,
-                                duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) openHub()
+                        if (notice.showSendNotice(model.state.value, result, resources, hubLabel)) openHub()
                     }
                     EnqueueResult.Empty -> notice.showSnackbar(empty)
                     else -> notice.showSnackbar(failed)
@@ -54,6 +53,18 @@ internal fun rememberSendMissingArchive(model: CiemniaViewModel?, notice: Snackb
             }
         }
     }
+}
+
+/** Says the batch is being sent only when it goes out at once; a manual queue or an earlier batch means it waits. */
+private suspend fun SnackbarHostState.showSendNotice(state: CiemniaState, result: EnqueueResult.Added,
+    resources: Resources, hubLabel: String): Boolean {
+    if (!state.sendNotice) return false
+    val sendsNow = state.queueMode == QueueMode.IMMEDIATE && !result.queuedBehind
+    val count = PolishFormats.number().format(result.itemCount)
+    val message = PolishFormats.text(resources.getQuantityString(
+        if (sendsNow) R.plurals.ciemnia_send_started else R.plurals.ciemnia_queue_added, result.itemCount, count))
+    return showSnackbar(message, hubLabel, withDismissAction = true,
+        duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed
 }
 
 private data class PrivateSendReview(val items: List<GridMediaItem>, val privateIds: Set<String>)
@@ -89,10 +100,7 @@ internal fun rememberCiemniaSend(model: CiemniaViewModel?, notice: SnackbarHostS
                 is EnqueueResult.ReviewPrivate -> review = PrivateSendReview(items, result.mediaIds)
                 is EnqueueResult.Added -> {
                     requestNotifications?.invoke()
-                    val count = PolishFormats.number().format(result.itemCount)
-                    val message = PolishFormats.text(resources.getQuantityString(R.plurals.ciemnia_queue_added, result.itemCount, count))
-                    if (notice.showSnackbar(message, hubLabel, withDismissAction = true,
-                            duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) openHub()
+                    if (notice.showSendNotice(model.state.value, result, resources, hubLabel)) openHub()
                 }
                 EnqueueResult.Empty -> if (!omit) notice.showSnackbar(empty)
                 null -> notice.showSnackbar(failed)

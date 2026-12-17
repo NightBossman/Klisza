@@ -11,7 +11,8 @@ internal data class TransferCandidate(val mediaId: String, val sizeBytes: Long, 
 
 sealed interface EnqueueResult {
     data class ReviewPrivate(val mediaIds: Set<String>) : EnqueueResult
-    data class Added(val itemCount: Int) : EnqueueResult
+    /** [queuedBehind]: an earlier unpaused Paczka is still unfinished, so this one waits in the queue. */
+    data class Added(val itemCount: Int, val queuedBehind: Boolean = false) : EnqueueResult
     data object Empty : EnqueueResult
 }
 
@@ -88,6 +89,7 @@ class TransferQueue(private val database: MediaIndex) {
         automaticArchive: Boolean = false): EnqueueResult {
         if (selected.isEmpty()) return EnqueueResult.Empty
 
+        val queuedBehind = metadata.hasUnpausedBatch()
         val batchId = UUID.randomUUID().toString()
         metadata.putBatch(BatchEntity(batchId, now, totalBytes = selected.sumOf { it.sizeBytes.coerceAtLeast(0) },
             sendRequested = automaticArchive, automaticArchive = automaticArchive))
@@ -96,7 +98,7 @@ class TransferQueue(private val database: MediaIndex) {
                 privateApproved = item.isPrivate)
         })
         appendEvent(TransferEvent.BATCH_QUEUED, now = now)
-        return EnqueueResult.Added(selected.size)
+        return EnqueueResult.Added(selected.size, queuedBehind)
     }
 
     suspend fun nextBatch(immediate: Boolean = true) = metadata.nextBatch(immediate)

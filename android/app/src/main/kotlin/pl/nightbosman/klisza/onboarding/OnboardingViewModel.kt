@@ -205,6 +205,7 @@ class OnboardingViewModel(
     fun setSmallImageThreshold(pixels: Int) = writeSettings({ it.copy(smallImageThresholdPx = pixels) })
     fun setViewerChrome(chrome: ViewerChrome) = writeSettings({ it.copy(viewerChrome = chrome) })
     fun setVideoMuted(muted: Boolean) = writeSettings({ it.copy(videoMuted = muted) })
+    fun setScreenshotSources(shown: Boolean) = writeSettings({ it.copy(screenshotSources = shown) })
     fun setSort(sort: MediaSort) = writeSettings({ it.copy(sortField = sort.field, sortDirection = sort.direction) }, sortChange = true)
 
     fun open(target: AccessTarget) {

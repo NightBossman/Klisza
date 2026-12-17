@@ -295,8 +295,8 @@ private fun ConfirmTrashDeletion(targets: List<TrashTile>, privateRemain: Boolea
             }
         },
         confirmButton = {
-            KliszaTextButton(onConfirm, Modifier.testTag("trash_delete_confirm")) {
-                Text(stringResource(R.string.trash_delete), color = MaterialTheme.colorScheme.error)
+            KliszaDestructiveButton(onConfirm, Modifier.testTag("trash_delete_confirm")) {
+                Text(stringResource(R.string.trash_delete))
             }
         },
         dismissButton = { KliszaTextButton(onDismiss) { Text(stringResource(R.string.add_album_cancel)) } })

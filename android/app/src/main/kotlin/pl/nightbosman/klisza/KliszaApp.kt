@@ -699,7 +699,8 @@ internal fun KliszaApp(viewModel: OnboardingViewModel, onGrant: (OnboardingStep)
                                         resolvedAlbums?.peekAlbumCard(id)?.let { card ->
                                             if (card.isCamera()) stringResource(R.string.albums_camera) else card.albumName
                                         }
-                                    }) {
+                                    }, sourcesShown = settings.screenshotSources,
+                                    onSourcesShown = viewModel::setScreenshotSources) {
                                     if (privateLocked && isLiveAlbum) {
                                         val error = privateAccess?.error?.collectAsState()?.value
                                         PhotosEmptyState(KliszaIcons.Lock, stringResource(error ?: R.string.private_locked),

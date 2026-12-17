@@ -19,7 +19,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDirection
 import pl.nightbosman.klisza.R
+import pl.nightbosman.klisza.VisibilitySwitch
 import pl.nightbosman.klisza.core.designsystem.KliszaAlertDialog
+import pl.nightbosman.klisza.core.designsystem.KliszaDestructiveButton
 import pl.nightbosman.klisza.core.designsystem.KliszaModalSlot
 import pl.nightbosman.klisza.core.designsystem.KliszaShapes
 import pl.nightbosman.klisza.core.designsystem.KliszaSpacing
@@ -50,6 +52,7 @@ internal fun CiemniaSettings(state: CiemniaSettingsState, model: CiemniaViewMode
                 model.setQueueMode(it)
             }
         }
+        VisibilitySwitch(state.sendNotice, saving = false, R.string.ciemnia_send_notice, model::setSendNotice)
         if (state.queueSettingsFailed) PairingMessage(R.string.ciemnia_queue_settings_failed)
     }
     if (device != null) {
@@ -78,7 +81,7 @@ internal fun CiemniaSettings(state: CiemniaSettingsState, model: CiemniaViewMode
             onExited = onExited,
             title = { Text(stringResource(R.string.ciemnia_forget)) },
             text = { Text(stringResource(R.string.ciemnia_forget_confirm)) },
-            confirmButton = { KliszaTextButton({ confirming = false; model.forget() }) {
+            confirmButton = { KliszaDestructiveButton({ confirming = false; model.forget() }) {
                 Text(stringResource(R.string.ciemnia_forget))
             } },
             dismissButton = { KliszaTextButton({ confirming = false }) { Text(stringResource(R.string.add_album_cancel)) } })
