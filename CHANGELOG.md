@@ -4,6 +4,20 @@ Zmiany w Kliszy i Ciemni widoczne dla użytkownika. Format według [Keep a Chang
 
 ## [Nieopublikowane]
 
+## [1.1.2] - 2026-12-17
+
+### Zmieniono
+- Wysyłanie do Ciemni przyspieszyło: Klisza utrzymuje jedno połączenie przez całą Paczkę i wysyła pliki w większych kawałkach.
+- Ciemnia z długą historią odbiorów przestała przeglądać cały dziennik przy każdym pliku, a zapis na dysk nie wstrzymuje już obsługi sieci.
+- Ciemnia ogłasza w sieci najpierw adresy sieci lokalnej, a dopiero po nich adresy VPN i łącza lokalnego.
+
+### Poprawiono
+- Ciemnia przestawała przyjmować połączenia po chwilowym błędzie sieci.
+- Większy plik odrzucony przez Ciemnię kończył się zerwaniem połączenia zamiast komunikatu „Typ odrzucony”.
+- Porzucona Paczka zostawała otwarta w Ciemni bez końca, a teraz zamyka się po 15 minutach bez aktywności.
+- Po ponownym podłączeniu dysku z folderem zapisu Ciemnia nie wracała sama do odbierania.
+- Po wybudzeniu laptopa z nowoczesnego trybu uśpienia Ciemnia nie odświeżała swojego ogłoszenia w sieci.
+
 ## [1.1.1] - 2026-12-16
 
 ### Zmieniono
